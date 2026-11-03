@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { matchColorHex, quantizeStickerToPalette } from './color'
-import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
+import { normalizeStickerMode, stickerCenterOffset, stickerDepthMm } from './stickerFrame'
+import { ensureManifoldGeometry } from './manifold'
 import {
   extrudeAlphaSilhouette,
   geometriesFromIndexGrid,
@@ -27,10 +28,7 @@ function solidMaterial(color: string, name: string) {
   })
 }
 
-function orientStickerGroup(
-  group: THREE.Group,
-  sticker: Sticker,
-) {
+function orientStickerGroup(group: THREE.Group, sticker: Sticker) {
   group.name = sticker.name
   group.position.set(...sticker.position)
 
@@ -44,20 +42,17 @@ function orientStickerGroup(
   group.quaternion.copy(q)
 }
 
+async function manifoldizeMesh(mesh: THREE.Mesh, label: string) {
+  const { geometry } = await ensureManifoldGeometry(mesh.geometry, label)
+  mesh.geometry.dispose()
+  mesh.geometry = geometry
+}
+
 /** Full-color textured sticker shell (standard mode). */
 async function buildTexturedSticker(sticker: Sticker, parent: THREE.Object3D) {
-  const depth = stickerDepthMm(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-  const offset = stickerCenterOffset(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
+  const mode = normalizeStickerMode(sticker.mode)
+  const depth = stickerDepthMm(mode, sticker.raiseMm, sticker.shellMm)
+  const offset = stickerCenterOffset(mode, sticker.raiseMm, sticker.shellMm)
 
   const texture = await new Promise<THREE.Texture>((resolve, reject) => {
     new THREE.TextureLoader().load(
@@ -97,19 +92,10 @@ async function buildQuantizedStickerParts(
 ) {
   if (mixes.length === 0) return
 
-  const usesColor = sticker.mode === 'color' || sticker.mode === 'combined'
-  const depth = stickerDepthMm(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-  const offset = stickerCenterOffset(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
+  const mode = normalizeStickerMode(sticker.mode)
+  const usesColor = mode === 'color'
+  const depth = stickerDepthMm(mode, sticker.raiseMm, sticker.shellMm)
+  const offset = stickerCenterOffset(mode, sticker.raiseMm, sticker.shellMm)
 
   const group = new THREE.Group()
   orientStickerGroup(group, sticker)
@@ -129,7 +115,7 @@ async function buildQuantizedStickerParts(
   }
 
   if (!usesColor) {
-    // Raise / recess: smooth alpha silhouette (holes supported).
+    // Raise emboss: smooth alpha silhouette (holes supported); does not cut the base mesh.
     const geo = await extrudeAlphaSilhouette(
       sticker.imageDataUrl,
       sticker.width,
@@ -205,11 +191,9 @@ export async function exportPrintableGlb(options: {
   const root = new THREE.Group()
   root.name = 'Spoolmark'
 
-  const base = new THREE.Mesh(
-    baseGeometry.clone(),
-    solidMaterial(baseColor, baseName),
-  )
-  base.name = baseName || 'Base'
+  const baseLabel = baseName || 'Base'
+  const base = new THREE.Mesh(baseGeometry.clone(), solidMaterial(baseColor, baseLabel))
+  base.name = baseLabel
   root.add(base)
 
   for (const sticker of stickers) {
@@ -221,6 +205,15 @@ export async function exportPrintableGlb(options: {
       await buildStickerParts(sticker, filaments, root)
     }
   }
+
+  // Watertight-check every solid mesh (base + sticker shells).
+  const meshJobs: Promise<void>[] = []
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      meshJobs.push(manifoldizeMesh(obj, obj.name || 'part'))
+    }
+  })
+  await Promise.all(meshJobs)
 
   const exporter = new GLTFExporter()
   const result = await exporter.parseAsync(root, {

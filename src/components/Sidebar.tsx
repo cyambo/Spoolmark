@@ -12,8 +12,6 @@ import * as THREE from 'three'
 const MODES: { id: StickerMode; label: string }[] = [
   { id: 'color', label: 'Color' },
   { id: 'raise', label: 'Raise' },
-  { id: 'recess', label: 'Recess' },
-  { id: 'combined', label: 'Combined' },
 ]
 
 export function Sidebar({
@@ -467,8 +465,7 @@ export function Sidebar({
                 }
               />
             </label>
-            {(store.selectedSticker.mode === 'raise' ||
-              store.selectedSticker.mode === 'combined') && (
+            {store.selectedSticker.mode === 'raise' && (
               <label>
                 Raise (mm)
                 <input
@@ -480,24 +477,6 @@ export function Sidebar({
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       raiseMm: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-            )}
-            {(store.selectedSticker.mode === 'recess' ||
-              store.selectedSticker.mode === 'combined') && (
-              <label>
-                Recess (mm)
-                <input
-                  type="range"
-                  min={0.1}
-                  max={3}
-                  step={0.05}
-                  value={store.selectedSticker.recessMm}
-                  onChange={(e) =>
-                    store.updateSticker(store.selectedSticker!.id, {
-                      recessMm: Number(e.target.value),
                     })
                   }
                 />

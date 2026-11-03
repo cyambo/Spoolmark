@@ -8,7 +8,8 @@ import {
   selectMixesForImage,
 } from './color'
 import { downloadBlob } from './exportGlb'
-import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
+import { ensureManifoldGeometry } from './manifold'
+import { normalizeStickerMode, stickerCenterOffset, stickerDepthMm } from './stickerFrame'
 import {
   extrudeAlphaSilhouette,
   geometriesFromIndexGrid,
@@ -65,19 +66,10 @@ async function buildStickerGeometriesByMix(
   const result = new Map<number, THREE.BufferGeometry>()
   if (mixes.length === 0) return result
 
-  const usesColor = sticker.mode === 'color' || sticker.mode === 'combined'
-  const depth = stickerDepthMm(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-  const offset = stickerCenterOffset(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
+  const mode = normalizeStickerMode(sticker.mode)
+  const usesColor = mode === 'color'
+  const depth = stickerDepthMm(mode, sticker.raiseMm, sticker.shellMm)
+  const offset = stickerCenterOffset(mode, sticker.raiseMm, sticker.shellMm)
   const world = orientStickerRoot(sticker)
 
   const finalize = (local: Map<number, THREE.BufferGeometry>) => {
@@ -374,10 +366,11 @@ export async function exportPrintable3mf(options: {
   const parts: Part[] = []
   let nextId = 1
 
-  const baseGeo = baseGeometry.clone()
+  const baseLabel = baseName || 'Base'
+  const { geometry: baseGeo } = await ensureManifoldGeometry(baseGeometry, baseLabel)
   parts.push({
     objectId: nextId++,
-    name: baseName || 'Base',
+    name: baseLabel,
     extruder: objectFilamentIndex + 1,
     meshXml: geometryToMeshXml(baseGeo),
     geometry: baseGeo,
@@ -405,12 +398,15 @@ export async function exportPrintable3mf(options: {
         exportSlots.push(mix)
         slotIndex.set(mix.id, si)
       }
+      const partName = `${sticker.name}_${mixSlotName(mix, filaments)}`
+      const { geometry: solidGeo } = await ensureManifoldGeometry(geo, partName)
+      geo.dispose()
       parts.push({
         objectId: nextId++,
-        name: `${sticker.name}_${mixSlotName(mix, filaments)}`,
+        name: partName,
         extruder: si + 1,
-        meshXml: geometryToMeshXml(geo),
-        geometry: geo,
+        meshXml: geometryToMeshXml(solidGeo),
+        geometry: solidGeo,
       })
     }
   }

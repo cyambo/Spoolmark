@@ -1,4 +1,5 @@
-export type StickerMode = 'color' | 'raise' | 'recess' | 'combined'
+/** Color = thin textured/quantized shell; Raise = emboss shell (does not cut the base mesh). */
+export type StickerMode = 'color' | 'raise'
 
 /** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
 export type AppColorMode = 'standard' | 'filament'
@@ -43,10 +44,8 @@ export interface Sticker {
   width: number
   height: number
   mode: StickerMode
-  /** Outward extrusion for raise / combined (mm) */
+  /** Outward extrusion for raise emboss (mm) */
   raiseMm: number
-  /** Inward extrusion for recess / combined (mm) */
-  recessMm: number
   /** Thin shell thickness for color-only (mm) */
   shellMm: number
   /**
