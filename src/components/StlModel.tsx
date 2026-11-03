@@ -3,8 +3,9 @@ import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
-import type { Sticker } from '../types'
+import type { AppColorMode, Filament, Sticker } from '../types'
 import { stickerCenterOffset, stickerQuaternion } from '../lib/stickerFrame'
+import { usePosterizedImage } from '../hooks/usePosterizedImage'
 
 export function StlModel({
   url,
@@ -12,6 +13,8 @@ export function StlModel({
   stickers,
   selectedStickerId,
   placeMode,
+  colorMode,
+  filaments,
   onPlace,
   onSelectSticker,
   geometryRef,
@@ -21,6 +24,8 @@ export function StlModel({
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
+  colorMode: AppColorMode
+  filaments: Filament[]
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
@@ -63,7 +68,6 @@ export function StlModel({
           e.stopPropagation()
           if (!placeMode || !e.face) return
           const localPoint = e.object.worldToLocal(e.point.clone())
-          // face.normal is already in mesh/geometry local space
           const localNormal = e.face.normal.clone().normalize()
           onPlace({
             position: [localPoint.x, localPoint.y, localPoint.z],
@@ -85,6 +89,8 @@ export function StlModel({
           key={sticker.id}
           sticker={sticker}
           selected={sticker.id === selectedStickerId}
+          colorMode={colorMode}
+          filaments={filaments}
           onSelect={() => onSelectSticker(sticker.id)}
         />
       ))}
@@ -95,17 +101,28 @@ export function StlModel({
 function StickerMesh({
   sticker,
   selected,
+  colorMode,
+  filaments,
   onSelect,
 }: {
   sticker: Sticker
   selected: boolean
+  colorMode: AppColorMode
+  filaments: Filament[]
   onSelect: () => void
 }) {
+  const displayUrl = usePosterizedImage(
+    sticker.imageDataUrl,
+    filaments,
+    sticker.maxColors,
+    colorMode === 'filament',
+  )
+
   const texture = useMemo(() => {
-    const t = new THREE.TextureLoader().load(sticker.imageDataUrl)
+    const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
     return t
-  }, [sticker.imageDataUrl])
+  }, [displayUrl])
 
   useEffect(() => () => texture.dispose(), [texture])
 

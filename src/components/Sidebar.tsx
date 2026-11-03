@@ -1,8 +1,11 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { isWebSerialSupported, readTd1sOnce, requestTd1sPort } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
+import { exportPrintable3mf } from '../lib/export3mf'
+import { buildFilamentMixPalette } from '../lib/color'
+import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -31,6 +34,14 @@ export function Sidebar({
   const baseFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0]
 
+  const mixPaletteSize = useMemo(
+    () => buildFilamentMixPalette(store.filaments, 32).length,
+    [store.filaments],
+  )
+
+  const colorSliderMax = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
+  const colorSliderMin = Math.max(1, store.filaments.length)
+
   const onStl = (file: File | undefined) => {
     if (!file) return
     if (!file.name.toLowerCase().endsWith('.stl')) {
@@ -50,6 +61,10 @@ export function Sidebar({
   }
 
   const addManual = () => {
+    if (store.filaments.length >= 16) {
+      store.setStatus('Maximum 16 filaments')
+      return
+    }
     const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
     const td = manualTd.trim() === '' ? undefined : Number(manualTd)
     store.addFilament({
@@ -93,23 +108,41 @@ export function Sidebar({
       store.setStatus('Load an STL first')
       return
     }
-    if (store.filaments.length === 0) {
-      store.setStatus('Add at least one filament')
-      return
-    }
     setExporting(true)
-    store.setStatus('Building multi-mesh GLB…')
+    const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
+
     try {
-      const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
-      await exportPrintableGlb({
-        baseGeometry: geometryRef.current,
-        baseColor: baseFilament?.color ?? '#CCCCCC',
-        baseName: `${baseName}_base`,
-        stickers: store.stickers,
-        filaments: store.filaments,
-        filename: `${baseName}-stickers.glb`,
-      })
-      store.setStatus('GLB downloaded — import into your slicer')
+      if (store.colorMode === 'standard') {
+        store.setStatus('Building full-color GLB…')
+        await exportPrintableGlb({
+          baseGeometry: geometryRef.current,
+          baseColor: store.baseColor,
+          baseName: `${baseName}_base`,
+          stickers: store.stickers,
+          colorMode: 'standard',
+          filename: `${baseName}-stickers.glb`,
+        })
+        store.setStatus('GLB downloaded — full-color textured stickers')
+      } else {
+        if (store.filaments.length === 0) {
+          store.setStatus('Add at least one filament')
+          return
+        }
+        store.setStatus('Building 3MF with filament mixes…')
+        const result = await exportPrintable3mf({
+          baseGeometry: geometryRef.current,
+          baseName: `${baseName}_base`,
+          stickers: store.stickers,
+          filaments: store.filaments,
+          filename: `${baseName}-stickers.3mf`,
+        })
+        const warn = result.warnedOver16
+          ? ` · note: ${result.slotCount} slots (>16 may need Orca / manual mix setup in Bambu)`
+          : ''
+        store.setStatus(
+          `3MF downloaded — ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
+        )
+      }
     } catch (err) {
       store.setStatus(err instanceof Error ? err.message : 'Export failed')
     } finally {
@@ -121,8 +154,37 @@ export function Sidebar({
     <aside className="sidebar">
       <header className="brand">
         <div className="brand-mark">Stick</div>
-        <div className="brand-sub">STL → stickers → GLB</div>
+        <div className="brand-sub">
+          {store.colorMode === 'standard'
+            ? 'STL → full-color stickers → GLB'
+            : 'STL → filament mixes → 3MF'}
+        </div>
       </header>
+
+      <section className="panel">
+        <h2>Mode</h2>
+        <div className="mode-row">
+          <button
+            type="button"
+            className={`chip ${store.colorMode === 'standard' ? 'on' : ''}`}
+            onClick={() => store.setColorMode('standard')}
+          >
+            Standard
+          </button>
+          <button
+            type="button"
+            className={`chip ${store.colorMode === 'filament' ? 'on' : ''}`}
+            onClick={() => store.setColorMode('filament')}
+          >
+            Filament
+          </button>
+        </div>
+        <p className="hint">
+          {store.colorMode === 'standard'
+            ? 'Any image keeps its full color depth. Export is a textured GLB.'
+            : 'Images are posterized to mixes of your loaded filaments. Export is a 3MF with filament + mix slots.'}
+        </p>
+      </section>
 
       <section className="panel">
         <h2>Model</h2>
@@ -137,89 +199,118 @@ export function Sidebar({
           Upload STL
         </button>
         {store.modelName && <p className="meta">{store.modelName}</p>}
+        {store.colorMode === 'standard' && (
+          <label className="inline-label">
+            Base color
+            <input
+              type="color"
+              value={store.baseColor}
+              onChange={(e) => store.setBaseColor(e.target.value.toUpperCase())}
+            />
+          </label>
+        )}
         <p className="hint">Drag to rotate the model · scroll to scale · camera stays fixed</p>
       </section>
 
-      <section className="panel">
-        <h2>Filaments</h2>
-        <p className="hint">
-          Palette for sticker color matching. TD is stored for later — v1 maps nearest solid colors
-          only (no stacking).
-        </p>
-        <ul className="filament-list">
-          {store.filaments.map((f) => (
-            <li key={f.id}>
-              <button
-                type="button"
-                className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
-                style={{ background: f.color }}
-                title="Set as base model color"
-                onClick={() => store.setBaseFilamentId(f.id)}
-              />
-              <div className="filament-info">
-                <input
-                  className="inline-input"
-                  value={f.name}
-                  onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
+      {store.colorMode === 'filament' && (
+        <section className="panel">
+          <h2>Filaments</h2>
+          <label>
+            Printer filament count
+            <input
+              type="range"
+              min={2}
+              max={16}
+              step={1}
+              value={store.filamentSlotCount}
+              onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
+            />
+            <span className="meta">{store.filamentSlotCount} slots</span>
+          </label>
+          <p className="hint">
+            Load each slot below. Stickers posterize using these filaments and their mixes
+            ({mixPaletteSize} mix colors available).
+          </p>
+          <ul className="filament-list">
+            {store.filaments.map((f, i) => (
+              <li key={f.id}>
+                <button
+                  type="button"
+                  className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
+                  style={{ background: f.color }}
+                  title="Set as base model color"
+                  onClick={() => store.setBaseFilamentId(f.id)}
                 />
-                <span className="meta">
-                  {f.color}
-                  {f.td != null ? ` · TD ${f.td}` : ''}
-                  {f.source === 'td1s' ? ' · TD-1S' : ''}
-                  {store.baseFilamentId === f.id ? ' · base' : ''}
-                </span>
-              </div>
+                <div className="filament-info">
+                  <input
+                    className="inline-input"
+                    value={f.name}
+                    onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
+                  />
+                  <span className="meta">
+                    #{i + 1} · {f.color}
+                    {f.td != null ? ` · TD ${f.td}` : ''}
+                    {f.source === 'td1s' ? ' · TD-1S' : ''}
+                    {store.baseFilamentId === f.id ? ' · base' : ''}
+                  </span>
+                </div>
+                <input
+                  type="color"
+                  value={f.color}
+                  onChange={(e) =>
+                    store.updateFilament(f.id, { color: e.target.value.toUpperCase() })
+                  }
+                />
+                <button
+                  type="button"
+                  className="btn ghost icon"
+                  onClick={() => store.removeFilament(f.id)}
+                  aria-label="Remove filament"
+                  disabled={store.filaments.length <= 2}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {store.filaments.length < 16 && (
+            <div className="row">
+              <input
+                placeholder="Name"
+                value={manualName}
+                onChange={(e) => setManualName(e.target.value)}
+              />
               <input
                 type="color"
-                value={f.color}
-                onChange={(e) => store.updateFilament(f.id, { color: e.target.value.toUpperCase() })}
+                value={manualColor}
+                onChange={(e) => setManualColor(e.target.value)}
               />
-              <button
-                type="button"
-                className="btn ghost icon"
-                onClick={() => store.removeFilament(f.id)}
-                aria-label="Remove filament"
-              >
-                ×
+              <input
+                placeholder="TD"
+                value={manualTd}
+                onChange={(e) => setManualTd(e.target.value)}
+                className="td-input"
+              />
+              <button type="button" className="btn" onClick={addManual}>
+                Add
               </button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
 
-        <div className="row">
-          <input
-            placeholder="Name"
-            value={manualName}
-            onChange={(e) => setManualName(e.target.value)}
-          />
-          <input
-            type="color"
-            value={manualColor}
-            onChange={(e) => setManualColor(e.target.value)}
-          />
-          <input
-            placeholder="TD"
-            value={manualTd}
-            onChange={(e) => setManualTd(e.target.value)}
-            className="td-input"
-          />
-          <button type="button" className="btn" onClick={addManual}>
-            Add
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={scanTd1s}
+            disabled={scanning || store.filaments.length >= 16}
+          >
+            {scanning ? 'Waiting for TD-1S…' : 'Scan with TD-1S'}
           </button>
-        </div>
-
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={scanTd1s}
-          disabled={scanning}
-        >
-          {scanning ? 'Waiting for TD-1S…' : 'Scan with TD-1S'}
-        </button>
-        {!isWebSerialSupported() && (
-          <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
-        )}
-      </section>
+          {!isWebSerialSupported() && (
+            <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
+          )}
+        </section>
+      )}
 
       <section className="panel">
         <h2>Stickers</h2>
@@ -246,16 +337,14 @@ export function Sidebar({
 
         <ul className="sticker-list">
           {store.stickers.map((s) => (
-            <li key={s.id}>
-              <button
-                type="button"
-                className={`sticker-item ${store.selectedStickerId === s.id ? 'active' : ''}`}
-                onClick={() => store.setSelectedStickerId(s.id)}
-              >
-                <img src={s.imageDataUrl} alt="" />
-                <span>{s.name}</span>
-              </button>
-            </li>
+            <StickerListItem
+              key={s.id}
+              sticker={s}
+              active={store.selectedStickerId === s.id}
+              colorMode={store.colorMode}
+              filaments={store.filaments}
+              onSelect={() => store.setSelectedStickerId(s.id)}
+            />
           ))}
         </ul>
 
@@ -270,6 +359,14 @@ export function Sidebar({
                 }
               />
             </label>
+
+            {store.colorMode === 'filament' && (
+              <PosterizePreview
+                imageDataUrl={store.selectedSticker.imageDataUrl}
+                filaments={store.filaments}
+                maxColors={store.selectedSticker.maxColors}
+              />
+            )}
 
             <div className="mode-row">
               {MODES.map((m) => (
@@ -365,21 +462,29 @@ export function Sidebar({
                 />
               </label>
             )}
-            <label>
-              Max colors
-              <input
-                type="range"
-                min={1}
-                max={Math.max(1, store.filaments.length)}
-                step={1}
-                value={store.selectedSticker.maxColors}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    maxColors: Number(e.target.value),
-                  })
-                }
-              />
-            </label>
+            {store.colorMode === 'filament' && (
+              <label>
+                Mix colors ({store.selectedSticker.maxColors})
+                <input
+                  type="range"
+                  min={colorSliderMin}
+                  max={colorSliderMax}
+                  step={1}
+                  value={Math.min(
+                    colorSliderMax,
+                    Math.max(colorSliderMin, store.selectedSticker.maxColors),
+                  )}
+                  onChange={(e) =>
+                    store.updateSticker(store.selectedSticker!.id, {
+                      maxColors: Number(e.target.value),
+                    })
+                  }
+                />
+                <span className="meta">
+                  {colorSliderMin} filaments ← → {colorSliderMax} mixed colors
+                </span>
+              </label>
+            )}
 
             <button
               type="button"
@@ -400,14 +505,112 @@ export function Sidebar({
           disabled={!store.modelUrl || exporting}
           onClick={doExport}
         >
-          {exporting ? 'Exporting…' : 'Download GLB'}
+          {exporting
+            ? 'Exporting…'
+            : store.colorMode === 'standard'
+              ? 'Download GLB'
+              : 'Download 3MF'}
         </button>
         <p className="hint">
-          Multi-mesh GLB: base + one body per filament color so slicers can auto-assign materials.
+          {store.colorMode === 'standard'
+            ? 'Full-color textured GLB for preview or full-color printers.'
+            : 'Bambu-style 3MF: physical filaments plus mixed-filament slots matching the posterized colors.'}
         </p>
+        {store.colorMode === 'filament' && store.filaments.length > 0 && (
+          <button
+            type="button"
+            className="btn ghost wide"
+            disabled={!store.modelUrl || exporting}
+            onClick={async () => {
+              if (!geometryRef.current) return
+              setExporting(true)
+              try {
+                const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
+                const palette = buildFilamentMixPalette(store.filaments, 32)
+                await exportPrintableGlb({
+                  baseGeometry: geometryRef.current,
+                  baseColor: baseFilament?.color ?? '#CCCCCC',
+                  baseName: `${baseName}_base`,
+                  stickers: store.stickers,
+                  mixes: palette,
+                  colorMode: 'filament',
+                  filename: `${baseName}-stickers.glb`,
+                })
+                store.setStatus('Also downloaded quantized GLB preview')
+              } catch (err) {
+                store.setStatus(err instanceof Error ? err.message : 'GLB export failed')
+              } finally {
+                setExporting(false)
+              }
+            }}
+          >
+            Also download GLB preview
+          </button>
+        )}
       </section>
 
       {store.status && <p className="status">{store.status}</p>}
     </aside>
+  )
+}
+
+function StickerListItem({
+  sticker,
+  active,
+  colorMode,
+  filaments,
+  onSelect,
+}: {
+  sticker: AppStore['stickers'][number]
+  active: boolean
+  colorMode: AppStore['colorMode']
+  filaments: AppStore['filaments']
+  onSelect: () => void
+}) {
+  const thumb = usePosterizedImage(
+    sticker.imageDataUrl,
+    filaments,
+    sticker.maxColors,
+    colorMode === 'filament',
+  )
+
+  return (
+    <li>
+      <button
+        type="button"
+        className={`sticker-item ${active ? 'active' : ''}`}
+        onClick={onSelect}
+      >
+        <img src={thumb} alt="" />
+        <span>{sticker.name}</span>
+      </button>
+    </li>
+  )
+}
+
+function PosterizePreview({
+  imageDataUrl,
+  filaments,
+  maxColors,
+}: {
+  imageDataUrl: string
+  filaments: AppStore['filaments']
+  maxColors: number
+}) {
+  const poster = usePosterizedImage(imageDataUrl, filaments, maxColors, true)
+
+  return (
+    <div className="posterize-preview">
+      <div className="posterize-pair">
+        <figure>
+          <img src={imageDataUrl} alt="Original" />
+          <figcaption>Original</figcaption>
+        </figure>
+        <figure>
+          <img src={poster} alt="Posterized" />
+          <figcaption>Filament mixes</figcaption>
+        </figure>
+      </div>
+    </div>
   )
 }

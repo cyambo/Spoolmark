@@ -1,11 +1,25 @@
 export type StickerMode = 'color' | 'raise' | 'recess' | 'combined'
 
+/** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
+export type AppColorMode = 'standard' | 'filament'
+
 export interface Filament {
   id: string
   name: string
   color: string
   td?: number
   source: 'manual' | 'td1s'
+}
+
+/** A printable color made from one filament or a mix of filaments. */
+export interface FilamentMix {
+  /** Stable key for this mix recipe */
+  id: string
+  /** Predicted display color (hex) */
+  color: string
+  /** 0-based indices into the physical filament list + ratios (sum ≈ 1) */
+  components: { filamentIndex: number; ratio: number }[]
+  isPure: boolean
 }
 
 export interface Sticker {
@@ -27,17 +41,25 @@ export interface Sticker {
   recessMm: number
   /** Thin shell thickness for color-only (mm) */
   shellMm: number
-  /** Max distinct filaments used when quantizing this sticker */
+  /**
+   * Filament mode: how many mix/palette colors to use (N … 32).
+   * Ignored in standard (full-color) mode.
+   */
   maxColors: number
 }
 
 export interface AppState {
+  colorMode: AppColorMode
   modelUrl: string | null
   modelName: string | null
+  /** How many physical filament slots the printer has (filament mode). */
+  filamentSlotCount: number
   filaments: Filament[]
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
   pendingImage: string | null
   baseFilamentId: string | null
+  /** Standard-mode base model color when not using filaments. */
+  baseColor: string
 }
