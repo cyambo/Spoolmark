@@ -41,4 +41,17 @@ describe('boolean CSG', () => {
     expect(size.x).toBeGreaterThan(4)
     geom!.dispose()
   })
+
+  it('uses a single plate when the mask is fully opaque', () => {
+    const cells = Array.from({ length: 4 }, () => ({ alpha: 255 }))
+    const geom = buildSilhouetteFromMask(cells, 2, 2, 10, 8, -0.5, 0.5)
+    expect(geom).not.toBeNull()
+    geom!.computeBoundingBox()
+    const size = new THREE.Vector3()
+    geom!.boundingBox!.getSize(size)
+    expect(size.x).toBeCloseTo(10, 4)
+    expect(size.y).toBeCloseTo(8, 4)
+    expect(size.z).toBeCloseTo(1, 4)
+    geom!.dispose()
+  })
 })

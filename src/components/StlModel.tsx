@@ -164,6 +164,8 @@ function StickerMesh({
       <meshStandardMaterial
         map={texture}
         transparent
+        opacity={sticker.mode === 'color' ? 0.96 : 0.55}
+        depthWrite={sticker.mode === 'color'}
         roughness={0.4}
         metalness={0.05}
         emissive={selected ? '#c45c26' : '#000000'}

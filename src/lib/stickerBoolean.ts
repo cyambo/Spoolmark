@@ -34,6 +34,13 @@ export function buildSilhouetteFromMask(
   const depth = Math.abs(zMax - zMin)
   if (depth < 1e-4) return null
   const mid = (zMin + zMax) / 2
+  const opaque = cells.filter((cell) => (cell.alpha ?? 0) >= 24).length
+  if (opaque === 0) return null
+  if (opaque === cells.length) {
+    const plate = new THREE.BoxGeometry(width, height, depth)
+    plate.translate(0, 0, mid)
+    return plate
+  }
   const cellW = width / Math.max(1, gridW)
   const cellH = height / Math.max(1, gridH)
   const parts: THREE.BufferGeometry[] = []
