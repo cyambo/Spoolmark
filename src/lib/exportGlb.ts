@@ -1,9 +1,13 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
+import { matchColorHex, quantizeStickerToPalette } from './color'
 import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
+import {
+  extrudeAlphaSilhouette,
+  geometriesFromIndexGrid,
+  silhouetteSampleSize,
+} from './stickerSilhouette'
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -107,73 +111,55 @@ async function buildQuantizedStickerParts(
     sticker.shellMm,
   )
 
-  const grid = Math.max(
-    8,
-    Math.min(64, Math.round(Math.max(sticker.width, sticker.height) * 8)),
-  )
-  const gridW = grid
-  const gridH = Math.max(8, Math.round(grid * (sticker.height / Math.max(sticker.width, 0.001))))
-
-  const palette = mixes.map((m) => matchColorHex(m))
-  let indices: Int16Array
-
-  if (usesColor) {
-    indices = await quantizeStickerToPalette(
-      sticker.imageDataUrl,
-      palette,
-      gridW,
-      gridH,
-      Math.min(sticker.maxColors, mixes.length),
-    )
-  } else {
-    indices = new Int16Array(gridW * gridH).fill(0)
-    const img = await loadImage(sticker.imageDataUrl)
-    const canvas = document.createElement('canvas')
-    canvas.width = gridW
-    canvas.height = gridH
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.drawImage(img, 0, 0, gridW, gridH)
-    const { data } = ctx.getImageData(0, 0, gridW, gridH)
-    for (let i = 0; i < indices.length; i++) {
-      if (data[i * 4 + 3] < 24) indices[i] = -1
-    }
-  }
-
-  const cellW = sticker.width / gridW
-  const cellH = sticker.height / gridH
-  const byMix = new Map<number, THREE.BufferGeometry[]>()
-
-  for (let gy = 0; gy < gridH; gy++) {
-    for (let gx = 0; gx < gridW; gx++) {
-      const idx = indices[gy * gridW + gx]
-      if (idx < 0) continue
-      const lx = (gx + 0.5) / gridW - 0.5
-      const ly = 0.5 - (gy + 0.5) / gridH
-      const box = new THREE.BoxGeometry(cellW * 0.98, cellH * 0.98, depth)
-      box.translate(lx * sticker.width, ly * sticker.height, offset)
-      const list = byMix.get(idx) ?? []
-      list.push(box)
-      byMix.set(idx, list)
-    }
-  }
-
   const group = new THREE.Group()
   orientStickerGroup(group, sticker)
 
-  for (const [mi, geoms] of byMix) {
+  const addMixMesh = (mi: number, geo: THREE.BufferGeometry) => {
     const mix = mixes[mi]
-    if (!mix || geoms.length === 0) continue
-    const merged = mergeGeometries(geoms, false)
-    for (const g of geoms) g.dispose()
-    if (!merged) continue
+    if (!mix) {
+      geo.dispose()
+      return
+    }
     const name = mix.isPure
       ? `filament_${mix.components[0].filamentIndex + 1}`
       : `mix_${mix.id}`
-    const mesh = new THREE.Mesh(merged, solidMaterial(mix.color, name))
+    const mesh = new THREE.Mesh(geo, solidMaterial(mix.color, name))
     mesh.name = `${sticker.name}_${name}`
     group.add(mesh)
   }
+
+  if (!usesColor) {
+    // Raise / recess: smooth alpha silhouette (holes supported).
+    const geo = await extrudeAlphaSilhouette(
+      sticker.imageDataUrl,
+      sticker.width,
+      sticker.height,
+      depth,
+      offset,
+    )
+    if (geo) addMixMesh(0, geo)
+    parent.add(group)
+    return
+  }
+
+  const { gridW, gridH } = silhouetteSampleSize(sticker.width, sticker.height)
+  const indices = await quantizeStickerToPalette(
+    sticker.imageDataUrl,
+    mixes.map((m) => matchColorHex(m)),
+    gridW,
+    gridH,
+    Math.min(sticker.maxColors, mixes.length),
+  )
+  const byMix = geometriesFromIndexGrid(
+    indices,
+    gridW,
+    gridH,
+    sticker.width,
+    sticker.height,
+    depth,
+    offset,
+  )
+  for (const [mi, geo] of byMix) addMixMesh(mi, geo)
 
   parent.add(group)
 }

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
-import { stickerCenterOffset, stickerQuaternion } from '../lib/stickerFrame'
+import { stickerCenterOffset, stickerDepthMm, stickerQuaternion } from '../lib/stickerFrame'
+import { extrudeAlphaSilhouette } from '../lib/stickerSilhouette'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 
 export function StlModel({
@@ -133,6 +134,7 @@ function StickerMesh({
 
   useEffect(() => () => texture.dispose(), [texture])
 
+  const usesSilhouette = sticker.mode === 'raise' || sticker.mode === 'recess'
   const q = stickerQuaternion(sticker.normal, sticker.rotation)
   const offset = stickerCenterOffset(
     sticker.mode,
@@ -140,32 +142,76 @@ function StickerMesh({
     sticker.recessMm,
     sticker.shellMm,
   )
-  const depth =
-    sticker.mode === 'raise'
-      ? sticker.raiseMm
-      : sticker.mode === 'recess'
-        ? sticker.recessMm
-        : sticker.mode === 'combined'
-          ? sticker.raiseMm + sticker.recessMm
-          : sticker.shellMm
-
-  const pos = new THREE.Vector3(...sticker.position).add(
-    new THREE.Vector3(...sticker.normal).normalize().multiplyScalar(offset),
+  const depth = stickerDepthMm(
+    sticker.mode,
+    sticker.raiseMm,
+    sticker.recessMm,
+    sticker.shellMm,
   )
+
+  const [silhouette, setSilhouette] = useState<THREE.BufferGeometry | null>(null)
+
+  useEffect(() => {
+    if (!usesSilhouette) return
+    let cancelled = false
+    let built: THREE.BufferGeometry | null = null
+    void extrudeAlphaSilhouette(
+      sticker.imageDataUrl,
+      sticker.width,
+      sticker.height,
+      depth,
+      offset,
+    ).then((geo) => {
+      if (cancelled) {
+        geo?.dispose()
+        return
+      }
+      built = geo
+      setSilhouette(geo)
+    })
+    return () => {
+      cancelled = true
+      built?.dispose()
+      setSilhouette(null)
+    }
+  }, [
+    usesSilhouette,
+    sticker.imageDataUrl,
+    sticker.width,
+    sticker.height,
+    depth,
+    offset,
+  ])
+
+  const activeSilhouette = usesSilhouette ? silhouette : null
+
+  // Silhouette geometry already includes the normal offset (like export).
+  // Textured color cards keep the centered-box + offset position.
+  const pos = usesSilhouette
+    ? new THREE.Vector3(...sticker.position)
+    : new THREE.Vector3(...sticker.position).add(
+        new THREE.Vector3(...sticker.normal).normalize().multiplyScalar(offset),
+      )
+
+  const showSilhouette = Boolean(activeSilhouette)
 
   return (
     <mesh
       position={pos}
       quaternion={q}
+      geometry={showSilhouette ? activeSilhouette! : undefined}
       onClick={(e) => {
         e.stopPropagation()
         onSelect()
       }}
     >
-      <boxGeometry args={[sticker.width, sticker.height, Math.max(0.05, depth)]} />
+      {!showSilhouette && (
+        <boxGeometry args={[sticker.width, sticker.height, Math.max(0.05, depth)]} />
+      )}
       <meshStandardMaterial
-        map={texture}
-        transparent
+        map={showSilhouette ? undefined : texture}
+        color={showSilhouette ? '#c8c2ba' : '#ffffff'}
+        transparent={!showSilhouette}
         roughness={0.4}
         metalness={0.05}
         emissive={selected ? '#c45c26' : '#000000'}
