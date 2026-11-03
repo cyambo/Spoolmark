@@ -40,6 +40,10 @@ export interface Sticker {
   layerHeightMm: number
   maxLayers: number
   lighting: LightingMode
+  /** Max angle (deg) between the projector and the surface normal */
+  wrapDeg: number
+  /** Projection grid resolution along the sticker width */
+  projectRes: number
 }
 
 export interface AppState {

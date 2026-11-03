@@ -2,8 +2,13 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, Sticker } from '../types'
 import { quantizeStickerToPalette, loadImage } from './color'
-import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
 import { applyStickerBooleans } from './stickerBoolean'
+import {
+  buildProjectedCellPrism,
+  projectStickerField,
+  stickerProjectionRes,
+  type ProjectionField,
+} from './stickerProjection'
 import { stackStickerGrid, stickerStackOptions, stickerUsesStack } from './tdStack'
 
 function solidMaterial(color: string, name: string) {
@@ -13,16 +18,6 @@ function solidMaterial(color: string, name: string) {
     metalness: 0.05,
     name,
   })
-}
-
-function stickerGrid(sticker: Sticker) {
-  const grid = Math.max(
-    8,
-    Math.min(28, Math.round(Math.max(sticker.width, sticker.height) * 3)),
-  )
-  const gridW = grid
-  const gridH = Math.max(8, Math.round(grid * (sticker.height / Math.max(sticker.width, 0.001))))
-  return { gridW, gridH, cellW: sticker.width / gridW, cellH: sticker.height / gridH }
 }
 
 function addMergedFilamentMeshes(
@@ -45,64 +40,80 @@ function addMergedFilamentMeshes(
   }
 }
 
-async function buildNearestParts(
+async function cellMask(
   sticker: Sticker,
   filaments: Filament[],
-  byFilament: Map<number, THREE.BufferGeometry[]>,
   gridW: number,
   gridH: number,
-  cellW: number,
-  cellH: number,
-) {
-  const usesColor = sticker.mode === 'color' || sticker.mode === 'combined'
-  const depth = stickerDepthMm(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-  const offset = stickerCenterOffset(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-
-  let indices: Int16Array
-  if (usesColor) {
-    indices = await quantizeStickerToPalette(
+): Promise<Int16Array> {
+  if (sticker.mode === 'color' || sticker.mode === 'combined') {
+    return quantizeStickerToPalette(
       sticker.imageDataUrl,
       filaments.map((f) => f.color),
       gridW,
       gridH,
       Math.min(sticker.maxColors, filaments.length),
     )
-  } else {
-    indices = new Int16Array(gridW * gridH).fill(0)
-    const img = await loadImage(sticker.imageDataUrl)
-    const canvas = document.createElement('canvas')
-    canvas.width = gridW
-    canvas.height = gridH
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.drawImage(img, 0, 0, gridW, gridH)
-    const { data } = ctx.getImageData(0, 0, gridW, gridH)
-    for (let i = 0; i < indices.length; i++) {
-      if (data[i * 4 + 3] < 24) indices[i] = -1
-    }
   }
+  const indices = new Int16Array(gridW * gridH).fill(0)
+  const img = await loadImage(sticker.imageDataUrl)
+  const canvas = document.createElement('canvas')
+  canvas.width = gridW
+  canvas.height = gridH
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return indices
+  ctx.drawImage(img, 0, 0, gridW, gridH)
+  const { data } = ctx.getImageData(0, 0, gridW, gridH)
+  for (let i = 0; i < indices.length; i++) {
+    if (data[i * 4 + 3] < 24) indices[i] = -1
+  }
+  return indices
+}
 
-  for (let gy = 0; gy < gridH; gy++) {
-    for (let gx = 0; gx < gridW; gx++) {
-      const idx = indices[gy * gridW + gx]
+function pushCell(
+  byFilament: Map<number, THREE.BufferGeometry[]>,
+  field: ProjectionField,
+  gx: number,
+  gy: number,
+  filamentIndex: number,
+  inner: number,
+  outer: number,
+) {
+  if (outer - inner < 0.01) return
+  const prism = buildProjectedCellPrism(field, gx, gy, inner, outer)
+  if (!prism) return
+  const list = byFilament.get(filamentIndex) ?? []
+  list.push(prism)
+  byFilament.set(filamentIndex, list)
+}
+
+async function buildNearestParts(
+  sticker: Sticker,
+  filaments: Filament[],
+  field: ProjectionField,
+  byFilament: Map<number, THREE.BufferGeometry[]>,
+) {
+  const indices = await cellMask(sticker, filaments, field.gridW, field.gridH)
+  const inner =
+    sticker.mode === 'recess'
+      ? -sticker.recessMm
+      : sticker.mode === 'combined'
+        ? -sticker.recessMm
+        : 0.02
+  const outer =
+    sticker.mode === 'raise'
+      ? sticker.raiseMm
+      : sticker.mode === 'combined'
+        ? sticker.raiseMm
+        : sticker.mode === 'recess'
+          ? 0
+          : 0.02 + sticker.shellMm
+
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      const idx = indices[gy * field.gridW + gx]
       if (idx < 0) continue
-      const lx = (gx + 0.5) / gridW - 0.5
-      const ly = 0.5 - (gy + 0.5) / gridH
-      const box = new THREE.BoxGeometry(cellW * 0.98, cellH * 0.98, depth)
-      box.translate(lx * sticker.width, ly * sticker.height, offset)
-      const list = byFilament.get(idx) ?? []
-      list.push(box)
-      byFilament.set(idx, list)
+      pushCell(byFilament, field, gx, gy, idx, inner, outer)
     }
   }
 }
@@ -111,46 +122,40 @@ async function buildStackedParts(
   sticker: Sticker,
   filaments: Filament[],
   baseColor: string,
+  field: ProjectionField,
   byFilament: Map<number, THREE.BufferGeometry[]>,
-  gridW: number,
-  gridH: number,
-  cellW: number,
-  cellH: number,
 ) {
   const options = stickerStackOptions(sticker)
   const recipes = await stackStickerGrid(
     sticker.imageDataUrl,
     filaments,
     baseColor,
-    gridW,
-    gridH,
+    field.gridW,
+    field.gridH,
     options,
   )
 
-  for (let gy = 0; gy < gridH; gy++) {
-    for (let gx = 0; gx < gridW; gx++) {
-      const recipe = recipes[gy * gridW + gx]
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      const recipe = recipes[gy * field.gridW + gx]
       if (!recipe || recipe.runs.length === 0) continue
-      const lx = (gx + 0.5) / gridW - 0.5
-      const ly = 0.5 - (gy + 0.5) / gridH
       const stackH = recipe.layerIndices.length * options.layerHeightMm
-      const startZ =
+      let cursor =
         sticker.mode === 'recess'
-          ? -stackH - 0.02
+          ? -stackH
           : sticker.mode === 'combined'
             ? -sticker.recessMm
             : 0.02
-      let cursor = startZ
       for (const run of recipe.runs) {
-        const box = new THREE.BoxGeometry(cellW * 0.98, cellH * 0.98, run.thicknessMm)
-        box.translate(
-          lx * sticker.width,
-          ly * sticker.height,
-          cursor + run.thicknessMm / 2,
+        pushCell(
+          byFilament,
+          field,
+          gx,
+          gy,
+          run.filamentIndex,
+          cursor,
+          cursor + run.thicknessMm,
         )
-        const list = byFilament.get(run.filamentIndex) ?? []
-        list.push(box)
-        byFilament.set(run.filamentIndex, list)
         cursor += run.thicknessMm
       }
     }
@@ -162,48 +167,23 @@ async function buildStickerParts(
   filaments: Filament[],
   parent: THREE.Object3D,
   baseColor: string,
+  baseGeometry: THREE.BufferGeometry,
 ) {
   if (filaments.length === 0) return
 
-  const { gridW, gridH, cellW, cellH } = stickerGrid(sticker)
+  const { gridW, gridH } = stickerProjectionRes(sticker)
+  const field = projectStickerField(baseGeometry, sticker, gridW, gridH)
   const byFilament = new Map<number, THREE.BufferGeometry[]>()
 
   if (stickerUsesStack(sticker)) {
-    await buildStackedParts(
-      sticker,
-      filaments,
-      baseColor,
-      byFilament,
-      gridW,
-      gridH,
-      cellW,
-      cellH,
-    )
+    await buildStackedParts(sticker, filaments, baseColor, field, byFilament)
   } else {
-    await buildNearestParts(
-      sticker,
-      filaments,
-      byFilament,
-      gridW,
-      gridH,
-      cellW,
-      cellH,
-    )
+    await buildNearestParts(sticker, filaments, field, byFilament)
   }
 
   const group = new THREE.Group()
   group.name = sticker.name
-  group.position.set(...sticker.position)
-
-  const z = new THREE.Vector3(...sticker.normal).normalize()
-  const up = Math.abs(z.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)
-  const x = new THREE.Vector3().crossVectors(up, z).normalize()
-  const y = new THREE.Vector3().crossVectors(z, x).normalize()
-  const basis = new THREE.Matrix4().makeBasis(x, y, z)
-  const q = new THREE.Quaternion().setFromRotationMatrix(basis)
-  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sticker.rotation))
-  group.quaternion.copy(q)
-
+  group.userData.coverage = field.coverage
   addMergedFilamentMeshes(group, sticker, filaments, byFilament)
 
   if (group.children.length === 0) {
@@ -249,7 +229,7 @@ export async function buildPrintableScene(options: {
   root.add(base)
 
   for (const sticker of stickers) {
-    await buildStickerParts(sticker, filaments, root, baseColor)
+    await buildStickerParts(sticker, filaments, root, baseColor, baseGeometry)
   }
 
   root.updateMatrixWorld(true)

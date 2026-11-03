@@ -23,6 +23,8 @@ describe('sticker defaults', () => {
     expect(next.matchMode).toBe('stack')
     expect(next.layerHeightMm).toBe(0.08)
     expect(next.lighting).toBe('front')
+    expect(next.wrapDeg).toBe(80)
+    expect(next.projectRes).toBe(20)
   })
 
   it('returns starter prefs when storage is empty', () => {

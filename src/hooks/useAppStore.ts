@@ -176,6 +176,8 @@ export function useAppStore() {
         layerHeightMm: prefs.layerHeightMm,
         maxLayers: prefs.maxLayers,
         lighting: prefs.lighting,
+        wrapDeg: prefs.wrapDeg,
+        projectRes: prefs.projectRes,
       }
       setStickers((prev) => [...prev, sticker])
       setSelectedStickerId(id)
@@ -198,6 +200,8 @@ export function useAppStore() {
           maxLayers: next.maxLayers,
           lighting: next.lighting,
           mode: next.mode,
+          wrapDeg: next.wrapDeg,
+          projectRes: next.projectRes,
         })
         return next
       }),
@@ -224,6 +228,7 @@ export function useAppStore() {
     selectedSticker,
     placeMode,
     pendingImage,
+    pendingSize,
     baseFilamentId,
     status,
     setStatus,
