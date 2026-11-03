@@ -1,0 +1,43 @@
+export type StickerMode = 'color' | 'raise' | 'recess' | 'combined'
+
+export interface Filament {
+  id: string
+  name: string
+  color: string
+  td?: number
+  source: 'manual' | 'td1s'
+}
+
+export interface Sticker {
+  id: string
+  name: string
+  imageDataUrl: string
+  /** Local-space hit point on the model */
+  position: [number, number, number]
+  /** Local-space surface normal */
+  normal: [number, number, number]
+  /** Extra spin around the surface normal (radians) */
+  rotation: number
+  width: number
+  height: number
+  mode: StickerMode
+  /** Outward extrusion for raise / combined (mm) */
+  raiseMm: number
+  /** Inward extrusion for recess / combined (mm) */
+  recessMm: number
+  /** Thin shell thickness for color-only (mm) */
+  shellMm: number
+  /** Max distinct filaments used when quantizing this sticker */
+  maxColors: number
+}
+
+export interface AppState {
+  modelUrl: string | null
+  modelName: string | null
+  filaments: Filament[]
+  stickers: Sticker[]
+  selectedStickerId: string | null
+  placeMode: boolean
+  pendingImage: string | null
+  baseFilamentId: string | null
+}
