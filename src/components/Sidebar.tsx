@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
-import { isWebSerialSupported, readTd1sOnce, requestTd1sPort } from '../lib/td1s'
+import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
@@ -80,19 +80,22 @@ export function Sidebar({
     store.setStatus(`Added ${name}`)
   }
 
-  const scanTd1s = async (anyPort = false) => {
+  const scanTd1s = async (forcePrompt = false) => {
     if (!isWebSerialSupported()) {
       store.setStatus('Web Serial needs Chrome or Edge on desktop')
       return
     }
     setScanning(true)
     store.setStatus(
-      anyPort
-        ? 'Pick the TD-1S USB serial port from the list…'
-        : 'Select your TD-1S (USB) in the browser port picker…',
+      forcePrompt
+        ? 'Pick the TD-1 USB serial port (cu.usbmodem… on Mac)…'
+        : 'Connecting to TD-1 over USB…',
     )
     try {
-      const port = await requestTd1sPort({ anyPort })
+      const port = await acquireTd1sPort({
+        forcePrompt,
+        onStatus: (message) => store.setStatus(message),
+      })
       const m = await readTd1sOnce(port, {
         timeoutMs: 60000,
         onStatus: (message) => store.setStatus(message),
@@ -107,11 +110,7 @@ export function Sidebar({
       store.setStatus(`Scanned ${m.color} · TD ${m.td}`)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'NotFoundError') {
-        store.setStatus(
-          anyPort
-            ? 'No serial port selected'
-            : 'TD-1S not listed — use a data USB cable, or try “Any serial port”',
-        )
+        store.setStatus('No serial port selected')
       } else {
         store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
       }
@@ -355,7 +354,7 @@ export function Sidebar({
             onClick={() => void scanTd1s(false)}
             disabled={scanning || store.filaments.length >= 16}
           >
-            {scanning ? 'Listening for TD-1S…' : 'Scan with TD-1S (USB)'}
+            {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
           </button>
           <button
             type="button"
@@ -363,12 +362,12 @@ export function Sidebar({
             onClick={() => void scanTd1s(true)}
             disabled={scanning || store.filaments.length >= 16}
           >
-            Any serial port…
+            Pick USB port…
           </button>
           <p className="hint">
-            USB device — Chrome/Edge desktop, data-capable cable. After you pick the port,{' '}
-            <strong>insert filament</strong> and leave it in; the TD-1S only sends a reading then.
-            Close HueForge if it has the port locked.
+            Uses a previously paired TD-1 USB port when available (skips Chrome’s Connect dialog).
+            Otherwise pick <code>cu.usbmodem…</code>. Then <strong>insert filament</strong> — close
+            HueForge if the port is locked.
           </p>
           {!isWebSerialSupported() && (
             <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
