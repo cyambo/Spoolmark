@@ -5,9 +5,10 @@
 1. Upload an STL
 2. Rotate the **model** (camera stays fixed)
 3. Build a **localStorage filament library** (manual or **TD-1S** via Web Serial; import/export JSON)
-4. Place multiple image stickers (color / raise / recess / combined)
-5. Match sticker colors with **nearest solid** or **HueForge-style TD stacks**
-6. Export a **multi-mesh GLB** or **multi-material 3MF** (base + one body per filament) for slicers that auto-split materials
+4. Place multiple image stickers (color / raise / lower / combined)
+5. **Raise** boolean-unions the silhouette into the model; **lower** boolean-cuts a pocket
+6. Match sticker colors with **nearest solid** or **HueForge-style TD stacks**
+7. Export a **multi-mesh GLB** or **multi-material 3MF** (base + one body per filament) for slicers that auto-split materials
 
 ## Run
 
@@ -23,7 +24,7 @@ npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
 
-TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial).
+TD-1S live capture requires **Chrome or Edge on desktop** (Web Serial). You can also paste a TD-1S CSV line.
 
 ## Color model
 
@@ -42,5 +43,6 @@ TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial).
 ## Library
 
 - Filament library lives in `localStorage` (`stick-stl-filament-library-v1`) and can be exported/imported as JSON.
-- Raise/recess are solid shells along the surface normal; recess does not boolean-cut the base mesh yet.
+- **Raise** unions the sticker silhouette into the base. **Lower** subtracts a pocket. Combined does both. Color / TD-stack cells stay separate filament bodies.
+- **TD-1S**: connect over Web Serial (VID `0xE4B2` / PID `0x0045`, 115200) and save live readings, or paste a CSV line (`fields[4]=TD`, `fields[5]=hex`).
 - Stickers are multiple independent objects per model.

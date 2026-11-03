@@ -3,7 +3,7 @@ import type { Sticker, StickerMode } from '../types'
 const MODES: { id: StickerMode; label: string }[] = [
   { id: 'color', label: 'Color' },
   { id: 'raise', label: 'Raise' },
-  { id: 'recess', label: 'Recess' },
+  { id: 'recess', label: 'Lower' },
   { id: 'combined', label: 'Combined' },
 ]
 
@@ -105,9 +105,15 @@ export function StickerEditor({
           />
         </label>
       )}
+      {(sticker.mode === 'raise' || sticker.mode === 'combined') && (
+        <p className="hint">Raise boolean-unions the silhouette into the model.</p>
+      )}
+      {(sticker.mode === 'recess' || sticker.mode === 'combined') && (
+        <p className="hint">Lower boolean-cuts a pocket into the model.</p>
+      )}
       {(sticker.mode === 'recess' || sticker.mode === 'combined') && (
         <label>
-          Recess {sticker.recessMm.toFixed(2)} mm
+          Lower {sticker.recessMm.toFixed(2)} mm
           <input
             type="range"
             min={0.1}

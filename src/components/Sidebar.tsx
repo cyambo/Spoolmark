@@ -236,8 +236,9 @@ export function Sidebar({
           </button>
         </div>
         <p className="hint">
-          Same printable scene either way: base + one body per filament. HueForge-style TD stacks
-          become layered shells. GLB for MakerWorld-style imports; 3MF for Bambu / Prusa / Cura.
+          Same printable scene either way: base + one body per filament. Raise / lower boolean the
+          base mesh; HueForge-style TD stacks become layered shells. GLB for MakerWorld-style
+          imports; 3MF for Bambu / Prusa / Cura.
         </p>
       </details>
 

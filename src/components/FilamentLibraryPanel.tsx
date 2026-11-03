@@ -1,7 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { defaultLibrary, exportLibraryJson } from '../lib/filamentLibrary'
-import { isWebSerialSupported, readTd1sOnce, requestTd1sPort } from '../lib/td1s'
+import {
+  SAMPLE_TD1S_LINE,
+  Td1sLiveReader,
+  isWebSerialSupported,
+  parseTd1sMeasurement,
+  type Td1sMeasurement,
+} from '../lib/td1s'
 
 export function FilamentLibraryPanel({ store }: { store: AppStore }) {
   const importInput = useRef<HTMLInputElement>(null)
@@ -9,7 +15,17 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
   const [query, setQuery] = useState('')
-  const [scanning, setScanning] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [liveReading, setLiveReading] = useState<Td1sMeasurement | null>(null)
+  const [pasteLine, setPasteLine] = useState('')
+  const readerRef = useRef<Td1sLiveReader | null>(null)
+
+  useEffect(
+    () => () => {
+      void readerRef.current?.stop()
+    },
+    [],
+  )
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -34,29 +50,61 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
     store.setStatus(`${name} saved to this browser’s filament library`)
   }
 
-  const scanTd1s = async () => {
+  const saveMeasurement = (m: Td1sMeasurement) => {
+    const name = `TD-1S ${m.color}`
+    store.addFilament({
+      name,
+      color: m.color,
+      td: m.td,
+      source: 'td1s',
+    })
+    store.setStatus(`Saved ${m.color} · TD ${m.td} to the local library`)
+  }
+
+  const connectTd1s = async () => {
     if (!isWebSerialSupported()) {
       store.setStatus('Web Serial needs Chrome or Edge on desktop')
       return
     }
-    setScanning(true)
-    store.setStatus('Select your TD-1S, then insert filament…')
-    try {
-      const port = await requestTd1sPort()
-      const m = await readTd1sOnce(port, 45000)
-      const name = `TD-1S ${m.color}`
-      store.addFilament({
-        name,
-        color: m.color,
-        td: m.td,
-        source: 'td1s',
-      })
-      store.setStatus(`Saved ${m.color} · TD ${m.td} to the local library`)
-    } catch (err) {
-      store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
-    } finally {
-      setScanning(false)
+    if (listening) {
+      await readerRef.current?.stop()
+      readerRef.current = null
+      setListening(false)
+      store.setStatus('TD-1S disconnected')
+      return
     }
+    store.setStatus('Select your TD-1S, then insert filament…')
+    const reader = new Td1sLiveReader()
+    readerRef.current = reader
+    try {
+      await reader.start(
+        (measurement) => {
+          setLiveReading(measurement)
+          store.setStatus(`TD-1S live · ${measurement.color} · TD ${measurement.td}`)
+        },
+        (error) => {
+          setListening(false)
+          store.setStatus(error.message)
+        },
+      )
+      setListening(true)
+      store.setStatus('TD-1S listening — insert filament to capture TD and color')
+    } catch (err) {
+      readerRef.current = null
+      setListening(false)
+      store.setStatus(err instanceof Error ? err.message : 'TD-1S connect failed')
+    }
+  }
+
+  const savePastedLine = () => {
+    const parsed = parseTd1sMeasurement(pasteLine.trim())
+    if (!parsed) {
+      store.setStatus('That is not a TD-1S CSV line (need TD in field 5 and hex in field 6)')
+      return
+    }
+    setLiveReading(parsed)
+    saveMeasurement(parsed)
+    setPasteLine('')
   }
 
   const exportLib = () => {
@@ -191,11 +239,48 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
         </button>
       </div>
 
-      <button type="button" className="btn secondary" onClick={scanTd1s} disabled={scanning}>
-        {scanning ? 'Waiting for TD-1S…' : 'Scan with TD-1S'}
-      </button>
+      <div className="td1s-live">
+        <button type="button" className="btn secondary" onClick={() => void connectTd1s()}>
+          {listening ? 'Disconnect TD-1S' : 'Connect TD-1S'}
+        </button>
+        {liveReading && (
+          <div className="live-reading">
+            <span className="live-swatch" style={{ background: liveReading.color }} />
+            <span>
+              {liveReading.color} · TD {liveReading.td}
+            </span>
+            <button type="button" className="btn" onClick={() => saveMeasurement(liveReading)}>
+              Save reading
+            </button>
+          </div>
+        )}
+        <div className="paste-row">
+          <input
+            placeholder="Paste TD-1S CSV line"
+            value={pasteLine}
+            onChange={(e) => setPasteLine(e.target.value)}
+            aria-label="TD-1S CSV line"
+          />
+          <button type="button" className="btn" onClick={savePastedLine}>
+            Save line
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setPasteLine(SAMPLE_TD1S_LINE)}
+          >
+            Sample
+          </button>
+        </div>
+      </div>
       {!isWebSerialSupported() && (
-        <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
+        <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop or paste a CSV line.</p>
+      )}
+      {isWebSerialSupported() && (
+        <p className="hint">
+          Live listen over Web Serial (115200, VID E4B2 / PID 0045). Keep the port open and save each
+          filament, or paste a CSV line from the OLED / serial monitor.
+        </p>
       )}
 
       <input
