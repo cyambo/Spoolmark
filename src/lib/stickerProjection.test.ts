@@ -46,9 +46,9 @@ describe('sticker projection', () => {
     patch!.dispose()
   })
 
-  it('wraps onto a neighboring face when wrap angle allows it', () => {
+  it('wraps the full image onto a neighboring cube face', () => {
     const geometry = cube()
-    const tight = projectStickerField(
+    const field = projectStickerField(
       geometry,
       {
         position: [9, 0, 10],
@@ -56,26 +56,14 @@ describe('sticker projection', () => {
         rotation: 0,
         width: 8,
         height: 8,
-        wrapDeg: 40,
+        wrapDeg: 80,
       },
       10,
       10,
     )
-    const wrap = projectStickerField(
-      geometry,
-      {
-        position: [9, 0, 10],
-        normal: [0, 0, 1],
-        rotation: 0,
-        width: 8,
-        height: 8,
-        wrapDeg: 120,
-      },
-      10,
-      10,
-    )
-    expect(wrap.coverage).toBeGreaterThan(tight.coverage)
-    expect(wrap.coverage).toBeGreaterThan(0.55)
+    expect(field.coverage).toBeGreaterThan(0.95)
+    const zs = field.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.z)
+    expect(Math.min(...zs)).toBeLessThan(9.4)
     geometry.dispose()
   })
 
@@ -155,21 +143,24 @@ describe('sticker projection', () => {
     patch!.dispose()
   })
 
-  it('wraps around a torus tube when the cone is wide enough', () => {
+  it('wraps the full image around a torus tube', () => {
     const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
     geometry.computeVertexNormals()
-    const pose = {
-      position: [13.2, 0, 0] as [number, number, number],
-      normal: [1, 0, 0] as [number, number, number],
-      rotation: 0,
-      width: 12,
-      height: 10,
-    }
-    const tight = projectStickerField(geometry, { ...pose, wrapDeg: 45 }, 18, 14)
-    const wrap = projectStickerField(geometry, { ...pose, wrapDeg: 130 }, 18, 14)
-    expect(wrap.coverage).toBeGreaterThan(tight.coverage)
-    expect(wrap.coverage).toBeGreaterThan(0.6)
-    const xs = wrap.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.x)
+    const field = projectStickerField(
+      geometry,
+      {
+        position: [13.2, 0, 0],
+        normal: [1, 0, 0],
+        rotation: 0,
+        width: 12,
+        height: 10,
+        wrapDeg: 80,
+      },
+      18,
+      14,
+    )
+    expect(field.coverage).toBeGreaterThan(0.95)
+    const xs = field.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.x)
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(2)
     geometry.dispose()
   })
@@ -508,14 +499,14 @@ describe('sticker projection', () => {
         position: [hit.point.x, hit.point.y, hit.point.z],
         normal: [hit.face!.normal.x, hit.face!.normal.y, hit.face!.normal.z],
         rotation: 0,
-        width: 5,
-        height: 5,
-        wrapDeg: 90,
+        width: 10,
+        height: 10,
+        wrapDeg: 80,
       },
       16,
       16,
     )
-    expect(field.coverage).toBeGreaterThan(0.8)
+    expect(field.coverage).toBeGreaterThan(0.95)
     const corners = [
       field.hits[0],
       field.hits[16],
@@ -546,9 +537,9 @@ describe('sticker projection', () => {
 
     const sizeY = maxY - minY
     const sizeZ = maxZ - minZ
-    expect(sizeY).toBeGreaterThan(3.2)
-    expect(sizeZ).toBeGreaterThan(3.2)
-    expect(Math.min(sizeY, sizeZ) / Math.max(sizeY, sizeZ)).toBeGreaterThan(0.65)
+    expect(sizeY).toBeGreaterThan(5)
+    expect(sizeZ).toBeGreaterThan(4)
+    expect(Math.min(sizeY, sizeZ) / Math.max(sizeY, sizeZ)).toBeGreaterThan(0.45)
 
     const midLeft = field.hits[8 * 17]
     const midRight = field.hits[8 * 17 + 16]

@@ -41,6 +41,11 @@ export interface ProjectionTarget {
 
 const _ray = new THREE.Ray()
 const _planePoint = new THREE.Vector3()
+const _walk = new THREE.Vector3()
+const _prev = new THREE.Vector3()
+const _tbx = new THREE.Vector3()
+const _tby = new THREE.Vector3()
+const _tn = new THREE.Vector3()
 const _closest = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
 const _triA = new THREE.Vector3()
 const _triB = new THREE.Vector3()
@@ -48,7 +53,6 @@ const _triC = new THREE.Vector3()
 const _ab = new THREE.Vector3()
 const _ac = new THREE.Vector3()
 const _faceN = new THREE.Vector3()
-const _hitNormal = new THREE.Vector3()
 
 export function stickerWrapDeg(sticker: { wrapDeg?: number }): number {
   const value = sticker.wrapDeg ?? 80
@@ -127,107 +131,107 @@ function hitNormal(geometry: THREE.BufferGeometry, hit: THREE.Intersection): THR
   return new THREE.Vector3(0, 0, 1)
 }
 
-function projectionDepthLimit(frame: ProjectionFrame, reach: number) {
-  const span = Math.min(frame.width, frame.height)
-  return Math.max(2.2, Math.min(reach * 0.45, span * 0.5))
+function transportBasis(bx: THREE.Vector3, by: THREE.Vector3, n: THREE.Vector3) {
+  bx.addScaledVector(n, -bx.dot(n))
+  if (bx.lengthSq() < 1e-10) bx.crossVectors(by, n)
+  bx.normalize()
+  by.copy(n).cross(bx).normalize()
 }
 
-function projectionClosestLimit(frame: ProjectionFrame) {
-  const span = Math.min(frame.width, frame.height)
-  return Math.min(2.4, Math.max(0.9, span * 0.22))
+function surfaceNormal(
+  geometry: THREE.BufferGeometry,
+  faceIndex: number,
+  previous: THREE.Vector3,
+): THREE.Vector3 {
+  const n = triangleNormal(geometry, faceIndex)
+  if (n.dot(previous) < 0) n.negate()
+  return n
 }
 
-/** Sit the tangent plane on the mesh so rays start on the clicked surface. */
-function snapFrameToSurface(
+function snapOrigin(
   bvh: MeshBVH,
   geometry: THREE.BufferGeometry,
   frame: ProjectionFrame,
-  minAlign: number,
-) {
+): { point: THREE.Vector3; normal: THREE.Vector3 } | null {
   const closest = bvh.closestPointToPoint(frame.origin, _closest, 0, 3)
   if (closest && closest.distance < 0.85) {
+    const normal = surfaceNormal(geometry, closest.faceIndex, frame.z)
     frame.origin.copy(closest.point)
-    return
+    return { point: closest.point.clone(), normal }
   }
   _ray.origin.copy(frame.origin).addScaledVector(frame.z, 2.5)
   _ray.direction.copy(frame.z).multiplyScalar(-1)
   const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, 8)
   if (cast?.point) {
     const normal = hitNormal(geometry, cast)
-    if (normal.dot(frame.z) >= minAlign * 0.45) {
-      frame.origin.copy(cast.point)
-    }
+    if (normal.dot(frame.z) < 0) normal.negate()
+    frame.origin.copy(cast.point)
+    return { point: cast.point.clone(), normal }
   }
-}
-
-function acceptHit(
-  point: THREE.Vector3,
-  normal: THREE.Vector3,
-  frame: ProjectionFrame,
-  u: number,
-  v: number,
-  dist: number,
-  minAlign: number,
-  maxDepth: number,
-): ProjectedHit | null {
-  const depth = _planePoint.dot(frame.z) - point.dot(frame.z)
-  if (depth < -0.4 || depth > maxDepth) return null
-  _hitNormal.copy(normal)
-  if (_hitNormal.dot(frame.z) < 0 && dist < 0.55) _hitNormal.negate()
-  if (_hitNormal.dot(frame.z) < minAlign) return null
-  return { point: point.clone(), normal: _hitNormal.clone(), u, v, dist }
+  if (!closest) return null
+  const normal = surfaceNormal(geometry, closest.faceIndex, frame.z)
+  frame.origin.copy(closest.point)
+  return { point: closest.point.clone(), normal }
 }
 
 /**
- * Project one UV of the sticker square onto the nearest facing surface.
- * A short ray from the tangent plane keeps the outline square and avoids
- * punching through a torus hole or wrapping the back of the tube.
+ * Walk one UV of the sticker square along the surface so the image wraps
+ * instead of being clipped to the facing sheet.
  */
 function projectPoint(
   bvh: MeshBVH,
   geometry: THREE.BufferGeometry,
   frame: ProjectionFrame,
+  start: { point: THREE.Vector3; normal: THREE.Vector3 },
   u: number,
   v: number,
-  reach: number,
-  minAlign: number,
 ): ProjectedHit | null {
   const lx = (u - 0.5) * frame.width
   const ly = (0.5 - v) * frame.height
-  _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
+  const targetDist = Math.hypot(lx, ly)
+  if (targetDist < 1e-5) {
+    return { point: start.point.clone(), normal: start.normal.clone(), u, v, dist: 0 }
+  }
+  const dx = lx / targetDist
+  const dy = ly / targetDist
 
-  const maxDepth = projectionDepthLimit(frame, reach)
-  const maxClosest = projectionClosestLimit(frame)
+  _walk.copy(start.point)
+  _tn.copy(start.normal)
+  _tbx.copy(frame.x)
+  _tby.copy(frame.y)
+  transportBasis(_tbx, _tby, _tn)
 
-  _ray.origin.copy(_planePoint).addScaledVector(frame.z, 0.4)
-  _ray.direction.copy(frame.z).multiplyScalar(-1)
-  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, maxDepth + 0.8)
-  if (cast?.point) {
-    const accepted = acceptHit(
-      cast.point,
-      hitNormal(geometry, cast),
-      frame,
-      u,
-      v,
-      cast.distance,
-      minAlign,
-      maxDepth,
-    )
-    if (accepted) return accepted
+  const step = Math.min(0.4, Math.max(0.14, targetDist / 18))
+  let traveled = 0
+  while (traveled < targetDist - 1e-6) {
+    const ds = Math.min(step, targetDist - traveled)
+    _prev.copy(_walk)
+    _planePoint.copy(_walk).addScaledVector(_tbx, dx * ds).addScaledVector(_tby, dy * ds)
+    let snapped = bvh.closestPointToPoint(_planePoint, _closest, 0, ds * 2.8)
+    if (!snapped || snapped.distance > ds * 2.4) return null
+    _walk.copy(snapped.point)
+    if (_prev.distanceToSquared(_walk) < ds * ds * 0.1) {
+      _planePoint
+        .copy(_prev)
+        .addScaledVector(_tn, -Math.max(0.28, ds * 0.85))
+        .addScaledVector(_tbx, dx * ds)
+        .addScaledVector(_tby, dy * ds)
+      snapped = bvh.closestPointToPoint(_planePoint, _closest, 0, ds * 3.2)
+      if (!snapped || snapped.distance > ds * 2.8) return null
+      _walk.copy(snapped.point)
+    }
+    _tn.copy(surfaceNormal(geometry, snapped.faceIndex, _tn))
+    transportBasis(_tbx, _tby, _tn)
+    traveled += ds
   }
 
-  const closest = bvh.closestPointToPoint(_planePoint, _closest, 0, maxClosest)
-  if (!closest || closest.distance > maxClosest) return null
-  return acceptHit(
-    closest.point,
-    triangleNormal(geometry, closest.faceIndex),
-    frame,
+  return {
+    point: _walk.clone(),
+    normal: _tn.clone(),
     u,
     v,
-    closest.distance,
-    minAlign,
-    maxDepth,
-  )
+    dist: start.point.distanceTo(_walk),
+  }
 }
 
 export function projectStickerField(
@@ -238,19 +242,17 @@ export function projectStickerField(
 ): ProjectionField {
   const frame = projectionFrame(target)
   const bvh = ensureBoundsTree(geometry)
-  if (!geometry.boundingSphere) geometry.computeBoundingSphere()
-  const reach = Math.max(8, (geometry.boundingSphere?.radius ?? 20) * 1.6)
   const wrapDeg = stickerWrapDeg(target)
-  const minAlign = Math.cos((wrapDeg * Math.PI) / 180)
-
-  snapFrameToSurface(bvh, geometry, frame, minAlign)
+  const start = snapOrigin(bvh, geometry, frame)
 
   const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH))
-  for (let j = 0; j <= gridH; j++) {
-    for (let i = 0; i <= gridW; i++) {
-      const u = i / gridW
-      const v = j / gridH
-      hits[vertIndex(gridW, i, j)] = projectPoint(bvh, geometry, frame, u, v, reach, minAlign)
+  if (start) {
+    for (let j = 0; j <= gridH; j++) {
+      for (let i = 0; i <= gridW; i++) {
+        const u = i / gridW
+        const v = j / gridH
+        hits[vertIndex(gridW, i, j)] = projectPoint(bvh, geometry, frame, start, u, v)
+      }
     }
   }
 

@@ -117,8 +117,7 @@ export function StickerEditor({
       </label>
       {coverage != null && (
         <p className="hint">
-          Projects onto {Math.round(coverage * 100)}% of this pose. Raise / lower follow the surface
-          normals.
+          Wraps {Math.round(coverage * 100)}% of the image onto the surface. The stamp is not clipped.
         </p>
       )}
 
