@@ -38,8 +38,7 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 
 - Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base). The 3MF writes the shared Orca/Bambu mix-slot keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*`, with the base mesh assigned to the selected object filament.
 - Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
-- **Preview** uses Three/`@react-three/drei` **`Decal`** (`DecalGeometry`) so stickers sit on the mesh instead of floating plaques.
-- **Export** still builds printable solids with a UV surface walk (`three-mesh-bvh`): projected shells for full-color GLB and mix cell prisms for filament 3MF. Transparent pixels are omitted; openings are not capped.
+- **Preview** and **export** both project stickers with a UV surface walk (`three-mesh-bvh`) so images wrap around curves (cylinders, flutes) instead of clipping to a planar decal box. Export builds projected shells for full-color GLB and mix cell prisms for filament 3MF. Transparent pixels are omitted; openings are not capped.
 - **Raise** embosses a solid shell along those projected normals — it does not boolean-cut the base mesh.
 - Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Non-repairable meshes fail export with a clear error.
 

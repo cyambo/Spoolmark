@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
-import { Decal } from '@react-three/drei'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import {
+  buildProjectedPatch,
+  projectStickerField,
+  stickerProjectionRes,
+} from '../lib/stickerProjection'
 
 const _invWorld = new THREE.Matrix4()
 
@@ -25,25 +29,9 @@ function localHit(e: {
   }
 }
 
-/** Match drei Decal's normal-facing projector convention, then spin around the surface normal. */
-function decalRotation(
-  normal: [number, number, number],
-  spin: number,
-): [number, number, number] {
-  const o = new THREE.Object3D()
-  const n = new THREE.Vector3(...normal).normalize()
-  o.lookAt(n)
-  o.rotateZ(Math.PI)
-  o.rotateY(Math.PI)
-  o.rotateZ(spin)
-  return [o.rotation.x, o.rotation.y, o.rotation.z]
-}
-
-function projectorDepth(sticker: Pick<Sticker, 'width' | 'height' | 'raiseMm' | 'shellMm' | 'mode'>) {
-  const shell = sticker.mode === 'raise' ? sticker.raiseMm : sticker.shellMm
-  // Keep the projector shallow so thin walls / windows don't pick up the far side.
-  // (Stock DecalGeometry has no maxAngle filter.)
-  return Math.max(0.9, shell * 2 + 0.55)
+/** Keep the preview flush on the mesh; raise height is applied on export. */
+function previewOffset(ghost: boolean) {
+  return ghost ? 0.06 : 0.04
 }
 
 export function StlModel({
@@ -132,8 +120,9 @@ export function StlModel({
       <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
 
       {stickers.map((sticker) => (
-        <StickerDecal
+        <ProjectedSticker
           key={sticker.id}
+          source={prepared}
           sticker={sticker}
           selected={sticker.id === selectedStickerId}
           placeMode={placeMode}
@@ -145,7 +134,8 @@ export function StlModel({
       ))}
 
       {placeMode && pendingImage && hoverHit && (
-        <StickerDecal
+        <ProjectedSticker
+          source={prepared}
           sticker={{
             id: 'ghost',
             name: 'ghost',
@@ -159,6 +149,8 @@ export function StlModel({
             raiseMm: 0.4,
             shellMm: 0.2,
             maxColors: 8,
+            wrapDeg: 80,
+            projectRes: 14,
           }}
           selected={false}
           placeMode
@@ -173,7 +165,8 @@ export function StlModel({
   )
 }
 
-function StickerDecal({
+function ProjectedSticker({
+  source,
   sticker,
   selected,
   placeMode,
@@ -183,6 +176,7 @@ function StickerDecal({
   objectFilament,
   onSelect,
 }: {
+  source: THREE.BufferGeometry
   sticker: Sticker
   selected: boolean
   placeMode: boolean
@@ -204,8 +198,8 @@ function StickerDecal({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    // DecalGeometry UVs match typical image top-left; keep TextureLoader default flip.
-    t.flipY = true
+    // Projection UVs are image-space (v=0 at the sticker top); don't flip.
+    t.flipY = false
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
     return t
@@ -213,24 +207,24 @@ function StickerDecal({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const rotation = useMemo(
-    () => decalRotation(sticker.normal, sticker.rotation),
-    [sticker.normal, sticker.rotation],
-  )
+  const patch = useMemo(() => {
+    const { gridW, gridH } = stickerProjectionRes({
+      ...sticker,
+      projectRes: ghost
+        ? Math.min(sticker.projectRes ?? 20, 16)
+        : Math.max(sticker.projectRes ?? 20, 24),
+    })
+    const field = projectStickerField(source, sticker, gridW, gridH)
+    return buildProjectedPatch(field, previewOffset(!!ghost))
+  }, [source, sticker, ghost])
 
-  const scale: [number, number, number] = [
-    sticker.width,
-    sticker.height,
-    projectorDepth(sticker),
-  ]
+  useEffect(() => () => patch?.dispose(), [patch])
+
+  if (!patch) return null
 
   return (
-    <Decal
-      position={sticker.position}
-      rotation={rotation}
-      scale={scale}
-      polygonOffsetFactor={-4}
-      depthTest
+    <mesh
+      geometry={patch}
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
@@ -249,7 +243,8 @@ function StickerDecal({
         polygonOffset
         polygonOffsetFactor={-4}
         polygonOffsetUnits={-4}
+        side={THREE.FrontSide}
       />
-    </Decal>
+    </mesh>
   )
 }

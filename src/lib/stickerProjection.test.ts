@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   buildProjectedPatch,
   buildProjectedShell,
@@ -110,6 +111,93 @@ function testSpiralStaysOnSurface() {
   geometry.dispose()
 }
 
+/** Plain Y-axis cylinder — the case where planar DecalGeometry collapses to a thin ring. */
+function plainCylinder(radius = 20, height = 40, radial = 48, heightSegs = 24) {
+  const geometry = new THREE.CylinderGeometry(radius, radius, height, radial, heightSegs, true)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function testSquareWrapsOnCylinder() {
+  const radius = 20
+  const geometry = plainCylinder(radius)
+  const field = projectStickerField(
+    geometry,
+    {
+      position: [0, 0, radius],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 12,
+      height: 12,
+      wrapDeg: 80,
+    },
+    16,
+    16,
+  )
+  assert.ok(field.coverage > 0.85, `cylinder coverage ${field.coverage}`)
+
+  const patch = buildProjectedPatch(field, 0.04)
+  assert.ok(patch)
+  patch!.computeBoundingBox()
+  const size = new THREE.Vector3()
+  patch!.boundingBox!.getSize(size)
+
+  // Square sticker: axial (Y) and wrap (X chord) extents should both stay near 12,
+  // not collapse into a thin ring (tiny width or height).
+  assert.ok(size.y > 10, `axial size.y ${size.y}`)
+  assert.ok(size.x > 9, `wrap size.x ${size.x}`)
+  const aspect = size.y / Math.max(size.x, 1e-6)
+  assert.ok(aspect > 0.7 && aspect < 1.4, `aspect ${aspect}`)
+
+  for (const hit of field.hits) {
+    if (!hit) continue
+    const r = Math.hypot(hit.point.x, hit.point.z)
+    assert.ok(Math.abs(r - radius) < 0.35, `radius ${r}`)
+  }
+
+  geometry.dispose()
+  patch!.dispose()
+}
+
+function testHollowCylinderDoesNotRingInnerWall() {
+  const outer = 20
+  const inner = 16
+  const height = 36
+  const outerShell = plainCylinder(outer, height, 48, 20)
+  const innerShell = plainCylinder(inner, height, 48, 20)
+  // Negative X scale flips winding so recomputed normals face inward.
+  innerShell.scale(-1, 1, 1)
+  innerShell.computeVertexNormals()
+
+  const merged = mergeGeometries([outerShell, innerShell], false)
+  outerShell.dispose()
+  innerShell.dispose()
+  assert.ok(merged)
+  merged!.computeVertexNormals()
+
+  const field = projectStickerField(
+    merged!,
+    {
+      position: [0, 0, outer],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 14,
+      height: 14,
+      wrapDeg: 80,
+    },
+    16,
+    16,
+  )
+  const hits = field.hits.filter((h): h is NonNullable<typeof h> => !!h)
+  assert.ok(hits.length > 40, `hits ${hits.length}`)
+  for (const hit of hits) {
+    const r = Math.hypot(hit.point.x, hit.point.z)
+    // Stay on the outer wall — a planar decal box would also grab the inner wall (ring).
+    assert.ok(r > (outer + inner) / 2, `leaked to inner wall r=${r}`)
+  }
+  merged!.dispose()
+}
+
 function testDoesNotCapTorusHole() {
   const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
   geometry.computeVertexNormals()
@@ -148,6 +236,8 @@ const tests: [string, () => void][] = [
   ['wrapsOntoNeighborFace', testWrapsOntoNeighborFace],
   ['shellHasVolume', testShellHasVolume],
   ['spiralStaysOnSurface', testSpiralStaysOnSurface],
+  ['squareWrapsOnCylinder', testSquareWrapsOnCylinder],
+  ['hollowCylinderDoesNotRingInnerWall', testHollowCylinderDoesNotRingInnerWall],
   ['doesNotCapTorusHole', testDoesNotCapTorusHole],
 ]
 
