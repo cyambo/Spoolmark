@@ -134,20 +134,10 @@ function StickerMesh({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const usesSilhouette = sticker.mode === 'raise' || sticker.mode === 'recess'
+  const usesSilhouette = sticker.mode === 'raise'
   const q = stickerQuaternion(sticker.normal, sticker.rotation)
-  const offset = stickerCenterOffset(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-  const depth = stickerDepthMm(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
+  const offset = stickerCenterOffset(sticker.mode, sticker.raiseMm, sticker.shellMm)
+  const depth = stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm)
 
   const [silhouette, setSilhouette] = useState<THREE.BufferGeometry | null>(null)
 

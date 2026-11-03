@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { StickerMode } from '../types'
 
 /** Build a basis where +Z aligns with the surface normal. */
 export function stickerBasis(normal: THREE.Vector3): {
@@ -25,23 +26,20 @@ export function stickerQuaternion(
   return q.multiply(spin)
 }
 
-export function stickerDepthMm(mode: string, raiseMm: number, recessMm: number, shellMm: number) {
-  if (mode === 'raise') return Math.max(0.05, raiseMm)
-  if (mode === 'recess') return Math.max(0.05, recessMm)
-  if (mode === 'combined') return Math.max(0.05, raiseMm + recessMm)
+/** Coerce legacy recess/combined stickers to raise (emboss shell, no boolean cut). */
+export function normalizeStickerMode(mode: string): StickerMode {
+  if (mode === 'raise' || mode === 'recess' || mode === 'combined') return 'raise'
+  return 'color'
+}
+
+export function stickerDepthMm(mode: StickerMode | string, raiseMm: number, shellMm: number) {
+  const m = normalizeStickerMode(mode)
+  if (m === 'raise') return Math.max(0.05, raiseMm)
   return Math.max(0.05, shellMm)
 }
 
-/** Offset along normal so the shell sits mostly outside (raise) or mostly inside (recess). */
-export function stickerCenterOffset(
-  mode: string,
-  raiseMm: number,
-  recessMm: number,
-  shellMm: number,
-): number {
-  const depth = stickerDepthMm(mode, raiseMm, recessMm, shellMm)
-  if (mode === 'raise') return depth / 2 + 0.02
-  if (mode === 'recess') return -(depth / 2) - 0.02
-  if (mode === 'combined') return (raiseMm - recessMm) / 2
+/** Offset along normal so the shell sits mostly outside the surface. */
+export function stickerCenterOffset(mode: StickerMode | string, raiseMm: number, shellMm: number) {
+  const depth = stickerDepthMm(mode, raiseMm, shellMm)
   return depth / 2 + 0.02
 }

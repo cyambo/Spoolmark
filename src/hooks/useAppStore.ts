@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
+import { normalizeStickerMode } from '../lib/stickerFrame'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
@@ -230,7 +231,6 @@ export function useAppStore() {
         height: 20,
         mode: 'color',
         raiseMm: 0.4,
-        recessMm: 0.3,
         shellMm: 0.2,
         maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
       }
@@ -254,7 +254,7 @@ export function useAppStore() {
 
   const setStickerMode = useCallback(
     (id: string, mode: StickerMode) => {
-      updateSticker(id, { mode })
+      updateSticker(id, { mode: normalizeStickerMode(mode) })
     },
     [updateSticker],
   )
