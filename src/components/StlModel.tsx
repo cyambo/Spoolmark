@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { Filament, Sticker } from '../types'
 import { stickerCenterOffset, stickerQuaternion } from '../lib/stickerFrame'
+import { useBooleanedGeometry } from '../hooks/useBooleanedGeometry'
 import { useStackPreview } from '../hooks/useStackPreview'
 
 export function StlModel({
@@ -48,6 +49,8 @@ export function StlModel({
     return g
   }, [geometry])
 
+  const { geometry: displayGeom } = useBooleanedGeometry(prepared, stickers)
+
   useEffect(() => {
     geometryRef.current = prepared
     return () => {
@@ -59,7 +62,7 @@ export function StlModel({
     <group>
       <mesh
         ref={meshRef}
-        geometry={prepared}
+        geometry={displayGeom ?? prepared}
         castShadow
         receiveShadow
         onClick={(e) => {
@@ -83,7 +86,7 @@ export function StlModel({
         <meshStandardMaterial color={color} roughness={0.52} metalness={0.04} />
       </mesh>
       <lineSegments>
-        <edgesGeometry args={[prepared]} />
+        <edgesGeometry args={[displayGeom ?? prepared]} />
         <lineBasicMaterial color="#3a342c" transparent opacity={0.28} />
       </lineSegments>
 

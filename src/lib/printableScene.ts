@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Filament, Sticker } from '../types'
 import { quantizeStickerToPalette, loadImage } from './color'
 import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
+import { applyStickerBooleans } from './stickerBoolean'
 import { stackStickerGrid, stickerStackOptions, stickerUsesStack } from './tdStack'
 
 function solidMaterial(color: string, name: string) {
@@ -241,8 +242,10 @@ export async function buildPrintableScene(options: {
   const root = new THREE.Group()
   root.name = 'StickSTL'
 
-  const base = new THREE.Mesh(baseGeometry.clone(), solidMaterial(baseColor, baseName))
+  const booleaned = await applyStickerBooleans(baseGeometry, stickers)
+  const base = new THREE.Mesh(booleaned.geometry, solidMaterial(baseColor, baseName))
   base.name = baseName || 'Base'
+  base.userData.booleanOperations = booleaned.operations
   root.add(base)
 
   for (const sticker of stickers) {
