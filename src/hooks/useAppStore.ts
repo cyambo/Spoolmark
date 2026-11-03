@@ -1,46 +1,48 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Filament, Sticker, StickerMode } from '../types'
-
-const FILAMENT_KEY = 'stick-stl-filaments'
-
-function loadFilaments(): Filament[] {
-  try {
-    const raw = localStorage.getItem(FILAMENT_KEY)
-    if (!raw) return defaultFilaments()
-    const parsed = JSON.parse(raw) as Filament[]
-    return Array.isArray(parsed) && parsed.length ? parsed : defaultFilaments()
-  } catch {
-    return defaultFilaments()
-  }
-}
-
-function defaultFilaments(): Filament[] {
-  return [
-    { id: crypto.randomUUID(), name: 'Base Clay', color: '#C8B8A4', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Signal Red', color: '#C0392B', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Ocean Blue', color: '#2471A3', source: 'manual' },
-  ]
-}
+import {
+  LIBRARY_STORAGE_KEY,
+  activeFilaments,
+  createFilament,
+  loadLibrary,
+  mergeImportedLibrary,
+  normalizeHex,
+  parseLibrary,
+  saveLibrary,
+  type FilamentLibrary,
+} from '../lib/filamentLibrary'
 
 export function useAppStore() {
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
-  const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
+  const [library, setLibrary] = useState<FilamentLibrary>(() => loadLibrary())
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
-  const [baseFilamentId, setBaseFilamentId] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
 
   useEffect(() => {
-    localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
-  }, [filaments])
+    saveLibrary(library)
+  }, [library])
 
   useEffect(() => {
-    if (!baseFilamentId && filaments[0]) setBaseFilamentId(filaments[0].id)
-  }, [filaments, baseFilamentId])
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== LIBRARY_STORAGE_KEY || !event.newValue) return
+      try {
+        const parsed = parseLibrary(JSON.parse(event.newValue))
+        if (parsed) setLibrary(parsed)
+      } catch {
+        /* ignore bad sibling-tab writes */
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  const filaments = library.filaments
+  const palette = useMemo(() => activeFilaments(library), [library])
+  const baseFilamentId = library.baseFilamentId
 
   const selectedSticker = useMemo(
     () => stickers.find((s) => s.id === selectedStickerId) ?? null,
@@ -59,19 +61,75 @@ export function useAppStore() {
     setStatus(`Loaded ${file.name}`)
   }, [modelUrl])
 
-  const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
-    const next: Filament = { ...filament, id: crypto.randomUUID() }
-    setFilaments((prev) => [...prev, next])
+  const addFilament = useCallback((input: Omit<Filament, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const next = createFilament(input)
+    setLibrary((prev) => ({
+      ...prev,
+      filaments: [...prev.filaments, next],
+      activeIds: prev.activeIds.includes(next.id) ? prev.activeIds : [...prev.activeIds, next.id],
+      baseFilamentId: prev.baseFilamentId ?? next.id,
+    }))
     return next
   }, [])
 
   const updateFilament = useCallback((id: string, patch: Partial<Filament>) => {
-    setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
+    setLibrary((prev) => ({
+      ...prev,
+      filaments: prev.filaments.map((f) =>
+        f.id === id
+          ? {
+              ...f,
+              ...patch,
+              id: f.id,
+              color: patch.color ? normalizeHex(patch.color) : f.color,
+              updatedAt: new Date().toISOString(),
+            }
+          : f,
+      ),
+    }))
   }, [])
 
   const removeFilament = useCallback((id: string) => {
-    setFilaments((prev) => prev.filter((f) => f.id !== id))
-    setBaseFilamentId((cur) => (cur === id ? null : cur))
+    setLibrary((prev) => {
+      const filaments = prev.filaments.filter((f) => f.id !== id)
+      const activeIds = prev.activeIds.filter((fid) => fid !== id)
+      return {
+        ...prev,
+        filaments,
+        activeIds,
+        baseFilamentId: prev.baseFilamentId === id ? (activeIds[0] ?? filaments[0]?.id ?? null) : prev.baseFilamentId,
+      }
+    })
+  }, [])
+
+  const toggleFilamentActive = useCallback((id: string) => {
+    setLibrary((prev) => {
+      const on = prev.activeIds.includes(id)
+      if (on && prev.activeIds.length === 1) return prev
+      return {
+        ...prev,
+        activeIds: on ? prev.activeIds.filter((fid) => fid !== id) : [...prev.activeIds, id],
+      }
+    })
+  }, [])
+
+  const setBaseFilamentId = useCallback((id: string) => {
+    setLibrary((prev) => ({
+      ...prev,
+      baseFilamentId: id,
+      activeIds: prev.activeIds.includes(id) ? prev.activeIds : [...prev.activeIds, id],
+    }))
+  }, [])
+
+  const importLibrary = useCallback((raw: unknown, mode: 'replace' | 'merge' = 'merge') => {
+    const incoming = parseLibrary(raw)
+    if (!incoming) throw new Error('That file is not a Stick-STL filament library')
+    setLibrary((prev) => mergeImportedLibrary(prev, incoming, mode))
+    return incoming.filaments.length
+  }, [])
+
+  const replaceLibrary = useCallback((next: FilamentLibrary) => {
+    setLibrary(next)
   }, [])
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
@@ -101,7 +159,7 @@ export function useAppStore() {
         raiseMm: 0.4,
         recessMm: 0.3,
         shellMm: 0.2,
-        maxColors: Math.min(4, Math.max(1, filaments.length)),
+        maxColors: Math.min(4, Math.max(1, palette.length)),
       }
       setStickers((prev) => [...prev, sticker])
       setSelectedStickerId(id)
@@ -109,7 +167,7 @@ export function useAppStore() {
       setPlaceMode(false)
       setStatus('Sticker placed — adjust size and mode in the panel')
     },
-    [pendingImage, stickers.length, filaments.length],
+    [pendingImage, stickers.length, palette.length],
   )
 
   const updateSticker = useCallback((id: string, patch: Partial<Sticker>) => {
@@ -128,7 +186,9 @@ export function useAppStore() {
   return {
     modelUrl,
     modelName,
+    library,
     filaments,
+    palette,
     stickers,
     selectedStickerId,
     selectedSticker,
@@ -147,6 +207,9 @@ export function useAppStore() {
     addFilament,
     updateFilament,
     removeFilament,
+    toggleFilamentActive,
+    importLibrary,
+    replaceLibrary,
     beginPlaceSticker,
     placeStickerAt,
     updateSticker,

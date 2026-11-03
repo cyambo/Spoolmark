@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
-import { isWebSerialSupported, readTd1sOnce, requestTd1sPort } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
+import { FilamentLibraryPanel } from './FilamentLibraryPanel'
 
 const MODES: { id: StickerMode; label: string }[] = [
   { id: 'color', label: 'Color' },
@@ -22,14 +22,12 @@ export function Sidebar({
 }) {
   const stlInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
-  const [manualName, setManualName] = useState('')
-  const [manualColor, setManualColor] = useState('#C45C26')
-  const [manualTd, setManualTd] = useState('')
-  const [scanning, setScanning] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const baseFilament =
-    store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0]
+    store.palette.find((f) => f.id === store.baseFilamentId) ??
+    store.filaments.find((f) => f.id === store.baseFilamentId) ??
+    store.palette[0]
 
   const onStl = (file: File | undefined) => {
     if (!file) return
@@ -49,52 +47,13 @@ export function Sidebar({
     reader.readAsDataURL(file)
   }
 
-  const addManual = () => {
-    const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
-    const td = manualTd.trim() === '' ? undefined : Number(manualTd)
-    store.addFilament({
-      name,
-      color: manualColor,
-      td: Number.isFinite(td) ? td : undefined,
-      source: 'manual',
-    })
-    setManualName('')
-    setManualTd('')
-    store.setStatus(`Added ${name}`)
-  }
-
-  const scanTd1s = async () => {
-    if (!isWebSerialSupported()) {
-      store.setStatus('Web Serial needs Chrome or Edge on desktop')
-      return
-    }
-    setScanning(true)
-    store.setStatus('Select your TD-1S, then insert filament…')
-    try {
-      const port = await requestTd1sPort()
-      const m = await readTd1sOnce(port, 45000)
-      const name = `TD-1S ${m.color}`
-      store.addFilament({
-        name,
-        color: m.color,
-        td: m.td,
-        source: 'td1s',
-      })
-      store.setStatus(`Scanned ${m.color} · TD ${m.td}`)
-    } catch (err) {
-      store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
-    } finally {
-      setScanning(false)
-    }
-  }
-
   const doExport = async () => {
     if (!geometryRef.current) {
       store.setStatus('Load an STL first')
       return
     }
-    if (store.filaments.length === 0) {
-      store.setStatus('Add at least one filament')
+    if (store.palette.length === 0) {
+      store.setStatus('Add at least one filament to the library palette')
       return
     }
     setExporting(true)
@@ -106,7 +65,7 @@ export function Sidebar({
         baseColor: baseFilament?.color ?? '#CCCCCC',
         baseName: `${baseName}_base`,
         stickers: store.stickers,
-        filaments: store.filaments,
+        filaments: store.palette,
         filename: `${baseName}-stickers.glb`,
       })
       store.setStatus('GLB downloaded — import into your slicer')
@@ -158,86 +117,7 @@ export function Sidebar({
         <p className="hint">Drag to rotate the model · scroll to scale · camera stays fixed</p>
       </section>
 
-      <section className="panel">
-        <h2>Filaments</h2>
-        <p className="hint">
-          Palette for sticker color matching. TD is stored for later — v1 maps nearest solid colors
-          only (no stacking).
-        </p>
-        <ul className="filament-list">
-          {store.filaments.map((f) => (
-            <li key={f.id}>
-              <button
-                type="button"
-                className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
-                style={{ background: f.color }}
-                title="Set as base model color"
-                onClick={() => store.setBaseFilamentId(f.id)}
-              />
-              <div className="filament-info">
-                <input
-                  className="inline-input"
-                  value={f.name}
-                  onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
-                />
-                <span className="meta">
-                  {f.color}
-                  {f.td != null ? ` · TD ${f.td}` : ''}
-                  {f.source === 'td1s' ? ' · TD-1S' : ''}
-                  {store.baseFilamentId === f.id ? ' · base' : ''}
-                </span>
-              </div>
-              <input
-                type="color"
-                value={f.color}
-                onChange={(e) => store.updateFilament(f.id, { color: e.target.value.toUpperCase() })}
-              />
-              <button
-                type="button"
-                className="btn ghost icon"
-                onClick={() => store.removeFilament(f.id)}
-                aria-label="Remove filament"
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        <div className="row">
-          <input
-            placeholder="Name"
-            value={manualName}
-            onChange={(e) => setManualName(e.target.value)}
-          />
-          <input
-            type="color"
-            value={manualColor}
-            onChange={(e) => setManualColor(e.target.value)}
-          />
-          <input
-            placeholder="TD"
-            value={manualTd}
-            onChange={(e) => setManualTd(e.target.value)}
-            className="td-input"
-          />
-          <button type="button" className="btn" onClick={addManual}>
-            Add
-          </button>
-        </div>
-
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={scanTd1s}
-          disabled={scanning}
-        >
-          {scanning ? 'Waiting for TD-1S…' : 'Scan with TD-1S'}
-        </button>
-        {!isWebSerialSupported() && (
-          <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
-        )}
-      </section>
+      <FilamentLibraryPanel store={store} />
 
       <section className="panel">
         <h2>Stickers</h2>
@@ -411,7 +291,7 @@ export function Sidebar({
               <input
                 type="range"
                 min={1}
-                max={Math.max(1, store.filaments.length)}
+                max={Math.max(1, store.palette.length)}
                 step={1}
                 value={store.selectedSticker.maxColors}
                 onChange={(e) =>

@@ -5,7 +5,11 @@ export interface Filament {
   name: string
   color: string
   td?: number
+  brand?: string
+  material?: string
   source: 'manual' | 'td1s'
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Sticker {

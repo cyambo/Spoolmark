@@ -265,11 +265,21 @@ input[type='color'] {
   overflow: auto;
 }
 
+.filament-list {
+  max-height: 320px;
+}
+
 .filament-list li {
   display: grid;
-  grid-template-columns: 1.5rem 1fr auto auto;
+  grid-template-columns: 1.1rem 1.5rem 1fr auto auto;
   gap: 0.4rem;
   align-items: center;
+}
+
+.active-toggle {
+  display: grid;
+  place-items: center;
+  margin: 0;
 }
 
 .swatch {
