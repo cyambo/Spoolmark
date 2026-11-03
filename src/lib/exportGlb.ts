@@ -46,7 +46,7 @@ async function buildStickerParts(
 
   const grid = Math.max(
     8,
-    Math.min(64, Math.round(Math.max(sticker.width, sticker.height) * 8)),
+    Math.min(28, Math.round(Math.max(sticker.width, sticker.height) * 3)),
   )
   const gridW = grid
   const gridH = Math.max(8, Math.round(grid * (sticker.height / Math.max(sticker.width, 0.001))))
@@ -117,7 +117,13 @@ async function buildStickerParts(
     if (!merged) continue
     const mesh = new THREE.Mesh(merged, solidMaterial(filament.color, filament.name))
     mesh.name = `${sticker.name}_${filament.name}`
+    mesh.userData.filamentId = filament.id
+    mesh.userData.cellCount = geoms.length
     group.add(mesh)
+  }
+
+  if (group.children.length === 0) {
+    throw new Error(`Sticker "${sticker.name}" produced no printable mesh`)
   }
 
   parent.add(group)

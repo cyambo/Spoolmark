@@ -133,9 +133,27 @@ export function Sidebar({
           hidden
           onChange={(e) => onStl(e.target.files?.[0])}
         />
-        <button type="button" className="btn primary" onClick={() => stlInput.current?.click()}>
-          Upload STL
-        </button>
+        <div className="row-2">
+          <button type="button" className="btn primary" onClick={() => stlInput.current?.click()}>
+            Upload STL
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              try {
+                const res = await fetch('/sample-cube.stl')
+                if (!res.ok) throw new Error('Sample cube missing')
+                const blob = await res.blob()
+                store.loadStl(new File([blob], 'sample-cube.stl'))
+              } catch (err) {
+                store.setStatus(err instanceof Error ? err.message : 'Could not load sample')
+              }
+            }}
+          >
+            Sample cube
+          </button>
+        </div>
         {store.modelName && <p className="meta">{store.modelName}</p>}
         <p className="hint">Drag to rotate the model · scroll to scale · camera stays fixed</p>
       </section>
@@ -230,14 +248,37 @@ export function Sidebar({
           hidden
           onChange={(e) => onImage(e.target.files?.[0])}
         />
-        <button
-          type="button"
-          className="btn primary"
-          disabled={!store.modelUrl}
-          onClick={() => imgInput.current?.click()}
-        >
-          Add sticker image
-        </button>
+        <div className="row-2">
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!store.modelUrl}
+            onClick={() => imgInput.current?.click()}
+          >
+            Add sticker image
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!store.modelUrl}
+            onClick={async () => {
+              try {
+                const res = await fetch('/sample-sticker.png')
+                if (!res.ok) throw new Error('Sample sticker missing')
+                const blob = await res.blob()
+                const reader = new FileReader()
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') store.beginPlaceSticker(reader.result)
+                }
+                reader.readAsDataURL(blob)
+              } catch (err) {
+                store.setStatus(err instanceof Error ? err.message : 'Could not load sample sticker')
+              }
+            }}
+          >
+            Sample sticker
+          </button>
+        </div>
         {store.placeMode && (
           <button type="button" className="btn ghost" onClick={() => store.setPlaceMode(false)}>
             Cancel placement

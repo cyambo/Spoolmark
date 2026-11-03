@@ -39,7 +39,7 @@ export function StlModel({
     const size = new THREE.Vector3()
     g.boundingBox!.getSize(size)
     const maxDim = Math.max(size.x, size.y, size.z) || 1
-    const scale = 80 / maxDim
+    const scale = 46 / maxDim
     g.scale(scale, scale, scale)
     g.computeBoundingBox()
     return g
@@ -77,14 +77,19 @@ export function StlModel({
           document.body.style.cursor = 'default'
         }}
       >
-        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
+        <meshStandardMaterial color={color} roughness={0.52} metalness={0.04} />
       </mesh>
+      <lineSegments>
+        <edgesGeometry args={[prepared]} />
+        <lineBasicMaterial color="#3a342c" transparent opacity={0.28} />
+      </lineSegments>
 
       {stickers.map((sticker) => (
         <StickerMesh
           key={sticker.id}
           sticker={sticker}
           selected={sticker.id === selectedStickerId}
+          placeMode={placeMode}
           onSelect={() => onSelectSticker(sticker.id)}
         />
       ))}
@@ -95,10 +100,12 @@ export function StlModel({
 function StickerMesh({
   sticker,
   selected,
+  placeMode,
   onSelect,
 }: {
   sticker: Sticker
   selected: boolean
+  placeMode: boolean
   onSelect: () => void
 }) {
   const texture = useMemo(() => {
@@ -133,6 +140,7 @@ function StickerMesh({
     <mesh
       position={pos}
       quaternion={q}
+      raycast={placeMode ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
         onSelect()

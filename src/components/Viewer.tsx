@@ -1,7 +1,7 @@
 import { Suspense, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { ContactShadows, Environment } from '@react-three/drei'
+import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { StlModel } from './StlModel'
@@ -34,8 +34,9 @@ export function Viewer({
   return (
     <div className="viewer">
       <Canvas
-        camera={{ position: [0, 40, 140], fov: 35, near: 0.1, far: 2000 }}
+        camera={{ position: [70, 48, 110], fov: 40, near: 0.1, far: 2000 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
+        onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
         onPointerMissed={() => {
           document.body.style.cursor = 'default'
         }}
@@ -48,8 +49,7 @@ export function Viewer({
           castShadow
           shadow-mapSize={[1024, 1024]}
         />
-        <directionalLight position={[-40, 20, -30]} intensity={0.35} />
-        <Environment preset="warehouse" environmentIntensity={0.35} />
+        <directionalLight position={[-40, 20, -30]} intensity={0.45} />
 
         <group ref={modelGroup}>
           {modelUrl ? (

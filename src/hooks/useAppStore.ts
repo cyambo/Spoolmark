@@ -16,7 +16,7 @@ function loadFilaments(): Filament[] {
 
 function defaultFilaments(): Filament[] {
   return [
-    { id: crypto.randomUUID(), name: 'Base White', color: '#F2F2F0', source: 'manual' },
+    { id: crypto.randomUUID(), name: 'Base Clay', color: '#C8B8A4', source: 'manual' },
     { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
     { id: crypto.randomUUID(), name: 'Signal Red', color: '#C0392B', source: 'manual' },
     { id: crypto.randomUUID(), name: 'Ocean Blue', color: '#2471A3', source: 'manual' },
@@ -139,7 +139,10 @@ export function useAppStore() {
     setStatus,
     setSelectedStickerId,
     setBaseFilamentId,
-    setPlaceMode,
+    setPlaceMode: (on: boolean) => {
+      setPlaceMode(on)
+      if (!on) setPendingImage(null)
+    },
     loadStl,
     addFilament,
     updateFilament,
