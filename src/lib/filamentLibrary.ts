@@ -54,10 +54,10 @@ export function createFilament(
 
 export function defaultLibrary(): FilamentLibrary {
   const filaments = [
-    createFilament({ name: 'Base Clay', color: '#C8B8A4', source: 'manual' }),
-    createFilament({ name: 'Black', color: '#1A1A1A', source: 'manual' }),
-    createFilament({ name: 'Signal Red', color: '#C0392B', source: 'manual' }),
-    createFilament({ name: 'Ocean Blue', color: '#2471A3', source: 'manual' }),
+    createFilament({ name: 'Base Clay', color: '#C8B8A4', td: 5, source: 'manual' }),
+    createFilament({ name: 'Black', color: '#1A1A1A', td: 0.6, source: 'manual' }),
+    createFilament({ name: 'Signal Red', color: '#C0392B', td: 1.4, source: 'manual' }),
+    createFilament({ name: 'Ocean Blue', color: '#2471A3', td: 2.2, source: 'manual' }),
   ]
   return {
     version: LIBRARY_VERSION,

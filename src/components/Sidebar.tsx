@@ -286,21 +286,101 @@ export function Sidebar({
                 />
               </label>
             )}
-            <label>
-              Max colors
-              <input
-                type="range"
-                min={1}
-                max={Math.max(1, store.palette.length)}
-                step={1}
-                value={store.selectedSticker.maxColors}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    maxColors: Number(e.target.value),
-                  })
+            <div className="mode-row">
+              <button
+                type="button"
+                className={`chip ${(store.selectedSticker.matchMode ?? 'stack') === 'nearest' ? 'on' : ''}`}
+                onClick={() =>
+                  store.updateSticker(store.selectedSticker!.id, { matchMode: 'nearest' })
                 }
-              />
-            </label>
+              >
+                Nearest
+              </button>
+              <button
+                type="button"
+                className={`chip ${(store.selectedSticker.matchMode ?? 'stack') === 'stack' ? 'on' : ''}`}
+                onClick={() =>
+                  store.updateSticker(store.selectedSticker!.id, { matchMode: 'stack' })
+                }
+              >
+                TD stack
+              </button>
+            </div>
+
+            {(store.selectedSticker.matchMode ?? 'stack') === 'nearest' ? (
+              <label>
+                Max colors
+                <input
+                  type="range"
+                  min={1}
+                  max={Math.max(1, store.palette.length)}
+                  step={1}
+                  value={store.selectedSticker.maxColors}
+                  onChange={(e) =>
+                    store.updateSticker(store.selectedSticker!.id, {
+                      maxColors: Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+            ) : (
+              <>
+                <p className="hint">
+                  Stacks thin layers using each filament’s TD so mixed colors can print from the
+                  palette you have. Front-lit uses a ~10× TD scale (HueForge-style).
+                </p>
+                <label>
+                  Layer height {store.selectedSticker.layerHeightMm ?? 0.08} mm
+                  <input
+                    type="range"
+                    min={0.04}
+                    max={0.2}
+                    step={0.02}
+                    value={store.selectedSticker.layerHeightMm ?? 0.08}
+                    onChange={(e) =>
+                      store.updateSticker(store.selectedSticker!.id, {
+                        layerHeightMm: Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Max layers {store.selectedSticker.maxLayers ?? 8}
+                  <input
+                    type="range"
+                    min={1}
+                    max={12}
+                    step={1}
+                    value={store.selectedSticker.maxLayers ?? 8}
+                    onChange={(e) =>
+                      store.updateSticker(store.selectedSticker!.id, {
+                        maxLayers: Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+                <div className="mode-row">
+                  <button
+                    type="button"
+                    className={`chip ${(store.selectedSticker.lighting ?? 'front') === 'front' ? 'on' : ''}`}
+                    onClick={() =>
+                      store.updateSticker(store.selectedSticker!.id, { lighting: 'front' })
+                    }
+                  >
+                    Front-lit
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip ${store.selectedSticker.lighting === 'back' ? 'on' : ''}`}
+                    onClick={() =>
+                      store.updateSticker(store.selectedSticker!.id, { lighting: 'back' })
+                    }
+                  >
+                    Backlit
+                  </button>
+                </div>
+              </>
+            )}
 
             <button
               type="button"
@@ -324,7 +404,8 @@ export function Sidebar({
           {exporting ? 'Exporting…' : 'Download GLB'}
         </button>
         <p className="hint">
-          Multi-mesh GLB: base + one body per filament color so slicers can auto-assign materials.
+          Multi-mesh GLB: base + one body per filament. TD stack stickers export as layered shells
+          of those same filaments.
         </p>
       </section>
 

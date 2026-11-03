@@ -1,4 +1,6 @@
 export type StickerMode = 'color' | 'raise' | 'recess' | 'combined'
+export type ColorMatchMode = 'nearest' | 'stack'
+export type LightingMode = 'front' | 'back'
 
 export interface Filament {
   id: string
@@ -33,6 +35,11 @@ export interface Sticker {
   shellMm: number
   /** Max distinct filaments used when quantizing this sticker */
   maxColors: number
+  /** v1 nearest solid vs v2 TD layer stacking */
+  matchMode: ColorMatchMode
+  layerHeightMm: number
+  maxLayers: number
+  lighting: LightingMode
 }
 
 export interface AppState {

@@ -5,7 +5,7 @@ import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { StlModel } from './StlModel'
-import type { Sticker } from '../types'
+import type { Filament, Sticker } from '../types'
 
 export function Viewer({
   modelUrl,
@@ -15,10 +15,12 @@ export function Viewer({
   placeMode,
   onPlace,
   onSelectSticker,
+  filaments,
   geometryRef,
 }: {
   modelUrl: string | null
   baseColor: string
+  filaments: Filament[]
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
@@ -57,6 +59,7 @@ export function Viewer({
               <StlModel
                 url={modelUrl}
                 color={baseColor}
+                filaments={filaments}
                 stickers={stickers}
                 selectedStickerId={selectedStickerId}
                 placeMode={placeMode}
