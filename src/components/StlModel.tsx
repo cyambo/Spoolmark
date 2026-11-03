@@ -7,8 +7,7 @@ import type { Filament, Sticker } from '../types'
 import { useBooleanedGeometry } from '../hooks/useBooleanedGeometry'
 import { useStackPreview } from '../hooks/useStackPreview'
 import {
-  buildProjectedPatch,
-  patchOffset,
+  buildStickerDisplay,
   projectStickerField,
   stickerProjectionRes,
 } from '../lib/stickerProjection'
@@ -209,7 +208,7 @@ function ProjectedSticker({
       projectRes: ghost ? Math.min(sticker.projectRes ?? 20, 16) : Math.max(sticker.projectRes ?? 20, 24),
     })
     const field = projectStickerField(source, sticker, gridW, gridH)
-    return buildProjectedPatch(field, ghost ? 0.05 : patchOffset(sticker))
+    return buildStickerDisplay(field, sticker, ghost)
   }, [source, sticker, ghost])
 
   useEffect(() => () => patch?.dispose(), [patch])
@@ -236,7 +235,7 @@ function ProjectedSticker({
         metalness={0.05}
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.18 : 0}
-        polygonOffset={!solid}
+        polygonOffset
         polygonOffsetFactor={-2}
         polygonOffsetUnits={-2}
         side={THREE.FrontSide}

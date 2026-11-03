@@ -5,6 +5,7 @@ import { buildDecalPatch, buildDecalShell, buildRaisedDecal } from './stickerDec
 import {
   buildProjectedPatch,
   buildProjectedShell,
+  buildStickerDisplay,
   projectStickerField,
 } from './stickerProjection'
 
@@ -471,7 +472,12 @@ describe('sticker projection', () => {
     expect(midW / topW).toBeGreaterThan(0.85)
     expect(midW / botW).toBeGreaterThan(0.85)
 
-    const raised = buildProjectedPatch(field, 1.2)
+    const raised = buildStickerDisplay(field, {
+      mode: 'raise',
+      raiseMm: 1.2,
+      recessMm: 0.3,
+      shellMm: 0.2,
+    })
     expect(raised).not.toBeNull()
     const raisedPos = raised!.getAttribute('position')
     for (let i = 0; i < raisedPos.count; i++) {
@@ -479,9 +485,9 @@ describe('sticker projection', () => {
       const y = raisedPos.getY(i)
       const z = raisedPos.getZ(i)
       const tube = Math.hypot(Math.hypot(x, y) - 10, z)
-      expect(tube).toBeGreaterThan(3.2)
-      expect(tube).toBeLessThan(4.8)
-      expect(Math.hypot(x, y)).toBeGreaterThan(6.4)
+      expect(tube).toBeGreaterThan(3.15)
+      expect(tube).toBeLessThan(3.5)
+      expect(Math.hypot(x, y)).toBeGreaterThan(6.6)
     }
     geometry.dispose()
     patch!.dispose()

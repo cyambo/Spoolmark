@@ -530,8 +530,16 @@ export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'recess
 }
 
 export function patchOffset(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'recessMm' | 'shellMm'>) {
-  if (sticker.mode === 'raise') return sticker.raiseMm
+  if (sticker.mode === 'raise' || sticker.mode === 'combined') return 0.03
   if (sticker.mode === 'recess') return 0.03
-  if (sticker.mode === 'combined') return sticker.raiseMm
-  return 0.05
+  return 0.03
+}
+
+/** Viewer mesh sits on the surface. Raise height is for the exported solid. */
+export function buildStickerDisplay(
+  field: ProjectionField,
+  _sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'recessMm' | 'shellMm'>,
+  _ghost = false,
+): THREE.BufferGeometry | null {
+  return buildProjectedPatch(field, 0.02)
 }

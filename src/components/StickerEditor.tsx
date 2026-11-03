@@ -136,7 +136,7 @@ export function StickerEditor({
         </label>
       )}
       {(sticker.mode === 'raise' || sticker.mode === 'combined') && (
-        <p className="hint">Raise is a separate body that follows the surface.</p>
+        <p className="hint">Preview sits on the surface. Raise height is used on export.</p>
       )}
       {(sticker.mode === 'recess' || sticker.mode === 'combined') && (
         <p className="hint">Lower boolean-cuts a pocket into the model.</p>
