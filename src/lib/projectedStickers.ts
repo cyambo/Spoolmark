@@ -5,11 +5,13 @@ import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
 import { normalizeStickerMode } from './stickerFrame'
 import {
   buildProjectedCellPrism,
+  buildProjectedPatch,
   buildProjectedShell,
   projectStickerField,
   shellOffsets,
   stickerProjectionRes,
   type ProjectionField,
+  type ProjectionTarget,
 } from './stickerProjection'
 
 /** Sample sticker alpha into a grid matching the projection field cells. */
@@ -36,12 +38,46 @@ export async function alphaCellMask(
   return mask
 }
 
+export type ProjectFieldOptions = {
+  /** Override sticker.projectRes (e.g. ghost preview uses a coarser grid). */
+  projectRes?: number
+}
+
+/**
+ * Single entry for sticker → surface UV field.
+ * Preview patches and GLB/3MF shells all start here.
+ */
 export function projectFieldForSticker(
   baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
+  sticker: ProjectionTarget & { projectRes?: number },
+  options?: ProjectFieldOptions,
 ): ProjectionField {
-  const { gridW, gridH } = stickerProjectionRes(sticker)
+  const projectRes = options?.projectRes ?? sticker.projectRes
+  const { gridW, gridH } = stickerProjectionRes({ ...sticker, projectRes })
   return projectStickerField(baseGeometry, sticker, gridW, gridH)
+}
+
+/** Flush preview offset; raise height is applied only on export solids. */
+export function previewPatchOffset(ghost = false) {
+  return ghost ? 0.06 : 0.04
+}
+
+export function previewProjectRes(sticker: { projectRes?: number }, ghost = false) {
+  const base = sticker.projectRes ?? 20
+  return ghost ? Math.min(base, 16) : Math.max(base, 24)
+}
+
+/** Viewer sticker mesh from the same projection field exporters use. */
+export function buildProjectedPreviewPatch(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Sticker,
+  options?: { ghost?: boolean },
+): THREE.BufferGeometry | null {
+  const ghost = !!options?.ghost
+  const field = projectFieldForSticker(baseGeometry, sticker, {
+    projectRes: previewProjectRes(sticker, ghost),
+  })
+  return buildProjectedPatch(field, previewPatchOffset(ghost))
 }
 
 /** Full-color textured shell that follows the mesh surface. */

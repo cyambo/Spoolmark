@@ -5,11 +5,7 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import {
-  buildProjectedPatch,
-  projectStickerField,
-  stickerProjectionRes,
-} from '../lib/stickerProjection'
+import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
 
 const _invWorld = new THREE.Matrix4()
 
@@ -27,11 +23,6 @@ function localHit(e: {
     position: [localPoint.x, localPoint.y, localPoint.z],
     normal: [localNormal.x, localNormal.y, localNormal.z],
   }
-}
-
-/** Keep the preview flush on the mesh; raise height is applied on export. */
-function previewOffset(ghost: boolean) {
-  return ghost ? 0.06 : 0.04
 }
 
 export function StlModel({
@@ -207,16 +198,10 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const patch = useMemo(() => {
-    const { gridW, gridH } = stickerProjectionRes({
-      ...sticker,
-      projectRes: ghost
-        ? Math.min(sticker.projectRes ?? 20, 16)
-        : Math.max(sticker.projectRes ?? 20, 24),
-    })
-    const field = projectStickerField(source, sticker, gridW, gridH)
-    return buildProjectedPatch(field, previewOffset(!!ghost))
-  }, [source, sticker, ghost])
+  const patch = useMemo(
+    () => buildProjectedPreviewPatch(source, sticker, { ghost: !!ghost }),
+    [source, sticker, ghost],
+  )
 
   useEffect(() => () => patch?.dispose(), [patch])
 
