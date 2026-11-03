@@ -1,0 +1,5 @@
+/* Base reset lives mostly in App.css; keep this file for Vite entry compatibility. */
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
