@@ -1,20 +1,10 @@
 import * as THREE from 'three'
 import JSZip from 'jszip'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
-import {
-  buildFilamentMixPalette,
-  matchColorHex,
-  quantizeStickerToPalette,
-  selectMixesForImage,
-} from './color'
+import { buildFilamentMixPalette, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry } from './manifold'
-import { normalizeStickerMode, stickerCenterOffset, stickerDepthMm } from './stickerFrame'
-import {
-  extrudeAlphaSilhouette,
-  geometriesFromIndexGrid,
-  silhouetteSampleSize,
-} from './stickerSilhouette'
+import { buildProjectedMixParts } from './projectedStickers'
 
 function escapeXml(s: string): string {
   return s
@@ -45,75 +35,12 @@ function geometryToMeshXml(geometry: THREE.BufferGeometry): string {
   return `<vertices>\n${vertices.join('\n')}\n</vertices>\n<triangles>\n${triangles.join('\n')}\n</triangles>`
 }
 
-function orientStickerRoot(sticker: Sticker): THREE.Matrix4 {
-  const z = new THREE.Vector3(...sticker.normal).normalize()
-  const up = Math.abs(z.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)
-  const x = new THREE.Vector3().crossVectors(up, z).normalize()
-  const y = new THREE.Vector3().crossVectors(z, x).normalize()
-  const basis = new THREE.Matrix4().makeBasis(x, y, z)
-  const spin = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 0, 1), sticker.rotation)
-  const m = new THREE.Matrix4()
-    .makeTranslation(...sticker.position)
-    .multiply(basis)
-    .multiply(spin)
-  return m
-}
-
 async function buildStickerGeometriesByMix(
+  baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   mixes: FilamentMix[],
 ): Promise<Map<number, THREE.BufferGeometry>> {
-  const result = new Map<number, THREE.BufferGeometry>()
-  if (mixes.length === 0) return result
-
-  const mode = normalizeStickerMode(sticker.mode)
-  const usesColor = mode === 'color'
-  const depth = stickerDepthMm(mode, sticker.raiseMm, sticker.shellMm)
-  const offset = stickerCenterOffset(mode, sticker.raiseMm, sticker.shellMm)
-  const world = orientStickerRoot(sticker)
-
-  const finalize = (local: Map<number, THREE.BufferGeometry>) => {
-    for (const [mi, geo] of local) {
-      geo.applyMatrix4(world)
-      result.set(mi, geo)
-    }
-    return result
-  }
-
-  if (!usesColor) {
-    const geo = await extrudeAlphaSilhouette(
-      sticker.imageDataUrl,
-      sticker.width,
-      sticker.height,
-      depth,
-      offset,
-    )
-    if (geo) {
-      geo.applyMatrix4(world)
-      result.set(0, geo)
-    }
-    return result
-  }
-
-  const { gridW, gridH } = silhouetteSampleSize(sticker.width, sticker.height)
-  const indices = await quantizeStickerToPalette(
-    sticker.imageDataUrl,
-    mixes.map((m) => matchColorHex(m)),
-    gridW,
-    gridH,
-    Math.min(sticker.maxColors, mixes.length),
-  )
-  return finalize(
-    geometriesFromIndexGrid(
-      indices,
-      gridW,
-      gridH,
-      sticker.width,
-      sticker.height,
-      depth,
-      offset,
-    ),
-  )
+  return buildProjectedMixParts(baseGeometry, sticker, mixes)
 }
 
 function mixSlotName(mix: FilamentMix, filaments: Filament[]): string {
@@ -383,7 +310,7 @@ export async function exportPrintable3mf(options: {
       thicknessMm: sticker.shellMm,
     })
     const selected = await selectMixesForImage(sticker.imageDataUrl, fullPalette, k)
-    const geoms = await buildStickerGeometriesByMix(sticker, selected)
+    const geoms = await buildStickerGeometriesByMix(baseGeometry, sticker, selected)
 
     for (const [localIdx, geo] of geoms) {
       const mix = selected[localIdx]

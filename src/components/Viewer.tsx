@@ -13,6 +13,7 @@ export function Viewer({
   stickers,
   selectedStickerId,
   placeMode,
+  pendingImage,
   colorMode,
   filaments,
   objectFilament,
@@ -25,6 +26,7 @@ export function Viewer({
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
+  pendingImage: string | null
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
@@ -66,6 +68,7 @@ export function Viewer({
                 stickers={stickers}
                 selectedStickerId={selectedStickerId}
                 placeMode={placeMode}
+                pendingImage={pendingImage}
                 colorMode={colorMode}
                 filaments={filaments}
                 objectFilament={objectFilament}
