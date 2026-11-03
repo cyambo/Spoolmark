@@ -90,7 +90,7 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
       <h2>Filament library</h2>
       <p className="hint">
         Stored in this browser only (localStorage). Active swatches are the palette for sticker
-        matching and GLB export. TD is saved for later stacking.
+        matching, TD stacking, and GLB export.
       </p>
       <p className="meta">
         {store.palette.length} active · {store.filaments.length} saved

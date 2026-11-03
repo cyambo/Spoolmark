@@ -160,6 +160,10 @@ export function useAppStore() {
         recessMm: 0.3,
         shellMm: 0.2,
         maxColors: Math.min(4, Math.max(1, palette.length)),
+        matchMode: 'stack',
+        layerHeightMm: 0.08,
+        maxLayers: 8,
+        lighting: 'front',
       }
       setStickers((prev) => [...prev, sticker])
       setSelectedStickerId(id)

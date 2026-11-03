@@ -49,6 +49,7 @@ export default function App() {
       <Viewer
         modelUrl={store.modelUrl}
         baseColor={baseColor}
+        filaments={store.palette}
         stickers={store.stickers}
         selectedStickerId={store.selectedStickerId}
         placeMode={store.placeMode}

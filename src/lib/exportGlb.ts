@@ -4,6 +4,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, Sticker } from '../types'
 import { quantizeStickerToPalette, loadImage } from './color'
 import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
+import { stackStickerGrid, stickerStackOptions, stickerUsesStack } from './tdStack'
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -23,13 +24,45 @@ function solidMaterial(color: string, name: string) {
   })
 }
 
-async function buildStickerParts(
+function stickerGrid(sticker: Sticker) {
+  const grid = Math.max(
+    8,
+    Math.min(28, Math.round(Math.max(sticker.width, sticker.height) * 3)),
+  )
+  const gridW = grid
+  const gridH = Math.max(8, Math.round(grid * (sticker.height / Math.max(sticker.width, 0.001))))
+  return { gridW, gridH, cellW: sticker.width / gridW, cellH: sticker.height / gridH }
+}
+
+function addMergedFilamentMeshes(
+  group: THREE.Group,
   sticker: Sticker,
   filaments: Filament[],
-  parent: THREE.Object3D,
+  byFilament: Map<number, THREE.BufferGeometry[]>,
 ) {
-  if (filaments.length === 0) return
+  for (const [fi, geoms] of byFilament) {
+    const filament = filaments[fi]
+    if (!filament || geoms.length === 0) continue
+    const merged = mergeGeometries(geoms, false)
+    for (const g of geoms) g.dispose()
+    if (!merged) continue
+    const mesh = new THREE.Mesh(merged, solidMaterial(filament.color, filament.name))
+    mesh.name = `${sticker.name}_${filament.name}`
+    mesh.userData.filamentId = filament.id
+    mesh.userData.cellCount = geoms.length
+    group.add(mesh)
+  }
+}
 
+async function buildNearestParts(
+  sticker: Sticker,
+  filaments: Filament[],
+  byFilament: Map<number, THREE.BufferGeometry[]>,
+  gridW: number,
+  gridH: number,
+  cellW: number,
+  cellH: number,
+) {
   const usesColor = sticker.mode === 'color' || sticker.mode === 'combined'
   const depth = stickerDepthMm(
     sticker.mode,
@@ -44,20 +77,11 @@ async function buildStickerParts(
     sticker.shellMm,
   )
 
-  const grid = Math.max(
-    8,
-    Math.min(28, Math.round(Math.max(sticker.width, sticker.height) * 3)),
-  )
-  const gridW = grid
-  const gridH = Math.max(8, Math.round(grid * (sticker.height / Math.max(sticker.width, 0.001))))
-
-  const palette = filaments.map((f) => f.color)
   let indices: Int16Array
-
   if (usesColor) {
     indices = await quantizeStickerToPalette(
       sticker.imageDataUrl,
-      palette,
+      filaments.map((f) => f.color),
       gridW,
       gridH,
       Math.min(sticker.maxColors, filaments.length),
@@ -77,10 +101,6 @@ async function buildStickerParts(
     }
   }
 
-  const cellW = sticker.width / gridW
-  const cellH = sticker.height / gridH
-  const byFilament = new Map<number, THREE.BufferGeometry[]>()
-
   for (let gy = 0; gy < gridH; gy++) {
     for (let gx = 0; gx < gridW; gx++) {
       const idx = indices[gy * gridW + gx]
@@ -93,6 +113,91 @@ async function buildStickerParts(
       list.push(box)
       byFilament.set(idx, list)
     }
+  }
+}
+
+async function buildStackedParts(
+  sticker: Sticker,
+  filaments: Filament[],
+  baseColor: string,
+  byFilament: Map<number, THREE.BufferGeometry[]>,
+  gridW: number,
+  gridH: number,
+  cellW: number,
+  cellH: number,
+) {
+  const options = stickerStackOptions(sticker)
+  const recipes = await stackStickerGrid(
+    sticker.imageDataUrl,
+    filaments,
+    baseColor,
+    gridW,
+    gridH,
+    options,
+  )
+
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const recipe = recipes[gy * gridW + gx]
+      if (!recipe || recipe.runs.length === 0) continue
+      const lx = (gx + 0.5) / gridW - 0.5
+      const ly = 0.5 - (gy + 0.5) / gridH
+      const stackH = recipe.layerIndices.length * options.layerHeightMm
+      const startZ =
+        sticker.mode === 'recess'
+          ? -stackH - 0.02
+          : sticker.mode === 'combined'
+            ? -sticker.recessMm
+            : 0.02
+      let cursor = startZ
+      for (const run of recipe.runs) {
+        const box = new THREE.BoxGeometry(cellW * 0.98, cellH * 0.98, run.thicknessMm)
+        box.translate(
+          lx * sticker.width,
+          ly * sticker.height,
+          cursor + run.thicknessMm / 2,
+        )
+        const list = byFilament.get(run.filamentIndex) ?? []
+        list.push(box)
+        byFilament.set(run.filamentIndex, list)
+        cursor += run.thicknessMm
+      }
+    }
+  }
+}
+
+async function buildStickerParts(
+  sticker: Sticker,
+  filaments: Filament[],
+  parent: THREE.Object3D,
+  baseColor: string,
+) {
+  if (filaments.length === 0) return
+
+  const { gridW, gridH, cellW, cellH } = stickerGrid(sticker)
+  const byFilament = new Map<number, THREE.BufferGeometry[]>()
+
+  if (stickerUsesStack(sticker)) {
+    await buildStackedParts(
+      sticker,
+      filaments,
+      baseColor,
+      byFilament,
+      gridW,
+      gridH,
+      cellW,
+      cellH,
+    )
+  } else {
+    await buildNearestParts(
+      sticker,
+      filaments,
+      byFilament,
+      gridW,
+      gridH,
+      cellW,
+      cellH,
+    )
   }
 
   const group = new THREE.Group()
@@ -109,18 +214,7 @@ async function buildStickerParts(
   q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sticker.rotation))
   group.quaternion.copy(q)
 
-  for (const [fi, geoms] of byFilament) {
-    const filament = filaments[fi]
-    if (!filament || geoms.length === 0) continue
-    const merged = mergeGeometries(geoms, false)
-    for (const g of geoms) g.dispose()
-    if (!merged) continue
-    const mesh = new THREE.Mesh(merged, solidMaterial(filament.color, filament.name))
-    mesh.name = `${sticker.name}_${filament.name}`
-    mesh.userData.filamentId = filament.id
-    mesh.userData.cellCount = geoms.length
-    group.add(mesh)
-  }
+  addMergedFilamentMeshes(group, sticker, filaments, byFilament)
 
   if (group.children.length === 0) {
     throw new Error(`Sticker "${sticker.name}" produced no printable mesh`)
@@ -157,7 +251,7 @@ export async function exportPrintableGlb(options: {
   root.add(base)
 
   for (const sticker of stickers) {
-    await buildStickerParts(sticker, filaments, root)
+    await buildStickerParts(sticker, filaments, root, baseColor)
   }
 
   const exporter = new GLTFExporter()
