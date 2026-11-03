@@ -32,7 +32,7 @@ npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
 
-TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial).
+TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable, close HueForge if it has the port open, then insert filament after selecting the port (the device only emits a measurement with filament inserted).
 
 ## Notes
 

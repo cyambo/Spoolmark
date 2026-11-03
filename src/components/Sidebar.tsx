@@ -80,16 +80,23 @@ export function Sidebar({
     store.setStatus(`Added ${name}`)
   }
 
-  const scanTd1s = async () => {
+  const scanTd1s = async (anyPort = false) => {
     if (!isWebSerialSupported()) {
       store.setStatus('Web Serial needs Chrome or Edge on desktop')
       return
     }
     setScanning(true)
-    store.setStatus('Select your TD-1S, then insert filament…')
+    store.setStatus(
+      anyPort
+        ? 'Pick the TD-1S USB serial port from the list…'
+        : 'Select your TD-1S (USB) in the browser port picker…',
+    )
     try {
-      const port = await requestTd1sPort()
-      const m = await readTd1sOnce(port, 45000)
+      const port = await requestTd1sPort({ anyPort })
+      const m = await readTd1sOnce(port, {
+        timeoutMs: 60000,
+        onStatus: (message) => store.setStatus(message),
+      })
       const name = `TD-1S ${m.color}`
       store.addFilament({
         name,
@@ -99,7 +106,15 @@ export function Sidebar({
       })
       store.setStatus(`Scanned ${m.color} · TD ${m.td}`)
     } catch (err) {
-      store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
+      if (err instanceof DOMException && err.name === 'NotFoundError') {
+        store.setStatus(
+          anyPort
+            ? 'No serial port selected'
+            : 'TD-1S not listed — use a data USB cable, or try “Any serial port”',
+        )
+      } else {
+        store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
+      }
     } finally {
       setScanning(false)
     }
@@ -337,11 +352,24 @@ export function Sidebar({
           <button
             type="button"
             className="btn secondary"
-            onClick={scanTd1s}
+            onClick={() => void scanTd1s(false)}
             disabled={scanning || store.filaments.length >= 16}
           >
-            {scanning ? 'Waiting for TD-1S…' : 'Scan with TD-1S'}
+            {scanning ? 'Listening for TD-1S…' : 'Scan with TD-1S (USB)'}
           </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void scanTd1s(true)}
+            disabled={scanning || store.filaments.length >= 16}
+          >
+            Any serial port…
+          </button>
+          <p className="hint">
+            USB device — Chrome/Edge desktop, data-capable cable. After you pick the port,{' '}
+            <strong>insert filament</strong> and leave it in; the TD-1S only sends a reading then.
+            Close HueForge if it has the port locked.
+          </p>
           {!isWebSerialSupported() && (
             <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
           )}
