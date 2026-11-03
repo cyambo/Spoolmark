@@ -1,12 +1,50 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
+import { Decal } from '@react-three/drei'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
-import { stickerCenterOffset, stickerDepthMm, stickerQuaternion } from '../lib/stickerFrame'
-import { extrudeAlphaSilhouette } from '../lib/stickerSilhouette'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
+
+const _invWorld = new THREE.Matrix4()
+
+function localHit(e: {
+  object: THREE.Object3D
+  point: THREE.Vector3
+  face?: THREE.Face | null
+  normal?: THREE.Vector3
+}): { position: [number, number, number]; normal: [number, number, number] } {
+  const localPoint = e.object.worldToLocal(e.point.clone())
+  const localNormal = e.normal
+    ? e.normal.clone().transformDirection(_invWorld.copy(e.object.matrixWorld).invert()).normalize()
+    : (e.face?.normal.clone().normalize() ?? new THREE.Vector3(0, 0, 1))
+  return {
+    position: [localPoint.x, localPoint.y, localPoint.z],
+    normal: [localNormal.x, localNormal.y, localNormal.z],
+  }
+}
+
+/** Match drei Decal's normal-facing projector convention, then spin around the surface normal. */
+function decalRotation(
+  normal: [number, number, number],
+  spin: number,
+): [number, number, number] {
+  const o = new THREE.Object3D()
+  const n = new THREE.Vector3(...normal).normalize()
+  o.lookAt(n)
+  o.rotateZ(Math.PI)
+  o.rotateY(Math.PI)
+  o.rotateZ(spin)
+  return [o.rotation.x, o.rotation.y, o.rotation.z]
+}
+
+function projectorDepth(sticker: Pick<Sticker, 'width' | 'height' | 'raiseMm' | 'shellMm' | 'mode'>) {
+  const shell = sticker.mode === 'raise' ? sticker.raiseMm : sticker.shellMm
+  // Keep the projector shallow so thin walls / windows don't pick up the far side.
+  // (Stock DecalGeometry has no maxAngle filter.)
+  return Math.max(0.9, shell * 2 + 0.55)
+}
 
 export function StlModel({
   url,
@@ -14,6 +52,7 @@ export function StlModel({
   stickers,
   selectedStickerId,
   placeMode,
+  pendingImage,
   colorMode,
   filaments,
   objectFilament,
@@ -26,6 +65,7 @@ export function StlModel({
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
+  pendingImage: string | null
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
@@ -38,6 +78,10 @@ export function StlModel({
 }) {
   const geometry = useLoader(STLLoader, url)
   const meshRef = useRef<THREE.Mesh>(null)
+  const [hover, setHover] = useState<{
+    position: [number, number, number]
+    normal: [number, number, number]
+  } | null>(null)
 
   const prepared = useMemo(() => {
     const g = geometry.clone()
@@ -60,51 +104,80 @@ export function StlModel({
     }
   }, [prepared, geometryRef])
 
+  const hoverHit = placeMode ? hover : null
+
   return (
-    <group>
-      <mesh
-        ref={meshRef}
-        geometry={prepared}
-        castShadow
-        receiveShadow
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!placeMode || !e.face) return
-          const localPoint = e.object.worldToLocal(e.point.clone())
-          const localNormal = e.face.normal.clone().normalize()
-          onPlace({
-            position: [localPoint.x, localPoint.y, localPoint.z],
-            normal: [localNormal.x, localNormal.y, localNormal.z],
-          })
-        }}
-        onPointerOver={() => {
-          document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
-        }}
-        onPointerOut={() => {
-          document.body.style.cursor = 'default'
-        }}
-      >
-        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
-      </mesh>
+    <mesh
+      ref={meshRef}
+      geometry={prepared}
+      castShadow
+      receiveShadow
+      onClick={(e) => {
+        e.stopPropagation()
+        if (!placeMode || !e.face) return
+        onPlace(localHit(e))
+      }}
+      onPointerMove={(e) => {
+        if (!placeMode || !e.face) return
+        setHover(localHit(e))
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'default'
+        if (placeMode) setHover(null)
+      }}
+    >
+      <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
 
       {stickers.map((sticker) => (
-        <StickerMesh
+        <StickerDecal
           key={sticker.id}
           sticker={sticker}
           selected={sticker.id === selectedStickerId}
+          placeMode={placeMode}
           colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
           onSelect={() => onSelectSticker(sticker.id)}
         />
       ))}
-    </group>
+
+      {placeMode && pendingImage && hoverHit && (
+        <StickerDecal
+          sticker={{
+            id: 'ghost',
+            name: 'ghost',
+            imageDataUrl: pendingImage,
+            position: hoverHit.position,
+            normal: hoverHit.normal,
+            rotation: 0,
+            width: 20,
+            height: 20,
+            mode: 'color',
+            raiseMm: 0.4,
+            shellMm: 0.2,
+            maxColors: 8,
+          }}
+          selected={false}
+          placeMode
+          ghost
+          colorMode={colorMode}
+          filaments={filaments}
+          objectFilament={objectFilament}
+          onSelect={() => undefined}
+        />
+      )}
+    </mesh>
   )
 }
 
-function StickerMesh({
+function StickerDecal({
   sticker,
   selected,
+  placeMode,
+  ghost,
   colorMode,
   filaments,
   objectFilament,
@@ -112,6 +185,8 @@ function StickerMesh({
 }: {
   sticker: Sticker
   selected: boolean
+  placeMode: boolean
+  ghost?: boolean
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
@@ -121,7 +196,7 @@ function StickerMesh({
     sticker.imageDataUrl,
     filaments,
     sticker.maxColors,
-    colorMode === 'filament',
+    colorMode === 'filament' && !ghost,
     objectFilament,
     sticker.shellMm,
   )
@@ -129,86 +204,52 @@ function StickerMesh({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
+    // DecalGeometry UVs match typical image top-left; keep TextureLoader default flip.
+    t.flipY = true
+    t.wrapS = THREE.ClampToEdgeWrapping
+    t.wrapT = THREE.ClampToEdgeWrapping
     return t
   }, [displayUrl])
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const usesSilhouette = sticker.mode === 'raise'
-  const q = stickerQuaternion(sticker.normal, sticker.rotation)
-  const offset = stickerCenterOffset(sticker.mode, sticker.raiseMm, sticker.shellMm)
-  const depth = stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm)
+  const rotation = useMemo(
+    () => decalRotation(sticker.normal, sticker.rotation),
+    [sticker.normal, sticker.rotation],
+  )
 
-  const [silhouette, setSilhouette] = useState<THREE.BufferGeometry | null>(null)
-
-  useEffect(() => {
-    if (!usesSilhouette) return
-    let cancelled = false
-    let built: THREE.BufferGeometry | null = null
-    void extrudeAlphaSilhouette(
-      sticker.imageDataUrl,
-      sticker.width,
-      sticker.height,
-      depth,
-      offset,
-    ).then((geo) => {
-      if (cancelled) {
-        geo?.dispose()
-        return
-      }
-      built = geo
-      setSilhouette(geo)
-    })
-    return () => {
-      cancelled = true
-      built?.dispose()
-      setSilhouette(null)
-    }
-  }, [
-    usesSilhouette,
-    sticker.imageDataUrl,
+  const scale: [number, number, number] = [
     sticker.width,
     sticker.height,
-    depth,
-    offset,
-  ])
-
-  const activeSilhouette = usesSilhouette ? silhouette : null
-
-  // Silhouette geometry already includes the normal offset (like export).
-  // Textured color cards keep the centered-box + offset position.
-  const pos = usesSilhouette
-    ? new THREE.Vector3(...sticker.position)
-    : new THREE.Vector3(...sticker.position).add(
-        new THREE.Vector3(...sticker.normal).normalize().multiplyScalar(offset),
-      )
-
-  const showSilhouette = Boolean(activeSilhouette)
+    projectorDepth(sticker),
+  ]
 
   return (
-    <mesh
-      position={pos}
-      quaternion={q}
-      geometry={showSilhouette ? activeSilhouette! : undefined}
+    <Decal
+      position={sticker.position}
+      rotation={rotation}
+      scale={scale}
+      polygonOffsetFactor={-4}
+      depthTest
+      raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
-        onSelect()
+        if (!ghost) onSelect()
       }}
     >
-      {!showSilhouette && (
-        <boxGeometry args={[sticker.width, sticker.height, Math.max(0.05, depth)]} />
-      )}
       <meshStandardMaterial
-        map={showSilhouette ? undefined : texture}
-        color={showSilhouette ? '#c8c2ba' : '#ffffff'}
-        transparent={!showSilhouette}
+        map={texture}
+        transparent
+        opacity={ghost ? 0.55 : 1}
+        depthWrite={!ghost}
         roughness={0.4}
         metalness={0.05}
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.15 : 0}
         polygonOffset
-        polygonOffsetFactor={-1}
+        polygonOffsetFactor={-4}
+        polygonOffsetUnits={-4}
       />
-    </mesh>
+    </Decal>
   )
 }

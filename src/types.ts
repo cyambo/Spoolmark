@@ -53,6 +53,10 @@ export interface Sticker {
    * Ignored in standard (full-color) mode.
    */
   maxColors: number
+  /** Soft limit for facing wrap when projecting (degrees). */
+  wrapDeg?: number
+  /** UV-grid resolution along the sticker width (6–36). */
+  projectRes?: number
 }
 
 export interface AppState {

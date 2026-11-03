@@ -1,16 +1,10 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { matchColorHex, quantizeStickerToPalette } from './color'
-import { normalizeStickerMode, stickerCenterOffset, stickerDepthMm } from './stickerFrame'
 import { ensureManifoldGeometry } from './manifold'
-import {
-  extrudeAlphaSilhouette,
-  geometriesFromIndexGrid,
-  silhouetteSampleSize,
-} from './stickerSilhouette'
+import { buildProjectedMixParts, buildProjectedTexturedShell } from './projectedStickers'
 
-function downloadBlob(blob: Blob, filename: string) {
+export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -28,38 +22,23 @@ function solidMaterial(color: string, name: string) {
   })
 }
 
-function orientStickerGroup(group: THREE.Group, sticker: Sticker) {
-  group.name = sticker.name
-  group.position.set(...sticker.position)
-
-  const z = new THREE.Vector3(...sticker.normal).normalize()
-  const up = Math.abs(z.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)
-  const x = new THREE.Vector3().crossVectors(up, z).normalize()
-  const y = new THREE.Vector3().crossVectors(z, x).normalize()
-  const basis = new THREE.Matrix4().makeBasis(x, y, z)
-  const q = new THREE.Quaternion().setFromRotationMatrix(basis)
-  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sticker.rotation))
-  group.quaternion.copy(q)
-}
-
-async function manifoldizeMesh(mesh: THREE.Mesh, label: string) {
-  const { geometry } = await ensureManifoldGeometry(mesh.geometry, label)
-  mesh.geometry.dispose()
-  mesh.geometry = geometry
-}
-
-/** Full-color textured sticker shell (standard mode). */
-async function buildTexturedSticker(sticker: Sticker, parent: THREE.Object3D) {
-  const mode = normalizeStickerMode(sticker.mode)
-  const depth = stickerDepthMm(mode, sticker.raiseMm, sticker.shellMm)
-  const offset = stickerCenterOffset(mode, sticker.raiseMm, sticker.shellMm)
+/** Full-color textured sticker shell projected onto the model surface. */
+async function buildTexturedSticker(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Sticker,
+  parent: THREE.Object3D,
+) {
+  const geo = await buildProjectedTexturedShell(baseGeometry, sticker)
+  if (!geo) {
+    throw new Error(`Sticker "${sticker.name}" did not project onto the model`)
+  }
 
   const texture = await new Promise<THREE.Texture>((resolve, reject) => {
     new THREE.TextureLoader().load(
       sticker.imageDataUrl,
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace
-        t.flipY = true
+        t.flipY = false
         resolve(t)
       },
       undefined,
@@ -67,8 +46,6 @@ async function buildTexturedSticker(sticker: Sticker, parent: THREE.Object3D) {
     )
   })
 
-  const geo = new THREE.BoxGeometry(sticker.width, sticker.height, depth)
-  geo.translate(0, 0, offset)
   const mat = new THREE.MeshStandardMaterial({
     map: texture,
     roughness: 0.45,
@@ -77,34 +54,32 @@ async function buildTexturedSticker(sticker: Sticker, parent: THREE.Object3D) {
     name: sticker.name,
   })
 
-  const group = new THREE.Group()
-  orientStickerGroup(group, sticker)
   const mesh = new THREE.Mesh(geo, mat)
   mesh.name = sticker.name
-  group.add(mesh)
-  parent.add(group)
+  parent.add(mesh)
 }
 
 async function buildQuantizedStickerParts(
+  baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   mixes: FilamentMix[],
   parent: THREE.Object3D,
 ) {
   if (mixes.length === 0) return
 
-  const mode = normalizeStickerMode(sticker.mode)
-  const usesColor = mode === 'color'
-  const depth = stickerDepthMm(mode, sticker.raiseMm, sticker.shellMm)
-  const offset = stickerCenterOffset(mode, sticker.raiseMm, sticker.shellMm)
+  const byMix = await buildProjectedMixParts(baseGeometry, sticker, mixes)
+  if (byMix.size === 0) {
+    throw new Error(`Sticker "${sticker.name}" produced no printable mesh`)
+  }
 
   const group = new THREE.Group()
-  orientStickerGroup(group, sticker)
+  group.name = sticker.name
 
-  const addMixMesh = (mi: number, geo: THREE.BufferGeometry) => {
+  for (const [mi, geo] of byMix) {
     const mix = mixes[mi]
     if (!mix) {
       geo.dispose()
-      return
+      continue
     }
     const name = mix.isPure
       ? `filament_${mix.components[0].filamentIndex + 1}`
@@ -114,44 +89,11 @@ async function buildQuantizedStickerParts(
     group.add(mesh)
   }
 
-  if (!usesColor) {
-    // Raise emboss: smooth alpha silhouette (holes supported); does not cut the base mesh.
-    const geo = await extrudeAlphaSilhouette(
-      sticker.imageDataUrl,
-      sticker.width,
-      sticker.height,
-      depth,
-      offset,
-    )
-    if (geo) addMixMesh(0, geo)
-    parent.add(group)
-    return
-  }
-
-  const { gridW, gridH } = silhouetteSampleSize(sticker.width, sticker.height)
-  const indices = await quantizeStickerToPalette(
-    sticker.imageDataUrl,
-    mixes.map((m) => matchColorHex(m)),
-    gridW,
-    gridH,
-    Math.min(sticker.maxColors, mixes.length),
-  )
-  const byMix = geometriesFromIndexGrid(
-    indices,
-    gridW,
-    gridH,
-    sticker.width,
-    sticker.height,
-    depth,
-    offset,
-  )
-  for (const [mi, geo] of byMix) addMixMesh(mi, geo)
-
   parent.add(group)
 }
 
-/** @deprecated Prefer buildQuantizedStickerParts with mixes; kept for filament-less callers. */
 async function buildStickerParts(
+  baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   filaments: Filament[],
   parent: THREE.Object3D,
@@ -163,7 +105,7 @@ async function buildStickerParts(
     components: [{ filamentIndex: i, ratio: 1 }],
     isPure: true,
   }))
-  await buildQuantizedStickerParts(sticker, mixes, parent)
+  await buildQuantizedStickerParts(baseGeometry, sticker, mixes, parent)
 }
 
 export async function exportPrintableGlb(options: {
@@ -198,27 +140,27 @@ export async function exportPrintableGlb(options: {
 
   for (const sticker of stickers) {
     if (colorMode === 'standard') {
-      await buildTexturedSticker(sticker, root)
+      await buildTexturedSticker(baseGeometry, sticker, root)
     } else if (mixes && mixes.length > 0) {
-      await buildQuantizedStickerParts(sticker, mixes, root)
+      await buildQuantizedStickerParts(baseGeometry, sticker, mixes, root)
     } else {
-      await buildStickerParts(sticker, filaments, root)
+      await buildStickerParts(baseGeometry, sticker, filaments, root)
     }
   }
 
   // Watertight-check every solid mesh (base + sticker shells).
-  const meshJobs: Promise<void>[] = []
+  const meshes: THREE.Mesh[] = []
   root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      meshJobs.push(manifoldizeMesh(obj, obj.name || 'part'))
-    }
+    if (obj instanceof THREE.Mesh) meshes.push(obj)
   })
-  await Promise.all(meshJobs)
+  for (const mesh of meshes) {
+    await manifoldizeMesh(mesh, mesh.name || 'mesh')
+  }
 
   const exporter = new GLTFExporter()
   const result = await exporter.parseAsync(root, {
     binary: true,
-    onlyVisible: true,
+    onlyVisible: false,
   })
 
   const blob =
@@ -226,15 +168,22 @@ export async function exportPrintableGlb(options: {
       ? new Blob([result], { type: 'model/gltf-binary' })
       : new Blob([JSON.stringify(result)], { type: 'model/gltf+json' })
 
-  downloadBlob(blob, filename.endsWith('.glb') ? filename : `${filename}.glb`)
+  downloadBlob(blob, filename)
 
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
       obj.geometry.dispose()
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-      for (const m of mats) m.dispose()
+      for (const m of mats) {
+        if (m.map) m.map.dispose()
+        m.dispose()
+      }
     }
   })
 }
 
-export { buildQuantizedStickerParts, downloadBlob }
+async function manifoldizeMesh(mesh: THREE.Mesh, label: string) {
+  const { geometry } = await ensureManifoldGeometry(mesh.geometry, label)
+  mesh.geometry.dispose()
+  mesh.geometry = geometry
+}

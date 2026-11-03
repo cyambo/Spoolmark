@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { DragEvent } from 'react'
 import * as THREE from 'three'
 import { Sidebar } from './components/Sidebar'
@@ -10,6 +10,22 @@ export default function App() {
   const store = useAppStore()
   const geometryRef = useRef<THREE.BufferGeometry | null>(null)
   const dropRef = useRef<HTMLDivElement>(null)
+
+  // Dev-only helpers for automated placement tests.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const api = {
+      beginPlaceSticker: store.beginPlaceSticker,
+      placeStickerAt: store.placeStickerAt,
+      updateSticker: store.updateSticker,
+      getStickers: () => store.stickers,
+      getGeometry: () => geometryRef.current,
+    }
+    ;(window as unknown as { __spoolmark?: typeof api }).__spoolmark = api
+    return () => {
+      delete (window as unknown as { __spoolmark?: typeof api }).__spoolmark
+    }
+  }, [store])
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
@@ -57,6 +73,7 @@ export default function App() {
         stickers={store.stickers}
         selectedStickerId={store.selectedStickerId}
         placeMode={store.placeMode}
+        pendingImage={store.pendingImage}
         colorMode={store.colorMode}
         filaments={store.filaments}
         objectFilament={objectFilament}
