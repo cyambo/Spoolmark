@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
+import { Decal } from '@react-three/drei'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
-import {
-  buildStickerDisplay,
-  projectStickerField,
-  stickerProjectionRes,
-} from '../lib/stickerProjection'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 
 const _invWorld = new THREE.Matrix4()
@@ -27,6 +23,27 @@ function localHit(e: {
     position: [localPoint.x, localPoint.y, localPoint.z],
     normal: [localNormal.x, localNormal.y, localNormal.z],
   }
+}
+
+/** Match drei Decal's normal-facing projector convention, then spin around the surface normal. */
+function decalRotation(
+  normal: [number, number, number],
+  spin: number,
+): [number, number, number] {
+  const o = new THREE.Object3D()
+  const n = new THREE.Vector3(...normal).normalize()
+  o.lookAt(n)
+  o.rotateZ(Math.PI)
+  o.rotateY(Math.PI)
+  o.rotateZ(spin)
+  return [o.rotation.x, o.rotation.y, o.rotation.z]
+}
+
+function projectorDepth(sticker: Pick<Sticker, 'width' | 'height' | 'raiseMm' | 'shellMm' | 'mode'>) {
+  const shell = sticker.mode === 'raise' ? sticker.raiseMm : sticker.shellMm
+  // Keep the projector shallow so thin walls / windows don't pick up the far side.
+  // (Stock DecalGeometry has no maxAngle filter.)
+  return Math.max(0.9, shell * 2 + 0.55)
 }
 
 export function StlModel({
@@ -90,36 +107,33 @@ export function StlModel({
   const hoverHit = placeMode ? hover : null
 
   return (
-    <group>
-      <mesh
-        ref={meshRef}
-        geometry={prepared}
-        castShadow
-        receiveShadow
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!placeMode || !e.face) return
-          onPlace(localHit(e))
-        }}
-        onPointerMove={(e) => {
-          if (!placeMode || !e.face) return
-          setHover(localHit(e))
-        }}
-        onPointerOver={() => {
-          document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
-        }}
-        onPointerOut={() => {
-          document.body.style.cursor = 'default'
-          if (placeMode) setHover(null)
-        }}
-      >
-        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
-      </mesh>
+    <mesh
+      ref={meshRef}
+      geometry={prepared}
+      castShadow
+      receiveShadow
+      onClick={(e) => {
+        e.stopPropagation()
+        if (!placeMode || !e.face) return
+        onPlace(localHit(e))
+      }}
+      onPointerMove={(e) => {
+        if (!placeMode || !e.face) return
+        setHover(localHit(e))
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'default'
+        if (placeMode) setHover(null)
+      }}
+    >
+      <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
 
       {stickers.map((sticker) => (
-        <ProjectedSticker
+        <StickerDecal
           key={sticker.id}
-          source={prepared}
           sticker={sticker}
           selected={sticker.id === selectedStickerId}
           placeMode={placeMode}
@@ -131,8 +145,7 @@ export function StlModel({
       ))}
 
       {placeMode && pendingImage && hoverHit && (
-        <ProjectedSticker
-          source={prepared}
+        <StickerDecal
           sticker={{
             id: 'ghost',
             name: 'ghost',
@@ -146,8 +159,6 @@ export function StlModel({
             raiseMm: 0.4,
             shellMm: 0.2,
             maxColors: 8,
-            wrapDeg: 80,
-            projectRes: 16,
           }}
           selected={false}
           placeMode
@@ -158,12 +169,11 @@ export function StlModel({
           onSelect={() => undefined}
         />
       )}
-    </group>
+    </mesh>
   )
 }
 
-function ProjectedSticker({
-  source,
+function StickerDecal({
   sticker,
   selected,
   placeMode,
@@ -173,7 +183,6 @@ function ProjectedSticker({
   objectFilament,
   onSelect,
 }: {
-  source: THREE.BufferGeometry
   sticker: Sticker
   selected: boolean
   placeMode: boolean
@@ -195,7 +204,8 @@ function ProjectedSticker({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    t.flipY = false
+    // DecalGeometry UVs match typical image top-left; keep TextureLoader default flip.
+    t.flipY = true
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
     return t
@@ -203,24 +213,24 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const patch = useMemo(() => {
-    const { gridW, gridH } = stickerProjectionRes({
-      ...sticker,
-      projectRes: ghost
-        ? Math.min(sticker.projectRes ?? 20, 16)
-        : Math.max(sticker.projectRes ?? 20, 24),
-    })
-    const field = projectStickerField(source, sticker, gridW, gridH)
-    return buildStickerDisplay(field, sticker, ghost)
-  }, [source, sticker, ghost])
+  const rotation = useMemo(
+    () => decalRotation(sticker.normal, sticker.rotation),
+    [sticker.normal, sticker.rotation],
+  )
 
-  useEffect(() => () => patch?.dispose(), [patch])
-
-  if (!patch) return null
+  const scale: [number, number, number] = [
+    sticker.width,
+    sticker.height,
+    projectorDepth(sticker),
+  ]
 
   return (
-    <mesh
-      geometry={patch}
+    <Decal
+      position={sticker.position}
+      rotation={rotation}
+      scale={scale}
+      polygonOffsetFactor={-4}
+      depthTest
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
@@ -237,10 +247,9 @@ function ProjectedSticker({
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.15 : 0}
         polygonOffset
-        polygonOffsetFactor={-2}
-        polygonOffsetUnits={-2}
-        side={THREE.FrontSide}
+        polygonOffsetFactor={-4}
+        polygonOffsetUnits={-4}
       />
-    </mesh>
+    </Decal>
   )
 }
