@@ -82,6 +82,29 @@ body,
   box-shadow: var(--shadow);
 }
 
+.viewer-hud {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  pointer-events: auto;
+}
+
+.viewer-hud p {
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(28, 25, 21, 0.72);
+  color: #f7f1e6;
+  font-size: 0.75rem;
+}
+
+.viewer-hud .btn {
+  background: #fffaf2;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -127,11 +150,29 @@ body,
   gap: 0.65rem;
 }
 
-.panel h2 {
+.panel h2,
+.panel summary {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 550;
+  cursor: pointer;
+  list-style: none;
+}
+
+.panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel summary::after {
+  content: '▾';
+  float: right;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.panel:not([open]) summary::after {
+  content: '▸';
 }
 
 .hint {
@@ -271,7 +312,7 @@ input[type='color'] {
 
 .filament-list li {
   display: grid;
-  grid-template-columns: 1.1rem 1.5rem 1fr auto auto;
+  grid-template-columns: 1.1rem 1.5rem 1fr 3.1rem auto auto;
   gap: 0.4rem;
   align-items: center;
 }
@@ -332,6 +373,55 @@ input[type='color'] {
   object-fit: cover;
   border-radius: 6px;
   border: 1px solid var(--line);
+}
+
+.sticker-item span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.sticker-item em {
+  font-style: normal;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.preview-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.preview-pair figure {
+  margin: 0;
+}
+
+.preview-pair img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.preview-pair img.dim {
+  opacity: 0.55;
+}
+
+.preview-pair figcaption,
+.recipe {
+  margin: 0.3rem 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.recipe {
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(196, 92, 38, 0.08);
+  color: var(--ink);
 }
 
 .sticker-item.active {

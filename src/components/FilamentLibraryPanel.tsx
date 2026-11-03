@@ -86,11 +86,11 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
   }
 
   return (
-    <section className="panel">
-      <h2>Filament library</h2>
+    <details className="panel" open>
+      <summary>Filament library</summary>
       <p className="hint">
-        Stored in this browser only (localStorage). Active swatches are the palette for sticker
-        matching, TD stacking, and GLB export.
+        Saved in this browser. Check a swatch to use it for matching and export. Click a color to
+        set the model base.
       </p>
       <p className="meta">
         {store.palette.length} active · {store.filaments.length} saved
@@ -129,13 +129,27 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
                   onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
                 />
                 <span className="meta">
-                  {f.color}
-                  {f.td != null ? ` · TD ${f.td}` : ''}
-                  {f.source === 'td1s' ? ' · TD-1S' : ''}
+                  {f.source === 'td1s' ? 'TD-1S' : 'Manual'}
                   {store.baseFilamentId === f.id ? ' · base' : ''}
                   {active ? '' : ' · stored'}
                 </span>
               </div>
+              <input
+                className="td-input"
+                inputMode="decimal"
+                title="Transmission distance (mm)"
+                placeholder="TD"
+                value={f.td ?? ''}
+                onChange={(e) => {
+                  const value = e.target.value.trim()
+                  if (value === '') {
+                    store.updateFilament(f.id, { td: undefined })
+                    return
+                  }
+                  const td = Number(value)
+                  if (Number.isFinite(td)) store.updateFilament(f.id, { td })
+                }}
+              />
               <input
                 type="color"
                 value={f.color}
@@ -213,6 +227,6 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
       >
         Reset starters
       </button>
-    </section>
+    </details>
   )
 }

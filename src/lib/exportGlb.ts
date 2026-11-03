@@ -230,7 +230,7 @@ export async function exportPrintableGlb(options: {
   stickers: Sticker[]
   filaments: Filament[]
   filename?: string
-}): Promise<void> {
+}): Promise<{ meshCount: number; names: string[] }> {
   const {
     baseGeometry,
     baseColor,
@@ -267,11 +267,15 @@ export async function exportPrintableGlb(options: {
 
   downloadBlob(blob, filename.endsWith('.glb') ? filename : `${filename}.glb`)
 
+  const names: string[] = []
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
+      names.push(obj.name)
       obj.geometry.dispose()
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
       for (const m of mats) m.dispose()
     }
   })
+
+  return { meshCount: names.length, names }
 }

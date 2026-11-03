@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { DragEvent } from 'react'
 import * as THREE from 'three'
 import { Sidebar } from './components/Sidebar'
@@ -13,6 +13,14 @@ export default function App() {
 
   const baseColor =
     store.filaments.find((f) => f.id === store.baseFilamentId)?.color ?? '#D8D2C8'
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && store.placeMode) store.setPlaceMode(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [store])
 
   const onDrop = useCallback(
     (e: DragEvent) => {

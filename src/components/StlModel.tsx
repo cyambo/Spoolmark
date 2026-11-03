@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { Filament, Sticker } from '../types'
 import { stickerCenterOffset, stickerQuaternion } from '../lib/stickerFrame'
-import { renderStackPreview, stickerStackOptions, stickerUsesStack } from '../lib/tdStack'
+import { useStackPreview } from '../hooks/useStackPreview'
 
 export function StlModel({
   url,
@@ -117,41 +117,7 @@ function StickerMesh({
   placeMode: boolean
   onSelect: () => void
 }) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!stickerUsesStack(sticker) || filaments.length === 0) {
-      setPreviewUrl(null)
-      return
-    }
-    let cancelled = false
-    renderStackPreview(
-      sticker.imageDataUrl,
-      filaments,
-      baseColor,
-      stickerStackOptions(sticker),
-      36,
-      36,
-    )
-      .then((url) => {
-        if (!cancelled) setPreviewUrl(url)
-      })
-      .catch(() => {
-        if (!cancelled) setPreviewUrl(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [
-    sticker.imageDataUrl,
-    sticker.matchMode,
-    sticker.layerHeightMm,
-    sticker.maxLayers,
-    sticker.lighting,
-    sticker.mode,
-    filaments,
-    baseColor,
-  ])
+  const { previewUrl } = useStackPreview(sticker, filaments, baseColor)
 
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(previewUrl ?? sticker.imageDataUrl)

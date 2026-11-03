@@ -10,9 +10,11 @@ import * as THREE from 'three'
 export function ModelRotator({
   group,
   enabled = true,
+  resetToken = 0,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
+  resetToken?: number
 }) {
   const { gl, size } = useThree()
   const dragging = useRef(false)
@@ -79,6 +81,13 @@ export function ModelRotator({
       el.removeEventListener('wheel', onWheel)
     }
   }, [gl, group, enabled, size])
+
+  useEffect(() => {
+    if (!group.current) return
+    group.current.quaternion.identity()
+    group.current.scale.setScalar(1)
+    scale.current = 1
+  }, [resetToken, group])
 
   return null
 }

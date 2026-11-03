@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Filament, Sticker, StickerMode } from '../types'
 import {
+  loadStickerPrefs,
+  measureStickerSize,
+  saveStickerPrefs,
+} from '../lib/stickerDefaults'
+import {
   LIBRARY_STORAGE_KEY,
   activeFilaments,
   createFilament,
@@ -20,6 +25,7 @@ export function useAppStore() {
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
+  const [pendingSize, setPendingSize] = useState<{ width: number; height: number } | null>(null)
   const [status, setStatus] = useState<string | null>(null)
 
   useEffect(() => {
@@ -82,6 +88,7 @@ export function useAppStore() {
               ...patch,
               id: f.id,
               color: patch.color ? normalizeHex(patch.color) : f.color,
+              td: Object.prototype.hasOwnProperty.call(patch, 'td') ? patch.td : f.td,
               updatedAt: new Date().toISOString(),
             }
           : f,
@@ -134,9 +141,13 @@ export function useAppStore() {
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     setPendingImage(imageDataUrl)
+    setPendingSize(null)
     setPlaceMode(true)
     setSelectedStickerId(null)
     setStatus('Click the model to place the sticker')
+    void measureStickerSize(imageDataUrl)
+      .then((size) => setPendingSize({ width: size.width, height: size.height }))
+      .catch(() => setPendingSize({ width: 18, height: 18 }))
   }, [])
 
   const placeStickerAt = useCallback(
@@ -145,6 +156,7 @@ export function useAppStore() {
       normal: [number, number, number]
     }) => {
       if (!pendingImage) return
+      const prefs = loadStickerPrefs()
       const id = crypto.randomUUID()
       const sticker: Sticker = {
         id,
@@ -153,29 +165,43 @@ export function useAppStore() {
         position: hit.position,
         normal: hit.normal,
         rotation: 0,
-        width: 20,
-        height: 20,
-        mode: 'color',
+        width: pendingSize?.width ?? 18,
+        height: pendingSize?.height ?? 18,
+        mode: prefs.mode,
         raiseMm: 0.4,
         recessMm: 0.3,
         shellMm: 0.2,
         maxColors: Math.min(4, Math.max(1, palette.length)),
-        matchMode: 'stack',
-        layerHeightMm: 0.08,
-        maxLayers: 8,
-        lighting: 'front',
+        matchMode: prefs.matchMode,
+        layerHeightMm: prefs.layerHeightMm,
+        maxLayers: prefs.maxLayers,
+        lighting: prefs.lighting,
       }
       setStickers((prev) => [...prev, sticker])
       setSelectedStickerId(id)
       setPendingImage(null)
+      setPendingSize(null)
       setPlaceMode(false)
       setStatus('Sticker placed — adjust size and mode in the panel')
     },
-    [pendingImage, stickers.length, palette.length],
+    [pendingImage, pendingSize, stickers.length, palette.length],
   )
 
   const updateSticker = useCallback((id: string, patch: Partial<Sticker>) => {
-    setStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+    setStickers((prev) =>
+      prev.map((s) => {
+        if (s.id !== id) return s
+        const next = { ...s, ...patch }
+        saveStickerPrefs({
+          matchMode: next.matchMode,
+          layerHeightMm: next.layerHeightMm,
+          maxLayers: next.maxLayers,
+          lighting: next.lighting,
+          mode: next.mode,
+        })
+        return next
+      }),
+    )
   }, [])
 
   const removeSticker = useCallback((id: string) => {
@@ -205,7 +231,10 @@ export function useAppStore() {
     setBaseFilamentId,
     setPlaceMode: (on: boolean) => {
       setPlaceMode(on)
-      if (!on) setPendingImage(null)
+      if (!on) {
+        setPendingImage(null)
+        setPendingSize(null)
+      }
     },
     loadStl,
     addFilament,

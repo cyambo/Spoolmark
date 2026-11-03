@@ -1,17 +1,11 @@
 import { useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
+import { useStackPreview } from '../hooks/useStackPreview'
 import { exportPrintableGlb } from '../lib/exportGlb'
-import type { StickerMode } from '../types'
 import * as THREE from 'three'
 import { FilamentLibraryPanel } from './FilamentLibraryPanel'
-
-const MODES: { id: StickerMode; label: string }[] = [
-  { id: 'color', label: 'Color' },
-  { id: 'raise', label: 'Raise' },
-  { id: 'recess', label: 'Recess' },
-  { id: 'combined', label: 'Combined' },
-]
+import { StickerEditor } from './StickerEditor'
 
 export function Sidebar({
   store,
@@ -60,7 +54,7 @@ export function Sidebar({
     store.setStatus('Building multi-mesh GLB…')
     try {
       const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
-      await exportPrintableGlb({
+      const result = await exportPrintableGlb({
         baseGeometry: geometryRef.current,
         baseColor: baseFilament?.color ?? '#CCCCCC',
         baseName: `${baseName}_base`,
@@ -68,7 +62,9 @@ export function Sidebar({
         filaments: store.palette,
         filename: `${baseName}-stickers.glb`,
       })
-      store.setStatus('GLB downloaded — import into your slicer')
+      store.setStatus(
+        `GLB downloaded · ${result.meshCount} mesh${result.meshCount === 1 ? '' : 'es'} — import into your slicer`,
+      )
     } catch (err) {
       store.setStatus(err instanceof Error ? err.message : 'Export failed')
     } finally {
@@ -76,15 +72,21 @@ export function Sidebar({
     }
   }
 
+  const preview = useStackPreview(
+    store.selectedSticker,
+    store.palette,
+    baseFilament?.color ?? '#C8B8A4',
+  )
+
   return (
     <aside className="sidebar">
       <header className="brand">
         <div className="brand-mark">Stick</div>
-        <div className="brand-sub">STL → stickers → GLB</div>
+        <div className="brand-sub">STL stickers for multi-material FDM</div>
       </header>
 
-      <section className="panel">
-        <h2>Model</h2>
+      <details className="panel" open>
+        <summary>Model</summary>
         <input
           ref={stlInput}
           type="file"
@@ -114,13 +116,13 @@ export function Sidebar({
           </button>
         </div>
         {store.modelName && <p className="meta">{store.modelName}</p>}
-        <p className="hint">Drag to rotate the model · scroll to scale · camera stays fixed</p>
-      </section>
+        <p className="hint">Drag rotates the model. Scroll scales. Esc cancels placement.</p>
+      </details>
 
       <FilamentLibraryPanel store={store} />
 
-      <section className="panel">
-        <h2>Stickers</h2>
+      <details className="panel" open>
+        <summary>Stickers</summary>
         <input
           ref={imgInput}
           type="file"
@@ -165,6 +167,9 @@ export function Sidebar({
           </button>
         )}
 
+        {store.stickers.length === 0 && (
+          <p className="hint">Load a model, then add an image or the sample sticker.</p>
+        )}
         <ul className="sticker-list">
           {store.stickers.map((s) => (
             <li key={s.id}>
@@ -174,227 +179,30 @@ export function Sidebar({
                 onClick={() => store.setSelectedStickerId(s.id)}
               >
                 <img src={s.imageDataUrl} alt="" />
-                <span>{s.name}</span>
+                <span>
+                  {s.name}
+                  <em>{s.matchMode === 'nearest' ? 'Nearest' : 'TD stack'}</em>
+                </span>
               </button>
             </li>
           ))}
         </ul>
 
         {store.selectedSticker && (
-          <div className="sticker-editor">
-            <label>
-              Name
-              <input
-                value={store.selectedSticker.name}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, { name: e.target.value })
-                }
-              />
-            </label>
-
-            <div className="mode-row">
-              {MODES.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`chip ${store.selectedSticker!.mode === m.id ? 'on' : ''}`}
-                  onClick={() => store.setStickerMode(store.selectedSticker!.id, m.id)}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            <label>
-              Width (mm-ish)
-              <input
-                type="range"
-                min={2}
-                max={80}
-                step={0.5}
-                value={store.selectedSticker.width}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    width: Number(e.target.value),
-                  })
-                }
-              />
-            </label>
-            <label>
-              Height
-              <input
-                type="range"
-                min={2}
-                max={80}
-                step={0.5}
-                value={store.selectedSticker.height}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    height: Number(e.target.value),
-                  })
-                }
-              />
-            </label>
-            <label>
-              Rotation
-              <input
-                type="range"
-                min={-Math.PI}
-                max={Math.PI}
-                step={0.01}
-                value={store.selectedSticker.rotation}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    rotation: Number(e.target.value),
-                  })
-                }
-              />
-            </label>
-            {(store.selectedSticker.mode === 'raise' ||
-              store.selectedSticker.mode === 'combined') && (
-              <label>
-                Raise (mm)
-                <input
-                  type="range"
-                  min={0.1}
-                  max={3}
-                  step={0.05}
-                  value={store.selectedSticker.raiseMm}
-                  onChange={(e) =>
-                    store.updateSticker(store.selectedSticker!.id, {
-                      raiseMm: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-            )}
-            {(store.selectedSticker.mode === 'recess' ||
-              store.selectedSticker.mode === 'combined') && (
-              <label>
-                Recess (mm)
-                <input
-                  type="range"
-                  min={0.1}
-                  max={3}
-                  step={0.05}
-                  value={store.selectedSticker.recessMm}
-                  onChange={(e) =>
-                    store.updateSticker(store.selectedSticker!.id, {
-                      recessMm: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-            )}
-            <div className="mode-row">
-              <button
-                type="button"
-                className={`chip ${(store.selectedSticker.matchMode ?? 'stack') === 'nearest' ? 'on' : ''}`}
-                onClick={() =>
-                  store.updateSticker(store.selectedSticker!.id, { matchMode: 'nearest' })
-                }
-              >
-                Nearest
-              </button>
-              <button
-                type="button"
-                className={`chip ${(store.selectedSticker.matchMode ?? 'stack') === 'stack' ? 'on' : ''}`}
-                onClick={() =>
-                  store.updateSticker(store.selectedSticker!.id, { matchMode: 'stack' })
-                }
-              >
-                TD stack
-              </button>
-            </div>
-
-            {(store.selectedSticker.matchMode ?? 'stack') === 'nearest' ? (
-              <label>
-                Max colors
-                <input
-                  type="range"
-                  min={1}
-                  max={Math.max(1, store.palette.length)}
-                  step={1}
-                  value={store.selectedSticker.maxColors}
-                  onChange={(e) =>
-                    store.updateSticker(store.selectedSticker!.id, {
-                      maxColors: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-            ) : (
-              <>
-                <p className="hint">
-                  Stacks thin layers using each filament’s TD so mixed colors can print from the
-                  palette you have. Front-lit uses a ~10× TD scale (HueForge-style).
-                </p>
-                <label>
-                  Layer height {store.selectedSticker.layerHeightMm ?? 0.08} mm
-                  <input
-                    type="range"
-                    min={0.04}
-                    max={0.2}
-                    step={0.02}
-                    value={store.selectedSticker.layerHeightMm ?? 0.08}
-                    onChange={(e) =>
-                      store.updateSticker(store.selectedSticker!.id, {
-                        layerHeightMm: Number(e.target.value),
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Max layers {store.selectedSticker.maxLayers ?? 8}
-                  <input
-                    type="range"
-                    min={1}
-                    max={12}
-                    step={1}
-                    value={store.selectedSticker.maxLayers ?? 8}
-                    onChange={(e) =>
-                      store.updateSticker(store.selectedSticker!.id, {
-                        maxLayers: Number(e.target.value),
-                      })
-                    }
-                  />
-                </label>
-                <div className="mode-row">
-                  <button
-                    type="button"
-                    className={`chip ${(store.selectedSticker.lighting ?? 'front') === 'front' ? 'on' : ''}`}
-                    onClick={() =>
-                      store.updateSticker(store.selectedSticker!.id, { lighting: 'front' })
-                    }
-                  >
-                    Front-lit
-                  </button>
-                  <button
-                    type="button"
-                    className={`chip ${store.selectedSticker.lighting === 'back' ? 'on' : ''}`}
-                    onClick={() =>
-                      store.updateSticker(store.selectedSticker!.id, { lighting: 'back' })
-                    }
-                  >
-                    Backlit
-                  </button>
-                </div>
-              </>
-            )}
-
-            <button
-              type="button"
-              className="btn ghost danger"
-              onClick={() => store.removeSticker(store.selectedSticker!.id)}
-            >
-              Delete sticker
-            </button>
-          </div>
+          <StickerEditor
+            sticker={store.selectedSticker}
+            paletteCount={store.palette.length}
+            previewUrl={preview.previewUrl}
+            recipeNote={preview.recipeNote}
+            previewBusy={preview.busy}
+            onChange={(patch) => store.updateSticker(store.selectedSticker!.id, patch)}
+            onDelete={() => store.removeSticker(store.selectedSticker!.id)}
+          />
         )}
-      </section>
+      </details>
 
-      <section className="panel export">
-        <h2>Export</h2>
+      <details className="panel export" open>
+        <summary>Export</summary>
         <button
           type="button"
           className="btn primary wide"
@@ -404,10 +212,10 @@ export function Sidebar({
           {exporting ? 'Exporting…' : 'Download GLB'}
         </button>
         <p className="hint">
-          Multi-mesh GLB: base + one body per filament. TD stack stickers export as layered shells
-          of those same filaments.
+          Multi-mesh GLB: base + one body per filament. TD stacks become layered shells of those
+          same materials.
         </p>
-      </section>
+      </details>
 
       {store.status && <p className="status">{store.status}</p>}
     </aside>

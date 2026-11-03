@@ -1,4 +1,4 @@
-import { Suspense, useRef } from 'react'
+import { Suspense, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
@@ -32,6 +32,7 @@ export function Viewer({
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
 }) {
   const modelGroup = useRef<THREE.Group>(null)
+  const [resetToken, setResetToken] = useState(0)
 
   return (
     <div className="viewer">
@@ -76,7 +77,7 @@ export function Viewer({
           )}
         </group>
 
-        <ModelRotator group={modelGroup} enabled={!placeMode} />
+        <ModelRotator group={modelGroup} enabled={!placeMode} resetToken={resetToken} />
         <ContactShadows
           position={[0, -45, 0]}
           opacity={0.35}
@@ -94,6 +95,12 @@ export function Viewer({
       {placeMode && (
         <div className="viewer-banner">Click the model to place your sticker</div>
       )}
+      <div className="viewer-hud">
+        <p>Drag to rotate · scroll to scale · camera stays put</p>
+        <button type="button" className="btn ghost" onClick={() => setResetToken((n) => n + 1)}>
+          Reset view
+        </button>
+      </div>
     </div>
   )
 }
