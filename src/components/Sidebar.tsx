@@ -161,7 +161,7 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <header className="brand">
-        <div className="brand-mark">Stick</div>
+        <div className="brand-mark">Spoolmark</div>
         <div className="brand-sub">
           {store.colorMode === 'standard'
             ? 'STL → full-color stickers → GLB'

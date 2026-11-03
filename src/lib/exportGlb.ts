@@ -199,11 +199,11 @@ export async function exportPrintableGlb(options: {
     filaments = [],
     mixes,
     colorMode = 'standard',
-    filename = 'stick-stl.glb',
+    filename = 'spoolmark.glb',
   } = options
 
   const root = new THREE.Group()
-  root.name = 'StickSTL'
+  root.name = 'Spoolmark'
 
   const base = new THREE.Mesh(
     baseGeometry.clone(),
