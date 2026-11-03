@@ -1,4 +1,4 @@
-/** BIQU / AJAX TD-1S USB ids from biqu-td1s */
+/** BIQU / AJAX TD-1 / TD-1S USB ids from biqu-td1s */
 export const TD1S_USB_VENDOR_ID = 0xe4b2
 export const TD1S_USB_PRODUCT_ID = 0x0045
 export const TD1S_BAUD = 115200
@@ -40,20 +40,93 @@ export function isWebSerialSupported(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.serial
 }
 
+export function isTd1sUsbPort(port: SerialPort): boolean {
+  const info = port.getInfo()
+  return info.usbVendorId === TD1S_USB_VENDOR_ID && info.usbProductId === TD1S_USB_PRODUCT_ID
+}
+
+function isLikelyUsbSerialPort(port: SerialPort): boolean {
+  const info = port.getInfo()
+  // Bluetooth SPP ports advertise a service class id; TD-1 is USB-CDC.
+  return info.bluetoothServiceClassId == null
+}
+
 /**
- * Prompt for the TD-1S USB serial port.
- * Prefer the known BIQU VID/PID; if the chooser is cancelled with no match,
- * callers can retry with `anyPort: true` (Chrome may list other USB serial devices).
+ * Ports this origin already has permission for (Chrome “Paired”).
+ * Prefer VID/PID matches; if Chrome omits ids, fall back to granted USB serial ports.
+ * Calling requestPort() again for an already-paired device often shows Connect disabled —
+ * getPorts() is the correct path.
  */
-export async function requestTd1sPort(options?: { anyPort?: boolean }): Promise<SerialPort> {
+export async function getGrantedTd1sPorts(): Promise<SerialPort[]> {
+  if (!navigator.serial) return []
+  const ports = await navigator.serial.getPorts()
+  const td1 = ports.filter(isTd1sUsbPort)
+  if (td1.length > 0) return td1
+
+  const usb = ports.filter(isLikelyUsbSerialPort)
+  if (usb.length > 0) return usb
+
+  return ports
+}
+
+function describeGranted(ports: SerialPort[]): string {
+  if (ports.length === 1) {
+    return isTd1sUsbPort(ports[0])
+      ? 'Using previously paired TD-1 USB port (skipping Connect dialog)…'
+      : 'Using previously paired USB serial port (skipping Connect dialog)…'
+  }
+  return `Using first of ${ports.length} paired USB serial ports (skipping Connect dialog)…`
+}
+
+/**
+ * Resolve a TD-1 USB port without the Chrome chooser when the device is already Paired.
+ *
+ * Chrome lists already-paired ports with Connect grayed out — selecting them again does nothing.
+ * Use getPorts() for that case; only call requestPort() when this origin has no grant yet.
+ */
+export async function acquireTd1sPort(options?: {
+  forcePrompt?: boolean
+  onStatus?: (message: string) => void
+}): Promise<SerialPort> {
   if (!navigator.serial) {
     throw new Error('Web Serial is not available in this browser. Use Chrome or Edge on desktop.')
   }
-  if (options?.anyPort) {
-    return navigator.serial.requestPort()
+
+  const granted = await getGrantedTd1sPorts()
+
+  if (!options?.forcePrompt && granted.length > 0) {
+    options?.onStatus?.(describeGranted(granted))
+    return granted[0]
   }
-  return navigator.serial.requestPort({
-    filters: [{ usbVendorId: TD1S_USB_VENDOR_ID, usbProductId: TD1S_USB_PRODUCT_ID }],
+
+  if (options?.forcePrompt && granted.length > 0) {
+    options?.onStatus?.(
+      'Chrome may show TD-1 as Paired with Connect disabled — Cancel that dialog to reuse the paired port, or pick another…',
+    )
+  } else {
+    options?.onStatus?.('Pick your TD-1 USB serial port (cu.usbmodem… on Mac)…')
+  }
+
+  // No VID/PID filters — filtered choosers on macOS often list the device but leave Connect disabled.
+  try {
+    return await navigator.serial.requestPort()
+  } catch (err) {
+    // User cancelled the chooser (Connect grayed out on Paired). Reuse the grant.
+    if (granted.length > 0 && err instanceof DOMException && err.name === 'NotFoundError') {
+      options?.onStatus?.(describeGranted(granted))
+      return granted[0]
+    }
+    throw err
+  }
+}
+
+/** @deprecated Prefer acquireTd1sPort — kept for older call sites. */
+export async function requestTd1sPort(options?: { anyPort?: boolean }): Promise<SerialPort> {
+  return acquireTd1sPort({ forcePrompt: true, onStatus: undefined }).then(async (port) => {
+    if (!options?.anyPort && !isTd1sUsbPort(port)) {
+      // Still allow; some OS builds omit usbVendorId on getInfo until open.
+    }
+    return port
   })
 }
 
@@ -62,6 +135,31 @@ function throwIfAborted(signal?: AbortSignal) {
     const err = new Error('TD-1S scan cancelled')
     err.name = 'AbortError'
     throw err
+  }
+}
+
+async function ensurePortClosed(port: SerialPort) {
+  if (port.readable || port.writable) {
+    try {
+      await port.close()
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function assertDtr(port: SerialPort) {
+  // USB-CDC devices (and pyserial defaults) often need DTR before they stream.
+  // Pulse low→high so a stuck session wakes the same way a fresh open would.
+  try {
+    await port.setSignals?.({ dataTerminalReady: false, requestToSend: false })
+  } catch {
+    /* optional */
+  }
+  try {
+    await port.setSignals?.({ dataTerminalReady: true, requestToSend: true })
+  } catch {
+    /* optional */
   }
 }
 
@@ -83,27 +181,34 @@ export async function readTd1sOnce(
   throwIfAborted(signal)
   onStatus?.('Opening USB serial port…')
 
+  await ensurePortClosed(port)
+
   try {
-    await port.open({ baudRate: TD1S_BAUD, bufferSize: 255 })
+    await port.open({ baudRate: TD1S_BAUD, bufferSize: 255, flowControl: 'none' })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    if (/already open|InvalidStateError/i.test(msg) || (err instanceof DOMException && err.name === 'InvalidStateError')) {
+    if (
+      /already open|InvalidStateError/i.test(msg) ||
+      (err instanceof DOMException && err.name === 'InvalidStateError')
+    ) {
       throw new Error(
-        'TD-1S serial port is already open. Unplug/replug the USB cable, close HueForge if it is using the device, then try again.',
+        'TD-1 USB port is already open. Unplug/replug the cable, close HueForge if it is using the device, then try again.',
       )
     }
     if (/NetworkError|NotFoundError/i.test(msg)) {
       throw new Error(
-        'Could not open the TD-1S USB port. Use a data-capable USB cable (not charge-only) and try again in Chrome or Edge.',
+        'Could not open the TD-1 USB port. Use a data-capable USB cable (not charge-only) and try again in Chrome or Edge.',
       )
     }
     throw err
   }
 
+  await assertDtr(port)
+
   const readable = port.readable
   if (!readable) {
     await port.close().catch(() => undefined)
-    throw new Error('TD-1S port has no readable stream')
+    throw new Error('TD-1 port has no readable stream')
   }
 
   const reader = readable.getReader()
@@ -113,7 +218,7 @@ export async function readTd1sOnce(
   const seen: string[] = []
   let gotAnyBytes = false
 
-  onStatus?.('Listening on USB — insert filament into the TD-1S…')
+  onStatus?.('Listening on USB — insert filament into the TD-1…')
 
   try {
     while (Date.now() < deadline) {
@@ -151,16 +256,21 @@ export async function readTd1sOnce(
 
     if (!gotAnyBytes) {
       throw new Error(
-        'No data from the TD-1S over USB. Check the cable is data-capable, the device is powered, and nothing else (HueForge) has the port open.',
+        'No data from the TD-1 over USB. Unplug/replug, close HueForge, use a data cable, then click Scan again (paired ports skip the Connect dialog).',
       )
     }
     const tail = seen.length ? ` Last lines: ${seen.join(' | ')}` : ''
     throw new Error(
-      `Timed out waiting for a TD-1S measurement. Insert filament fully and leave it in until a reading appears.${tail}`,
+      `Timed out waiting for a TD-1 measurement. Insert filament fully and leave it in until a reading appears.${tail}`,
     )
   } finally {
     try {
       reader.releaseLock()
+    } catch {
+      /* ignore */
+    }
+    try {
+      await port.setSignals?.({ dataTerminalReady: false, requestToSend: false })
     } catch {
       /* ignore */
     }

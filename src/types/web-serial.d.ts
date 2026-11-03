@@ -1,12 +1,14 @@
 interface SerialPortFilter {
   usbVendorId?: number
   usbProductId?: number
+  bluetoothServiceClassId?: number | string
 }
 
 interface SerialPortInfo {
   usbVendorId?: number
   usbProductId?: number
   serialNumber?: string
+  bluetoothServiceClassId?: number | string
 }
 
 interface SerialOptions {
@@ -18,16 +20,27 @@ interface SerialOptions {
   flowControl?: 'none' | 'hardware'
 }
 
+interface SerialOutputSignals {
+  dataTerminalReady?: boolean
+  requestToSend?: boolean
+  break?: boolean
+}
+
 interface SerialPort extends EventTarget {
   readonly readable: ReadableStream<Uint8Array> | null
   readonly writable: WritableStream<Uint8Array> | null
   open(options: SerialOptions): Promise<void>
   close(): Promise<void>
   getInfo(): SerialPortInfo
+  setSignals?(signals: SerialOutputSignals): Promise<void>
+  forget?(): Promise<void>
 }
 
 interface Serial extends EventTarget {
-  requestPort(options?: { filters?: SerialPortFilter[] }): Promise<SerialPort>
+  requestPort(options?: {
+    filters?: SerialPortFilter[]
+    allowedBluetoothServiceClassIds?: Array<number | string>
+  }): Promise<SerialPort>
   getPorts(): Promise<SerialPort[]>
 }
 

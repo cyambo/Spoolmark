@@ -32,7 +32,7 @@ npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
 
-TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable, close HueForge if it has the port open, then insert filament after selecting the port (the device only emits a measurement with filament inserted).
+TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. After the port is paired once, **Scan with TD-1 (USB)** reuses it via `getPorts()` — do not fight the chooser when it shows Paired with Connect disabled. Insert filament after the port opens (the device only emits a measurement with filament inserted).
 
 ## Notes
 
