@@ -137,7 +137,7 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
               <input
                 className="td-input"
                 inputMode="decimal"
-                title="Transmission distance (mm)"
+                title="HueForge TD — thickness in mm that blocks ~95% of light"
                 placeholder="TD"
                 value={f.td ?? ''}
                 onChange={(e) => {
@@ -181,6 +181,7 @@ export function FilamentLibraryPanel({ store }: { store: AppStore }) {
         />
         <input
           placeholder="TD"
+          title="HueForge TD (mm at ~95% block)"
           value={manualTd}
           onChange={(e) => setManualTd(e.target.value)}
           className="td-input"

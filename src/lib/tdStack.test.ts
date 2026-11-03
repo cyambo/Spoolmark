@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hexToRgb } from './color'
+import { colorDistance, hexToRgb } from './color'
 import {
   blendLayer,
   compactRuns,
@@ -7,25 +7,36 @@ import {
   layerOpacity,
   predictColor,
   solveStack,
+  transmission,
 } from './tdStack'
 import { createFilament } from './filamentLibrary'
 
-describe('TD stacking', () => {
-  it('treats thickness >= TD as fully opaque', () => {
-    expect(layerOpacity(4, 4)).toBe(1)
-    expect(layerOpacity(2, 4)).toBe(0.5)
+describe('HueForge-style TD stacking', () => {
+  it('defines TD as the thickness that leaves 5% transmission', () => {
+    expect(transmission(4, 4)).toBeCloseTo(0.05)
+    expect(layerOpacity(4, 4)).toBeCloseTo(0.95)
     expect(layerOpacity(0, 4)).toBe(0)
+    expect(transmission(2, 4)).toBeCloseTo(Math.sqrt(0.05))
   })
 
-  it('scales TD down for front-lit blending', () => {
+  it('uses the measured TD for both lighting modes', () => {
     expect(effectiveTd(5, 'back')).toBe(5)
-    expect(effectiveTd(5, 'front')).toBeCloseTo(0.5)
+    expect(effectiveTd(5, 'front')).toBe(5)
+    expect(effectiveTd(undefined)).toBe(4)
   })
 
   it('lets a translucent layer show the color below', () => {
-    const mixed = blendLayer(hexToRgb('#FFFFFF'), hexToRgb('#FF0000'), 0.08, 0.8)
+    const mixed = blendLayer(hexToRgb('#FFFFFF'), hexToRgb('#FF0000'), 0.08, 0.8, 'back')
     expect(mixed.r).toBeGreaterThan(240)
-    expect(mixed.g).toBeGreaterThan(200)
+    expect(mixed.g).toBeGreaterThan(190)
+  })
+
+  it('uses a T² pass so front-lit layers hide more of the base', () => {
+    const coat = hexToRgb('#C0392B')
+    const back = blendLayer(hexToRgb('#FFFFFF'), coat, 0.2, 2, 'back')
+    const front = blendLayer(hexToRgb('#FFFFFF'), coat, 0.2, 2, 'front')
+    expect(front.g).toBeLessThan(back.g)
+    expect(colorDistance(front, coat)).toBeLessThan(colorDistance(back, coat))
   })
 
   it('compacts consecutive layers of the same filament', () => {
@@ -52,7 +63,7 @@ describe('TD stacking', () => {
       { layerHeightMm: 0.08, maxLayers: 8, lighting: 'front' },
     )
     expect(predicted.r).toBeGreaterThan(predicted.g)
-    expect(predicted.g).toBeLessThan(180)
+    expect(predicted.g).toBeLessThan(200)
   })
 
   it('can leave the base uncovered when it is already the match', () => {

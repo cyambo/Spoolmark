@@ -31,12 +31,53 @@ export function rgbToHex({ r, g, b }: Rgb): string {
   )
 }
 
-/** Relative luminance-friendly distance in linear-ish RGB space. */
+export function srgbToLinear(channel: number): number {
+  const x = channel / 255
+  return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+}
+
+export function linearToSrgb(channel: number): number {
+  const x = Math.max(0, channel)
+  const s = x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055
+  return Math.max(0, Math.min(255, s * 255))
+}
+
+export function rgbToLinear(rgb: Rgb): Rgb {
+  return { r: srgbToLinear(rgb.r), g: srgbToLinear(rgb.g), b: srgbToLinear(rgb.b) }
+}
+
+export function linearToRgb(rgb: Rgb): Rgb {
+  return { r: linearToSrgb(rgb.r), g: linearToSrgb(rgb.g), b: linearToSrgb(rgb.b) }
+}
+
+function linearToXyz({ r, g, b }: Rgb) {
+  return {
+    x: r * 0.4124564 + g * 0.3575761 + b * 0.1804375,
+    y: r * 0.2126729 + g * 0.7151522 + b * 0.072175,
+    z: r * 0.0193339 + g * 0.119192 + b * 0.9503041,
+  }
+}
+
+function labPivot(t: number) {
+  return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116
+}
+
+export function rgbToLab(rgb: Rgb): { l: number; a: number; b: number } {
+  const { x, y, z } = linearToXyz(rgbToLinear(rgb))
+  const fx = labPivot(x / 0.95047)
+  const fy = labPivot(y)
+  const fz = labPivot(z / 1.08883)
+  return { l: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) }
+}
+
+/** CIE76 Lab distance — closer to HueForge perceptual matching than raw RGB. */
 export function colorDistance(a: Rgb, b: Rgb): number {
-  const dr = a.r - b.r
-  const dg = a.g - b.g
-  const db = a.b - b.b
-  return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db)
+  const la = rgbToLab(a)
+  const lb = rgbToLab(b)
+  const dl = la.l - lb.l
+  const da = la.a - lb.a
+  const db = la.b - lb.b
+  return Math.sqrt(dl * dl + da * da + db * db)
 }
 
 export function nearestColorIndex(target: Rgb, palette: Rgb[]): number {
