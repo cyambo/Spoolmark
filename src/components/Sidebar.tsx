@@ -128,19 +128,21 @@ export function Sidebar({
           store.setStatus('Add at least one filament')
           return
         }
-        store.setStatus('Building 3MF with filament mixes…')
+        const slicerLabel = store.slicerTarget === 'orca' ? 'Orca Slicer' : 'Bambu Studio'
+        store.setStatus(`Building 3MF for ${slicerLabel}…`)
         const result = await exportPrintable3mf({
           baseGeometry: geometryRef.current,
           baseName: `${baseName}_base`,
           stickers: store.stickers,
           filaments: store.filaments,
+          slicer: store.slicerTarget,
           filename: `${baseName}-stickers.3mf`,
         })
         const warn = result.warnedOver16
-          ? ` · note: ${result.slotCount} slots (>16 may need Orca / manual mix setup in Bambu)`
+          ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
           : ''
         store.setStatus(
-          `3MF downloaded — ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
+          `3MF for ${slicerLabel} — ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
         )
       }
     } catch (err) {
@@ -182,7 +184,7 @@ export function Sidebar({
         <p className="hint">
           {store.colorMode === 'standard'
             ? 'Any image keeps its full color depth. Export is a textured GLB.'
-            : 'Images are posterized to mixes of your loaded filaments. Export is a 3MF with filament + mix slots.'}
+            : 'Images are posterized to mixes of your loaded filaments. Export is a 3MF for Orca Slicer or Bambu Studio.'}
         </p>
       </section>
 
@@ -499,6 +501,27 @@ export function Sidebar({
 
       <section className="panel export">
         <h2>Export</h2>
+        {store.colorMode === 'filament' && (
+          <>
+            <p className="hint">Slicer target (same mix-slot format; tags the project for import)</p>
+            <div className="mode-row">
+              <button
+                type="button"
+                className={`chip ${store.slicerTarget === 'orca' ? 'on' : ''}`}
+                onClick={() => store.setSlicerTarget('orca')}
+              >
+                Orca Slicer
+              </button>
+              <button
+                type="button"
+                className={`chip ${store.slicerTarget === 'bambu' ? 'on' : ''}`}
+                onClick={() => store.setSlicerTarget('bambu')}
+              >
+                Bambu Studio
+              </button>
+            </div>
+          </>
+        )}
         <button
           type="button"
           className="btn primary wide"
@@ -509,12 +532,14 @@ export function Sidebar({
             ? 'Exporting…'
             : store.colorMode === 'standard'
               ? 'Download GLB'
-              : 'Download 3MF'}
+              : store.slicerTarget === 'orca'
+                ? 'Download 3MF for Orca'
+                : 'Download 3MF for Bambu'}
         </button>
         <p className="hint">
           {store.colorMode === 'standard'
             ? 'Full-color textured GLB for preview or full-color printers.'
-            : 'Bambu-style 3MF: physical filaments plus mixed-filament slots matching the posterized colors.'}
+            : '3MF with physical filaments plus mixed-filament slots. Orca and Bambu share this bbs project format.'}
         </p>
         {store.colorMode === 'filament' && store.filaments.length > 0 && (
           <button

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { AppColorMode, Filament, Sticker, StickerMode } from '../types'
+import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 
 const FILAMENT_KEY = 'stick-stl-filaments'
 const MODE_KEY = 'stick-stl-color-mode'
+const SLICER_KEY = 'stick-stl-slicer-target'
 const BASE_COLOR_KEY = 'stick-stl-base-color'
 
 function loadFilaments(): Filament[] {
@@ -29,6 +30,10 @@ function defaultFilaments(): Filament[] {
 function loadMode(): AppColorMode {
   const v = localStorage.getItem(MODE_KEY)
   return v === 'filament' ? 'filament' : 'standard'
+}
+
+function loadSlicerTarget(): SlicerTarget {
+  return localStorage.getItem(SLICER_KEY) === 'bambu' ? 'bambu' : 'orca'
 }
 
 function resizeFilaments(prev: Filament[], n: number): Filament[] {
@@ -64,6 +69,7 @@ function clampMaxColors(maxColors: number, filamentCount: number) {
 
 export function useAppStore() {
   const [colorMode, setColorModeState] = useState<AppColorMode>(() => loadMode())
+  const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
@@ -88,6 +94,10 @@ export function useAppStore() {
   }, [colorMode])
 
   useEffect(() => {
+    localStorage.setItem(SLICER_KEY, slicerTarget)
+  }, [slicerTarget])
+
+  useEffect(() => {
     localStorage.setItem(BASE_COLOR_KEY, baseColor)
   }, [baseColor])
 
@@ -101,7 +111,16 @@ export function useAppStore() {
     setStatus(
       mode === 'standard'
         ? 'Standard mode — full-color stickers, GLB export'
-        : 'Filament mode — posterize to filament mixes, 3MF export',
+        : 'Filament mode — posterize to filament mixes, 3MF for Orca / Bambu',
+    )
+  }, [])
+
+  const setSlicerTarget = useCallback((target: SlicerTarget) => {
+    setSlicerTargetState(target)
+    setStatus(
+      target === 'orca'
+        ? '3MF target: Orca Slicer'
+        : '3MF target: Bambu Studio',
     )
   }, [])
 
@@ -223,6 +242,8 @@ export function useAppStore() {
   return {
     colorMode,
     setColorMode,
+    slicerTarget,
+    setSlicerTarget,
     modelUrl,
     modelName,
     filamentSlotCount,

@@ -14,7 +14,8 @@
 2. Load that many filaments (manual colors or **TD-1S** via Web Serial)
 3. Place a sticker — the preview **posterizes** to mixes of those filaments
 4. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
-5. Export a **3MF** with physical filament colors and Bambu-style mixed-filament slots
+5. Choose **Orca Slicer** or **Bambu Studio** as the 3MF target
+6. Export a **3MF** with physical filament colors and mixed-filament slots (shared bbs format)
 
 ## Run
 
@@ -34,6 +35,6 @@ TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial).
 
 ## Notes
 
-- Filament mixes are 2- and 3-component blends predicted in RGB; the 3MF writes Bambu Studio `filament_is_mixed` / `filament_mixed_components` / `filament_mixed_sublayer_ratios`.
-- Bambu’s mixed-filament feature prefers ≤ 16 total slots (physical + mixes). Larger palettes still export; you may need Orca or manual mix setup.
+- Filament mixes are 2- and 3-component blends predicted in RGB. The 3MF writes the shared Orca/Bambu `filament_is_mixed` / `filament_mixed_components` / `filament_mixed_sublayer_ratios` keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*` so the chosen slicer loads it as a project.
+- Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
 - Raise/recess are solid shells along the surface normal; recess does not boolean-cut the base mesh yet.

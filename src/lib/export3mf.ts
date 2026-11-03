@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import JSZip from 'jszip'
-import type { Filament, FilamentMix, Sticker } from '../types'
+import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import {
   buildFilamentMixPalette,
   loadImage,
@@ -152,10 +152,15 @@ function mixSlotName(mix: FilamentMix, filaments: Filament[]): string {
   )
 }
 
-/** Build Bambu Studio project_settings with physical + mixed filaments. */
+/**
+ * Build project_settings with physical + mixed filaments.
+ * Orca Slicer and Bambu Studio share this per-slot mix schema
+ * (filament_is_mixed / filament_mixed_components / ratios).
+ */
 function buildProjectSettings(
   filaments: Filament[],
   exportSlots: FilamentMix[],
+  slicer: SlicerTarget,
 ): Record<string, unknown> {
   const n = exportSlots.length
   const filament_colour = exportSlots.map((m) => m.color)
@@ -178,7 +183,8 @@ function buildProjectSettings(
   const empties = () => Array.from({ length: n }, () => '')
 
   return {
-    version: '2.3.5',
+    // Orca uses semver; Bambu accepts the same project JSON shape
+    version: slicer === 'orca' ? '2.3.5' : '02.07.01.62',
     from: 'project',
     filament_colour,
     filament_type: Array.from({ length: n }, () => 'PLA'),
@@ -190,14 +196,13 @@ function buildProjectSettings(
     filament_mixed_gradient_curve: empties(),
     filament_mixed_gradient_per_part: zeros(),
     filament_mixed_gradient_range: empties(),
-    // Physical filament names for clarity in the slicer
     filament_vendor: Array.from({ length: n }, () => 'Generic'),
-    // Keep a record of how many physical slots were defined
     stick_stl_physical_filaments: filaments.map((f) => ({
       name: f.name,
       color: f.color,
       td: f.td ?? null,
     })),
+    stick_stl_slicer_target: slicer,
   }
 }
 
@@ -223,6 +228,7 @@ ${objects}
 
 function build3dModel(
   objects: { id: number; name: string; meshXml: string }[],
+  slicer: SlicerTarget,
 ): string {
   const resources = objects
     .map(
@@ -236,12 +242,22 @@ ${o.meshXml}
 
   const build = objects.map((o) => `  <item objectid="${o.id}"/>`).join('\n')
 
+  // Orca is a Bambu Studio fork; both read the bbs 3MF path. Tag Application
+  // so the chosen slicer treats the file as its own project (loads filament
+  // colors + mix slots instead of "geometry only").
+  const appMeta =
+    slicer === 'orca'
+      ? `  <metadata name="Application">OrcaSlicer-2.3.5</metadata>
+  <metadata name="OrcaSlicer">2.3.5</metadata>
+  <metadata name="BambuStudio:3mfVersion">1</metadata>`
+      : `  <metadata name="Application">BambuStudio-02.07.01.62</metadata>
+  <metadata name="BambuStudio:3mfVersion">1</metadata>`
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US"
   xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
   xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">
-  <metadata name="Application">BambuStudio-02.07.01.62</metadata>
-  <metadata name="BambuStudio:3mfVersion">1</metadata>
+${appMeta}
   <metadata name="Generator">Stick-STL</metadata>
   <resources>
 ${resources}
@@ -256,8 +272,8 @@ ${build}
 /**
  * Resolve the export filament/mix slot list used across all stickers.
  * Physical filaments always occupy the first slots; used mixes follow.
- * Bambu mixed-filament supports physical+blends ≤ 16 — we still emit more
- * when needed (as regular colored slots for overflows).
+ * Mixed-filament supports physical+blends ≤ 16 in Bambu/Orca — we still emit
+ * more when needed (as regular colored slots for overflows).
  */
 export async function resolveExportMixSlots(
   filaments: Filament[],
@@ -289,13 +305,20 @@ export async function exportPrintable3mf(options: {
   baseName: string
   stickers: Sticker[]
   filaments: Filament[]
+  slicer?: SlicerTarget
   filename?: string
-}): Promise<{ slotCount: number; mixCount: number; warnedOver16: boolean }> {
+}): Promise<{
+  slotCount: number
+  mixCount: number
+  warnedOver16: boolean
+  slicer: SlicerTarget
+}> {
   const {
     baseGeometry,
     baseName,
     stickers,
     filaments,
+    slicer = 'orca',
     filename = 'stick-stl.3mf',
   } = options
 
@@ -358,12 +381,13 @@ export async function exportPrintable3mf(options: {
 
   const modelXml = build3dModel(
     parts.map((p) => ({ id: p.objectId, name: p.name, meshXml: p.meshXml })),
+    slicer,
   )
   const modelSettings = buildModelSettings(
     parts.map((p) => ({ objectId: p.objectId, name: p.name, extruder: p.extruder })),
   )
   const projectSettings = JSON.stringify(
-    buildProjectSettings(filaments, exportSlots),
+    buildProjectSettings(filaments, exportSlots, slicer),
     null,
     2,
   )
@@ -399,5 +423,6 @@ export async function exportPrintable3mf(options: {
     slotCount: exportSlots.length,
     mixCount: exportSlots.filter((m) => !m.isPure).length,
     warnedOver16,
+    slicer,
   }
 }

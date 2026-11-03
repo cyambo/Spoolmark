@@ -3,6 +3,9 @@ export type StickerMode = 'color' | 'raise' | 'recess' | 'combined'
 /** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
 export type AppColorMode = 'standard' | 'filament'
 
+/** 3MF project target — Orca and Bambu share the bbs mix-slot format. */
+export type SlicerTarget = 'orca' | 'bambu'
+
 export interface Filament {
   id: string
   name: string
