@@ -2,7 +2,7 @@
 
 **Fully client-side** browser SPA — no backend, no API server. All STL parsing, stickers, TD-1S reads, and GLB / 3MF export run in the browser. Host the built `dist/` folder on any static host.
 
-1. Upload an STL, or try the sample cube / torus
+1. Upload an STL, or try the sample cube / torus / spiral
 2. Rotate the **model** (camera stays fixed)
 3. Build a **localStorage filament library** (manual or **TD-1S** via Web Serial; import/export JSON)
 4. Place image stickers with a **live surface projection** (hover to preview, then click)

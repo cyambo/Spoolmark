@@ -153,6 +153,13 @@ export function Sidebar({
             Sample torus
           </button>
         </div>
+        <button
+          type="button"
+          className="btn wide"
+          onClick={() => void loadSample('sample-spiral.stl', 'Sample spiral missing')}
+        >
+          Sample spiral
+        </button>
         {store.modelName && <p className="meta">{store.modelName}</p>}
         <p className="hint">Drag rotates the model. Scroll scales. Esc cancels placement.</p>
       </details>

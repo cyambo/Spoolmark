@@ -6,8 +6,10 @@ import {
   buildProjectedPatch,
   buildProjectedShell,
   buildStickerDisplay,
+  ensureBoundsTree,
   projectStickerField,
 } from './stickerProjection'
+import { twistedSpiralCylinder } from './sampleSpiral'
 
 function cube() {
   const geometry = new THREE.BoxGeometry(20, 20, 20)
@@ -492,5 +494,70 @@ describe('sticker projection', () => {
     geometry.dispose()
     patch!.dispose()
     raised!.dispose()
+  })
+
+  it('maps a UV square onto a twisted spiral cylinder', () => {
+    const geometry = twistedSpiralCylinder()
+    const mesh = new THREE.Mesh(geometry)
+    const caster = new THREE.Raycaster(new THREE.Vector3(24, 0, 0), new THREE.Vector3(-1, 0, 0))
+    const [hit] = caster.intersectObject(mesh)
+    expect(hit?.point && hit.face).toBeTruthy()
+    const field = projectStickerField(
+      geometry,
+      {
+        position: [hit.point.x, hit.point.y, hit.point.z],
+        normal: [hit.face!.normal.x, hit.face!.normal.y, hit.face!.normal.z],
+        rotation: 0,
+        width: 5,
+        height: 5,
+        wrapDeg: 90,
+      },
+      16,
+      16,
+    )
+    expect(field.coverage).toBeGreaterThan(0.8)
+    const corners = [
+      field.hits[0],
+      field.hits[16],
+      field.hits[16 * 17],
+      field.hits[16 * 17 + 16],
+    ]
+    expect(corners.every(Boolean)).toBe(true)
+
+    const patch = buildProjectedPatch(field, 0.02)
+    expect(patch).not.toBeNull()
+    const bvh = ensureBoundsTree(geometry)
+    const closest = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
+    const pos = patch!.getAttribute('position')
+    let minY = Infinity
+    let maxY = -Infinity
+    let minZ = Infinity
+    let maxZ = -Infinity
+    for (let i = 0; i < pos.count; i++) {
+      const p = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i))
+      const hit = bvh.closestPointToPoint(p, closest, 0, 1)
+      expect(hit).toBeTruthy()
+      expect(hit!.distance).toBeLessThan(0.12)
+      minY = Math.min(minY, p.y)
+      maxY = Math.max(maxY, p.y)
+      minZ = Math.min(minZ, p.z)
+      maxZ = Math.max(maxZ, p.z)
+    }
+
+    const sizeY = maxY - minY
+    const sizeZ = maxZ - minZ
+    expect(sizeY).toBeGreaterThan(3.2)
+    expect(sizeZ).toBeGreaterThan(3.2)
+    expect(Math.min(sizeY, sizeZ) / Math.max(sizeY, sizeZ)).toBeGreaterThan(0.65)
+
+    const midLeft = field.hits[8 * 17]
+    const midRight = field.hits[8 * 17 + 16]
+    const topW = corners[0]!.point.distanceTo(corners[1]!.point)
+    const midW = midLeft!.point.distanceTo(midRight!.point)
+    const botW = corners[2]!.point.distanceTo(corners[3]!.point)
+    expect(midW / topW).toBeGreaterThan(0.7)
+    expect(midW / botW).toBeGreaterThan(0.7)
+    geometry.dispose()
+    patch!.dispose()
   })
 })
