@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { useStackPreview } from '../hooks/useStackPreview'
+import { exportPrintable3mf } from '../lib/export3mf'
 import { exportPrintableGlb } from '../lib/exportGlb'
 import * as THREE from 'three'
 import { FilamentLibraryPanel } from './FilamentLibraryPanel'
@@ -16,7 +17,7 @@ export function Sidebar({
 }) {
   const stlInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<'glb' | '3mf' | null>(null)
 
   const baseFilament =
     store.palette.find((f) => f.id === store.baseFilamentId) ??
@@ -41,7 +42,7 @@ export function Sidebar({
     reader.readAsDataURL(file)
   }
 
-  const doExport = async () => {
+  const doExport = async (format: 'glb' | '3mf') => {
     if (!geometryRef.current) {
       store.setStatus('Load an STL first')
       return
@@ -50,25 +51,38 @@ export function Sidebar({
       store.setStatus('Add at least one filament to the library palette')
       return
     }
-    setExporting(true)
-    store.setStatus('Building multi-mesh GLB…')
+    setExporting(format)
+    store.setStatus(format === '3mf' ? 'Building multi-material 3MF…' : 'Building multi-mesh GLB…')
     try {
       const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
-      const result = await exportPrintableGlb({
+      const shared = {
         baseGeometry: geometryRef.current,
         baseColor: baseFilament?.color ?? '#CCCCCC',
         baseName: `${baseName}_base`,
         stickers: store.stickers,
         filaments: store.palette,
-        filename: `${baseName}-stickers.glb`,
-      })
-      store.setStatus(
-        `GLB downloaded · ${result.meshCount} mesh${result.meshCount === 1 ? '' : 'es'} — import into your slicer`,
-      )
+      }
+      if (format === '3mf') {
+        const result = await exportPrintable3mf({
+          ...shared,
+          filename: `${baseName}-stickers.3mf`,
+        })
+        store.setStatus(
+          `3MF downloaded · ${result.objectCount} object${result.objectCount === 1 ? '' : 's'} — open in Bambu / Prusa / Cura`,
+        )
+      } else {
+        const result = await exportPrintableGlb({
+          ...shared,
+          filename: `${baseName}-stickers.glb`,
+        })
+        store.setStatus(
+          `GLB downloaded · ${result.meshCount} mesh${result.meshCount === 1 ? '' : 'es'} — import into your slicer`,
+        )
+      }
     } catch (err) {
       store.setStatus(err instanceof Error ? err.message : 'Export failed')
     } finally {
-      setExporting(false)
+      setExporting(null)
     }
   }
 
@@ -203,17 +217,27 @@ export function Sidebar({
 
       <details className="panel export" open>
         <summary>Export</summary>
-        <button
-          type="button"
-          className="btn primary wide"
-          disabled={!store.modelUrl || exporting}
-          onClick={doExport}
-        >
-          {exporting ? 'Exporting…' : 'Download GLB'}
-        </button>
+        <div className="row-2">
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!store.modelUrl || exporting !== null}
+            onClick={() => void doExport('glb')}
+          >
+            {exporting === 'glb' ? 'Exporting…' : 'Download GLB'}
+          </button>
+          <button
+            type="button"
+            className="btn secondary"
+            disabled={!store.modelUrl || exporting !== null}
+            onClick={() => void doExport('3mf')}
+          >
+            {exporting === '3mf' ? 'Exporting…' : 'Download 3MF'}
+          </button>
+        </div>
         <p className="hint">
-          Multi-mesh GLB: base + one body per filament. TD stacks become layered shells of those
-          same materials.
+          Same printable scene either way: base + one body per filament. HueForge-style TD stacks
+          become layered shells. GLB for MakerWorld-style imports; 3MF for Bambu / Prusa / Cura.
         </p>
       </details>
 

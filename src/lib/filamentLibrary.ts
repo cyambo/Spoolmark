@@ -8,7 +8,7 @@ export const LIBRARY_VERSION = 1 as const
 export interface FilamentLibrary {
   version: typeof LIBRARY_VERSION
   filaments: Filament[]
-  /** Filaments used for sticker matching and GLB color split */
+  /** Filaments used for sticker matching and multi-material export */
   activeIds: string[]
   baseFilamentId: string | null
   updatedAt: string

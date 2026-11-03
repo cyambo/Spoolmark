@@ -176,6 +176,10 @@ export function StickerEditor({
               Backlit
             </button>
           </div>
+          <p className="hint">
+            HueForge TD: T = 0.05^(thickness/TD). Front-lit uses a T² round-trip so one measured TD
+            still matches a print you look at.
+          </p>
         </>
       ) : (
         <label>

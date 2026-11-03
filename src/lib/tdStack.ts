@@ -2,9 +2,11 @@ import type { Filament, Sticker } from '../types'
 import {
   colorDistance,
   hexToRgb,
+  linearToRgb,
   loadImage,
   nearestColorIndex,
   rgbToHex,
+  rgbToLinear,
   type Rgb,
 } from './color'
 
@@ -37,28 +39,45 @@ export interface StackPixel {
 }
 
 const DEFAULT_TD = 4
-const FRONT_LIT_TD_SCALE = 0.1
+/** HueForge: TD is the thickness that blocks ~95% of transmitted light. */
+const TD_TRANSMISSION = 0.05
 
-export function effectiveTd(td: number | undefined, lighting: LightingMode): number {
+export function effectiveTd(td: number | undefined, _lighting?: LightingMode): number {
   const raw = typeof td === 'number' && td > 0 ? td : DEFAULT_TD
-  const scaled = lighting === 'front' ? raw * FRONT_LIT_TD_SCALE : raw
-  return Math.max(0.04, scaled)
+  return Math.max(0.04, raw)
 }
 
-/** Opacity of a slab: 1 at thickness >= TD (HueForge-style factor). */
+/** Remaining light after `thicknessMm` of a filament with the given TD. */
+export function transmission(thicknessMm: number, tdEffective: number): number {
+  if (thicknessMm <= 0) return 1
+  return TD_TRANSMISSION ** (thicknessMm / tdEffective)
+}
+
 export function layerOpacity(thicknessMm: number, tdEffective: number): number {
-  if (thicknessMm <= 0) return 0
-  return Math.min(1, thicknessMm / tdEffective)
+  return 1 - transmission(thicknessMm, tdEffective)
 }
 
-export function blendLayer(below: Rgb, filament: Rgb, thicknessMm: number, tdEffective: number): Rgb {
-  const a = layerOpacity(thicknessMm, tdEffective)
-  const t = 1 - a
-  return {
-    r: filament.r * a + below.r * t,
-    g: filament.g * a + below.g * t,
-    b: filament.b * a + below.b * t,
-  }
+/**
+ * HueForge-style mix: linear-light blend.
+ * Backlit = single pass. Front-lit = round-trip (T²), which is why one TD still works.
+ */
+export function blendLayer(
+  below: Rgb,
+  filament: Rgb,
+  thicknessMm: number,
+  tdEffective: number,
+  lighting: LightingMode = 'back',
+): Rgb {
+  const T = transmission(thicknessMm, tdEffective)
+  const pass = lighting === 'front' ? T * T : T
+  const absorb = 1 - pass
+  const under = rgbToLinear(below)
+  const coat = rgbToLinear(filament)
+  return linearToRgb({
+    r: coat.r * absorb + under.r * pass,
+    g: coat.g * absorb + under.g * pass,
+    b: coat.b * absorb + under.b * pass,
+  })
 }
 
 export function compactRuns(layerIndices: number[], layerHeightMm: number): StackRun[] {
@@ -91,6 +110,7 @@ export function predictColor(
       hexToRgb(filament.color),
       h,
       effectiveTd(filament.td, options.lighting),
+      options.lighting,
     )
   }
   return color
@@ -124,6 +144,7 @@ export function solveStack(
           hexToRgb(filament.color),
           height,
           effectiveTd(filament.td, options.lighting),
+          options.lighting,
         )
         candidates.push({
           color,
