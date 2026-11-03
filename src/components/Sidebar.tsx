@@ -14,6 +14,30 @@ const MODES: { id: StickerMode; label: string }[] = [
   { id: 'raise', label: 'Raise' },
 ]
 
+const SIZE_MIN = 2
+const SIZE_MAX = 80
+
+function clampSize(n: number) {
+  const snapped = Math.round(n * 2) / 2
+  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, snapped))
+}
+
+/** Keep width/height on the current aspect when one slider moves. */
+function linkedSize(
+  next: number,
+  width: number,
+  height: number,
+  axis: 'width' | 'height',
+): { width: number; height: number } {
+  const ratio = width / Math.max(height, 0.001)
+  if (axis === 'width') {
+    const w = clampSize(next)
+    return { width: w, height: clampSize(w / ratio) }
+  }
+  const h = clampSize(next)
+  return { width: clampSize(h * ratio), height: h }
+}
+
 export function Sidebar({
   store,
   geometryRef,
@@ -28,6 +52,8 @@ export function Sidebar({
   const [manualTd, setManualTd] = useState('')
   const [scanning, setScanning] = useState(false)
   const [exporting, setExporting] = useState(false)
+  /** When on, width/height sliders stay proportional (equal when square). */
+  const [lockAspect, setLockAspect] = useState(true)
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
@@ -420,34 +446,60 @@ export function Sidebar({
               ))}
             </div>
 
+            <div className="inline-label">
+              <span>Size</span>
+              <button
+                type="button"
+                className={`chip ${lockAspect ? 'on' : ''}`}
+                aria-pressed={lockAspect}
+                title={
+                  lockAspect
+                    ? 'Width and height are locked — move either slider to scale both'
+                    : 'Lock width and height to the same aspect'
+                }
+                onClick={() => setLockAspect((v) => !v)}
+              >
+                {lockAspect ? 'Locked' : 'Lock'}
+              </button>
+            </div>
             <label>
-              Width (mm-ish)
+              Width (mm-ish) ({store.selectedSticker.width})
               <input
                 type="range"
-                min={2}
-                max={80}
+                min={SIZE_MIN}
+                max={SIZE_MAX}
                 step={0.5}
                 value={store.selectedSticker.width}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    width: Number(e.target.value),
-                  })
-                }
+                onChange={(e) => {
+                  const next = Number(e.target.value)
+                  const sticker = store.selectedSticker!
+                  store.updateSticker(
+                    sticker.id,
+                    lockAspect
+                      ? linkedSize(next, sticker.width, sticker.height, 'width')
+                      : { width: next },
+                  )
+                }}
               />
             </label>
             <label>
-              Height
+              Height ({store.selectedSticker.height})
               <input
                 type="range"
-                min={2}
-                max={80}
+                min={SIZE_MIN}
+                max={SIZE_MAX}
                 step={0.5}
                 value={store.selectedSticker.height}
-                onChange={(e) =>
-                  store.updateSticker(store.selectedSticker!.id, {
-                    height: Number(e.target.value),
-                  })
-                }
+                onChange={(e) => {
+                  const next = Number(e.target.value)
+                  const sticker = store.selectedSticker!
+                  store.updateSticker(
+                    sticker.id,
+                    lockAspect
+                      ? linkedSize(next, sticker.width, sticker.height, 'height')
+                      : { height: next },
+                  )
+                }}
               />
             </label>
             <label>
