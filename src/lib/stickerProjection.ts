@@ -26,6 +26,8 @@ export interface ProjectionField {
   hits: (ProjectedHit | null)[]
   coverage: number
   wrapDeg: number
+  cellW: number
+  cellH: number
 }
 
 export interface ProjectionTarget {
@@ -137,6 +139,12 @@ function projectPoint(
   const ly = (0.5 - v) * frame.height
   _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
 
+  // Keep the first hit on the near surface. Rays that miss the local
+  // shell and strike the far side of a hole (torus aperture, cups) are
+  // rejected so the wrap cannot stitch a membrane across the void.
+  const maxDepth = Math.min(reach * 0.4, Math.max(6, Math.max(frame.width, frame.height) * 0.5))
+  const maxClosest = Math.min(reach * 0.45, Math.max(6.5, Math.max(frame.width, frame.height) * 0.45))
+
   _ray.origin.copy(_planePoint).addScaledVector(frame.z, reach)
   _ray.direction.copy(frame.z).multiplyScalar(-1)
   const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, reach * 2)
@@ -146,18 +154,24 @@ function projectPoint(
   let dist = 0
 
   if (cast?.point) {
-    point = cast.point.clone()
-    normal = hitNormal(geometry, cast)
-    dist = cast.distance
-  } else {
-    const closest = bvh.closestPointToPoint(_planePoint, _closest, 0, reach)
-    if (!closest || closest.distance > reach * 0.65) return null
+    const depth = _planePoint.dot(frame.z) - cast.point.dot(frame.z)
+    if (depth <= maxDepth) {
+      point = cast.point.clone()
+      normal = hitNormal(geometry, cast)
+      dist = cast.distance
+    }
+  }
+  if (!point) {
+    const closest = bvh.closestPointToPoint(_planePoint, _closest, 0, maxClosest)
+    if (!closest || closest.distance > maxClosest) return null
+    const depth = _planePoint.dot(frame.z) - closest.point.dot(frame.z)
+    if (depth > maxDepth) return null
     point = closest.point.clone()
     normal = triangleNormal(geometry, closest.faceIndex)
     dist = closest.distance
   }
 
-  if (normal.dot(frame.z) < minAlign) return null
+  if (!point || !normal || normal.dot(frame.z) < minAlign) return null
 
   return { point, normal, u, v, dist }
 }
@@ -193,7 +207,13 @@ export function projectStickerField(
     hits,
     coverage: ok / hits.length,
     wrapDeg,
+    cellW: frame.width / gridW,
+    cellH: frame.height / gridH,
   }
+}
+
+function edgeTooLong(a: ProjectedHit, b: ProjectedHit, limit: number) {
+  return a.point.distanceToSquared(b.point) > limit * limit
 }
 
 function cellValid(
@@ -207,7 +227,19 @@ function cellValid(
   const b = field.hits[vertIndex(field.gridW, gx + 1, gy)]
   const c = field.hits[vertIndex(field.gridW, gx + 1, gy + 1)]
   const d = field.hits[vertIndex(field.gridW, gx, gy + 1)]
-  return !!(a && b && c && d)
+  if (!a || !b || !c || !d) return false
+  const limit = Math.max(field.cellW, field.cellH) * 2.8
+  if (!(limit > 0)) return true
+  if (
+    edgeTooLong(a, b, limit) ||
+    edgeTooLong(b, c, limit) ||
+    edgeTooLong(c, d, limit) ||
+    edgeTooLong(d, a, limit)
+  ) {
+    return false
+  }
+  const diag = limit * 1.45
+  return !edgeTooLong(a, c, diag) && !edgeTooLong(b, d, diag)
 }
 
 function pushOffset(

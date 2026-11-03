@@ -34,6 +34,17 @@ export function Sidebar({
     store.loadStl(file)
   }
 
+  const loadSample = async (filename: string, missing: string) => {
+    try {
+      const res = await fetch(`/${filename}`)
+      if (!res.ok) throw new Error(missing)
+      const blob = await res.blob()
+      store.loadStl(new File([blob], filename))
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'Could not load sample')
+    }
+  }
+
   const onImage = (file: File | undefined) => {
     if (!file) return
     const reader = new FileReader()
@@ -123,25 +134,23 @@ export function Sidebar({
           hidden
           onChange={(e) => onStl(e.target.files?.[0])}
         />
+        <button type="button" className="btn primary wide" onClick={() => stlInput.current?.click()}>
+          Upload STL
+        </button>
         <div className="row-2">
-          <button type="button" className="btn primary" onClick={() => stlInput.current?.click()}>
-            Upload STL
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void loadSample('sample-cube.stl', 'Sample cube missing')}
+          >
+            Sample cube
           </button>
           <button
             type="button"
             className="btn"
-            onClick={async () => {
-              try {
-                const res = await fetch('/sample-cube.stl')
-                if (!res.ok) throw new Error('Sample cube missing')
-                const blob = await res.blob()
-                store.loadStl(new File([blob], 'sample-cube.stl'))
-              } catch (err) {
-                store.setStatus(err instanceof Error ? err.message : 'Could not load sample')
-              }
-            }}
+            onClick={() => void loadSample('sample-torus.stl', 'Sample torus missing')}
           >
-            Sample cube
+            Sample torus
           </button>
         </div>
         {store.modelName && <p className="meta">{store.modelName}</p>}

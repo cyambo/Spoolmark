@@ -122,4 +122,114 @@ describe('sticker projection', () => {
     geometry.dispose()
     patch!.dispose()
   })
+
+  it('follows a sphere instead of staying planar', () => {
+    const geometry = new THREE.SphereGeometry(10, 32, 24)
+    geometry.computeVertexNormals()
+    const field = projectStickerField(
+      geometry,
+      {
+        position: [0, 0, 10],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 14,
+        height: 14,
+        wrapDeg: 90,
+      },
+      16,
+      16,
+    )
+    expect(field.coverage).toBeGreaterThan(0.85)
+    const zs = field.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.z)
+    const drop = Math.max(...zs) - Math.min(...zs)
+    expect(drop).toBeGreaterThan(2.2)
+    const patch = buildProjectedPatch(field, 0.04)
+    expect(patch).not.toBeNull()
+    const volume = computeMeshVolume(buildProjectedShell(field, -0.15, 0.45)!)
+    expect(volume).toBeGreaterThan(10)
+    geometry.dispose()
+    patch!.dispose()
+  })
+
+  it('wraps around a torus tube when the cone is wide enough', () => {
+    const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
+    geometry.computeVertexNormals()
+    const pose = {
+      position: [13.2, 0, 0] as [number, number, number],
+      normal: [1, 0, 0] as [number, number, number],
+      rotation: 0,
+      width: 12,
+      height: 10,
+    }
+    const tight = projectStickerField(geometry, { ...pose, wrapDeg: 45 }, 18, 14)
+    const wrap = projectStickerField(geometry, { ...pose, wrapDeg: 130 }, 18, 14)
+    expect(wrap.coverage).toBeGreaterThan(tight.coverage)
+    expect(wrap.coverage).toBeGreaterThan(0.6)
+    const xs = wrap.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(2)
+    geometry.dispose()
+  })
+
+  it('does not cap the hole of a torus from the outer equator', () => {
+    const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
+    geometry.computeVertexNormals()
+    const field = projectStickerField(
+      geometry,
+      {
+        position: [13.2, 0, 0],
+        normal: [1, 0, 0],
+        rotation: 0,
+        width: 28,
+        height: 18,
+        wrapDeg: 140,
+      },
+      24,
+      16,
+    )
+    const hits = field.hits.filter((h): h is NonNullable<typeof h> => !!h)
+    expect(hits.length).toBeGreaterThan(20)
+    expect(Math.min(...hits.map((h) => h.point.x))).toBeGreaterThan(0)
+
+    const patch = buildProjectedPatch(field, 0.04)
+    expect(patch).not.toBeNull()
+    const pos = patch!.getAttribute('position')
+    let holeVerts = 0
+    for (let i = 0; i < pos.count; i++) {
+      const radial = Math.hypot(pos.getX(i), pos.getY(i))
+      if (radial < 6.5 && Math.abs(pos.getZ(i)) < 1.5) holeVerts += 1
+    }
+    expect(holeVerts).toBe(0)
+    geometry.dispose()
+    patch!.dispose()
+  })
+
+  it('does not membrane over a torus aperture from above', () => {
+    const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
+    geometry.computeVertexNormals()
+    const field = projectStickerField(
+      geometry,
+      {
+        position: [10, 0, 3.2],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 28,
+        height: 28,
+        wrapDeg: 140,
+      },
+      24,
+      24,
+    )
+    const patch = buildProjectedPatch(field, 0.04)
+    expect(patch).not.toBeNull()
+    const pos = patch!.getAttribute('position')
+    expect(pos.count).toBeGreaterThan(20)
+    let holeVerts = 0
+    for (let i = 0; i < pos.count; i++) {
+      const radial = Math.hypot(pos.getX(i), pos.getY(i))
+      if (radial < 6.2 && Math.abs(pos.getZ(i)) < 1.2) holeVerts += 1
+    }
+    expect(holeVerts).toBe(0)
+    geometry.dispose()
+    patch!.dispose()
+  })
 })
