@@ -11,8 +11,13 @@ export default function App() {
   const geometryRef = useRef<THREE.BufferGeometry | null>(null)
   const dropRef = useRef<HTMLDivElement>(null)
 
+  const objectFilament =
+    store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+
   const baseColor =
-    store.filaments.find((f) => f.id === store.baseFilamentId)?.color ?? '#D8D2C8'
+    store.colorMode === 'standard'
+      ? store.baseColor
+      : (objectFilament?.color ?? '#D8D2C8')
 
   const onDrop = useCallback(
     (e: DragEvent) => {
@@ -52,6 +57,9 @@ export default function App() {
         stickers={store.stickers}
         selectedStickerId={store.selectedStickerId}
         placeMode={store.placeMode}
+        colorMode={store.colorMode}
+        filaments={store.filaments}
+        objectFilament={objectFilament}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         geometryRef={geometryRef}

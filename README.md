@@ -1,12 +1,22 @@
 # Stick-STL
 
-**Fully client-side** browser SPA — no backend, no API server. All STL parsing, stickers, TD-1S reads, and GLB export run in the browser. Host the built `dist/` folder on any static host.
+**Fully client-side** browser SPA — no backend, no API server. All STL parsing, stickers, TD-1S reads, and exports run in the browser. Host the built `dist/` folder on any static host.
 
+## Modes
+
+### Standard
 1. Upload an STL
-2. Rotate the **model** (camera stays fixed)
-3. Build a filament palette (manual or **TD-1S** via Web Serial)
-4. Place multiple image stickers (color / raise / recess / combined)
-5. Export a **multi-mesh GLB** (base + one mesh per filament) for slicers that auto-split materials
+2. Place any image (full color depth) on the model
+3. Export a **textured GLB** with full-color stickers
+
+### Filament
+1. Set how many filaments your printer has (2–16)
+2. Load that many filaments (manual colors or **TD-1S** via Web Serial)
+3. Choose the **object filament** (what the model itself prints in) — sticker matching uses TD + color as they appear over that base
+4. Place a sticker — the preview **posterizes** to mixes of those filaments
+5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
+6. Choose **Orca Slicer** or **Bambu Studio** as the 3MF target
+7. Export a **3MF** with physical filament colors and mixed-filament slots (shared bbs format)
 
 ## Run
 
@@ -24,8 +34,8 @@ npm run preview   # or serve the dist/ folder anywhere
 
 TD-1S scanning requires **Chrome or Edge on desktop** (Web Serial).
 
-## v1 notes
+## Notes
 
-- Color stickers quantize to nearest filaments (no HueForge-style TD stacking yet).
+- Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base). The 3MF writes the shared Orca/Bambu mix-slot keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*`, with the base mesh assigned to the selected object filament.
+- Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
 - Raise/recess are solid shells along the surface normal; recess does not boolean-cut the base mesh yet.
-- Stickers are multiple independent objects per model.
