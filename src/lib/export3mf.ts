@@ -264,7 +264,7 @@ ${o.meshXml}
   xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
   xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">
 ${appMeta}
-  <metadata name="Generator">Stick-STL</metadata>
+  <metadata name="Generator">Spoolmark</metadata>
   <resources>
 ${resources}
   </resources>
@@ -341,7 +341,7 @@ export async function exportPrintable3mf(options: {
     filaments,
     objectFilamentId = null,
     slicer = 'orca',
-    filename = 'stick-stl.3mf',
+    filename = 'spoolmark.3mf',
   } = options
 
   if (filaments.length === 0) throw new Error('Add at least one filament')

@@ -1,4 +1,4 @@
-# Stick-STL
+# Spoolmark
 
 **Fully client-side** browser SPA — no backend, no API server. All STL parsing, stickers, TD-1S reads, and exports run in the browser. Host the built `dist/` folder on any static host.
 

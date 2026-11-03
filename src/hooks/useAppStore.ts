@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 
-const FILAMENT_KEY = 'stick-stl-filaments'
-const MODE_KEY = 'stick-stl-color-mode'
-const SLICER_KEY = 'stick-stl-slicer-target'
-const BASE_COLOR_KEY = 'stick-stl-base-color'
-const OBJECT_FILAMENT_KEY = 'stick-stl-object-filament'
+const FILAMENT_KEY = 'spoolmark-filaments'
+const MODE_KEY = 'spoolmark-color-mode'
+const SLICER_KEY = 'spoolmark-slicer-target'
+const BASE_COLOR_KEY = 'spoolmark-base-color'
+const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 
 function loadFilaments(): Filament[] {
   try {

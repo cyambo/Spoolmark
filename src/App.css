@@ -105,11 +105,6 @@ body,
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
-}
-
-.brand-mark::after {
-  content: 'STL';
-  margin-left: 0.2rem;
   color: var(--accent);
 }
 
