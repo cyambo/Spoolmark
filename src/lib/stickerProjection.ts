@@ -190,30 +190,83 @@ export function projectStickerField(
   const minAlign = Math.cos((wrapDeg * Math.PI) / 180)
 
   const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH))
-  let ok = 0
   for (let j = 0; j <= gridH; j++) {
     for (let i = 0; i <= gridW; i++) {
       const u = i / gridW
       const v = j / gridH
-      const hit = projectPoint(bvh, geometry, frame, u, v, reach, minAlign)
-      hits[vertIndex(gridW, i, j)] = hit
-      if (hit) ok += 1
+      hits[vertIndex(gridW, i, j)] = projectPoint(bvh, geometry, frame, u, v, reach, minAlign)
     }
   }
+
+  const cellW = frame.width / gridW
+  const cellH = frame.height / gridH
+  const connected = keepConnectedHits(hits, gridW, gridH, cellW, cellH)
+  const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
   return {
     gridW,
     gridH,
-    hits,
-    coverage: ok / hits.length,
+    hits: connected,
+    coverage: kept / hits.length,
     wrapDeg,
-    cellW: frame.width / gridW,
-    cellH: frame.height / gridH,
+    cellW,
+    cellH,
   }
 }
 
-function edgeTooLong(a: ProjectedHit, b: ProjectedHit, limit: number) {
-  return a.point.distanceToSquared(b.point) > limit * limit
+function keepConnectedHits(
+  hits: (ProjectedHit | null)[],
+  gridW: number,
+  gridH: number,
+  cellW: number,
+  cellH: number,
+) {
+  const limit = Math.max(cellW, cellH) * 2.8
+  const limitSq = limit * limit
+  let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
+  if (!hits[start]) {
+    let best = -1
+    let bestD = Infinity
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i]
+      if (!hit) continue
+      const d = (hit.u - 0.5) ** 2 + (hit.v - 0.5) ** 2
+      if (d < bestD) {
+        bestD = d
+        best = i
+      }
+    }
+    start = best
+  }
+  if (start < 0 || !hits[start]) return hits.map(() => null)
+
+  const keep = new Array(hits.length).fill(false)
+  const queue = [start]
+  keep[start] = true
+  const cols = gridW + 1
+  while (queue.length) {
+    const i = queue.pop()!
+    const x = i % cols
+    const y = Math.floor(i / cols)
+    const here = hits[i]
+    if (!here) continue
+    const neighbors = [
+      [x + 1, y],
+      [x - 1, y],
+      [x, y + 1],
+      [x, y - 1],
+    ]
+    for (const [nx, ny] of neighbors) {
+      if (nx < 0 || ny < 0 || nx > gridW || ny > gridH) continue
+      const j = vertIndex(gridW, nx, ny)
+      const next = hits[j]
+      if (!next || keep[j]) continue
+      if (here.point.distanceToSquared(next.point) > limitSq) continue
+      keep[j] = true
+      queue.push(j)
+    }
+  }
+  return hits.map((hit, i) => (keep[i] ? hit : null))
 }
 
 function cellValid(
@@ -227,19 +280,7 @@ function cellValid(
   const b = field.hits[vertIndex(field.gridW, gx + 1, gy)]
   const c = field.hits[vertIndex(field.gridW, gx + 1, gy + 1)]
   const d = field.hits[vertIndex(field.gridW, gx, gy + 1)]
-  if (!a || !b || !c || !d) return false
-  const limit = Math.max(field.cellW, field.cellH) * 2.8
-  if (!(limit > 0)) return true
-  if (
-    edgeTooLong(a, b, limit) ||
-    edgeTooLong(b, c, limit) ||
-    edgeTooLong(c, d, limit) ||
-    edgeTooLong(d, a, limit)
-  ) {
-    return false
-  }
-  const diag = limit * 1.45
-  return !edgeTooLong(a, c, diag) && !edgeTooLong(b, d, diag)
+  return !!(a && b && c && d)
 }
 
 function pushOffset(

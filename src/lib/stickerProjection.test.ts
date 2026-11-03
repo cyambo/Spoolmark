@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { computeMeshVolume } from 'three-bvh-csg'
+import { buildDecalPatch, buildDecalShell } from './stickerDecal'
 import {
   buildProjectedPatch,
   buildProjectedShell,
@@ -231,5 +232,123 @@ describe('sticker projection', () => {
     expect(holeVerts).toBe(0)
     geometry.dispose()
     patch!.dispose()
+  })
+
+  it('stamps a clean decal on a cube face', () => {
+    const geometry = cube()
+    const patch = buildDecalPatch(
+      geometry,
+      {
+        position: [0, 0, 10],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 8,
+        height: 8,
+        wrapDeg: 80,
+      },
+      0.05,
+    )
+    expect(patch).not.toBeNull()
+    patch!.computeBoundingBox()
+    const size = new THREE.Vector3()
+    patch!.boundingBox!.getSize(size)
+    expect(size.x).toBeGreaterThan(7.4)
+    expect(size.y).toBeGreaterThan(7.4)
+    expect(size.z).toBeLessThan(0.25)
+    const shell = buildDecalShell(
+      geometry,
+      {
+        position: [0, 0, 10],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 8,
+        height: 6,
+        wrapDeg: 80,
+      },
+      -0.2,
+      0.6,
+    )
+    expect(computeMeshVolume(shell!)).toBeGreaterThan(8)
+    geometry.dispose()
+    patch!.dispose()
+    shell!.dispose()
+  })
+
+  it('follows a sphere with the model triangles', () => {
+    const geometry = new THREE.SphereGeometry(10, 32, 24)
+    geometry.computeVertexNormals()
+    const patch = buildDecalPatch(
+      geometry,
+      {
+        position: [0, 0, 10],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 14,
+        height: 14,
+        wrapDeg: 90,
+      },
+      0.04,
+    )
+    expect(patch).not.toBeNull()
+    const pos = patch!.getAttribute('position')
+    let minZ = Infinity
+    let maxZ = -Infinity
+    for (let i = 0; i < pos.count; i++) {
+      minZ = Math.min(minZ, pos.getZ(i))
+      maxZ = Math.max(maxZ, pos.getZ(i))
+    }
+    expect(maxZ - minZ).toBeGreaterThan(2.2)
+    geometry.dispose()
+    patch!.dispose()
+  })
+
+  it('stamps a clean decal on a torus tube without capping the hole', () => {
+    const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
+    geometry.computeVertexNormals()
+    const pose = {
+      position: [13.2, 0, 0] as [number, number, number],
+      normal: [1, 0, 0] as [number, number, number],
+      rotation: 0,
+      width: 10,
+      height: 8,
+      wrapDeg: 85,
+    }
+    const patch = buildDecalPatch(geometry, pose, 0.04)
+    expect(patch).not.toBeNull()
+    const pos = patch!.getAttribute('position')
+    expect(pos.count).toBeGreaterThan(40)
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const y = pos.getY(i)
+      const z = pos.getZ(i)
+      const tube = Math.hypot(Math.hypot(x, y) - 10, z)
+      expect(tube).toBeLessThan(4.2)
+      expect(x).toBeGreaterThan(6)
+      expect(Math.hypot(x, y)).toBeGreaterThan(6.5)
+    }
+
+    const wide = buildDecalPatch(
+      geometry,
+      {
+        position: [10, 0, 3.2],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 28,
+        height: 28,
+        wrapDeg: 140,
+      },
+      0.04,
+    )
+    expect(wide).not.toBeNull()
+    const widePos = wide!.getAttribute('position')
+    let holeVerts = 0
+    for (let i = 0; i < widePos.count; i++) {
+      const radial = Math.hypot(widePos.getX(i), widePos.getY(i))
+      if (radial < 6.2 && Math.abs(widePos.getZ(i)) < 1.2) holeVerts += 1
+    }
+    expect(holeVerts).toBe(0)
+    geometry.dispose()
+    patch!.dispose()
+    wide!.dispose()
   })
 })

@@ -6,12 +6,8 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { Filament, Sticker } from '../types'
 import { useBooleanedGeometry } from '../hooks/useBooleanedGeometry'
 import { useStackPreview } from '../hooks/useStackPreview'
-import {
-  buildProjectedPatch,
-  patchOffset,
-  projectStickerField,
-  stickerProjectionRes,
-} from '../lib/stickerProjection'
+import { buildDecalPatch } from '../lib/stickerDecal'
+import { patchOffset } from '../lib/stickerProjection'
 
 export function StlModel({
   url,
@@ -149,7 +145,7 @@ export function StlModel({
             maxLayers: 8,
             lighting: 'front',
             wrapDeg: 80,
-            projectRes: 14,
+            projectRes: 20,
           }}
           filaments={filaments}
           baseColor={color}
@@ -188,16 +184,17 @@ function ProjectedSticker({
     const t = new THREE.TextureLoader().load(previewUrl ?? sticker.imageDataUrl)
     t.colorSpace = THREE.SRGBColorSpace
     t.flipY = false
+    t.wrapS = THREE.ClampToEdgeWrapping
+    t.wrapT = THREE.ClampToEdgeWrapping
     return t
   }, [sticker.imageDataUrl, previewUrl])
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const patch = useMemo(() => {
-    const { gridW, gridH } = stickerProjectionRes(sticker)
-    const field = projectStickerField(source, sticker, gridW, gridH)
-    return buildProjectedPatch(field, ghost ? 0.06 : patchOffset(sticker))
-  }, [source, sticker, ghost])
+  const patch = useMemo(
+    () => buildDecalPatch(source, sticker, ghost ? 0.06 : patchOffset(sticker)),
+    [source, sticker, ghost],
+  )
 
   useEffect(() => () => patch?.dispose(), [patch])
 
@@ -222,8 +219,9 @@ function ProjectedSticker({
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.18 : 0}
         polygonOffset
-        polygonOffsetFactor={-1}
-        side={THREE.DoubleSide}
+        polygonOffsetFactor={-2}
+        polygonOffsetUnits={-2}
+        side={THREE.FrontSide}
       />
     </mesh>
   )
