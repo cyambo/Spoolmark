@@ -15,6 +15,7 @@ export function StlModel({
   placeMode,
   colorMode,
   filaments,
+  objectFilament,
   onPlace,
   onSelectSticker,
   geometryRef,
@@ -26,6 +27,7 @@ export function StlModel({
   placeMode: boolean
   colorMode: AppColorMode
   filaments: Filament[]
+  objectFilament: Filament | null
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
@@ -91,6 +93,7 @@ export function StlModel({
           selected={sticker.id === selectedStickerId}
           colorMode={colorMode}
           filaments={filaments}
+          objectFilament={objectFilament}
           onSelect={() => onSelectSticker(sticker.id)}
         />
       ))}
@@ -103,12 +106,14 @@ function StickerMesh({
   selected,
   colorMode,
   filaments,
+  objectFilament,
   onSelect,
 }: {
   sticker: Sticker
   selected: boolean
   colorMode: AppColorMode
   filaments: Filament[]
+  objectFilament: Filament | null
   onSelect: () => void
 }) {
   const displayUrl = usePosterizedImage(
@@ -116,6 +121,8 @@ function StickerMesh({
     filaments,
     sticker.maxColors,
     colorMode === 'filament',
+    objectFilament,
+    sticker.shellMm,
   )
 
   const texture = useMemo(() => {

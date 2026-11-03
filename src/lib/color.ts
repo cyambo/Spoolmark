@@ -78,6 +78,15 @@ function mixRgb(components: { rgb: Rgb; ratio: number }[]): Rgb {
   return { r: r / sum, g: g / sum, b: b / sum }
 }
 
+function lerpRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  const u = Math.max(0, Math.min(1, t))
+  return {
+    r: a.r * (1 - u) + b.r * u,
+    g: a.g * (1 - u) + b.g * u,
+    b: a.b * (1 - u) + b.b * u,
+  }
+}
+
 function normalizeRatios(ratios: number[]): number[] {
   const sum = ratios.reduce((a, b) => a + b, 0)
   if (sum <= 0) return ratios.map(() => 0)
@@ -88,14 +97,87 @@ function normalizeRatios(ratios: number[]): number[] {
 }
 
 /**
+ * Estimate TD (mm) when unscanned. Darker / more saturated ≈ more opaque.
+ * Typical TD-1S range is roughly 0.2–8+.
+ */
+export function estimateTd(colorHex: string): number {
+  const { r, g, b } = hexToRgb(colorHex)
+  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+  const max = Math.max(r, g, b) / 255
+  const min = Math.min(r, g, b) / 255
+  const sat = max === 0 ? 0 : (max - min) / max
+  // Bright pastels transmit more; deep colors less
+  return Math.max(0.25, Math.min(6, 0.35 + luma * 4.5 + (1 - sat) * 0.8))
+}
+
+export function filamentTd(filament: Filament): number {
+  return filament.td != null && Number.isFinite(filament.td) && filament.td > 0
+    ? filament.td
+    : estimateTd(filament.color)
+}
+
+/**
+ * Transmission through `thicknessMm` given TD (distance for ~1/e attenuation).
+ */
+export function transmissionThrough(tdMm: number, thicknessMm: number): number {
+  const td = Math.max(0.01, tdMm)
+  const t = Math.max(0, thicknessMm)
+  return Math.exp(-t / td)
+}
+
+/**
+ * Apparent RGB of a top color sitting over a base, given top-layer TD + thickness.
+ * transmit→1 means the base shows through fully; 0 means fully opaque top.
+ */
+export function apparentOverBase(
+  topHex: string,
+  baseHex: string,
+  topTdMm: number,
+  thicknessMm: number,
+): string {
+  const transmit = transmissionThrough(topTdMm, thicknessMm)
+  return rgbToHex(lerpRgb(hexToRgb(topHex), hexToRgb(baseHex), transmit))
+}
+
+/** Harmonic-mean TD for a mix (optical depths add). */
+export function mixEffectiveTd(
+  components: { filamentIndex: number; ratio: number }[],
+  filaments: Filament[],
+): number {
+  let optical = 0
+  for (const c of components) {
+    const f = filaments[c.filamentIndex]
+    if (!f) continue
+    optical += c.ratio / filamentTd(f)
+  }
+  if (optical <= 0) return 1
+  return 1 / optical
+}
+
+export function matchColorHex(mix: FilamentMix): string {
+  return mix.apparentColor || mix.color
+}
+
+/**
  * Build printable colors from physical filaments: pures first, then 2-way and
  * 3-way mixes, capped at `maxColors` (typically 32).
+ *
+ * When `objectFilament` is set, `apparentColor` is the recipe color as it would
+ * look printed over that object filament at `thicknessMm` (TD-aware).
  */
 export function buildFilamentMixPalette(
   filaments: Filament[],
   maxColors = 32,
+  options?: {
+    objectFilament?: Filament | null
+    thicknessMm?: number
+  },
 ): FilamentMix[] {
   if (filaments.length === 0) return []
+
+  const objectFilament = options?.objectFilament ?? null
+  const thicknessMm = options?.thicknessMm ?? 0.2
+  const baseHex = objectFilament?.color ?? null
 
   const rgbs = filaments.map((f) => hexToRgb(f.color))
   const out: FilamentMix[] = []
@@ -116,9 +198,26 @@ export function buildFilamentMixPalette(
     const color = rgbToHex(
       mixRgb(normalized.map((c) => ({ rgb: rgbs[c.filamentIndex], ratio: c.ratio }))),
     )
+
+    let apparentColor = color
+    if (baseHex) {
+      // Pure object filament on itself → solid object color
+      if (
+        normalized.length === 1 &&
+        objectFilament &&
+        filaments[normalized[0].filamentIndex]?.id === objectFilament.id
+      ) {
+        apparentColor = objectFilament.color
+      } else {
+        const td = mixEffectiveTd(normalized, filaments)
+        apparentColor = apparentOverBase(color, baseHex, td, thicknessMm)
+      }
+    }
+
     out.push({
       id: key,
       color,
+      apparentColor,
       components: normalized,
       isPure: normalized.length === 1,
     })
@@ -174,7 +273,7 @@ export function buildFilamentMixPalette(
 
 /**
  * Choose `maxColors` mixes from the full palette, preferring ones that best
- * cover the image (frequency after nearest-match against the full palette),
+ * cover the image (frequency after nearest-match against apparent colors),
  * always keeping pure filaments when possible.
  */
 export async function selectMixesForImage(
@@ -201,7 +300,7 @@ export async function selectMixesForImage(
   ctx.drawImage(img, 0, 0, sampleSize, sampleSize)
   const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize)
 
-  const rgbPalette = palette.map((m) => hexToRgb(m.color))
+  const rgbPalette = palette.map((m) => hexToRgb(matchColorHex(m)))
   const counts = new Array(palette.length).fill(0)
 
   for (let i = 0; i < sampleSize * sampleSize; i++) {
@@ -226,7 +325,6 @@ export async function selectMixesForImage(
     selected.add(index)
   }
 
-  // Fill if image was empty / sparse
   for (let i = 0; i < palette.length && selected.size < n; i++) {
     selected.add(i)
   }
@@ -300,7 +398,7 @@ export async function quantizeStickerToPalette(
   return remapped
 }
 
-/** Posterize an image onto a mix palette; returns a PNG data URL. */
+/** Posterize an image onto a mix palette; returns a PNG data URL (apparent colors). */
 export async function posterizeImageToMixes(
   imageDataUrl: string,
   mixes: FilamentMix[],
@@ -316,7 +414,7 @@ export async function posterizeImageToMixes(
   ctx.drawImage(img, 0, 0)
   const imageData = ctx.getImageData(0, 0, w, h)
   const { data } = imageData
-  const palette = mixes.map((m) => hexToRgb(m.color))
+  const palette = mixes.map((m) => hexToRgb(matchColorHex(m)))
 
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 24) continue

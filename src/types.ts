@@ -18,8 +18,13 @@ export interface Filament {
 export interface FilamentMix {
   /** Stable key for this mix recipe */
   id: string
-  /** Predicted display color (hex) */
+  /** Recipe / slicer color (mix of component filament hexes) */
   color: string
+  /**
+   * How the color looks printed over the object filament at the sticker
+   * thickness, using TD (transmission distance). Used for posterize matching.
+   */
+  apparentColor: string
   /** 0-based indices into the physical filament list + ratios (sum ≈ 1) */
   components: { filamentIndex: number; ratio: number }[]
   isPure: boolean

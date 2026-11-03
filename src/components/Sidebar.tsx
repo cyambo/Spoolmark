@@ -31,12 +31,16 @@ export function Sidebar({
   const [scanning, setScanning] = useState(false)
   const [exporting, setExporting] = useState(false)
 
-  const baseFilament =
-    store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0]
+  const objectFilament =
+    store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
 
   const mixPaletteSize = useMemo(
-    () => buildFilamentMixPalette(store.filaments, 32).length,
-    [store.filaments],
+    () =>
+      buildFilamentMixPalette(store.filaments, 32, {
+        objectFilament,
+        thicknessMm: store.selectedSticker?.shellMm ?? 0.2,
+      }).length,
+    [store.filaments, objectFilament, store.selectedSticker?.shellMm],
   )
 
   const colorSliderMax = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
@@ -135,14 +139,16 @@ export function Sidebar({
           baseName: `${baseName}_base`,
           stickers: store.stickers,
           filaments: store.filaments,
+          objectFilamentId: store.baseFilamentId,
           slicer: store.slicerTarget,
           filename: `${baseName}-stickers.3mf`,
         })
         const warn = result.warnedOver16
           ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
           : ''
+        const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
         store.setStatus(
-          `3MF for ${slicerLabel} — ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
+          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
         )
       }
     } catch (err) {
@@ -229,9 +235,25 @@ export function Sidebar({
             />
             <span className="meta">{store.filamentSlotCount} slots</span>
           </label>
+
+          <label>
+            Object filament
+            <select
+              className="select-input"
+              value={store.baseFilamentId ?? ''}
+              onChange={(e) => store.setBaseFilamentId(e.target.value)}
+            >
+              {store.filaments.map((f, i) => (
+                <option key={f.id} value={f.id}>
+                  #{i + 1} {f.name}
+                  {f.td != null ? ` · TD ${f.td}` : ' · TD est.'}
+                </option>
+              ))}
+            </select>
+          </label>
           <p className="hint">
-            Load each slot below. Stickers posterize using these filaments and their mixes
-            ({mixPaletteSize} mix colors available).
+            The model prints in this filament. Sticker mixes are matched using TD + color as they
+            appear over it ({mixPaletteSize} mix colors available).
           </p>
           <ul className="filament-list">
             {store.filaments.map((f, i) => (
@@ -240,7 +262,7 @@ export function Sidebar({
                   type="button"
                   className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
                   style={{ background: f.color }}
-                  title="Set as base model color"
+                  title="Set as object filament"
                   onClick={() => store.setBaseFilamentId(f.id)}
                 />
                 <div className="filament-info">
@@ -253,7 +275,7 @@ export function Sidebar({
                     #{i + 1} · {f.color}
                     {f.td != null ? ` · TD ${f.td}` : ''}
                     {f.source === 'td1s' ? ' · TD-1S' : ''}
-                    {store.baseFilamentId === f.id ? ' · base' : ''}
+                    {store.baseFilamentId === f.id ? ' · object' : ''}
                   </span>
                 </div>
                 <input
@@ -262,6 +284,20 @@ export function Sidebar({
                   onChange={(e) =>
                     store.updateFilament(f.id, { color: e.target.value.toUpperCase() })
                   }
+                  title="Color"
+                />
+                <input
+                  className="td-input"
+                  inputMode="decimal"
+                  placeholder="TD"
+                  value={f.td ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value.trim()
+                    store.updateFilament(f.id, {
+                      td: v === '' ? undefined : Number(v),
+                    })
+                  }}
+                  title="Transmission distance (mm)"
                 />
                 <button
                   type="button"
@@ -345,6 +381,7 @@ export function Sidebar({
               active={store.selectedStickerId === s.id}
               colorMode={store.colorMode}
               filaments={store.filaments}
+              objectFilament={objectFilament}
               onSelect={() => store.setSelectedStickerId(s.id)}
             />
           ))}
@@ -367,6 +404,8 @@ export function Sidebar({
                 imageDataUrl={store.selectedSticker.imageDataUrl}
                 filaments={store.filaments}
                 maxColors={store.selectedSticker.maxColors}
+                objectFilament={objectFilament}
+                thicknessMm={store.selectedSticker.shellMm}
               />
             )}
 
@@ -551,10 +590,13 @@ export function Sidebar({
               setExporting(true)
               try {
                 const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
-                const palette = buildFilamentMixPalette(store.filaments, 32)
+                const palette = buildFilamentMixPalette(store.filaments, 32, {
+                  objectFilament,
+                  thicknessMm: 0.2,
+                })
                 await exportPrintableGlb({
                   baseGeometry: geometryRef.current,
-                  baseColor: baseFilament?.color ?? '#CCCCCC',
+                  baseColor: objectFilament?.color ?? '#CCCCCC',
                   baseName: `${baseName}_base`,
                   stickers: store.stickers,
                   mixes: palette,
@@ -584,12 +626,14 @@ function StickerListItem({
   active,
   colorMode,
   filaments,
+  objectFilament,
   onSelect,
 }: {
   sticker: AppStore['stickers'][number]
   active: boolean
   colorMode: AppStore['colorMode']
   filaments: AppStore['filaments']
+  objectFilament: AppStore['filaments'][number] | null
   onSelect: () => void
 }) {
   const thumb = usePosterizedImage(
@@ -597,6 +641,8 @@ function StickerListItem({
     filaments,
     sticker.maxColors,
     colorMode === 'filament',
+    objectFilament,
+    sticker.shellMm,
   )
 
   return (
@@ -617,12 +663,23 @@ function PosterizePreview({
   imageDataUrl,
   filaments,
   maxColors,
+  objectFilament,
+  thicknessMm,
 }: {
   imageDataUrl: string
   filaments: AppStore['filaments']
   maxColors: number
+  objectFilament: AppStore['filaments'][number] | null
+  thicknessMm: number
 }) {
-  const poster = usePosterizedImage(imageDataUrl, filaments, maxColors, true)
+  const poster = usePosterizedImage(
+    imageDataUrl,
+    filaments,
+    maxColors,
+    true,
+    objectFilament,
+    thicknessMm,
+  )
 
   return (
     <div className="posterize-preview">
@@ -633,7 +690,7 @@ function PosterizePreview({
         </figure>
         <figure>
           <img src={poster} alt="Posterized" />
-          <figcaption>Filament mixes</figcaption>
+          <figcaption>Over object filament</figcaption>
         </figure>
       </div>
     </div>

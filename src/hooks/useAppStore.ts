@@ -5,6 +5,7 @@ const FILAMENT_KEY = 'stick-stl-filaments'
 const MODE_KEY = 'stick-stl-color-mode'
 const SLICER_KEY = 'stick-stl-slicer-target'
 const BASE_COLOR_KEY = 'stick-stl-base-color'
+const OBJECT_FILAMENT_KEY = 'stick-stl-object-filament'
 
 function loadFilaments(): Filament[] {
   try {
@@ -77,7 +78,9 @@ export function useAppStore() {
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
-  const [baseFilamentId, setBaseFilamentId] = useState<string | null>(null)
+  const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
+    () => localStorage.getItem(OBJECT_FILAMENT_KEY),
+  )
   const [baseColor, setBaseColor] = useState(
     () => localStorage.getItem(BASE_COLOR_KEY) || '#D8D2C8',
   )
@@ -100,6 +103,27 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(BASE_COLOR_KEY, baseColor)
   }, [baseColor])
+
+  const resolvedBaseFilamentId =
+    filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
+
+  useEffect(() => {
+    if (resolvedBaseFilamentId) {
+      localStorage.setItem(OBJECT_FILAMENT_KEY, resolvedBaseFilamentId)
+    }
+  }, [resolvedBaseFilamentId])
+
+  const setBaseFilamentId = useCallback((id: string | null) => {
+    setBaseFilamentIdState(id)
+    if (id) {
+      const f = filaments.find((x) => x.id === id)
+      setStatus(
+        f
+          ? `Object filament: ${f.name}${f.td != null ? ` · TD ${f.td}` : ''}`
+          : 'Object filament updated',
+      )
+    }
+  }, [filaments])
 
   const selectedSticker = useMemo(
     () => stickers.find((s) => s.id === selectedStickerId) ?? null,
@@ -177,12 +201,8 @@ export function useAppStore() {
         maxColors: clampMaxColors(s.maxColors, Math.max(2, filamentSlotCount - 1)),
       })),
     )
-    setBaseFilamentId((cur) => (cur === id ? null : cur))
+    setBaseFilamentIdState((cur) => (cur === id ? null : cur))
   }, [filamentSlotCount])
-
-  // Ensure base filament always points at a real slot
-  const resolvedBaseFilamentId =
-    filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     setPendingImage(imageDataUrl)

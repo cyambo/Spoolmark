@@ -15,6 +15,7 @@ export function Viewer({
   placeMode,
   colorMode,
   filaments,
+  objectFilament,
   onPlace,
   onSelectSticker,
   geometryRef,
@@ -26,6 +27,7 @@ export function Viewer({
   placeMode: boolean
   colorMode: AppColorMode
   filaments: Filament[]
+  objectFilament: Filament | null
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
@@ -66,6 +68,7 @@ export function Viewer({
                 placeMode={placeMode}
                 colorMode={colorMode}
                 filaments={filaments}
+                objectFilament={objectFilament}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
                 geometryRef={geometryRef}

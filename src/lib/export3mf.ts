@@ -5,6 +5,7 @@ import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import {
   buildFilamentMixPalette,
   loadImage,
+  matchColorHex,
   quantizeStickerToPalette,
   selectMixesForImage,
 } from './color'
@@ -86,7 +87,7 @@ async function buildStickerGeometriesByMix(
   if (usesColor) {
     indices = await quantizeStickerToPalette(
       sticker.imageDataUrl,
-      mixes.map((m) => m.color),
+      mixes.map((m) => matchColorHex(m)),
       gridW,
       gridH,
       Math.min(sticker.maxColors, mixes.length),
@@ -206,6 +207,23 @@ function buildProjectSettings(
   }
 }
 
+function withObjectFilamentMeta(
+  settings: Record<string, unknown>,
+  objectFilament: Filament,
+  objectFilamentIndex: number,
+): Record<string, unknown> {
+  return {
+    ...settings,
+    stick_stl_object_filament: {
+      index: objectFilamentIndex + 1,
+      id: objectFilament.id,
+      name: objectFilament.name,
+      color: objectFilament.color,
+      td: objectFilament.td ?? null,
+    },
+  }
+}
+
 function buildModelSettings(
   parts: { objectId: number; name: string; extruder: number }[],
 ): string {
@@ -279,8 +297,16 @@ export async function resolveExportMixSlots(
   filaments: Filament[],
   stickers: Sticker[],
   maxColorsPerSticker: number,
+  objectFilament?: Filament | null,
 ): Promise<FilamentMix[]> {
-  const fullPalette = buildFilamentMixPalette(filaments, 32)
+  const thicknessMm =
+    stickers.length > 0
+      ? stickers.reduce((s, st) => s + st.shellMm, 0) / stickers.length
+      : 0.2
+  const fullPalette = buildFilamentMixPalette(filaments, 32, {
+    objectFilament,
+    thicknessMm,
+  })
   if (fullPalette.length === 0) return []
 
   const usedIds = new Set<string>()
@@ -291,7 +317,11 @@ export async function resolveExportMixSlots(
 
   for (const sticker of stickers) {
     const k = Math.min(Math.max(sticker.maxColors, filaments.length), maxColorsPerSticker, 32)
-    const selected = await selectMixesForImage(sticker.imageDataUrl, fullPalette, k)
+    const stickerPalette = buildFilamentMixPalette(filaments, 32, {
+      objectFilament,
+      thicknessMm: sticker.shellMm,
+    })
+    const selected = await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
     for (const m of selected) usedIds.add(m.id)
   }
 
@@ -305,6 +335,8 @@ export async function exportPrintable3mf(options: {
   baseName: string
   stickers: Sticker[]
   filaments: Filament[]
+  /** Filament assigned to the base object mesh (TD blending reference). */
+  objectFilamentId?: string | null
   slicer?: SlicerTarget
   filename?: string
 }): Promise<{
@@ -312,20 +344,33 @@ export async function exportPrintable3mf(options: {
   mixCount: number
   warnedOver16: boolean
   slicer: SlicerTarget
+  objectFilamentIndex: number
 }> {
   const {
     baseGeometry,
     baseName,
     stickers,
     filaments,
+    objectFilamentId = null,
     slicer = 'orca',
     filename = 'stick-stl.3mf',
   } = options
 
   if (filaments.length === 0) throw new Error('Add at least one filament')
 
+  const objectFilamentIndex = Math.max(
+    0,
+    filaments.findIndex((f) => f.id === objectFilamentId),
+  )
+  const objectFilament = filaments[objectFilamentIndex] ?? filaments[0]
+
   const maxPerSticker = Math.max(...stickers.map((s) => s.maxColors), filaments.length)
-  const exportSlots = await resolveExportMixSlots(filaments, stickers, maxPerSticker)
+  const exportSlots = await resolveExportMixSlots(
+    filaments,
+    stickers,
+    maxPerSticker,
+    objectFilament,
+  )
   const warnedOver16 = exportSlots.length > 16
 
   // Map mix id → slot index in exportSlots
@@ -345,14 +390,17 @@ export async function exportPrintable3mf(options: {
   parts.push({
     objectId: nextId++,
     name: baseName || 'Base',
-    extruder: 1, // first physical filament
+    extruder: objectFilamentIndex + 1,
     meshXml: geometryToMeshXml(baseGeo),
     geometry: baseGeo,
   })
 
   for (const sticker of stickers) {
     const k = Math.min(Math.max(sticker.maxColors, filaments.length), 32)
-    const fullPalette = buildFilamentMixPalette(filaments, 32)
+    const fullPalette = buildFilamentMixPalette(filaments, 32, {
+      objectFilament,
+      thicknessMm: sticker.shellMm,
+    })
     const selected = await selectMixesForImage(sticker.imageDataUrl, fullPalette, k)
     const geoms = await buildStickerGeometriesByMix(sticker, selected)
 
@@ -387,7 +435,11 @@ export async function exportPrintable3mf(options: {
     parts.map((p) => ({ objectId: p.objectId, name: p.name, extruder: p.extruder })),
   )
   const projectSettings = JSON.stringify(
-    buildProjectSettings(filaments, exportSlots, slicer),
+    withObjectFilamentMeta(
+      buildProjectSettings(filaments, exportSlots, slicer),
+      objectFilament,
+      objectFilamentIndex,
+    ),
     null,
     2,
   )
@@ -424,5 +476,6 @@ export async function exportPrintable3mf(options: {
     mixCount: exportSlots.filter((m) => !m.isPure).length,
     warnedOver16,
     slicer,
+    objectFilamentIndex,
   }
 }

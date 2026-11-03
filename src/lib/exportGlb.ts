@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { loadImage, quantizeStickerToPalette } from './color'
+import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
 import { stickerCenterOffset, stickerDepthMm } from './stickerFrame'
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -114,7 +114,7 @@ async function buildQuantizedStickerParts(
   const gridW = grid
   const gridH = Math.max(8, Math.round(grid * (sticker.height / Math.max(sticker.width, 0.001))))
 
-  const palette = mixes.map((m) => m.color)
+  const palette = mixes.map((m) => matchColorHex(m))
   let indices: Int16Array
 
   if (usesColor) {
@@ -187,6 +187,7 @@ async function buildStickerParts(
   const mixes: FilamentMix[] = filaments.map((f, i) => ({
     id: `pure-${i}`,
     color: f.color,
+    apparentColor: f.color,
     components: [{ filamentIndex: i, ratio: 1 }],
     isPure: true,
   }))

@@ -8,17 +8,24 @@ import {
 
 /**
  * In filament mode, returns a posterized data URL for the sticker preview.
- * Falls back to the original image while computing or on error.
+ * Matching uses TD-aware apparent colors over the object filament.
  */
 export function usePosterizedImage(
   imageDataUrl: string,
   filaments: Filament[],
   maxColors: number,
   enabled: boolean,
+  objectFilament: Filament | null = null,
+  thicknessMm = 0.2,
 ): string {
-  const filamentKey = filaments.map((f) => `${f.id}:${f.color}`).join('|')
+  const filamentKey = filaments
+    .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)
+    .join('|')
+  const objectKey = objectFilament
+    ? `${objectFilament.id}:${objectFilament.color}:${objectFilament.td ?? ''}`
+    : 'none'
   const requestKey = enabled
-    ? `${imageDataUrl}::${maxColors}::${filamentKey}`
+    ? `${imageDataUrl}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}`
     : `off::${imageDataUrl}`
 
   const [result, setResult] = useState<{ key: string; url: string } | null>(null)
@@ -31,7 +38,10 @@ export function usePosterizedImage(
 
     ;(async () => {
       try {
-        const palette = buildFilamentMixPalette(filaments, 32)
+        const palette = buildFilamentMixPalette(filaments, 32, {
+          objectFilament,
+          thicknessMm,
+        })
         const k = Math.min(32, Math.max(filaments.length, maxColors))
         const mixes = await selectMixesForImage(imageDataUrl, palette, k)
         const poster = await posterizeImageToMixes(imageDataUrl, mixes)
@@ -44,7 +54,17 @@ export function usePosterizedImage(
     return () => {
       cancelled = true
     }
-  }, [enabled, filaments, filamentKey, imageDataUrl, maxColors, requestKey])
+  }, [
+    enabled,
+    filaments,
+    filamentKey,
+    imageDataUrl,
+    maxColors,
+    objectFilament,
+    objectKey,
+    requestKey,
+    thicknessMm,
+  ])
 
   if (!enabled || filaments.length === 0) return imageDataUrl
   if (result?.key === requestKey) return result.url
