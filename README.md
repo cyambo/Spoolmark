@@ -5,8 +5,8 @@
 1. Upload an STL
 2. Rotate the **model** (camera stays fixed)
 3. Build a **localStorage filament library** (manual or **TD-1S** via Web Serial; import/export JSON)
-4. Place multiple image stickers (color / raise / lower / combined)
-5. **Raise** boolean-unions the silhouette into the model; **lower** boolean-cuts a pocket
+4. Place image stickers with a **live surface projection** (hover to preview, then click)
+5. **Raise** / **lower** follow the projected surface and boolean along its normals
 6. Match sticker colors with **nearest solid** or **HueForge-style TD stacks**
 7. Export a **multi-mesh GLB** or **multi-material 3MF** (base + one body per filament) for slicers that auto-split materials
 
@@ -43,6 +43,7 @@ TD-1S live capture requires **Chrome or Edge on desktop** (Web Serial). You can 
 ## Library
 
 - Filament library lives in `localStorage` (`stick-stl-filament-library-v1`) and can be exported/imported as JSON.
-- **Raise** unions the sticker silhouette into the base. **Lower** subtracts a pocket. Combined does both. Color / TD-stack cells stay separate filament bodies.
+- Stickers **project** onto the mesh (ray + closest-point wrap). Wrap angle and grid resolution are per sticker.
+- **Raise** unions the projected shell; **lower** subtracts a pocket. Color / TD-stack cells are prisms along the hit normals.
 - **TD-1S**: connect over Web Serial (VID `0xE4B2` / PID `0x0045`, 115200) and save live readings, or paste a CSV line (`fields[4]=TD`, `fields[5]=hex`).
 - Stickers are multiple independent objects per model.

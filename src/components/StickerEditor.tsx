@@ -13,6 +13,7 @@ export function StickerEditor({
   previewUrl,
   recipeNote,
   previewBusy,
+  coverage,
   onChange,
   onDelete,
 }: {
@@ -21,6 +22,7 @@ export function StickerEditor({
   previewUrl: string | null
   recipeNote: string | null
   previewBusy: boolean
+  coverage: number | null
   onChange: (patch: Partial<Sticker>) => void
   onDelete: () => void
 }) {
@@ -91,6 +93,34 @@ export function StickerEditor({
           onChange={(e) => onChange({ rotation: Number(e.target.value) })}
         />
       </label>
+      <label>
+        Wrap {Math.round(sticker.wrapDeg ?? 80)}°
+        <input
+          type="range"
+          min={30}
+          max={160}
+          step={5}
+          value={sticker.wrapDeg ?? 80}
+          onChange={(e) => onChange({ wrapDeg: Number(e.target.value) })}
+        />
+      </label>
+      <label>
+        Projection {sticker.projectRes ?? 20}
+        <input
+          type="range"
+          min={8}
+          max={36}
+          step={2}
+          value={sticker.projectRes ?? 20}
+          onChange={(e) => onChange({ projectRes: Number(e.target.value) })}
+        />
+      </label>
+      {coverage != null && (
+        <p className="hint">
+          Projects onto {Math.round(coverage * 100)}% of this pose. Raise / lower follow the surface
+          normals.
+        </p>
+      )}
 
       {(sticker.mode === 'raise' || sticker.mode === 'combined') && (
         <label>

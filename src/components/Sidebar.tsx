@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { useStackPreview } from '../hooks/useStackPreview'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { exportPrintableGlb } from '../lib/exportGlb'
 import * as THREE from 'three'
+import { projectStickerField, stickerProjectionRes } from '../lib/stickerProjection'
 import { FilamentLibraryPanel } from './FilamentLibraryPanel'
 import { StickerEditor } from './StickerEditor'
 
@@ -91,6 +92,20 @@ export function Sidebar({
     store.palette,
     baseFilament?.color ?? '#C8B8A4',
   )
+
+  const [coverage, setCoverage] = useState<number | null>(null)
+  useEffect(() => {
+    const sticker = store.selectedSticker
+    const geometry = geometryRef.current
+    if (!sticker || !geometry) {
+      setCoverage(null)
+      return
+    }
+    const { gridW, gridH } = stickerProjectionRes(sticker)
+    setCoverage(
+      projectStickerField(geometry, sticker, Math.min(16, gridW), Math.min(16, gridH)).coverage,
+    )
+  }, [store.selectedSticker, store.modelUrl, geometryRef])
 
   return (
     <aside className="sidebar">
@@ -209,6 +224,7 @@ export function Sidebar({
             previewUrl={preview.previewUrl}
             recipeNote={preview.recipeNote}
             previewBusy={preview.busy}
+            coverage={coverage}
             onChange={(patch) => store.updateSticker(store.selectedSticker!.id, patch)}
             onDelete={() => store.removeSticker(store.selectedSticker!.id)}
           />
@@ -236,9 +252,8 @@ export function Sidebar({
           </button>
         </div>
         <p className="hint">
-          Same printable scene either way: base + one body per filament. Raise / lower boolean the
-          base mesh; HueForge-style TD stacks become layered shells. GLB for MakerWorld-style
-          imports; 3MF for Bambu / Prusa / Cura.
+          Stickers project onto the mesh, then raise / lower boolean along the surface. GLB for
+          MakerWorld-style imports; 3MF for Bambu / Prusa / Cura.
         </p>
       </details>
 

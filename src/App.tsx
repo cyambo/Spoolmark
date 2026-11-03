@@ -61,6 +61,8 @@ export default function App() {
         stickers={store.stickers}
         selectedStickerId={store.selectedStickerId}
         placeMode={store.placeMode}
+        pendingImage={store.pendingImage}
+        pendingSize={store.pendingSize}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         geometryRef={geometryRef}

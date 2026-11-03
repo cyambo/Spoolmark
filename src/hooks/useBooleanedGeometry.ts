@@ -15,6 +15,8 @@ function stickerKey(sticker: Sticker) {
     sticker.position.join(','),
     sticker.normal.join(','),
     sticker.imageDataUrl.length,
+    sticker.wrapDeg,
+    sticker.projectRes,
   ].join(':')
 }
 

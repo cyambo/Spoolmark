@@ -13,6 +13,8 @@ export function Viewer({
   stickers,
   selectedStickerId,
   placeMode,
+  pendingImage,
+  pendingSize,
   onPlace,
   onSelectSticker,
   filaments,
@@ -24,6 +26,8 @@ export function Viewer({
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
+  pendingImage: string | null
+  pendingSize: { width: number; height: number } | null
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
@@ -64,6 +68,8 @@ export function Viewer({
                 stickers={stickers}
                 selectedStickerId={selectedStickerId}
                 placeMode={placeMode}
+                pendingImage={pendingImage}
+                pendingSize={pendingSize}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
                 geometryRef={geometryRef}
@@ -93,7 +99,7 @@ export function Viewer({
         </div>
       )}
       {placeMode && (
-        <div className="viewer-banner">Click the model to place your sticker</div>
+        <div className="viewer-banner">Move over the model to preview the projection, then click</div>
       )}
       <div className="viewer-hud">
         <p>Drag to rotate · scroll to scale · camera stays put</p>

@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { Filament, Sticker } from '../types'
-import { stickerCenterOffset, stickerQuaternion } from '../lib/stickerFrame'
 import { useBooleanedGeometry } from '../hooks/useBooleanedGeometry'
 import { useStackPreview } from '../hooks/useStackPreview'
+import {
+  buildProjectedPatch,
+  patchOffset,
+  projectStickerField,
+  stickerProjectionRes,
+} from '../lib/stickerProjection'
 
 export function StlModel({
   url,
@@ -15,6 +20,8 @@ export function StlModel({
   stickers,
   selectedStickerId,
   placeMode,
+  pendingImage,
+  pendingSize,
   onPlace,
   onSelectSticker,
   geometryRef,
@@ -25,6 +32,8 @@ export function StlModel({
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
+  pendingImage: string | null
+  pendingSize: { width: number; height: number } | null
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
@@ -34,6 +43,10 @@ export function StlModel({
 }) {
   const geometry = useLoader(STLLoader, url)
   const meshRef = useRef<THREE.Mesh>(null)
+  const [hover, setHover] = useState<{
+    position: [number, number, number]
+    normal: [number, number, number]
+  } | null>(null)
 
   const prepared = useMemo(() => {
     const g = geometry.clone()
@@ -58,6 +71,8 @@ export function StlModel({
     }
   }, [prepared, geometryRef])
 
+  const hoverHit = placeMode ? hover : null
+
   return (
     <group>
       <mesh
@@ -69,9 +84,17 @@ export function StlModel({
           e.stopPropagation()
           if (!placeMode || !e.face) return
           const localPoint = e.object.worldToLocal(e.point.clone())
-          // face.normal is already in mesh/geometry local space
           const localNormal = e.face.normal.clone().normalize()
           onPlace({
+            position: [localPoint.x, localPoint.y, localPoint.z],
+            normal: [localNormal.x, localNormal.y, localNormal.z],
+          })
+        }}
+        onPointerMove={(e) => {
+          if (!placeMode || !e.face) return
+          const localPoint = e.object.worldToLocal(e.point.clone())
+          const localNormal = e.face.normal.clone().normalize()
+          setHover({
             position: [localPoint.x, localPoint.y, localPoint.z],
             normal: [localNormal.x, localNormal.y, localNormal.z],
           })
@@ -81,6 +104,7 @@ export function StlModel({
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'default'
+          if (placeMode) setHover(null)
         }}
       >
         <meshStandardMaterial color={color} roughness={0.52} metalness={0.04} />
@@ -91,8 +115,9 @@ export function StlModel({
       </lineSegments>
 
       {stickers.map((sticker) => (
-        <StickerMesh
+        <ProjectedSticker
           key={sticker.id}
+          source={prepared}
           sticker={sticker}
           filaments={filaments}
           baseColor={color}
@@ -101,77 +126,104 @@ export function StlModel({
           onSelect={() => onSelectSticker(sticker.id)}
         />
       ))}
+
+      {placeMode && pendingImage && hoverHit && (
+        <ProjectedSticker
+          source={prepared}
+          sticker={{
+            id: 'ghost',
+            name: 'ghost',
+            imageDataUrl: pendingImage,
+            position: hoverHit.position,
+            normal: hoverHit.normal,
+            rotation: 0,
+            width: pendingSize?.width ?? 18,
+            height: pendingSize?.height ?? 18,
+            mode: 'color',
+            raiseMm: 0.4,
+            recessMm: 0.3,
+            shellMm: 0.2,
+            maxColors: 4,
+            matchMode: 'nearest',
+            layerHeightMm: 0.08,
+            maxLayers: 8,
+            lighting: 'front',
+            wrapDeg: 80,
+            projectRes: 14,
+          }}
+          filaments={filaments}
+          baseColor={color}
+          selected={false}
+          placeMode
+          ghost
+          onSelect={() => undefined}
+        />
+      )}
     </group>
   )
 }
 
-function StickerMesh({
+function ProjectedSticker({
+  source,
   sticker,
   filaments,
   baseColor,
   selected,
   placeMode,
+  ghost,
   onSelect,
 }: {
+  source: THREE.BufferGeometry
   sticker: Sticker
   filaments: Filament[]
   baseColor: string
   selected: boolean
   placeMode: boolean
+  ghost?: boolean
   onSelect: () => void
 }) {
-  const { previewUrl } = useStackPreview(sticker, filaments, baseColor)
+  const { previewUrl } = useStackPreview(ghost ? null : sticker, filaments, baseColor)
 
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(previewUrl ?? sticker.imageDataUrl)
     t.colorSpace = THREE.SRGBColorSpace
+    t.flipY = false
     return t
   }, [sticker.imageDataUrl, previewUrl])
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const q = stickerQuaternion(sticker.normal, sticker.rotation)
-  const offset = stickerCenterOffset(
-    sticker.mode,
-    sticker.raiseMm,
-    sticker.recessMm,
-    sticker.shellMm,
-  )
-  const depth =
-    sticker.mode === 'raise'
-      ? sticker.raiseMm
-      : sticker.mode === 'recess'
-        ? sticker.recessMm
-        : sticker.mode === 'combined'
-          ? sticker.raiseMm + sticker.recessMm
-          : sticker.shellMm
+  const patch = useMemo(() => {
+    const { gridW, gridH } = stickerProjectionRes(sticker)
+    const field = projectStickerField(source, sticker, gridW, gridH)
+    return buildProjectedPatch(field, ghost ? 0.06 : patchOffset(sticker))
+  }, [source, sticker, ghost])
 
-  const pos = new THREE.Vector3(...sticker.position).add(
-    new THREE.Vector3(...sticker.normal).normalize().multiplyScalar(offset),
-  )
+  useEffect(() => () => patch?.dispose(), [patch])
+
+  if (!patch) return null
 
   return (
     <mesh
-      position={pos}
-      quaternion={q}
-      raycast={placeMode ? () => undefined : undefined}
+      geometry={patch}
+      raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
-        onSelect()
+        if (!ghost) onSelect()
       }}
     >
-      <boxGeometry args={[sticker.width, sticker.height, Math.max(0.05, depth)]} />
       <meshStandardMaterial
         map={texture}
         transparent
-        opacity={sticker.mode === 'color' ? 0.96 : 0.55}
-        depthWrite={sticker.mode === 'color'}
+        opacity={ghost ? 0.55 : sticker.mode === 'color' ? 0.96 : 0.72}
+        depthWrite={!ghost && sticker.mode === 'color'}
         roughness={0.4}
         metalness={0.05}
         emissive={selected ? '#c45c26' : '#000000'}
-        emissiveIntensity={selected ? 0.15 : 0}
+        emissiveIntensity={selected ? 0.18 : 0}
         polygonOffset
         polygonOffsetFactor={-1}
+        side={THREE.DoubleSide}
       />
     </mesh>
   )

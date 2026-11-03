@@ -9,6 +9,8 @@ export interface StickerPrefs {
   maxLayers: number
   lighting: Sticker['lighting']
   mode: Sticker['mode']
+  wrapDeg: number
+  projectRes: number
 }
 
 export const DEFAULT_STICKER_PREFS: StickerPrefs = {
@@ -17,6 +19,8 @@ export const DEFAULT_STICKER_PREFS: StickerPrefs = {
   maxLayers: 8,
   lighting: 'front',
   mode: 'color',
+  wrapDeg: 80,
+  projectRes: 20,
 }
 
 export function loadStickerPrefs(): StickerPrefs {
@@ -33,6 +37,14 @@ export function loadStickerPrefs(): StickerPrefs {
         parsed.mode === 'raise' || parsed.mode === 'recess' || parsed.mode === 'combined'
           ? parsed.mode
           : 'color',
+      wrapDeg:
+        typeof parsed.wrapDeg === 'number' && Number.isFinite(parsed.wrapDeg)
+          ? parsed.wrapDeg
+          : DEFAULT_STICKER_PREFS.wrapDeg,
+      projectRes:
+        typeof parsed.projectRes === 'number' && Number.isFinite(parsed.projectRes)
+          ? parsed.projectRes
+          : DEFAULT_STICKER_PREFS.projectRes,
     }
   } catch {
     return { ...DEFAULT_STICKER_PREFS }
@@ -54,6 +66,8 @@ export function normalizeSticker(sticker: Sticker): Sticker {
     shellMm: sticker.shellMm ?? 0.2,
     raiseMm: sticker.raiseMm ?? 0.4,
     recessMm: sticker.recessMm ?? 0.3,
+    wrapDeg: sticker.wrapDeg ?? 80,
+    projectRes: sticker.projectRes ?? 20,
   }
 }
 
