@@ -15,7 +15,8 @@ const MODES: { id: StickerMode; label: string }[] = [
 ]
 
 const SIZE_MIN = 2
-const SIZE_MAX = 80
+/** Models are normalized to ~80 on the long axis; allow stickers well past that. */
+const SIZE_MAX = 240
 
 function clampSize(n: number) {
   const snapped = Math.round(n * 2) / 2
