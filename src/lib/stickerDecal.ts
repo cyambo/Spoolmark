@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   ensureBoundsTree,
   projectionFrame,
@@ -33,12 +34,18 @@ const _faceN = new THREE.Vector3()
 const _pa = new THREE.Vector3()
 const _pb = new THREE.Vector3()
 const _pc = new THREE.Vector3()
+const _ray = new THREE.Ray()
+const _planePoint = new THREE.Vector3()
+
+function decalWrapDeg(wrapDeg: number) {
+  return Math.min(Math.max(wrapDeg, 20), 70)
+}
 
 function projectionMaxDepth(width: number, height: number, wrapDeg: number, reach: number) {
-  const span = Math.max(width, height)
-  const wrapRad = (Math.min(wrapDeg, 150) * Math.PI) / 180
-  const curved = span * 0.22 + 5.5 * (1 - Math.cos(wrapRad))
-  return Math.min(reach * 0.35, Math.max(5, curved))
+  const span = Math.min(width, height)
+  const wrapRad = (decalWrapDeg(wrapDeg) * Math.PI) / 180
+  const local = 1.3 + span * 0.22 * (1 - Math.cos(wrapRad))
+  return Math.min(reach * 0.2, Math.max(1.6, local))
 }
 
 function toVert(
@@ -177,7 +184,7 @@ export function clipProjectedDecal(
   if (!geometry.boundingSphere) geometry.computeBoundingSphere()
   const reach = Math.max(8, (geometry.boundingSphere?.radius ?? 20) * 1.6)
   const wrapDeg = stickerWrapDeg(target)
-  const minAlign = Math.cos((wrapDeg * Math.PI) / 180)
+  const minAlign = Math.cos((decalWrapDeg(wrapDeg) * Math.PI) / 180)
   const maxDepth = projectionMaxDepth(frame.width, frame.height, wrapDeg, reach)
 
   _box.makeEmpty()
@@ -278,14 +285,26 @@ function finishDecal(positions: number[], uvs: number[], indices: number[]): THR
   return geometry
 }
 
-function offsetPositions(decal: DecalMesh, offset: number) {
+function offsetPositions(
+  decal: DecalMesh,
+  offset: number,
+  along?: THREE.Vector3,
+) {
   const positions: number[] = []
   for (let i = 0; i < decal.positions.length; i += 3) {
-    positions.push(
-      decal.positions[i] + decal.normals[i] * offset,
-      decal.positions[i + 1] + decal.normals[i + 1] * offset,
-      decal.positions[i + 2] + decal.normals[i + 2] * offset,
-    )
+    if (along) {
+      positions.push(
+        decal.positions[i] + along.x * offset,
+        decal.positions[i + 1] + along.y * offset,
+        decal.positions[i + 2] + along.z * offset,
+      )
+    } else {
+      positions.push(
+        decal.positions[i] + decal.normals[i] * offset,
+        decal.positions[i + 1] + decal.normals[i + 1] * offset,
+        decal.positions[i + 2] + decal.normals[i + 2] * offset,
+      )
+    }
   }
   return positions
 }
@@ -297,10 +316,12 @@ export function buildDecalPatch(
   offset = 0.04,
   mask?: { alpha: number }[],
   maskGrid?: { gridW: number; gridH: number },
+  along: 'normal' | 'projector' = 'normal',
 ): THREE.BufferGeometry | null {
   const decal = clipProjectedDecal(geometry, target, mask, maskGrid)
   if (!decal) return null
-  return finishDecal(offsetPositions(decal, offset), decal.uvs, decal.indices)
+  const dir = along === 'projector' ? projectionFrame(target).z : undefined
+  return finishDecal(offsetPositions(decal, offset, dir), decal.uvs, decal.indices)
 }
 
 /** Watertight volume between two normal offsets of the clipped decal. */
@@ -346,4 +367,120 @@ export function buildDecalShell(
   }
 
   return finishDecal(positions, uvs, indices)
+}
+
+function castFrameUv(
+  bvh: ReturnType<typeof ensureBoundsTree>,
+  frame: ReturnType<typeof projectionFrame>,
+  u: number,
+  v: number,
+  reach: number,
+  minAlign: number,
+  maxDepth: number,
+): { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null {
+  const lx = (u - 0.5) * frame.width
+  const ly = (0.5 - v) * frame.height
+  _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
+  _ray.origin.copy(_planePoint).addScaledVector(frame.z, reach)
+  _ray.direction.copy(frame.z).multiplyScalar(-1)
+  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, reach * 2)
+  if (!cast?.point) return null
+  const depth = _planePoint.dot(frame.z) - cast.point.dot(frame.z)
+  if (depth > maxDepth || depth < -0.2) return null
+  const normal = cast.face?.normal.clone().normalize() ?? frame.z.clone()
+  if (normal.dot(frame.z) < minAlign) return null
+  return { point: cast.point.clone(), normal, u, v }
+}
+
+function buildUvRim(
+  geometry: THREE.BufferGeometry,
+  target: ProjectionTarget,
+  innerOffset: number,
+  outerOffset: number,
+): THREE.BufferGeometry | null {
+  const frame = projectionFrame(target)
+  const bvh = ensureBoundsTree(geometry)
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+  const reach = Math.max(8, (geometry.boundingSphere?.radius ?? 20) * 1.6)
+  const wrapDeg = stickerWrapDeg(target)
+  const minAlign = Math.cos((decalWrapDeg(wrapDeg) * Math.PI) / 180)
+  const maxDepth = projectionMaxDepth(frame.width, frame.height, wrapDeg, reach)
+  const steps = 28
+  const maxStep = Math.hypot(frame.width, frame.height) / steps * 2.4
+
+  const edges: [number, number, number, number][] = [
+    [0, 0, 1, 0],
+    [1, 0, 1, 1],
+    [1, 1, 0, 1],
+    [0, 1, 0, 0],
+  ]
+
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+
+  const push = (
+    point: THREE.Vector3,
+    normal: THREE.Vector3,
+    offset: number,
+    u: number,
+    v: number,
+  ) => {
+    const idx = positions.length / 3
+    positions.push(
+      point.x + normal.x * offset,
+      point.y + normal.y * offset,
+      point.z + normal.z * offset,
+    )
+    uvs.push(u, v)
+    return idx
+  }
+
+  for (const [u0, v0, u1, v1] of edges) {
+    const samples: NonNullable<ReturnType<typeof castFrameUv>>[] = []
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps
+      const hit = castFrameUv(
+        bvh,
+        frame,
+        u0 + (u1 - u0) * t,
+        v0 + (v1 - v0) * t,
+        reach,
+        minAlign,
+        maxDepth,
+      )
+      if (hit) samples.push(hit)
+    }
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = samples[i]
+      const b = samples[i + 1]
+      if (a.point.distanceTo(b.point) > maxStep) continue
+      const i0 = push(a.point, a.normal, outerOffset, a.u, a.v)
+      const i1 = push(b.point, b.normal, outerOffset, b.u, b.v)
+      const i2 = push(b.point, b.normal, innerOffset, b.u, b.v)
+      const i3 = push(a.point, a.normal, innerOffset, a.u, a.v)
+      indices.push(i0, i1, i2, i0, i2, i3)
+    }
+  }
+
+  return finishDecal(positions, uvs, indices)
+}
+
+/** Raised sticker: smooth cap plus a UV-rectangle rim, no jagged clip walls. */
+export function buildRaisedDecal(
+  geometry: THREE.BufferGeometry,
+  target: ProjectionTarget,
+  innerOffset: number,
+  outerOffset: number,
+  mask?: { alpha: number }[],
+  maskGrid?: { gridW: number; gridH: number },
+): THREE.BufferGeometry | null {
+  const cap = buildDecalPatch(geometry, target, outerOffset, mask, maskGrid)
+  const rim = buildUvRim(geometry, target, innerOffset, outerOffset)
+  if (!cap) return rim
+  if (!rim) return cap
+  const merged = mergeGeometries([cap, rim], false)
+  cap.dispose()
+  rim.dispose()
+  return merged
 }

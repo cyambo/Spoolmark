@@ -191,14 +191,23 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const patch = useMemo(
-    () => buildDecalPatch(source, sticker, ghost ? 0.06 : patchOffset(sticker)),
-    [source, sticker, ghost],
-  )
+  const patch = useMemo(() => {
+    const raised = !ghost && (sticker.mode === 'raise' || sticker.mode === 'combined')
+    return buildDecalPatch(
+      source,
+      sticker,
+      ghost ? 0.06 : patchOffset(sticker),
+      undefined,
+      undefined,
+      raised ? 'projector' : 'normal',
+    )
+  }, [source, sticker, ghost])
 
   useEffect(() => () => patch?.dispose(), [patch])
 
   if (!patch) return null
+
+  const solid = !ghost && (sticker.mode === 'raise' || sticker.mode === 'combined')
 
   return (
     <mesh
@@ -211,14 +220,14 @@ function ProjectedSticker({
     >
       <meshStandardMaterial
         map={texture}
-        transparent
-        opacity={ghost ? 0.55 : sticker.mode === 'color' ? 0.96 : 0.72}
-        depthWrite={!ghost && sticker.mode === 'color'}
+        transparent={!solid}
+        opacity={ghost ? 0.55 : 1}
+        depthWrite={!ghost}
         roughness={0.4}
         metalness={0.05}
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.18 : 0}
-        polygonOffset
+        polygonOffset={!solid}
         polygonOffsetFactor={-2}
         polygonOffsetUnits={-2}
         side={THREE.FrontSide}

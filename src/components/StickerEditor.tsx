@@ -136,7 +136,7 @@ export function StickerEditor({
         </label>
       )}
       {(sticker.mode === 'raise' || sticker.mode === 'combined') && (
-        <p className="hint">Raise boolean-unions the silhouette into the model.</p>
+        <p className="hint">Raise is a separate body that follows the surface.</p>
       )}
       {(sticker.mode === 'recess' || sticker.mode === 'combined') && (
         <p className="hint">Lower boolean-cuts a pocket into the model.</p>

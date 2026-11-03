@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Sticker } from '../types'
-import { csgSubtract, csgUnion } from './csg'
+import { csgSubtract } from './csg'
 import { sampleStickerGrid } from './tdStack'
 import { buildDecalShell } from './stickerDecal'
 import { stickerProjectionRes } from './stickerProjection'
@@ -9,7 +9,7 @@ import { stickerProjectionRes } from './stickerProjection'
 export const BOOLEAN_OVERSHOOT = 0.08
 
 export function stickerNeedsBoolean(sticker: Sticker): boolean {
-  return sticker.mode === 'raise' || sticker.mode === 'recess' || sticker.mode === 'combined'
+  return sticker.mode === 'recess' || sticker.mode === 'combined'
 }
 
 export interface BooleanResult {
@@ -48,23 +48,6 @@ export async function applyStickerBooleans(
         )
         if (cutter) {
           const next = csgSubtract(current, cutter)
-          current.dispose()
-          cutter.dispose()
-          current = next
-          operations += 1
-        }
-      }
-      if (sticker.mode === 'raise' || sticker.mode === 'combined') {
-        const cutter = buildDecalShell(
-          baseGeometry,
-          sticker,
-          -BOOLEAN_OVERSHOOT,
-          sticker.raiseMm,
-          mask,
-          maskGrid,
-        )
-        if (cutter) {
-          const next = csgUnion(current, cutter)
           current.dispose()
           cutter.dispose()
           current = next

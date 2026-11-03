@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { computeMeshVolume } from 'three-bvh-csg'
-import { buildDecalPatch, buildDecalShell } from './stickerDecal'
+import { buildDecalPatch, buildDecalShell, buildRaisedDecal } from './stickerDecal'
 import {
   buildProjectedPatch,
   buildProjectedShell,
@@ -350,5 +350,65 @@ describe('sticker projection', () => {
     geometry.dispose()
     patch!.dispose()
     wide!.dispose()
+  })
+
+  it('builds a raised torus shell that stays on the tube', () => {
+    const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
+    geometry.computeVertexNormals()
+    const shell = buildDecalShell(
+      geometry,
+      {
+        position: [13.2, 0, 0],
+        normal: [1, 0, 0],
+        rotation: 0,
+        width: 10,
+        height: 8,
+        wrapDeg: 85,
+      },
+      -0.06,
+      1.8,
+    )
+    expect(shell).not.toBeNull()
+    const volume = computeMeshVolume(shell!)
+    expect(volume).toBeGreaterThan(0.4)
+    expect(volume).toBeLessThan(160)
+    const pos = shell!.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const y = pos.getY(i)
+      const z = pos.getZ(i)
+      const tube = Math.hypot(Math.hypot(x, y) - 10, z)
+      expect(tube).toBeLessThan(6)
+      expect(Math.hypot(x, y)).toBeGreaterThan(5.5)
+    }
+    geometry.dispose()
+    shell!.dispose()
+  })
+
+  it('raises a cube sticker as a cap plus rim, not a torn union', () => {
+    const geometry = cube()
+    const raised = buildRaisedDecal(
+      geometry,
+      {
+        position: [0, 0, 10],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 8,
+        height: 8,
+        wrapDeg: 80,
+      },
+      -0.05,
+      1.6,
+    )
+    expect(raised).not.toBeNull()
+    raised!.computeBoundingBox()
+    const size = new THREE.Vector3()
+    raised!.boundingBox!.getSize(size)
+    expect(size.x).toBeGreaterThan(7.4)
+    expect(size.y).toBeGreaterThan(7.4)
+    expect(size.z).toBeGreaterThan(1.4)
+    expect(size.z).toBeLessThan(2.2)
+    geometry.dispose()
+    raised!.dispose()
   })
 })
