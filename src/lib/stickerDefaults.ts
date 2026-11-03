@@ -20,7 +20,7 @@ export const DEFAULT_STICKER_PREFS: StickerPrefs = {
   lighting: 'front',
   mode: 'color',
   wrapDeg: 80,
-  projectRes: 20,
+  projectRes: 28,
 }
 
 export function loadStickerPrefs(): StickerPrefs {

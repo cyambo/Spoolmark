@@ -43,7 +43,7 @@ TD-1S live capture requires **Chrome or Edge on desktop** (Web Serial). You can 
 ## Library
 
 - Filament library lives in `localStorage` (`stick-stl-filament-library-v1`) and can be exported/imported as JSON.
-- Stickers **project** as clipped decals of the model's own triangles. Wrap angle limits how far facing-away faces are included so a wrap cannot cap a hole.
+- Stickers **project** as a UV square onto the nearest facing surface. Wrap angle and depth keep the stamp on that sheet so a wrap cannot cap a hole or peel off the mesh.
 - **Raise** is a separate body that follows the surface; **lower** subtracts a pocket. Color / TD-stack cells are prisms along the hit normals.
 - **TD-1S**: connect over Web Serial (VID `0xE4B2` / PID `0x0045`, 115200) and save live readings, or paste a CSV line (`fields[4]=TD`, `fields[5]=hex`).
 - Stickers are multiple independent objects per model.

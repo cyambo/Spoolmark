@@ -6,8 +6,30 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { Filament, Sticker } from '../types'
 import { useBooleanedGeometry } from '../hooks/useBooleanedGeometry'
 import { useStackPreview } from '../hooks/useStackPreview'
-import { buildDecalPatch } from '../lib/stickerDecal'
-import { patchOffset } from '../lib/stickerProjection'
+import {
+  buildProjectedPatch,
+  patchOffset,
+  projectStickerField,
+  stickerProjectionRes,
+} from '../lib/stickerProjection'
+
+const _invWorld = new THREE.Matrix4()
+
+function localHit(e: {
+  object: THREE.Object3D
+  point: THREE.Vector3
+  face?: THREE.Face | null
+  normal?: THREE.Vector3
+}): { position: [number, number, number]; normal: [number, number, number] } {
+  const localPoint = e.object.worldToLocal(e.point.clone())
+  const localNormal = e.normal
+    ? e.normal.clone().transformDirection(_invWorld.copy(e.object.matrixWorld).invert()).normalize()
+    : e.face?.normal.clone().normalize() ?? new THREE.Vector3(0, 0, 1)
+  return {
+    position: [localPoint.x, localPoint.y, localPoint.z],
+    normal: [localNormal.x, localNormal.y, localNormal.z],
+  }
+}
 
 export function StlModel({
   url,
@@ -79,21 +101,11 @@ export function StlModel({
         onClick={(e) => {
           e.stopPropagation()
           if (!placeMode || !e.face) return
-          const localPoint = e.object.worldToLocal(e.point.clone())
-          const localNormal = e.face.normal.clone().normalize()
-          onPlace({
-            position: [localPoint.x, localPoint.y, localPoint.z],
-            normal: [localNormal.x, localNormal.y, localNormal.z],
-          })
+          onPlace(localHit(e))
         }}
         onPointerMove={(e) => {
           if (!placeMode || !e.face) return
-          const localPoint = e.object.worldToLocal(e.point.clone())
-          const localNormal = e.face.normal.clone().normalize()
-          setHover({
-            position: [localPoint.x, localPoint.y, localPoint.z],
-            normal: [localNormal.x, localNormal.y, localNormal.z],
-          })
+          setHover(localHit(e))
         }}
         onPointerOver={() => {
           document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
@@ -192,15 +204,12 @@ function ProjectedSticker({
   useEffect(() => () => texture.dispose(), [texture])
 
   const patch = useMemo(() => {
-    const raised = !ghost && (sticker.mode === 'raise' || sticker.mode === 'combined')
-    return buildDecalPatch(
-      source,
-      sticker,
-      ghost ? 0.06 : patchOffset(sticker),
-      undefined,
-      undefined,
-      raised ? 'projector' : 'normal',
-    )
+    const { gridW, gridH } = stickerProjectionRes({
+      ...sticker,
+      projectRes: ghost ? Math.min(sticker.projectRes ?? 20, 16) : Math.max(sticker.projectRes ?? 20, 24),
+    })
+    const field = projectStickerField(source, sticker, gridW, gridH)
+    return buildProjectedPatch(field, ghost ? 0.05 : patchOffset(sticker))
   }, [source, sticker, ghost])
 
   useEffect(() => () => patch?.dispose(), [patch])

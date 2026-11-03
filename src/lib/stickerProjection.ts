@@ -48,6 +48,7 @@ const _triC = new THREE.Vector3()
 const _ab = new THREE.Vector3()
 const _ac = new THREE.Vector3()
 const _faceN = new THREE.Vector3()
+const _hitNormal = new THREE.Vector3()
 
 export function stickerWrapDeg(sticker: { wrapDeg?: number }): number {
   const value = sticker.wrapDeg ?? 80
@@ -126,6 +127,62 @@ function hitNormal(geometry: THREE.BufferGeometry, hit: THREE.Intersection): THR
   return new THREE.Vector3(0, 0, 1)
 }
 
+function projectionDepthLimit(frame: ProjectionFrame, reach: number) {
+  const span = Math.min(frame.width, frame.height)
+  return Math.max(2.2, Math.min(reach * 0.45, span * 0.5))
+}
+
+function projectionClosestLimit(frame: ProjectionFrame) {
+  const span = Math.min(frame.width, frame.height)
+  return Math.min(2.4, Math.max(0.9, span * 0.22))
+}
+
+/** Sit the tangent plane on the mesh so rays start on the clicked surface. */
+function snapFrameToSurface(
+  bvh: MeshBVH,
+  geometry: THREE.BufferGeometry,
+  frame: ProjectionFrame,
+  minAlign: number,
+) {
+  const closest = bvh.closestPointToPoint(frame.origin, _closest, 0, 3)
+  if (closest && closest.distance < 0.85) {
+    frame.origin.copy(closest.point)
+    return
+  }
+  _ray.origin.copy(frame.origin).addScaledVector(frame.z, 2.5)
+  _ray.direction.copy(frame.z).multiplyScalar(-1)
+  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, 8)
+  if (cast?.point) {
+    const normal = hitNormal(geometry, cast)
+    if (normal.dot(frame.z) >= minAlign * 0.45) {
+      frame.origin.copy(cast.point)
+    }
+  }
+}
+
+function acceptHit(
+  point: THREE.Vector3,
+  normal: THREE.Vector3,
+  frame: ProjectionFrame,
+  u: number,
+  v: number,
+  dist: number,
+  minAlign: number,
+  maxDepth: number,
+): ProjectedHit | null {
+  const depth = _planePoint.dot(frame.z) - point.dot(frame.z)
+  if (depth < -0.4 || depth > maxDepth) return null
+  _hitNormal.copy(normal)
+  if (_hitNormal.dot(frame.z) < 0 && dist < 0.55) _hitNormal.negate()
+  if (_hitNormal.dot(frame.z) < minAlign) return null
+  return { point: point.clone(), normal: _hitNormal.clone(), u, v, dist }
+}
+
+/**
+ * Project one UV of the sticker square onto the nearest facing surface.
+ * A short ray from the tangent plane keeps the outline square and avoids
+ * punching through a torus hole or wrapping the back of the tube.
+ */
 function projectPoint(
   bvh: MeshBVH,
   geometry: THREE.BufferGeometry,
@@ -139,41 +196,38 @@ function projectPoint(
   const ly = (0.5 - v) * frame.height
   _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
 
-  // Keep the first hit on the near surface. Rays that miss the local
-  // shell and strike the far side of a hole (torus aperture, cups) are
-  // rejected so the wrap cannot stitch a membrane across the void.
-  const maxDepth = Math.min(reach * 0.4, Math.max(6, Math.max(frame.width, frame.height) * 0.5))
-  const maxClosest = Math.min(reach * 0.45, Math.max(6.5, Math.max(frame.width, frame.height) * 0.45))
+  const maxDepth = projectionDepthLimit(frame, reach)
+  const maxClosest = projectionClosestLimit(frame)
 
-  _ray.origin.copy(_planePoint).addScaledVector(frame.z, reach)
+  _ray.origin.copy(_planePoint).addScaledVector(frame.z, 0.4)
   _ray.direction.copy(frame.z).multiplyScalar(-1)
-  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, reach * 2)
-
-  let point: THREE.Vector3 | null = null
-  let normal: THREE.Vector3 | null = null
-  let dist = 0
-
+  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, maxDepth + 0.8)
   if (cast?.point) {
-    const depth = _planePoint.dot(frame.z) - cast.point.dot(frame.z)
-    if (depth <= maxDepth) {
-      point = cast.point.clone()
-      normal = hitNormal(geometry, cast)
-      dist = cast.distance
-    }
-  }
-  if (!point) {
-    const closest = bvh.closestPointToPoint(_planePoint, _closest, 0, maxClosest)
-    if (!closest || closest.distance > maxClosest) return null
-    const depth = _planePoint.dot(frame.z) - closest.point.dot(frame.z)
-    if (depth > maxDepth) return null
-    point = closest.point.clone()
-    normal = triangleNormal(geometry, closest.faceIndex)
-    dist = closest.distance
+    const accepted = acceptHit(
+      cast.point,
+      hitNormal(geometry, cast),
+      frame,
+      u,
+      v,
+      cast.distance,
+      minAlign,
+      maxDepth,
+    )
+    if (accepted) return accepted
   }
 
-  if (!point || !normal || normal.dot(frame.z) < minAlign) return null
-
-  return { point, normal, u, v, dist }
+  const closest = bvh.closestPointToPoint(_planePoint, _closest, 0, maxClosest)
+  if (!closest || closest.distance > maxClosest) return null
+  return acceptHit(
+    closest.point,
+    triangleNormal(geometry, closest.faceIndex),
+    frame,
+    u,
+    v,
+    closest.distance,
+    minAlign,
+    maxDepth,
+  )
 }
 
 export function projectStickerField(
@@ -188,6 +242,8 @@ export function projectStickerField(
   const reach = Math.max(8, (geometry.boundingSphere?.radius ?? 20) * 1.6)
   const wrapDeg = stickerWrapDeg(target)
   const minAlign = Math.cos((wrapDeg * Math.PI) / 180)
+
+  snapFrameToSurface(bvh, geometry, frame, minAlign)
 
   const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH))
   for (let j = 0; j <= gridH; j++) {
@@ -339,7 +395,8 @@ export function buildProjectedPatch(
       const c = vert(gx + 1, gy + 1)
       const d = vert(gx, gy + 1)
       if (a < 0 || b < 0 || c < 0 || d < 0) continue
-      indices.push(a, b, c, a, c, d)
+      // CCW from the projector so FrontSide faces outward along the normal.
+      indices.push(a, d, c, a, c, b)
     }
   }
   return finishGeometry(positions, uvs, indices)
@@ -396,8 +453,8 @@ export function buildProjectedShell(
       const id = vert(gx, gy + 1, 'in')
       if ([oa, ob, oc, od, ia, ib, ic, id].some((n) => n < 0)) continue
 
-      indices.push(oa, ob, oc, oa, oc, od)
-      indices.push(ia, ic, ib, ia, id, ic)
+      indices.push(oa, od, oc, oa, oc, ob)
+      indices.push(ia, ib, ic, ia, ic, id)
 
       const left = gx === 0 || !valid[gy * field.gridW + (gx - 1)]
       const right = gx === field.gridW - 1 || !valid[gy * field.gridW + (gx + 1)]

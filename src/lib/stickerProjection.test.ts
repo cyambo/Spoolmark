@@ -411,4 +411,80 @@ describe('sticker projection', () => {
     geometry.dispose()
     raised!.dispose()
   })
+
+  it('maps a UV square onto a torus tube instead of a bow-tie frustum', () => {
+    const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
+    geometry.computeVertexNormals()
+    const field = projectStickerField(
+      geometry,
+      {
+        position: [10, 0, 3.2],
+        normal: [0, 0, 1],
+        rotation: 0,
+        width: 5,
+        height: 5,
+        wrapDeg: 80,
+      },
+      16,
+      16,
+    )
+    const corners = [
+      field.hits[0],
+      field.hits[16],
+      field.hits[16 * 17],
+      field.hits[16 * 17 + 16],
+    ]
+    expect(corners.every(Boolean)).toBe(true)
+    expect(field.coverage).toBeGreaterThan(0.9)
+
+    const patch = buildProjectedPatch(field, 0.04)
+    expect(patch).not.toBeNull()
+    const pos = patch!.getAttribute('position')
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const y = pos.getY(i)
+      const z = pos.getZ(i)
+      minX = Math.min(minX, x)
+      maxX = Math.max(maxX, x)
+      minY = Math.min(minY, y)
+      maxY = Math.max(maxY, y)
+      const tube = Math.hypot(Math.hypot(x, y) - 10, z)
+      expect(tube).toBeLessThan(3.7)
+      expect(Math.hypot(x, y)).toBeGreaterThan(6.6)
+    }
+
+    const sizeX = maxX - minX
+    const sizeY = maxY - minY
+    expect(sizeX).toBeGreaterThan(3.6)
+    expect(sizeY).toBeGreaterThan(3.6)
+    expect(Math.min(sizeX, sizeY) / Math.max(sizeX, sizeY)).toBeGreaterThan(0.75)
+
+    const midLeft = field.hits[8 * 17]
+    const midRight = field.hits[8 * 17 + 16]
+    const topW = corners[0]!.point.distanceTo(corners[1]!.point)
+    const midW = midLeft!.point.distanceTo(midRight!.point)
+    const botW = corners[2]!.point.distanceTo(corners[3]!.point)
+    expect(midW / topW).toBeGreaterThan(0.85)
+    expect(midW / botW).toBeGreaterThan(0.85)
+
+    const raised = buildProjectedPatch(field, 1.2)
+    expect(raised).not.toBeNull()
+    const raisedPos = raised!.getAttribute('position')
+    for (let i = 0; i < raisedPos.count; i++) {
+      const x = raisedPos.getX(i)
+      const y = raisedPos.getY(i)
+      const z = raisedPos.getZ(i)
+      const tube = Math.hypot(Math.hypot(x, y) - 10, z)
+      expect(tube).toBeGreaterThan(3.2)
+      expect(tube).toBeLessThan(4.8)
+      expect(Math.hypot(x, y)).toBeGreaterThan(6.4)
+    }
+    geometry.dispose()
+    patch!.dispose()
+    raised!.dispose()
+  })
 })
