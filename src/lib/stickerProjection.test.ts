@@ -42,7 +42,8 @@ function testFrontFaceCoverage() {
   patch!.dispose()
 }
 
-function testWrapsOntoNeighborFace() {
+/** Planar rays stop at the facing face — they do not crawl onto a 90° neighbor. */
+function testDropsOffCubeEdge() {
   const geometry = cube()
   const field = projectStickerField(
     geometry,
@@ -57,9 +58,53 @@ function testWrapsOntoNeighborFace() {
     10,
     10,
   )
-  assert.ok(field.coverage > 0.95, `coverage ${field.coverage}`)
-  const zs = field.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.z)
-  assert.ok(Math.min(...zs) < 9.4, `min z ${Math.min(...zs)}`)
+  const hits = field.hits.filter((h): h is NonNullable<typeof h> => !!h)
+  assert.ok(hits.length > 20, `hits ${hits.length}`)
+  // Partial coverage: the overhang past x=10 misses the front face.
+  assert.ok(field.coverage < 0.95, `coverage ${field.coverage}`)
+  assert.ok(field.coverage > 0.35, `coverage ${field.coverage}`)
+  for (const hit of hits) {
+    // Stay on the +Z face — no side-face crawl (x ≈ ±10 with z < 10).
+    assert.ok(hit.point.z > 9.6, `z ${hit.point.z}`)
+    assert.ok(Math.abs(hit.point.x) <= 10.15, `x ${hit.point.x}`)
+  }
+  geometry.dispose()
+}
+
+function testWrapDegRejectsGrazingHits() {
+  const geometry = cube()
+  const tight = projectStickerField(
+    geometry,
+    {
+      position: [0, 0, 10],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 8,
+      height: 8,
+      wrapDeg: 25,
+    },
+    8,
+    8,
+  )
+  const loose = projectStickerField(
+    geometry,
+    {
+      position: [0, 0, 10],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 8,
+      height: 8,
+      wrapDeg: 80,
+    },
+    8,
+    8,
+  )
+  // Flat face: both keep full coverage; wrapDeg is honored as a normal filter
+  // (cylinder tests exercise the angle cutoff under curvature).
+  assert.ok(tight.coverage > 0.95, `tight ${tight.coverage}`)
+  assert.ok(loose.coverage > 0.95, `loose ${loose.coverage}`)
+  assert.equal(tight.wrapDeg, 25)
+  assert.equal(loose.wrapDeg, 80)
   geometry.dispose()
 }
 
@@ -233,7 +278,8 @@ function testDoesNotCapTorusHole() {
 
 const tests: [string, () => void][] = [
   ['frontFaceCoverage', testFrontFaceCoverage],
-  ['wrapsOntoNeighborFace', testWrapsOntoNeighborFace],
+  ['dropsOffCubeEdge', testDropsOffCubeEdge],
+  ['wrapDegRejectsGrazingHits', testWrapDegRejectsGrazingHits],
   ['shellHasVolume', testShellHasVolume],
   ['spiralStaysOnSurface', testSpiralStaysOnSurface],
   ['squareWrapsOnCylinder', testSquareWrapsOnCylinder],

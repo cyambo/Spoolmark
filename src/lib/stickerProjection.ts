@@ -41,11 +41,6 @@ export interface ProjectionTarget {
 
 const _ray = new THREE.Ray()
 const _planePoint = new THREE.Vector3()
-const _walk = new THREE.Vector3()
-const _prev = new THREE.Vector3()
-const _tbx = new THREE.Vector3()
-const _tby = new THREE.Vector3()
-const _tn = new THREE.Vector3()
 const _closest = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
 const _triA = new THREE.Vector3()
 const _triB = new THREE.Vector3()
@@ -131,13 +126,6 @@ function hitNormal(geometry: THREE.BufferGeometry, hit: THREE.Intersection): THR
   return new THREE.Vector3(0, 0, 1)
 }
 
-function transportBasis(bx: THREE.Vector3, by: THREE.Vector3, n: THREE.Vector3) {
-  bx.addScaledVector(n, -bx.dot(n))
-  if (bx.lengthSq() < 1e-10) bx.crossVectors(by, n)
-  bx.normalize()
-  by.copy(n).cross(bx).normalize()
-}
-
 function surfaceNormal(
   geometry: THREE.BufferGeometry,
   faceIndex: number,
@@ -148,10 +136,24 @@ function surfaceNormal(
   return n
 }
 
+/**
+ * How far the projector reaches along ±normal.
+ * Shallow enough to miss far walls through cabin windows / hollow tubes,
+ * deep enough for gentle curvature within wrapDeg.
+ */
+export function projectorHalfDepth(frame: ProjectionFrame, wrapDeg: number): number {
+  const span = Math.hypot(frame.width, frame.height)
+  const wrapRad = (wrapDeg * Math.PI) / 180
+  // Sagitta-style budget for surfaces that tilt up to wrapDeg across the sticker.
+  const curveBudget = Math.tan(Math.min(wrapRad, Math.PI / 2 - 0.08)) * span * 0.35
+  return Math.max(0.9, Math.min(5.5, Math.max(span * 0.22, curveBudget)))
+}
+
 function snapOrigin(
   bvh: MeshBVH,
   geometry: THREE.BufferGeometry,
   frame: ProjectionFrame,
+  halfDepth: number,
 ): { point: THREE.Vector3; normal: THREE.Vector3 } | null {
   const closest = bvh.closestPointToPoint(frame.origin, _closest, 0, 3)
   if (closest && closest.distance < 0.85) {
@@ -159,9 +161,9 @@ function snapOrigin(
     frame.origin.copy(closest.point)
     return { point: closest.point.clone(), normal }
   }
-  _ray.origin.copy(frame.origin).addScaledVector(frame.z, 2.5)
+  _ray.origin.copy(frame.origin).addScaledVector(frame.z, halfDepth)
   _ray.direction.copy(frame.z).multiplyScalar(-1)
-  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, 8)
+  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth * 2)
   if (cast?.point) {
     const normal = hitNormal(geometry, cast)
     if (normal.dot(frame.z) < 0) normal.negate()
@@ -175,81 +177,47 @@ function snapOrigin(
 }
 
 /**
- * Walk one UV of the sticker square along the surface so the image wraps
- * instead of being clipped to the facing sheet.
+ * Orthographic (parallel) ray from the sticker plane onto the mesh.
+ * Same model as DecalGeometry / vinyl-sticker projection: UVs live in the
+ * tangent plane; depth + wrapDeg keep hits on the near, facing surface.
  */
 function projectPoint(
   bvh: MeshBVH,
   geometry: THREE.BufferGeometry,
   frame: ProjectionFrame,
-  start: { point: THREE.Vector3; normal: THREE.Vector3 },
   u: number,
   v: number,
+  halfDepth: number,
+  minDot: number,
 ): ProjectedHit | null {
   const lx = (u - 0.5) * frame.width
   const ly = (0.5 - v) * frame.height
-  const targetDist = Math.hypot(lx, ly)
-  if (targetDist < 1e-5) {
-    return { point: start.point.clone(), normal: start.normal.clone(), u, v, dist: 0 }
-  }
-  const dx = lx / targetDist
-  const dy = ly / targetDist
 
-  _walk.copy(start.point)
-  _tn.copy(start.normal)
-  _tbx.copy(frame.x)
-  _tby.copy(frame.y)
-  transportBasis(_tbx, _tby, _tn)
+  _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
+  _ray.origin.copy(_planePoint).addScaledVector(frame.z, halfDepth)
+  _ray.direction.copy(frame.z).multiplyScalar(-1)
 
-  const step = Math.min(0.4, Math.max(0.14, targetDist / 18))
-  let traveled = 0
-  while (traveled < targetDist - 1e-6) {
-    const ds = Math.min(step, targetDist - traveled)
-    _prev.copy(_walk)
-    // Intended step in the current tangent plane.
-    _planePoint.copy(_walk).addScaledVector(_tbx, dx * ds).addScaledVector(_tby, dy * ds)
-    // Tight snap radius so we fall off openings instead of leaping to a rim/far wall.
-    let snapped = bvh.closestPointToPoint(_planePoint, _closest, 0, ds * 1.45)
-    if (!snapped || snapped.distance > ds * 1.25) {
-      // Sharp crease: nudge into the volume and retry once (cube edges, flutes).
-      _planePoint
-        .copy(_prev)
-        .addScaledVector(_tn, -Math.max(0.22, ds * 0.75))
-        .addScaledVector(_tbx, dx * ds)
-        .addScaledVector(_tby, dy * ds)
-      snapped = bvh.closestPointToPoint(_planePoint, _closest, 0, ds * 1.8)
-      if (!snapped || snapped.distance > ds * 1.5) return null
-    }
-    _walk.copy(snapped.point)
-    // Require real progress along the intended UV direction. Rim-crawling around a
-    // hole burns step budget sideways and would otherwise membrane the opening.
-    const stepVecX = _walk.x - _prev.x
-    const stepVecY = _walk.y - _prev.y
-    const stepVecZ = _walk.z - _prev.z
-    const progress =
-      stepVecX * (_tbx.x * dx + _tby.x * dy) +
-      stepVecY * (_tbx.y * dx + _tby.y * dy) +
-      stepVecZ * (_tbx.z * dx + _tby.z * dy)
-    if (progress < ds * 0.28) return null
-    _tn.copy(surfaceNormal(geometry, snapped.faceIndex, _tn))
-    // Reject opposite walls reached through an opening (cabin window, torus hole)
-    // while still allowing ≈90° crease wraps (cube edges, hull chines).
-    const intoModel = _walk.clone().sub(start.point).dot(start.normal)
-    if (intoModel < -0.55 && _tn.dot(start.normal) < -0.2) return null
-    if (_tn.dot(start.normal) < -0.15 && _tn.dot(frame.z) < 0.15) return null
-    transportBasis(_tbx, _tby, _tn)
-    traveled += ds
-  }
+  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth * 2)
+  if (!cast?.point) return null
+
+  const normal = hitNormal(geometry, cast)
+  if (normal.dot(frame.z) < 0) normal.negate()
+  // Reject backfaces / far walls / grazing wraps beyond the soft limit.
+  if (normal.dot(frame.z) < minDot) return null
 
   return {
-    point: _walk.clone(),
-    normal: _tn.clone(),
+    point: cast.point.clone(),
+    normal,
     u,
     v,
-    dist: start.point.distanceTo(_walk),
+    dist: frame.origin.distanceTo(cast.point),
   }
 }
 
+/**
+ * Build a regular UV → surface field by parallel projection from the sticker
+ * plane. Preview patches and printable shells share this field.
+ */
 export function projectStickerField(
   geometry: THREE.BufferGeometry,
   target: ProjectionTarget,
@@ -259,15 +227,19 @@ export function projectStickerField(
   const frame = projectionFrame(target)
   const bvh = ensureBoundsTree(geometry)
   const wrapDeg = stickerWrapDeg(target)
-  const start = snapOrigin(bvh, geometry, frame)
+  const halfDepth = projectorHalfDepth(frame, wrapDeg)
+  const minDot = Math.cos((wrapDeg * Math.PI) / 180)
+  const start = snapOrigin(bvh, geometry, frame, halfDepth)
 
   const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH))
   if (start) {
+    // Keep the click/placement normal as the projector axis. Re-basing onto a
+    // faceted triangle normal tilts parallel rays so the center sample can miss.
     for (let j = 0; j <= gridH; j++) {
       for (let i = 0; i <= gridW; i++) {
         const u = i / gridW
         const v = j / gridH
-        hits[vertIndex(gridW, i, j)] = projectPoint(bvh, geometry, frame, start, u, v)
+        hits[vertIndex(gridW, i, j)] = projectPoint(bvh, geometry, frame, u, v, halfDepth, minDot)
       }
     }
   }
@@ -295,8 +267,8 @@ function keepConnectedHits(
   cellW: number,
   cellH: number,
 ) {
-  // Keep adjacency tight so opposite window-rim samples don't bridge openings.
-  const limit = Math.max(cellW, cellH) * 1.65
+  // Drop islands separated by openings (windows, holes) so shells don't bridge.
+  const limit = Math.max(cellW, cellH) * 2.4
   const limitSq = limit * limit
   let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
   if (!hits[start]) {
@@ -545,4 +517,3 @@ export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellM
   if (sticker.mode === 'raise') return { inner: -overshoot, outer: Math.max(0.05, sticker.raiseMm) }
   return { inner: 0.02, outer: 0.02 + Math.max(0.05, sticker.shellMm) }
 }
-

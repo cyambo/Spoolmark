@@ -38,7 +38,7 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 
 - Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base). The 3MF writes the shared Orca/Bambu mix-slot keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*`, with the base mesh assigned to the selected object filament.
 - Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
-- Stickers use **one** projection entry (`projectFieldForSticker` in `projectedStickers.ts`): a UV surface walk via `three-mesh-bvh`. The viewer builds a flush preview patch from that field; GLB/3MF export builds shells and mix cell prisms from the same field. Images wrap around curves (cylinders, flutes) instead of clipping to a planar decal box. Transparent pixels are omitted; openings are not capped.
+- Stickers use **one** projection entry (`projectFieldForSticker` in `projectedStickers.ts`): parallel rays from the sticker plane onto the mesh via `three-mesh-bvh` (Decal-style orthographic projection). `wrapDeg` caps how far surface normals may tilt from the projector; shallow depth keeps hits on the near wall through windows and hollow tubes. The viewer builds a flush preview patch from that field; GLB/3MF export builds shells and mix cell prisms from the same field. Transparent pixels are omitted; openings are not capped.
 - **Raise** embosses a solid shell along those projected normals — it does not boolean-cut the base mesh.
 - Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Non-repairable meshes fail export with a clear error.
 
