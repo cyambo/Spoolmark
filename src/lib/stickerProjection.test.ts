@@ -243,6 +243,86 @@ function testHollowCylinderDoesNotRingInnerWall() {
   merged!.dispose()
 }
 
+/** Dense grid on a fine sphere — ray/triangle cracks must not leave interior pinholes. */
+function testNoInteriorPinholesOnSphere() {
+  const geometry = new THREE.SphereGeometry(18, 64, 48)
+  geometry.computeVertexNormals()
+  const field = projectStickerField(
+    geometry,
+    {
+      position: [0, 0, 18],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 14,
+      height: 14,
+      wrapDeg: 70,
+    },
+    32,
+    32,
+  )
+  assert.ok(field.coverage > 0.92, `coverage ${field.coverage}`)
+
+  const cols = field.gridW + 1
+  let pinholes = 0
+  for (let j = 1; j < field.gridH; j++) {
+    for (let i = 1; i < field.gridW; i++) {
+      if (field.hits[j * cols + i]) continue
+      const neighbors = [
+        field.hits[j * cols + (i - 1)],
+        field.hits[j * cols + (i + 1)],
+        field.hits[(j - 1) * cols + i],
+        field.hits[(j + 1) * cols + i],
+      ].filter(Boolean).length
+      if (neighbors >= 3) pinholes += 1
+    }
+  }
+  assert.equal(pinholes, 0, `interior pinholes ${pinholes}`)
+
+  const patch = buildProjectedPatch(field, 0.04)
+  assert.ok(patch)
+  // Nearly full sticker: dropped quads from corner misses would leave a sparse mesh.
+  const tris = (patch!.getIndex()?.count ?? 0) / 3
+  assert.ok(tris > field.gridW * field.gridH * 1.7, `tris ${tris}`)
+  geometry.dispose()
+  patch!.dispose()
+}
+
+/** Faceted cylinder: ray cracks at triangle edges must still fill the square. */
+function testFacetedCylinderHasNoPinholes() {
+  const geometry = new THREE.CylinderGeometry(20, 20, 40, 24, 12, true)
+  geometry.computeVertexNormals()
+  const field = projectStickerField(
+    geometry,
+    {
+      position: [0, 0, 20],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 14,
+      height: 14,
+      wrapDeg: 80,
+    },
+    28,
+    28,
+  )
+  const cols = field.gridW + 1
+  let pinholes = 0
+  for (let j = 1; j < field.gridH; j++) {
+    for (let i = 1; i < field.gridW; i++) {
+      if (field.hits[j * cols + i]) continue
+      const neighbors = [
+        field.hits[j * cols + (i - 1)],
+        field.hits[j * cols + (i + 1)],
+        field.hits[(j - 1) * cols + i],
+        field.hits[(j + 1) * cols + i],
+      ].filter(Boolean).length
+      if (neighbors >= 3) pinholes += 1
+    }
+  }
+  assert.equal(pinholes, 0, `cylinder pinholes ${pinholes}`)
+  assert.ok(field.coverage > 0.9, `coverage ${field.coverage}`)
+  geometry.dispose()
+}
+
 function testDoesNotCapTorusHole() {
   const geometry = new THREE.TorusGeometry(10, 3.2, 24, 48)
   geometry.computeVertexNormals()
@@ -284,6 +364,8 @@ const tests: [string, () => void][] = [
   ['spiralStaysOnSurface', testSpiralStaysOnSurface],
   ['squareWrapsOnCylinder', testSquareWrapsOnCylinder],
   ['hollowCylinderDoesNotRingInnerWall', testHollowCylinderDoesNotRingInnerWall],
+  ['noInteriorPinholesOnSphere', testNoInteriorPinholesOnSphere],
+  ['facetedCylinderHasNoPinholes', testFacetedCylinderHasNoPinholes],
   ['doesNotCapTorusHole', testDoesNotCapTorusHole],
 ]
 
