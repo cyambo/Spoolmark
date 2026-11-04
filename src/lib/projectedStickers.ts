@@ -44,7 +44,7 @@ export type ProjectFieldOptions = {
 }
 
 /**
- * Single entry for sticker → surface UV field.
+ * Single entry for sticker → surface UV field (planar raycast projection).
  * Preview patches and GLB/3MF shells all start here.
  */
 export function projectFieldForSticker(
