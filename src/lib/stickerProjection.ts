@@ -176,10 +176,33 @@ function snapOrigin(
   return { point: closest.point.clone(), normal }
 }
 
+function acceptHit(
+  frame: ProjectionFrame,
+  point: THREE.Vector3,
+  normal: THREE.Vector3,
+  u: number,
+  v: number,
+  minDot: number,
+): ProjectedHit | null {
+  if (normal.dot(frame.z) < 0) normal.negate()
+  // Reject backfaces / far walls / grazing wraps beyond the soft limit.
+  if (normal.dot(frame.z) < minDot) return null
+  return {
+    point: point.clone(),
+    normal,
+    u,
+    v,
+    dist: frame.origin.distanceTo(point),
+  }
+}
+
 /**
  * Orthographic (parallel) ray from the sticker plane onto the mesh.
  * Same model as DecalGeometry / vinyl-sticker projection: UVs live in the
  * tangent plane; depth + wrapDeg keep hits on the near, facing surface.
+ *
+ * Ray/triangle cracks (edge/vertex misses) leave pinholes in the grid, so a
+ * tight closest-point fallback reseals those samples without leaping to far walls.
  */
 function projectPoint(
   bvh: MeshBVH,
@@ -198,20 +221,42 @@ function projectPoint(
   _ray.direction.copy(frame.z).multiplyScalar(-1)
 
   const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth * 2)
-  if (!cast?.point) return null
-
-  const normal = hitNormal(geometry, cast)
-  if (normal.dot(frame.z) < 0) normal.negate()
-  // Reject backfaces / far walls / grazing wraps beyond the soft limit.
-  if (normal.dot(frame.z) < minDot) return null
-
-  return {
-    point: cast.point.clone(),
-    normal,
-    u,
-    v,
-    dist: frame.origin.distanceTo(cast.point),
+  if (cast?.point) {
+    return acceptHit(frame, cast.point, hitNormal(geometry, cast), u, v, minDot)
   }
+
+  // Tiny UV jitters catch most watertight cracks before we snap.
+  const jitter = Math.max(frame.width, frame.height) * 0.0025
+  for (const [jx, jy] of [
+    [jitter, 0],
+    [-jitter, 0],
+    [0, jitter],
+    [0, -jitter],
+  ] as const) {
+    _planePoint
+      .copy(frame.origin)
+      .addScaledVector(frame.x, lx + jx)
+      .addScaledVector(frame.y, ly + jy)
+    _ray.origin.copy(_planePoint).addScaledVector(frame.z, halfDepth)
+    const retry = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth * 2)
+    if (retry?.point) {
+      return acceptHit(frame, retry.point, hitNormal(geometry, retry), u, v, minDot)
+    }
+  }
+
+  // Closest snap from the projector plane — only accept near, facing samples.
+  _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
+  const snap = bvh.closestPointToPoint(_planePoint, _closest, 0, halfDepth * 1.25)
+  if (!snap) return null
+  const normal = surfaceNormal(geometry, snap.faceIndex, frame.z)
+  // Must lie inward along the projector (not a sideways leap to a rim/far wall).
+  const dx = snap.point.x - _planePoint.x
+  const dy = snap.point.y - _planePoint.y
+  const dz = snap.point.z - _planePoint.z
+  const along = -(dx * frame.z.x + dy * frame.z.y + dz * frame.z.z)
+  if (along < -0.15) return null
+  if (snap.distance > halfDepth * 1.2) return null
+  return acceptHit(frame, snap.point, normal, u, v, minDot)
 }
 
 /**
@@ -246,6 +291,7 @@ export function projectStickerField(
 
   const cellW = frame.width / gridW
   const cellH = frame.height / gridH
+  fillGridPinholes(hits, gridW, gridH)
   const connected = keepConnectedHits(hits, gridW, gridH, cellW, cellH)
   const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
@@ -260,6 +306,71 @@ export function projectStickerField(
   }
 }
 
+/**
+ * Interpolate isolated null samples from their hit neighbors.
+ * Seals single-cell ray cracks that jitter/closest-point still missed.
+ */
+function fillGridPinholes(
+  hits: (ProjectedHit | null)[],
+  gridW: number,
+  gridH: number,
+) {
+  const patches: { index: number; hit: ProjectedHit }[] = []
+  for (let j = 0; j <= gridH; j++) {
+    for (let i = 0; i <= gridW; i++) {
+      const index = vertIndex(gridW, i, j)
+      if (hits[index]) continue
+      const neighbors = [
+        [i - 1, j],
+        [i + 1, j],
+        [i, j - 1],
+        [i, j + 1],
+      ]
+        .filter(([x, y]) => x >= 0 && y >= 0 && x <= gridW && y <= gridH)
+        .map(([x, y]) => hits[vertIndex(gridW, x, y)])
+        .filter((h): h is ProjectedHit => !!h)
+      // Require all four cardinal neighbors so we only seal enclosed ray cracks,
+      // never membrane a window/hole rim (those nulls have an open side).
+      if (neighbors.length < 4) continue
+
+      const point = new THREE.Vector3()
+      const normal = new THREE.Vector3()
+      let dist = 0
+      for (const n of neighbors) {
+        point.add(n.point)
+        normal.add(n.normal)
+        dist += n.dist
+      }
+      const inv = 1 / neighbors.length
+      point.multiplyScalar(inv)
+      normal.normalize()
+      // Reject if neighbors themselves span an opening (far apart in 3D).
+      let maxPair = 0
+      for (let a = 0; a < neighbors.length; a++) {
+        for (let b = a + 1; b < neighbors.length; b++) {
+          maxPair = Math.max(maxPair, neighbors[a].point.distanceToSquared(neighbors[b].point))
+        }
+      }
+      const nearPair = Math.min(
+        neighbors[0].point.distanceToSquared(neighbors[1].point),
+        neighbors[2].point.distanceToSquared(neighbors[3].point),
+      )
+      if (nearPair > 1e-10 && maxPair > nearPair * 8) continue
+      patches.push({
+        index,
+        hit: {
+          point,
+          normal,
+          u: i / gridW,
+          v: j / gridH,
+          dist: dist * inv,
+        },
+      })
+    }
+  }
+  for (const { index, hit } of patches) hits[index] = hit
+}
+
 function keepConnectedHits(
   hits: (ProjectedHit | null)[],
   gridW: number,
@@ -268,7 +379,8 @@ function keepConnectedHits(
   cellH: number,
 ) {
   // Drop islands separated by openings (windows, holes) so shells don't bridge.
-  const limit = Math.max(cellW, cellH) * 2.4
+  // Allow a bit of emboss/engrave depth between neighbors without punching pinholes.
+  const limit = Math.max(cellW, cellH) * 3.2
   const limitSq = limit * limit
   let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
   if (!hits[start]) {
@@ -316,18 +428,40 @@ function keepConnectedHits(
   return hits.map((hit, i) => (keep[i] ? hit : null))
 }
 
+function cellCorners(
+  field: ProjectionField,
+  gx: number,
+  gy: number,
+  mask?: { alpha: number }[],
+) {
+  if (mask && (mask[gy * field.gridW + gx]?.alpha ?? 0) < 24) {
+    return { a: null, b: null, c: null, d: null, count: 0 }
+  }
+  const a = field.hits[vertIndex(field.gridW, gx, gy)]
+  const b = field.hits[vertIndex(field.gridW, gx + 1, gy)]
+  const c = field.hits[vertIndex(field.gridW, gx + 1, gy + 1)]
+  const d = field.hits[vertIndex(field.gridW, gx, gy + 1)]
+  const count = (a ? 1 : 0) + (b ? 1 : 0) + (c ? 1 : 0) + (d ? 1 : 0)
+  return { a, b, c, d, count }
+}
+
 function cellValid(
   field: ProjectionField,
   gx: number,
   gy: number,
   mask?: { alpha: number }[],
 ): boolean {
-  if (mask && (mask[gy * field.gridW + gx]?.alpha ?? 0) < 24) return false
-  const a = field.hits[vertIndex(field.gridW, gx, gy)]
-  const b = field.hits[vertIndex(field.gridW, gx + 1, gy)]
-  const c = field.hits[vertIndex(field.gridW, gx + 1, gy + 1)]
-  const d = field.hits[vertIndex(field.gridW, gx, gy + 1)]
-  return !!(a && b && c && d)
+  // Shells/prisms need a full quad; preview patches may triangulate 3-corners.
+  return cellCorners(field, gx, gy, mask).count === 4
+}
+
+function cellRenderable(
+  field: ProjectionField,
+  gx: number,
+  gy: number,
+  mask?: { alpha: number }[],
+): boolean {
+  return cellCorners(field, gx, gy, mask).count >= 3
 }
 
 function pushOffset(
@@ -380,14 +514,19 @@ export function buildProjectedPatch(
 
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
-      if (!cellValid(field, gx, gy, mask)) continue
+      if (!cellRenderable(field, gx, gy, mask)) continue
       const a = vert(gx, gy)
       const b = vert(gx + 1, gy)
       const c = vert(gx + 1, gy + 1)
       const d = vert(gx, gy + 1)
-      if (a < 0 || b < 0 || c < 0 || d < 0) continue
-      // CCW from the projector so FrontSide faces outward along the normal.
-      indices.push(a, d, c, a, c, b)
+      if (a >= 0 && b >= 0 && c >= 0 && d >= 0) {
+        // CCW from outside so FrontSide faces outward along the normal.
+        indices.push(a, d, c, a, c, b)
+      } else {
+        // Seal pinholes when one corner missed — one triangle instead of a dropped quad.
+        const tri = [a, d, c, b].filter((i) => i >= 0)
+        if (tri.length === 3) indices.push(tri[0], tri[1], tri[2])
+      }
     }
   }
   return finishGeometry(positions, uvs, indices)
