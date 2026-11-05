@@ -5,10 +5,7 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import {
-  createProjectiveStickerMaterial,
-  projectivePreviewParams,
-} from '../lib/projectiveStickerPreview'
+import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
 
 const _invWorld = new THREE.Matrix4()
 
@@ -203,32 +200,41 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const params = useMemo(
-    () => projectivePreviewParams(source, sticker),
-    [source, sticker],
+  // Surface-locked Decal mesh — fixed triangles on the model, so orbiting does
+  // not crawl the sticker (unlike a full-mesh projective AlwaysDepth pass).
+  const patch = useMemo(
+    () => buildProjectedPreviewPatch(source, sticker, { ghost: !!ghost }),
+    [source, sticker, ghost],
   )
 
-  const material = useMemo(
-    () =>
-      createProjectiveStickerMaterial(params, texture, {
-        opacity: ghost ? 0.55 : 1,
-        emissive: selected ? '#c45c26' : '#000000',
-        emissiveIntensity: selected ? 0.15 : 0,
-      }),
-    [params, texture, ghost, selected],
-  )
+  useEffect(() => () => patch?.dispose(), [patch])
 
-  useEffect(() => () => material.dispose(), [material])
+  if (!patch) return null
 
   return (
     <mesh
-      geometry={source}
-      material={material}
+      geometry={patch}
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
         if (!ghost) onSelect()
       }}
-    />
+    >
+      <meshStandardMaterial
+        map={texture}
+        transparent
+        opacity={ghost ? 0.55 : 1}
+        depthWrite={!ghost}
+        depthTest
+        roughness={0.4}
+        metalness={0.05}
+        emissive={selected ? '#c45c26' : '#000000'}
+        emissiveIntensity={selected ? 0.15 : 0}
+        polygonOffset
+        polygonOffsetFactor={-4}
+        polygonOffsetUnits={-4}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
   )
 }
