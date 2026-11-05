@@ -243,6 +243,71 @@ function testHollowCylinderDoesNotRingInnerWall() {
   merged!.dispose()
 }
 
+/**
+ * Deep grooves (brain sulci style): projector must reach valley floors, not only ridges.
+ * Built as a wavy heightfield so the test stays self-contained.
+ */
+function wavyGroovePlate() {
+  const width = 48
+  const depth = 28
+  const segW = 56
+  const segD = 32
+  const positions: number[] = []
+  const indices: number[] = []
+  for (let j = 0; j <= segD; j++) {
+    for (let i = 0; i <= segW; i++) {
+      const u = i / segW
+      const v = j / segD
+      const x = (u - 0.5) * width
+      const z = (v - 0.5) * depth
+      // Parallel grooves ~8 units peak-to-trough.
+      const y = 4 * Math.cos(u * Math.PI * 5)
+      positions.push(x, y, z)
+    }
+  }
+  for (let j = 0; j < segD; j++) {
+    for (let i = 0; i < segW; i++) {
+      const a = j * (segW + 1) + i
+      const b = a + 1
+      const c = a + (segW + 1)
+      const d = c + 1
+      indices.push(a, c, b, b, c, d)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function testCoversDeepGrooves() {
+  const geometry = wavyGroovePlate()
+  const field = projectStickerField(
+    geometry,
+    {
+      position: [0, 4, 0],
+      normal: [0, 1, 0],
+      rotation: 0,
+      width: 28,
+      height: 14,
+      wrapDeg: 120,
+    },
+    36,
+    18,
+  )
+  assert.ok(field.coverage > 0.8, `groove coverage ${field.coverage}`)
+  const ys = field.hits.filter((h): h is NonNullable<typeof h> => !!h).map((h) => h.point.y)
+  // Must reach into groove floors, not only the ridge tops (~+4).
+  assert.ok(Math.min(...ys) < -2.5, `min y ${Math.min(...ys)}`)
+  assert.ok(Math.max(...ys) > 2, `max y ${Math.max(...ys)}`)
+  const patch = buildProjectedPatch(field, 0.04)
+  assert.ok(patch)
+  assert.ok((patch!.getIndex()?.count ?? 0) / 3 > 400)
+  geometry.dispose()
+  patch!.dispose()
+}
+
 /** Dense grid on a fine sphere — ray/triangle cracks must not leave interior pinholes. */
 function testNoInteriorPinholesOnSphere() {
   const geometry = new THREE.SphereGeometry(18, 64, 48)
@@ -364,6 +429,7 @@ const tests: [string, () => void][] = [
   ['spiralStaysOnSurface', testSpiralStaysOnSurface],
   ['squareWrapsOnCylinder', testSquareWrapsOnCylinder],
   ['hollowCylinderDoesNotRingInnerWall', testHollowCylinderDoesNotRingInnerWall],
+  ['coversDeepGrooves', testCoversDeepGrooves],
   ['noInteriorPinholesOnSphere', testNoInteriorPinholesOnSphere],
   ['facetedCylinderHasNoPinholes', testFacetedCylinderHasNoPinholes],
   ['doesNotCapTorusHole', testDoesNotCapTorusHole],

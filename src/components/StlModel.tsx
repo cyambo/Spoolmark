@@ -5,7 +5,10 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
+import {
+  createProjectiveStickerMaterial,
+  projectivePreviewParams,
+} from '../lib/projectiveStickerPreview'
 
 const _invWorld = new THREE.Matrix4()
 
@@ -86,29 +89,31 @@ export function StlModel({
   const hoverHit = placeMode ? hover : null
 
   return (
-    <mesh
-      ref={meshRef}
-      geometry={prepared}
-      castShadow
-      receiveShadow
-      onClick={(e) => {
-        e.stopPropagation()
-        if (!placeMode || !e.face) return
-        onPlace(localHit(e))
-      }}
-      onPointerMove={(e) => {
-        if (!placeMode || !e.face) return
-        setHover(localHit(e))
-      }}
-      onPointerOver={() => {
-        document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
-      }}
-      onPointerOut={() => {
-        document.body.style.cursor = 'default'
-        if (placeMode) setHover(null)
-      }}
-    >
-      <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
+    <group>
+      <mesh
+        ref={meshRef}
+        geometry={prepared}
+        castShadow
+        receiveShadow
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!placeMode || !e.face) return
+          onPlace(localHit(e))
+        }}
+        onPointerMove={(e) => {
+          if (!placeMode || !e.face) return
+          setHover(localHit(e))
+        }}
+        onPointerOver={() => {
+          document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'default'
+          if (placeMode) setHover(null)
+        }}
+      >
+        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
+      </mesh>
 
       {stickers.map((sticker) => (
         <ProjectedSticker
@@ -140,7 +145,7 @@ export function StlModel({
             raiseMm: 0.4,
             shellMm: 0.2,
             maxColors: 8,
-            wrapDeg: 80,
+            wrapDeg: 110,
             projectRes: 14,
           }}
           selected={false}
@@ -152,7 +157,7 @@ export function StlModel({
           onSelect={() => undefined}
         />
       )}
-    </mesh>
+    </group>
   )
 }
 
@@ -198,38 +203,32 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const patch = useMemo(
-    () => buildProjectedPreviewPatch(source, sticker, { ghost: !!ghost }),
-    [source, sticker, ghost],
+  const params = useMemo(
+    () => projectivePreviewParams(source, sticker),
+    [source, sticker],
   )
 
-  useEffect(() => () => patch?.dispose(), [patch])
+  const material = useMemo(
+    () =>
+      createProjectiveStickerMaterial(params, texture, {
+        opacity: ghost ? 0.55 : 1,
+        emissive: selected ? '#c45c26' : '#000000',
+        emissiveIntensity: selected ? 0.15 : 0,
+      }),
+    [params, texture, ghost, selected],
+  )
 
-  if (!patch) return null
+  useEffect(() => () => material.dispose(), [material])
 
   return (
     <mesh
-      geometry={patch}
+      geometry={source}
+      material={material}
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
         if (!ghost) onSelect()
       }}
-    >
-      <meshStandardMaterial
-        map={texture}
-        transparent
-        opacity={ghost ? 0.55 : 1}
-        depthWrite={!ghost}
-        roughness={0.4}
-        metalness={0.05}
-        emissive={selected ? '#c45c26' : '#000000'}
-        emissiveIntensity={selected ? 0.15 : 0}
-        polygonOffset
-        polygonOffsetFactor={-4}
-        polygonOffsetUnits={-4}
-        side={THREE.FrontSide}
-      />
-    </mesh>
+    />
   )
 }

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   buildProjectedPreviewPatch,
+  previewDecalDepth,
   previewProjectRes,
   projectFieldForSticker,
 } from './projectedStickers'
@@ -31,6 +33,39 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     projectRes: 20,
     ...overrides,
   }
+}
+
+function wavyGroovePlate() {
+  const width = 48
+  const depth = 28
+  const segW = 56
+  const segD = 32
+  const positions: number[] = []
+  const indices: number[] = []
+  for (let j = 0; j <= segD; j++) {
+    for (let i = 0; i <= segW; i++) {
+      const u = i / segW
+      const v = j / segD
+      const x = (u - 0.5) * width
+      const z = (v - 0.5) * depth
+      const y = 4 * Math.cos(u * Math.PI * 5)
+      positions.push(x, y, z)
+    }
+  }
+  for (let j = 0; j < segD; j++) {
+    for (let i = 0; i < segW; i++) {
+      const a = j * (segW + 1) + i
+      const b = a + 1
+      const c = a + (segW + 1)
+      const d = c + 1
+      indices.push(a, c, b, b, c, d)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 function testPreviewAndExportShareField() {
@@ -64,9 +99,71 @@ function testGhostUsesCoarserGrid() {
   assert.equal(previewProjectRes(sticker, false), 24)
 }
 
+function testPreviewFollowsDeepGrooves() {
+  const geometry = wavyGroovePlate()
+  const sticker = sampleSticker({
+    position: [0, 4, 0],
+    normal: [0, 1, 0],
+    width: 28,
+    height: 14,
+    wrapDeg: 120,
+  })
+  const patch = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(patch)
+  const pos = patch!.getAttribute('position')!
+  assert.ok(pos.count > 200, `preview verts ${pos.count}`)
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    minY = Math.min(minY, pos.getY(i))
+    maxY = Math.max(maxY, pos.getY(i))
+  }
+  assert.ok(minY < -2.5, `preview min y ${minY}`)
+  assert.ok(maxY > 2, `preview max y ${maxY}`)
+  assert.ok(previewDecalDepth(8) >= 16)
+  geometry.dispose()
+  patch!.dispose()
+}
+
+function testPreviewSkipsHollowInnerWall() {
+  const outer = 20
+  const inner = 16
+  const height = 36
+  const outerShell = new THREE.CylinderGeometry(outer, outer, height, 48, 20, true)
+  const innerShell = new THREE.CylinderGeometry(inner, inner, height, 48, 20, true)
+  outerShell.computeVertexNormals()
+  innerShell.scale(-1, 1, 1)
+  innerShell.computeVertexNormals()
+  const merged = mergeGeometries([outerShell, innerShell], false)
+  outerShell.dispose()
+  innerShell.dispose()
+  assert.ok(merged)
+  merged!.computeVertexNormals()
+
+  const sticker = sampleSticker({
+    position: [0, 0, outer],
+    normal: [0, 0, 1],
+    width: 14,
+    height: 14,
+    wrapDeg: 80,
+  })
+  const patch = buildProjectedPreviewPatch(merged!, sticker)
+  assert.ok(patch)
+  const pos = patch!.getAttribute('position')!
+  assert.ok(pos.count > 30, `preview verts ${pos.count}`)
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i), pos.getZ(i))
+    assert.ok(r > (outer + inner) / 2, `preview leaked to inner wall r=${r}`)
+  }
+  merged!.dispose()
+  patch!.dispose()
+}
+
 const tests: [string, () => void][] = [
   ['previewAndExportShareField', testPreviewAndExportShareField],
   ['ghostUsesCoarserGrid', testGhostUsesCoarserGrid],
+  ['previewFollowsDeepGrooves', testPreviewFollowsDeepGrooves],
+  ['previewSkipsHollowInnerWall', testPreviewSkipsHollowInnerWall],
 ]
 
 let failed = 0
