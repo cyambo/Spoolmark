@@ -32,6 +32,47 @@ npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
 
+### Apple Container (macOS, Apple silicon)
+
+Run Spoolmark in [Apple’s `container` CLI](https://github.com/apple/container) so it **auto-pulls from GitHub** when `main` moves and keeps the Vite npm server up.
+
+1. Install `container` from the [releases page](https://github.com/apple/container/releases), then:
+   ```bash
+   container system start
+   ```
+2. Keep this repo under your home directory (the builder VM only mounts `~`).
+3. From the repo root:
+   ```bash
+   ./apple-container/run.sh
+   ```
+4. Open [http://localhost:5173](http://localhost:5173).
+
+The container clones `https://github.com/cyambo/Spoolmark.git`, runs `npm ci` + `npm run build` + `npm run preview`, then polls GitHub every 60s. On new commits it hard-resets to the branch tip, reinstalls, rebuilds, and restarts the server.
+
+| Env / var | Default | Meaning |
+| --- | --- | --- |
+| `REPO_URL` | `https://github.com/cyambo/Spoolmark.git` | Git remote to track |
+| `REPO_BRANCH` | `main` | Branch to pull |
+| `APP_MODE` | `preview` | `preview` (build + serve) or `dev` |
+| `POLL_INTERVAL_SEC` | `60` | Seconds between GitHub checks |
+| `HOST_PORT` | `5173` | Port on the Mac |
+| `GITHUB_TOKEN` | _(empty)_ | Optional token for private clones |
+
+Examples:
+
+```bash
+APP_MODE=dev HOST_PORT=5173 ./apple-container/run.sh
+REPO_BRANCH=cursor/my-feature-ed7a POLL_INTERVAL_SEC=30 ./apple-container/run.sh
+```
+
+Manual build/run (same image the script uses):
+
+```bash
+container build -t spoolmark:latest .
+container run -d --name spoolmark -p 5173:5173 spoolmark:latest
+container logs spoolmark
+```
+
 TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. After the port is paired once, **Scan with TD-1 (USB)** reuses it via `getPorts()` — do not fight the chooser when it shows Paired with Connect disabled. Insert filament after the port opens (the device only emits a measurement with filament inserted).
 
 ## Notes

@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+.git
+.gitignore
+*.log
+.DS_Store
+.idea
+.vscode
+testdata
+*.local
