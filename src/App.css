@@ -255,6 +255,60 @@ input[type='color'] {
   cursor: pointer;
 }
 
+.filament-library {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.filament-library-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+
+.filament-library-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.filament-library-results li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.filament-library-name {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filament-library-attribution {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.filament-library-attribution a {
+  color: var(--accent-deep);
+}
+
 .filament-list,
 .sticker-list {
   list-style: none;

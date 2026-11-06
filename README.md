@@ -11,7 +11,7 @@
 
 ### Filament
 1. Set how many filaments your printer has (2–16)
-2. Load that many filaments (manual colors or **TD-1S** via Web Serial)
+2. Load filaments: manual colors, **TD-1S** via Web Serial, or **Browse FilamentColors…** (measured brand colors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — see [public/data/README.md](public/data/README.md); their TD index is not imported as mm TD)
 3. Choose the **object filament** (what the model itself prints in) — sticker matching uses TD + color as they appear over that base
 4. Place a sticker — the preview **posterizes** to mixes of those filaments
 5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
@@ -96,3 +96,5 @@ Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_N
 ```bash
 npm run licenses
 ```
+
+Filament library swatches come from [FilamentColors.xyz](https://filamentcolors.xyz) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — attribution and snapshot notes live in [`public/data/README.md`](public/data/README.md) (separate from the generated npm notices file).

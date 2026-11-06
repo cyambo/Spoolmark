@@ -7,6 +7,7 @@ import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
+import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -333,6 +334,7 @@ export function Sidebar({
                     #{i + 1} · {f.color}
                     {f.td != null ? ` · TD ${f.td}` : ''}
                     {f.source === 'td1s' ? ' · TD-1S' : ''}
+                    {f.source === 'filamentcolors' ? ' · FilamentColors' : ''}
                     {store.baseFilamentId === f.id ? ' · object' : ''}
                   </span>
                 </div>
@@ -393,6 +395,18 @@ export function Sidebar({
               </button>
             </div>
           )}
+
+          <FilamentLibraryPicker
+            disabled={scanning || store.filaments.length >= 16}
+            onAdd={(filament) => {
+              if (store.filaments.length >= 16) {
+                store.setStatus('Maximum 16 filaments')
+                return
+              }
+              store.addFilament(filament)
+            }}
+            onStatus={(message) => store.setStatus(message)}
+          />
 
           <button
             type="button"

@@ -16,7 +16,11 @@ export interface Filament {
   name: string
   color: string
   td?: number
-  source: 'manual' | 'td1s'
+  source: 'manual' | 'td1s' | 'filamentcolors'
+  /** FilamentColors.xyz swatch id when source is filamentcolors (provenance). */
+  libraryId?: number
+  /** Canonical FilamentColors swatch URL for attribution / lookup. */
+  libraryUrl?: string
 }
 
 /** A printable color made from one filament or a mix of filaments. */
