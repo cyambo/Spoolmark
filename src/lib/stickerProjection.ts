@@ -191,14 +191,25 @@ export function measureProjectorHalfDepth(
   const p90 = depths[Math.floor(depths.length * 0.9)]
   const p95 = depths[Math.min(depths.length - 1, Math.floor(depths.length * 0.95))]
   // Keep the common groove band; ignore punch-through outliers past a soft fence.
-  const fence = p50 + Math.max(p90 - p50, fallback) * 2.4
+  // Do not widen the fence by size-based fallback — that pulls in cabin interiors
+  // / far walls on hollow models (Benchy windows, cut trays).
+  const fence = p50 + Math.max(p90 - p50, 1.5) * 2.0
   let maxSurface = p50
   for (const d of depths) {
     if (d <= fence) maxSurface = Math.max(maxSurface, d)
   }
   // Do NOT floor at size-based fallback — that over-reaches on thin shells / hollow
   // tubes and lets Decal/ray hits punch through to the far wall.
-  maxSurface = Math.max(maxSurface, p95 * 0.85)
+  maxSurface = Math.max(maxSurface, Math.min(p95 * 0.85, p50 + Math.max(p90 - p50, 1) * 2.2))
+  // Mostly-flat faces next to right-angle walls (trays / hollow cuts): a few
+  // wall hits would otherwise inflate depth and let Decals drip down sides.
+  if (p50 < 1.6 && p90 - p50 > 4) {
+    maxSurface = Math.min(maxSurface, Math.max(p50 + 1.25, p90 * 0.55, 1.0))
+  }
+  // Hollow shells with a shallow near surface and a deep interior hit cluster.
+  if (p50 < 4 && p95 - p50 > 8) {
+    maxSurface = Math.min(maxSurface, p50 + Math.max(3, (p90 - p50) * 1.6))
+  }
   const maxSurfaceDepth = Math.max(0.5, maxSurface)
   // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
   const halfDepth = Math.min(
