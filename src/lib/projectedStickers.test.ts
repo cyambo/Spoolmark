@@ -125,6 +125,31 @@ function testPreviewFollowsDeepGrooves() {
   patch!.dispose()
 }
 
+/** Open box: floor sticker must not drip up the vertical right-angle walls. */
+function testPreviewSkipsRightAngleWalls() {
+  const geometry = new THREE.BoxGeometry(30, 20, 30)
+  geometry.computeVertexNormals()
+  // Place on the inner +Y face of a recessed tray: build as a thin floor + 4 walls.
+  // Simpler: solid box top face sticker that overlaps the edge — reject wall tris.
+  const sticker = sampleSticker({
+    position: [0, 10, 0],
+    normal: [0, 1, 0],
+    width: 28,
+    height: 28,
+    wrapDeg: 110,
+  })
+  const patch = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(patch)
+  const pos = patch!.getAttribute('position')!
+  assert.ok(pos.count >= 9, `preview verts ${pos.count}`)
+  for (let i = 0; i < pos.count; i++) {
+    // Stay on the top face — do not drip down vertical sides.
+    assert.ok(pos.getY(i) > 9.5, `wall drip y=${pos.getY(i)}`)
+  }
+  geometry.dispose()
+  patch!.dispose()
+}
+
 function testPreviewSkipsHollowInnerWall() {
   const outer = 20
   const inner = 16
@@ -163,6 +188,7 @@ const tests: [string, () => void][] = [
   ['previewAndExportShareField', testPreviewAndExportShareField],
   ['ghostUsesCoarserGrid', testGhostUsesCoarserGrid],
   ['previewFollowsDeepGrooves', testPreviewFollowsDeepGrooves],
+  ['previewSkipsRightAngleWalls', testPreviewSkipsRightAngleWalls],
   ['previewSkipsHollowInnerWall', testPreviewSkipsHollowInnerWall],
 ]
 

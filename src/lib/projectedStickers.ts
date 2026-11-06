@@ -116,6 +116,11 @@ function filterDecalToSurfaceBand(
 
   const nrm = decal.getAttribute('normal')
 
+  // Near the sticker plane, reject orthogonal walls (right-angle corners / cavity
+  // rims). Keep steep triangles deeper in the band — those are groove walls.
+  const nearPlaneLimit = Math.max(1.35, maxSurfaceDepth * 0.4)
+  const cornerFacingMin = Math.max(minDot, Math.cos((50 * Math.PI) / 180))
+
   for (let i = 0; i + 2 < pos.count; i += 3) {
     a.fromBufferAttribute(pos, i)
     b.fromBufferAttribute(pos, i + 1)
@@ -128,7 +133,9 @@ function filterDecalToSurfaceBand(
     e2.subVectors(c, a)
     n.copy(e1).cross(e2).normalize()
     if (n.dot(frame.z) < 0) n.negate()
-    if (n.dot(frame.z) < minDot) continue
+    const facing = n.dot(frame.z)
+    if (facing < minDot) continue
+    if (depth < nearPlaneLimit && facing < cornerFacingMin) continue
 
     // Offset along the triangle normal (not projector Z) so steep groove walls
     // stay seated on the surface instead of sliding up onto ridges.

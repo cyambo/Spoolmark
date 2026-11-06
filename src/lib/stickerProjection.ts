@@ -199,6 +199,11 @@ export function measureProjectorHalfDepth(
   // Do NOT floor at size-based fallback — that over-reaches on thin shells / hollow
   // tubes and lets Decal/ray hits punch through to the far wall.
   maxSurface = Math.max(maxSurface, p95 * 0.85)
+  // Mostly-flat faces next to right-angle walls (trays / hollow cuts): a few
+  // wall hits would otherwise inflate depth and let Decals drip down sides.
+  if (p50 < 1.6 && p90 - p50 > 4) {
+    maxSurface = Math.min(maxSurface, Math.max(p50 + 1.25, p90 * 0.55, 1.0))
+  }
   const maxSurfaceDepth = Math.max(0.5, maxSurface)
   // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
   const halfDepth = Math.min(
