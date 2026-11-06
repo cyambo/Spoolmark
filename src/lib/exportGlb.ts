@@ -2,7 +2,12 @@ import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { ensureManifoldGeometry } from './manifold'
-import { buildProjectedMixParts, buildProjectedTexturedShell } from './projectedStickers'
+import {
+  buildMixPartsFromResolvedLayer,
+  buildProjectedMixParts,
+  buildProjectedTexturedShell,
+} from './projectedStickers'
+import { resolveFilamentStack } from './stickerStack'
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -27,8 +32,9 @@ async function buildTexturedSticker(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   parent: THREE.Object3D,
+  stack?: { stickers: Sticker[]; objectColorHex: string },
 ) {
-  const geo = await buildProjectedTexturedShell(baseGeometry, sticker)
+  const geo = await buildProjectedTexturedShell(baseGeometry, sticker, stack)
   if (!geo) {
     throw new Error(`Sticker "${sticker.name}" did not project onto the model`)
   }
@@ -64,19 +70,23 @@ async function buildQuantizedStickerParts(
   sticker: Sticker,
   mixes: FilamentMix[],
   parent: THREE.Object3D,
+  stack?: {
+    stickers: Sticker[]
+    filaments: Filament[]
+    objectFilament: Filament | null
+  },
 ) {
-  if (mixes.length === 0) return
-
-  const byMix = await buildProjectedMixParts(baseGeometry, sticker, mixes)
+  const byMix = await buildProjectedMixParts(baseGeometry, sticker, mixes, stack)
   if (byMix.size === 0) {
     throw new Error(`Sticker "${sticker.name}" produced no printable mesh`)
   }
 
   const group = new THREE.Group()
   group.name = sticker.name
+  const mixList = mixes.length > 0 ? mixes : []
 
   for (const [mi, geo] of byMix) {
-    const mix = mixes[mi]
+    const mix = mixList[mi]
     if (!mix) {
       geo.dispose()
       continue
@@ -92,22 +102,6 @@ async function buildQuantizedStickerParts(
   parent.add(group)
 }
 
-async function buildStickerParts(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  filaments: Filament[],
-  parent: THREE.Object3D,
-) {
-  const mixes: FilamentMix[] = filaments.map((f, i) => ({
-    id: `pure-${i}`,
-    color: f.color,
-    apparentColor: f.color,
-    components: [{ filamentIndex: i, ratio: 1 }],
-    isPure: true,
-  }))
-  await buildQuantizedStickerParts(baseGeometry, sticker, mixes, parent)
-}
-
 export async function exportPrintableGlb(options: {
   baseGeometry: THREE.BufferGeometry
   baseColor: string
@@ -115,6 +109,7 @@ export async function exportPrintableGlb(options: {
   stickers: Sticker[]
   filaments?: Filament[]
   mixes?: FilamentMix[]
+  objectFilament?: Filament | null
   /** standard = textured full color; filament = quantized meshes */
   colorMode?: 'standard' | 'filament'
   filename?: string
@@ -126,6 +121,7 @@ export async function exportPrintableGlb(options: {
     stickers,
     filaments = [],
     mixes,
+    objectFilament = null,
     colorMode = 'standard',
     filename = 'spoolmark.glb',
   } = options
@@ -138,13 +134,44 @@ export async function exportPrintableGlb(options: {
   base.name = baseLabel
   root.add(base)
 
-  for (const sticker of stickers) {
-    if (colorMode === 'standard') {
-      await buildTexturedSticker(baseGeometry, sticker, root)
-    } else if (mixes && mixes.length > 0) {
+  if (colorMode === 'standard') {
+    const stack = { stickers, objectColorHex: baseColor }
+    for (const sticker of stickers) {
+      await buildTexturedSticker(baseGeometry, sticker, root, stack)
+    }
+  } else if (filaments.length > 0) {
+    const resolved = await resolveFilamentStack({
+      baseGeometry,
+      stickers,
+      filaments,
+      objectFilament: objectFilament ?? filaments[0] ?? null,
+    })
+    for (let i = 0; i < resolved.length; i++) {
+      const layer = resolved[i]
+      const byMix = buildMixPartsFromResolvedLayer(layer, resolved.slice(0, i))
+      if (byMix.size === 0) {
+        throw new Error(`Sticker "${layer.sticker.name}" produced no printable mesh`)
+      }
+      const group = new THREE.Group()
+      group.name = layer.sticker.name
+      for (const [mi, geo] of byMix) {
+        const mix = layer.mixes[mi]
+        if (!mix) {
+          geo.dispose()
+          continue
+        }
+        const name = mix.isPure
+          ? `filament_${mix.components[0].filamentIndex + 1}`
+          : `mix_${mix.id}`
+        const mesh = new THREE.Mesh(geo, solidMaterial(mix.color, name))
+        mesh.name = `${layer.sticker.name}_${name}`
+        group.add(mesh)
+      }
+      root.add(group)
+    }
+  } else if (mixes && mixes.length > 0) {
+    for (const sticker of stickers) {
       await buildQuantizedStickerParts(baseGeometry, sticker, mixes, root)
-    } else {
-      await buildStickerParts(baseGeometry, sticker, filaments, root)
     }
   }
 

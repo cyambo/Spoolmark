@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
-import type { Filament } from '../types'
+import type { BufferGeometry } from 'three'
+import type { Filament, Sticker } from '../types'
 import {
   buildFilamentMixPalette,
   posterizeImageToMixes,
   selectMixesForImage,
 } from '../lib/color'
+import { posterizeStickerInStack } from '../lib/stickerStack'
 
 /**
  * In filament mode, returns a posterized data URL for the sticker preview.
- * Matching uses TD-aware apparent colors over the object filament.
+ * When `stack` + `baseGeometry` are set, matching composites TD/alpha over
+ * lower stickers (offset-stack undercolors). Otherwise matches over the object
+ * filament only.
  */
 export function usePosterizedImage(
   imageDataUrl: string,
@@ -17,6 +21,12 @@ export function usePosterizedImage(
   enabled: boolean,
   objectFilament: Filament | null = null,
   thicknessMm = 0.4,
+  stack?: {
+    stickers: Sticker[]
+    stickerId: string
+    /** Read inside the effect — avoid touching refs during render. */
+    getBaseGeometry: () => BufferGeometry | null
+  },
 ): string {
   const filamentKey = filaments
     .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)
@@ -24,8 +34,16 @@ export function usePosterizedImage(
   const objectKey = objectFilament
     ? `${objectFilament.id}:${objectFilament.color}:${objectFilament.td ?? ''}`
     : 'none'
+  const stackKey = stack
+    ? `${stack.stickerId}::${stack.stickers
+        .map(
+          (s) =>
+            `${s.id}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.maxColors}:${s.position.join(',')}:${s.rotation}:${s.width}x${s.height}`,
+        )
+        .join('|')}`
+    : 'nostack'
   const requestKey = enabled
-    ? `${imageDataUrl}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}`
+    ? `${imageDataUrl}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}::${stackKey}`
     : `off::${imageDataUrl}`
 
   const [result, setResult] = useState<{ key: string; url: string } | null>(null)
@@ -35,16 +53,28 @@ export function usePosterizedImage(
 
     let cancelled = false
     const key = requestKey
+    const baseGeometry = stack?.getBaseGeometry() ?? null
 
     ;(async () => {
       try {
-        const palette = buildFilamentMixPalette(filaments, 32, {
-          objectFilament,
-          thicknessMm,
-        })
-        const k = Math.min(32, Math.max(filaments.length, maxColors))
-        const mixes = await selectMixesForImage(imageDataUrl, palette, k)
-        const poster = await posterizeImageToMixes(imageDataUrl, mixes)
+        let poster: string
+        if (baseGeometry && stack && stack.stickers.length > 0) {
+          poster = await posterizeStickerInStack({
+            baseGeometry,
+            stickers: stack.stickers,
+            stickerId: stack.stickerId,
+            filaments,
+            objectFilament,
+          })
+        } else {
+          const palette = buildFilamentMixPalette(filaments, 32, {
+            objectFilament,
+            thicknessMm,
+          })
+          const k = Math.min(32, Math.max(filaments.length, maxColors))
+          const mixes = await selectMixesForImage(imageDataUrl, palette, k)
+          poster = await posterizeImageToMixes(imageDataUrl, mixes)
+        }
         if (!cancelled) setResult({ key, url: poster })
       } catch {
         // keep showing the original via the render fallback
@@ -64,6 +94,8 @@ export function usePosterizedImage(
     objectKey,
     requestKey,
     thicknessMm,
+    stack,
+    stackKey,
   ])
 
   if (!enabled || filaments.length === 0) return imageDataUrl

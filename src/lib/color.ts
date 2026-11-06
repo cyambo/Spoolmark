@@ -173,6 +173,25 @@ export function apparentOverBase(
   return rgbToHex(lerpRgb(hexToRgb(topHex), hexToRgb(baseHex), transmit))
 }
 
+/**
+ * Apparent color of a top layer with coverage alpha (0–255) over a base.
+ * alpha=255 → same as apparentOverBase; alpha=0 → pure base.
+ * Model: coverage * lerp(top, base, transmit) + (1 − coverage) * base.
+ */
+export function apparentOverBaseWithAlpha(
+  topHex: string,
+  baseHex: string,
+  topTdMm: number,
+  thicknessMm: number,
+  alpha: number,
+): string {
+  const coverage = Math.max(0, Math.min(1, alpha / 255))
+  if (coverage <= 0) return baseHex
+  const over = apparentOverBase(topHex, baseHex, topTdMm, thicknessMm)
+  if (coverage >= 1) return over
+  return rgbToHex(lerpRgb(hexToRgb(baseHex), hexToRgb(over), coverage))
+}
+
 /** Harmonic-mean TD for a mix (optical depths add). */
 export function mixEffectiveTd(
   components: { filamentIndex: number; ratio: number }[],
