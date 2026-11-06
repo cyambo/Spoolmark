@@ -54,18 +54,24 @@ function mixSlotName(mix: FilamentMix, filaments: Filament[]): string {
   )
 }
 
+/** Normalize #RRGGBB for slicer configs. */
+export function filamentColorHex(color: string): string {
+  const c = color.trim()
+  if (/^#[0-9A-Fa-f]{6}$/.test(c)) return c.toUpperCase()
+  if (/^[0-9A-Fa-f]{6}$/.test(c)) return `#${c.toUpperCase()}`
+  return '#CCCCCC'
+}
+
 /**
- * Build project_settings with physical + mixed filaments.
- * Orca Slicer and Bambu Studio share this per-slot mix schema
- * (filament_is_mixed / filament_mixed_components / ratios).
+ * Build bbs project_settings with physical + mixed filaments (Orca / Bambu).
  */
-function buildProjectSettings(
+function buildBbsProjectSettings(
   filaments: Filament[],
   exportSlots: FilamentMix[],
-  slicer: SlicerTarget,
+  slicer: 'orca' | 'bambu',
 ): Record<string, unknown> {
   const n = exportSlots.length
-  const filament_colour = exportSlots.map((m) => m.color)
+  const filament_colour = exportSlots.map((m) => filamentColorHex(m.color))
   const filament_is_mixed = exportSlots.map((m) => (m.isPure ? '0' : '1'))
   const filament_mixed_components = exportSlots.map((m) =>
     m.isPure ? '' : m.components.map((c) => String(c.filamentIndex + 1)).join(','),
@@ -106,6 +112,50 @@ function buildProjectSettings(
     })),
     stick_stl_slicer_target: slicer,
   }
+}
+
+/**
+ * Prusa FullSpectrum color list — v1 treats every export slot (including mixes)
+ * as a solid physical extruder color. No virtual ColorMix rows yet.
+ * Written to Metadata/Prusa_Slicer_full_spectrum.json so project open applies colors
+ * without shipping a full Slic3r_PE.config (preserves user presets).
+ */
+export function buildPrusaFullSpectrumJson(exportSlots: FilamentMix[]): string {
+  return JSON.stringify(
+    {
+      version: 1,
+      physical_extruders: exportSlots.map((m, i) => ({
+        id: i + 1,
+        color: filamentColorHex(m.color),
+      })),
+      virtual_extruders: [] as unknown[],
+    },
+    null,
+    2,
+  )
+}
+
+/**
+ * PrusaSlicer model config: per-object name + extruder (1-based).
+ * Separate build items → separate ModelObjects (MMU-friendly after "load as separate").
+ */
+export function buildPrusaModelConfig(
+  parts: { objectId: number; name: string; extruder: number }[],
+): string {
+  const objects = parts
+    .map(
+      (p) => `  <object id="${p.objectId}" instances_count="1">
+    <metadata type="object" key="name" value="${escapeXml(p.name)}"/>
+    <metadata type="object" key="extruder" value="${p.extruder}"/>
+  </object>`,
+    )
+    .join('\n')
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+${objects}
+</config>
+`
 }
 
 function withObjectFilamentMeta(
@@ -161,21 +211,27 @@ ${o.meshXml}
 
   const build = objects.map((o) => `  <item objectid="${o.id}"/>`).join('\n')
 
-  // Orca is a Bambu Studio fork; both read the bbs 3MF path. Tag Application
-  // so the chosen slicer treats the file as its own project (loads filament
-  // colors + mix slots instead of "geometry only").
-  const appMeta =
-    slicer === 'orca'
-      ? `  <metadata name="Application">OrcaSlicer-2.3.5</metadata>
+  // Tag Application so the chosen slicer opens this as a project (filament /
+  // extruder metadata) instead of silent geometry-only import.
+  let appMeta: string
+  let xmlnsExtra = ''
+  if (slicer === 'prusa') {
+    // Must appear early in 3dmodel.model for is_project_3mf() (first ~1KB).
+    appMeta = `  <metadata name="Application">PrusaSlicer-2.9.2</metadata>`
+  } else if (slicer === 'orca') {
+    xmlnsExtra = `\n  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"`
+    appMeta = `  <metadata name="Application">OrcaSlicer-2.3.5</metadata>
   <metadata name="OrcaSlicer">2.3.5</metadata>
   <metadata name="BambuStudio:3mfVersion">1</metadata>`
-      : `  <metadata name="Application">BambuStudio-02.07.01.62</metadata>
+  } else {
+    xmlnsExtra = `\n  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"`
+    appMeta = `  <metadata name="Application">BambuStudio-02.07.01.62</metadata>
   <metadata name="BambuStudio:3mfVersion">1</metadata>`
+  }
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US"
-  xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
-  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">
+  xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"${xmlnsExtra}>
 ${appMeta}
   <metadata name="Generator">Spoolmark</metadata>
   <resources>
@@ -350,21 +406,14 @@ export async function exportPrintable3mf(options: {
     }
   }
 
+  const partMeta = parts.map((p) => ({
+    objectId: p.objectId,
+    name: p.name,
+    extruder: p.extruder,
+  }))
   const modelXml = build3dModel(
     parts.map((p) => ({ id: p.objectId, name: p.name, meshXml: p.meshXml })),
     slicer,
-  )
-  const modelSettings = buildModelSettings(
-    parts.map((p) => ({ objectId: p.objectId, name: p.name, extruder: p.extruder })),
-  )
-  const projectSettings = JSON.stringify(
-    withObjectFilamentMeta(
-      buildProjectSettings(filaments, exportSlots, slicer),
-      objectFilament,
-      objectFilamentIndex,
-    ),
-    null,
-    2,
   )
 
   const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
@@ -372,6 +421,7 @@ export async function exportPrintable3mf(options: {
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
   <Default Extension="config" ContentType="application/octet-stream"/>
+  <Default Extension="json" ContentType="application/json"/>
 </Types>
 `
 
@@ -386,8 +436,55 @@ export async function exportPrintable3mf(options: {
   zip.folder('_rels')?.file('.rels', rels)
   zip.folder('3D')?.file('3dmodel.model', modelXml)
   const meta = zip.folder('Metadata')
-  meta?.file('model_settings.config', modelSettings)
-  meta?.file('project_settings.config', projectSettings)
+
+  if (slicer === 'prusa') {
+    // Prusa project path: model config + FullSpectrum solid colors.
+    // Skip Slic3r_PE.config so user print/filament presets stay intact.
+    meta?.file('Slic3r_PE_model.config', buildPrusaModelConfig(partMeta))
+    meta?.file('Prusa_Slicer_full_spectrum.json', buildPrusaFullSpectrumJson(exportSlots))
+    // Spoolmark breadcrumbs (ignored by Prusa; useful for debugging round-trips)
+    meta?.file(
+      'spoolmark_export.json',
+      JSON.stringify(
+        withObjectFilamentMeta(
+          {
+            stick_stl_slicer_target: 'prusa',
+            stick_stl_physical_filaments: filaments.map((f) => ({
+              name: f.name,
+              color: f.color,
+              td: f.td ?? null,
+            })),
+            stick_stl_export_slots: exportSlots.map((m, i) => ({
+              slot: i + 1,
+              id: m.id,
+              color: m.color,
+              isPure: m.isPure,
+              name: mixSlotName(m, filaments),
+            })),
+            stick_stl_note:
+              'Prusa v1: each mix is a solid extruder slot (recipe RGB). Open as project.',
+          },
+          objectFilament,
+          objectFilamentIndex,
+        ),
+        null,
+        2,
+      ),
+    )
+  } else {
+    const modelSettings = buildModelSettings(partMeta)
+    const projectSettings = JSON.stringify(
+      withObjectFilamentMeta(
+        buildBbsProjectSettings(filaments, exportSlots, slicer),
+        objectFilament,
+        objectFilamentIndex,
+      ),
+      null,
+      2,
+    )
+    meta?.file('model_settings.config', modelSettings)
+    meta?.file('project_settings.config', projectSettings)
+  }
 
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
   downloadBlob(blob, filename.endsWith('.3mf') ? filename : `${filename}.3mf`)

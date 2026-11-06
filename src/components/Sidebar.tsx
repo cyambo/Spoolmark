@@ -177,7 +177,12 @@ export function Sidebar({
           store.setStatus('Add at least one filament')
           return
         }
-        const slicerLabel = store.slicerTarget === 'orca' ? 'Orca Slicer' : 'Bambu Studio'
+        const slicerLabel =
+          store.slicerTarget === 'orca'
+            ? 'Orca Slicer'
+            : store.slicerTarget === 'bambu'
+              ? 'Bambu Studio'
+              : 'PrusaSlicer'
         store.setStatus(`Building 3MF for ${slicerLabel}…`)
         const result = await exportPrintable3mf({
           baseGeometry: geometryRef.current,
@@ -188,12 +193,21 @@ export function Sidebar({
           slicer: store.slicerTarget,
           filename: `${baseName}-stickers.3mf`,
         })
-        const warn = result.warnedOver16
-          ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
-          : ''
+        const warn =
+          store.slicerTarget === 'prusa'
+            ? result.slotCount > 5
+              ? ` · note: ${result.slotCount} solid slots (MMU often has 5; XL has 5 tools)`
+              : ' · open as project'
+            : result.warnedOver16
+              ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
+              : ''
         const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
+        const mixLabel =
+          store.slicerTarget === 'prusa'
+            ? `${result.mixCount} solid mix slots`
+            : `${result.mixCount} mixes`
         store.setStatus(
-          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
+          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}`,
         )
       }
     } catch (err) {
@@ -682,21 +696,28 @@ export function Sidebar({
         <h2>Export</h2>
         {store.colorMode === 'filament' && (
           <>
-            <p className="hint">Slicer target (same mix-slot format; tags the project for import)</p>
+            <p className="hint">Slicer target (tags the 3MF project for import)</p>
             <div className="mode-row">
               <button
                 type="button"
                 className={`chip ${store.slicerTarget === 'orca' ? 'on' : ''}`}
                 onClick={() => store.setSlicerTarget('orca')}
               >
-                Orca Slicer
+                Orca
               </button>
               <button
                 type="button"
                 className={`chip ${store.slicerTarget === 'bambu' ? 'on' : ''}`}
                 onClick={() => store.setSlicerTarget('bambu')}
               >
-                Bambu Studio
+                Bambu
+              </button>
+              <button
+                type="button"
+                className={`chip ${store.slicerTarget === 'prusa' ? 'on' : ''}`}
+                onClick={() => store.setSlicerTarget('prusa')}
+              >
+                Prusa
               </button>
             </div>
           </>
@@ -713,12 +734,16 @@ export function Sidebar({
               ? 'Download GLB'
               : store.slicerTarget === 'orca'
                 ? 'Download 3MF for Orca'
-                : 'Download 3MF for Bambu'}
+                : store.slicerTarget === 'bambu'
+                  ? 'Download 3MF for Bambu'
+                  : 'Download 3MF for Prusa'}
         </button>
         <p className="hint">
           {store.colorMode === 'standard'
             ? 'Full-color textured GLB for preview or full-color printers.'
-            : '3MF with physical filaments plus mixed-filament slots. Orca and Bambu share this bbs project format.'}
+            : store.slicerTarget === 'prusa'
+              ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
+              : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}
         </p>
         {store.colorMode === 'filament' && store.filaments.length > 0 && (
           <button

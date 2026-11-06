@@ -4,8 +4,12 @@ export type StickerMode = 'color' | 'raise'
 /** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
 export type AppColorMode = 'standard' | 'filament'
 
-/** 3MF project target — Orca and Bambu share the bbs mix-slot format. */
-export type SlicerTarget = 'orca' | 'bambu'
+/**
+ * 3MF project target.
+ * Orca/Bambu share bbs mixed-filament slots; Prusa uses solid slots
+ * (recipe RGB) + Slic3r_PE_model.config extruders.
+ */
+export type SlicerTarget = 'orca' | 'bambu' | 'prusa'
 
 export interface Filament {
   id: string

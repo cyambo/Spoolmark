@@ -1,0 +1,8 @@
+{
+  "name": "sharp",
+  "version": "0.35.5",
+  "description": "No-op stub: Spoolmark only uses manifold-3d's browser WASM path, not Node image codecs. Replaces the real sharp package (and its LGPL libvips binaries) so they are not installed or redistributed.",
+  "license": "MIT",
+  "main": "index.js",
+  "type": "commonjs"
+}

@@ -8,32 +8,36 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "tsx src/lib/stickerSilhouette.test.ts && tsx src/lib/manifold.test.ts && tsx src/lib/stickerProjection.test.ts && tsx src/lib/projectedStickers.test.ts && tsx src/lib/projectionPolicy.test.ts && tsx src/lib/projectionExtreme.test.ts && tsx src/lib/projectionFixtures.test.ts && tsx src/lib/td1s.test.ts && tsx src/lib/color.test.ts && tsx src/lib/projectedMixMasks.test.ts && tsx src/lib/stickerStack.test.ts && tsx src/lib/filamentColors.test.ts",
-    "preview": "vite preview"
+    "test": "npm run licenses:check && tsx src/lib/stickerSilhouette.test.ts && tsx src/lib/manifold.test.ts && tsx src/lib/stickerProjection.test.ts && tsx src/lib/projectedStickers.test.ts && tsx src/lib/projectionPolicy.test.ts && tsx src/lib/projectionExtreme.test.ts && tsx src/lib/projectionFixtures.test.ts && tsx src/lib/td1s.test.ts && tsx src/lib/color.test.ts && tsx src/lib/projectedMixMasks.test.ts && tsx src/lib/stickerStack.test.ts && tsx src/lib/export3mf.test.ts && tsx src/lib/filamentColors.test.ts",
+    "preview": "vite preview",
+    "licenses:generate": "node scripts/generate-third-party-notices.mjs",
+    "licenses:check": "node scripts/check-licenses.mjs",
+    "licenses": "npm run licenses:generate && npm run licenses:check"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "@types/three": "^0.187.0",
     "jszip": "^3.10.2",
     "manifold-3d": "^3.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "file:licenses/stubs/sharp-stub",
     "three": "^0.187.0",
-    "three-mesh-bvh": "^0.8.3",
-    "three-stdlib": "^2.36.1",
-    "uuid": "^14.0.3"
+    "three-mesh-bvh": "^0.8.3"
   },
   "devDependencies": {
     "@types/jszip": "^3.4.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/uuid": "^10.0.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.89.0",
     "tsx": "^4.20.5",
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
+  },
+  "overrides": {
+    "sharp": "$sharp"
   }
 }
