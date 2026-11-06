@@ -90,3 +90,9 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** â€
 ## License
 
 [MIT](LICENSE)
+
+Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also published as `/THIRD_PARTY_NOTICES.md` with the static build). Spoolmark elects the **MIT** option for dual-licensed JSZip. Regenerate and verify with:
+
+```bash
+npm run licenses
+```
