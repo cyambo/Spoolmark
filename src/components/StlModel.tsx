@@ -214,6 +214,8 @@ function ProjectedSticker({
   return (
     <mesh
       geometry={patch}
+      frustumCulled={false}
+      renderOrder={2}
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
@@ -231,8 +233,8 @@ function ProjectedSticker({
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.15 : 0}
         polygonOffset
-        polygonOffsetFactor={-4}
-        polygonOffsetUnits={-4}
+        polygonOffsetFactor={-50}
+        polygonOffsetUnits={-50}
         side={THREE.DoubleSide}
       />
     </mesh>
