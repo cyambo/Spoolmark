@@ -35,7 +35,9 @@ function loadMode(): AppColorMode {
 }
 
 function loadSlicerTarget(): SlicerTarget {
-  return localStorage.getItem(SLICER_KEY) === 'bambu' ? 'bambu' : 'orca'
+  const v = localStorage.getItem(SLICER_KEY)
+  if (v === 'bambu' || v === 'prusa' || v === 'orca') return v
+  return 'orca'
 }
 
 function resizeFilaments(prev: Filament[], n: number): Filament[] {
@@ -145,7 +147,9 @@ export function useAppStore() {
     setStatus(
       target === 'orca'
         ? '3MF target: Orca Slicer'
-        : '3MF target: Bambu Studio',
+        : target === 'bambu'
+          ? '3MF target: Bambu Studio'
+          : '3MF target: PrusaSlicer (solid mix slots)',
     )
   }, [])
 
