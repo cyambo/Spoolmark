@@ -5,6 +5,7 @@ import { buildFilamentMixPalette, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry } from './manifold'
 import { buildProjectedMixParts } from './projectedStickers'
+import { stickerMatchThicknessMm } from './stickerFrame'
 
 function escapeXml(s: string): string {
   return s
@@ -208,8 +209,8 @@ export async function resolveExportMixSlots(
 ): Promise<FilamentMix[]> {
   const thicknessMm =
     stickers.length > 0
-      ? stickers.reduce((s, st) => s + st.shellMm, 0) / stickers.length
-      : 0.2
+      ? stickers.reduce((s, st) => s + stickerMatchThicknessMm(st), 0) / stickers.length
+      : 0.4
   const fullPalette = buildFilamentMixPalette(filaments, 32, {
     objectFilament,
     thicknessMm,
@@ -226,7 +227,7 @@ export async function resolveExportMixSlots(
     const k = Math.min(Math.max(sticker.maxColors, filaments.length), maxColorsPerSticker, 32)
     const stickerPalette = buildFilamentMixPalette(filaments, 32, {
       objectFilament,
-      thicknessMm: sticker.shellMm,
+      thicknessMm: stickerMatchThicknessMm(sticker),
     })
     const selected = await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
     for (const m of selected) usedIds.add(m.id)
@@ -307,7 +308,7 @@ export async function exportPrintable3mf(options: {
     const k = Math.min(Math.max(sticker.maxColors, filaments.length), 32)
     const fullPalette = buildFilamentMixPalette(filaments, 32, {
       objectFilament,
-      thicknessMm: sticker.shellMm,
+      thicknessMm: stickerMatchThicknessMm(sticker),
     })
     const selected = await selectMixesForImage(sticker.imageDataUrl, fullPalette, k)
     const geoms = await buildStickerGeometriesByMix(baseGeometry, sticker, selected)

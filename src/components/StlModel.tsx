@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
 
 const _invWorld = new THREE.Matrix4()
@@ -140,7 +141,7 @@ export function StlModel({
             height: 20,
             mode: 'color',
             raiseMm: 0.4,
-            shellMm: 0.2,
+            shellMm: 0.4,
             maxColors: 8,
             wrapDeg: 110,
             projectRes: 14,
@@ -185,7 +186,7 @@ function ProjectedSticker({
     sticker.maxColors,
     colorMode === 'filament' && !ghost,
     objectFilament,
-    sticker.shellMm,
+    stickerMatchThicknessMm(sticker),
   )
 
   const texture = useMemo(() => {

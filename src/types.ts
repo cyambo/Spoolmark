@@ -46,7 +46,7 @@ export interface Sticker {
   mode: StickerMode
   /** Outward extrusion for raise emboss (mm) */
   raiseMm: number
-  /** Thin shell thickness for color-only (mm) */
+  /** Thin shell thickness for color-only (mm); also TD match thickness in color mode */
   shellMm: number
   /**
    * Filament mode: how many mix/palette colors to use (N … 32).

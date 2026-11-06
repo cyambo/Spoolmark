@@ -77,10 +77,11 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 
 ## Notes
 
-- Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base). The 3MF writes the shared Orca/Bambu mix-slot keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*`, with the base mesh assigned to the selected object filament.
+- Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base), with thickness = shell depth (color) or raise height (raise). Matching uses CIE Lab ΔE; unscanned filaments get an opacity-aware TD estimate (near-black ≈ 0.35 mm). Prefer a TD-1 reading when you have one. The 3MF writes the shared Orca/Bambu mix-slot keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*`, with the base mesh assigned to the selected object filament.
 - Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
+- Default color-shell thickness is **0.4 mm** so thin stickers are less washed by the object filament in both matching and print.
 - Stickers use **one** projection entry (`projectFieldForSticker` in `projectedStickers.ts`): parallel rays from the sticker plane onto the mesh via `three-mesh-bvh` (Decal-style orthographic projection). Projector depth is measured from the surface under the sticker so ridges and deep grooves (e.g. brain sulci) are covered without punching through to a far wall. `wrapDeg` caps how far surface normals may tilt; connectivity uses lateral distance so groove floors stay linked to ridges. The viewer builds a surface-locked `DecalGeometry` preview clipped to that measured band (fixed mesh — does not crawl when orbiting); GLB/3MF export still builds shells and mix cell prisms from the UV field. Transparent pixels are omitted; openings are not capped.
-- **Raise** embosses a solid shell along those projected normals — it does not boolean-cut the base mesh.
+- **Raise** embosses along those projected normals (no boolean cut). In filament mode, raise stickers quantize to the same mix palette as color mode and export one emboss shell per mix region.
 - Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Non-repairable meshes fail export with a clear error.
 
 ## License

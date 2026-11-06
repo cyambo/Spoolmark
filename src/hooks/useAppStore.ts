@@ -231,7 +231,8 @@ export function useAppStore() {
         height: 20,
         mode: 'color',
         raiseMm: 0.4,
-        shellMm: 0.2,
+        // Thicker default so TD matching + printed color layers are less washed by the object filament.
+        shellMm: 0.4,
         maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
         wrapDeg: 110,
         projectRes: 24,

@@ -33,12 +33,37 @@ export function rgbToHex({ r, g, b }: Rgb): string {
   )
 }
 
-/** Relative luminance-friendly distance in linear-ish RGB space. */
+/** sRGB 0–255 → CIE Lab (D65). Used for perceptual nearest-color matching. */
+export function rgbToLab({ r, g, b }: Rgb): { L: number; a: number; b: number } {
+  const lin = (c: number) => {
+    const x = c / 255
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
+  }
+  const R = lin(r)
+  const G = lin(g)
+  const B = lin(b)
+  // sRGB to XYZ (D65)
+  let x = R * 0.4124564 + G * 0.3575761 + B * 0.1804375
+  let y = R * 0.2126729 + G * 0.7151522 + B * 0.072175
+  let z = R * 0.0193339 + G * 0.119192 + B * 0.9503041
+  x /= 0.95047
+  y /= 1
+  z /= 1.08883
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)
+  const fx = f(x)
+  const fy = f(y)
+  const fz = f(z)
+  return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) }
+}
+
+/** CIE76 ΔE in Lab — more perceptual than weighted sRGB for posterize matching. */
 export function colorDistance(a: Rgb, b: Rgb): number {
-  const dr = a.r - b.r
-  const dg = a.g - b.g
-  const db = a.b - b.b
-  return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db)
+  const A = rgbToLab(a)
+  const B = rgbToLab(b)
+  const dL = A.L - B.L
+  const da = A.a - B.a
+  const db = A.b - B.b
+  return Math.sqrt(dL * dL + da * da + db * db)
 }
 
 export function nearestColorIndex(target: Rgb, palette: Rgb[]): number {
@@ -97,8 +122,9 @@ function normalizeRatios(ratios: number[]): number[] {
 }
 
 /**
- * Estimate TD (mm) when unscanned. Darker / more saturated ≈ more opaque.
- * Typical TD-1S range is roughly 0.2–8+.
+ * Estimate TD (mm) when unscanned. Typical TD-1S range is roughly 0.2–8+.
+ * Near-black / dark-neutral filaments are treated as opaque (TD-1 often ~0.3–0.5);
+ * bright pastels transmit more. Prefer a real TD-1 reading when available.
  */
 export function estimateTd(colorHex: string): number {
   const { r, g, b } = hexToRgb(colorHex)
@@ -106,8 +132,16 @@ export function estimateTd(colorHex: string): number {
   const max = Math.max(r, g, b) / 255
   const min = Math.min(r, g, b) / 255
   const sat = max === 0 ? 0 : (max - min) / max
-  // Bright pastels transmit more; deep colors less
-  return Math.max(0.25, Math.min(6, 0.35 + luma * 4.5 + (1 - sat) * 0.8))
+
+  // Pure / near-black: old formula gave ~1.15 because (1-sat) fires when sat=0.
+  if (max <= 0.06) return 0.35
+  // Dark neutrals (charcoal / printer blacks) stay opaque — TD-1 often ~0.3–0.6.
+  if (max <= 0.22 && sat <= 0.2) return Math.max(0.3, 0.28 + max * 1.2)
+
+  // Scale the desaturation boost by luma so mid grays don't inflate TD the way
+  // light pastels should.
+  const td = 0.3 + luma * 4.8 + (1 - sat) * 0.9 * luma
+  return Math.max(0.25, Math.min(6, td))
 }
 
 export function filamentTd(filament: Filament): number {
@@ -176,7 +210,7 @@ export function buildFilamentMixPalette(
   if (filaments.length === 0) return []
 
   const objectFilament = options?.objectFilament ?? null
-  const thicknessMm = options?.thicknessMm ?? 0.2
+  const thicknessMm = options?.thicknessMm ?? 0.4
   const baseHex = objectFilament?.color ?? null
 
   const rgbs = filaments.map((f) => hexToRgb(f.color))

@@ -274,7 +274,33 @@ export async function buildProjectedTexturedShell(
 }
 
 /**
- * Filament-mode: one projected prism per opaque quantized cell, grouped by mix index.
+ * Build per-mix alpha masks from a quantized index grid (raise multi-mix shells).
+ * Cells with index < 0 (transparent) are off in every mask.
+ */
+export function masksByMixIndex(
+  indices: Int16Array,
+  gridW: number,
+  gridH: number,
+): Map<number, { alpha: number }[]> {
+  const used = new Set<number>()
+  for (let i = 0; i < indices.length; i++) {
+    if (indices[i] >= 0) used.add(indices[i])
+  }
+  const out = new Map<number, { alpha: number }[]>()
+  for (const mi of used) {
+    const mask = new Array<{ alpha: number }>(gridW * gridH)
+    for (let i = 0; i < mask.length; i++) {
+      mask[i] = { alpha: indices[i] === mi ? 255 : 0 }
+    }
+    out.set(mi, mask)
+  }
+  return out
+}
+
+/**
+ * Filament-mode: geometry grouped by mix index.
+ * Color mode → one projected prism per opaque quantized cell.
+ * Raise mode → one smooth emboss shell per mix region (same quantization).
  */
 export async function buildProjectedMixParts(
   baseGeometry: THREE.BufferGeometry,
@@ -288,13 +314,6 @@ export async function buildProjectedMixParts(
   const { inner, outer } = shellOffsets(sticker)
   const mode = normalizeStickerMode(sticker.mode)
 
-  if (mode === 'raise') {
-    const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
-    const shell = buildProjectedShell(field, inner, outer, mask)
-    if (shell) result.set(0, shell)
-    return result
-  }
-
   const indices = await quantizeStickerToPalette(
     sticker.imageDataUrl,
     mixes.map((m) => matchColorHex(m)),
@@ -302,6 +321,14 @@ export async function buildProjectedMixParts(
     field.gridH,
     Math.min(sticker.maxColors, mixes.length),
   )
+
+  if (mode === 'raise') {
+    for (const [mi, mask] of masksByMixIndex(indices, field.gridW, field.gridH)) {
+      const shell = buildProjectedShell(field, inner, outer, mask)
+      if (shell) result.set(mi, shell)
+    }
+    return result
+  }
 
   const buckets = new Map<number, THREE.BufferGeometry[]>()
   for (let gy = 0; gy < field.gridH; gy++) {
