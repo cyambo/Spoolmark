@@ -252,9 +252,15 @@ function acceptHit(
   const facing = normal.dot(frame.z)
   if (facing < -0.12) return null
   if (facing < 0) normal.negate()
-  // Direct FrontSide ray hits within the depth band may be steep groove walls;
-  // depth filtering already rejects far walls, so allow a looser normal gate.
-  const steepFloor = opts?.allowSteep ? Math.min(minDot, steepFacingFloor(160)) : minDot
+  // Groove walls may need a slightly looser facing gate than wrapDeg, but never
+  // jump all the way to cos(160°) — that made wrapDeg a no-op on cylinders.
+  let steepFloor = minDot
+  if (opts?.allowSteep) {
+    const wrapRad = Math.acos(THREE.MathUtils.clamp(minDot, -1, 1))
+    steepFloor = Math.cos(Math.min(Math.PI - 0.05, wrapRad + (25 * Math.PI) / 180))
+    // Absolute floor so extreme wrapDeg still rejects full backfaces.
+    steepFloor = Math.max(steepFloor, steepFacingFloor(160))
+  }
   if (normal.dot(frame.z) < steepFloor) return null
   // Drop punch-through hits deeper than the measured surface band.
   const depth = frame.origin.dot(frame.z) - point.dot(frame.z)

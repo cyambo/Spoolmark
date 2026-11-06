@@ -72,39 +72,25 @@ function testDropsOffCubeEdge() {
 }
 
 function testWrapDegRejectsGrazingHits() {
-  const geometry = cube()
-  const tight = projectStickerField(
-    geometry,
-    {
-      position: [0, 0, 10],
-      normal: [0, 0, 1],
-      rotation: 0,
-      width: 8,
-      height: 8,
-      wrapDeg: 25,
-    },
-    8,
-    8,
-  )
-  const loose = projectStickerField(
-    geometry,
-    {
-      position: [0, 0, 10],
-      normal: [0, 0, 1],
-      rotation: 0,
-      width: 8,
-      height: 8,
-      wrapDeg: 80,
-    },
-    8,
-    8,
-  )
-  // Flat face: both keep full coverage; wrapDeg is honored as a normal filter
-  // (cylinder tests exercise the angle cutoff under curvature).
-  assert.ok(tight.coverage > 0.95, `tight ${tight.coverage}`)
-  assert.ok(loose.coverage > 0.95, `loose ${loose.coverage}`)
-  assert.equal(tight.wrapDeg, 25)
-  assert.equal(loose.wrapDeg, 80)
+  // Curved cylinder: tight wrapDeg must drop grazing flank samples that a
+  // looser wrapDeg still keeps — this is the real angle cutoff, not a flat face.
+  const radius = 20
+  const geometry = plainCylinder(radius)
+  // Chord wider than wrapDeg=30 can face: r*sin(30°)*2 ≈ 20, so width 30 forces flanks.
+  const target = {
+    position: [0, 0, radius] as [number, number, number],
+    normal: [0, 0, 1] as [number, number, number],
+    rotation: 0,
+    width: 30,
+    height: 12,
+  }
+  const tight = projectStickerField(geometry, { ...target, wrapDeg: 30 }, 24, 12)
+  const loose = projectStickerField(geometry, { ...target, wrapDeg: 110 }, 24, 12)
+  assert.ok(loose.coverage > tight.coverage + 0.08, `loose ${loose.coverage} vs tight ${tight.coverage}`)
+  assert.ok(tight.coverage > 0.25, `tight still covers facing band ${tight.coverage}`)
+  assert.ok(tight.coverage < 0.92, `tight must drop grazing flanks ${tight.coverage}`)
+  assert.equal(tight.wrapDeg, 30)
+  assert.equal(loose.wrapDeg, 110)
   geometry.dispose()
 }
 
