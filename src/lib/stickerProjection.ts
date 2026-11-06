@@ -1,6 +1,11 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import type { Sticker } from '../types'
+import {
+  selectSurfaceBandDepth,
+  steepFacingFloor,
+  surfaceDepthLimit,
+} from './projectionPolicy'
 import { stickerBasis } from './stickerFrame'
 
 export interface ProjectionFrame {
@@ -159,7 +164,7 @@ export function measureProjectorHalfDepth(
   bvh: MeshBVH,
   frame: ProjectionFrame,
   wrapDeg: number,
-): { halfDepth: number; maxSurfaceDepth: number } {
+): { halfDepth: number; maxSurfaceDepth: number; bimodal?: boolean } {
   const fallback = projectorHalfDepth(frame, wrapDeg)
   const probe = Math.max(fallback * 4, Math.hypot(frame.width, frame.height) * 1.1, 12)
   const minDot = Math.cos((Math.min(wrapDeg, 160) * Math.PI) / 180)
@@ -174,49 +179,36 @@ export function measureProjectorHalfDepth(
       _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
       _ray.origin.copy(_planePoint).addScaledVector(frame.z, probe)
       _ray.direction.copy(frame.z).multiplyScalar(-1)
-      const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, probe * 2)
-      if (!cast?.point) continue
-      // Face normal from FrontSide raycast — reject underside / far-wall hits.
-      const n = cast.face?.normal?.clone() ?? frame.z.clone()
-      if (n.dot(frame.z) < minDot) continue
-      const depth = frame.origin.dot(frame.z) - cast.point.dot(frame.z)
-      if (depth > -fallback) depths.push(Math.max(0, depth))
+      // Prefer the FIRST facing hit on each ray. raycastFirst alone can miss when
+      // a grazing lip is first; scan the sorted hit list for the near surface.
+      const casts = bvh.raycast(_ray, THREE.FrontSide, 0, probe * 2) as THREE.Intersection[]
+      if (!casts.length) continue
+      casts.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
+      let nearDepth: number | null = null
+      for (const cast of casts) {
+        if (!cast.point) continue
+        const n = cast.face?.normal?.clone() ?? frame.z.clone()
+        if (n.dot(frame.z) < minDot) continue
+        const depth = frame.origin.dot(frame.z) - cast.point.dot(frame.z)
+        if (depth <= -fallback) continue
+        nearDepth = Math.max(0, depth)
+        break
+      }
+      if (nearDepth != null) depths.push(nearDepth)
     }
   }
   if (depths.length < 4) {
     return { halfDepth: fallback, maxSurfaceDepth: fallback }
   }
   depths.sort((a, b) => a - b)
-  const p50 = depths[Math.floor(depths.length * 0.5)]
-  const p90 = depths[Math.floor(depths.length * 0.9)]
-  const p95 = depths[Math.min(depths.length - 1, Math.floor(depths.length * 0.95))]
-  // Keep the common groove band; ignore punch-through outliers past a soft fence.
-  // Do not widen the fence by size-based fallback — that pulls in cabin interiors
-  // / far walls on hollow models (Benchy windows, cut trays).
-  const fence = p50 + Math.max(p90 - p50, 1.5) * 2.0
-  let maxSurface = p50
-  for (const d of depths) {
-    if (d <= fence) maxSurface = Math.max(maxSurface, d)
-  }
-  // Do NOT floor at size-based fallback — that over-reaches on thin shells / hollow
-  // tubes and lets Decal/ray hits punch through to the far wall.
-  maxSurface = Math.max(maxSurface, Math.min(p95 * 0.85, p50 + Math.max(p90 - p50, 1) * 2.2))
-  // Mostly-flat faces next to right-angle walls (trays / hollow cuts): a few
-  // wall hits would otherwise inflate depth and let Decals drip down sides.
-  if (p50 < 1.6 && p90 - p50 > 4) {
-    maxSurface = Math.min(maxSurface, Math.max(p50 + 1.25, p90 * 0.55, 1.0))
-  }
-  // Hollow shells with a shallow near surface and a deep interior hit cluster.
-  if (p50 < 4 && p95 - p50 > 8) {
-    maxSurface = Math.min(maxSurface, p50 + Math.max(3, (p90 - p50) * 1.6))
-  }
+  const { maxSurface, bimodal } = selectSurfaceBandDepth(depths)
   const maxSurfaceDepth = Math.max(0.5, maxSurface)
   // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
   const halfDepth = Math.min(
     28,
     Math.max(1.2, maxSurfaceDepth + 0.75, Math.min(fallback, maxSurfaceDepth + 2)),
   )
-  return { halfDepth, maxSurfaceDepth }
+  return { halfDepth, maxSurfaceDepth, bimodal }
 }
 
 function snapOrigin(
@@ -262,11 +254,11 @@ function acceptHit(
   if (facing < 0) normal.negate()
   // Direct FrontSide ray hits within the depth band may be steep groove walls;
   // depth filtering already rejects far walls, so allow a looser normal gate.
-  const steepFloor = opts?.allowSteep ? Math.min(minDot, Math.cos((160 * Math.PI) / 180)) : minDot
+  const steepFloor = opts?.allowSteep ? Math.min(minDot, steepFacingFloor(160)) : minDot
   if (normal.dot(frame.z) < steepFloor) return null
   // Drop punch-through hits deeper than the measured surface band.
   const depth = frame.origin.dot(frame.z) - point.dot(frame.z)
-  if (depth > maxSurfaceDepth * 1.15 + 0.75) return null
+  if (depth > surfaceDepthLimit(maxSurfaceDepth)) return null
   return {
     point: point.clone(),
     normal,
@@ -314,7 +306,7 @@ function projectPoint(
         const depth = frame.origin.dot(frame.z) - c.point.dot(frame.z)
         return { c, n, facing, depth }
       })
-      .filter((s) => s.depth <= maxSurfaceDepth * 1.15 + 0.75)
+      .filter((s) => s.depth <= surfaceDepthLimit(maxSurfaceDepth))
     if (scored.length) {
       const nearest = scored[0]
       // If the nearest hit is a steep overhang lip, prefer a deeper upward-facing hit.
@@ -460,7 +452,15 @@ export function projectStickerField(
   const cellW = frame.width / gridW
   const cellH = frame.height / gridH
   fillGridPinholes(hits, gridW, gridH)
-  const connected = keepConnectedHits(hits, gridW, gridH, cellW, cellH, frame)
+  const connected = keepConnectedHits(
+    hits,
+    gridW,
+    gridH,
+    cellW,
+    cellH,
+    frame,
+    maxSurfaceDepth,
+  )
   const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
   return {
@@ -547,12 +547,16 @@ function keepConnectedHits(
   cellW: number,
   cellH: number,
   frame?: ProjectionFrame,
+  maxSurfaceDepth = 8,
 ) {
   // Drop islands separated by openings (windows) so shells don't bridge.
   // Compare LATERAL distance in the sticker plane so ridge↔groove neighbors
   // (large depth delta, small UV step) stay connected on brain-like surfaces.
   const limit = Math.max(cellW, cellH) * 3.6
   const limitSq = limit * limit
+  // Reject UV neighbors that sit almost on the same projector ray but at very
+  // different depths (roof → chimney / near wall → far cabin through a window).
+  const depthJumpLimit = Math.max(3.5, maxSurfaceDepth * 0.95 + 1.75)
   let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
   if (!hits[start]) {
     let best = -1
@@ -570,13 +574,16 @@ function keepConnectedHits(
   }
   if (start < 0 || !hits[start]) return hits.map(() => null)
 
-  const lateralDistSq = (a: ProjectedHit, b: ProjectedHit) => {
+  const neighborOk = (a: ProjectedHit, b: ProjectedHit) => {
     const dx = a.point.x - b.point.x
     const dy = a.point.y - b.point.y
     const dz = a.point.z - b.point.z
-    if (!frame) return dx * dx + dy * dy + dz * dz
+    if (!frame) return dx * dx + dy * dy + dz * dz <= limitSq
     const along = dx * frame.z.x + dy * frame.z.y + dz * frame.z.z
-    return dx * dx + dy * dy + dz * dz - along * along
+    const latSq = dx * dx + dy * dy + dz * dz - along * along
+    if (latSq > limitSq) return false
+    if (Math.abs(along) > depthJumpLimit) return false
+    return true
   }
 
   const keep = new Array(hits.length).fill(false)
@@ -600,7 +607,7 @@ function keepConnectedHits(
       const j = vertIndex(gridW, nx, ny)
       const next = hits[j]
       if (!next || keep[j]) continue
-      if (lateralDistSq(here, next) > limitSq) continue
+      if (!neighborOk(here, next)) continue
       keep[j] = true
       queue.push(j)
     }
@@ -669,20 +676,32 @@ function finishGeometry(positions: number[], uvs: number[], indices: number[]): 
   return geometry
 }
 
+export type PatchBuildOptions = {
+  /**
+   * `projector` — offset every vert along projector Z (stable on noisy normals).
+   * `normal` — offset along each hit normal (seats better on steep groove walls).
+   */
+  offsetMode?: 'projector' | 'normal'
+}
+
 /** Textured surface that sits on the mesh. */
 export function buildProjectedPatch(
   field: ProjectionField,
   offset = 0.04,
   mask?: { alpha: number }[],
+  options?: PatchBuildOptions,
 ): THREE.BufferGeometry | null {
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
   const cache = new Map<string, number>()
-  // Offset along the projector (not noisy surface normals) so gyri/sulci don't tear the patch.
-  const along = field.projectorZ
-    ? new THREE.Vector3(field.projectorZ[0], field.projectorZ[1], field.projectorZ[2]).normalize()
-    : null
+  const mode = options?.offsetMode ?? 'projector'
+  // Offset along the projector (not noisy surface normals) so gyri/sulci don't tear
+  // the export shell; preview may prefer per-hit normals for seating.
+  const along =
+    mode === 'projector' && field.projectorZ
+      ? new THREE.Vector3(field.projectorZ[0], field.projectorZ[1], field.projectorZ[2]).normalize()
+      : null
 
   const vert = (i: number, j: number) => {
     const key = `${i}:${j}`
