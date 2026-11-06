@@ -76,9 +76,9 @@ function testPreviewAndExportShareField() {
     projectRes: previewProjectRes(sticker, false),
   })
 
-  // Non-ghost preview bumps res to ≥24; export keeps sticker.projectRes (20).
+  // Non-ghost preview bumps res to ≥28; export keeps sticker.projectRes (20).
   assert.equal(exportField.gridW, 20)
-  assert.equal(previewField.gridW, 24)
+  assert.equal(previewField.gridW, 28)
   assert.ok(exportField.coverage > 0.95, `export coverage ${exportField.coverage}`)
   assert.ok(previewField.coverage > 0.95, `preview coverage ${previewField.coverage}`)
 
@@ -96,7 +96,9 @@ function testPreviewAndExportShareField() {
 function testGhostUsesCoarserGrid() {
   const sticker = sampleSticker({ projectRes: 24 })
   assert.equal(previewProjectRes(sticker, true), 16)
-  assert.equal(previewProjectRes(sticker, false), 24)
+  // Live preview floors at 28 so field-gated Decals stay dense on folds.
+  assert.equal(previewProjectRes(sticker, false), 28)
+  assert.equal(previewProjectRes(sampleSticker({ projectRes: 32 }), false), 32)
 }
 
 function testPreviewFollowsDeepGrooves() {

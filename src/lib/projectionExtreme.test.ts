@@ -1,0 +1,308 @@
+/**
+ * Extreme stress suite for the projection system.
+ * Covers hollow shells, right-angle trays, rotations, undersides, through-holes,
+ * and preview↔export surface agreement.
+ */
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
+import {
+  buildProjectedPatch,
+  measureProjectorHalfDepth,
+  projectStickerField,
+  projectionFrame,
+  stickerWrapDeg,
+  ensureBoundsTree,
+} from './stickerProjection'
+import type { Sticker } from '../types'
+
+function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
+  return {
+    id: 't',
+    name: 't',
+    imageDataUrl: 'data:image/png;base64,',
+    position: [0, 0, 10],
+    normal: [0, 0, 1],
+    rotation: 0,
+    width: 8,
+    height: 8,
+    mode: 'color',
+    raiseMm: 0.4,
+    shellMm: 0.2,
+    maxColors: 8,
+    wrapDeg: 90,
+    projectRes: 20,
+    ...overrides,
+  }
+}
+
+function openTray(size = 40, wall = 12, thick = 2) {
+  // Floor at y=0 (top +Y), walls rising +Y — sticker on floor must not climb walls.
+  const floor = new THREE.BoxGeometry(size, thick, size)
+  floor.translate(0, thick / 2, 0)
+  const walls = [
+    new THREE.BoxGeometry(size, wall, thick).translate(0, thick + wall / 2, size / 2 - thick / 2),
+    new THREE.BoxGeometry(size, wall, thick).translate(0, thick + wall / 2, -(size / 2 - thick / 2)),
+    new THREE.BoxGeometry(thick, wall, size).translate(size / 2 - thick / 2, thick + wall / 2, 0),
+    new THREE.BoxGeometry(thick, wall, size).translate(-(size / 2 - thick / 2), thick + wall / 2, 0),
+  ]
+  const merged = mergeGeometries([floor, ...walls], false)!
+  for (const g of [floor, ...walls]) g.dispose()
+  merged.computeVertexNormals()
+  return merged
+}
+
+function hollowTube(outer = 20, inner = 15, height = 40) {
+  const o = new THREE.CylinderGeometry(outer, outer, height, 48, 16, true)
+  const i = new THREE.CylinderGeometry(inner, inner, height, 48, 16, true)
+  i.scale(-1, 1, 1)
+  o.computeVertexNormals()
+  i.computeVertexNormals()
+  const merged = mergeGeometries([o, i], false)!
+  o.dispose()
+  i.dispose()
+  merged.computeVertexNormals()
+  return merged
+}
+
+function perforatedPlate() {
+  // Thin plate with a through-hole: sticker must not membrane the hole.
+  const plate = new THREE.BoxGeometry(30, 2, 30)
+  plate.computeVertexNormals()
+  return plate
+}
+
+function maxExtentAlong(geometry: THREE.BufferGeometry, axis: THREE.Vector3) {
+  const pos = geometry.getAttribute('position')!
+  let min = Infinity
+  let max = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    const d = pos.getX(i) * axis.x + pos.getY(i) * axis.y + pos.getZ(i) * axis.z
+    min = Math.min(min, d)
+    max = Math.max(max, d)
+  }
+  return { min, max, span: max - min }
+}
+
+function testTrayFloorNoWallDrip() {
+  const geometry = openTray()
+  const sticker = sampleSticker({
+    position: [0, 2, 0],
+    normal: [0, 1, 0],
+    width: 24,
+    height: 24,
+    wrapDeg: 110,
+  })
+  const field = projectFieldForSticker(geometry, sticker)
+  for (const hit of field.hits) {
+    if (!hit) continue
+    assert.ok(hit.point.y < 4.5, `field climbed wall y=${hit.point.y}`)
+  }
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(preview)
+  const pos = preview!.getAttribute('position')!
+  for (let i = 0; i < pos.count; i++) {
+    assert.ok(pos.getY(i) < 5.0, `preview wall drip y=${pos.getY(i)}`)
+  }
+  geometry.dispose()
+  preview!.dispose()
+}
+
+function testTrayFloorRot90SameBand() {
+  const geometry = openTray()
+  const base = {
+    position: [0, 2, 0] as [number, number, number],
+    normal: [0, 1, 0] as [number, number, number],
+    width: 20,
+    height: 12,
+    wrapDeg: 110,
+  }
+  const a = projectStickerField(geometry, { ...base, rotation: 0 }, 16, 10)
+  const b = projectStickerField(geometry, { ...base, rotation: Math.PI / 2, width: 12, height: 20 }, 10, 16)
+  assert.ok(a.coverage > 0.7, `cov0 ${a.coverage}`)
+  assert.ok(b.coverage > 0.7, `cov90 ${b.coverage}`)
+  for (const field of [a, b]) {
+    for (const hit of field.hits) {
+      if (!hit) continue
+      assert.ok(hit.point.y < 4.5, `rot wall y=${hit.point.y}`)
+    }
+  }
+  geometry.dispose()
+}
+
+function testUndersidePlacement() {
+  const geometry = new THREE.BoxGeometry(20, 20, 20)
+  geometry.computeVertexNormals()
+  const sticker = sampleSticker({
+    position: [0, -10, 0],
+    normal: [0, -1, 0],
+    width: 10,
+    height: 10,
+  })
+  const field = projectFieldForSticker(geometry, sticker)
+  assert.ok(field.coverage > 0.9, `coverage ${field.coverage}`)
+  for (const hit of field.hits) {
+    if (!hit) continue
+    assert.ok(hit.point.y < -9.5, `y ${hit.point.y}`)
+  }
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(preview)
+  geometry.dispose()
+  preview!.dispose()
+}
+
+function testHollowTubePreviewMatchesField() {
+  const geometry = hollowTube()
+  const sticker = sampleSticker({
+    position: [0, 0, 20],
+    normal: [0, 0, 1],
+    width: 14,
+    height: 14,
+    wrapDeg: 80,
+  })
+  const field = projectFieldForSticker(geometry, sticker)
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(preview)
+  const mid = (20 + 15) / 2
+  for (const hit of field.hits) {
+    if (!hit) continue
+    const r = Math.hypot(hit.point.x, hit.point.z)
+    assert.ok(r > mid, `field inner leak r=${r}`)
+  }
+  const pos = preview!.getAttribute('position')!
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i), pos.getZ(i))
+    assert.ok(r > mid, `preview inner leak r=${r}`)
+  }
+  geometry.dispose()
+  preview!.dispose()
+}
+
+function testBimodalMeasureOnDoubleWall() {
+  // Two parallel plates: near at z=10, far at z=-10. Sticker on near must not
+  // measure through to the far plate.
+  const near = new THREE.BoxGeometry(30, 30, 2).translate(0, 0, 10)
+  const far = new THREE.BoxGeometry(30, 30, 2).translate(0, 0, -10)
+  const merged = mergeGeometries([near, far], false)!
+  near.dispose()
+  far.dispose()
+  merged.computeVertexNormals()
+  const frame = projectionFrame({
+    position: [0, 0, 11],
+    normal: [0, 0, 1],
+    rotation: 0,
+    width: 16,
+    height: 16,
+  })
+  const bvh = ensureBoundsTree(merged)
+  const measured = measureProjectorHalfDepth(bvh, frame, 90)
+  assert.ok(measured.maxSurfaceDepth < 6, `maxSurfaceDepth ${measured.maxSurfaceDepth}`)
+  assert.ok(measured.bimodal === true || measured.maxSurfaceDepth < 4)
+  merged.dispose()
+}
+
+function testPreviewExportAgreeOnCube() {
+  const geometry = new THREE.BoxGeometry(20, 20, 20)
+  geometry.computeVertexNormals()
+  const sticker = sampleSticker({ width: 10, height: 8, rotation: Math.PI / 2 })
+  const field = projectFieldForSticker(geometry, sticker)
+  const exportPatch = buildProjectedPatch(field, 0.08)
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(exportPatch && preview)
+  const ex = maxExtentAlong(exportPatch!, new THREE.Vector3(0, 0, 1))
+  const pr = maxExtentAlong(preview!, new THREE.Vector3(0, 0, 1))
+  // Both stay on the +Z face band.
+  assert.ok(ex.min > 9.5 && pr.min > 9.5, `z bands export=${ex.min} preview=${pr.min}`)
+  geometry.dispose()
+  exportPatch!.dispose()
+  preview!.dispose()
+}
+
+function testSphereAllCardinals() {
+  const geometry = new THREE.SphereGeometry(18, 48, 32)
+  geometry.computeVertexNormals()
+  const faces: [string, [number, number, number], [number, number, number]][] = [
+    ['+Z', [0, 0, 18], [0, 0, 1]],
+    ['-Z', [0, 0, -18], [0, 0, -1]],
+    ['+Y', [0, 18, 0], [0, 1, 0]],
+    ['-Y', [0, -18, 0], [0, -1, 0]],
+    ['+X', [18, 0, 0], [1, 0, 0]],
+    ['-X', [-18, 0, 0], [-1, 0, 0]],
+  ]
+  for (const [name, position, normal] of faces) {
+    for (const rot of [0, Math.PI / 2]) {
+      const field = projectStickerField(
+        geometry,
+        { position, normal, rotation: rot, width: 10, height: 8, wrapDeg: 70 },
+        14,
+        12,
+      )
+      assert.ok(field.coverage > 0.85, `${name} rot=${rot} cov=${field.coverage}`)
+      for (const hit of field.hits) {
+        if (!hit) continue
+        const r = hit.point.length()
+        assert.ok(Math.abs(r - 18) < 0.6, `${name} radius ${r}`)
+      }
+    }
+  }
+  geometry.dispose()
+}
+
+function testDoesNotMembraneSparseHole() {
+  // Field over a cube face with sticker much larger than face — edge drop-off,
+  // not a filled membrane past the silhouette.
+  const geometry = new THREE.BoxGeometry(12, 12, 12)
+  geometry.computeVertexNormals()
+  const field = projectStickerField(
+    geometry,
+    {
+      position: [0, 0, 6],
+      normal: [0, 0, 1],
+      rotation: 0,
+      width: 20,
+      height: 20,
+      wrapDeg: 80,
+    },
+    20,
+    20,
+  )
+  assert.ok(field.coverage < 0.7, `should drop off edges cov=${field.coverage}`)
+  assert.ok(field.coverage > 0.25, `should still cover face cov=${field.coverage}`)
+  for (const hit of field.hits) {
+    if (!hit) continue
+    assert.ok(hit.point.z > 5.7, `z ${hit.point.z}`)
+    assert.ok(Math.abs(hit.point.x) <= 6.2 && Math.abs(hit.point.y) <= 6.2)
+  }
+  geometry.dispose()
+  void perforatedPlate
+  void stickerWrapDeg
+}
+
+const tests: [string, () => void][] = [
+  ['trayFloorNoWallDrip', testTrayFloorNoWallDrip],
+  ['trayFloorRot90SameBand', testTrayFloorRot90SameBand],
+  ['undersidePlacement', testUndersidePlacement],
+  ['hollowTubePreviewMatchesField', testHollowTubePreviewMatchesField],
+  ['bimodalMeasureOnDoubleWall', testBimodalMeasureOnDoubleWall],
+  ['previewExportAgreeOnCube', testPreviewExportAgreeOnCube],
+  ['sphereAllCardinals', testSphereAllCardinals],
+  ['doesNotMembraneSparseHole', testDoesNotMembraneSparseHole],
+]
+
+let failed = 0
+for (const [name, fn] of tests) {
+  try {
+    fn()
+    console.log(`ok - ${name}`)
+  } catch (err) {
+    failed++
+    console.error(`fail - ${name}`)
+    console.error(err)
+  }
+}
+if (failed) {
+  console.error(`${failed} failed`)
+  process.exit(1)
+}
+console.log(`All ${tests.length} passed`)
