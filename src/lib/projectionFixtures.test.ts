@@ -108,7 +108,11 @@ function testBenchyCabinStaysExterior() {
 
 function testBenchyHullRot90Parity() {
   const geometry = loadAppScaledStl('public/fixtures/benchy.stl')
-  const base = {
+  const base: {
+    position: [number, number, number]
+    normal: [number, number, number]
+    wrapDeg: number
+  } = {
     position: [-5.499405680554812, 0.5154393985376414, -31.99946784973144],
     normal: [0, 0, -1],
     wrapDeg: 90,

@@ -16,7 +16,7 @@ export function usePosterizedImage(
   maxColors: number,
   enabled: boolean,
   objectFilament: Filament | null = null,
-  thicknessMm = 0.2,
+  thicknessMm = 0.4,
 ): string {
   const filamentKey = filaments
     .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)

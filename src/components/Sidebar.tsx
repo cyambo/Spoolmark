@@ -6,6 +6,7 @@ import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -63,9 +64,11 @@ export function Sidebar({
     () =>
       buildFilamentMixPalette(store.filaments, 32, {
         objectFilament,
-        thicknessMm: store.selectedSticker?.shellMm ?? 0.2,
+        thicknessMm: store.selectedSticker
+          ? stickerMatchThicknessMm(store.selectedSticker)
+          : 0.4,
       }).length,
-    [store.filaments, objectFilament, store.selectedSticker?.shellMm],
+    [store.filaments, objectFilament, store.selectedSticker],
   )
 
   const colorSliderMax = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
@@ -460,7 +463,7 @@ export function Sidebar({
                 filaments={store.filaments}
                 maxColors={store.selectedSticker.maxColors}
                 objectFilament={objectFilament}
-                thicknessMm={store.selectedSticker.shellMm}
+                thicknessMm={stickerMatchThicknessMm(store.selectedSticker)}
               />
             )}
 
@@ -563,6 +566,31 @@ export function Sidebar({
                     })
                   }
                 />
+                {store.colorMode === 'filament' && (
+                  <span className="meta">Also used as TD match thickness for raise stickers</span>
+                )}
+              </label>
+            )}
+            {store.selectedSticker.mode === 'color' && (
+              <label>
+                Shell (mm)
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1.5}
+                  step={0.05}
+                  value={store.selectedSticker.shellMm}
+                  onChange={(e) =>
+                    store.updateSticker(store.selectedSticker!.id, {
+                      shellMm: Number(e.target.value),
+                    })
+                  }
+                />
+                {store.colorMode === 'filament' && (
+                  <span className="meta">
+                    Thicker → less object-filament bleed in posterize matching
+                  </span>
+                )}
               </label>
             )}
             {store.colorMode === 'filament' && (
@@ -652,9 +680,12 @@ export function Sidebar({
               setExporting(true)
               try {
                 const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
+                const thicknessMm = store.selectedSticker
+                  ? stickerMatchThicknessMm(store.selectedSticker)
+                  : 0.4
                 const palette = buildFilamentMixPalette(store.filaments, 32, {
                   objectFilament,
-                  thicknessMm: 0.2,
+                  thicknessMm,
                 })
                 await exportPrintableGlb({
                   baseGeometry: geometryRef.current,
@@ -704,7 +735,7 @@ function StickerListItem({
     sticker.maxColors,
     colorMode === 'filament',
     objectFilament,
-    sticker.shellMm,
+    stickerMatchThicknessMm(sticker),
   )
 
   return (

@@ -32,10 +32,20 @@ export function normalizeStickerMode(mode: string): StickerMode {
   return 'color'
 }
 
+/** Printed sticker depth (mm) — also the optical thickness for TD matching. */
 export function stickerDepthMm(mode: StickerMode | string, raiseMm: number, shellMm: number) {
   const m = normalizeStickerMode(mode)
   if (m === 'raise') return Math.max(0.05, raiseMm)
   return Math.max(0.05, shellMm)
+}
+
+/** TD-matching thickness: raise uses raiseMm, color uses shellMm. */
+export function stickerMatchThicknessMm(sticker: {
+  mode: StickerMode | string
+  raiseMm: number
+  shellMm: number
+}): number {
+  return stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm)
 }
 
 /** Offset along normal so the shell sits mostly outside the surface. */
