@@ -4,8 +4,9 @@ import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry } from './manifold'
-import { buildProjectedMixParts } from './projectedStickers'
+import { buildMixPartsFromResolvedLayer } from './projectedStickers'
 import { stickerMatchThicknessMm } from './stickerFrame'
+import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 
 function escapeXml(s: string): string {
   return s
@@ -34,14 +35,6 @@ function geometryToMeshXml(geometry: THREE.BufferGeometry): string {
 
   geo.dispose()
   return `<vertices>\n${vertices.join('\n')}\n</vertices>\n<triangles>\n${triangles.join('\n')}\n</triangles>`
-}
-
-async function buildStickerGeometriesByMix(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  mixes: FilamentMix[],
-): Promise<Map<number, THREE.BufferGeometry>> {
-  return buildProjectedMixParts(baseGeometry, sticker, mixes)
 }
 
 function mixSlotName(mix: FilamentMix, filaments: Filament[]): string {
@@ -206,6 +199,7 @@ export async function resolveExportMixSlots(
   stickers: Sticker[],
   maxColorsPerSticker: number,
   objectFilament?: Filament | null,
+  resolvedStack?: ResolvedStackLayer[],
 ): Promise<FilamentMix[]> {
   const thicknessMm =
     stickers.length > 0
@@ -223,18 +217,31 @@ export async function resolveExportMixSlots(
     if (m.isPure) usedIds.add(m.id)
   }
 
-  for (const sticker of stickers) {
-    const k = Math.min(Math.max(sticker.maxColors, filaments.length), maxColorsPerSticker, 32)
-    const stickerPalette = buildFilamentMixPalette(filaments, 32, {
-      objectFilament,
-      thicknessMm: stickerMatchThicknessMm(sticker),
-    })
-    const selected = await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
-    for (const m of selected) usedIds.add(m.id)
+  if (resolvedStack) {
+    for (const layer of resolvedStack) {
+      for (const m of layer.mixes) usedIds.add(m.id)
+    }
+  } else {
+    for (const sticker of stickers) {
+      const k = Math.min(Math.max(sticker.maxColors, filaments.length), maxColorsPerSticker, 32)
+      const stickerPalette = buildFilamentMixPalette(filaments, 32, {
+        objectFilament,
+        thicknessMm: stickerMatchThicknessMm(sticker),
+      })
+      const selected = await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
+      for (const m of selected) usedIds.add(m.id)
+    }
+  }
+
+  const byId = new Map(fullPalette.map((m) => [m.id, m]))
+  if (resolvedStack) {
+    for (const layer of resolvedStack) {
+      for (const m of layer.mixes) byId.set(m.id, m)
+    }
   }
 
   const pures = fullPalette.filter((m) => m.isPure)
-  const mixes = fullPalette.filter((m) => !m.isPure && usedIds.has(m.id))
+  const mixes = [...byId.values()].filter((m) => !m.isPure && usedIds.has(m.id))
   return [...pures, ...mixes]
 }
 
@@ -272,12 +279,21 @@ export async function exportPrintable3mf(options: {
   )
   const objectFilament = filaments[objectFilamentIndex] ?? filaments[0]
 
+  // Bottom→top stack: TD/alpha compositing + offset-stack lifts for overlaps.
+  const resolvedStack = await resolveFilamentStack({
+    baseGeometry,
+    stickers,
+    filaments,
+    objectFilament,
+  })
+
   const maxPerSticker = Math.max(...stickers.map((s) => s.maxColors), filaments.length)
   const exportSlots = await resolveExportMixSlots(
     filaments,
     stickers,
     maxPerSticker,
     objectFilament,
+    resolvedStack,
   )
   const warnedOver16 = exportSlots.length > 16
 
@@ -304,14 +320,10 @@ export async function exportPrintable3mf(options: {
     geometry: baseGeo,
   })
 
-  for (const sticker of stickers) {
-    const k = Math.min(Math.max(sticker.maxColors, filaments.length), 32)
-    const fullPalette = buildFilamentMixPalette(filaments, 32, {
-      objectFilament,
-      thicknessMm: stickerMatchThicknessMm(sticker),
-    })
-    const selected = await selectMixesForImage(sticker.imageDataUrl, fullPalette, k)
-    const geoms = await buildStickerGeometriesByMix(baseGeometry, sticker, selected)
+  for (let li = 0; li < resolvedStack.length; li++) {
+    const layer = resolvedStack[li]
+    const selected = layer.mixes
+    const geoms = buildMixPartsFromResolvedLayer(layer, resolvedStack.slice(0, li))
 
     for (const [localIdx, geo] of geoms) {
       const mix = selected[localIdx]
@@ -321,12 +333,11 @@ export async function exportPrintable3mf(options: {
       }
       let si = slotIndex.get(mix.id)
       if (si == null) {
-        // Shouldn't happen — append just in case
         si = exportSlots.length
         exportSlots.push(mix)
         slotIndex.set(mix.id, si)
       }
-      const partName = `${sticker.name}_${mixSlotName(mix, filaments)}`
+      const partName = `${layer.sticker.name}_${mixSlotName(mix, filaments)}`
       const { geometry: solidGeo } = await ensureManifoldGeometry(geo, partName)
       geo.dispose()
       parts.push({

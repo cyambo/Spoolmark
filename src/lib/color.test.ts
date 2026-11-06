@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  apparentOverBaseWithAlpha,
   colorDistance,
   estimateTd,
   hexToRgb,
@@ -69,6 +70,16 @@ function testDefaultShellLessTransmissiveThanOld02() {
   assert.ok(thick < 0.75, `0.4mm @ TD1.2 should be under 75% transmit, got ${thick}`)
 }
 
+function testApparentWithAlpha() {
+  assert.equal(apparentOverBaseWithAlpha('#FF0000', '#00FF00', 1, 0.4, 0), '#00FF00')
+  const solid = apparentOverBaseWithAlpha('#FF0000', '#00FF00', 100, 0.4, 255)
+  // Very high TD ≈ transparent top → mostly base; use low TD for opaque top
+  const opaque = apparentOverBaseWithAlpha('#FF0000', '#00FF00', 0.2, 0.8, 255)
+  const o = hexToRgb(opaque)
+  assert.ok(o.r > 200 && o.g < 80, `opaque red-over-green got ${opaque}`)
+  void solid
+}
+
 const tests: [string, () => void][] = [
   ['estimateTdNearBlackIsOpaque', testEstimateTdNearBlackIsOpaque],
   ['estimateTdBrightPastelsTransmit', testEstimateTdBrightPastelsTransmit],
@@ -77,6 +88,7 @@ const tests: [string, () => void][] = [
   ['labDistancePreferPerceptual', testLabDistancePreferPerceptual],
   ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],
   ['defaultShellLessTransmissiveThanOld02', testDefaultShellLessTransmissiveThanOld02],
+  ['apparentWithAlpha', testApparentWithAlpha],
 ]
 
 let failed = 0

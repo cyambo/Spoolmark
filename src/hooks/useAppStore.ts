@@ -255,6 +255,21 @@ export function useAppStore() {
     setSelectedStickerId((cur) => (cur === id ? null : cur))
   }, [])
 
+  /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
+  const moveSticker = useCallback((id: string, delta: number) => {
+    setStickers((prev) => {
+      const i = prev.findIndex((s) => s.id === id)
+      if (i < 0) return prev
+      const j = i + delta
+      if (j < 0 || j >= prev.length) return prev
+      const next = [...prev]
+      const [item] = next.splice(i, 1)
+      next.splice(j, 0, item)
+      return next
+    })
+    setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
+  }, [])
+
   const setStickerMode = useCallback(
     (id: string, mode: StickerMode) => {
       updateSticker(id, { mode: normalizeStickerMode(mode) })
@@ -293,6 +308,7 @@ export function useAppStore() {
     placeStickerAt,
     updateSticker,
     removeSticker,
+    moveSticker,
     setStickerMode,
   }
 }

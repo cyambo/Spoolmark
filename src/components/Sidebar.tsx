@@ -431,16 +431,25 @@ export function Sidebar({
           </button>
         )}
 
+        <p className="hint">
+          List order is the print stack — bottom first, top last. Overlaps composite with TD +
+          alpha; upper shells offset outward.
+        </p>
         <ul className="sticker-list">
-          {store.stickers.map((s) => (
+          {store.stickers.map((s, i) => (
             <StickerListItem
               key={s.id}
               sticker={s}
+              index={i}
+              total={store.stickers.length}
               active={store.selectedStickerId === s.id}
               colorMode={store.colorMode}
               filaments={store.filaments}
               objectFilament={objectFilament}
+              stickers={store.stickers}
+              getGeometry={() => geometryRef.current}
               onSelect={() => store.setSelectedStickerId(s.id)}
+              onMove={(delta) => store.moveSticker(s.id, delta)}
             />
           ))}
         </ul>
@@ -464,8 +473,35 @@ export function Sidebar({
                 maxColors={store.selectedSticker.maxColors}
                 objectFilament={objectFilament}
                 thicknessMm={stickerMatchThicknessMm(store.selectedSticker)}
+                stickers={store.stickers}
+                stickerId={store.selectedSticker.id}
+                getGeometry={() => geometryRef.current}
               />
             )}
+
+            <div className="mode-row">
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={
+                  store.stickers.findIndex((s) => s.id === store.selectedSticker!.id) <= 0
+                }
+                onClick={() => store.moveSticker(store.selectedSticker!.id, -1)}
+              >
+                Stack down
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={
+                  store.stickers.findIndex((s) => s.id === store.selectedSticker!.id) >=
+                  store.stickers.length - 1
+                }
+                onClick={() => store.moveSticker(store.selectedSticker!.id, 1)}
+              >
+                Stack up
+              </button>
+            </div>
 
             <div className="mode-row">
               {MODES.map((m) => (
@@ -692,7 +728,9 @@ export function Sidebar({
                   baseColor: objectFilament?.color ?? '#CCCCCC',
                   baseName: `${baseName}_base`,
                   stickers: store.stickers,
+                  filaments: store.filaments,
                   mixes: palette,
+                  objectFilament,
                   colorMode: 'filament',
                   filename: `${baseName}-stickers.glb`,
                 })
@@ -716,18 +754,28 @@ export function Sidebar({
 
 function StickerListItem({
   sticker,
+  index,
+  total,
   active,
   colorMode,
   filaments,
   objectFilament,
+  stickers,
+  getGeometry,
   onSelect,
+  onMove,
 }: {
   sticker: AppStore['stickers'][number]
+  index: number
+  total: number
   active: boolean
   colorMode: AppStore['colorMode']
   filaments: AppStore['filaments']
   objectFilament: AppStore['filaments'][number] | null
+  stickers: AppStore['stickers']
+  getGeometry: () => THREE.BufferGeometry | null
   onSelect: () => void
+  onMove: (delta: number) => void
 }) {
   const thumb = usePosterizedImage(
     sticker.imageDataUrl,
@@ -736,6 +784,9 @@ function StickerListItem({
     colorMode === 'filament',
     objectFilament,
     stickerMatchThicknessMm(sticker),
+    colorMode === 'filament'
+      ? { stickers, stickerId: sticker.id, getBaseGeometry: getGeometry }
+      : undefined,
   )
 
   return (
@@ -746,8 +797,34 @@ function StickerListItem({
         onClick={onSelect}
       >
         <img src={thumb} alt="" />
-        <span>{sticker.name}</span>
+        <span>
+          {sticker.name}
+          <span className="meta">
+            {' '}
+            · {index === 0 ? 'bottom' : index === total - 1 ? 'top' : `L${index + 1}`}
+          </span>
+        </span>
       </button>
+      <div className="mode-row">
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={index <= 0}
+          onClick={() => onMove(-1)}
+          title="Move toward bottom"
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={index >= total - 1}
+          onClick={() => onMove(1)}
+          title="Move toward top"
+        >
+          ↑
+        </button>
+      </div>
     </li>
   )
 }
@@ -758,12 +835,18 @@ function PosterizePreview({
   maxColors,
   objectFilament,
   thicknessMm,
+  stickers,
+  stickerId,
+  getGeometry,
 }: {
   imageDataUrl: string
   filaments: AppStore['filaments']
   maxColors: number
   objectFilament: AppStore['filaments'][number] | null
   thicknessMm: number
+  stickers: AppStore['stickers']
+  stickerId: string
+  getGeometry: () => THREE.BufferGeometry | null
 }) {
   const poster = usePosterizedImage(
     imageDataUrl,
@@ -772,6 +855,7 @@ function PosterizePreview({
     true,
     objectFilament,
     thicknessMm,
+    { stickers, stickerId, getBaseGeometry: getGeometry },
   )
 
   return (
@@ -783,7 +867,7 @@ function PosterizePreview({
         </figure>
         <figure>
           <img src={poster} alt="Posterized" />
-          <figcaption>Over object filament</figcaption>
+          <figcaption>Stacked over underlayers</figcaption>
         </figure>
       </div>
     </div>
