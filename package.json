@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "tsx src/lib/stickerSilhouette.test.ts && tsx src/lib/manifold.test.ts && tsx src/lib/stickerProjection.test.ts && tsx src/lib/projectedStickers.test.ts && tsx src/lib/projectionPolicy.test.ts && tsx src/lib/projectionExtreme.test.ts && tsx src/lib/projectionFixtures.test.ts && tsx src/lib/td1s.test.ts && tsx src/lib/color.test.ts && tsx src/lib/projectedMixMasks.test.ts && tsx src/lib/stickerStack.test.ts",
+    "test": "tsx src/lib/stickerSilhouette.test.ts && tsx src/lib/manifold.test.ts && tsx src/lib/stickerProjection.test.ts && tsx src/lib/projectedStickers.test.ts && tsx src/lib/projectionPolicy.test.ts && tsx src/lib/projectionExtreme.test.ts && tsx src/lib/projectionFixtures.test.ts && tsx src/lib/td1s.test.ts && tsx src/lib/color.test.ts && tsx src/lib/projectedMixMasks.test.ts && tsx src/lib/stickerStack.test.ts && tsx src/lib/export3mf.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
