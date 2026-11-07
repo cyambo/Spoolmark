@@ -198,11 +198,53 @@ function testBrainTopRot90StillCovers() {
   geometry.dispose()
 }
 
+/** User repro: 96×96 sticker on brain underside must not paint through the top. */
+function testBrainOversizedUndersideStaysLocal() {
+  const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
+  const underside = {
+    position: [0, -35.95, 0.28],
+    normal: [-0.481, -0.841, 0.248],
+    w: 96,
+    h: 96,
+    rot: 0.75 * Math.PI,
+    wrapDeg: 110,
+  }
+  const sticker = asSticker(underside)
+  const depth = measureProjectorHalfDepth(
+    ensureBoundsTree(geometry),
+    projectionFrame(sticker),
+    stickerWrapDeg(sticker),
+  )
+  assert.ok(
+    depth.maxSurfaceDepth < 14,
+    `96mm underside depth ${depth.maxSurfaceDepth}`,
+  )
+  assert.ok(depth.oversized, '96mm footprint should flag oversized')
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(preview)
+  const pos = preview!.getAttribute('position')!
+  let maxY = -Infinity
+  let aboveMid = 0
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i)
+    maxY = Math.max(maxY, y)
+    if (y > 0) aboveMid++
+  }
+  assert.ok(maxY < 5, `painted through top maxY=${maxY}`)
+  assert.ok(aboveMid / pos.count < 0.05, `too many verts above mid ${aboveMid}/${pos.count}`)
+  // Oversized path uses the span-checked field mesh — expect a real contact
+  // patch, not empty / crumb geometry.
+  assert.ok(pos.count > 200, `underside preview too sparse ${pos.count}`)
+  geometry.dispose()
+  preview!.dispose()
+}
+
 const tests: [string, () => void][] = [
   ['benchyCabinStaysExterior', testBenchyCabinStaysExterior],
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
   ['brainUndersideDepthClamped', testBrainUndersideDepthClamped],
   ['brainTopRot90StillCovers', testBrainTopRot90StillCovers],
+  ['brainOversizedUndersideStaysLocal', testBrainOversizedUndersideStaysLocal],
 ]
 
 let failed = 0

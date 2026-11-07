@@ -46,6 +46,18 @@ function testBimodalWhenMedianIsFar() {
   assert.ok(band.p50 > 10, `expected far median ${band.p50}`)
 }
 
+/** Huge sticker on a convoluted mesh: shallow band + long deep tail. */
+function testLongTailClampOnHugeFootprint() {
+  const depths = [
+    ...Array.from({ length: 20 }, () => 0),
+    ...Array.from({ length: 10 }, (_, i) => 5 + i * 0.3),
+    ...Array.from({ length: 10 }, (_, i) => 18 + i * 1.5),
+  ].sort((a, b) => a - b)
+  const band = selectSurfaceBandDepth(depths)
+  assert.ok(band.maxSurface < 12, `maxSurface ${band.maxSurface}`)
+  assert.ok(band.p90 - band.p50 > 10, 'expected long tail')
+}
+
 /** Flat tray with a few right-angle wall hits must clamp. */
 function testFlatTrayClampsWallHits() {
   const depths = [
@@ -63,6 +75,7 @@ const tests: [string, () => void][] = [
   ['grooveDepthsStayContinuous', testGrooveDepthsStayContinuous],
   ['bimodalHollowCutsFarWall', testBimodalHollowCutsFarWall],
   ['bimodalWhenMedianIsFar', testBimodalWhenMedianIsFar],
+  ['longTailClampOnHugeFootprint', testLongTailClampOnHugeFootprint],
   ['flatTrayClampsWallHits', testFlatTrayClampsWallHits],
 ]
 

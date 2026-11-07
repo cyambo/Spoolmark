@@ -122,7 +122,8 @@ function testPreviewFollowsDeepGrooves() {
   }
   assert.ok(minY < -2.5, `preview min y ${minY}`)
   assert.ok(maxY > 2, `preview max y ${maxY}`)
-  assert.ok(previewDecalDepth(8) >= 16)
+  const decalDepth = previewDecalDepth(8)
+  assert.ok(decalDepth >= 16 && decalDepth <= 22, `decalDepth ${decalDepth}`)
   geometry.dispose()
   patch!.dispose()
 }

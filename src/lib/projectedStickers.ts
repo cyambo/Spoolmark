@@ -80,12 +80,19 @@ export function projectFieldForSticker(
 export function previewPatchOffset(ghost = false) {
   // Geometric lift above the surface. Soft polygonOffset alone is not enough on
   // SwiftShader / dense meshes — stickers otherwise fail the depth test and vanish.
-  return ghost ? 0.35 : 0.28
+  return ghost ? 0.45 : 0.4
 }
 
-export function previewProjectRes(sticker: { projectRes?: number }, ghost = false) {
+export function previewProjectRes(
+  sticker: { projectRes?: number; width?: number; height?: number },
+  ghost = false,
+) {
   const base = sticker.projectRes ?? 20
-  return ghost ? Math.min(base, 16) : Math.max(base, 28)
+  const span = Math.hypot(sticker.width ?? 20, sticker.height ?? 20)
+  // Huge footprints need denser UV samples so field gating / export shells
+  // don't Swiss-cheese the contact region on folded meshes.
+  const sized = Math.min(64, Math.max(base, Math.round(span / 2.2)))
+  return ghost ? Math.min(sized, 16) : Math.max(sized, 28)
 }
 
 /**
@@ -93,17 +100,26 @@ export function previewProjectRes(sticker: { projectRes?: number }, ghost = fals
  * grooves on both sides of the plane, capped so huge stickers stay tractable.
  */
 export function previewDecalDepth(maxSurfaceDepth: number) {
-  const reach = Math.max(0.6, maxSurfaceDepth + 0.85)
-  return Math.min(56, Math.max(2.4, reach * 2))
+  // DecalGeometry's Z size is the full box depth centered on the sticker plane,
+  // so we need ~2× the measured surface band. Cap hard so a blown measurement
+  // (pre-cap) cannot open a mesh-engulfing box that paints flat slabs through
+  // the mesh (96mm brain underside).
+  const full = 2 * (Math.max(0.6, maxSurfaceDepth) + 0.5)
+  return Math.min(18, Math.max(2.4, full))
 }
 
 /** True when a Decal UV sits on (or next to) a live field sample. */
-function fieldCoversUv(field: ProjectionField, u: number, v: number): boolean {
+function fieldCoversUv(
+  field: ProjectionField,
+  u: number,
+  v: number,
+  radius = 1,
+): boolean {
   const cols = field.gridW + 1
   const i0 = Math.round(THREE.MathUtils.clamp(u, 0, 1) * field.gridW)
   const j0 = Math.round(THREE.MathUtils.clamp(v, 0, 1) * field.gridH)
-  for (let dj = -1; dj <= 1; dj++) {
-    for (let di = -1; di <= 1; di++) {
+  for (let dj = -radius; dj <= radius; dj++) {
+    for (let di = -radius; di <= radius; di++) {
       const i = i0 + di
       const j = j0 + dj
       if (i < 0 || j < 0 || i > field.gridW || j > field.gridH) continue
@@ -125,6 +141,7 @@ function filterDecalToSurfaceBand(
   wrapDeg: number,
   offset: number,
   field?: ProjectionField | null,
+  fieldRadius = 2,
 ): THREE.BufferGeometry | null {
   const pos = decal.getAttribute('position')
   const uv = decal.getAttribute('uv')
@@ -147,6 +164,10 @@ function filterDecalToSurfaceBand(
 
   const nrm = decal.getAttribute('normal')
 
+  // Drop Decal tris that bridge across grooves / cut through volume — those
+  // show up as the flat colored slabs and "shreds" on brain-like meshes.
+  const maxEdge = Math.max(1.8, maxSurfaceDepth * 0.55 + 1.1)
+
   for (let i = 0; i + 2 < pos.count; i += 3) {
     a.fromBufferAttribute(pos, i)
     b.fromBufferAttribute(pos, i + 1)
@@ -154,6 +175,27 @@ function filterDecalToSurfaceBand(
     centroid.copy(a).add(b).add(c).multiplyScalar(1 / 3)
     const depth = frame.origin.dot(frame.z) - centroid.dot(frame.z)
     if (depth > depthLimit || depth < -ridge) continue
+
+    const ab = a.distanceTo(b)
+    const bc = b.distanceTo(c)
+    const ca = c.distanceTo(a)
+    if (ab > maxEdge || bc > maxEdge || ca > maxEdge) continue
+
+    // All three verts must sit in the near band — centroid-only lets a tri
+    // span from a ridge into a far wall and still pass.
+    const da = frame.origin.dot(frame.z) - a.dot(frame.z)
+    const db = frame.origin.dot(frame.z) - b.dot(frame.z)
+    const dc = frame.origin.dot(frame.z) - c.dot(frame.z)
+    if (
+      da > depthLimit ||
+      db > depthLimit ||
+      dc > depthLimit ||
+      da < -ridge ||
+      db < -ridge ||
+      dc < -ridge
+    ) {
+      continue
+    }
 
     e1.subVectors(b, a)
     e2.subVectors(c, a)
@@ -166,7 +208,7 @@ function filterDecalToSurfaceBand(
     // Decal v=0 is projector -Y; sticker images / field use v=0 at the top (+frame.y).
     const cu = (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3
     const cv = 1 - (uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2)) / 3
-    if (field && !fieldCoversUv(field, cu, cv)) continue
+    if (field && !fieldCoversUv(field, cu, cv, fieldRadius)) continue
 
     // Offset along the triangle normal (not projector Z) so steep groove walls
     // stay seated on the surface instead of sliding up onto ridges.
@@ -199,7 +241,11 @@ function buildDecalPreviewPatch(
   const frame = projectionFrame(sticker)
   const wrapDeg = stickerWrapDeg(sticker)
   const bvh = ensureBoundsTree(baseGeometry)
-  const { maxSurfaceDepth } = measureProjectorHalfDepth(bvh, frame, wrapDeg)
+  const { maxSurfaceDepth, bimodal, oversized } = measureProjectorHalfDepth(
+    bvh,
+    frame,
+    wrapDeg,
+  )
   const depth = previewDecalDepth(maxSurfaceDepth)
 
   const mesh = new THREE.Mesh(baseGeometry)
@@ -221,13 +267,17 @@ function buildDecalPreviewPatch(
     return null
   }
 
+  // Oversized footprints already have a hard depth fence — field-gating then
+  // shreds the Decal wherever the sparse overhang field has holes. Keep the
+  // field gate for hollow/bimodal shells where depth alone is not enough.
+  const gateField = bimodal ? field : oversized ? null : field
   const filtered = filterDecalToSurfaceBand(
     decal,
     frame,
     maxSurfaceDepth,
     wrapDeg,
     offset,
-    field,
+    gateField,
   )
   decal.dispose()
   return filtered
@@ -256,6 +306,16 @@ export function buildProjectedPreviewPatch(
     buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
 
   if (field.coverage < 0.12) return fieldPatch()
+
+  const measured = measureProjectorHalfDepth(
+    ensureBoundsTree(baseGeometry),
+    projectionFrame(sticker),
+    stickerWrapDeg(sticker),
+  )
+  // Oversized footprints: Decal either punches flat slabs through the mesh or
+  // shreds into ridge-only crumbs. Prefer the raycast field mesh (same path as
+  // export), which stays on the contact surface after cell-span rejection.
+  if (measured.oversized) return fieldPatch()
 
   const decal = buildDecalPreviewPatch(baseGeometry, sticker, offset, field)
   if (!decal) return fieldPatch()

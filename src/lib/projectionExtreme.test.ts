@@ -279,6 +279,43 @@ function testDoesNotMembraneSparseHole() {
   void stickerWrapDeg
 }
 
+/** A sticker larger than the model must not Decal-paint through the whole mesh. */
+function testOversizedStickerDoesNotEngulfCube() {
+  const geometry = new THREE.BoxGeometry(20, 20, 20)
+  geometry.computeVertexNormals()
+  const sticker = sampleSticker({
+    position: [0, -10, 0],
+    normal: [0, -1, 0],
+    width: 96,
+    height: 96,
+    wrapDeg: 110,
+  })
+  const bvh = ensureBoundsTree(geometry)
+  const depth = measureProjectorHalfDepth(
+    bvh,
+    projectionFrame(sticker),
+    stickerWrapDeg(sticker),
+  )
+  assert.ok(
+    depth.maxSurfaceDepth < 8,
+    `oversized maxSurfaceDepth ${depth.maxSurfaceDepth}`,
+  )
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(preview)
+  const pos = preview!.getAttribute('position')!
+  let maxY = -Infinity
+  let minY = Infinity
+  for (let i = 0; i < pos.count; i++) {
+    minY = Math.min(minY, pos.getY(i))
+    maxY = Math.max(maxY, pos.getY(i))
+  }
+  // Stay on the bottom face band — must not climb the full 20-unit cube.
+  assert.ok(maxY - minY < 6, `engulfed cube ySpan=${maxY - minY}`)
+  assert.ok(maxY < -6, `climbed up cube maxY=${maxY}`)
+  geometry.dispose()
+  preview!.dispose()
+}
+
 const tests: [string, () => void][] = [
   ['trayFloorNoWallDrip', testTrayFloorNoWallDrip],
   ['trayFloorRot90SameBand', testTrayFloorRot90SameBand],
@@ -288,6 +325,7 @@ const tests: [string, () => void][] = [
   ['previewExportAgreeOnCube', testPreviewExportAgreeOnCube],
   ['sphereAllCardinals', testSphereAllCardinals],
   ['doesNotMembraneSparseHole', testDoesNotMembraneSparseHole],
+  ['oversizedStickerDoesNotEngulfCube', testOversizedStickerDoesNotEngulfCube],
 ]
 
 let failed = 0
