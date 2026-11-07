@@ -2,6 +2,8 @@
 
 **Fully client-side** browser SPA — no backend, no API server. All STL parsing, stickers, TD-1S reads, and exports run in the browser. Host the built `dist/` folder on any static host.
 
+Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
+
 ## Modes
 
 ### Standard
@@ -31,6 +33,37 @@ Production static build:
 npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
+
+### Deploy (spoolmark.com)
+
+Pushes to `main` build and publish via GitHub Actions (`.github/workflows/pages.yml`). `public/CNAME` pins the custom domain.
+
+**One-time GitHub setup**
+
+1. Repo → **Settings → Pages**.
+2. Source: **GitHub Actions**.
+3. Under **Custom domain**, confirm `spoolmark.com` (the CNAME file should already show it).
+4. Enable **Enforce HTTPS** after DNS validates (can take a few minutes).
+
+Private repos need GitHub Pro (or make the repo public) for Pages.
+
+**Spaceship DNS** (replace the parking/launch records; keep Spaceship nameservers):
+
+| Type | Host | Value |
+| --- | --- | --- |
+| A | `@` | `185.199.108.153` |
+| A | `@` | `185.199.109.153` |
+| A | `@` | `185.199.110.153` |
+| A | `@` | `185.199.111.153` |
+| AAAA | `@` | `2606:50c0:8000::153` |
+| AAAA | `@` | `2606:50c0:8001::153` |
+| AAAA | `@` | `2606:50c0:8002::153` |
+| AAAA | `@` | `2606:50c0:8003::153` |
+| CNAME | `www` | `cyambo.github.io` |
+
+Remove any Spaceship parking / “launch” A or CNAME records that conflict. Propagation can take a few minutes to a few hours.
+
+You do **not** need Spaceship Shared Hosting — this app is a static `dist/` site.
 
 ### Apple Container (macOS, Apple silicon)
 
