@@ -105,7 +105,7 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
   // (pre-cap) cannot open a mesh-engulfing box that paints flat slabs through
   // the mesh (96mm brain underside).
   const full = 2 * (Math.max(0.6, maxSurfaceDepth) + 0.5)
-  return Math.min(18, Math.max(2.4, full))
+  return Math.min(14, Math.max(2.4, full))
 }
 
 /** True when a Decal UV sits on (or next to) a live field sample. */

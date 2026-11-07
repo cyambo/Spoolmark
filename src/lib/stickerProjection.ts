@@ -208,17 +208,20 @@ export function measureProjectorHalfDepth(
   }
   depths.sort((a, b) => a - b)
   const { maxSurface, bimodal, p50 } = selectSurfaceBandDepth(depths)
-  // Oversized stickers (e.g. 96mm on an 80-unit brain) otherwise treat the
-  // whole mesh as one continuous "groove band" and Decal-paint through it.
+  // Oversized stickers (e.g. 96mm on an ~80-unit brain) otherwise treat the
+  // whole mesh as one continuous "groove band" and paint through to the far
+  // side — the user's first-try was TOP face, not underside; "bottom" in the
+  // UI is stack order. Keep the plane slab thin so a tilted top projector
+  // cannot reach the opposite hemisphere.
   const span = Math.hypot(frame.width, frame.height)
-  const spanCap = Math.max(3.5, Math.min(14, span * 0.25 + 1.5))
+  const spanCap = Math.max(3.5, Math.min(8, span * 0.12 + 1.2))
   // Also never climb more than a fixed groove budget above the median surface.
-  const grooveCap = p50 + 8
+  const grooveCap = p50 + 5
   const capped = Math.min(maxSurface, spanCap, grooveCap)
   const maxSurfaceDepth = Math.max(0.5, capped)
   // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
   const halfDepth = Math.min(
-    18,
+    12,
     Math.max(1.2, maxSurfaceDepth + 0.75, Math.min(fallback, maxSurfaceDepth + 2)),
   )
   return {
@@ -310,7 +313,9 @@ function projectPoint(
   halfDepth: number,
   minDot: number,
   maxSurfaceDepth: number,
+  opts?: { allowSteep?: boolean },
 ): ProjectedHit | null {
+  const allowSteep = opts?.allowSteep !== false
   const lx = (u - 0.5) * frame.width
   const ly = (0.5 - v) * frame.height
 
@@ -347,7 +352,7 @@ function projectPoint(
         v,
         minDot,
         maxSurfaceDepth,
-        { allowSteep: true },
+        { allowSteep },
       )
       if (hit) return hit
     }
@@ -377,7 +382,7 @@ function projectPoint(
         v,
         minDot,
         maxSurfaceDepth,
-        { allowSteep: true },
+        { allowSteep },
       )
       if (hit) return hit
     }
@@ -428,7 +433,7 @@ function projectPoint(
     if (latSq > (Math.max(frame.width, frame.height) * 0.1) ** 2) continue
     if (snap.distance > halfDepth * 1.35) continue
     const hit = acceptHit(frame, snap.point, normal, u, v, minDot, maxSurfaceDepth, {
-      allowSteep: true,
+      allowSteep,
     })
     if (hit) return hit
   }
@@ -448,8 +453,18 @@ export function projectStickerField(
   const frame = projectionFrame(target)
   const bvh = ensureBoundsTree(geometry)
   const wrapDeg = stickerWrapDeg(target)
-  const { halfDepth, maxSurfaceDepth } = measureProjectorHalfDepth(bvh, frame, wrapDeg)
-  const minDot = Math.cos((wrapDeg * Math.PI) / 180)
+  const { halfDepth, maxSurfaceDepth, oversized } = measureProjectorHalfDepth(
+    bvh,
+    frame,
+    wrapDeg,
+  )
+  const wrapDot = Math.cos((wrapDeg * Math.PI) / 180)
+  // Huge stickers on organic meshes: a tilted plane slab + loose wrapDeg lets
+  // sidewall rays paint the far hemisphere (96mm on brain TOP looked like it
+  // shredded through to the bottom). Keep facing near the placement normal.
+  const minDot = oversized
+    ? Math.max(wrapDot, Math.cos((65 * Math.PI) / 180))
+    : wrapDot
   const start = snapOrigin(bvh, geometry, frame, halfDepth)
 
   const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH))
@@ -469,6 +484,7 @@ export function projectStickerField(
           halfDepth,
           minDot,
           maxSurfaceDepth,
+          { allowSteep: !oversized },
         )
       }
     }
@@ -488,6 +504,7 @@ export function projectStickerField(
     cellH,
     frame,
     maxSurfaceDepth,
+    !!oversized,
   )
   const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
@@ -580,15 +597,20 @@ function keepConnectedHits(
   cellH: number,
   frame?: ProjectionFrame,
   maxSurfaceDepth = 8,
+  oversized = false,
 ) {
   // Drop islands separated by openings (windows) so shells don't bridge.
   // Compare LATERAL distance in the sticker plane so ridge↔groove neighbors
   // (large depth delta, small UV step) stay connected on brain-like surfaces.
-  const limit = Math.max(cellW, cellH) * 3.6
+  const limit = Math.max(cellW, cellH) * (oversized ? 2.4 : 3.6)
   const limitSq = limit * limit
   // Reject UV neighbors that sit almost on the same projector ray but at very
   // different depths (roof → chimney / near wall → far cabin through a window).
-  const depthJumpLimit = Math.max(3.5, maxSurfaceDepth * 0.95 + 1.75)
+  // Oversized organic meshes: a loose jump walks the BFS around the silhouette
+  // onto the far hemisphere (96mm brain TOP → bottom shreds).
+  const depthJumpLimit = oversized
+    ? Math.max(1.8, maxSurfaceDepth * 0.35 + 0.6)
+    : Math.max(3.5, maxSurfaceDepth * 0.95 + 1.75)
   let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
   if (!hits[start]) {
     let best = -1
