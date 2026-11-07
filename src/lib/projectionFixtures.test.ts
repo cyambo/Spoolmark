@@ -143,8 +143,9 @@ function testBenchyHullRot90Parity() {
 
 function testBrainUndersideDepthClamped() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
-  // Historical bad placement: underside of the cut cavity used to measure ~18–26
-  // and drip/punch through the hollow tray.
+  // Small underside placement — necessary but NOT sufficient. A 28×16 sticker
+  // never opens the long-tail depth band the way a 96×96 first-try does; see
+  // testFirstTry96mmBrainUnderside for that repro.
   const underside = {
     position: [0, -35.95, 0.28],
     normal: [-0.481, -0.841, 0.248],
@@ -198,8 +199,42 @@ function testBrainTopRot90StillCovers() {
   geometry.dispose()
 }
 
-/** User repro: 96×96 sticker on brain underside must not paint through the top. */
-function testBrainOversizedUndersideStaysLocal() {
+/**
+ * Count null samples that are fully enclosed by hits (true pinholes), not
+ * empty UV outside the silhouette / overhang.
+ */
+function enclosedPinholeFrac(field: {
+  hits: (unknown | null)[]
+  gridW: number
+  gridH: number
+}): number {
+  const cols = field.gridW + 1
+  let enclosed = 0
+  let interior = 0
+  for (let j = 1; j < field.gridH; j++) {
+    for (let i = 1; i < field.gridW; i++) {
+      const idx = j * cols + i
+      const neighbors = [
+        field.hits[j * cols + (i - 1)],
+        field.hits[j * cols + (i + 1)],
+        field.hits[(j - 1) * cols + i],
+        field.hits[(j + 1) * cols + i],
+      ]
+      if (neighbors.filter(Boolean).length < 4) continue
+      interior++
+      if (!field.hits[idx]) enclosed++
+    }
+  }
+  return interior === 0 ? 0 : enclosed / interior
+}
+
+/**
+ * THE first-try user repro that previously slipped past CI:
+ * one 96×96 sticker on the brain underside (filament-sized footprint on an
+ * ~80-unit model). Older tests only used ~28×16 here, which never blew the
+ * depth band into through-mesh Decal slabs.
+ */
+function testFirstTry96mmBrainUnderside() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
   const underside = {
     position: [0, -35.95, 0.28],
@@ -210,6 +245,10 @@ function testBrainOversizedUndersideStaysLocal() {
     wrapDeg: 110,
   }
   const sticker = asSticker(underside)
+  // Match the shell / mix knobs from the broken screenshot path.
+  sticker.shellMm = 0.8
+  sticker.maxColors = 12
+
   const depth = measureProjectorHalfDepth(
     ensureBoundsTree(geometry),
     projectionFrame(sticker),
@@ -220,21 +259,63 @@ function testBrainOversizedUndersideStaysLocal() {
     `96mm underside depth ${depth.maxSurfaceDepth}`,
   )
   assert.ok(depth.oversized, '96mm footprint should flag oversized')
+
+  const field = projectStickerField(geometry, sticker, 48, 48)
+  // Sticker overhangs the model so raw coverage is low — but INSIDE the
+  // contact region we must not be Swiss cheese (that reads as shredded).
+  assert.ok(
+    enclosedPinholeFrac(field) < 0.08,
+    `enclosed pinholes ${enclosedPinholeFrac(field)}`,
+  )
+  assert.ok(field.hits.some(Boolean), 'expected some underside hits')
+
   const preview = buildProjectedPreviewPatch(geometry, sticker)
-  assert.ok(preview)
+  assert.ok(preview, 'preview missing for first-try 96mm underside')
   const pos = preview!.getAttribute('position')!
   let maxY = -Infinity
   let aboveMid = 0
+  let minY = Infinity
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i)
     maxY = Math.max(maxY, y)
+    minY = Math.min(minY, y)
     if (y > 0) aboveMid++
   }
+  // The broken build drew flat slabs up through the brain (maxY near +40).
   assert.ok(maxY < 5, `painted through top maxY=${maxY}`)
   assert.ok(aboveMid / pos.count < 0.05, `too many verts above mid ${aboveMid}/${pos.count}`)
-  // Oversized path uses the span-checked field mesh — expect a real contact
-  // patch, not empty / crumb geometry.
+  assert.ok(minY < -30, `preview not on underside minY=${minY}`)
   assert.ok(pos.count > 200, `underside preview too sparse ${pos.count}`)
+
+  // Preview tris must not include long air-bridges (shred / slab edges).
+  const index = preview!.getIndex()
+  const a = new THREE.Vector3()
+  const b = new THREE.Vector3()
+  const c = new THREE.Vector3()
+  let longEdges = 0
+  let edges = 0
+  const triCount = index ? index.count / 3 : pos.count / 3
+  for (let t = 0; t < triCount; t++) {
+    const i0 = index ? index.getX(t * 3) : t * 3
+    const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
+    const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
+    a.fromBufferAttribute(pos, i0)
+    b.fromBufferAttribute(pos, i1)
+    c.fromBufferAttribute(pos, i2)
+    for (const [p, q] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      edges++
+      if (p.distanceTo(q) > 5) longEdges++
+    }
+  }
+  assert.ok(
+    longEdges / Math.max(1, edges) < 0.06,
+    `shreddy long edges ${longEdges}/${edges}`,
+  )
+
   geometry.dispose()
   preview!.dispose()
 }
@@ -244,7 +325,7 @@ const tests: [string, () => void][] = [
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
   ['brainUndersideDepthClamped', testBrainUndersideDepthClamped],
   ['brainTopRot90StillCovers', testBrainTopRot90StillCovers],
-  ['brainOversizedUndersideStaysLocal', testBrainOversizedUndersideStaysLocal],
+  ['firstTry96mmBrainUnderside', testFirstTry96mmBrainUnderside],
 ]
 
 let failed = 0

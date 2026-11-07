@@ -476,6 +476,9 @@ export function projectStickerField(
 
   const cellW = frame.width / gridW
   const cellH = frame.height / gridH
+  // Multiple passes: sealing one crack can enclose the next.
+  fillGridPinholes(hits, gridW, gridH)
+  fillGridPinholes(hits, gridW, gridH)
   fillGridPinholes(hits, gridW, gridH)
   const connected = keepConnectedHits(
     hits,
