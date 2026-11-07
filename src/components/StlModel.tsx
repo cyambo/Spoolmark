@@ -319,10 +319,8 @@ function ProjectedSticker({
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.15 : 0}
         polygonOffset
-        // Strong base pull for SwiftShader depth hide, plus stackIndex for
-        // multi-sticker offset stacking on the same surface.
-        polygonOffsetFactor={-50 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-50 - Math.max(0, stackIndex)}
+        polygonOffsetFactor={-80 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-80 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>

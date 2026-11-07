@@ -208,28 +208,32 @@ export function measureProjectorHalfDepth(
   }
   depths.sort((a, b) => a - b)
   const { maxSurface, bimodal, p50 } = selectSurfaceBandDepth(depths)
-  // Oversized stickers (e.g. 96mm on an ~80-unit brain) otherwise treat the
-  // whole mesh as one continuous "groove band" and paint through to the far
-  // side — the user's first-try was TOP face, not underside; "bottom" in the
-  // UI is stack order. Keep the plane slab thin so a tilted top projector
-  // cannot reach the opposite hemisphere.
+  // Only footprints that rival the whole model (~80 long axis) need the hard
+  // plane-slab clamp. Applying that clamp to normal ~12–40mm stickers was
+  // starving brain sulci and forcing the sparse "oversized" field path —
+  // which reads as shredded stickers on folded meshes.
   const span = Math.hypot(frame.width, frame.height)
-  const spanCap = Math.max(3.5, Math.min(8, span * 0.12 + 1.2))
-  // Also never climb more than a fixed groove budget above the median surface.
-  const grooveCap = p50 + 5
-  const capped = Math.min(maxSurface, spanCap, grooveCap)
-  const maxSurfaceDepth = Math.max(0.5, capped)
+  const oversized = span >= 64
+  let maxSurfaceDepth = Math.max(0.5, maxSurface)
+  if (oversized) {
+    const spanCap = Math.max(3.5, Math.min(8, span * 0.12 + 1.2))
+    const grooveCap = p50 + 5
+    maxSurfaceDepth = Math.max(0.5, Math.min(maxSurfaceDepth, spanCap, grooveCap))
+  } else {
+    // Local groove budget for normal stickers — enough for brain sulci without
+    // the huge-footprint through-mesh path.
+    maxSurfaceDepth = Math.max(0.5, Math.min(maxSurfaceDepth, p50 + 10, 16))
+  }
   // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
   const halfDepth = Math.min(
-    12,
-    Math.max(1.2, maxSurfaceDepth + 0.75, Math.min(fallback, maxSurfaceDepth + 2)),
+    oversized ? 12 : 22,
+    Math.max(1.2, maxSurfaceDepth + 0.75, Math.min(fallback, maxSurfaceDepth + 2.5)),
   )
   return {
     halfDepth,
     maxSurfaceDepth,
     bimodal,
-    /** True when sticker size forced a tighter depth than the raw band. */
-    oversized: capped < maxSurface - 0.05 || span >= 64,
+    oversized,
   }
 }
 

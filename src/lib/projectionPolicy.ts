@@ -99,18 +99,27 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
   }
 
   // Mostly-flat faces next to right-angle walls (trays / hollow cuts).
+  // Require the UPPER mid pack to stay flat too — brain ridges give a tiny p50
+  // with a continuous sulcus climb in p75+, and must NOT take this clamp
+  // (that starved groove depth and looked like peak-only shreds).
   if (p50 < 1.6 && p90 - p50 > 4) {
-    maxSurface = Math.min(maxSurface, Math.max(p50 + 1.25, p90 * 0.55, 1.0))
+    const p75 = sortedDepths[Math.floor(n * 0.75)]
+    if (p75 < 2.5) {
+      maxSurface = Math.min(maxSurface, Math.max(p50 + 1.25, p90 * 0.55, 1.0))
+    }
   }
   // Hollow shells: shallow near surface + deep interior cluster.
   if (p50 < 4 && p95 - p50 > 8) {
     maxSurface = Math.min(maxSurface, p50 + Math.max(3, (p90 - p50) * 1.6))
   }
-  // Long punch-through tail (huge stickers on convoluted meshes): p90 is far
-  // above the median even without a clean gap — clamp to a local groove budget
-  // that still reaches typical sulci without climbing the far cluster.
+  // Long punch-through tail: p90 is far above the median without a clean gap.
+  // Prefer p75 as the local-surface anchor when the mid pack already climbs
+  // (brain ridges → sulci). Using p50 alone starves grooves because ridge hits
+  // dominate the median. Huge footprints still get a hard spanCap in measure.
   if (p90 - p50 > 10) {
-    maxSurface = Math.min(maxSurface, p50 + 4)
+    const p75 = sortedDepths[Math.floor(n * 0.75)]
+    const base = p75 > p50 + 2 ? p75 : p50
+    maxSurface = Math.min(maxSurface, base + 6)
   }
   // After a bimodal cut, never climb back toward the far cluster.
   if (bimodal) {
