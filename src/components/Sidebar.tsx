@@ -6,6 +6,8 @@ import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import { stickerMatchThicknessMm } from '../lib/stickerFrame'
+import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -63,9 +65,11 @@ export function Sidebar({
     () =>
       buildFilamentMixPalette(store.filaments, 32, {
         objectFilament,
-        thicknessMm: store.selectedSticker?.shellMm ?? 0.2,
+        thicknessMm: store.selectedSticker
+          ? stickerMatchThicknessMm(store.selectedSticker)
+          : 0.4,
       }).length,
-    [store.filaments, objectFilament, store.selectedSticker?.shellMm],
+    [store.filaments, objectFilament, store.selectedSticker],
   )
 
   const colorSliderMax = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
@@ -173,7 +177,12 @@ export function Sidebar({
           store.setStatus('Add at least one filament')
           return
         }
-        const slicerLabel = store.slicerTarget === 'orca' ? 'Orca Slicer' : 'Bambu Studio'
+        const slicerLabel =
+          store.slicerTarget === 'orca'
+            ? 'Orca Slicer'
+            : store.slicerTarget === 'bambu'
+              ? 'Bambu Studio'
+              : 'PrusaSlicer'
         store.setStatus(`Building 3MF for ${slicerLabel}…`)
         const result = await exportPrintable3mf({
           baseGeometry: geometryRef.current,
@@ -184,12 +193,21 @@ export function Sidebar({
           slicer: store.slicerTarget,
           filename: `${baseName}-stickers.3mf`,
         })
-        const warn = result.warnedOver16
-          ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
-          : ''
+        const warn =
+          store.slicerTarget === 'prusa'
+            ? result.slotCount > 5
+              ? ` · note: ${result.slotCount} solid slots (MMU often has 5; XL has 5 tools)`
+              : ' · open as project'
+            : result.warnedOver16
+              ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
+              : ''
         const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
+        const mixLabel =
+          store.slicerTarget === 'prusa'
+            ? `${result.mixCount} solid mix slots`
+            : `${result.mixCount} mixes`
         store.setStatus(
-          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${result.mixCount} mixes)${warn}`,
+          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}`,
         )
       }
     } catch (err) {
@@ -316,6 +334,7 @@ export function Sidebar({
                     #{i + 1} · {f.color}
                     {f.td != null ? ` · TD ${f.td}` : ''}
                     {f.source === 'td1s' ? ' · TD-1S' : ''}
+                    {f.source === 'filamentcolors' ? ' · FilamentColors' : ''}
                     {store.baseFilamentId === f.id ? ' · object' : ''}
                   </span>
                 </div>
@@ -377,6 +396,18 @@ export function Sidebar({
             </div>
           )}
 
+          <FilamentLibraryPicker
+            disabled={scanning || store.filaments.length >= 16}
+            onAdd={(filament) => {
+              if (store.filaments.length >= 16) {
+                store.setStatus('Maximum 16 filaments')
+                return
+              }
+              store.addFilament(filament)
+            }}
+            onStatus={(message) => store.setStatus(message)}
+          />
+
           <button
             type="button"
             className="btn secondary"
@@ -428,16 +459,25 @@ export function Sidebar({
           </button>
         )}
 
+        <p className="hint">
+          List order is the print stack — bottom first, top last. Overlaps composite with TD +
+          alpha; upper shells offset outward.
+        </p>
         <ul className="sticker-list">
-          {store.stickers.map((s) => (
+          {store.stickers.map((s, i) => (
             <StickerListItem
               key={s.id}
               sticker={s}
+              index={i}
+              total={store.stickers.length}
               active={store.selectedStickerId === s.id}
               colorMode={store.colorMode}
               filaments={store.filaments}
               objectFilament={objectFilament}
+              stickers={store.stickers}
+              getGeometry={() => geometryRef.current}
               onSelect={() => store.setSelectedStickerId(s.id)}
+              onMove={(delta) => store.moveSticker(s.id, delta)}
             />
           ))}
         </ul>
@@ -460,9 +500,36 @@ export function Sidebar({
                 filaments={store.filaments}
                 maxColors={store.selectedSticker.maxColors}
                 objectFilament={objectFilament}
-                thicknessMm={store.selectedSticker.shellMm}
+                thicknessMm={stickerMatchThicknessMm(store.selectedSticker)}
+                stickers={store.stickers}
+                stickerId={store.selectedSticker.id}
+                getGeometry={() => geometryRef.current}
               />
             )}
+
+            <div className="mode-row">
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={
+                  store.stickers.findIndex((s) => s.id === store.selectedSticker!.id) <= 0
+                }
+                onClick={() => store.moveSticker(store.selectedSticker!.id, -1)}
+              >
+                Stack down
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={
+                  store.stickers.findIndex((s) => s.id === store.selectedSticker!.id) >=
+                  store.stickers.length - 1
+                }
+                onClick={() => store.moveSticker(store.selectedSticker!.id, 1)}
+              >
+                Stack up
+              </button>
+            </div>
 
             <div className="mode-row">
               {MODES.map((m) => (
@@ -563,6 +630,31 @@ export function Sidebar({
                     })
                   }
                 />
+                {store.colorMode === 'filament' && (
+                  <span className="meta">Also used as TD match thickness for raise stickers</span>
+                )}
+              </label>
+            )}
+            {store.selectedSticker.mode === 'color' && (
+              <label>
+                Shell (mm)
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1.5}
+                  step={0.05}
+                  value={store.selectedSticker.shellMm}
+                  onChange={(e) =>
+                    store.updateSticker(store.selectedSticker!.id, {
+                      shellMm: Number(e.target.value),
+                    })
+                  }
+                />
+                {store.colorMode === 'filament' && (
+                  <span className="meta">
+                    Thicker → less object-filament bleed in posterize matching
+                  </span>
+                )}
               </label>
             )}
             {store.colorMode === 'filament' && (
@@ -604,21 +696,28 @@ export function Sidebar({
         <h2>Export</h2>
         {store.colorMode === 'filament' && (
           <>
-            <p className="hint">Slicer target (same mix-slot format; tags the project for import)</p>
+            <p className="hint">Slicer target (tags the 3MF project for import)</p>
             <div className="mode-row">
               <button
                 type="button"
                 className={`chip ${store.slicerTarget === 'orca' ? 'on' : ''}`}
                 onClick={() => store.setSlicerTarget('orca')}
               >
-                Orca Slicer
+                Orca
               </button>
               <button
                 type="button"
                 className={`chip ${store.slicerTarget === 'bambu' ? 'on' : ''}`}
                 onClick={() => store.setSlicerTarget('bambu')}
               >
-                Bambu Studio
+                Bambu
+              </button>
+              <button
+                type="button"
+                className={`chip ${store.slicerTarget === 'prusa' ? 'on' : ''}`}
+                onClick={() => store.setSlicerTarget('prusa')}
+              >
+                Prusa
               </button>
             </div>
           </>
@@ -635,12 +734,16 @@ export function Sidebar({
               ? 'Download GLB'
               : store.slicerTarget === 'orca'
                 ? 'Download 3MF for Orca'
-                : 'Download 3MF for Bambu'}
+                : store.slicerTarget === 'bambu'
+                  ? 'Download 3MF for Bambu'
+                  : 'Download 3MF for Prusa'}
         </button>
         <p className="hint">
           {store.colorMode === 'standard'
             ? 'Full-color textured GLB for preview or full-color printers.'
-            : '3MF with physical filaments plus mixed-filament slots. Orca and Bambu share this bbs project format.'}
+            : store.slicerTarget === 'prusa'
+              ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
+              : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}
         </p>
         {store.colorMode === 'filament' && store.filaments.length > 0 && (
           <button
@@ -652,16 +755,21 @@ export function Sidebar({
               setExporting(true)
               try {
                 const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
+                const thicknessMm = store.selectedSticker
+                  ? stickerMatchThicknessMm(store.selectedSticker)
+                  : 0.4
                 const palette = buildFilamentMixPalette(store.filaments, 32, {
                   objectFilament,
-                  thicknessMm: 0.2,
+                  thicknessMm,
                 })
                 await exportPrintableGlb({
                   baseGeometry: geometryRef.current,
                   baseColor: objectFilament?.color ?? '#CCCCCC',
                   baseName: `${baseName}_base`,
                   stickers: store.stickers,
+                  filaments: store.filaments,
                   mixes: palette,
+                  objectFilament,
                   colorMode: 'filament',
                   filename: `${baseName}-stickers.glb`,
                 })
@@ -685,18 +793,28 @@ export function Sidebar({
 
 function StickerListItem({
   sticker,
+  index,
+  total,
   active,
   colorMode,
   filaments,
   objectFilament,
+  stickers,
+  getGeometry,
   onSelect,
+  onMove,
 }: {
   sticker: AppStore['stickers'][number]
+  index: number
+  total: number
   active: boolean
   colorMode: AppStore['colorMode']
   filaments: AppStore['filaments']
   objectFilament: AppStore['filaments'][number] | null
+  stickers: AppStore['stickers']
+  getGeometry: () => THREE.BufferGeometry | null
   onSelect: () => void
+  onMove: (delta: number) => void
 }) {
   const thumb = usePosterizedImage(
     sticker.imageDataUrl,
@@ -704,7 +822,10 @@ function StickerListItem({
     sticker.maxColors,
     colorMode === 'filament',
     objectFilament,
-    sticker.shellMm,
+    stickerMatchThicknessMm(sticker),
+    colorMode === 'filament'
+      ? { stickers, stickerId: sticker.id, getBaseGeometry: getGeometry }
+      : undefined,
   )
 
   return (
@@ -715,8 +836,34 @@ function StickerListItem({
         onClick={onSelect}
       >
         <img src={thumb} alt="" />
-        <span>{sticker.name}</span>
+        <span>
+          {sticker.name}
+          <span className="meta">
+            {' '}
+            · {index === 0 ? 'bottom' : index === total - 1 ? 'top' : `L${index + 1}`}
+          </span>
+        </span>
       </button>
+      <div className="mode-row">
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={index <= 0}
+          onClick={() => onMove(-1)}
+          title="Move toward bottom"
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={index >= total - 1}
+          onClick={() => onMove(1)}
+          title="Move toward top"
+        >
+          ↑
+        </button>
+      </div>
     </li>
   )
 }
@@ -727,12 +874,18 @@ function PosterizePreview({
   maxColors,
   objectFilament,
   thicknessMm,
+  stickers,
+  stickerId,
+  getGeometry,
 }: {
   imageDataUrl: string
   filaments: AppStore['filaments']
   maxColors: number
   objectFilament: AppStore['filaments'][number] | null
   thicknessMm: number
+  stickers: AppStore['stickers']
+  stickerId: string
+  getGeometry: () => THREE.BufferGeometry | null
 }) {
   const poster = usePosterizedImage(
     imageDataUrl,
@@ -741,6 +894,7 @@ function PosterizePreview({
     true,
     objectFilament,
     thicknessMm,
+    { stickers, stickerId, getBaseGeometry: getGeometry },
   )
 
   return (
@@ -752,7 +906,7 @@ function PosterizePreview({
         </figure>
         <figure>
           <img src={poster} alt="Posterized" />
-          <figcaption>Over object filament</figcaption>
+          <figcaption>Stacked over underlayers</figcaption>
         </figure>
       </div>
     </div>

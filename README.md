@@ -11,12 +11,12 @@
 
 ### Filament
 1. Set how many filaments your printer has (2–16)
-2. Load that many filaments (manual colors or **TD-1S** via Web Serial)
+2. Load filaments: manual colors, **TD-1S** via Web Serial, or **Browse FilamentColors…** (measured brand colors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — see [public/data/README.md](public/data/README.md); their TD index is not imported as mm TD)
 3. Choose the **object filament** (what the model itself prints in) — sticker matching uses TD + color as they appear over that base
 4. Place a sticker — the preview **posterizes** to mixes of those filaments
 5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
-6. Choose **Orca Slicer** or **Bambu Studio** as the 3MF target
-7. Export a **3MF** with physical filament colors and mixed-filament slots (shared bbs format)
+6. Choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target
+7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
 
 ## Run
 
@@ -77,12 +77,24 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 
 ## Notes
 
-- Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base). The 3MF writes the shared Orca/Bambu mix-slot keys and tags `Application` as `OrcaSlicer-*` or `BambuStudio-*`, with the base mesh assigned to the selected object filament.
+- Filament mixes are 2- and 3-component blends. Posterization matches **apparent** colors over the object filament using TD (`e^(-thickness/TD)` over the base), with thickness = shell depth (color) or raise height (raise). Matching uses CIE Lab ΔE; unscanned filaments get an opacity-aware TD estimate (near-black ≈ 0.35 mm). Prefer a TD-1 reading when you have one.
+- **Orca / Bambu 3MF:** shared bbs mix-slot keys (`filament_is_mixed`, ratios) and `Application` tagged `OrcaSlicer-*` / `BambuStudio-*`. Base mesh uses the object filament extruder.
+- **PrusaSlicer 3MF (v1):** each pure/mix becomes a **solid** extruder slot (recipe RGB — no bbs sublayer blends). Writes `Application: PrusaSlicer-*`, `Metadata/Slic3r_PE_model.config` (per-object extruders), and `Metadata/Prusa_Slicer_full_spectrum.json` (slot colors). Open as a project; if prompted about multiple parts, load as separate objects for MMU/XL.
 - Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
+- Default color-shell thickness is **0.4 mm** so thin stickers are less washed by the object filament in both matching and print.
 - Stickers use **one** projection entry (`projectFieldForSticker` in `projectedStickers.ts`): parallel rays from the sticker plane onto the mesh via `three-mesh-bvh` (Decal-style orthographic projection). Projector depth is measured from the surface under the sticker so ridges and deep grooves (e.g. brain sulci) are covered without punching through to a far wall. `wrapDeg` caps how far surface normals may tilt; connectivity uses lateral distance so groove floors stay linked to ridges. The viewer builds a surface-locked `DecalGeometry` preview clipped to that measured band (fixed mesh — does not crawl when orbiting); GLB/3MF export still builds shells and mix cell prisms from the UV field. Transparent pixels are omitted; openings are not capped.
-- **Raise** embosses a solid shell along those projected normals — it does not boolean-cut the base mesh.
+- **Raise** embosses along those projected normals (no boolean cut). In filament mode, raise stickers quantize to the same mix palette as color mode and export one emboss shell per mix region.
+- **Stacked stickers:** list order is bottom→top. Overlapping regions composite with TD + image alpha over whatever is underneath (lower sticker or object filament). Export uses an **offset stack** — upper shells are lifted by the thickness of covering lower layers so they print as real layers, not intersecting solids.
 - Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Non-repairable meshes fail export with a clear error.
 
 ## License
 
 [MIT](LICENSE)
+
+Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also published as `/THIRD_PARTY_NOTICES.md` with the static build). Spoolmark elects the **MIT** option for dual-licensed JSZip. Regenerate and verify with:
+
+```bash
+npm run licenses
+```
+
+Filament library swatches come from [FilamentColors.xyz](https://filamentcolors.xyz) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — attribution and snapshot notes live in [`public/data/README.md`](public/data/README.md) (separate from the generated npm notices file).

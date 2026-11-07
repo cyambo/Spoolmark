@@ -4,15 +4,23 @@ export type StickerMode = 'color' | 'raise'
 /** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
 export type AppColorMode = 'standard' | 'filament'
 
-/** 3MF project target — Orca and Bambu share the bbs mix-slot format. */
-export type SlicerTarget = 'orca' | 'bambu'
+/**
+ * 3MF project target.
+ * Orca/Bambu share bbs mixed-filament slots; Prusa uses solid slots
+ * (recipe RGB) + Slic3r_PE_model.config extruders.
+ */
+export type SlicerTarget = 'orca' | 'bambu' | 'prusa'
 
 export interface Filament {
   id: string
   name: string
   color: string
   td?: number
-  source: 'manual' | 'td1s'
+  source: 'manual' | 'td1s' | 'filamentcolors'
+  /** FilamentColors.xyz swatch id when source is filamentcolors (provenance). */
+  libraryId?: number
+  /** Canonical FilamentColors swatch URL for attribution / lookup. */
+  libraryUrl?: string
 }
 
 /** A printable color made from one filament or a mix of filaments. */
@@ -46,7 +54,7 @@ export interface Sticker {
   mode: StickerMode
   /** Outward extrusion for raise emboss (mm) */
   raiseMm: number
-  /** Thin shell thickness for color-only (mm) */
+  /** Thin shell thickness for color-only (mm); also TD match thickness in color mode */
   shellMm: number
   /**
    * Filament mode: how many mix/palette colors to use (N … 32).

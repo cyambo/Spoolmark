@@ -35,7 +35,9 @@ function loadMode(): AppColorMode {
 }
 
 function loadSlicerTarget(): SlicerTarget {
-  return localStorage.getItem(SLICER_KEY) === 'bambu' ? 'bambu' : 'orca'
+  const v = localStorage.getItem(SLICER_KEY)
+  if (v === 'bambu' || v === 'prusa' || v === 'orca') return v
+  return 'orca'
 }
 
 function resizeFilaments(prev: Filament[], n: number): Filament[] {
@@ -145,7 +147,9 @@ export function useAppStore() {
     setStatus(
       target === 'orca'
         ? '3MF target: Orca Slicer'
-        : '3MF target: Bambu Studio',
+        : target === 'bambu'
+          ? '3MF target: Bambu Studio'
+          : '3MF target: PrusaSlicer (solid mix slots)',
     )
   }, [])
 
@@ -231,7 +235,8 @@ export function useAppStore() {
         height: 20,
         mode: 'color',
         raiseMm: 0.4,
-        shellMm: 0.2,
+        // Thicker default so TD matching + printed color layers are less washed by the object filament.
+        shellMm: 0.4,
         maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
         wrapDeg: 110,
         projectRes: 24,
@@ -252,6 +257,21 @@ export function useAppStore() {
   const removeSticker = useCallback((id: string) => {
     setStickers((prev) => prev.filter((s) => s.id !== id))
     setSelectedStickerId((cur) => (cur === id ? null : cur))
+  }, [])
+
+  /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
+  const moveSticker = useCallback((id: string, delta: number) => {
+    setStickers((prev) => {
+      const i = prev.findIndex((s) => s.id === id)
+      if (i < 0) return prev
+      const j = i + delta
+      if (j < 0 || j >= prev.length) return prev
+      const next = [...prev]
+      const [item] = next.splice(i, 1)
+      next.splice(j, 0, item)
+      return next
+    })
+    setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
   }, [])
 
   const setStickerMode = useCallback(
@@ -292,6 +312,7 @@ export function useAppStore() {
     placeStickerAt,
     updateSticker,
     removeSticker,
+    moveSticker,
     setStickerMode,
   }
 }

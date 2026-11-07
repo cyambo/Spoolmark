@@ -5,7 +5,18 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
+import { stickerMatchThicknessMm } from '../lib/stickerFrame'
+import {
+  buildProjectedPreviewPatch,
+  previewStackExtraOffset,
+  projectFieldForSticker,
+} from '../lib/projectedStickers'
+import {
+  averageStackLift,
+  resolveFilamentStack,
+  resolveStandardStack,
+  STACK_GAP_MM,
+} from '../lib/stickerStack'
 
 const _invWorld = new THREE.Matrix4()
 
@@ -117,11 +128,13 @@ export function StlModel({
           key={sticker.id}
           source={prepared}
           sticker={sticker}
+          stickers={stickers}
           selected={sticker.id === selectedStickerId}
           placeMode={placeMode}
           colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
+          baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
         />
       ))}
@@ -140,17 +153,19 @@ export function StlModel({
             height: 20,
             mode: 'color',
             raiseMm: 0.4,
-            shellMm: 0.2,
+            shellMm: 0.4,
             maxColors: 8,
             wrapDeg: 110,
             projectRes: 14,
           }}
+          stickers={stickers}
           selected={false}
           placeMode
           ghost
           colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
+          baseColor={color}
           onSelect={() => undefined}
         />
       )}
@@ -161,32 +176,95 @@ export function StlModel({
 function ProjectedSticker({
   source,
   sticker,
+  stickers,
   selected,
   placeMode,
   ghost,
   colorMode,
   filaments,
   objectFilament,
+  baseColor,
   onSelect,
 }: {
   source: THREE.BufferGeometry
   sticker: Sticker
+  stickers: Sticker[]
   selected: boolean
   placeMode: boolean
   ghost?: boolean
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
+  baseColor: string
   onSelect: () => void
 }) {
+  const stackIndex = stickers.findIndex((s) => s.id === sticker.id)
   const displayUrl = usePosterizedImage(
     sticker.imageDataUrl,
     filaments,
     sticker.maxColors,
     colorMode === 'filament' && !ghost,
     objectFilament,
-    sticker.shellMm,
+    stickerMatchThicknessMm(sticker),
+    !ghost && colorMode === 'filament'
+      ? { stickers, stickerId: sticker.id, getBaseGeometry: () => source }
+      : undefined,
   )
+
+  const [asyncLift, setAsyncLift] = useState(0)
+  const extraOffset = ghost || stackIndex <= 0 ? 0 : asyncLift
+
+  useEffect(() => {
+    if (ghost || stackIndex <= 0) return
+    let cancelled = false
+    const lowerStickers = stickers.slice(0, stackIndex)
+    ;(async () => {
+      try {
+        if (colorMode === 'filament' && filaments.length > 0) {
+          const layers = await resolveFilamentStack({
+            baseGeometry: source,
+            stickers: lowerStickers,
+            filaments,
+            objectFilament,
+          })
+          const lift = previewStackExtraOffset(source, sticker, layers, false)
+          if (!cancelled) setAsyncLift(lift)
+        } else {
+          const layers = await resolveStandardStack({
+            baseGeometry: source,
+            stickers: lowerStickers,
+            objectColorHex: objectFilament?.color ?? baseColor,
+          })
+          const field = projectFieldForSticker(source, sticker)
+          const lift = averageStackLift(field, layers)
+          if (!cancelled) setAsyncLift(lift)
+        }
+      } catch {
+        // Fall back to a coarse list-order lift so stacked previews still separate.
+        if (!cancelled) {
+          setAsyncLift(
+            lowerStickers.reduce(
+              (s, L) => s + stickerMatchThicknessMm(L) + STACK_GAP_MM,
+              0,
+            ),
+          )
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    ghost,
+    stackIndex,
+    stickers,
+    source,
+    sticker,
+    colorMode,
+    filaments,
+    objectFilament,
+    baseColor,
+  ])
 
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
@@ -202,9 +280,14 @@ function ProjectedSticker({
 
   // Surface-locked Decal mesh — fixed triangles on the model, so orbiting does
   // not crawl the sticker (unlike a full-mesh projective AlwaysDepth pass).
+  // extraOffset lifts this layer above lower stickers in the offset stack.
   const patch = useMemo(
-    () => buildProjectedPreviewPatch(source, sticker, { ghost: !!ghost }),
-    [source, sticker, ghost],
+    () =>
+      buildProjectedPreviewPatch(source, sticker, {
+        ghost: !!ghost,
+        extraOffsetMm: extraOffset,
+      }),
+    [source, sticker, ghost, extraOffset],
   )
 
   useEffect(() => () => patch?.dispose(), [patch])
@@ -215,12 +298,12 @@ function ProjectedSticker({
     <mesh
       geometry={patch}
       frustumCulled={false}
-      renderOrder={2}
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
         if (!ghost) onSelect()
       }}
+      renderOrder={Math.max(0, stackIndex) + 1}
     >
       <meshStandardMaterial
         map={texture}
@@ -233,8 +316,10 @@ function ProjectedSticker({
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.15 : 0}
         polygonOffset
-        polygonOffsetFactor={-50}
-        polygonOffsetUnits={-50}
+        // Strong base pull for SwiftShader depth hide, plus stackIndex for
+        // multi-sticker offset stacking on the same surface.
+        polygonOffsetFactor={-50 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-50 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>
