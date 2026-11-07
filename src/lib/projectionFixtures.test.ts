@@ -144,8 +144,8 @@ function testBenchyHullRot90Parity() {
 function testBrainUndersideDepthClamped() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
   // Small underside placement — necessary but NOT sufficient. A 28×16 sticker
-  // never opens the long-tail depth band the way a 96×96 first-try does; see
-  // testFirstTry96mmBrainUnderside for that repro.
+  // never opens the long-tail depth band the way a 96×96 TOP first-try does;
+  // see testFirstTry96mmBrainTop for that repro.
   const underside = {
     position: [0, -35.95, 0.28],
     normal: [-0.481, -0.841, 0.248],
