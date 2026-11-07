@@ -297,6 +297,7 @@ function ProjectedSticker({
   return (
     <mesh
       geometry={patch}
+      frustumCulled={false}
       raycast={placeMode || ghost ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
@@ -315,8 +316,10 @@ function ProjectedSticker({
         emissive={selected ? '#c45c26' : '#000000'}
         emissiveIntensity={selected ? 0.15 : 0}
         polygonOffset
-        polygonOffsetFactor={-4 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-4 - Math.max(0, stackIndex)}
+        // Strong base pull for SwiftShader depth hide, plus stackIndex for
+        // multi-sticker offset stacking on the same surface.
+        polygonOffsetFactor={-50 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-50 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>

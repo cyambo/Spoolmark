@@ -78,8 +78,9 @@ export function projectFieldForSticker(
 
 /** Flush preview offset; raise height is applied only on export solids. */
 export function previewPatchOffset(ghost = false) {
-  // Slightly proud of the surface so dense folds don't z-fight the base mesh.
-  return ghost ? 0.1 : 0.08
+  // Geometric lift above the surface. Soft polygonOffset alone is not enough on
+  // SwiftShader / dense meshes — stickers otherwise fail the depth test and vanish.
+  return ghost ? 0.35 : 0.28
 }
 
 export function previewProjectRes(sticker: { projectRes?: number }, ghost = false) {
