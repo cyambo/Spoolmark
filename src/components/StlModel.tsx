@@ -307,9 +307,12 @@ function ProjectedSticker({
     >
       <meshStandardMaterial
         map={texture}
-        transparent
+        // Avoid transparent=true at opacity 1 — SwiftShader then sorts poorly and
+        // dense Decal tris on folded meshes read as floating "shreds".
+        transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
-        depthWrite={!ghost}
+        alphaTest={ghost ? 0 : 0.05}
+        depthWrite
         depthTest
         roughness={0.4}
         metalness={0.05}

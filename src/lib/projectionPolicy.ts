@@ -74,12 +74,14 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
   const farFrac = bestIdx >= 0 ? (n - bestIdx - 1) / n : 0
   // When most rays punch through openings (Benchy windows), the median can sit
   // in the FAR cluster. Key off a shallow near-cluster cut instead of p50.
+  // Allow near-cluster tops up to ~10 — brain undersides often sit at 6–8 with
+  // a long punch-through tail past 20.
   const bimodal =
     bestGap > 5.5 &&
     gapCut < p95 - 3 &&
     nearFrac >= 0.2 &&
     farFrac >= 0.12 &&
-    gapCut <= Math.max(6, sortedDepths[Math.floor(n * 0.2)] + 2.5)
+    gapCut <= Math.max(10, sortedDepths[Math.floor(n * 0.2)] + 4)
 
   // Soft fence around the common groove band (ignores punch-through outliers).
   const fence = p50 + Math.max(p90 - p50, 1.5) * 2.0
@@ -103,6 +105,12 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
   // Hollow shells: shallow near surface + deep interior cluster.
   if (p50 < 4 && p95 - p50 > 8) {
     maxSurface = Math.min(maxSurface, p50 + Math.max(3, (p90 - p50) * 1.6))
+  }
+  // Long punch-through tail (huge stickers on convoluted meshes): p90 is far
+  // above the median even without a clean gap — clamp to a local groove budget
+  // that still reaches typical sulci (~p50+6) without climbing the far cluster.
+  if (p90 - p50 > 10) {
+    maxSurface = Math.min(maxSurface, p50 + 6)
   }
   // After a bimodal cut, never climb back toward the far cluster.
   if (bimodal) {

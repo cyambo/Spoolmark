@@ -63,7 +63,8 @@ export function stickerWrapDeg(sticker: { wrapDeg?: number }): number {
 }
 
 export function stickerProjectionRes(sticker: { width: number; height: number; projectRes?: number }) {
-  const res = Math.max(6, Math.min(36, Math.round(sticker.projectRes ?? 20)))
+  // Allow denser grids for huge footprints (brain-sized stickers on ~80 models).
+  const res = Math.max(6, Math.min(64, Math.round(sticker.projectRes ?? 20)))
   const gridW = res
   const gridH = Math.max(6, Math.round(res * (sticker.height / Math.max(sticker.width, 0.001))))
   return { gridW, gridH }
@@ -164,7 +165,12 @@ export function measureProjectorHalfDepth(
   bvh: MeshBVH,
   frame: ProjectionFrame,
   wrapDeg: number,
-): { halfDepth: number; maxSurfaceDepth: number; bimodal?: boolean } {
+): {
+  halfDepth: number
+  maxSurfaceDepth: number
+  bimodal?: boolean
+  oversized?: boolean
+} {
   const fallback = projectorHalfDepth(frame, wrapDeg)
   const probe = Math.max(fallback * 4, Math.hypot(frame.width, frame.height) * 1.1, 12)
   const minDot = Math.cos((Math.min(wrapDeg, 160) * Math.PI) / 180)
@@ -198,17 +204,30 @@ export function measureProjectorHalfDepth(
     }
   }
   if (depths.length < 4) {
-    return { halfDepth: fallback, maxSurfaceDepth: fallback }
+    return { halfDepth: fallback, maxSurfaceDepth: fallback, oversized: false }
   }
   depths.sort((a, b) => a - b)
-  const { maxSurface, bimodal } = selectSurfaceBandDepth(depths)
-  const maxSurfaceDepth = Math.max(0.5, maxSurface)
+  const { maxSurface, bimodal, p50 } = selectSurfaceBandDepth(depths)
+  // Oversized stickers (e.g. 96mm on an 80-unit brain) otherwise treat the
+  // whole mesh as one continuous "groove band" and Decal-paint through it.
+  const span = Math.hypot(frame.width, frame.height)
+  const spanCap = Math.max(3.5, Math.min(14, span * 0.25 + 1.5))
+  // Also never climb more than a fixed groove budget above the median surface.
+  const grooveCap = p50 + 8
+  const capped = Math.min(maxSurface, spanCap, grooveCap)
+  const maxSurfaceDepth = Math.max(0.5, capped)
   // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
   const halfDepth = Math.min(
-    28,
+    18,
     Math.max(1.2, maxSurfaceDepth + 0.75, Math.min(fallback, maxSurfaceDepth + 2)),
   )
-  return { halfDepth, maxSurfaceDepth, bimodal }
+  return {
+    halfDepth,
+    maxSurfaceDepth,
+    bimodal,
+    /** True when sticker size forced a tighter depth than the raw band. */
+    oversized: capped < maxSurface - 0.05 || span >= 64,
+  }
 }
 
 function snapOrigin(
@@ -457,6 +476,9 @@ export function projectStickerField(
 
   const cellW = frame.width / gridW
   const cellH = frame.height / gridH
+  // Multiple passes: sealing one crack can enclose the next.
+  fillGridPinholes(hits, gridW, gridH)
+  fillGridPinholes(hits, gridW, gridH)
   fillGridPinholes(hits, gridW, gridH)
   const connected = keepConnectedHits(
     hits,
@@ -504,9 +526,14 @@ function fillGridPinholes(
         .filter(([x, y]) => x >= 0 && y >= 0 && x <= gridW && y <= gridH)
         .map(([x, y]) => hits[vertIndex(gridW, x, y)])
         .filter((h): h is ProjectedHit => !!h)
-      // Require all four cardinal neighbors so we only seal enclosed ray cracks,
-      // never membrane a window/hole rim (those nulls have an open side).
-      if (neighbors.length < 4) continue
+      // Prefer four cardinals (enclosed crack). Allow three when depths agree so
+      // oversized footprints on folded meshes (brain sulci) don't stay Swiss cheese.
+      if (neighbors.length < 3) continue
+      if (neighbors.length === 3) {
+        const ds = neighbors.map((n) => n.dist)
+        const spread = Math.max(...ds) - Math.min(...ds)
+        if (spread > 1.75) continue
+      }
 
       const point = new THREE.Vector3()
       const normal = new THREE.Vector3()
@@ -521,16 +548,15 @@ function fillGridPinholes(
       normal.normalize()
       // Reject if neighbors themselves span an opening (far apart in 3D).
       let maxPair = 0
+      let nearPair = Infinity
       for (let a = 0; a < neighbors.length; a++) {
         for (let b = a + 1; b < neighbors.length; b++) {
-          maxPair = Math.max(maxPair, neighbors[a].point.distanceToSquared(neighbors[b].point))
+          const d = neighbors[a].point.distanceToSquared(neighbors[b].point)
+          maxPair = Math.max(maxPair, d)
+          nearPair = Math.min(nearPair, d)
         }
       }
-      const nearPair = Math.min(
-        neighbors[0].point.distanceToSquared(neighbors[1].point),
-        neighbors[2].point.distanceToSquared(neighbors[3].point),
-      )
-      if (nearPair > 1e-10 && maxPair > nearPair * 8) continue
+      if (nearPair < Infinity && nearPair > 1e-10 && maxPair > nearPair * 8) continue
       patches.push({
         index,
         hit: {
@@ -654,7 +680,23 @@ function cellRenderable(
   gy: number,
   mask?: { alpha: number }[],
 ): boolean {
-  return cellCorners(field, gx, gy, mask).count >= 3
+  const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
+  if (count < 3) return false
+  // Reject cells whose corners span a groove cliff in 3D — those quads become
+  // the floating "shred" triangles on brain-like meshes.
+  const pts = [a, b, c, d].filter(Boolean) as ProjectedHit[]
+  let maxSpan = 0
+  let maxDepthDelta = 0
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      maxSpan = Math.max(maxSpan, pts[i].point.distanceTo(pts[j].point))
+      maxDepthDelta = Math.max(maxDepthDelta, Math.abs(pts[i].dist - pts[j].dist))
+    }
+  }
+  const cellSpan = Math.hypot(field.cellW, field.cellH)
+  if (maxSpan > cellSpan * 2.8) return false
+  if (maxDepthDelta > Math.max(2.2, cellSpan * 1.1)) return false
+  return true
 }
 
 function pushOffset(
