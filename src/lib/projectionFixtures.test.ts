@@ -230,64 +230,75 @@ function enclosedPinholeFrac(field: {
 
 /**
  * THE first-try user repro that previously slipped past CI:
- * one 96×96 sticker on the brain underside (filament-sized footprint on an
- * ~80-unit model). Older tests only used ~28×16 here, which never blew the
- * depth band into through-mesh Decal slabs.
+ * one 96×96 sticker on the brain TOP. UI label "bottom" is stack order, not
+ * the face. A too-deep plane slab painted flat colored bars through the mesh.
  */
-function testFirstTry96mmBrainUnderside() {
+function testFirstTry96mmBrainTop() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
-  const underside = {
-    position: [0, -35.95, 0.28],
-    normal: [-0.481, -0.841, 0.248],
+  const bvh = ensureBoundsTree(geometry)
+  const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
+  const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, 120)
+  assert.ok(hit?.point, 'brain top miss')
+  let n = hit!.face?.normal?.clone() ?? new THREE.Vector3(0, 1, 0)
+  if (n.y < 0) n.negate()
+
+  const sticker = asSticker({
+    position: hit!.point.toArray(),
+    normal: n.toArray(),
     w: 96,
     h: 96,
     rot: 0.75 * Math.PI,
     wrapDeg: 110,
-  }
-  const sticker = asSticker(underside)
+  })
   // Match the shell / mix knobs from the broken screenshot path.
   sticker.shellMm = 0.8
   sticker.maxColors = 12
+  sticker.name = 'Sticker 1 - bottom'
 
-  const depth = measureProjectorHalfDepth(
-    ensureBoundsTree(geometry),
-    projectionFrame(sticker),
-    stickerWrapDeg(sticker),
-  )
+  const depth = measureProjectorHalfDepth(bvh, projectionFrame(sticker), stickerWrapDeg(sticker))
   assert.ok(
-    depth.maxSurfaceDepth < 14,
-    `96mm underside depth ${depth.maxSurfaceDepth}`,
+    depth.maxSurfaceDepth <= 8.5,
+    `96mm top depth still too deep ${depth.maxSurfaceDepth}`,
   )
   assert.ok(depth.oversized, '96mm footprint should flag oversized')
 
   const field = projectStickerField(geometry, sticker, 48, 48)
-  // Sticker overhangs the model so raw coverage is low — but INSIDE the
-  // contact region we must not be Swiss cheese (that reads as shredded).
   assert.ok(
     enclosedPinholeFrac(field) < 0.08,
     `enclosed pinholes ${enclosedPinholeFrac(field)}`,
   )
-  assert.ok(field.hits.some(Boolean), 'expected some underside hits')
+  assert.ok(field.hits.some(Boolean), 'expected some top hits')
+  // Field must stay on the top hemisphere — not wrap through to the underside.
+  let fieldBelow = 0
+  let fieldHits = 0
+  for (const h of field.hits) {
+    if (!h) continue
+    fieldHits++
+    if (h.point.y < 5) fieldBelow++
+  }
+  assert.ok(
+    fieldBelow / fieldHits < 0.08,
+    `field punched through top→bottom ${fieldBelow}/${fieldHits}`,
+  )
 
   const preview = buildProjectedPreviewPatch(geometry, sticker)
-  assert.ok(preview, 'preview missing for first-try 96mm underside')
+  assert.ok(preview, 'preview missing for first-try 96mm top')
   const pos = preview!.getAttribute('position')!
   let maxY = -Infinity
-  let aboveMid = 0
   let minY = Infinity
+  let belowMid = 0
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i)
     maxY = Math.max(maxY, y)
     minY = Math.min(minY, y)
-    if (y > 0) aboveMid++
+    if (y < 5) belowMid++
   }
-  // The broken build drew flat slabs up through the brain (maxY near +40).
-  assert.ok(maxY < 5, `painted through top maxY=${maxY}`)
-  assert.ok(aboveMid / pos.count < 0.05, `too many verts above mid ${aboveMid}/${pos.count}`)
-  assert.ok(minY < -30, `preview not on underside minY=${minY}`)
-  assert.ok(pos.count > 200, `underside preview too sparse ${pos.count}`)
+  // Broken build: flat brown slab through the lower third (minY near -40).
+  assert.ok(minY > 5, `painted through to underside minY=${minY}`)
+  assert.ok(belowMid / pos.count < 0.08, `too many verts below mid ${belowMid}/${pos.count}`)
+  assert.ok(maxY > 30, `preview not on top maxY=${maxY}`)
+  assert.ok(pos.count > 200, `top preview too sparse ${pos.count}`)
 
-  // Preview tris must not include long air-bridges (shred / slab edges).
   const index = preview!.getIndex()
   const a = new THREE.Vector3()
   const b = new THREE.Vector3()
@@ -325,7 +336,7 @@ const tests: [string, () => void][] = [
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
   ['brainUndersideDepthClamped', testBrainUndersideDepthClamped],
   ['brainTopRot90StillCovers', testBrainTopRot90StillCovers],
-  ['firstTry96mmBrainUnderside', testFirstTry96mmBrainUnderside],
+  ['firstTry96mmBrainTop', testFirstTry96mmBrainTop],
 ]
 
 let failed = 0

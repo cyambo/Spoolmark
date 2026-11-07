@@ -108,9 +108,9 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
   }
   // Long punch-through tail (huge stickers on convoluted meshes): p90 is far
   // above the median even without a clean gap — clamp to a local groove budget
-  // that still reaches typical sulci (~p50+6) without climbing the far cluster.
+  // that still reaches typical sulci without climbing the far cluster.
   if (p90 - p50 > 10) {
-    maxSurface = Math.min(maxSurface, p50 + 6)
+    maxSurface = Math.min(maxSurface, p50 + 4)
   }
   // After a bimodal cut, never climb back toward the far cluster.
   if (bimodal) {
