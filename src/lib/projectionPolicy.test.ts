@@ -70,6 +70,21 @@ function testFlatTrayClampsWallHits() {
   assert.ok(band.maxSurface < 3.5, `maxSurface ${band.maxSurface}`)
 }
 
+/** Brain-like: many ridge zeros + continuous sulcus climb must NOT flat-tray clamp. */
+function testBrainRidgeHistogramKeepsSulcusDepth() {
+  const depths = [
+    ...Array.from({ length: 55 }, () => 0),
+    ...Array.from({ length: 25 }, (_, i) => 0.4 + i * 0.3),
+    ...Array.from({ length: 20 }, (_, i) => 8 + i * 0.25),
+  ].sort((a, b) => a - b)
+  const band = selectSurfaceBandDepth(depths)
+  assert.ok(band.p50 < 1.6, `expected low p50 got ${band.p50}`)
+  assert.ok(
+    band.maxSurface > 6,
+    `brain sulcus depth starved by flat-tray clamp ${band.maxSurface}`,
+  )
+}
+
 const tests: [string, () => void][] = [
   ['surfaceBandHelpers', testSurfaceBandHelpers],
   ['grooveDepthsStayContinuous', testGrooveDepthsStayContinuous],
@@ -77,6 +92,7 @@ const tests: [string, () => void][] = [
   ['bimodalWhenMedianIsFar', testBimodalWhenMedianIsFar],
   ['longTailClampOnHugeFootprint', testLongTailClampOnHugeFootprint],
   ['flatTrayClampsWallHits', testFlatTrayClampsWallHits],
+  ['brainRidgeHistogramKeepsSulcusDepth', testBrainRidgeHistogramKeepsSulcusDepth],
 ]
 
 let failed = 0

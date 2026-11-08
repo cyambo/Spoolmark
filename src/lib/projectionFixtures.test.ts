@@ -331,12 +331,66 @@ function testFirstTry96mmBrainTop() {
   preview!.dispose()
 }
 
+/**
+ * Normal ~20mm sticker on brain TOP must NOT take the huge-footprint path.
+ * That path starved sulcus depth and produced the shredded / peak-only look.
+ */
+function testBrain20mmFollowsSulciNotStarved() {
+  const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
+  const bvh = ensureBoundsTree(geometry)
+  const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
+  const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, 120)
+  assert.ok(hit?.point, 'brain top miss')
+  let n = hit!.face?.normal?.clone() ?? new THREE.Vector3(0, 1, 0)
+  if (n.y < 0) n.negate()
+
+  const sticker = asSticker({
+    position: hit!.point.toArray(),
+    normal: n.toArray(),
+    w: 20,
+    h: 20,
+    rot: Math.PI,
+    wrapDeg: 120,
+  })
+  const depth = measureProjectorHalfDepth(bvh, projectionFrame(sticker), stickerWrapDeg(sticker))
+  assert.equal(depth.oversized, false, '20mm must not be flagged oversized')
+  assert.ok(
+    depth.maxSurfaceDepth >= 6.5,
+    `20mm top depth starved ${depth.maxSurfaceDepth}`,
+  )
+
+  const field = projectStickerField(geometry, sticker, 28, 28)
+  assert.ok(field.coverage > 0.65, `20mm top coverage ${field.coverage}`)
+  assert.ok(enclosedPinholeFrac(field) < 0.06, `enclosed pinholes ${enclosedPinholeFrac(field)}`)
+
+  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(preview)
+  const pos = preview!.getAttribute('position')!
+  assert.ok(pos.count > 800, `20mm preview too sparse/shredded ${pos.count}`)
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i)
+    minY = Math.min(minY, y)
+    maxY = Math.max(maxY, y)
+  }
+  // Must seat into sulci below the placement ridge, not only kiss peaks.
+  assert.ok(
+    hit!.point.y - minY > 2.5,
+    `preview not reaching grooves placeY=${hit!.point.y} minY=${minY}`,
+  )
+  assert.ok(maxY > 30, `preview left the top maxY=${maxY}`)
+  geometry.dispose()
+  preview!.dispose()
+}
+
 const tests: [string, () => void][] = [
   ['benchyCabinStaysExterior', testBenchyCabinStaysExterior],
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
   ['brainUndersideDepthClamped', testBrainUndersideDepthClamped],
   ['brainTopRot90StillCovers', testBrainTopRot90StillCovers],
   ['firstTry96mmBrainTop', testFirstTry96mmBrainTop],
+  ['brain20mmFollowsSulciNotStarved', testBrain20mmFollowsSulciNotStarved],
 ]
 
 let failed = 0
