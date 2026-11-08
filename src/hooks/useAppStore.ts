@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 import { normalizeStickerMode } from '../lib/stickerFrame'
 
@@ -81,6 +81,9 @@ export function useAppStore() {
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
+  // Ref so placeStickerAt sees the image immediately after beginPlaceSticker
+  // in the same tick (automated proofs / rapid clicks before re-render).
+  const pendingImageRef = useRef<string | null>(null)
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
@@ -170,6 +173,7 @@ export function useAppStore() {
       setStickers([])
       setSelectedStickerId(null)
       setPlaceMode(false)
+      pendingImageRef.current = null
       setPendingImage(null)
       setStatus(`Loaded ${file.name}`)
     },
@@ -210,6 +214,7 @@ export function useAppStore() {
   }, [filamentSlotCount])
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
+    pendingImageRef.current = imageDataUrl
     setPendingImage(imageDataUrl)
     setPlaceMode(true)
     setSelectedStickerId(null)
@@ -221,13 +226,14 @@ export function useAppStore() {
       position: [number, number, number]
       normal: [number, number, number]
     }) => {
-      if (!pendingImage) return
+      const image = pendingImageRef.current
+      if (!image) return
       const id = crypto.randomUUID()
       const n = Math.max(1, filaments.length)
       const sticker: Sticker = {
         id,
         name: `Sticker ${stickers.length + 1}`,
-        imageDataUrl: pendingImage,
+        imageDataUrl: image,
         position: hit.position,
         normal: hit.normal,
         rotation: 0,
@@ -243,11 +249,12 @@ export function useAppStore() {
       }
       setStickers((prev) => [...prev, sticker])
       setSelectedStickerId(id)
+      pendingImageRef.current = null
       setPendingImage(null)
       setPlaceMode(false)
       setStatus('Sticker placed — adjust size and mode in the panel')
     },
-    [pendingImage, stickers.length, filaments.length],
+    [stickers.length, filaments.length],
   )
 
   const updateSticker = useCallback((id: string, patch: Partial<Sticker>) => {
