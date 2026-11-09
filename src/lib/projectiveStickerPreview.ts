@@ -1,0 +1,257 @@
+import * as THREE from 'three'
+import type { Sticker } from '../types'
+import {
+  cornerFacingMin,
+  nearPlaneLimit,
+  ridgeAllowance,
+  surfaceDepthLimit,
+} from './projectionPolicy'
+import {
+  ensureBoundsTree,
+  measureProjectorHalfDepth,
+  projectionFrame,
+  stickerWrapDeg,
+} from './stickerProjection'
+
+/**
+ * Projective sticker preview — paints every fragment of the base mesh that
+ * falls inside the projector band. Mesh-clip / Decal patches drop steep groove
+ * walls and read as peak-only shreds on brain-like folds; a fragment shader
+ * does not.
+ *
+ * Note: planar projectors still cannot invent surface where groove walls flare
+ * outside the orthographic rectangle; we expand acceptance and clamp UVs so
+ * those walls get edge color instead of bare mesh holes.
+ */
+
+export type ProjectivePreviewParams = {
+  origin: THREE.Vector3
+  x: THREE.Vector3
+  y: THREE.Vector3
+  z: THREE.Vector3
+  width: number
+  height: number
+  maxSurfaceDepth: number
+  ridge: number
+  nearLimit: number
+  minDot: number
+  cornerMin: number
+  /** Tray / hollow right-angle drip gate. Off for continuous organic folds. */
+  rejectCorners: boolean
+  inflate: number
+  /** Prefer field/mesh patch instead — huge footprints punch through. */
+  oversized: boolean
+}
+
+export function projectivePreviewParams(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Pick<
+    Sticker,
+    'position' | 'normal' | 'rotation' | 'width' | 'height' | 'wrapDeg'
+  >,
+  options?: { inflateMm?: number },
+): ProjectivePreviewParams {
+  const frame = projectionFrame(sticker)
+  const wrapDeg = stickerWrapDeg(sticker)
+  const measured = measureProjectorHalfDepth(
+    ensureBoundsTree(baseGeometry),
+    frame,
+    wrapDeg,
+  )
+  // Organic continuous folds (brain sulci): never apply the tray corner gate.
+  // Hollow / punched shells still need it so cabin rims don't drip inward.
+  const rejectCorners = !!measured.bimodal
+  return {
+    origin: frame.origin.clone(),
+    x: frame.x.clone(),
+    y: frame.y.clone(),
+    z: frame.z.clone(),
+    width: frame.width,
+    height: frame.height,
+    // Extra margin beyond the shared band — preview paint must reach sulcus
+    // floors that sit just past the export shell fence.
+    maxSurfaceDepth: surfaceDepthLimit(measured.maxSurfaceDepth) + 2.5,
+    ridge: ridgeAllowance(measured.maxSurfaceDepth) + 1.0,
+    nearLimit: nearPlaneLimit(measured.maxSurfaceDepth),
+    minDot: Math.cos((wrapDeg * Math.PI) / 180),
+    cornerMin: cornerFacingMin(wrapDeg),
+    rejectCorners,
+    inflate: Math.max(0.12, options?.inflateMm ?? 0.35),
+    oversized: !!measured.oversized,
+  }
+}
+
+const vertexShader = /* glsl */ `
+uniform float inflate;
+varying vec3 vPos;
+varying vec3 vNormal;
+
+void main() {
+  vPos = position;
+  vNormal = normalize(normal);
+  vec3 inflated = position + vNormal * inflate;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(inflated, 1.0);
+}
+`
+
+const fragmentShader = /* glsl */ `
+uniform sampler2D map;
+uniform float opacity;
+uniform vec3 emissive;
+uniform float emissiveIntensity;
+uniform vec3 projectorOrigin;
+uniform vec3 projectorX;
+uniform vec3 projectorY;
+uniform vec3 projectorZ;
+uniform float projectorW;
+uniform float projectorH;
+uniform float maxSurfaceDepth;
+uniform float ridgeAllowance;
+uniform float nearLimit;
+uniform float minDot;
+uniform float cornerMin;
+uniform float rejectCorners;
+
+varying vec3 vPos;
+varying vec3 vNormal;
+
+void main() {
+  float rawU = dot(vPos - projectorOrigin, projectorX) / projectorW + 0.5;
+  float rawV = 0.5 - dot(vPos - projectorOrigin, projectorY) / projectorH;
+  // Expanded acceptance so groove walls that flare outside the orthographic
+  // rectangle still paint (UVs clamp to the sticker edge).
+  if (rawU < -0.55 || rawU > 1.55 || rawV < -0.55 || rawV > 1.55) discard;
+  float u = clamp(rawU, 0.0, 1.0);
+  float v = clamp(rawV, 0.0, 1.0);
+
+  float depth = dot(projectorOrigin, projectorZ) - dot(vPos, projectorZ);
+  float farFence = max(maxSurfaceDepth, 14.0);
+  if (depth > farFence || depth < -ridgeAllowance) discard;
+
+  vec3 n = normalize(vNormal);
+  if (dot(n, projectorZ) < 0.0) n = -n;
+  float facing = dot(n, projectorZ);
+  if (rejectCorners > 0.5) {
+    if (facing < minDot) discard;
+    if (depth < nearLimit && facing < cornerMin) discard;
+  } else if (facing < -0.45) {
+    discard;
+  }
+
+  vec4 tex = texture2D(map, vec2(u, v));
+  if (tex.a < 0.05) discard;
+
+  vec3 color = tex.rgb + emissive * emissiveIntensity;
+  gl_FragColor = vec4(color, tex.a * opacity);
+}
+`
+
+export function createProjectiveStickerMaterial(
+  map: THREE.Texture,
+  params: ProjectivePreviewParams,
+  options?: {
+    opacity?: number
+    selected?: boolean
+    stackIndex?: number
+    ghost?: boolean
+  },
+): THREE.ShaderMaterial {
+  const opacity = options?.opacity ?? (options?.ghost ? 0.55 : 1)
+  const stackIndex = Math.max(0, options?.stackIndex ?? 0)
+  const mat = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms: {
+      map: { value: map },
+      opacity: { value: opacity },
+      emissive: {
+        value: new THREE.Color(options?.selected ? '#c45c26' : '#000000'),
+      },
+      emissiveIntensity: { value: options?.selected ? 0.15 : 0 },
+      projectorOrigin: { value: params.origin },
+      projectorX: { value: params.x },
+      projectorY: { value: params.y },
+      projectorZ: { value: params.z },
+      projectorW: { value: params.width },
+      projectorH: { value: params.height },
+      maxSurfaceDepth: { value: params.maxSurfaceDepth },
+      ridgeAllowance: { value: params.ridge },
+      nearLimit: { value: params.nearLimit },
+      minDot: { value: params.minDot },
+      cornerMin: { value: params.cornerMin },
+      rejectCorners: { value: params.rejectCorners ? 1 : 0 },
+      inflate: { value: Math.max(params.inflate, 1.0) },
+    },
+    transparent: !!options?.ghost || opacity < 0.999,
+    // Depth-test against the base mesh is unreliable on dense organic folds in
+    // SwiftShader — stickers lose in sulci and read as peak-only shreds.
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -200 - stackIndex,
+    polygonOffsetUnits: -200 - stackIndex,
+  })
+  return mat
+}
+
+/** Fraction of projector UV cells whose first facing hit would pass the shader gates. */
+export function projectiveUvCoverage(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Pick<
+    Sticker,
+    'position' | 'normal' | 'rotation' | 'width' | 'height' | 'wrapDeg'
+  >,
+  grid = 24,
+): number {
+  const params = projectivePreviewParams(baseGeometry, sticker)
+  const bvh = ensureBoundsTree(baseGeometry)
+  const probe = Math.max(params.maxSurfaceDepth * 3, 12)
+  const origin = params.origin
+  const ray = new THREE.Ray()
+  const planePoint = new THREE.Vector3()
+  let hit = 0
+  let ok = 0
+  for (let j = 0; j < grid; j++) {
+    for (let i = 0; i < grid; i++) {
+      const u = (i + 0.5) / grid
+      const v = (j + 0.5) / grid
+      const lx = (u - 0.5) * params.width
+      const ly = (0.5 - v) * params.height
+      planePoint
+        .copy(origin)
+        .addScaledVector(params.x, lx)
+        .addScaledVector(params.y, ly)
+      ray.origin.copy(planePoint).addScaledVector(params.z, probe)
+      ray.direction.copy(params.z).multiplyScalar(-1)
+      const casts = bvh.raycast(ray, THREE.FrontSide, 0, probe * 2) as THREE.Intersection[]
+      casts.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
+      let found: THREE.Intersection | null = null
+      for (const c of casts) {
+        if (!c.point) continue
+        const n = c.face?.normal?.clone() ?? params.z.clone()
+        if (n.dot(params.z) < Math.min(params.minDot, -0.15)) continue
+        found = c
+        break
+      }
+      if (!found?.point) continue
+      hit++
+      const depth = origin.dot(params.z) - found.point.dot(params.z)
+      if (depth > Math.max(params.maxSurfaceDepth, 14) || depth < -params.ridge) {
+        continue
+      }
+      const n = found.face?.normal?.clone() ?? params.z.clone()
+      if (n.dot(params.z) < 0) n.negate()
+      const facing = n.dot(params.z)
+      if (params.rejectCorners) {
+        if (facing < params.minDot) continue
+        if (depth < params.nearLimit && facing < params.cornerMin) continue
+      } else if (facing < -0.45) {
+        continue
+      }
+      ok++
+    }
+  }
+  return hit === 0 ? 0 : ok / hit
+}

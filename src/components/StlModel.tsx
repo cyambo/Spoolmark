@@ -8,9 +8,14 @@ import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import {
   buildProjectedPreviewPatch,
+  previewPatchOffset,
   previewStackExtraOffset,
   projectFieldForSticker,
 } from '../lib/projectedStickers'
+import {
+  createProjectiveStickerMaterial,
+  projectivePreviewParams,
+} from '../lib/projectiveStickerPreview'
 import {
   averageStackLift,
   resolveFilamentStack,
@@ -278,19 +283,58 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Surface-locked Decal mesh — fixed triangles on the model, so orbiting does
-  // not crawl the sticker (unlike a full-mesh projective AlwaysDepth pass).
-  // extraOffset lifts this layer above lower stickers in the offset stack.
-  const patch = useMemo(
-    () =>
-      buildProjectedPreviewPatch(source, sticker, {
+  // Projective fragment paint on the base mesh: every groove wall/floor inside
+  // the projector band gets the sticker. Mesh-clip / Decal patches drop steep
+  // sulcus walls and read as peak-only shreds. Huge footprints still use the
+  // field patch so we don't paint through hollow shells.
+  const projective = useMemo(() => {
+    const params = projectivePreviewParams(source, sticker, {
+      inflateMm: previewPatchOffset(!!ghost) + extraOffset,
+    })
+    if (params.oversized) return null
+    return {
+      params,
+      material: createProjectiveStickerMaterial(texture, params, {
         ghost: !!ghost,
-        extraOffsetMm: extraOffset,
+        selected,
+        stackIndex,
+        opacity: ghost ? 0.55 : 1,
       }),
-    [source, sticker, ghost, extraOffset],
+    }
+  }, [source, sticker, texture, ghost, extraOffset, selected, stackIndex])
+
+  useEffect(
+    () => () => {
+      projective?.material.dispose()
+    },
+    [projective],
   )
 
+  const patch = useMemo(() => {
+    if (projective) return null
+    return buildProjectedPreviewPatch(source, sticker, {
+      ghost: !!ghost,
+      extraOffsetMm: extraOffset,
+    })
+  }, [projective, source, sticker, ghost, extraOffset])
+
   useEffect(() => () => patch?.dispose(), [patch])
+
+  if (projective) {
+    return (
+      <mesh
+        geometry={source}
+        material={projective.material}
+        frustumCulled={false}
+        raycast={placeMode || ghost ? () => undefined : undefined}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!ghost) onSelect()
+        }}
+        renderOrder={Math.max(0, stackIndex) + 1}
+      />
+    )
+  }
 
   if (!patch) return null
 

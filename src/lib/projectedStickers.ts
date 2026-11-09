@@ -1,15 +1,9 @@
 import * as THREE from 'three'
-import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
-import {
-  cornerFacingMin,
-  nearPlaneLimit,
-  ridgeAllowance,
-  surfaceDepthLimit,
-} from './projectionPolicy'
-import { normalizeStickerMode, stickerQuaternion } from './stickerFrame'
+import { ridgeAllowance, surfaceDepthLimit } from './projectionPolicy'
+import { normalizeStickerMode } from './stickerFrame'
 import {
   assignmentsForLayer,
   averageStackLift,
@@ -29,7 +23,6 @@ import {
   stickerProjectionRes,
   stickerWrapDeg,
   type ProjectionField,
-  type ProjectionFrame,
   type ProjectionTarget,
 } from './stickerProjection'
 
@@ -107,131 +100,6 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
   return Math.min(36, Math.max(2.4, full))
 }
 
-/** True when a Decal UV sits on (or next to) a live field sample. */
-function fieldCoversUv(
-  field: ProjectionField,
-  u: number,
-  v: number,
-  radius = 1,
-): boolean {
-  const cols = field.gridW + 1
-  const i0 = Math.round(THREE.MathUtils.clamp(u, 0, 1) * field.gridW)
-  const j0 = Math.round(THREE.MathUtils.clamp(v, 0, 1) * field.gridH)
-  for (let dj = -radius; dj <= radius; dj++) {
-    for (let di = -radius; di <= radius; di++) {
-      const i = i0 + di
-      const j = j0 + dj
-      if (i < 0 || j < 0 || i > field.gridW || j > field.gridH) continue
-      if (field.hits[j * cols + i]) return true
-    }
-  }
-  return false
-}
-
-/**
- * Keep only Decal triangles on the near surface band AND inside the projection
- * field's connected component. Raw DecalGeometry otherwise grabs far walls
- * inside hollow tubes / cabin windows when the box is deep enough for grooves.
- */
-function filterDecalToSurfaceBand(
-  decal: THREE.BufferGeometry,
-  frame: ProjectionFrame,
-  maxSurfaceDepth: number,
-  wrapDeg: number,
-  offset: number,
-  field?: ProjectionField | null,
-  fieldRadius = 2,
-): THREE.BufferGeometry | null {
-  const pos = decal.getAttribute('position')
-  const uv = decal.getAttribute('uv')
-  if (!pos || !uv || pos.count < 3) return null
-
-  const minDot = Math.cos((wrapDeg * Math.PI) / 180)
-  const depthLimit = surfaceDepthLimit(maxSurfaceDepth)
-  const ridge = ridgeAllowance(maxSurfaceDepth)
-  const nearLimit = nearPlaneLimit(maxSurfaceDepth)
-  const cornerMin = cornerFacingMin(wrapDeg)
-  const positions: number[] = []
-  const uvs: number[] = []
-  const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
-  const c = new THREE.Vector3()
-  const e1 = new THREE.Vector3()
-  const e2 = new THREE.Vector3()
-  const n = new THREE.Vector3()
-  const centroid = new THREE.Vector3()
-
-  const nrm = decal.getAttribute('normal')
-
-  // Drop Decal tris that bridge across grooves / cut through volume — those
-  // show up as the flat colored slabs and "shreds" on brain-like meshes.
-  // Keep this loose enough that real sulcus wall tris on brain meshes survive.
-  const maxEdge = Math.max(4.5, maxSurfaceDepth * 1.15 + 2.5)
-
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    a.fromBufferAttribute(pos, i)
-    b.fromBufferAttribute(pos, i + 1)
-    c.fromBufferAttribute(pos, i + 2)
-    centroid.copy(a).add(b).add(c).multiplyScalar(1 / 3)
-    const depth = frame.origin.dot(frame.z) - centroid.dot(frame.z)
-    if (depth > depthLimit || depth < -ridge) continue
-
-    const ab = a.distanceTo(b)
-    const bc = b.distanceTo(c)
-    const ca = c.distanceTo(a)
-    if (ab > maxEdge || bc > maxEdge || ca > maxEdge) continue
-
-    // All three verts must sit in the near band — centroid-only lets a tri
-    // span from a ridge into a far wall and still pass.
-    const da = frame.origin.dot(frame.z) - a.dot(frame.z)
-    const db = frame.origin.dot(frame.z) - b.dot(frame.z)
-    const dc = frame.origin.dot(frame.z) - c.dot(frame.z)
-    if (
-      da > depthLimit ||
-      db > depthLimit ||
-      dc > depthLimit ||
-      da < -ridge ||
-      db < -ridge ||
-      dc < -ridge
-    ) {
-      continue
-    }
-
-    e1.subVectors(b, a)
-    e2.subVectors(c, a)
-    n.copy(e1).cross(e2).normalize()
-    if (n.dot(frame.z) < 0) n.negate()
-    const facing = n.dot(frame.z)
-    if (facing < minDot) continue
-    if (depth < nearLimit && facing < cornerMin) continue
-
-    // Decal v=0 is projector -Y; sticker images / field use v=0 at the top (+frame.y).
-    const cu = (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3
-    const cv = 1 - (uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2)) / 3
-    if (field && !fieldCoversUv(field, cu, cv, fieldRadius)) continue
-
-    // Offset along the triangle normal (not projector Z) so steep groove walls
-    // stay seated on the surface instead of sliding up onto ridges.
-    for (let k = 0; k < 3; k++) {
-      const p = k === 0 ? a : k === 1 ? b : c
-      if (nrm) {
-        n.fromBufferAttribute(nrm, i + k).normalize()
-        if (n.dot(frame.z) < 0) n.negate()
-      }
-      positions.push(p.x + n.x * offset, p.y + n.y * offset, p.z + n.z * offset)
-      uvs.push(uv.getX(i + k), 1 - uv.getY(i + k))
-    }
-  }
-
-  if (positions.length < 9) return null
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.computeVertexNormals()
-  geometry.computeBoundingBox()
-  return geometry
-}
-
 /**
  * Preview from the model's own triangles with planar projector UVs.
  * DecalGeometry clips a box through concave folds and shreds organic meshes
@@ -251,8 +119,6 @@ function buildMeshClipPreviewPatch(
   const minDot = Math.cos((wrapDeg * Math.PI) / 180)
   const depthLimit = surfaceDepthLimit(maxSurfaceDepth)
   const ridge = ridgeAllowance(maxSurfaceDepth)
-  const nearLimit = nearPlaneLimit(maxSurfaceDepth)
-  const cornerMin = cornerFacingMin(wrapDeg)
   const hw = frame.width * 0.5
   const hh = frame.height * 0.5
   // Slight UV pad so edge tris aren't dropped when the centroid sits inside.
@@ -290,7 +156,6 @@ function buildMeshClipPreviewPatch(
     if (n.dot(frame.z) < 0) n.negate()
     const facing = n.dot(frame.z)
     if (facing < minDot) continue
-    if (depth < nearLimit && facing < cornerMin) continue
     // Skip degenerate / cut-plane spanning tris that stretch across the mesh.
     const maxE = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a))
     if (maxE > Math.max(frame.width, frame.height) * 0.85) continue
@@ -345,64 +210,12 @@ function buildMeshClipPreviewPatch(
   return geometry
 }
 
-function buildDecalPreviewPatch(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  offset: number,
-  field: ProjectionField,
-): THREE.BufferGeometry | null {
-  const frame = projectionFrame(sticker)
-  const wrapDeg = stickerWrapDeg(sticker)
-  const bvh = ensureBoundsTree(baseGeometry)
-  const { maxSurfaceDepth, bimodal, oversized } = measureProjectorHalfDepth(
-    bvh,
-    frame,
-    wrapDeg,
-  )
-  const depth = previewDecalDepth(maxSurfaceDepth)
-
-  const mesh = new THREE.Mesh(baseGeometry)
-  mesh.updateMatrixWorld(true)
-  const orientation = new THREE.Euler().setFromQuaternion(
-    stickerQuaternion(sticker.normal, sticker.rotation),
-  )
-  const size = new THREE.Vector3(sticker.width, sticker.height, depth)
-  const position = new THREE.Vector3(...sticker.position)
-
-  let decal: THREE.BufferGeometry
-  try {
-    decal = new DecalGeometry(mesh, position, orientation, size)
-  } catch {
-    return null
-  }
-  if ((decal.getAttribute('position')?.count ?? 0) < 3) {
-    decal.dispose()
-    return null
-  }
-
-  // Field-gate only for hollow/bimodal shells. On brain-like continuous folds
-  // the field has sulcus holes; gating the Decal to match them re-shreds the
-  // preview even when the Decal itself reaches the grooves.
-  const gateField = bimodal ? field : null
-  const filtered = filterDecalToSurfaceBand(
-    decal,
-    frame,
-    maxSurfaceDepth,
-    wrapDeg,
-    offset,
-    gateField,
-  )
-  decal.dispose()
-  return filtered
-}
-
 /**
- * Viewer sticker mesh.
+ * Viewer sticker mesh (fallback / export-adjacent helpers).
  *
- * Export always uses the raycast field. Preview prefers clipping the model's
- * own triangles with planar UVs (follows folds without Decal shredding). Falls
- * back to the field patch when the clip is empty/sparse. Huge footprints stay
- * on the field path to avoid through-mesh slabs.
+ * Live color preview uses projective fragment painting on the base mesh
+ * (`projectiveStickerPreview.ts`). This mesh-clip path remains for oversized
+ * footprints and tests. Export always uses the raycast field.
  */
 export function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,

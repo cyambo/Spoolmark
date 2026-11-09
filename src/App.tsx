@@ -18,6 +18,7 @@ export default function App() {
       beginPlaceSticker: store.beginPlaceSticker,
       placeStickerAt: store.placeStickerAt,
       updateSticker: store.updateSticker,
+      setBaseColor: store.setBaseColor,
       getStickers: () => store.stickers,
       getGeometry: () => geometryRef.current,
     }
