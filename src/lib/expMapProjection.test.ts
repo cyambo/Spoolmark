@@ -80,27 +80,29 @@ function testBrainLeftHemiExpMapDense() {
     `ExpMap UV coverage too low on left hemi: ${coverage}`,
   )
 
-  const patch = buildExpMapPatch(geometry, sticker, 0.06)
+  const patch = buildExpMapPatch(geometry, sticker, 0.35)
   assert.ok(patch)
+  // Near-envelope membrane is a full UV grid (default 48 → 49² verts).
   const verts = patch!.getAttribute('position')!.count
-  assert.ok(verts > 200, `ExpMap membrane too sparse ${verts}`)
+  assert.ok(verts >= 40 * 40, `membrane too sparse ${verts}`)
   const idxCount = patch!.getIndex()?.count ?? 0
-  assert.ok(idxCount > 600, `ExpMap membrane too few tris ${idxCount / 3}`)
+  assert.ok(idxCount >= 40 * 40 * 2 * 3, `membrane too few tris ${idxCount / 3}`)
 
-  // Must reach into grooves below the placement ridge.
-  let minY = Infinity
+  // Depth variation must stay shallow vs raw sulci — bridging is the point.
   const pos = patch!.getAttribute('position')!
-  for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i))
-  assert.ok(
-    sticker.position[1] - minY > 2.5,
-    `ExpMap not reaching grooves placeY=${sticker.position[1]} minY=${minY}`,
-  )
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    minY = Math.min(minY, pos.getY(i))
+    maxY = Math.max(maxY, pos.getY(i))
+  }
+  assert.ok(maxY - minY < 8, `membrane too crumpled ySpan=${maxY - minY}`)
 
   const preview = buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   assert.ok(
-    (preview!.getAttribute('position')?.count ?? 0) > 800,
-    'preview should prefer ExpMap',
+    (preview!.getAttribute('position')?.count ?? 0) >= 40 * 40,
+    'preview should prefer continuous membrane',
   )
 
   geometry.dispose()

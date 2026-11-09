@@ -352,19 +352,17 @@ function ProjectedSticker({
     >
       <meshBasicMaterial
         map={texture}
-        // Unlit: MeshStandard leaves steep sulcus walls nearly black under the
-        // default lights, which reads as "shred holes" even when ExpMap coverage
-        // is dense. Vinyl stickers are albedo-dominant in preview anyway.
+        // Unlit continuous membrane — no alphaTest (it punched flecks in the
+        // flag on SwiftShader). depthTest off so the envelope paints over folds.
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
-        alphaTest={ghost ? 0 : 0.02}
         depthWrite={false}
         depthTest={false}
         toneMapped={false}
         color={selected ? '#ffe8d8' : '#ffffff'}
         polygonOffset
-        polygonOffsetFactor={-120 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-120 - Math.max(0, stackIndex)}
+        polygonOffsetFactor={-200 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-200 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>

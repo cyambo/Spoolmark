@@ -72,9 +72,9 @@ export function projectFieldForSticker(
 
 /** Flush preview offset; raise height is applied only on export solids. */
 export function previewPatchOffset(ghost = false) {
-  // Near-zero geometric lift. Preview materials use depthTest=false +
-  // polygonOffset, so any real offset only opens fold cracks on organic meshes.
-  return ghost ? 0.04 : 0.06
+  // Near-envelope membrane needs a real lift so it seats above ridges without
+  // z-fighting the base mesh (depthTest is off, but SwiftShader still flecks).
+  return ghost ? 0.2 : 0.35
 }
 
 export function previewProjectRes(
