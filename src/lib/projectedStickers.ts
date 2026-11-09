@@ -11,6 +11,7 @@ import {
   resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
+import { buildExpMapPatch } from './expMapProjection'
 import {
   buildProjectedCellPrism,
   buildProjectedPatch,
@@ -71,9 +72,9 @@ export function projectFieldForSticker(
 
 /** Flush preview offset; raise height is applied only on export solids. */
 export function previewPatchOffset(ghost = false) {
-  // Geometric lift above the surface. Soft polygonOffset alone is not enough on
-  // SwiftShader / dense meshes — stickers otherwise fail the depth test and vanish.
-  return ghost ? 0.55 : 0.65
+  // Near-zero geometric lift. Preview materials use depthTest=false +
+  // polygonOffset, so any real offset only opens fold cracks on organic meshes.
+  return ghost ? 0.04 : 0.06
 }
 
 export function previewProjectRes(
@@ -102,8 +103,7 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 
 /**
  * Preview from the model's own triangles with planar projector UVs.
- * DecalGeometry clips a box through concave folds and shreds organic meshes
- * (brain sulci); source tris follow the surface exactly.
+ * Used when the surface-flood membrane is too sparse (thin shells / windows).
  */
 function buildMeshClipPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -211,11 +211,13 @@ function buildMeshClipPreviewPatch(
 }
 
 /**
- * Viewer sticker mesh (fallback / export-adjacent helpers).
+ * Viewer sticker mesh.
  *
- * Live color preview uses projective fragment painting on the base mesh
- * (`projectiveStickerPreview.ts`). This mesh-clip path remains for oversized
- * footprints and tests. Export always uses the raycast field.
+ * Prefer the surface-flood sealed membrane (planar UVs on a geodesic walk,
+ * resampled to a continuous UV grid). Fall back to mesh-clip / planar field
+ * for oversized footprints or when flood coverage is too sparse.
+ * Projective fragment painting remains available as a last-resort fallback
+ * in the viewer when this returns null.
  */
 export function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -238,6 +240,13 @@ export function buildProjectedPreviewPatch(
     stickerWrapDeg(sticker),
   )
   if (measured.oversized) return fieldPatch()
+
+  const exp = buildExpMapPatch(baseGeometry, sticker, offset)
+  if (exp) {
+    const expVerts = exp.getAttribute('position')?.count ?? 0
+    if (expVerts >= 24) return exp
+    exp.dispose()
+  }
 
   const clipped = buildMeshClipPreviewPatch(
     baseGeometry,
