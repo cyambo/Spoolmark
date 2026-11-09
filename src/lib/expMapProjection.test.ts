@@ -80,15 +80,15 @@ function testBrainLeftHemiExpMapDense() {
     `ExpMap UV coverage too low on left hemi: ${coverage}`,
   )
 
-  const patch = buildExpMapPatch(geometry, sticker, 0.35)
+  const patch = buildExpMapPatch(geometry, sticker, 0.12)
   assert.ok(patch)
-  // Near-envelope membrane is a full UV grid (default 48 → 49² verts).
+  // Full UV grid membrane (default 56 → 57² verts).
   const verts = patch!.getAttribute('position')!.count
-  assert.ok(verts >= 40 * 40, `membrane too sparse ${verts}`)
+  assert.ok(verts >= 48 * 48, `membrane too sparse ${verts}`)
   const idxCount = patch!.getIndex()?.count ?? 0
-  assert.ok(idxCount >= 40 * 40 * 2 * 3, `membrane too few tris ${idxCount / 3}`)
+  assert.ok(idxCount >= 48 * 48 * 2 * 3, `membrane too few tris ${idxCount / 3}`)
 
-  // Depth variation must stay shallow vs raw sulci — bridging is the point.
+  // Must wrap ridges (not a floating card) without diving into raw sulcus shred.
   const pos = patch!.getAttribute('position')!
   let minY = Infinity
   let maxY = -Infinity
@@ -96,13 +96,17 @@ function testBrainLeftHemiExpMapDense() {
     minY = Math.min(minY, pos.getY(i))
     maxY = Math.max(maxY, pos.getY(i))
   }
-  assert.ok(maxY - minY < 8, `membrane too crumpled ySpan=${maxY - minY}`)
+  const ySpan = maxY - minY
+  // Must wrap real gyri (card was ~1–3mm). Cap only pathological shred dives.
+  assert.ok(ySpan > 5, `membrane too flat (card) ySpan=${ySpan}`)
+  assert.ok(ySpan < 28, `membrane too crumpled ySpan=${ySpan}`)
 
   const preview = buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
+  // Preview prefers clipped source tris (real ridges), not a floating card.
   assert.ok(
-    (preview!.getAttribute('position')?.count ?? 0) >= 40 * 40,
-    'preview should prefer continuous membrane',
+    (preview!.getAttribute('position')?.count ?? 0) >= 24,
+    'preview should return a surface patch',
   )
 
   geometry.dispose()

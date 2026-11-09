@@ -72,9 +72,8 @@ export function projectFieldForSticker(
 
 /** Flush preview offset; raise height is applied only on export solids. */
 export function previewPatchOffset(ghost = false) {
-  // Near-envelope membrane needs a real lift so it seats above ridges without
-  // z-fighting the base mesh (depthTest is off, but SwiftShader still flecks).
-  return ghost ? 0.2 : 0.35
+  // Tiny normal lift on clipped source tris — enough to avoid z-fight, not a card.
+  return ghost ? 0.04 : 0.06
 }
 
 export function previewProjectRes(
@@ -103,7 +102,8 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 
 /**
  * Preview from the model's own triangles with planar projector UVs.
- * Used when the surface-flood membrane is too sparse (thin shells / windows).
+ * This is the general path for any STL: ridges/folds are the real mesh, not a
+ * separate heightfield card. Steep walls stay included so wrap reads continuous.
  */
 function buildMeshClipPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -116,13 +116,13 @@ function buildMeshClipPreviewPatch(
   const posAttr = baseGeometry.getAttribute('position')
   if (!posAttr || posAttr.count < 3) return null
   const index = baseGeometry.getIndex()
-  const minDot = Math.cos((wrapDeg * Math.PI) / 180)
+  // Include walls up to wrapDeg; floor at cos(135°) so deep folds still paint.
+  const minDot = Math.min(Math.cos((wrapDeg * Math.PI) / 180), Math.cos((135 * Math.PI) / 180))
   const depthLimit = surfaceDepthLimit(maxSurfaceDepth)
   const ridge = ridgeAllowance(maxSurfaceDepth)
   const hw = frame.width * 0.5
   const hh = frame.height * 0.5
-  // Slight UV pad so edge tris aren't dropped when the centroid sits inside.
-  const pad = 0.04
+  const pad = 0.06
 
   const positions: number[] = []
   const uvs: number[] = []
@@ -156,9 +156,8 @@ function buildMeshClipPreviewPatch(
     if (n.dot(frame.z) < 0) n.negate()
     const facing = n.dot(frame.z)
     if (facing < minDot) continue
-    // Skip degenerate / cut-plane spanning tris that stretch across the mesh.
     const maxE = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a))
-    if (maxE > Math.max(frame.width, frame.height) * 0.85) continue
+    if (maxE > Math.max(frame.width, frame.height) * 0.9) continue
 
     const cu =
       (centroid.x - frame.origin.x) * frame.x.x +
@@ -175,7 +174,7 @@ function buildMeshClipPreviewPatch(
     let reject = false
     for (const p of verts) {
       const d = frame.origin.dot(frame.z) - p.dot(frame.z)
-      if (d > depthLimit + 0.35 || d < -ridge - 0.35) {
+      if (d > depthLimit + 0.5 || d < -ridge - 0.5) {
         reject = true
         break
       }
@@ -192,7 +191,7 @@ function buildMeshClipPreviewPatch(
       if (u >= -pad && u <= 1 + pad && v >= -pad && v <= 1 + pad) inside++
       triUv.push(u, v)
     }
-    if (reject || inside < 2) continue
+    if (reject || inside < 1) continue
 
     for (let k = 0; k < 3; k++) {
       const p = verts[k]
@@ -213,11 +212,9 @@ function buildMeshClipPreviewPatch(
 /**
  * Viewer sticker mesh.
  *
- * Prefer the surface-flood sealed membrane (planar UVs on a geodesic walk,
- * resampled to a continuous UV grid). Fall back to mesh-clip / planar field
- * for oversized footprints or when flood coverage is too sparse.
- * Projective fragment painting remains available as a last-resort fallback
- * in the viewer when this returns null.
+ * Prefer clipped source triangles (real surface → ridges on any STL). Fall
+ * back to the planar projection field, then the sealed UV membrane only when
+ * clip coverage is too sparse (thin shells / windows).
  */
 export function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -241,6 +238,18 @@ export function buildProjectedPreviewPatch(
   )
   if (measured.oversized) return fieldPatch()
 
+  const clipped = buildMeshClipPreviewPatch(
+    baseGeometry,
+    sticker,
+    offset,
+    measured.maxSurfaceDepth,
+  )
+  if (clipped) {
+    const clipVerts = clipped.getAttribute('position')?.count ?? 0
+    if (clipVerts >= 24) return clipped
+    clipped.dispose()
+  }
+
   const exp = buildExpMapPatch(baseGeometry, sticker, offset)
   if (exp) {
     const expVerts = exp.getAttribute('position')?.count ?? 0
@@ -248,20 +257,7 @@ export function buildProjectedPreviewPatch(
     exp.dispose()
   }
 
-  const clipped = buildMeshClipPreviewPatch(
-    baseGeometry,
-    sticker,
-    offset,
-    measured.maxSurfaceDepth,
-  )
-  if (!clipped) return fieldPatch()
-
-  const clipVerts = clipped.getAttribute('position')?.count ?? 0
-  if (clipVerts < 24) {
-    clipped.dispose()
-    return fieldPatch()
-  }
-  return clipped
+  return fieldPatch()
 }
 
 /**

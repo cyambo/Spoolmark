@@ -404,14 +404,13 @@ export function computeExpMapUVs(
 }
 
 /**
- * Build a continuous near-envelope preview membrane.
+ * Build a continuous surface-following preview membrane.
  *
- * Diving a heightfield into every sulcus makes connecting walls edge-on from
- * the camera — they cover ~0 pixels, so the sticker reads as shredded peaks
- * even when the mesh is watertight. Preview instead raycasts the near surface
- * per UV cell, then morphologically *closes* the depth map (raise groove
- * samples toward neighboring ridges) so the membrane bridges folds. Export
- * still uses the real surface field; this is viewer continuity only.
+ * Raw sulcus dives make connecting walls edge-on from the camera (~0 pixels →
+ * shredded peaks). A near-planar clamp fixes shreds but reads as a floating
+ * card. Instead: keep the raycast heightfield (ridges stay), fill holes, then
+ * *slope-limit* depth so walls keep screen area while the sticker still wraps
+ * the gyri. Export still uses the real surface field.
  */
 export function buildExpMapPatch(
   geometry: THREE.BufferGeometry,
@@ -419,17 +418,16 @@ export function buildExpMapPatch(
     Sticker,
     'position' | 'normal' | 'rotation' | 'width' | 'height' | 'wrapDeg'
   >,
-  offset = 0.35,
+  offset = 0.12,
   options?: { meshAdj?: MeshAdjacency; grid?: number },
 ): THREE.BufferGeometry | null {
   const frame = projectionFrame(sticker)
   const wrapDeg = stickerWrapDeg(sticker)
   const bvh = ensureBoundsTree(geometry)
   const measured = measureProjectorHalfDepth(bvh, frame, wrapDeg)
-  const grid = Math.max(24, Math.min(72, options?.grid ?? 48))
+  const grid = Math.max(28, Math.min(80, options?.grid ?? 56))
   const cols = grid + 1
   const depthMap = new Float64Array(cols * cols)
-  const hitMask = new Uint8Array(cols * cols)
   depthMap.fill(Number.NaN)
 
   const probe = Math.max(14, measured.halfDepth * 3)
@@ -454,14 +452,12 @@ export function buildExpMapPatch(
       if (!hit?.point) continue
       const depth = frame.origin.dot(frame.z) - hit.point.dot(frame.z)
       if (depth < -1.25 || depth > depthCap) continue
-      const slot = j * cols + i
-      depthMap[slot] = depth
-      hitMask[slot] = 1
+      depthMap[j * cols + i] = depth
     }
   }
 
   // 2) Fill misses from neighbors until the grid is sealed (or stuck).
-  for (let pass = 0; pass < 8; pass++) {
+  for (let pass = 0; pass < 10; pass++) {
     let filled = 0
     const next = depthMap.slice()
     for (let j = 0; j <= grid; j++) {
@@ -492,12 +488,10 @@ export function buildExpMapPatch(
     if (filled === 0) break
   }
 
-  // Require a usable footprint before bridging.
   let finite = 0
   for (let k = 0; k < depthMap.length; k++) if (Number.isFinite(depthMap[k])) finite++
   if (finite < cols * cols * 0.55) return null
 
-  // Push remaining NaNs to median depth so every cell exists.
   const finiteVals: number[] = []
   for (let k = 0; k < depthMap.length; k++) {
     if (Number.isFinite(depthMap[k])) finiteVals.push(depthMap[k])
@@ -508,65 +502,83 @@ export function buildExpMapPatch(
     if (!Number.isFinite(depthMap[k])) depthMap[k] = median
   }
 
-  // 3) Seat on a near-planar ridge sheet. Any real dive into sulci makes
-  //    connecting walls edge-on from the camera → shredded peaks. Keep depth
-  //    variation tiny so the membrane reads as one continuous sticker.
-  const sorted = finiteVals.slice().sort((a, b) => a - b)
-  const p10 = sorted[Math.floor(sorted.length * 0.1)] ?? sorted[0]
-  const maxDive = Math.max(0.6, Math.min(1.4, measured.maxSurfaceDepth * 0.1))
-  const closed = depthMap.slice()
-  for (let k = 0; k < closed.length; k++) {
-    closed[k] = Math.min(closed[k], p10 + maxDive)
-  }
-
-  // Morphological close (raise grooves toward neighboring ridges) + blur.
-  const bridgeR = Math.max(4, Math.min(14, Math.ceil(grid * 0.18)))
-  const bridged = closed.slice()
+  // 3) Stay glued to the raycast surface so gyri read in the sticker.
+  //    Only soften the deepest outliers (vs a wide local ridge) and kill
+  //    near-vertical cliffs — do NOT flatten into a floating card.
+  const wideR = Math.max(3, Math.min(8, Math.ceil(grid * 0.1)))
+  const wideRidge = depthMap.slice()
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
-      let best = closed[j * cols + i]
-      for (let dj = -bridgeR; dj <= bridgeR; dj++) {
-        for (let di = -bridgeR; di <= bridgeR; di++) {
-          if (di * di + dj * dj > bridgeR * bridgeR) continue
+      let best = depthMap[j * cols + i]
+      for (let dj = -wideR; dj <= wideR; dj++) {
+        for (let di = -wideR; di <= wideR; di++) {
+          if (di * di + dj * dj > wideR * wideR) continue
           const ii = i + di
           const jj = j + dj
           if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
-          const d = closed[jj * cols + ii]
+          const d = depthMap[jj * cols + ii]
           if (d < best) best = d
         }
       }
-      bridged[j * cols + i] = best
+      wideRidge[j * cols + i] = best
     }
   }
 
-  // Two-pass box blur for a smooth rectangular silhouette.
-  let smooth = bridged.slice()
-  for (let pass = 0; pass < 2; pass++) {
+  // Soften only extreme sulcus floors; keep normal ridge amplitude.
+  const softDive = Math.max(6, Math.min(14, measured.maxSurfaceDepth * 0.75))
+  let smooth = depthMap.slice()
+  for (let k = 0; k < smooth.length; k++) {
+    const raw = depthMap[k]
+    const ceiling = wideRidge[k] + softDive
+    // Mostly raw; ease only the deepest tails toward the ceiling.
+    if (raw > ceiling) {
+      smooth[k] = ceiling
+    } else if (raw > wideRidge[k] + softDive * 0.55) {
+      const t =
+        (raw - (wideRidge[k] + softDive * 0.55)) / (softDive * 0.45)
+      smooth[k] = raw * (1 - 0.35 * t) + ceiling * (0.35 * t)
+    } else {
+      smooth[k] = raw
+    }
+  }
+
+  // Only clamp cliffs steeper than ~60° in projector space.
+  const cellMm = Math.max(frame.width, frame.height) / grid
+  const maxStep = Math.max(1.1, cellMm * 1.85)
+  for (let pass = 0; pass < 6; pass++) {
     const next = smooth.slice()
+    let changed = 0
     for (let j = 0; j <= grid; j++) {
       for (let i = 0; i <= grid; i++) {
-        let sum = 0
-        let n = 0
-        for (let dj = -2; dj <= 2; dj++) {
-          for (let di = -2; di <= 2; di++) {
-            const ii = i + di
-            const jj = j + dj
-            if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
-            sum += smooth[jj * cols + ii]
-            n++
+        const slot = j * cols + i
+        let d = smooth[slot]
+        for (const [di, dj] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+          const cap = smooth[jj * cols + ii] + maxStep
+          if (d > cap) {
+            d = cap
+            changed++
           }
         }
-        next[j * cols + i] = sum / n
+        next[slot] = d
       }
     }
     smooth = next
+    if (changed === 0) break
   }
 
-  // 4) Rebuild positions from UV + closed depth. Full grid, every quad.
+  // 4) Rebuild positions from UV + wrapped depth. Full grid, every quad.
   const positions: number[] = []
   const outUvs: number[] = []
   const indices: number[] = []
-  const lift = Math.max(0.25, offset)
+  const lift = Math.max(0.06, offset)
 
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
@@ -575,7 +587,6 @@ export function buildExpMapPatch(
       const lx = (u - 0.5) * frame.width
       const ly = (0.5 - v) * frame.height
       const depth = smooth[j * cols + i]
-      // point = origin + lx X + ly Y - depth Z + lift Z
       const px =
         frame.origin.x +
         frame.x.x * lx +

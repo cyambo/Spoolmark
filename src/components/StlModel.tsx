@@ -352,17 +352,17 @@ function ProjectedSticker({
     >
       <meshBasicMaterial
         map={texture}
-        // Unlit continuous membrane — no alphaTest (it punched flecks in the
-        // flag on SwiftShader). depthTest off so the envelope paints over folds.
+        // Unlit clipped source tris: real ridges stay visible, steep walls
+        // don't go black (lit walls read as shred holes). No alphaTest flecks.
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
         depthWrite={false}
-        depthTest={false}
+        depthTest
         toneMapped={false}
         color={selected ? '#ffe8d8' : '#ffffff'}
         polygonOffset
-        polygonOffsetFactor={-200 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-200 - Math.max(0, stackIndex)}
+        polygonOffsetFactor={-80 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-80 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>
