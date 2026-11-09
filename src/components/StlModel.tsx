@@ -283,22 +283,9 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Surface-flood sealed membrane is preferred for fold wrap (projective #34
-  // still shredded brain sulci). Projective fragment paint is last-resort when
-  // the membrane cannot be built.
-  const patch = useMemo(
-    () =>
-      buildProjectedPreviewPatch(source, sticker, {
-        ghost: !!ghost,
-        extraOffsetMm: extraOffset,
-      }),
-    [source, sticker, ghost, extraOffset],
-  )
-
-  useEffect(() => () => patch?.dispose(), [patch])
-
+  // Projective paint on the *source* mesh first — ridges are real geometry on
+  // any STL (no floating membrane cube). Heightfield patch is fallback only.
   const projective = useMemo(() => {
-    if (patch) return null
     const params = projectivePreviewParams(source, sticker, {
       inflateMm: previewPatchOffset(!!ghost) + extraOffset,
     })
@@ -312,7 +299,7 @@ function ProjectedSticker({
         opacity: ghost ? 0.55 : 1,
       }),
     }
-  }, [patch, source, sticker, texture, ghost, extraOffset, selected, stackIndex])
+  }, [source, sticker, texture, ghost, extraOffset, selected, stackIndex])
 
   useEffect(
     () => () => {
@@ -320,6 +307,16 @@ function ProjectedSticker({
     },
     [projective],
   )
+
+  const patch = useMemo(() => {
+    if (projective) return null
+    return buildProjectedPreviewPatch(source, sticker, {
+      ghost: !!ghost,
+      extraOffsetMm: extraOffset,
+    })
+  }, [projective, source, sticker, ghost, extraOffset])
+
+  useEffect(() => () => patch?.dispose(), [patch])
 
   if (projective) {
     return (
@@ -350,14 +347,12 @@ function ProjectedSticker({
       }}
       renderOrder={Math.max(0, stackIndex) + 1}
     >
-      <meshBasicMaterial
+      <meshLambertMaterial
         map={texture}
-        // Unlit: MeshStandard leaves steep sulcus walls nearly black under the
-        // default lights, which reads as "shred holes" even when ExpMap coverage
-        // is dense. Vinyl stickers are albedo-dominant in preview anyway.
+        emissiveMap={texture}
+        emissive="#787878"
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
-        alphaTest={ghost ? 0 : 0.02}
         depthWrite={false}
         depthTest={false}
         toneMapped={false}

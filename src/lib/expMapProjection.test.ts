@@ -80,27 +80,32 @@ function testBrainLeftHemiExpMapDense() {
     `ExpMap UV coverage too low on left hemi: ${coverage}`,
   )
 
-  const patch = buildExpMapPatch(geometry, sticker, 0.06)
+  const patch = buildExpMapPatch(geometry, sticker, 0.12)
   assert.ok(patch)
+  // Full UV grid membrane (default 64 → 65² verts).
   const verts = patch!.getAttribute('position')!.count
-  assert.ok(verts > 200, `ExpMap membrane too sparse ${verts}`)
+  assert.ok(verts >= 56 * 56, `membrane too sparse ${verts}`)
   const idxCount = patch!.getIndex()?.count ?? 0
-  assert.ok(idxCount > 600, `ExpMap membrane too few tris ${idxCount / 3}`)
+  assert.ok(idxCount >= 56 * 56 * 2 * 3, `membrane too few tris ${idxCount / 3}`)
 
-  // Must reach into grooves below the placement ridge.
-  let minY = Infinity
+  // Must wrap ridges (not a floating card) without cliff tears.
   const pos = patch!.getAttribute('position')!
-  for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i))
-  assert.ok(
-    sticker.position[1] - minY > 2.5,
-    `ExpMap not reaching grooves placeY=${sticker.position[1]} minY=${minY}`,
-  )
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    minY = Math.min(minY, pos.getY(i))
+    maxY = Math.max(maxY, pos.getY(i))
+  }
+  const ySpan = maxY - minY
+  assert.ok(ySpan > 4, `membrane too flat (card) ySpan=${ySpan}`)
+  assert.ok(ySpan < 18, `membrane too crumpled/cube-walled ySpan=${ySpan}`)
 
   const preview = buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
+  // Preview prefers clipped source tris (real ridges), not a floating card.
   assert.ok(
-    (preview!.getAttribute('position')?.count ?? 0) > 800,
-    'preview should prefer ExpMap',
+    (preview!.getAttribute('position')?.count ?? 0) >= 24,
+    'preview should return a surface patch',
   )
 
   geometry.dispose()

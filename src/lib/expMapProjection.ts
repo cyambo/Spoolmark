@@ -1,9 +1,9 @@
 /**
- * Surface-flood sticker projection for folded meshes.
+ * Surface-flood sticker projection for folded / curved meshes (any STL).
  *
- * Vinyl / Decal / pure ExpMap each fail a different way on brain-like geometry:
+ * Planar Decal / pure ExpMap each fail a different way on deep folds:
  *   - Planar Decal / raycast: only paints what a flat projector box sees → peaks
- *   - Pure geodesic ExpMap (Schmidt): chart length is consumed by sulcus walls,
+ *   - Pure geodesic ExpMap (Schmidt): chart length is consumed by fold walls,
  *     so groove floors under the sticker footprint fall outside [0,1]² → shreds
  *
  * This hybrid keeps the useful parts of both:
@@ -404,12 +404,12 @@ export function computeExpMapUVs(
 }
 
 /**
- * Build a sealed UV-grid membrane from the surface flood.
+ * Fallback continuous preview membrane (when source-triangle clip is sparse).
  *
- * Source-triangle patches follow every fold but look shredded in the projector
- * view: edge-on sulcus walls cover almost no pixels, so dark base shows between
- * gyri. Resampling onto a regular sticker UV grid yields a continuous preview
- * that still dips into grooves wherever the flood found surface.
+ * Built from a projector-space heightfield for *any* mesh: fill holes, soften
+ * only extreme depth outliers vs a local near surface, and slope-limit cliffs
+ * so fold walls keep screen area. Preview prefers clipped source tris first;
+ * export still uses the real surface field.
  */
 export function buildExpMapPatch(
   geometry: THREE.BufferGeometry,
@@ -417,110 +417,25 @@ export function buildExpMapPatch(
     Sticker,
     'position' | 'normal' | 'rotation' | 'width' | 'height' | 'wrapDeg'
   >,
-  offset = 0.05,
+  offset = 0.12,
   options?: { meshAdj?: MeshAdjacency; grid?: number },
 ): THREE.BufferGeometry | null {
   const frame = projectionFrame(sticker)
   const wrapDeg = stickerWrapDeg(sticker)
-  const measured = measureProjectorHalfDepth(
-    ensureBoundsTree(geometry),
-    frame,
-    wrapDeg,
-  )
-  const { uvs } = computeExpMapUVs(geometry, frame, wrapDeg, {
-    meshAdj: options?.meshAdj,
-    maxSurfaceDepth: measured.maxSurfaceDepth,
-  })
-
-  const posAttr = geometry.getAttribute('position')
-  const index = geometry.getIndex()
-  const grid = Math.max(16, Math.min(64, options?.grid ?? 40))
-  const triCount = index ? index.count / 3 : Math.floor(posAttr.count / 3)
-
-  type Sample = { x: number; y: number; z: number; depth: number }
-  const samples: (Sample | null)[] = Array.from(
-    { length: (grid + 1) * (grid + 1) },
-    () => null,
-  )
-
-  const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
-  const c = new THREE.Vector3()
-  const p = new THREE.Vector3()
-  const maxEdge = Math.max(frame.width, frame.height) * 1.25
-
-  // Rasterize flooded source tris into the UV grid (keep nearest-to-camera sample).
-  for (let t = 0; t < triCount; t++) {
-    const i0 = index ? index.getX(t * 3) : t * 3
-    const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
-    const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
-    const u0 = uvs[i0 * 2]
-    const v0 = uvs[i0 * 2 + 1]
-    const u1 = uvs[i1 * 2]
-    const v1 = uvs[i1 * 2 + 1]
-    const u2 = uvs[i2 * 2]
-    const v2 = uvs[i2 * 2 + 1]
-    if (![u0, v0, u1, v1, u2, v2].every(Number.isFinite)) continue
-
-    a.fromBufferAttribute(posAttr, i0)
-    b.fromBufferAttribute(posAttr, i1)
-    c.fromBufferAttribute(posAttr, i2)
-    if (
-      Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) > maxEdge
-    ) {
-      continue
-    }
-
-    const minU = Math.min(u0, u1, u2)
-    const maxU = Math.max(u0, u1, u2)
-    const minV = Math.min(v0, v1, v2)
-    const maxV = Math.max(v0, v1, v2)
-    if (maxU < 0 || minU > 1 || maxV < 0 || minV > 1) continue
-
-    const iMin = Math.max(0, Math.floor(minU * grid))
-    const iMax = Math.min(grid, Math.ceil(maxU * grid))
-    const jMin = Math.max(0, Math.floor(minV * grid))
-    const jMax = Math.min(grid, Math.ceil(maxV * grid))
-    const den =
-      (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0)
-    if (Math.abs(den) < 1e-12) continue
-
-    for (let j = jMin; j <= jMax; j++) {
-      for (let i = iMin; i <= iMax; i++) {
-        const u = i / grid
-        const v = j / grid
-        const w1 = ((u - u0) * (v2 - v0) - (v - v0) * (u2 - u0)) / den
-        const w2 = ((u0 - u) * (v1 - v0) - (v0 - v) * (u1 - u0)) / den
-        const w0 = 1 - w1 - w2
-        if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue
-        p.set(
-          a.x * w0 + b.x * w1 + c.x * w2,
-          a.y * w0 + b.y * w1 + c.y * w2,
-          a.z * w0 + b.z * w1 + c.z * w2,
-        )
-        const depth =
-          frame.origin.dot(frame.z) - p.dot(frame.z)
-        const slot = j * (grid + 1) + i
-        const prev = samples[slot]
-        // Prefer the near surface (small depth) so the membrane seats on ridges
-        // and still includes groove floors when they're the only sample.
-        if (!prev || depth < prev.depth) {
-          samples[slot] = { x: p.x, y: p.y, z: p.z, depth }
-        }
-      }
-    }
-  }
-
-  // Seal remaining UV cells: raycast the projector, then neighbor fill.
-  // Flood raster alone leaves comb-tooth holes where source tris are edge-on
-  // in UV; rays catch the near surface for a continuous membrane.
   const bvh = ensureBoundsTree(geometry)
-  const probe = Math.max(12, measured.halfDepth * 2.5)
+  const measured = measureProjectorHalfDepth(bvh, frame, wrapDeg)
+  const grid = Math.max(32, Math.min(96, options?.grid ?? 64))
+  const cols = grid + 1
+  const depthMap = new Float64Array(cols * cols)
+  depthMap.fill(Number.NaN)
+
+  const probe = Math.max(14, measured.halfDepth * 3)
+  const depthCap = measured.maxSurfaceDepth + 4
   const ray = new THREE.Ray()
+
+  // 1) Near-surface depth per UV cell (projector raycast).
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
-      const slot = j * (grid + 1) + i
-      if (samples[slot]) continue
       const u = i / grid
       const v = j / grid
       const lx = (u - 0.5) * frame.width
@@ -532,30 +447,23 @@ export function buildExpMapPatch(
         .addScaledVector(frame.z, probe)
       ray.origin.copy(_a)
       ray.direction.copy(frame.z).multiplyScalar(-1)
-      // DoubleSide so steep sulcus walls still seal the membrane.
-      const hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, probe * 2)
+      const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, probe * 2)
       if (!hit?.point) continue
       const depth = frame.origin.dot(frame.z) - hit.point.dot(frame.z)
-      if (depth < -1.0 || depth > measured.maxSurfaceDepth + 3.5) continue
-      samples[slot] = {
-        x: hit.point.x,
-        y: hit.point.y,
-        z: hit.point.z,
-        depth,
-      }
+      if (depth < -1.25 || depth > depthCap) continue
+      depthMap[j * cols + i] = depth
     }
   }
 
-  for (let pass = 0; pass < 4; pass++) {
-    const next = samples.slice()
+  // 2) Fill misses from neighbors until the grid is sealed (or stuck).
+  for (let pass = 0; pass < 12; pass++) {
+    let filled = 0
+    const next = depthMap.slice()
     for (let j = 0; j <= grid; j++) {
       for (let i = 0; i <= grid; i++) {
-        const slot = j * (grid + 1) + i
-        if (samples[slot]) continue
-        let sx = 0
-        let sy = 0
-        let sz = 0
-        let sd = 0
+        const slot = j * cols + i
+        if (Number.isFinite(depthMap[slot])) continue
+        let sum = 0
         let n = 0
         for (let dj = -1; dj <= 1; dj++) {
           for (let di = -1; di <= 1; di++) {
@@ -563,82 +471,203 @@ export function buildExpMapPatch(
             const ii = i + di
             const jj = j + dj
             if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
-            const s = samples[jj * (grid + 1) + ii]
-            if (!s) continue
-            sx += s.x
-            sy += s.y
-            sz += s.z
-            sd += s.depth
+            const d = depthMap[jj * cols + ii]
+            if (!Number.isFinite(d)) continue
+            sum += d
             n++
           }
         }
-        if (n >= 2) {
-          next[slot] = {
-            x: sx / n,
-            y: sy / n,
-            z: sz / n,
-            depth: sd / n,
-          }
+        if (n >= 1) {
+          next[slot] = sum / n
+          filled++
         }
       }
     }
-    for (let k = 0; k < samples.length; k++) samples[k] = next[k]
+    depthMap.set(next)
+    if (filled === 0) break
   }
 
+  let finite = 0
+  for (let k = 0; k < depthMap.length; k++) if (Number.isFinite(depthMap[k])) finite++
+  if (finite < cols * cols * 0.55) return null
+
+  const finiteVals: number[] = []
+  for (let k = 0; k < depthMap.length; k++) {
+    if (Number.isFinite(depthMap[k])) finiteVals.push(depthMap[k])
+  }
+  finiteVals.sort((a, b) => a - b)
+  const median = finiteVals[Math.floor(finiteVals.length / 2)] ?? 0
+  for (let k = 0; k < depthMap.length; k++) {
+    if (!Number.isFinite(depthMap[k])) depthMap[k] = median
+  }
+
+  // 3) Follow surface undulation, but seal tears: cliffs that go edge-on from
+  //    the camera read as shreds. Cap dive vs local near surface, slope-limit,
+  //    then a tiny morph-close + blur (all scaled from measured fold depth).
+  const wideR = Math.max(2, Math.min(6, Math.ceil(grid * 0.08)))
+  const nearEnv = depthMap.slice()
+  for (let j = 0; j <= grid; j++) {
+    for (let i = 0; i <= grid; i++) {
+      let best = depthMap[j * cols + i]
+      for (let dj = -wideR; dj <= wideR; dj++) {
+        for (let di = -wideR; di <= wideR; di++) {
+          if (di * di + dj * dj > wideR * wideR) continue
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+          const d = depthMap[jj * cols + ii]
+          if (d < best) best = d
+        }
+      }
+      nearEnv[j * cols + i] = best
+    }
+  }
+
+  // Thin sheet on the surface: follow folds, but never build cliff walls that
+  // read as a cube/prism. Cap dive vs local near surface, slope-limit hard,
+  // seat the cut rim on the local near surface so edges stay flush.
+  const softDive = Math.max(3.5, Math.min(8, measured.maxSurfaceDepth * 0.55))
+  const rim = Math.max(2, Math.ceil(grid * 0.05))
+  let smooth = depthMap.slice()
+  for (let j = 0; j <= grid; j++) {
+    for (let i = 0; i <= grid; i++) {
+      const slot = j * cols + i
+      const raw = depthMap[slot]
+      const ceiling = nearEnv[slot] + softDive
+      let d = raw > ceiling ? ceiling : raw
+      const dist = Math.min(i, j, grid - i, grid - j)
+      if (dist < rim) {
+        const t = dist / Math.max(1, rim)
+        // Flush to local near surface at the cut — no tall side walls.
+        d = nearEnv[slot] * (1 - t) + d * t
+      }
+      smooth[slot] = d
+    }
+  }
+
+  const cellMm = Math.max(frame.width, frame.height) / grid
+  // ~40° max — gradual folds, no prism walls.
+  const maxStep = Math.max(0.5, Math.min(1.0, cellMm * 1.05))
+  for (let pass = 0; pass < 10; pass++) {
+    const next = smooth.slice()
+    let changed = 0
+    for (let j = 0; j <= grid; j++) {
+      for (let i = 0; i <= grid; i++) {
+        const slot = j * cols + i
+        let d = smooth[slot]
+        for (const [di, dj] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+          const cap = smooth[jj * cols + ii] + maxStep
+          if (d > cap) {
+            d = cap
+            changed++
+          }
+        }
+        next[slot] = d
+      }
+    }
+    smooth = next
+    if (changed === 0) break
+  }
+
+  // Tiny morph-close for pinholes only.
+  const bridgeR = 1
+  {
+    const closed = smooth.slice()
+    for (let j = 0; j <= grid; j++) {
+      for (let i = 0; i <= grid; i++) {
+        let best = smooth[j * cols + i]
+        for (let dj = -bridgeR; dj <= bridgeR; dj++) {
+          for (let di = -bridgeR; di <= bridgeR; di++) {
+            if (di * di + dj * dj > bridgeR * bridgeR) continue
+            const ii = i + di
+            const jj = j + dj
+            if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+            const d = smooth[jj * cols + ii]
+            if (d < best) best = d
+          }
+        }
+        closed[j * cols + i] = best
+      }
+    }
+    smooth = closed
+  }
+
+  // Light blur.
+  {
+    const next = smooth.slice()
+    for (let j = 0; j <= grid; j++) {
+      for (let i = 0; i <= grid; i++) {
+        let sum = 0
+        let n = 0
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const ii = i + di
+            const jj = j + dj
+            if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+            sum += smooth[jj * cols + ii]
+            n++
+          }
+        }
+        next[j * cols + i] = sum / n
+      }
+    }
+    smooth = next
+  }
+
+  // 4) Rebuild positions from UV + wrapped depth. Full grid, every quad.
   const positions: number[] = []
   const outUvs: number[] = []
   const indices: number[] = []
-  const vertIndex = new Int32Array(samples.length).fill(-1)
-  const ox = frame.z.x * offset
-  const oy = frame.z.y * offset
-  const oz = frame.z.z * offset
+  const lift = Math.max(0.06, offset)
 
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
-      const slot = j * (grid + 1) + i
-      const s = samples[slot]
-      if (!s) continue
-      vertIndex[slot] = positions.length / 3
-      positions.push(s.x + ox, s.y + oy, s.z + oz)
-      outUvs.push(i / grid, j / grid)
+      const u = i / grid
+      const v = j / grid
+      const lx = (u - 0.5) * frame.width
+      const ly = (0.5 - v) * frame.height
+      const depth = smooth[j * cols + i]
+      const px =
+        frame.origin.x +
+        frame.x.x * lx +
+        frame.y.x * ly -
+        frame.z.x * depth +
+        frame.z.x * lift
+      const py =
+        frame.origin.y +
+        frame.x.y * lx +
+        frame.y.y * ly -
+        frame.z.y * depth +
+        frame.z.y * lift
+      const pz =
+        frame.origin.z +
+        frame.x.z * lx +
+        frame.y.z * ly -
+        frame.z.z * depth +
+        frame.z.z * lift
+      positions.push(px, py, pz)
+      outUvs.push(u, v)
     }
   }
 
-  // Only reject through-mesh slabs (near corner + far wall in one quad).
-  const depthJump = Math.max(10, measured.maxSurfaceDepth + 5)
-  const cornerDepth = (slot: number) => samples[slot]?.depth ?? 0
-
   for (let j = 0; j < grid; j++) {
     for (let i = 0; i < grid; i++) {
-      const s00 = j * (grid + 1) + i
-      const s10 = j * (grid + 1) + i + 1
-      const s11 = (j + 1) * (grid + 1) + i + 1
-      const s01 = (j + 1) * (grid + 1) + i
-      const aI = vertIndex[s00]
-      const bI = vertIndex[s10]
-      const cI = vertIndex[s11]
-      const dI = vertIndex[s01]
-      if (aI < 0 || bI < 0 || cI < 0 || dI < 0) {
-        const triSlots = [s00, s01, s11, s10].filter((s) => vertIndex[s] >= 0)
-        if (triSlots.length === 3) {
-          const ds = triSlots.map(cornerDepth)
-          if (Math.max(...ds) - Math.min(...ds) <= depthJump) {
-            indices.push(
-              vertIndex[triSlots[0]],
-              vertIndex[triSlots[1]],
-              vertIndex[triSlots[2]],
-            )
-          }
-        }
-        continue
-      }
-      const ds = [cornerDepth(s00), cornerDepth(s10), cornerDepth(s11), cornerDepth(s01)]
-      if (Math.max(...ds) - Math.min(...ds) > depthJump) continue
+      const aI = j * cols + i
+      const bI = j * cols + i + 1
+      const cI = (j + 1) * cols + i + 1
+      const dI = (j + 1) * cols + i
       indices.push(aI, dI, cI, aI, cI, bI)
     }
   }
 
-  if (indices.length < 3 || positions.length < 9) return null
   const out = new THREE.BufferGeometry()
   out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   out.setAttribute('uv', new THREE.Float32BufferAttribute(outUvs, 2))
