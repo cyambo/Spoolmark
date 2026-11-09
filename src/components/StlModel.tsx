@@ -349,13 +349,10 @@ function ProjectedSticker({
       }}
       renderOrder={Math.max(0, stackIndex) + 1}
     >
-      <meshStandardMaterial
+      <meshBasicMaterial
         map={texture}
-        // Lit membrane so surface undulation reads as ridges on any mesh.
-        emissiveMap={texture}
-        emissive="#2a2a2a"
-        roughness={0.7}
-        metalness={0}
+        // Unlit sealed membrane: lit fold walls went near-black and read as
+        // tears. Geometry undulation still shows ridges; color stays solid.
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
         depthWrite={false}
@@ -363,8 +360,8 @@ function ProjectedSticker({
         toneMapped={false}
         color={selected ? '#ffe8d8' : '#ffffff'}
         polygonOffset
-        polygonOffsetFactor={-80 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-80 - Math.max(0, stackIndex)}
+        polygonOffsetFactor={-120 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-120 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>

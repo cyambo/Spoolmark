@@ -424,7 +424,7 @@ export function buildExpMapPatch(
   const wrapDeg = stickerWrapDeg(sticker)
   const bvh = ensureBoundsTree(geometry)
   const measured = measureProjectorHalfDepth(bvh, frame, wrapDeg)
-  const grid = Math.max(28, Math.min(80, options?.grid ?? 56))
+  const grid = Math.max(32, Math.min(96, options?.grid ?? 64))
   const cols = grid + 1
   const depthMap = new Float64Array(cols * cols)
   depthMap.fill(Number.NaN)
@@ -456,7 +456,7 @@ export function buildExpMapPatch(
   }
 
   // 2) Fill misses from neighbors until the grid is sealed (or stuck).
-  for (let pass = 0; pass < 10; pass++) {
+  for (let pass = 0; pass < 12; pass++) {
     let filled = 0
     const next = depthMap.slice()
     for (let j = 0; j <= grid; j++) {
@@ -501,9 +501,10 @@ export function buildExpMapPatch(
     if (!Number.isFinite(depthMap[k])) depthMap[k] = median
   }
 
-  // 3) Stay on the raycast surface. Soften only extreme outliers vs a local
-  //    near envelope (scale from measured fold depth — mesh-agnostic).
-  const wideR = Math.max(3, Math.min(8, Math.ceil(grid * 0.1)))
+  // 3) Follow surface undulation, but seal tears: cliffs that go edge-on from
+  //    the camera read as shreds. Cap dive vs local near surface, slope-limit,
+  //    then a tiny morph-close + blur (all scaled from measured fold depth).
+  const wideR = Math.max(2, Math.min(6, Math.ceil(grid * 0.08)))
   const nearEnv = depthMap.slice()
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
@@ -522,20 +523,44 @@ export function buildExpMapPatch(
     }
   }
 
-  // Keep almost all surface amplitude (ridges stay). Only clamp pathological
-  // spikes beyond the measured fold band.
-  const softDive = Math.max(measured.maxSurfaceDepth * 1.15, 8)
+  // Keep fold undulation in the interior. Pin a rim of UV cells to a stable
+  // near-surface depth so the sticker silhouette stays a clean rectangle
+  // instead of notching/tearing where folds cross the edge.
+  const softDive = Math.max(2.8, Math.min(6.5, measured.maxSurfaceDepth * 0.4))
+  const rim = Math.max(3, Math.ceil(grid * 0.1))
+  let rimSum = 0
+  let rimN = 0
+  for (let j = 0; j <= grid; j++) {
+    for (let i = 0; i <= grid; i++) {
+      const dist = Math.min(i, j, grid - i, grid - j)
+      if (dist <= rim) {
+        rimSum += nearEnv[j * cols + i]
+        rimN++
+      }
+    }
+  }
+  const rimDepth = rimN > 0 ? rimSum / rimN : median
   let smooth = depthMap.slice()
-  for (let k = 0; k < smooth.length; k++) {
-    const raw = depthMap[k]
-    const ceiling = nearEnv[k] + softDive
-    smooth[k] = raw > ceiling ? ceiling : raw
+  for (let j = 0; j <= grid; j++) {
+    for (let i = 0; i <= grid; i++) {
+      const slot = j * cols + i
+      const raw = depthMap[slot]
+      const ceiling = nearEnv[slot] + softDive
+      let d = raw > ceiling ? ceiling : raw
+      const dist = Math.min(i, j, grid - i, grid - j)
+      if (dist <= rim) {
+        const t = dist / rim
+        // Outer ring → pinned rim depth; fade into surface toward interior.
+        d = rimDepth * (1 - t) + d * t
+      }
+      smooth[slot] = d
+    }
   }
 
-  // Gentle slope limit — only kill near-vertical cliffs that shred on camera.
   const cellMm = Math.max(frame.width, frame.height) / grid
-  const maxStep = Math.max(1.6, cellMm * 2.4)
-  for (let pass = 0; pass < 4; pass++) {
+  // ~35° max rise per cell — walls keep screen area instead of tearing.
+  const maxStep = Math.max(0.45, Math.min(0.95, cellMm * 0.95))
+  for (let pass = 0; pass < 14; pass++) {
     const next = smooth.slice()
     let changed = 0
     for (let j = 0; j <= grid; j++) {
@@ -564,11 +589,56 @@ export function buildExpMapPatch(
     if (changed === 0) break
   }
 
+  // Morph-close seals residual pinholes / edge notches.
+  const bridgeR = Math.max(2, Math.min(5, Math.ceil(grid * 0.06)))
+  {
+    const closed = smooth.slice()
+    for (let j = 0; j <= grid; j++) {
+      for (let i = 0; i <= grid; i++) {
+        let best = smooth[j * cols + i]
+        for (let dj = -bridgeR; dj <= bridgeR; dj++) {
+          for (let di = -bridgeR; di <= bridgeR; di++) {
+            if (di * di + dj * dj > bridgeR * bridgeR) continue
+            const ii = i + di
+            const jj = j + dj
+            if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+            const d = smooth[jj * cols + ii]
+            if (d < best) best = d
+          }
+        }
+        closed[j * cols + i] = best
+      }
+    }
+    smooth = closed
+  }
+
+  // Two blur passes — kills stair-step tears on silhouette.
+  for (let pass = 0; pass < 2; pass++) {
+    const next = smooth.slice()
+    for (let j = 0; j <= grid; j++) {
+      for (let i = 0; i <= grid; i++) {
+        let sum = 0
+        let n = 0
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const ii = i + di
+            const jj = j + dj
+            if (ii < 0 || jj < 0 || ii > grid || jj > grid) continue
+            sum += smooth[jj * cols + ii]
+            n++
+          }
+        }
+        next[j * cols + i] = sum / n
+      }
+    }
+    smooth = next
+  }
+
   // 4) Rebuild positions from UV + wrapped depth. Full grid, every quad.
   const positions: number[] = []
   const outUvs: number[] = []
   const indices: number[] = []
-  const lift = Math.max(0.06, offset)
+  const lift = Math.max(0.12, offset)
 
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
