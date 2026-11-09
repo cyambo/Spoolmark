@@ -283,11 +283,22 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Projective fragment paint on the base mesh: every groove wall/floor inside
-  // the projector band gets the sticker. Mesh-clip / Decal patches drop steep
-  // sulcus walls and read as peak-only shreds. Huge footprints still use the
-  // field patch so we don't paint through hollow shells.
+  // Surface-flood sealed membrane is preferred for fold wrap (projective #34
+  // still shredded brain sulci). Projective fragment paint is last-resort when
+  // the membrane cannot be built.
+  const patch = useMemo(
+    () =>
+      buildProjectedPreviewPatch(source, sticker, {
+        ghost: !!ghost,
+        extraOffsetMm: extraOffset,
+      }),
+    [source, sticker, ghost, extraOffset],
+  )
+
+  useEffect(() => () => patch?.dispose(), [patch])
+
   const projective = useMemo(() => {
+    if (patch) return null
     const params = projectivePreviewParams(source, sticker, {
       inflateMm: previewPatchOffset(!!ghost) + extraOffset,
     })
@@ -301,7 +312,7 @@ function ProjectedSticker({
         opacity: ghost ? 0.55 : 1,
       }),
     }
-  }, [source, sticker, texture, ghost, extraOffset, selected, stackIndex])
+  }, [patch, source, sticker, texture, ghost, extraOffset, selected, stackIndex])
 
   useEffect(
     () => () => {
@@ -309,16 +320,6 @@ function ProjectedSticker({
     },
     [projective],
   )
-
-  const patch = useMemo(() => {
-    if (projective) return null
-    return buildProjectedPreviewPatch(source, sticker, {
-      ghost: !!ghost,
-      extraOffsetMm: extraOffset,
-    })
-  }, [projective, source, sticker, ghost, extraOffset])
-
-  useEffect(() => () => patch?.dispose(), [patch])
 
   if (projective) {
     return (
@@ -349,22 +350,21 @@ function ProjectedSticker({
       }}
       renderOrder={Math.max(0, stackIndex) + 1}
     >
-      <meshStandardMaterial
+      <meshBasicMaterial
         map={texture}
-        // Avoid transparent=true at opacity 1 — SwiftShader then sorts poorly and
-        // dense Decal tris on folded meshes read as floating "shreds".
+        // Unlit: MeshStandard leaves steep sulcus walls nearly black under the
+        // default lights, which reads as "shred holes" even when ExpMap coverage
+        // is dense. Vinyl stickers are albedo-dominant in preview anyway.
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
-        alphaTest={ghost ? 0 : 0.05}
-        depthWrite
-        depthTest
-        roughness={0.4}
-        metalness={0.05}
-        emissive={selected ? '#c45c26' : '#000000'}
-        emissiveIntensity={selected ? 0.15 : 0}
+        alphaTest={ghost ? 0 : 0.02}
+        depthWrite={false}
+        depthTest={false}
+        toneMapped={false}
+        color={selected ? '#ffe8d8' : '#ffffff'}
         polygonOffset
-        polygonOffsetFactor={-80 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-80 - Math.max(0, stackIndex)}
+        polygonOffsetFactor={-120 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-120 - Math.max(0, stackIndex)}
         side={THREE.DoubleSide}
       />
     </mesh>
