@@ -1,9 +1,9 @@
 /**
- * Surface-flood sticker projection for folded meshes.
+ * Surface-flood sticker projection for folded / curved meshes (any STL).
  *
- * Vinyl / Decal / pure ExpMap each fail a different way on brain-like geometry:
+ * Planar Decal / pure ExpMap each fail a different way on deep folds:
  *   - Planar Decal / raycast: only paints what a flat projector box sees → peaks
- *   - Pure geodesic ExpMap (Schmidt): chart length is consumed by sulcus walls,
+ *   - Pure geodesic ExpMap (Schmidt): chart length is consumed by fold walls,
  *     so groove floors under the sticker footprint fall outside [0,1]² → shreds
  *
  * This hybrid keeps the useful parts of both:
@@ -404,13 +404,12 @@ export function computeExpMapUVs(
 }
 
 /**
- * Build a continuous surface-following preview membrane.
+ * Fallback continuous preview membrane (when source-triangle clip is sparse).
  *
- * Raw sulcus dives make connecting walls edge-on from the camera (~0 pixels →
- * shredded peaks). A near-planar clamp fixes shreds but reads as a floating
- * card. Instead: keep the raycast heightfield (ridges stay), fill holes, then
- * *slope-limit* depth so walls keep screen area while the sticker still wraps
- * the gyri. Export still uses the real surface field.
+ * Built from a projector-space heightfield for *any* mesh: fill holes, soften
+ * only extreme depth outliers vs a local near surface, and slope-limit cliffs
+ * so fold walls keep screen area. Preview prefers clipped source tris first;
+ * export still uses the real surface field.
  */
 export function buildExpMapPatch(
   geometry: THREE.BufferGeometry,
@@ -502,11 +501,10 @@ export function buildExpMapPatch(
     if (!Number.isFinite(depthMap[k])) depthMap[k] = median
   }
 
-  // 3) Stay glued to the raycast surface so gyri read in the sticker.
-  //    Only soften the deepest outliers (vs a wide local ridge) and kill
-  //    near-vertical cliffs — do NOT flatten into a floating card.
+  // 3) Stay on the raycast surface. Soften only extreme outliers vs a local
+  //    near envelope (scale from measured fold depth — mesh-agnostic).
   const wideR = Math.max(3, Math.min(8, Math.ceil(grid * 0.1)))
-  const wideRidge = depthMap.slice()
+  const nearEnv = depthMap.slice()
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
       let best = depthMap[j * cols + i]
@@ -520,32 +518,24 @@ export function buildExpMapPatch(
           if (d < best) best = d
         }
       }
-      wideRidge[j * cols + i] = best
+      nearEnv[j * cols + i] = best
     }
   }
 
-  // Soften only extreme sulcus floors; keep normal ridge amplitude.
-  const softDive = Math.max(6, Math.min(14, measured.maxSurfaceDepth * 0.75))
+  // Keep almost all surface amplitude (ridges stay). Only clamp pathological
+  // spikes beyond the measured fold band.
+  const softDive = Math.max(measured.maxSurfaceDepth * 1.15, 8)
   let smooth = depthMap.slice()
   for (let k = 0; k < smooth.length; k++) {
     const raw = depthMap[k]
-    const ceiling = wideRidge[k] + softDive
-    // Mostly raw; ease only the deepest tails toward the ceiling.
-    if (raw > ceiling) {
-      smooth[k] = ceiling
-    } else if (raw > wideRidge[k] + softDive * 0.55) {
-      const t =
-        (raw - (wideRidge[k] + softDive * 0.55)) / (softDive * 0.45)
-      smooth[k] = raw * (1 - 0.35 * t) + ceiling * (0.35 * t)
-    } else {
-      smooth[k] = raw
-    }
+    const ceiling = nearEnv[k] + softDive
+    smooth[k] = raw > ceiling ? ceiling : raw
   }
 
-  // Only clamp cliffs steeper than ~60° in projector space.
+  // Gentle slope limit — only kill near-vertical cliffs that shred on camera.
   const cellMm = Math.max(frame.width, frame.height) / grid
-  const maxStep = Math.max(1.1, cellMm * 1.85)
-  for (let pass = 0; pass < 6; pass++) {
+  const maxStep = Math.max(1.6, cellMm * 2.4)
+  for (let pass = 0; pass < 4; pass++) {
     const next = smooth.slice()
     let changed = 0
     for (let j = 0; j <= grid; j++) {

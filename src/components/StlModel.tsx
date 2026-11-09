@@ -283,9 +283,8 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Surface-flood sealed membrane is preferred for fold wrap (projective #34
-  // still shredded brain sulci). Projective fragment paint is last-resort when
-  // the membrane cannot be built.
+  // Heightfield membrane first (continuous on any STL). Projective on the
+  // source mesh is last resort when no patch can be built.
   const patch = useMemo(
     () =>
       buildProjectedPreviewPatch(source, sticker, {
@@ -350,14 +349,17 @@ function ProjectedSticker({
       }}
       renderOrder={Math.max(0, stackIndex) + 1}
     >
-      <meshBasicMaterial
+      <meshStandardMaterial
         map={texture}
-        // Unlit clipped source tris: real ridges stay visible, steep walls
-        // don't go black (lit walls read as shred holes). No alphaTest flecks.
+        // Lit membrane so surface undulation reads as ridges on any mesh.
+        emissiveMap={texture}
+        emissive="#2a2a2a"
+        roughness={0.7}
+        metalness={0}
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
         depthWrite={false}
-        depthTest
+        depthTest={false}
         toneMapped={false}
         color={selected ? '#ffe8d8' : '#ffffff'}
         polygonOffset

@@ -210,11 +210,11 @@ function buildMeshClipPreviewPatch(
 }
 
 /**
- * Viewer sticker mesh.
+ * Viewer sticker mesh (any STL).
  *
- * Prefer clipped source triangles (real surface → ridges on any STL). Fall
- * back to the planar projection field, then the sealed UV membrane only when
- * clip coverage is too sparse (thin shells / windows).
+ * Prefer a sealed projector heightfield membrane that follows the near surface
+ * of whatever mesh is loaded. Fall back to clipped source tris, then the
+ * planar field, when the membrane cannot be built (sparse / oversized).
  */
 export function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -238,6 +238,13 @@ export function buildProjectedPreviewPatch(
   )
   if (measured.oversized) return fieldPatch()
 
+  const exp = buildExpMapPatch(baseGeometry, sticker, offset)
+  if (exp) {
+    const expVerts = exp.getAttribute('position')?.count ?? 0
+    if (expVerts >= 24) return exp
+    exp.dispose()
+  }
+
   const clipped = buildMeshClipPreviewPatch(
     baseGeometry,
     sticker,
@@ -248,13 +255,6 @@ export function buildProjectedPreviewPatch(
     const clipVerts = clipped.getAttribute('position')?.count ?? 0
     if (clipVerts >= 24) return clipped
     clipped.dispose()
-  }
-
-  const exp = buildExpMapPatch(baseGeometry, sticker, offset)
-  if (exp) {
-    const expVerts = exp.getAttribute('position')?.count ?? 0
-    if (expVerts >= 24) return exp
-    exp.dispose()
   }
 
   return fieldPatch()

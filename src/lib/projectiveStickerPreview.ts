@@ -14,14 +14,14 @@ import {
 } from './stickerProjection'
 
 /**
- * Projective sticker preview — paints every fragment of the base mesh that
- * falls inside the projector band. Mesh-clip / Decal patches drop steep groove
- * walls and read as peak-only shreds on brain-like folds; a fragment shader
- * does not.
+ * Projective sticker preview — paints every fragment of the *source* mesh that
+ * falls inside the projector band. Works for any STL: ridges/folds are the real
+ * geometry (not a floating card). Mesh-clip / Decal patches drop steep walls and
+ * read as peak-only shreds; a fragment shader keeps those walls.
  *
- * Note: planar projectors still cannot invent surface where groove walls flare
- * outside the orthographic rectangle; we expand acceptance and clamp UVs so
- * those walls get edge color instead of bare mesh holes.
+ * Planar projectors still cannot invent surface where walls flare outside the
+ * orthographic rectangle — expand acceptance and clamp UVs so those walls get
+ * edge color instead of bare mesh holes.
  */
 
 export type ProjectivePreviewParams = {
@@ -58,8 +58,8 @@ export function projectivePreviewParams(
     frame,
     wrapDeg,
   )
-  // Organic continuous folds (brain sulci): never apply the tray corner gate.
-  // Hollow / punched shells still need it so cabin rims don't drip inward.
+  // Hollow / punched shells (bimodal depth) keep the tray corner gate so cabin
+  // rims don't drip inward. Smooth/organic folds leave it off.
   const rejectCorners = !!measured.bimodal
   return {
     origin: frame.origin.clone(),
@@ -68,15 +68,14 @@ export function projectivePreviewParams(
     z: frame.z.clone(),
     width: frame.width,
     height: frame.height,
-    // Extra margin beyond the shared band — preview paint must reach sulcus
-    // floors that sit just past the export shell fence.
-    maxSurfaceDepth: surfaceDepthLimit(measured.maxSurfaceDepth) + 2.5,
-    ridge: ridgeAllowance(measured.maxSurfaceDepth) + 1.0,
+    // Extra margin past the export shell fence so fold floors still paint.
+    maxSurfaceDepth: surfaceDepthLimit(measured.maxSurfaceDepth) + 3.5,
+    ridge: ridgeAllowance(measured.maxSurfaceDepth) + 1.25,
     nearLimit: nearPlaneLimit(measured.maxSurfaceDepth),
     minDot: Math.cos((wrapDeg * Math.PI) / 180),
     cornerMin: cornerFacingMin(wrapDeg),
     rejectCorners,
-    inflate: Math.max(0.12, options?.inflateMm ?? 0.35),
+    inflate: Math.max(0.08, options?.inflateMm ?? 0.15),
     oversized: !!measured.oversized,
   }
 }
@@ -118,14 +117,14 @@ varying vec3 vNormal;
 void main() {
   float rawU = dot(vPos - projectorOrigin, projectorX) / projectorW + 0.5;
   float rawV = 0.5 - dot(vPos - projectorOrigin, projectorY) / projectorH;
-  // Expanded acceptance so groove walls that flare outside the orthographic
+  // Wide acceptance so fold walls that flare outside the orthographic
   // rectangle still paint (UVs clamp to the sticker edge).
-  if (rawU < -0.55 || rawU > 1.55 || rawV < -0.55 || rawV > 1.55) discard;
+  if (rawU < -0.85 || rawU > 1.85 || rawV < -0.85 || rawV > 1.85) discard;
   float u = clamp(rawU, 0.0, 1.0);
   float v = clamp(rawV, 0.0, 1.0);
 
   float depth = dot(projectorOrigin, projectorZ) - dot(vPos, projectorZ);
-  float farFence = max(maxSurfaceDepth, 14.0);
+  float farFence = max(maxSurfaceDepth, 16.0);
   if (depth > farFence || depth < -ridgeAllowance) discard;
 
   vec3 n = normalize(vNormal);
@@ -134,14 +133,16 @@ void main() {
   if (rejectCorners > 0.5) {
     if (facing < minDot) discard;
     if (depth < nearLimit && facing < cornerMin) discard;
-  } else if (facing < -0.45) {
-    discard;
   }
+  // Non-tray meshes: never cull on facing — steep fold walls must stay painted
+  // or the sticker reads as shredded peaks on any deep organic surface.
 
   vec4 tex = texture2D(map, vec2(u, v));
   if (tex.a < 0.05) discard;
 
-  vec3 color = tex.rgb + emissive * emissiveIntensity;
+  // Cheap lambert so fold ridges read on any mesh (unlit fill looks like a card).
+  float ndl = max(0.42, abs(dot(n, normalize(vec3(0.25, 0.9, 0.35)))));
+  vec3 color = tex.rgb * ndl + emissive * emissiveIntensity;
   gl_FragColor = vec4(color, tex.a * opacity);
 }
 `
@@ -180,12 +181,12 @@ export function createProjectiveStickerMaterial(
       minDot: { value: params.minDot },
       cornerMin: { value: params.cornerMin },
       rejectCorners: { value: params.rejectCorners ? 1 : 0 },
-      inflate: { value: Math.max(params.inflate, 1.0) },
+      inflate: { value: params.inflate },
     },
     transparent: !!options?.ghost || opacity < 0.999,
-    // Depth-test against the base mesh is unreliable on dense organic folds in
-    // SwiftShader — stickers lose in sulci and read as peak-only shreds.
-    depthTest: false,
+    // Depth-test on so hollow STLs don't paint through; small inflate +
+    // polygonOffset keep the sticker seated on visible folds of any mesh.
+    depthTest: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     toneMapped: false,
@@ -247,8 +248,6 @@ export function projectiveUvCoverage(
       if (params.rejectCorners) {
         if (facing < params.minDot) continue
         if (depth < params.nearLimit && facing < params.cornerMin) continue
-      } else if (facing < -0.45) {
-        continue
       }
       ok++
     }
