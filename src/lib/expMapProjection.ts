@@ -523,23 +523,11 @@ export function buildExpMapPatch(
     }
   }
 
-  // Keep fold undulation in the interior. Pin a rim of UV cells to a stable
-  // near-surface depth so the sticker silhouette stays a clean rectangle
-  // instead of notching/tearing where folds cross the edge.
-  const softDive = Math.max(2.8, Math.min(6.5, measured.maxSurfaceDepth * 0.4))
-  const rim = Math.max(3, Math.ceil(grid * 0.1))
-  let rimSum = 0
-  let rimN = 0
-  for (let j = 0; j <= grid; j++) {
-    for (let i = 0; i <= grid; i++) {
-      const dist = Math.min(i, j, grid - i, grid - j)
-      if (dist <= rim) {
-        rimSum += nearEnv[j * cols + i]
-        rimN++
-      }
-    }
-  }
-  const rimDepth = rimN > 0 ? rimSum / rimN : median
+  // Thin sheet on the surface: follow folds, but never build cliff walls that
+  // read as a cube/prism. Cap dive vs local near surface, slope-limit hard,
+  // seat the cut rim on the local near surface so edges stay flush.
+  const softDive = Math.max(3.5, Math.min(8, measured.maxSurfaceDepth * 0.55))
+  const rim = Math.max(2, Math.ceil(grid * 0.05))
   let smooth = depthMap.slice()
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {
@@ -548,19 +536,19 @@ export function buildExpMapPatch(
       const ceiling = nearEnv[slot] + softDive
       let d = raw > ceiling ? ceiling : raw
       const dist = Math.min(i, j, grid - i, grid - j)
-      if (dist <= rim) {
-        const t = dist / rim
-        // Outer ring → pinned rim depth; fade into surface toward interior.
-        d = rimDepth * (1 - t) + d * t
+      if (dist < rim) {
+        const t = dist / Math.max(1, rim)
+        // Flush to local near surface at the cut — no tall side walls.
+        d = nearEnv[slot] * (1 - t) + d * t
       }
       smooth[slot] = d
     }
   }
 
   const cellMm = Math.max(frame.width, frame.height) / grid
-  // ~35° max rise per cell — walls keep screen area instead of tearing.
-  const maxStep = Math.max(0.45, Math.min(0.95, cellMm * 0.95))
-  for (let pass = 0; pass < 14; pass++) {
+  // ~40° max — gradual folds, no prism walls.
+  const maxStep = Math.max(0.5, Math.min(1.0, cellMm * 1.05))
+  for (let pass = 0; pass < 10; pass++) {
     const next = smooth.slice()
     let changed = 0
     for (let j = 0; j <= grid; j++) {
@@ -589,8 +577,8 @@ export function buildExpMapPatch(
     if (changed === 0) break
   }
 
-  // Morph-close seals residual pinholes / edge notches.
-  const bridgeR = Math.max(2, Math.min(5, Math.ceil(grid * 0.06)))
+  // Tiny morph-close for pinholes only.
+  const bridgeR = 1
   {
     const closed = smooth.slice()
     for (let j = 0; j <= grid; j++) {
@@ -612,8 +600,8 @@ export function buildExpMapPatch(
     smooth = closed
   }
 
-  // Two blur passes — kills stair-step tears on silhouette.
-  for (let pass = 0; pass < 2; pass++) {
+  // Light blur.
+  {
     const next = smooth.slice()
     for (let j = 0; j <= grid; j++) {
       for (let i = 0; i <= grid; i++) {
@@ -638,7 +626,7 @@ export function buildExpMapPatch(
   const positions: number[] = []
   const outUvs: number[] = []
   const indices: number[] = []
-  const lift = Math.max(0.12, offset)
+  const lift = Math.max(0.06, offset)
 
   for (let j = 0; j <= grid; j++) {
     for (let i = 0; i <= grid; i++) {

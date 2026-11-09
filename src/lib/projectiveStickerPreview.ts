@@ -61,6 +61,12 @@ export function projectivePreviewParams(
   // Hollow / punched shells (bimodal depth) keep the tray corner gate so cabin
   // rims don't drip inward. Smooth/organic folds leave it off.
   const rejectCorners = !!measured.bimodal
+  const baseDepth = surfaceDepthLimit(measured.maxSurfaceDepth)
+  // Organic: deep sulci (p90≈24). Depth-test stops opposite-side through-paint
+  // so the fence can sit high without filling the mesh into a cube.
+  const maxSurfaceDepth = rejectCorners
+    ? baseDepth + 3.5
+    : Math.min(40, Math.max(baseDepth + 18, measured.maxSurfaceDepth + 22))
   return {
     origin: frame.origin.clone(),
     x: frame.x.clone(),
@@ -68,14 +74,14 @@ export function projectivePreviewParams(
     z: frame.z.clone(),
     width: frame.width,
     height: frame.height,
-    // Extra margin past the export shell fence so fold floors still paint.
-    maxSurfaceDepth: surfaceDepthLimit(measured.maxSurfaceDepth) + 3.5,
-    ridge: ridgeAllowance(measured.maxSurfaceDepth) + 1.25,
+    maxSurfaceDepth,
+    ridge: ridgeAllowance(measured.maxSurfaceDepth) + (rejectCorners ? 1.25 : 3.5),
     nearLimit: nearPlaneLimit(measured.maxSurfaceDepth),
     minDot: Math.cos((wrapDeg * Math.PI) / 180),
     cornerMin: cornerFacingMin(wrapDeg),
     rejectCorners,
-    inflate: Math.max(0.08, options?.inflateMm ?? 0.15),
+    // Inflate + frag-depth bias seat paint in front of the source mesh.
+    inflate: Math.max(0.2, options?.inflateMm ?? 0.35),
     oversized: !!measured.oversized,
   }
 }
@@ -117,9 +123,9 @@ varying vec3 vNormal;
 void main() {
   float rawU = dot(vPos - projectorOrigin, projectorX) / projectorW + 0.5;
   float rawV = 0.5 - dot(vPos - projectorOrigin, projectorY) / projectorH;
-  // Wide acceptance so fold walls that flare outside the orthographic
-  // rectangle still paint (UVs clamp to the sticker edge).
-  if (rawU < -0.85 || rawU > 1.85 || rawV < -0.85 || rawV > 1.85) discard;
+  // Modest UV flare so groove walls still paint; wider values painted lateral
+  // fins outside the sticker as floating shards.
+  if (rawU < -0.35 || rawU > 1.35 || rawV < -0.35 || rawV > 1.35) discard;
   float u = clamp(rawU, 0.0, 1.0);
   float v = clamp(rawV, 0.0, 1.0);
 
@@ -133,17 +139,26 @@ void main() {
   if (rejectCorners > 0.5) {
     if (facing < minDot) discard;
     if (depth < nearLimit && facing < cornerMin) discard;
+  } else {
+    // Organic: keep steep groove walls; only drop extremely grazing deep
+    // shells that still sneak past depth-test as silhouette fins.
+    if (depth > farFence * 0.9 && facing < 0.05) discard;
   }
-  // Non-tray meshes: never cull on facing — steep fold walls must stay painted
-  // or the sticker reads as shredded peaks on any deep organic surface.
 
   vec4 tex = texture2D(map, vec2(u, v));
   if (tex.a < 0.05) discard;
 
-  // Cheap lambert so fold ridges read on any mesh (unlit fill looks like a card).
-  float ndl = max(0.42, abs(dot(n, normalize(vec3(0.25, 0.9, 0.35)))));
+  // Two-light Lambert so gyri/sulci read hard through paint. Near-zero ambient
+  // — any big lift flattened ridges into a solid cube.
+  float ndl =
+    0.55 * abs(dot(n, normalize(vec3(0.35, 0.85, 0.4)))) +
+    0.35 * abs(dot(n, normalize(vec3(-0.6, 0.3, 0.75)))) +
+    0.10;
   vec3 color = tex.rgb * ndl + emissive * emissiveIntensity;
   gl_FragColor = vec4(color, tex.a * opacity);
+  // Pull sticker closer in the depth test so groove floors win against the
+  // source mesh without turning depthTest off (that filled sulci into a cube).
+  gl_FragDepth = gl_FragCoord.z - 0.0008;
 }
 `
 
@@ -183,16 +198,17 @@ export function createProjectiveStickerMaterial(
       rejectCorners: { value: params.rejectCorners ? 1 : 0 },
       inflate: { value: params.inflate },
     },
-    transparent: !!options?.ghost || opacity < 0.999,
-    // Depth-test on so hollow STLs don't paint through; small inflate +
-    // polygonOffset keep the sticker seated on visible folds of any mesh.
+    transparent: !!options?.ghost,
+    // Depth-test on for every mesh: off + DoubleSide filled organic sulci into
+    // a cube; off + FrontSide still let far-side fragments show as fins.
+    // Frag-depth bias + inflate keep groove floors from z-fighting away.
     depthTest: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     toneMapped: false,
     polygonOffset: true,
-    polygonOffsetFactor: -200 - stackIndex,
-    polygonOffsetUnits: -200 - stackIndex,
+    polygonOffsetFactor: -800 - stackIndex * 2,
+    polygonOffsetUnits: -800 - stackIndex * 2,
   })
   return mat
 }

@@ -97,8 +97,8 @@ function testBrainLeftHemiExpMapDense() {
     maxY = Math.max(maxY, pos.getY(i))
   }
   const ySpan = maxY - minY
-  assert.ok(ySpan > 3.5, `membrane too flat (card) ySpan=${ySpan}`)
-  assert.ok(ySpan < 20, `membrane too crumpled/torn ySpan=${ySpan}`)
+  assert.ok(ySpan > 4, `membrane too flat (card) ySpan=${ySpan}`)
+  assert.ok(ySpan < 18, `membrane too crumpled/cube-walled ySpan=${ySpan}`)
 
   const preview = buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)

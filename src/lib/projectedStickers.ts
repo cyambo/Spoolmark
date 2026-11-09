@@ -72,8 +72,8 @@ export function projectFieldForSticker(
 
 /** Flush preview offset; raise height is applied only on export solids. */
 export function previewPatchOffset(ghost = false) {
-  // Tiny normal lift on clipped source tris — enough to avoid z-fight, not a card.
-  return ghost ? 0.04 : 0.06
+  // Seat projective paint in front of the source mesh for depth-test.
+  return ghost ? 0.15 : 0.35
 }
 
 export function previewProjectRes(

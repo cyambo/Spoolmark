@@ -283,21 +283,9 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Heightfield membrane first (continuous on any STL). Projective on the
-  // source mesh is last resort when no patch can be built.
-  const patch = useMemo(
-    () =>
-      buildProjectedPreviewPatch(source, sticker, {
-        ghost: !!ghost,
-        extraOffsetMm: extraOffset,
-      }),
-    [source, sticker, ghost, extraOffset],
-  )
-
-  useEffect(() => () => patch?.dispose(), [patch])
-
+  // Projective paint on the *source* mesh first — ridges are real geometry on
+  // any STL (no floating membrane cube). Heightfield patch is fallback only.
   const projective = useMemo(() => {
-    if (patch) return null
     const params = projectivePreviewParams(source, sticker, {
       inflateMm: previewPatchOffset(!!ghost) + extraOffset,
     })
@@ -311,7 +299,7 @@ function ProjectedSticker({
         opacity: ghost ? 0.55 : 1,
       }),
     }
-  }, [patch, source, sticker, texture, ghost, extraOffset, selected, stackIndex])
+  }, [source, sticker, texture, ghost, extraOffset, selected, stackIndex])
 
   useEffect(
     () => () => {
@@ -319,6 +307,16 @@ function ProjectedSticker({
     },
     [projective],
   )
+
+  const patch = useMemo(() => {
+    if (projective) return null
+    return buildProjectedPreviewPatch(source, sticker, {
+      ghost: !!ghost,
+      extraOffsetMm: extraOffset,
+    })
+  }, [projective, source, sticker, ghost, extraOffset])
+
+  useEffect(() => () => patch?.dispose(), [patch])
 
   if (projective) {
     return (
@@ -349,10 +347,10 @@ function ProjectedSticker({
       }}
       renderOrder={Math.max(0, stackIndex) + 1}
     >
-      <meshBasicMaterial
+      <meshLambertMaterial
         map={texture}
-        // Unlit sealed membrane: lit fold walls went near-black and read as
-        // tears. Geometry undulation still shows ridges; color stays solid.
+        emissiveMap={texture}
+        emissive="#787878"
         transparent={!!ghost}
         opacity={ghost ? 0.55 : 1}
         depthWrite={false}
