@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
-import { ridgeAllowance, surfaceDepthLimit } from './projectionPolicy'
 import { normalizeStickerMode } from './stickerFrame'
 import {
   assignmentsForLayer,
@@ -11,18 +10,13 @@ import {
   resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
-import { buildExpMapPatch } from './expMapProjection'
 import {
   buildProjectedCellPrism,
   buildProjectedPatch,
   buildProjectedShell,
-  ensureBoundsTree,
-  measureProjectorHalfDepth,
   projectStickerField,
-  projectionFrame,
   shellOffsets,
   stickerProjectionRes,
-  stickerWrapDeg,
   type ProjectionField,
   type ProjectionTarget,
 } from './stickerProjection'
@@ -72,8 +66,8 @@ export function projectFieldForSticker(
 
 /** Flush preview offset; raise height is applied only on export solids. */
 export function previewPatchOffset(ghost = false) {
-  // Seat projective paint in front of the source mesh for depth-test.
-  return ghost ? 0.15 : 0.35
+  // DecalGeometry seats on the clipped source surface; tiny lift for stacks only.
+  return ghost ? 0.05 : 0.12
 }
 
 export function previewProjectRes(
@@ -101,120 +95,12 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 }
 
 /**
- * Preview from the model's own triangles with planar projector UVs.
- * This is the general path for any STL: ridges/folds are the real mesh, not a
- * separate heightfield card. Steep walls stay included so wrap reads continuous.
- */
-function buildMeshClipPreviewPatch(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  offset: number,
-  maxSurfaceDepth: number,
-): THREE.BufferGeometry | null {
-  const frame = projectionFrame(sticker)
-  const wrapDeg = stickerWrapDeg(sticker)
-  const posAttr = baseGeometry.getAttribute('position')
-  if (!posAttr || posAttr.count < 3) return null
-  const index = baseGeometry.getIndex()
-  // Include walls up to wrapDeg; floor at cos(135°) so deep folds still paint.
-  const minDot = Math.min(Math.cos((wrapDeg * Math.PI) / 180), Math.cos((135 * Math.PI) / 180))
-  const depthLimit = surfaceDepthLimit(maxSurfaceDepth)
-  const ridge = ridgeAllowance(maxSurfaceDepth)
-  const hw = frame.width * 0.5
-  const hh = frame.height * 0.5
-  const pad = 0.06
-
-  const positions: number[] = []
-  const uvs: number[] = []
-  const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
-  const c = new THREE.Vector3()
-  const e1 = new THREE.Vector3()
-  const e2 = new THREE.Vector3()
-  const n = new THREE.Vector3()
-  const centroid = new THREE.Vector3()
-  const verts = [a, b, c]
-
-  const triCount = index ? index.count / 3 : Math.floor(posAttr.count / 3)
-  for (let t = 0; t < triCount; t++) {
-    const i0 = index ? index.getX(t * 3) : t * 3
-    const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
-    const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
-    a.fromBufferAttribute(posAttr, i0)
-    b.fromBufferAttribute(posAttr, i1)
-    c.fromBufferAttribute(posAttr, i2)
-    centroid.copy(a).add(b).add(c).multiplyScalar(1 / 3)
-
-    const depth = frame.origin.dot(frame.z) - centroid.dot(frame.z)
-    if (depth > depthLimit || depth < -ridge) continue
-
-    e1.subVectors(b, a)
-    e2.subVectors(c, a)
-    n.copy(e1).cross(e2)
-    if (n.lengthSq() < 1e-12) continue
-    n.normalize()
-    if (n.dot(frame.z) < 0) n.negate()
-    const facing = n.dot(frame.z)
-    if (facing < minDot) continue
-    const maxE = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a))
-    if (maxE > Math.max(frame.width, frame.height) * 0.9) continue
-
-    const cu =
-      (centroid.x - frame.origin.x) * frame.x.x +
-      (centroid.y - frame.origin.y) * frame.x.y +
-      (centroid.z - frame.origin.z) * frame.x.z
-    const cv =
-      (centroid.x - frame.origin.x) * frame.y.x +
-      (centroid.y - frame.origin.y) * frame.y.y +
-      (centroid.z - frame.origin.z) * frame.y.z
-    if (Math.abs(cu) > hw * (1 + pad) || Math.abs(cv) > hh * (1 + pad)) continue
-
-    let inside = 0
-    const triUv: number[] = []
-    let reject = false
-    for (const p of verts) {
-      const d = frame.origin.dot(frame.z) - p.dot(frame.z)
-      if (d > depthLimit + 0.5 || d < -ridge - 0.5) {
-        reject = true
-        break
-      }
-      const lx =
-        (p.x - frame.origin.x) * frame.x.x +
-        (p.y - frame.origin.y) * frame.x.y +
-        (p.z - frame.origin.z) * frame.x.z
-      const ly =
-        (p.x - frame.origin.x) * frame.y.x +
-        (p.y - frame.origin.y) * frame.y.y +
-        (p.z - frame.origin.z) * frame.y.z
-      const u = lx / frame.width + 0.5
-      const v = 0.5 - ly / frame.height
-      if (u >= -pad && u <= 1 + pad && v >= -pad && v <= 1 + pad) inside++
-      triUv.push(u, v)
-    }
-    if (reject || inside < 1) continue
-
-    for (let k = 0; k < 3; k++) {
-      const p = verts[k]
-      positions.push(p.x + n.x * offset, p.y + n.y * offset, p.z + n.z * offset)
-      uvs.push(triUv[k * 2], triUv[k * 2 + 1])
-    }
-  }
-
-  if (positions.length < 9) return null
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.computeVertexNormals()
-  geometry.computeBoundingBox()
-  return geometry
-}
-
-/**
  * Viewer sticker mesh (any STL).
  *
- * Prefer a sealed projector heightfield membrane that follows the near surface
- * of whatever mesh is loaded. Fall back to clipped source tris, then the
- * planar field, when the membrane cannot be built (sparse / oversized).
+ * One path with export: `projectFieldForSticker` (three-mesh-bvh orthographic
+ * first-hit rays) → `buildProjectedPatch`. That is the library projector —
+ * not DecalGeometry's clip box (which paints every facing wall inside the box,
+ * including Benchy cabin walls behind the hull) and not a custom GLSL shader.
  */
 export function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -226,38 +112,7 @@ export function buildProjectedPreviewPatch(
   const field = projectFieldForSticker(baseGeometry, sticker, {
     projectRes: previewProjectRes(sticker, ghost),
   })
-  const fieldPatch = () =>
-    buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
-
-  if (field.coverage < 0.12) return fieldPatch()
-
-  const measured = measureProjectorHalfDepth(
-    ensureBoundsTree(baseGeometry),
-    projectionFrame(sticker),
-    stickerWrapDeg(sticker),
-  )
-  if (measured.oversized) return fieldPatch()
-
-  const exp = buildExpMapPatch(baseGeometry, sticker, offset)
-  if (exp) {
-    const expVerts = exp.getAttribute('position')?.count ?? 0
-    if (expVerts >= 24) return exp
-    exp.dispose()
-  }
-
-  const clipped = buildMeshClipPreviewPatch(
-    baseGeometry,
-    sticker,
-    offset,
-    measured.maxSurfaceDepth,
-  )
-  if (clipped) {
-    const clipVerts = clipped.getAttribute('position')?.count ?? 0
-    if (clipVerts >= 24) return clipped
-    clipped.dispose()
-  }
-
-  return fieldPatch()
+  return buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
 }
 
 /**
