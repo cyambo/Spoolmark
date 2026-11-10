@@ -25,7 +25,7 @@ import {
  *
  * Do NOT displace vertices along normals to beat z-fighting: that opens cracks
  * between triangles (white outlines / "separated" faces). Seat paint with
- * gl_FragDepth + polygonOffset only.
+ * depthTest off instead of geometric inflate.
  */
 
 export type ProjectivePreviewParams = {
@@ -42,7 +42,7 @@ export type ProjectivePreviewParams = {
   cornerMin: number
   /** Tray / hollow right-angle drip gate. Off for continuous organic folds. */
   rejectCorners: boolean
-  /** Kept tiny — large normal inflate opens triangle gaps. */
+  /** Kept at 0 — normal inflate opens triangle gaps. */
   inflate: number
   depthBias: number
   /** Prefer field/mesh patch instead — huge footprints punch through. */
@@ -204,8 +204,6 @@ export function createProjectiveStickerMaterial(
       minDot: { value: params.minDot },
       cornerMin: { value: params.cornerMin },
       rejectCorners: { value: params.rejectCorners ? 1 : 0 },
-      inflate: { value: 0 },
-      depthBias: { value: 0 },
     },
     transparent: !!options?.ghost,
     // Depth-test OFF: coplanar source-mesh paint otherwise z-fights into
