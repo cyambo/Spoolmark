@@ -12,10 +12,6 @@ import {
   projectFieldForSticker,
 } from '../lib/projectedStickers'
 import {
-  createProjectiveStickerMaterial,
-  projectivePreviewParams,
-} from '../lib/projectiveStickerPreview'
-import {
   averageStackLift,
   resolveFilamentStack,
   resolveStandardStack,
@@ -244,7 +240,6 @@ function ProjectedSticker({
           if (!cancelled) setAsyncLift(lift)
         }
       } catch {
-        // Fall back to a coarse list-order lift so stacked previews still separate.
         if (!cancelled) {
           setAsyncLift(
             lowerStickers.reduce(
@@ -273,7 +268,7 @@ function ProjectedSticker({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    // Projection UVs are image-space (v=0 at the sticker top); don't flip.
+    // Field UVs are image-space (v=0 at the sticker top); don't flip.
     t.flipY = false
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
@@ -282,56 +277,16 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Projective paint on the *source* mesh first — ridges are real geometry on
-  // any STL (no floating membrane cube). Heightfield patch is fallback only.
-  const projective = useMemo(() => {
-    // No geometric inflate — normal/projector displace opens fold holes.
-    // depthTest is off in the material; gates handle hollow shells.
-    const params = projectivePreviewParams(source, sticker)
-    if (params.oversized) return null
-    return {
-      params,
-      material: createProjectiveStickerMaterial(texture, params, {
+  const patch = useMemo(
+    () =>
+      buildProjectedPreviewPatch(source, sticker, {
         ghost: !!ghost,
-        selected,
-        stackIndex,
-        opacity: ghost ? 0.55 : 1,
+        extraOffsetMm: extraOffset,
       }),
-    }
-  }, [source, sticker, texture, ghost, selected, stackIndex])
-
-  useEffect(
-    () => () => {
-      projective?.material.dispose()
-    },
-    [projective],
+    [source, sticker, ghost, extraOffset],
   )
 
-  const patch = useMemo(() => {
-    if (projective) return null
-    return buildProjectedPreviewPatch(source, sticker, {
-      ghost: !!ghost,
-      extraOffsetMm: extraOffset,
-    })
-  }, [projective, source, sticker, ghost, extraOffset])
-
   useEffect(() => () => patch?.dispose(), [patch])
-
-  if (projective) {
-    return (
-      <mesh
-        geometry={source}
-        material={projective.material}
-        frustumCulled={false}
-        raycast={placeMode || ghost ? () => undefined : undefined}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!ghost) onSelect()
-        }}
-        renderOrder={Math.max(0, stackIndex) + 1}
-      />
-    )
-  }
 
   if (!patch) return null
 
@@ -346,20 +301,20 @@ function ProjectedSticker({
       }}
       renderOrder={Math.max(0, stackIndex) + 1}
     >
-      <meshLambertMaterial
+      <meshStandardMaterial
         map={texture}
-        emissiveMap={texture}
-        emissive="#787878"
-        transparent={!!ghost}
+        transparent
         opacity={ghost ? 0.55 : 1}
-        depthWrite={false}
-        depthTest={false}
-        toneMapped={false}
-        color={selected ? '#ffe8d8' : '#ffffff'}
+        depthWrite={!ghost}
+        depthTest
+        roughness={0.45}
+        metalness={0.05}
+        emissive={selected ? '#c45c26' : '#000000'}
+        emissiveIntensity={selected ? 0.12 : 0}
         polygonOffset
-        polygonOffsetFactor={-120 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-120 - Math.max(0, stackIndex)}
-        side={THREE.DoubleSide}
+        polygonOffsetFactor={-4 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-4 - Math.max(0, stackIndex)}
+        side={THREE.FrontSide}
       />
     </mesh>
   )
