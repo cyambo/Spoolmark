@@ -10,6 +10,7 @@ import {
   resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
+import { buildDecalPreviewGeometry } from './decalStickerPreview'
 import {
   buildProjectedCellPrism,
   buildProjectedPatch,
@@ -64,10 +65,9 @@ export function projectFieldForSticker(
   return projectStickerField(baseGeometry, sticker, gridW, gridH)
 }
 
-/** Flush preview offset; raise height is applied only on export solids. */
+/** Stack-only preview lift. DecalGeometry is already flush on source tris. */
 export function previewPatchOffset(ghost = false) {
-  // DecalGeometry seats on the clipped source surface; tiny lift for stacks only.
-  return ghost ? 0.05 : 0.12
+  return ghost ? 0 : 0
 }
 
 export function previewProjectRes(
@@ -97,10 +97,9 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 /**
  * Viewer sticker mesh (any STL).
  *
- * One path with export: `projectFieldForSticker` (three-mesh-bvh orthographic
- * first-hit rays) → `buildProjectedPatch`. That is the library projector —
- * not DecalGeometry's clip box (which paints every facing wall inside the box,
- * including Benchy cabin walls behind the hull) and not a custom GLSL shader.
+ * Three.js DecalGeometry clips source triangles into the projector box — flush
+ * surface paint, not a UV-grid membrane (those membranes z-fight into jagged
+ * roof "bites"). Export still uses the BVH raycast field for solid shells.
  */
 export function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -109,10 +108,18 @@ export function buildProjectedPreviewPatch(
 ): THREE.BufferGeometry | null {
   const ghost = !!options?.ghost
   const offset = previewPatchOffset(ghost) + Math.max(0, options?.extraOffsetMm ?? 0)
+  const decal = buildDecalPreviewGeometry(baseGeometry, sticker, {
+    extraOffsetMm: offset,
+  })
+  if (decal) return decal
+
+  // Rare fallback if the clip box is empty (degenerate placement).
   const field = projectFieldForSticker(baseGeometry, sticker, {
     projectRes: previewProjectRes(sticker, ghost),
   })
-  return buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
+  return buildProjectedPatch(field, Math.max(0.05, offset), undefined, {
+    offsetMode: 'normal',
+  })
 }
 
 /**
