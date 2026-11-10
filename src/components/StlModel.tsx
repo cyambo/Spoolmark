@@ -8,7 +8,6 @@ import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import {
   buildProjectedPreviewPatch,
-  previewPatchOffset,
   previewStackExtraOffset,
   projectFieldForSticker,
 } from '../lib/projectedStickers'
@@ -286,9 +285,9 @@ function ProjectedSticker({
   // Projective paint on the *source* mesh first — ridges are real geometry on
   // any STL (no floating membrane cube). Heightfield patch is fallback only.
   const projective = useMemo(() => {
-    const params = projectivePreviewParams(source, sticker, {
-      inflateMm: previewPatchOffset(!!ghost) + extraOffset,
-    })
+    // No geometric inflate — normal/projector displace opens fold holes.
+    // depthTest is off in the material; gates handle hollow shells.
+    const params = projectivePreviewParams(source, sticker)
     if (params.oversized) return null
     return {
       params,
@@ -299,7 +298,7 @@ function ProjectedSticker({
         opacity: ghost ? 0.55 : 1,
       }),
     }
-  }, [source, sticker, texture, ghost, extraOffset, selected, stackIndex])
+  }, [source, sticker, texture, ghost, selected, stackIndex])
 
   useEffect(
     () => () => {

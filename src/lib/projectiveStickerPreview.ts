@@ -22,6 +22,10 @@ import {
  * Planar projectors still cannot invent surface where walls flare outside the
  * orthographic rectangle — expand acceptance and clamp UVs so those walls get
  * edge color instead of bare mesh holes.
+ *
+ * Do NOT displace vertices along normals to beat z-fighting: that opens cracks
+ * between triangles (white outlines / "separated" faces). Seat paint with
+ * gl_FragDepth + polygonOffset only.
  */
 
 export type ProjectivePreviewParams = {
@@ -38,7 +42,9 @@ export type ProjectivePreviewParams = {
   cornerMin: number
   /** Tray / hollow right-angle drip gate. Off for continuous organic folds. */
   rejectCorners: boolean
+  /** Kept tiny — large normal inflate opens triangle gaps. */
   inflate: number
+  depthBias: number
   /** Prefer field/mesh patch instead — huge footprints punch through. */
   oversized: boolean
 }
@@ -49,7 +55,7 @@ export function projectivePreviewParams(
     Sticker,
     'position' | 'normal' | 'rotation' | 'width' | 'height' | 'wrapDeg'
   >,
-  options?: { inflateMm?: number },
+  _options?: { inflateMm?: number; depthBias?: number },
 ): ProjectivePreviewParams {
   const frame = projectionFrame(sticker)
   const wrapDeg = stickerWrapDeg(sticker)
@@ -58,14 +64,20 @@ export function projectivePreviewParams(
     frame,
     wrapDeg,
   )
-  // Hollow / punched shells (bimodal depth) keep the tray corner gate so cabin
-  // rims don't drip inward. Smooth/organic folds leave it off.
+  // Hollow / punched shells (bimodal depth) keep a soft drip gate so cabin
+  // rims don't paint inward. Smooth/organic folds leave it off.
   const rejectCorners = !!measured.bimodal
   const baseDepth = surfaceDepthLimit(measured.maxSurfaceDepth)
-  // Organic: deep sulci (p90≈24). Depth-test stops opposite-side through-paint
-  // so the fence can sit high without filling the mesh into a cube.
+  // Hollow: climb toward (but stay below) punch-through so curved hulls keep a
+  // full square. The old ~0.5mm near-band + cos(50°) drip gate shaved Benchy
+  // stickers into gunwale slivers.
+  const punch = measured.punchThroughAt
+  const hollowFence =
+    punch != null
+      ? Math.min(punch - 1.25, 16)
+      : Math.min(12, Math.max(baseDepth + 6, 8))
   const maxSurfaceDepth = rejectCorners
-    ? baseDepth + 3.5
+    ? Math.max(2.5, hollowFence)
     : Math.min(40, Math.max(baseDepth + 18, measured.maxSurfaceDepth + 22))
   return {
     origin: frame.origin.clone(),
@@ -78,24 +90,25 @@ export function projectivePreviewParams(
     ridge: ridgeAllowance(measured.maxSurfaceDepth) + (rejectCorners ? 1.25 : 3.5),
     nearLimit: nearPlaneLimit(measured.maxSurfaceDepth),
     minDot: Math.cos((wrapDeg * Math.PI) / 180),
-    cornerMin: cornerFacingMin(wrapDeg),
+    // Soft drip floor — cos(50°) was shaving curved hollow hulls into slivers.
+    cornerMin: Math.min(cornerFacingMin(wrapDeg), Math.cos((78 * Math.PI) / 180)),
     rejectCorners,
-    // Inflate + frag-depth bias seat paint in front of the source mesh.
-    inflate: Math.max(0.2, options?.inflateMm ?? 0.35),
+    // No geometric offset — any displace (normals or projector axis) shears
+    // paint off the source mesh and reads as holes. depthTest is off instead.
+    inflate: 0,
+    depthBias: 0,
     oversized: !!measured.oversized,
   }
 }
 
 const vertexShader = /* glsl */ `
-uniform float inflate;
 varying vec3 vPos;
 varying vec3 vNormal;
 
 void main() {
   vPos = position;
   vNormal = normalize(normal);
-  vec3 inflated = position + vNormal * inflate;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(inflated, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `
 
@@ -123,27 +136,26 @@ varying vec3 vNormal;
 void main() {
   float rawU = dot(vPos - projectorOrigin, projectorX) / projectorW + 0.5;
   float rawV = 0.5 - dot(vPos - projectorOrigin, projectorY) / projectorH;
-  // Modest UV flare so groove walls still paint; wider values painted lateral
-  // fins outside the sticker as floating shards.
-  if (rawU < -0.35 || rawU > 1.35 || rawV < -0.35 || rawV > 1.35) discard;
+  // Tight UV — flare painted lateral fins / needle shards outside the square.
+  if (rawU < -0.02 || rawU > 1.02 || rawV < -0.02 || rawV > 1.02) discard;
   float u = clamp(rawU, 0.0, 1.0);
   float v = clamp(rawV, 0.0, 1.0);
 
   float depth = dot(projectorOrigin, projectorZ) - dot(vPos, projectorZ);
-  float farFence = max(maxSurfaceDepth, 16.0);
-  if (depth > farFence || depth < -ridgeAllowance) discard;
+  // Always reject the back side of the projector plane (ridge poke-through).
+  if (depth < -ridgeAllowance) discard;
 
   vec3 n = normalize(vNormal);
   if (dot(n, projectorZ) < 0.0) n = -n;
   float facing = dot(n, projectorZ);
   if (rejectCorners > 0.5) {
+    // Hollow shells: keep the far fence so far walls don't paint through.
+    if (depth > maxSurfaceDepth) discard;
     if (facing < minDot) discard;
+    // Only true right-angle drip (cabin lips), not curved-hull falloff.
     if (depth < nearLimit && facing < cornerMin) discard;
-  } else {
-    // Organic: keep steep groove walls; only drop extremely grazing deep
-    // shells that still sneak past depth-test as silhouette fins.
-    if (depth > farFence * 0.9 && facing < 0.05) discard;
   }
+  // Organic: no far fence — any far fence left sulcus floors as gray holes.
 
   vec4 tex = texture2D(map, vec2(u, v));
   if (tex.a < 0.05) discard;
@@ -156,9 +168,6 @@ void main() {
     0.10;
   vec3 color = tex.rgb * ndl + emissive * emissiveIntensity;
   gl_FragColor = vec4(color, tex.a * opacity);
-  // Pull sticker closer in the depth test so groove floors win against the
-  // source mesh without turning depthTest off (that filled sulci into a cube).
-  gl_FragDepth = gl_FragCoord.z - 0.0008;
 }
 `
 
@@ -173,7 +182,6 @@ export function createProjectiveStickerMaterial(
   },
 ): THREE.ShaderMaterial {
   const opacity = options?.opacity ?? (options?.ghost ? 0.55 : 1)
-  const stackIndex = Math.max(0, options?.stackIndex ?? 0)
   const mat = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -196,19 +204,19 @@ export function createProjectiveStickerMaterial(
       minDot: { value: params.minDot },
       cornerMin: { value: params.cornerMin },
       rejectCorners: { value: params.rejectCorners ? 1 : 0 },
-      inflate: { value: params.inflate },
+      inflate: { value: 0 },
+      depthBias: { value: 0 },
     },
     transparent: !!options?.ghost,
-    // Depth-test on for every mesh: off + DoubleSide filled organic sulci into
-    // a cube; off + FrontSide still let far-side fragments show as fins.
-    // Frag-depth bias + inflate keep groove floors from z-fighting away.
-    depthTest: true,
+    // Depth-test OFF: coplanar source-mesh paint otherwise z-fights into
+    // triangle-shaped holes. FrontSide + projector depth/facing fences stop
+    // the far-wall "cube"/fin fill that DoubleSide caused. No vertex offset —
+    // displacing shears paint off ridges and opens fold holes.
+    depthTest: false,
     depthWrite: false,
     side: THREE.FrontSide,
     toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -800 - stackIndex * 2,
-    polygonOffsetUnits: -800 - stackIndex * 2,
+    polygonOffset: false,
   })
   return mat
 }
@@ -255,7 +263,7 @@ export function projectiveUvCoverage(
       if (!found?.point) continue
       hit++
       const depth = origin.dot(params.z) - found.point.dot(params.z)
-      if (depth > Math.max(params.maxSurfaceDepth, 14) || depth < -params.ridge) {
+      if (depth > params.maxSurfaceDepth || depth < -params.ridge) {
         continue
       }
       const n = found.face?.normal?.clone() ?? params.z.clone()

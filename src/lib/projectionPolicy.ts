@@ -49,6 +49,8 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
   p90: number
   p95: number
   bimodal: boolean
+  /** When bimodal, depth of the first far-cluster sample (punch-through). */
+  punchThroughAt?: number
 } {
   const n = sortedDepths.length
   const p50 = sortedDepths[Math.floor(n * 0.5)]
@@ -82,6 +84,10 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
     nearFrac >= 0.2 &&
     farFrac >= 0.12 &&
     gapCut <= Math.max(10, sortedDepths[Math.floor(n * 0.2)] + 4)
+  const punchThroughAt =
+    bimodal && bestIdx >= 0 && bestIdx + 1 < n
+      ? sortedDepths[bestIdx + 1]
+      : undefined
 
   // Soft fence around the common groove band (ignores punch-through outliers).
   const fence = p50 + Math.max(p90 - p50, 1.5) * 2.0
@@ -126,5 +132,5 @@ export function selectSurfaceBandDepth(sortedDepths: number[]): {
     maxSurface = Math.min(maxSurface, gapCut + 0.35)
   }
 
-  return { maxSurface, p50, p90, p95, bimodal }
+  return { maxSurface, p50, p90, p95, bimodal, punchThroughAt }
 }
