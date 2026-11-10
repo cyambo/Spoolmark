@@ -88,9 +88,57 @@ function testBrainFissureStillHighCoverage() {
   geometry.dispose()
 }
 
+/** Hollow Benchy hull must keep a usable depth band, not a gunwale sliver. */
+function testBenchyHullProjectiveNotSliver() {
+  const geometry = loadAppScaledStl('public/fixtures/benchy.stl')
+  const bvh = ensureBoundsTree(geometry)
+  const ray = new THREE.Ray(new THREE.Vector3(-40, 8, 5), new THREE.Vector3(1, 0, 0))
+  const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, 200)
+  assert.ok(hit?.point, 'benchy hull miss')
+  let n = hit!.face?.normal?.clone() ?? new THREE.Vector3(-1, 0, 0)
+  if (n.dot(new THREE.Vector3(-1, 0, 0)) < 0) n.negate()
+  const sticker: Sticker = {
+    id: 't',
+    name: 't',
+    imageDataUrl: 'data:,',
+    position: hit!.point.toArray() as [number, number, number],
+    normal: n.toArray() as [number, number, number],
+    width: 28,
+    height: 28,
+    rotation: Math.PI,
+    wrapDeg: 110,
+    mode: 'color',
+    raiseMm: 0.4,
+    shellMm: 0.2,
+    maxColors: 8,
+    projectRes: 20,
+  }
+  const params = projectivePreviewParams(geometry, sticker)
+  assert.equal(params.inflate, 0, 'geometric inflate must stay off')
+  assert.ok(
+    params.maxSurfaceDepth >= 10,
+    `hollow hull fence too shallow (sliver): ${params.maxSurfaceDepth}`,
+  )
+  if (params.rejectCorners) {
+    assert.ok(
+      params.cornerMin <= Math.cos((75 * Math.PI) / 180) + 1e-6,
+      `corner gate too strict for curved hulls: ${params.cornerMin}`,
+    )
+  }
+  // Hollow windows make some UV rays first-hit the far wall; those cells are
+  // correctly unpainted. Require solid coverage of the rays that do hit.
+  const coverage = projectiveUvCoverage(geometry, sticker, 28)
+  assert.ok(
+    coverage > 0.7,
+    `benchy hull projective coverage too low: ${coverage}`,
+  )
+  geometry.dispose()
+}
+
 const tests: [string, () => void][] = [
   ['brainLeftHemiProjectiveKeepsSulci', testBrainLeftHemiProjectiveKeepsSulci],
   ['brainFissureStillHighCoverage', testBrainFissureStillHighCoverage],
+  ['benchyHullProjectiveNotSliver', testBenchyHullProjectiveNotSliver],
 ]
 
 let failed = 0

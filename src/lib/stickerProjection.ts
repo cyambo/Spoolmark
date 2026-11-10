@@ -170,6 +170,8 @@ export function measureProjectorHalfDepth(
   maxSurfaceDepth: number
   bimodal?: boolean
   oversized?: boolean
+  /** First far-cluster depth when hollow/bimodal; preview stays below this. */
+  punchThroughAt?: number
 } {
   const fallback = projectorHalfDepth(frame, wrapDeg)
   const probe = Math.max(fallback * 4, Math.hypot(frame.width, frame.height) * 1.1, 12)
@@ -207,7 +209,7 @@ export function measureProjectorHalfDepth(
     return { halfDepth: fallback, maxSurfaceDepth: fallback, oversized: false }
   }
   depths.sort((a, b) => a - b)
-  const { maxSurface, bimodal, p50 } = selectSurfaceBandDepth(depths)
+  const { maxSurface, bimodal, p50, punchThroughAt } = selectSurfaceBandDepth(depths)
   // Only footprints that rival the whole model (~80 long axis) need the hard
   // plane-slab clamp. Applying that clamp to normal ~12–40mm stickers was
   // starving brain sulci and forcing the sparse "oversized" field path —
@@ -234,6 +236,7 @@ export function measureProjectorHalfDepth(
     maxSurfaceDepth,
     bimodal,
     oversized,
+    punchThroughAt,
   }
 }
 
