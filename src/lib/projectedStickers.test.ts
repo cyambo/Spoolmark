@@ -68,7 +68,7 @@ function wavyGroovePlate() {
   return geometry
 }
 
-function testPreviewAndExportShareField() {
+async function testPreviewAndExportShareField() {
   const geometry = cube()
   const sticker = sampleSticker({ projectRes: 20 })
   const exportField = projectFieldForSticker(geometry, sticker)
@@ -82,7 +82,7 @@ function testPreviewAndExportShareField() {
   assert.ok(exportField.coverage > 0.95, `export coverage ${exportField.coverage}`)
   assert.ok(previewField.coverage > 0.95, `preview coverage ${previewField.coverage}`)
 
-  const patch = buildProjectedPreviewPatch(geometry, sticker)
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   patch!.computeBoundingBox()
   const size = new THREE.Vector3()
@@ -101,7 +101,7 @@ function testGhostUsesCoarserGrid() {
   assert.equal(previewProjectRes(sampleSticker({ projectRes: 32 }), false), 32)
 }
 
-function testPreviewFollowsDeepGrooves() {
+async function testPreviewFollowsDeepGrooves() {
   const geometry = wavyGroovePlate()
   const sticker = sampleSticker({
     position: [0, 4, 0],
@@ -110,7 +110,7 @@ function testPreviewFollowsDeepGrooves() {
     height: 14,
     wrapDeg: 120,
   })
-  const patch = buildProjectedPreviewPatch(geometry, sticker)
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   const pos = patch!.getAttribute('position')!
   assert.ok(pos.count > 200, `preview verts ${pos.count}`)
@@ -130,7 +130,7 @@ function testPreviewFollowsDeepGrooves() {
 }
 
 /** Open box: floor sticker must not drip up the vertical right-angle walls. */
-function testPreviewSkipsRightAngleWalls() {
+async function testPreviewSkipsRightAngleWalls() {
   const geometry = new THREE.BoxGeometry(30, 20, 30)
   geometry.computeVertexNormals()
   // Place on the inner +Y face of a recessed tray: build as a thin floor + 4 walls.
@@ -142,7 +142,7 @@ function testPreviewSkipsRightAngleWalls() {
     height: 28,
     wrapDeg: 110,
   })
-  const patch = buildProjectedPreviewPatch(geometry, sticker)
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   const pos = patch!.getAttribute('position')!
   assert.ok(pos.count >= 9, `preview verts ${pos.count}`)
@@ -154,7 +154,7 @@ function testPreviewSkipsRightAngleWalls() {
   patch!.dispose()
 }
 
-function testPreviewSkipsHollowInnerWall() {
+async function testPreviewSkipsHollowInnerWall() {
   const outer = 20
   const inner = 16
   const height = 36
@@ -176,7 +176,7 @@ function testPreviewSkipsHollowInnerWall() {
     height: 14,
     wrapDeg: 80,
   })
-  const patch = buildProjectedPreviewPatch(merged!, sticker)
+  const patch = await buildProjectedPreviewPatch(merged!, sticker)
   assert.ok(patch)
   const pos = patch!.getAttribute('position')!
   assert.ok(pos.count > 30, `preview verts ${pos.count}`)
@@ -188,7 +188,7 @@ function testPreviewSkipsHollowInnerWall() {
   patch!.dispose()
 }
 
-const tests: [string, () => void][] = [
+const tests: [string, () => void | Promise<void>][] = [
   ['previewAndExportShareField', testPreviewAndExportShareField],
   ['ghostUsesCoarserGrid', testGhostUsesCoarserGrid],
   ['previewFollowsDeepGrooves', testPreviewFollowsDeepGrooves],
@@ -196,19 +196,22 @@ const tests: [string, () => void][] = [
   ['previewSkipsHollowInnerWall', testPreviewSkipsHollowInnerWall],
 ]
 
-let failed = 0
-for (const [name, fn] of tests) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (err) {
-    failed++
-    console.error(`fail - ${name}`)
-    console.error(err)
+async function main() {
+  let failed = 0
+  for (const [name, fn] of tests) {
+    try {
+      await fn()
+      console.log(`ok - ${name}`)
+    } catch (err) {
+      failed++
+      console.error(`fail - ${name}`)
+      console.error(err)
+    }
   }
+  if (failed) {
+    console.error(`${failed} failed`)
+    process.exit(1)
+  }
+  console.log(`All ${tests.length} passed`)
 }
-if (failed) {
-  console.error(`${failed} failed`)
-  process.exit(1)
-}
-console.log(`All ${tests.length} passed`)
+main()

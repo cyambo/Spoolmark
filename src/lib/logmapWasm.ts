@@ -1,0 +1,104 @@
+/**
+ * Loader + thin wrapper around the geometry-central log-map WASM module.
+ *
+ * Artifacts live in src/wasm/ (bundled via import.meta.url) and are mirrored
+ * under public/logmap/ for static hosting / Workers.
+ */
+
+export type LogmapModule = {
+  _malloc: (n: number) => number
+  _free: (p: number) => void
+  _gc_compute_logmap: (
+    positions: number,
+    nVerts: number,
+    faces: number,
+    nFaces: number,
+    seedVertex: number,
+    outXY: number,
+  ) => number
+  _gc_logmap_last_error: () => number
+  HEAPF64: Float64Array
+  HEAP32: Int32Array
+  UTF8ToString: (ptr: number) => string
+}
+
+type CreateModule = (opts?: Record<string, unknown>) => Promise<LogmapModule>
+
+let modulePromise: Promise<LogmapModule> | null = null
+
+async function loadCreateModule(): Promise<CreateModule> {
+  // Vite / Node ESM: resolve next to this package's wasm copy.
+  const mod = await import('../wasm/logmap.js')
+  return (mod.default ?? mod) as CreateModule
+}
+
+export function ensureLogmapModule(): Promise<LogmapModule> {
+  if (!modulePromise) {
+    modulePromise = loadCreateModule()
+      .then((create) =>
+        create({
+          locateFile: (path: string) => {
+            if (path.endsWith('.wasm')) {
+              return new URL('../wasm/logmap.wasm', import.meta.url).href
+            }
+            return path
+          },
+        }),
+      )
+      .catch((err) => {
+        modulePromise = null
+        throw err
+      })
+  }
+  return modulePromise
+}
+
+export type LogmapComputeResult = {
+  ok: boolean
+  /** Per-vertex tangent (x,y); NaN = invalid. Length nVerts*2. */
+  xy: Float64Array
+  error?: string
+}
+
+/**
+ * Run geometry-central AffineLocal log map on a compact manifold patch.
+ * Callers must pass a welded, compact neighborhood (see logmapNeighborhood).
+ */
+export async function computeLogMapXY(
+  positions: Float64Array,
+  faces: Int32Array,
+  nVerts: number,
+  nFaces: number,
+  seedVertex: number,
+): Promise<LogmapComputeResult> {
+  const M = await ensureLogmapModule()
+  const posPtr = M._malloc(positions.byteLength)
+  const facePtr = M._malloc(faces.byteLength)
+  const outPtr = M._malloc(nVerts * 2 * 8)
+  try {
+    M.HEAPF64.set(positions, posPtr >> 3)
+    M.HEAP32.set(faces, facePtr >> 2)
+    let rc: number
+    try {
+      rc = M._gc_compute_logmap(posPtr, nVerts, facePtr, nFaces, seedVertex, outPtr)
+    } catch (e) {
+      return { ok: false, xy: new Float64Array(0), error: String(e) }
+    }
+    const error = M.UTF8ToString(M._gc_logmap_last_error())
+    if (rc !== 0) {
+      return { ok: false, xy: new Float64Array(0), error: error || `rc=${rc}` }
+    }
+    // Re-read HEAPF64 after the call — the module may have grown memory.
+    const xy = M.HEAPF64.slice(outPtr >> 3, (outPtr >> 3) + nVerts * 2)
+    return { ok: true, xy }
+  } finally {
+    try {
+      M._free(posPtr)
+      M._free(facePtr)
+      M._free(outPtr)
+    } catch {
+      // Heap may be poisoned after an in-module abort; drop the module cache.
+      modulePromise = null
+    }
+  }
+}

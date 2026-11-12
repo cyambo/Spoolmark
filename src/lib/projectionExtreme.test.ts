@@ -85,7 +85,7 @@ function maxExtentAlong(geometry: THREE.BufferGeometry, axis: THREE.Vector3) {
   return { min, max, span: max - min }
 }
 
-function testTrayFloorNoWallDrip() {
+async function testTrayFloorNoWallDrip() {
   const geometry = openTray()
   const sticker = sampleSticker({
     position: [0, 2, 0],
@@ -99,7 +99,7 @@ function testTrayFloorNoWallDrip() {
     if (!hit) continue
     assert.ok(hit.point.y < 4.5, `field climbed wall y=${hit.point.y}`)
   }
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const pos = preview!.getAttribute('position')!
   for (let i = 0; i < pos.count; i++) {
@@ -131,7 +131,7 @@ function testTrayFloorRot90SameBand() {
   geometry.dispose()
 }
 
-function testUndersidePlacement() {
+async function testUndersidePlacement() {
   const geometry = new THREE.BoxGeometry(20, 20, 20)
   geometry.computeVertexNormals()
   const sticker = sampleSticker({
@@ -146,13 +146,13 @@ function testUndersidePlacement() {
     if (!hit) continue
     assert.ok(hit.point.y < -9.5, `y ${hit.point.y}`)
   }
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   geometry.dispose()
   preview!.dispose()
 }
 
-function testHollowTubePreviewMatchesField() {
+async function testHollowTubePreviewMatchesField() {
   const geometry = hollowTube()
   const sticker = sampleSticker({
     position: [0, 0, 20],
@@ -162,7 +162,7 @@ function testHollowTubePreviewMatchesField() {
     wrapDeg: 80,
   })
   const field = projectFieldForSticker(geometry, sticker)
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const mid = (20 + 15) / 2
   for (const hit of field.hits) {
@@ -202,13 +202,13 @@ function testBimodalMeasureOnDoubleWall() {
   merged.dispose()
 }
 
-function testPreviewExportAgreeOnCube() {
+async function testPreviewExportAgreeOnCube() {
   const geometry = new THREE.BoxGeometry(20, 20, 20)
   geometry.computeVertexNormals()
   const sticker = sampleSticker({ width: 10, height: 8, rotation: Math.PI / 2 })
   const field = projectFieldForSticker(geometry, sticker)
   const exportPatch = buildProjectedPatch(field, 0.08)
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(exportPatch && preview)
   const ex = maxExtentAlong(exportPatch!, new THREE.Vector3(0, 0, 1))
   const pr = maxExtentAlong(preview!, new THREE.Vector3(0, 0, 1))
@@ -280,7 +280,7 @@ function testDoesNotMembraneSparseHole() {
 }
 
 /** A sticker larger than the model must not Decal-paint through the whole mesh. */
-function testOversizedStickerDoesNotEngulfCube() {
+async function testOversizedStickerDoesNotEngulfCube() {
   const geometry = new THREE.BoxGeometry(20, 20, 20)
   geometry.computeVertexNormals()
   const sticker = sampleSticker({
@@ -300,7 +300,7 @@ function testOversizedStickerDoesNotEngulfCube() {
     depth.maxSurfaceDepth < 8,
     `oversized maxSurfaceDepth ${depth.maxSurfaceDepth}`,
   )
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const pos = preview!.getAttribute('position')!
   let maxY = -Infinity
@@ -316,7 +316,7 @@ function testOversizedStickerDoesNotEngulfCube() {
   preview!.dispose()
 }
 
-const tests: [string, () => void][] = [
+const tests: [string, () => void | Promise<void>][] = [
   ['trayFloorNoWallDrip', testTrayFloorNoWallDrip],
   ['trayFloorRot90SameBand', testTrayFloorRot90SameBand],
   ['undersidePlacement', testUndersidePlacement],
@@ -328,19 +328,22 @@ const tests: [string, () => void][] = [
   ['oversizedStickerDoesNotEngulfCube', testOversizedStickerDoesNotEngulfCube],
 ]
 
-let failed = 0
-for (const [name, fn] of tests) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (err) {
-    failed++
-    console.error(`fail - ${name}`)
-    console.error(err)
+async function main() {
+  let failed = 0
+  for (const [name, fn] of tests) {
+    try {
+      await fn()
+      console.log(`ok - ${name}`)
+    } catch (err) {
+      failed++
+      console.error(`fail - ${name}`)
+      console.error(err)
+    }
   }
+  if (failed) {
+    console.error(`${failed} failed`)
+    process.exit(1)
+  }
+  console.log(`All ${tests.length} passed`)
 }
-if (failed) {
-  console.error(`${failed} failed`)
-  process.exit(1)
-}
-console.log(`All ${tests.length} passed`)
+main()

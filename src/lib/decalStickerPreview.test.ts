@@ -85,7 +85,7 @@ function rmsToSurface(
   return n === 0 ? Infinity : Math.sqrt(sum / n)
 }
 
-{
+await (async () => {
   const geometry = loadScaled('public/fixtures/benchy.stl')
   const bvh = ensureBoundsTree(geometry)
   // Cabin roof corner — the jagged "bite" repro from the user screenshot.
@@ -104,7 +104,7 @@ function rmsToSurface(
   })
   const depth = decalProjectorDepth(geometry, sticker)
   assert.ok(depth <= 4.5, `cabin roof decal depth too deep ${depth}`)
-  const patch = buildProjectedPreviewPatch(geometry, sticker)
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch, 'cabin roof should yield a DecalGeometry patch')
   const verts = patch!.getAttribute('position')?.count ?? 0
   assert.ok(verts >= 24, `cabin roof verts ${verts}`)
@@ -120,7 +120,7 @@ function rmsToSurface(
   patch!.dispose()
   geometry.dispose()
   console.log('ok - benchyCabinRoofDecalIsFlush')
-}
+})()
 
 {
   const geometry = loadScaled('public/fixtures/benchy.stl')

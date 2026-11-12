@@ -146,11 +146,11 @@ function testRaiseShellIsThickerThanColor() {
   raiseShell!.dispose()
 }
 
-function testRaisePreviewStaysFlush() {
+async function testRaisePreviewStaysFlush() {
   // Viewer preview deliberately does not apply raiseMm — only export solids do.
   const geometry = cube()
-  const color = buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'color', raiseMm: 2 }))
-  const raise = buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'raise', raiseMm: 2 }))
+  const color = await buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'color', raiseMm: 2 }))
+  const raise = await buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'raise', raiseMm: 2 }))
   assert.ok(color && raise)
   const c = extentAlong(color!, new THREE.Vector3(0, 0, 1))
   const r = extentAlong(raise!, new THREE.Vector3(0, 0, 1))
@@ -190,7 +190,7 @@ function testAlphaMaskWithRaiseStillRespectsHole() {
   shell!.dispose()
 }
 
-const tests: [string, () => void][] = [
+const tests: [string, () => void | Promise<void>][] = [
   ['shellOffsetsRaiseVsColor', testShellOffsetsRaiseVsColor],
   ['alphaMaskDropsClearCells', testAlphaMaskDropsClearCells],
   ['raiseShellIsThickerThanColor', testRaiseShellIsThickerThanColor],
@@ -198,19 +198,22 @@ const tests: [string, () => void][] = [
   ['alphaMaskWithRaiseStillRespectsHole', testAlphaMaskWithRaiseStillRespectsHole],
 ]
 
-let failed = 0
-for (const [name, fn] of tests) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (err) {
-    failed++
-    console.error(`fail - ${name}`)
-    console.error(err)
+async function main() {
+  let failed = 0
+  for (const [name, fn] of tests) {
+    try {
+      await fn()
+      console.log(`ok - ${name}`)
+    } catch (err) {
+      failed++
+      console.error(`fail - ${name}`)
+      console.error(err)
+    }
   }
+  if (failed) {
+    console.error(`${failed} failed`)
+    process.exit(1)
+  }
+  console.log(`All ${tests.length} passed`)
 }
-if (failed) {
-  console.error(`${failed} failed`)
-  process.exit(1)
-}
-console.log(`All ${tests.length} passed`)
+main()

@@ -268,7 +268,7 @@ function ProjectedSticker({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    // DecalGeometry UVs match image top-left; keep TextureLoader default flip.
+    // Log-map / Decal UVs match image top-left; keep TextureLoader default flip.
     t.flipY = true
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
@@ -277,14 +277,32 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  const patch = useMemo(
-    () =>
-      buildProjectedPreviewPatch(source, sticker, {
-        ghost: !!ghost,
-        extraOffsetMm: extraOffset,
-      }),
-    [source, sticker, ghost, extraOffset],
-  )
+  const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    let built: THREE.BufferGeometry | null = null
+    ;(async () => {
+      try {
+        const next = await buildProjectedPreviewPatch(source, sticker, {
+          ghost: !!ghost,
+          extraOffsetMm: extraOffset,
+        })
+        if (cancelled) {
+          next?.dispose()
+          return
+        }
+        built = next
+        setPatch(next)
+      } catch {
+        if (!cancelled) setPatch(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+      built?.dispose()
+    }
+  }, [source, sticker, ghost, extraOffset])
 
   useEffect(() => () => patch?.dispose(), [patch])
 
