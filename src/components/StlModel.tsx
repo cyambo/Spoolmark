@@ -268,8 +268,8 @@ function ProjectedSticker({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    // Field UVs are image-space (v=0 at the sticker top); don't flip.
-    t.flipY = false
+    // DecalGeometry UVs match image top-left; keep TextureLoader default flip.
+    t.flipY = true
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
     return t
@@ -299,21 +299,19 @@ function ProjectedSticker({
         e.stopPropagation()
         if (!ghost) onSelect()
       }}
-      renderOrder={Math.max(0, stackIndex) + 1}
+      renderOrder={Math.max(0, stackIndex) + 10}
     >
-      <meshStandardMaterial
+      <meshBasicMaterial
         map={texture}
         transparent
         opacity={ghost ? 0.55 : 1}
-        depthWrite={!ghost}
+        depthWrite={false}
         depthTest
-        roughness={0.45}
-        metalness={0.05}
-        emissive={selected ? '#c45c26' : '#000000'}
-        emissiveIntensity={selected ? 0.12 : 0}
+        toneMapped={false}
+        color={selected ? '#ffe8d8' : '#ffffff'}
         polygonOffset
-        polygonOffsetFactor={-4 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-4 - Math.max(0, stackIndex)}
+        polygonOffsetFactor={-8 - Math.max(0, stackIndex)}
+        polygonOffsetUnits={-8 - Math.max(0, stackIndex)}
         side={THREE.FrontSide}
       />
     </mesh>
