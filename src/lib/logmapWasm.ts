@@ -3,6 +3,9 @@
  *
  * Artifacts live in src/wasm/ (bundled via import.meta.url) and are mirrored
  * under public/logmap/ for static hosting / Workers.
+ *
+ * Licensing (geometry-central MIT, Eigen MPL-2.0 via EIGEN_MPL2_ONLY,
+ * Emscripten MIT): see THIRD_PARTY_NOTICES.md and licenses/vendored/.
  */
 
 export type LogmapModule = {

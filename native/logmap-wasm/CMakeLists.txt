@@ -9,12 +9,25 @@ set(GC_ALWAYS_DOWNLOAD_EIGEN ON CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
 # geometry-central throws on bad meshes; catch those in the WASM API.
+# EIGEN_MPL2_ONLY refuses LGPL Eigen headers so the shipped WASM stays
+# MIT (geometry-central) + MPL-2.0/BSD (Eigen) — no LGPL.
 if(EMSCRIPTEN)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fexceptions")
-  add_compile_options(-fexceptions)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fexceptions -DEIGEN_MPL2_ONLY")
+  add_compile_options(-fexceptions -DEIGEN_MPL2_ONLY)
 endif()
+add_compile_definitions(EIGEN_MPL2_ONLY)
 
 add_subdirectory(geometry-central)
+
+# Overlay: replace LGPL SimplicialLDLT PD solver with MPL2 ConjugateGradient.
+# Must run after add_subdirectory so the geometry-central tree exists, and
+# before compiling geometry-central objects (configure-time copy is enough
+# because the overlay is the source path CMake already tracks after reconfigure).
+set(_gc_pd_src "${CMAKE_CURRENT_SOURCE_DIR}/geometry-central/src/numerical/positive_definite_solvers.cpp")
+set(_gc_pd_overlay "${CMAKE_CURRENT_SOURCE_DIR}/overlays/positive_definite_solvers.cpp")
+if(EXISTS "${_gc_pd_overlay}")
+  configure_file("${_gc_pd_overlay}" "${_gc_pd_src}" COPYONLY)
+endif()
 
 add_executable(logmap_wasm src/logmap_api.cpp)
 target_link_libraries(logmap_wasm PRIVATE geometry-central)
