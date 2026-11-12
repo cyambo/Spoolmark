@@ -61,7 +61,7 @@ function stickerAt(geometry: THREE.BufferGeometry, x: number, z: number): Sticke
   }
 }
 
-function testBrainLeftHemiExpMapDense() {
+async function testBrainLeftHemiExpMapDense() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
   const sticker = stickerAt(geometry, -12, 0)
   const frame = projectionFrame(sticker)
@@ -100,7 +100,7 @@ function testBrainLeftHemiExpMapDense() {
   assert.ok(ySpan > 4, `membrane too flat (card) ySpan=${ySpan}`)
   assert.ok(ySpan < 18, `membrane too crumpled/cube-walled ySpan=${ySpan}`)
 
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   // Preview prefers clipped source tris (real ridges), not a floating card.
   assert.ok(
@@ -139,24 +139,27 @@ function testFlatPlateExpMapSquare() {
   geometry.dispose()
 }
 
-const tests: [string, () => void][] = [
+const tests: [string, () => void | Promise<void>][] = [
   ['brainLeftHemiExpMapDense', testBrainLeftHemiExpMapDense],
   ['flatPlateExpMapSquare', testFlatPlateExpMapSquare],
 ]
 
-let failed = 0
-for (const [name, fn] of tests) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (err) {
-    failed++
-    console.error(`fail - ${name}`)
-    console.error(err)
+async function main() {
+  let failed = 0
+  for (const [name, fn] of tests) {
+    try {
+      await fn()
+      console.log(`ok - ${name}`)
+    } catch (err) {
+      failed++
+      console.error(`fail - ${name}`)
+      console.error(err)
+    }
   }
+  if (failed) {
+    console.error(`${failed} failed`)
+    process.exit(1)
+  }
+  console.log(`All ${tests.length} passed`)
 }
-if (failed) {
-  console.error(`${failed} failed`)
-  process.exit(1)
-}
-console.log(`All ${tests.length} passed`)
+main()

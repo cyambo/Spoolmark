@@ -11,6 +11,7 @@ import {
   type ResolvedStackLayer,
 } from './stickerStack'
 import { buildDecalPreviewGeometry } from './decalStickerPreview'
+import { buildLogmapPreviewGeometry } from './logmapStickerPreview'
 import {
   buildProjectedCellPrism,
   buildProjectedPatch,
@@ -97,17 +98,30 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 /**
  * Viewer sticker mesh (any STL).
  *
- * Three.js DecalGeometry clips source triangles into the projector box — flush
- * surface paint, not a UV-grid membrane (those membranes z-fight into jagged
- * roof "bites"). Export still uses the BVH raycast field for solid shells.
+ * Primary path: geometry-central AffineLocal log map (WASM) on a local
+ * geodesic neighborhood — surface chart UVs on source triangles, so stickers
+ * wrap folds without planar box punches through hollow shells.
+ *
+ * Fallback: Three.js DecalGeometry near-surface filter, then the BVH field
+ * membrane. Export still uses the BVH raycast field for solid shells.
  */
-export function buildProjectedPreviewPatch(
+export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   options?: { ghost?: boolean; extraOffsetMm?: number },
-): THREE.BufferGeometry | null {
+): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
   const offset = previewPatchOffset(ghost) + Math.max(0, options?.extraOffsetMm ?? 0)
+
+  try {
+    const logmap = await buildLogmapPreviewGeometry(baseGeometry, sticker, {
+      extraOffsetMm: offset,
+    })
+    if (logmap) return logmap
+  } catch {
+    // WASM / manifold failure — fall through.
+  }
+
   const decal = buildDecalPreviewGeometry(baseGeometry, sticker, {
     extraOffsetMm: offset,
   })

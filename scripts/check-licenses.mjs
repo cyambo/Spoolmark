@@ -133,14 +133,52 @@ if (existsSync(join(root, 'node_modules', '@img', 'sharp-libvips-linux-x64'))) {
 }
 
 console.log(`Checked ${packages.length} production packages.`)
+
+const jszip = packages.find((p) => p.name === 'jszip')
+if (jszip) {
+  console.log(`JSZip ${jszip.version}: dual-licensed; Spoolmark elects MIT (see THIRD_PARTY_NOTICES.md).`)
+}
+
+// Vendored log-map WASM must keep attribution + MPL2 source offer texts in-tree.
+const logmapWasm = join(root, 'src', 'wasm', 'logmap.wasm')
+if (existsSync(logmapWasm)) {
+  const required = [
+    'licenses/vendored/geometry-central/LICENSE',
+    'licenses/vendored/eigen/COPYING.MPL2',
+    'licenses/vendored/eigen/COPYING.BSD',
+    'licenses/vendored/eigen/COPYING.README',
+    'licenses/vendored/emscripten/LICENSE',
+    'public/licenses/geometry-central-LICENSE',
+    'public/licenses/eigen-COPYING.MPL2',
+    'public/licenses/eigen-COPYING.BSD',
+    'public/licenses/eigen-COPYING.README',
+    'public/licenses/emscripten-LICENSE',
+    'THIRD_PARTY_NOTICES.md',
+    'public/THIRD_PARTY_NOTICES.md',
+  ]
+  for (const rel of required) {
+    if (!existsSync(join(root, rel))) {
+      failures.push(`logmap.wasm present but missing attribution file: ${rel}`)
+    }
+  }
+  const noticesPath = join(root, 'THIRD_PARTY_NOTICES.md')
+  if (existsSync(noticesPath)) {
+    const notices = readFileSync(noticesPath, 'utf8')
+    for (const needle of ['geometry-central', 'Eigen', 'Emscripten', 'MPL-2.0', 'EIGEN_MPL2_ONLY']) {
+      if (!notices.includes(needle)) {
+        failures.push(`THIRD_PARTY_NOTICES.md missing required vendored attribution mention: ${needle}`)
+      }
+    }
+  }
+  if (!failures.some((f) => f.includes('logmap.wasm') || f.includes('THIRD_PARTY_NOTICES'))) {
+    console.log('Vendored logmap.wasm attribution files present.')
+  }
+}
+
 if (failures.length) {
   console.error('License policy violations:')
   for (const f of failures) console.error(`  - ${f}`)
   process.exit(1)
 }
 
-const jszip = packages.find((p) => p.name === 'jszip')
-if (jszip) {
-  console.log(`JSZip ${jszip.version}: dual-licensed; Spoolmark elects MIT (see THIRD_PARTY_NOTICES.md).`)
-}
 console.log('All production dependency licenses are within policy.')

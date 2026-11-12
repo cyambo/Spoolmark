@@ -65,7 +65,7 @@ function asSticker(p: {
   }
 }
 
-function testBenchyCabinStaysExterior() {
+async function testBenchyCabinStaysExterior() {
   const geometry = loadAppScaledStl('public/fixtures/benchy.stl')
   const cabin = {
     position: [12.57101209133633, 15.288387185734692, -21.45020347666621],
@@ -99,7 +99,7 @@ function testBenchyCabinStaysExterior() {
     )
   }
 
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   assert.ok((preview!.getAttribute('position')?.count ?? 0) > 60)
   geometry.dispose()
@@ -141,7 +141,7 @@ function testBenchyHullRot90Parity() {
   geometry.dispose()
 }
 
-function testBrainUndersideDepthClamped() {
+async function testBrainUndersideDepthClamped() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
   // Small underside placement — necessary but NOT sufficient. A 28×16 sticker
   // never opens the long-tail depth band the way a 96×96 TOP first-try does;
@@ -166,7 +166,7 @@ function testBrainUndersideDepthClamped() {
 
   const field = projectStickerField(geometry, sticker, 20, 12)
   assert.ok(field.coverage > 0.55, `underside coverage ${field.coverage}`)
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const pos = preview!.getAttribute('position')!
   assert.ok(pos.count > 40, `preview verts ${pos.count}`)
@@ -233,7 +233,7 @@ function enclosedPinholeFrac(field: {
  * one 96×96 sticker on the brain TOP. UI label "bottom" is stack order, not
  * the face. A too-deep plane slab painted flat colored bars through the mesh.
  */
-function testFirstTry96mmBrainTop() {
+async function testFirstTry96mmBrainTop() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
   const bvh = ensureBoundsTree(geometry)
   const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
@@ -281,7 +281,7 @@ function testFirstTry96mmBrainTop() {
     `field punched through top→bottom ${fieldBelow}/${fieldHits}`,
   )
 
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview, 'preview missing for first-try 96mm top')
   const pos = preview!.getAttribute('position')!
   let maxY = -Infinity
@@ -336,7 +336,7 @@ function testFirstTry96mmBrainTop() {
  * Normal ~20mm sticker on brain TOP must NOT take the huge-footprint path.
  * That path starved sulcus depth and produced the shredded / peak-only look.
  */
-function testBrain20mmFollowsSulciNotStarved() {
+async function testBrain20mmFollowsSulciNotStarved() {
   const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
   const bvh = ensureBoundsTree(geometry)
   const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
@@ -364,7 +364,7 @@ function testBrain20mmFollowsSulciNotStarved() {
   assert.ok(field.coverage > 0.65, `20mm top coverage ${field.coverage}`)
   assert.ok(enclosedPinholeFrac(field) < 0.06, `enclosed pinholes ${enclosedPinholeFrac(field)}`)
 
-  const preview = buildProjectedPreviewPatch(geometry, sticker)
+  const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const pos = preview!.getAttribute('position')!
   assert.ok(pos.count > 800, `20mm preview too sparse/shredded ${pos.count}`)
@@ -385,7 +385,7 @@ function testBrain20mmFollowsSulciNotStarved() {
   preview!.dispose()
 }
 
-const tests: [string, () => void][] = [
+const tests: [string, () => void | Promise<void>][] = [
   ['benchyCabinStaysExterior', testBenchyCabinStaysExterior],
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
   ['brainUndersideDepthClamped', testBrainUndersideDepthClamped],
@@ -394,19 +394,22 @@ const tests: [string, () => void][] = [
   ['brain20mmFollowsSulciNotStarved', testBrain20mmFollowsSulciNotStarved],
 ]
 
-let failed = 0
-for (const [name, fn] of tests) {
-  try {
-    fn()
-    console.log(`ok - ${name}`)
-  } catch (err) {
-    failed++
-    console.error(`fail - ${name}`)
-    console.error(err)
+async function main() {
+  let failed = 0
+  for (const [name, fn] of tests) {
+    try {
+      await fn()
+      console.log(`ok - ${name}`)
+    } catch (err) {
+      failed++
+      console.error(`fail - ${name}`)
+      console.error(err)
+    }
   }
+  if (failed) {
+    console.error(`${failed} failed`)
+    process.exit(1)
+  }
+  console.log(`All ${tests.length} passed`)
 }
-if (failed) {
-  console.error(`${failed} failed`)
-  process.exit(1)
-}
-console.log(`All ${tests.length} passed`)
+main()
