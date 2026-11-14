@@ -4,7 +4,15 @@ import * as THREE from 'three'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
+import { isSupportedModelFile } from './lib/loadModelGeometry'
 import './App.css'
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return target.isContentEditable
+}
 
 export default function App() {
   const store = useAppStore()
@@ -21,11 +29,53 @@ export default function App() {
       setBaseColor: store.setBaseColor,
       getStickers: () => store.stickers,
       getGeometry: () => geometryRef.current,
+      undo: store.undo,
+      redo: store.redo,
     }
     ;(window as unknown as { __spoolmark?: typeof api }).__spoolmark = api
     return () => {
       delete (window as unknown as { __spoolmark?: typeof api }).__spoolmark
     }
+  }, [store])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target)) return
+      const mod = e.metaKey || e.ctrlKey
+      const key = e.key.toLowerCase()
+
+      if (mod && key === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        store.undo()
+        return
+      }
+      if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+        e.preventDefault()
+        store.redo()
+        return
+      }
+      if (e.key === 'Escape' && store.placeMode) {
+        e.preventDefault()
+        store.cancelPlaceMode()
+        return
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedStickerId) {
+        e.preventDefault()
+        store.removeSticker(store.selectedStickerId)
+        return
+      }
+      if (mod && key === 'd' && store.selectedStickerId) {
+        e.preventDefault()
+        store.duplicateSticker(store.selectedStickerId)
+        return
+      }
+      if (key === 'r' && !mod && store.selectedStickerId && store.modelUrl) {
+        e.preventDefault()
+        store.beginRepositionSticker(store.selectedStickerId)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [store])
 
   const objectFilament =
@@ -42,16 +92,28 @@ export default function App() {
       dropRef.current?.classList.remove('dragover')
       const file = e.dataTransfer.files?.[0]
       if (!file) return
-      if (file.name.toLowerCase().endsWith('.stl')) {
-        store.loadStl(file)
+      const lower = file.name.toLowerCase()
+      if (isSupportedModelFile(file)) {
+        void store.loadModel(file)
         return
       }
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader()
-        reader.onload = () => {
-          if (typeof reader.result === 'string') store.beginPlaceSticker(reader.result)
-        }
-        reader.readAsDataURL(file)
+      if (lower.endsWith('.spoolmark.json') || lower.endsWith('.json')) {
+        void store.loadProject(file).catch((err) =>
+          store.setStatus(err instanceof Error ? err.message : 'Could not load project'),
+        )
+        return
+      }
+      if (
+        file.type.startsWith('image/') ||
+        lower.endsWith('.svg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp')
+      ) {
+        void store.beginPlaceImageFile(file).catch((err) =>
+          store.setStatus(err instanceof Error ? err.message : 'Could not read image'),
+        )
       }
     },
     [store],
@@ -70,14 +132,17 @@ export default function App() {
     >
       <Viewer
         modelUrl={store.modelUrl}
+        modelKind={store.modelKind}
         baseColor={baseColor}
         stickers={store.stickers}
         selectedStickerId={store.selectedStickerId}
         placeMode={store.placeMode}
         pendingImage={store.pendingImage}
+        repositioning={!!store.repositionId}
         colorMode={store.colorMode}
         filaments={store.filaments}
         objectFilament={objectFilament}
+        viewResetToken={store.viewResetToken}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         geometryRef={geometryRef}

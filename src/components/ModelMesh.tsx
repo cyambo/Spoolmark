@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
-import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
-import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
@@ -17,6 +15,11 @@ import {
   resolveStandardStack,
   STACK_GAP_MM,
 } from '../lib/stickerStack'
+import {
+  loadModelGeometry,
+  prepareModelGeometry,
+  type ModelKind,
+} from '../lib/loadModelGeometry'
 
 const _invWorld = new THREE.Matrix4()
 
@@ -36,8 +39,9 @@ function localHit(e: {
   }
 }
 
-export function StlModel({
+export function ModelMesh({
   url,
+  kind,
   color,
   stickers,
   selectedStickerId,
@@ -51,6 +55,7 @@ export function StlModel({
   geometryRef,
 }: {
   url: string
+  kind: ModelKind
   color: string
   stickers: Sticker[]
   selectedStickerId: string | null
@@ -66,26 +71,47 @@ export function StlModel({
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
 }) {
-  const geometry = useLoader(STLLoader, url)
+  const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const meshRef = useRef<THREE.Mesh>(null)
   const [hover, setHover] = useState<{
     position: [number, number, number]
     normal: [number, number, number]
   } | null>(null)
 
+  useEffect(() => {
+    let cancelled = false
+    let loaded: THREE.BufferGeometry | null = null
+    const loadId = `${kind}:${url}`
+    void (async () => {
+      try {
+        const geo = await loadModelGeometry(url, kind)
+        if (cancelled) {
+          geo.dispose()
+          return
+        }
+        loaded = geo
+        setRawGeometry(geo)
+        setLoadError(null)
+      } catch (err) {
+        if (!cancelled) {
+          setRawGeometry(null)
+          setLoadError(err instanceof Error ? err.message : 'Failed to load model')
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+      loaded?.dispose()
+      // Drop stale geometry when url/kind changes (loadId keeps intent clear).
+      void loadId
+    }
+  }, [url, kind])
+
   const prepared = useMemo(() => {
-    const g = geometry.clone()
-    g.computeVertexNormals()
-    g.center()
-    g.computeBoundingBox()
-    const size = new THREE.Vector3()
-    g.boundingBox!.getSize(size)
-    const maxDim = Math.max(size.x, size.y, size.z) || 1
-    const scale = 80 / maxDim
-    g.scale(scale, scale, scale)
-    g.computeBoundingBox()
-    return g
-  }, [geometry])
+    if (!rawGeometry) return null
+    return prepareModelGeometry(rawGeometry)
+  }, [rawGeometry])
 
   useEffect(() => {
     geometryRef.current = prepared
@@ -94,7 +120,15 @@ export function StlModel({
     }
   }, [prepared, geometryRef])
 
+  useEffect(() => () => prepared?.dispose(), [prepared])
+
   const hoverHit = placeMode ? hover : null
+
+  if (loadError) {
+    return null
+  }
+
+  if (!prepared) return null
 
   return (
     <group>
@@ -268,7 +302,6 @@ function ProjectedSticker({
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    // Log-map / Decal UVs match image top-left; keep TextureLoader default flip.
     t.flipY = true
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping

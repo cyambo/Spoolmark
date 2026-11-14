@@ -4,32 +4,39 @@ import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
-import { StlModel } from './StlModel'
+import { ModelMesh } from './ModelMesh'
 import type { AppColorMode, Filament, Sticker } from '../types'
+import type { ModelKind } from '../lib/loadModelGeometry'
 
 export function Viewer({
   modelUrl,
+  modelKind,
   baseColor,
   stickers,
   selectedStickerId,
   placeMode,
   pendingImage,
+  repositioning,
   colorMode,
   filaments,
   objectFilament,
+  viewResetToken,
   onPlace,
   onSelectSticker,
   geometryRef,
 }: {
   modelUrl: string | null
+  modelKind: ModelKind | null
   baseColor: string
   stickers: Sticker[]
   selectedStickerId: string | null
   placeMode: boolean
   pendingImage: string | null
+  repositioning: boolean
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
+  viewResetToken: number
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
@@ -38,6 +45,7 @@ export function Viewer({
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
 }) {
   const modelGroup = useRef<THREE.Group>(null)
+  const kind = modelKind ?? 'stl'
 
   return (
     <div className="viewer">
@@ -62,8 +70,9 @@ export function Viewer({
         <group ref={modelGroup}>
           {modelUrl ? (
             <Suspense fallback={null}>
-              <StlModel
+              <ModelMesh
                 url={modelUrl}
+                kind={kind}
                 color={baseColor}
                 stickers={stickers}
                 selectedStickerId={selectedStickerId}
@@ -85,7 +94,7 @@ export function Viewer({
           )}
         </group>
 
-        <ModelRotator group={modelGroup} enabled={!placeMode} />
+        <ModelRotator group={modelGroup} enabled={!placeMode} resetToken={viewResetToken} />
         <ContactShadows
           position={[0, -45, 0]}
           opacity={0.35}
@@ -97,11 +106,15 @@ export function Viewer({
 
       {!modelUrl && (
         <div className="viewer-empty">
-          <p>Drop an STL to begin</p>
+          <p>Drop an STL or OBJ to begin</p>
         </div>
       )}
       {placeMode && (
-        <div className="viewer-banner">Click the model to place your sticker</div>
+        <div className="viewer-banner">
+          {repositioning
+            ? 'Click the model to move the sticker'
+            : 'Click the model to place your sticker'}
+        </div>
       )}
     </div>
   )

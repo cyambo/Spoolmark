@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 import { normalizeStickerMode } from '../lib/stickerFrame'
+import {
+  dataUrlToObjectUrl,
+  fileToDataUrl,
+  parseProject,
+  type SpoolmarkProject,
+} from '../lib/projectFile'
+import { detectModelKind, isSupportedModelFile } from '../lib/loadModelGeometry'
+import {
+  dropLightBackground,
+  fileToStickerDataUrl,
+  flipImageDataUrl,
+  renderTextSticker,
+  type TextStickerOptions,
+} from '../lib/stickerImageOps'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
+const HISTORY_LIMIT = 40
 
 function loadFilaments(): Filament[] {
   try {
@@ -71,19 +86,49 @@ function clampMaxColors(maxColors: number, filamentCount: number) {
   return Math.min(32, Math.max(filamentCount, maxColors))
 }
 
+function cloneStickers(stickers: Sticker[]): Sticker[] {
+  return stickers.map((s) => ({
+    ...s,
+    position: [...s.position] as [number, number, number],
+    normal: [...s.normal] as [number, number, number],
+  }))
+}
+
+function defaultStickerFields(imageDataUrl: string, index: number, filamentCount: number): Sticker {
+  const n = Math.max(1, filamentCount)
+  return {
+    id: crypto.randomUUID(),
+    name: `Sticker ${index + 1}`,
+    imageDataUrl,
+    position: [0, 0, 0],
+    normal: [0, 0, 1],
+    rotation: 0,
+    width: 20,
+    height: 20,
+    mode: 'color',
+    raiseMm: 0.4,
+    shellMm: 0.4,
+    maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
+    wrapDeg: 110,
+    projectRes: 24,
+  }
+}
+
 export function useAppStore() {
   const [colorMode, setColorModeState] = useState<AppColorMode>(() => loadMode())
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
+  const [modelKind, setModelKind] = useState<'stl' | 'obj' | null>(null)
+  const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
-  // Ref so placeStickerAt sees the image immediately after beginPlaceSticker
-  // in the same tick (automated proofs / rapid clicks before re-render).
+  const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
+  const repositionIdRef = useRef<string | null>(null)
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
@@ -91,8 +136,68 @@ export function useAppStore() {
     () => localStorage.getItem(BASE_COLOR_KEY) || '#D8D2C8',
   )
   const [status, setStatus] = useState<string | null>(null)
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
+  const [viewResetToken, setViewResetToken] = useState(0)
+
+  const pastRef = useRef<Sticker[][]>([])
+  const futureRef = useRef<Sticker[][]>([])
+  const stickersRef = useRef(stickers)
+
+  useEffect(() => {
+    stickersRef.current = stickers
+  }, [stickers])
 
   const filamentSlotCount = filaments.length
+
+  const syncHistoryFlags = useCallback(() => {
+    setCanUndo(pastRef.current.length > 0)
+    setCanRedo(futureRef.current.length > 0)
+  }, [])
+
+  const commitStickers = useCallback(
+    (updater: (prev: Sticker[]) => Sticker[], opts?: { record?: boolean }) => {
+      const record = opts?.record !== false
+      setStickers((prev) => {
+        const next = updater(prev)
+        if (record) {
+          pastRef.current = [...pastRef.current, cloneStickers(prev)].slice(-HISTORY_LIMIT)
+          futureRef.current = []
+        }
+        return next
+      })
+      // Flags update after React flush; schedule microtask from known lengths.
+      queueMicrotask(() => {
+        setCanUndo(pastRef.current.length > 0)
+        setCanRedo(futureRef.current.length > 0)
+      })
+    },
+    [],
+  )
+
+  const undo = useCallback(() => {
+    const past = pastRef.current
+    if (!past.length) return
+    const prev = past[past.length - 1]!
+    pastRef.current = past.slice(0, -1)
+    futureRef.current = [...futureRef.current, cloneStickers(stickersRef.current)]
+    setStickers(cloneStickers(prev))
+    setSelectedStickerId((cur) => (cur && prev.some((s) => s.id === cur) ? cur : null))
+    syncHistoryFlags()
+    setStatus('Undo')
+  }, [syncHistoryFlags])
+
+  const redo = useCallback(() => {
+    const future = futureRef.current
+    if (!future.length) return
+    const next = future[future.length - 1]!
+    futureRef.current = future.slice(0, -1)
+    pastRef.current = [...pastRef.current, cloneStickers(stickersRef.current)]
+    setStickers(cloneStickers(next))
+    setSelectedStickerId((cur) => (cur && next.some((s) => s.id === cur) ? cur : null))
+    syncHistoryFlags()
+    setStatus('Redo')
+  }, [syncHistoryFlags])
 
   useEffect(() => {
     localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
@@ -141,7 +246,7 @@ export function useAppStore() {
     setStatus(
       mode === 'standard'
         ? 'Standard mode — full-color stickers, GLB export'
-        : 'Filament mode — posterize to filament mixes, 3MF for Orca / Bambu',
+        : 'Filament mode — posterize to filament mixes, 3MF for Orca / Bambu / Prusa',
     )
   }, [])
 
@@ -159,25 +264,56 @@ export function useAppStore() {
   const setFilamentSlotCount = useCallback((count: number) => {
     const n = Math.min(16, Math.max(2, Math.round(count)))
     setFilaments((prev) => resizeFilaments(prev, n))
-    setStickers((prev) =>
+    commitStickers((prev) =>
       prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
     )
+  }, [commitStickers])
+
+  const clearPlacement = useCallback(() => {
+    pendingImageRef.current = null
+    repositionIdRef.current = null
+    setPendingImage(null)
+    setRepositionId(null)
+    setPlaceMode(false)
   }, [])
 
-  const loadStl = useCallback(
-    (file: File) => {
+  const loadModel = useCallback(
+    async (file: File) => {
+      if (!isSupportedModelFile(file)) {
+        setStatus('Please choose an .stl or .obj file')
+        return
+      }
+      const kind = detectModelKind(file.name)!
       if (modelUrl) URL.revokeObjectURL(modelUrl)
       const url = URL.createObjectURL(file)
+      let dataUrl: string | null = null
+      try {
+        dataUrl = await fileToDataUrl(file)
+      } catch {
+        dataUrl = null
+      }
       setModelUrl(url)
       setModelName(file.name)
+      setModelKind(kind)
+      setModelDataUrl(dataUrl)
+      pastRef.current = []
+      futureRef.current = []
+      syncHistoryFlags()
       setStickers([])
       setSelectedStickerId(null)
-      setPlaceMode(false)
-      pendingImageRef.current = null
-      setPendingImage(null)
+      clearPlacement()
+      setViewResetToken((t) => t + 1)
       setStatus(`Loaded ${file.name}`)
     },
-    [modelUrl],
+    [modelUrl, clearPlacement, syncHistoryFlags],
+  )
+
+  /** @deprecated use loadModel — kept for existing call sites */
+  const loadStl = useCallback(
+    (file: File) => {
+      void loadModel(file)
+    },
+    [loadModel],
   )
 
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
@@ -186,14 +322,14 @@ export function useAppStore() {
       if (prev.length >= 16) return prev
       return [...prev, next]
     })
-    setStickers((prev) =>
+    commitStickers((prev) =>
       prev.map((s) => ({
         ...s,
         maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
       })),
     )
     return next
-  }, [filamentSlotCount])
+  }, [filamentSlotCount, commitStickers])
 
   const updateFilament = useCallback((id: string, patch: Partial<Filament>) => {
     setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
@@ -204,21 +340,35 @@ export function useAppStore() {
       if (prev.length <= 2) return prev
       return prev.filter((f) => f.id !== id)
     })
-    setStickers((prev) =>
+    commitStickers((prev) =>
       prev.map((s) => ({
         ...s,
         maxColors: clampMaxColors(s.maxColors, Math.max(2, filamentSlotCount - 1)),
       })),
     )
     setBaseFilamentIdState((cur) => (cur === id ? null : cur))
-  }, [filamentSlotCount])
+  }, [filamentSlotCount, commitStickers])
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     pendingImageRef.current = imageDataUrl
+    repositionIdRef.current = null
     setPendingImage(imageDataUrl)
+    setRepositionId(null)
     setPlaceMode(true)
     setSelectedStickerId(null)
     setStatus('Click the model to place the sticker')
+  }, [])
+
+  const beginRepositionSticker = useCallback((id: string) => {
+    const sticker = stickersRef.current.find((s) => s.id === id)
+    if (!sticker) return
+    pendingImageRef.current = sticker.imageDataUrl
+    repositionIdRef.current = id
+    setPendingImage(sticker.imageDataUrl)
+    setRepositionId(id)
+    setPlaceMode(true)
+    setSelectedStickerId(id)
+    setStatus('Click the model to move the sticker')
   }, [])
 
   const placeStickerAt = useCallback(
@@ -226,66 +376,259 @@ export function useAppStore() {
       position: [number, number, number]
       normal: [number, number, number]
     }) => {
+      const movingId = repositionIdRef.current
+      if (movingId) {
+        commitStickers((prev) =>
+          prev.map((s) =>
+            s.id === movingId
+              ? { ...s, position: hit.position, normal: hit.normal }
+              : s,
+          ),
+        )
+        setSelectedStickerId(movingId)
+        clearPlacement()
+        setStatus('Sticker moved')
+        return
+      }
       const image = pendingImageRef.current
       if (!image) return
-      const id = crypto.randomUUID()
-      const n = Math.max(1, filaments.length)
-      const sticker: Sticker = {
-        id,
-        name: `Sticker ${stickers.length + 1}`,
-        imageDataUrl: image,
+      const sticker = {
+        ...defaultStickerFields(image, stickersRef.current.length, filaments.length),
         position: hit.position,
         normal: hit.normal,
-        rotation: 0,
-        width: 20,
-        height: 20,
-        mode: 'color',
-        raiseMm: 0.4,
-        // Thicker default so TD matching + printed color layers are less washed by the object filament.
-        shellMm: 0.4,
-        maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
-        wrapDeg: 110,
-        projectRes: 24,
       }
-      setStickers((prev) => [...prev, sticker])
-      setSelectedStickerId(id)
-      pendingImageRef.current = null
-      setPendingImage(null)
-      setPlaceMode(false)
+      commitStickers((prev) => [...prev, sticker])
+      setSelectedStickerId(sticker.id)
+      clearPlacement()
       setStatus('Sticker placed — adjust size and mode in the panel')
     },
-    [stickers.length, filaments.length],
+    [filaments.length, commitStickers, clearPlacement],
   )
 
-  const updateSticker = useCallback((id: string, patch: Partial<Sticker>) => {
-    setStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
-  }, [])
+  /**
+   * Live sticker edits. Pass `{ record: true }` for discrete actions
+   * (mode change, wrap, etc.). Sliders should call `checkpointHistory`
+   * once on pointer-down, then update with the default (no record) so
+   * undo restores the pre-drag state in one step.
+   */
+  const updateSticker = useCallback(
+    (id: string, patch: Partial<Sticker>, opts?: { record?: boolean }) => {
+      commitStickers(
+        (prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+        { record: opts?.record === true },
+      )
+    },
+    [commitStickers],
+  )
 
-  const removeSticker = useCallback((id: string) => {
-    setStickers((prev) => prev.filter((s) => s.id !== id))
-    setSelectedStickerId((cur) => (cur === id ? null : cur))
-  }, [])
+  const checkpointHistory = useCallback(() => {
+    pastRef.current = [...pastRef.current, cloneStickers(stickersRef.current)].slice(
+      -HISTORY_LIMIT,
+    )
+    futureRef.current = []
+    syncHistoryFlags()
+  }, [syncHistoryFlags])
+
+  const removeSticker = useCallback(
+    (id: string) => {
+      commitStickers((prev) => prev.filter((s) => s.id !== id))
+      setSelectedStickerId((cur) => (cur === id ? null : cur))
+      if (repositionIdRef.current === id) clearPlacement()
+      setStatus('Sticker deleted')
+    },
+    [commitStickers, clearPlacement],
+  )
+
+  const clearStickers = useCallback(() => {
+    if (!stickersRef.current.length) return
+    commitStickers(() => [])
+    setSelectedStickerId(null)
+    clearPlacement()
+    setStatus('Cleared all stickers')
+  }, [commitStickers, clearPlacement])
+
+  const duplicateSticker = useCallback(
+    (id: string) => {
+      const src = stickersRef.current.find((s) => s.id === id)
+      if (!src) return
+      const copy: Sticker = {
+        ...src,
+        id: crypto.randomUUID(),
+        name: `${src.name} copy`,
+        position: [...src.position] as [number, number, number],
+        normal: [...src.normal] as [number, number, number],
+      }
+      commitStickers((prev) => {
+        const i = prev.findIndex((s) => s.id === id)
+        if (i < 0) return [...prev, copy]
+        const next = [...prev]
+        next.splice(i + 1, 0, copy)
+        return next
+      })
+      setSelectedStickerId(copy.id)
+      setStatus('Sticker duplicated')
+    },
+    [commitStickers],
+  )
+
+  const replaceStickerImage = useCallback(
+    async (id: string, file: File) => {
+      const dataUrl = await fileToStickerDataUrl(file)
+      commitStickers((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, imageDataUrl: dataUrl } : s)),
+      )
+      setStatus('Sticker image replaced')
+    },
+    [commitStickers],
+  )
+
+  const flipSelectedSticker = useCallback(
+    async (axes: { horizontal?: boolean; vertical?: boolean }) => {
+      const id = selectedStickerId
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      const next = await flipImageDataUrl(sticker.imageDataUrl, axes)
+      commitStickers((prev) =>
+        prev.map((s) => (s.id === sticker.id ? { ...s, imageDataUrl: next } : s)),
+      )
+      setStatus(
+        axes.horizontal && axes.vertical
+          ? 'Flipped both axes'
+          : axes.horizontal
+            ? 'Flipped horizontal'
+            : 'Flipped vertical',
+      )
+    },
+    [selectedStickerId, commitStickers],
+  )
+
+  const dropBackgroundOnSelected = useCallback(async () => {
+    const id = selectedStickerId
+    const sticker = stickersRef.current.find((s) => s.id === id)
+    if (!sticker) return
+    const next = await dropLightBackground(sticker.imageDataUrl)
+    commitStickers((prev) =>
+      prev.map((s) => (s.id === sticker.id ? { ...s, imageDataUrl: next } : s)),
+    )
+    setStatus('Dropped light background')
+  }, [selectedStickerId, commitStickers])
+
+  const beginPlaceTextSticker = useCallback(
+    (options: TextStickerOptions) => {
+      const dataUrl = renderTextSticker(options)
+      beginPlaceSticker(dataUrl)
+      setStatus('Click the model to place the text sticker')
+    },
+    [beginPlaceSticker],
+  )
+
+  const beginPlaceImageFile = useCallback(
+    async (file: File) => {
+      const dataUrl = await fileToStickerDataUrl(file)
+      beginPlaceSticker(dataUrl)
+    },
+    [beginPlaceSticker],
+  )
 
   /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
-  const moveSticker = useCallback((id: string, delta: number) => {
-    setStickers((prev) => {
-      const i = prev.findIndex((s) => s.id === id)
-      if (i < 0) return prev
-      const j = i + delta
-      if (j < 0 || j >= prev.length) return prev
-      const next = [...prev]
-      const [item] = next.splice(i, 1)
-      next.splice(j, 0, item)
-      return next
-    })
-    setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
-  }, [])
+  const moveSticker = useCallback(
+    (id: string, delta: number) => {
+      commitStickers((prev) => {
+        const i = prev.findIndex((s) => s.id === id)
+        if (i < 0) return prev
+        const j = i + delta
+        if (j < 0 || j >= prev.length) return prev
+        const next = [...prev]
+        const [item] = next.splice(i, 1)
+        next.splice(j, 0, item!)
+        return next
+      })
+      setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
+    },
+    [commitStickers],
+  )
 
   const setStickerMode = useCallback(
     (id: string, mode: StickerMode) => {
-      updateSticker(id, { mode: normalizeStickerMode(mode) })
+      updateSticker(id, { mode: normalizeStickerMode(mode) }, { record: true })
     },
     [updateSticker],
+  )
+
+  const cancelPlaceMode = useCallback(() => {
+    clearPlacement()
+    setStatus('Placement cancelled')
+  }, [clearPlacement])
+
+  const resetView = useCallback(() => {
+    setViewResetToken((t) => t + 1)
+    setStatus('View reset')
+  }, [])
+
+  const buildProject = useCallback((): SpoolmarkProject => {
+    return {
+      version: 1,
+      colorMode,
+      slicerTarget,
+      baseColor,
+      baseFilamentId: resolvedBaseFilamentId,
+      filaments,
+      stickers: cloneStickers(stickers),
+      modelName,
+      modelDataUrl,
+    }
+  }, [
+    colorMode,
+    slicerTarget,
+    baseColor,
+    resolvedBaseFilamentId,
+    filaments,
+    stickers,
+    modelName,
+    modelDataUrl,
+  ])
+
+  const loadProject = useCallback(
+    async (file: File) => {
+      const text = await file.text()
+      const project = parseProject(text)
+      if (modelUrl) URL.revokeObjectURL(modelUrl)
+
+      let nextUrl: string | null = null
+      let nextKind: 'stl' | 'obj' | null = null
+      if (project.modelDataUrl) {
+        nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
+        nextKind = detectModelKind(project.modelName) ?? 'stl'
+      }
+
+      setColorModeState(project.colorMode)
+      setSlicerTargetState(project.slicerTarget)
+      setBaseColor(project.baseColor)
+      setFilaments(
+        resizeFilaments(
+          project.filaments.length ? project.filaments : defaultFilaments(),
+          Math.min(16, Math.max(2, project.filaments.length || 4)),
+        ),
+      )
+      setBaseFilamentIdState(project.baseFilamentId)
+      setModelName(project.modelName)
+      setModelDataUrl(project.modelDataUrl)
+      setModelUrl(nextUrl)
+      setModelKind(nextKind)
+      pastRef.current = []
+      futureRef.current = []
+      syncHistoryFlags()
+      setStickers(cloneStickers(project.stickers))
+      setSelectedStickerId(project.stickers[project.stickers.length - 1]?.id ?? null)
+      clearPlacement()
+      setViewResetToken((t) => t + 1)
+      setStatus(
+        nextUrl
+          ? `Loaded project · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`
+          : `Loaded project (re-upload model) · ${project.stickers.length} stickers`,
+      )
+    },
+    [modelUrl, clearPlacement, syncHistoryFlags],
   )
 
   return {
@@ -295,6 +638,7 @@ export function useAppStore() {
     setSlicerTarget,
     modelUrl,
     modelName,
+    modelKind,
     filamentSlotCount,
     setFilamentSlotCount,
     filaments,
@@ -303,6 +647,7 @@ export function useAppStore() {
     selectedSticker,
     placeMode,
     pendingImage,
+    repositionId,
     baseFilamentId: resolvedBaseFilamentId,
     baseColor,
     setBaseColor,
@@ -311,16 +656,35 @@ export function useAppStore() {
     setSelectedStickerId,
     setBaseFilamentId,
     setPlaceMode,
+    cancelPlaceMode,
     loadStl,
+    loadModel,
     addFilament,
     updateFilament,
     removeFilament,
     beginPlaceSticker,
+    beginPlaceImageFile,
+    beginPlaceTextSticker,
+    beginRepositionSticker,
     placeStickerAt,
     updateSticker,
+    checkpointHistory,
     removeSticker,
+    clearStickers,
+    duplicateSticker,
+    replaceStickerImage,
+    flipSelectedSticker,
+    dropBackgroundOnSelected,
     moveSticker,
     setStickerMode,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    resetView,
+    viewResetToken,
+    buildProject,
+    loadProject,
   }
 }
 

@@ -8,6 +8,8 @@ import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
+import { downloadProjectJson } from '../lib/projectFile'
+import { isSupportedModelFile } from '../lib/loadModelGeometry'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -19,6 +21,7 @@ const MODES: { id: StickerMode; label: string }[] = [
 const SIZE_MIN = 2
 /** Models are normalized to ~80 on the long axis; allow stickers well past that. */
 const SIZE_MAX = 240
+const SNAP_RAD = Math.PI / 12 // 15°
 
 function clampSize(n: number) {
   const snapped = Math.round(n * 2) / 2
@@ -41,6 +44,10 @@ function linkedSize(
   return { width: clampSize(h * ratio), height: h }
 }
 
+function snapRotation(rad: number): number {
+  return Math.round(rad / SNAP_RAD) * SNAP_RAD
+}
+
 export function Sidebar({
   store,
   geometryRef,
@@ -48,8 +55,10 @@ export function Sidebar({
   store: AppStore
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
 }) {
-  const stlInput = useRef<HTMLInputElement>(null)
+  const modelInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
+  const replaceImgInput = useRef<HTMLInputElement>(null)
+  const projectInput = useRef<HTMLInputElement>(null)
   const [manualName, setManualName] = useState('')
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
@@ -57,6 +66,11 @@ export function Sidebar({
   const [exporting, setExporting] = useState(false)
   /** When on, width/height sliders stay proportional (equal when square). */
   const [lockAspect, setLockAspect] = useState(true)
+  const [textValue, setTextValue] = useState('')
+  const [textColor, setTextColor] = useState('#1A1A1A')
+  const [textBold, setTextBold] = useState(true)
+  const [showTextPanel, setShowTextPanel] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
@@ -75,22 +89,20 @@ export function Sidebar({
   const colorSliderMax = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
   const colorSliderMin = Math.max(1, store.filaments.length)
 
-  const onStl = (file: File | undefined) => {
+  const onModel = (file: File | undefined) => {
     if (!file) return
-    if (!file.name.toLowerCase().endsWith('.stl')) {
-      store.setStatus('Please choose an .stl file')
+    if (!isSupportedModelFile(file)) {
+      store.setStatus('Please choose an .stl or .obj file')
       return
     }
-    store.loadStl(file)
+    void store.loadModel(file)
   }
 
   const onImage = (file: File | undefined) => {
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') store.beginPlaceSticker(reader.result)
-    }
-    reader.readAsDataURL(file)
+    void store.beginPlaceImageFile(file).catch((err) =>
+      store.setStatus(err instanceof Error ? err.message : 'Could not read image'),
+    )
   }
 
   const addManual = () => {
@@ -154,11 +166,11 @@ export function Sidebar({
 
   const doExport = async () => {
     if (!geometryRef.current) {
-      store.setStatus('Load an STL first')
+      store.setStatus('Load a model first')
       return
     }
     setExporting(true)
-    const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
+    const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
 
     try {
       if (store.colorMode === 'standard') {
@@ -217,14 +229,21 @@ export function Sidebar({
     }
   }
 
+  const saveProject = () => {
+    const project = store.buildProject()
+    const base = (store.modelName ?? 'project').replace(/\.(stl|obj)$/i, '')
+    downloadProjectJson(project, `${base}-stickers`)
+    store.setStatus('Project saved (.spoolmark.json)')
+  }
+
   return (
     <aside className="sidebar">
       <header className="brand">
         <div className="brand-mark">Spoolmark</div>
         <div className="brand-sub">
           {store.colorMode === 'standard'
-            ? 'STL → full-color stickers → GLB'
-            : 'STL → filament mixes → 3MF'}
+            ? 'Model → full-color stickers → GLB'
+            : 'Model → filament mixes → 3MF'}
         </div>
       </header>
 
@@ -249,21 +268,35 @@ export function Sidebar({
         <p className="hint">
           {store.colorMode === 'standard'
             ? 'Any image keeps its full color depth. Export is a textured GLB.'
-            : 'Images are posterized to mixes of your loaded filaments. Export is a 3MF for Orca Slicer or Bambu Studio.'}
+            : 'Images are posterized to mixes of your loaded filaments. Export is a 3MF for Orca, Bambu Studio, or PrusaSlicer.'}
         </p>
       </section>
 
       <section className="panel">
         <h2>Model</h2>
         <input
-          ref={stlInput}
+          ref={modelInput}
           type="file"
-          accept=".stl,model/stl"
+          accept=".stl,.obj,model/stl,model/obj,text/plain"
           hidden
-          onChange={(e) => onStl(e.target.files?.[0])}
+          onChange={(e) => onModel(e.target.files?.[0])}
         />
-        <button type="button" className="btn primary" onClick={() => stlInput.current?.click()}>
-          Upload STL
+        <input
+          ref={projectInput}
+          type="file"
+          accept=".json,.spoolmark.json,application/json"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (!file) return
+            void store.loadProject(file).catch((err) =>
+              store.setStatus(err instanceof Error ? err.message : 'Could not load project'),
+            )
+            e.target.value = ''
+          }}
+        />
+        <button type="button" className="btn primary" onClick={() => modelInput.current?.click()}>
+          Upload STL / OBJ
         </button>
         {store.modelName && <p className="meta">{store.modelName}</p>}
         {store.colorMode === 'standard' && (
@@ -276,7 +309,20 @@ export function Sidebar({
             />
           </label>
         )}
-        <p className="hint">Drag to rotate the model · scroll to scale · camera stays fixed</p>
+        <div className="mode-row">
+          <button type="button" className="btn ghost" onClick={() => store.resetView()}>
+            Reset view
+          </button>
+          <button type="button" className="btn ghost" onClick={saveProject} disabled={!store.modelUrl && !store.stickers.length}>
+            Save project
+          </button>
+          <button type="button" className="btn ghost" onClick={() => projectInput.current?.click()}>
+            Open…
+          </button>
+        </div>
+        <p className="hint">
+          Drag to rotate · scroll to scale · Esc cancels place · ⌘/Ctrl+Z undo · Del deletes
+        </p>
       </section>
 
       {store.colorMode === 'filament' && (
@@ -439,12 +485,51 @@ export function Sidebar({
 
       <section className="panel">
         <h2>Stickers</h2>
+        <div className="mode-row">
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!store.canUndo}
+            onClick={() => store.undo()}
+            title="Undo (⌘/Ctrl+Z)"
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!store.canRedo}
+            onClick={() => store.redo()}
+            title="Redo (⌘/Ctrl+Y)"
+          >
+            Redo
+          </button>
+        </div>
         <input
           ref={imgInput}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
           hidden
-          onChange={(e) => onImage(e.target.files?.[0])}
+          onChange={(e) => {
+            onImage(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <input
+          ref={replaceImgInput}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            const id = store.selectedStickerId
+            if (file && id) {
+              void store.replaceStickerImage(id, file).catch((err) =>
+                store.setStatus(err instanceof Error ? err.message : 'Replace failed'),
+              )
+            }
+            e.target.value = ''
+          }}
         />
         <button
           type="button"
@@ -454,15 +539,71 @@ export function Sidebar({
         >
           Add sticker image
         </button>
+        <button
+          type="button"
+          className="btn secondary"
+          disabled={!store.modelUrl}
+          onClick={() => setShowTextPanel((v) => !v)}
+        >
+          {showTextPanel ? 'Hide text sticker' : 'Add text sticker'}
+        </button>
+        {showTextPanel && (
+          <div className="text-sticker-panel">
+            <label>
+              Text
+              <textarea
+                rows={2}
+                value={textValue}
+                placeholder="Name, logo wordmark…"
+                onChange={(e) => setTextValue(e.target.value)}
+              />
+            </label>
+            <div className="row">
+              <label className="inline-label">
+                Color
+                <input
+                  type="color"
+                  value={textColor}
+                  onChange={(e) => setTextColor(e.target.value.toUpperCase())}
+                />
+              </label>
+              <button
+                type="button"
+                className={`chip ${textBold ? 'on' : ''}`}
+                onClick={() => setTextBold((v) => !v)}
+              >
+                Bold
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={!store.modelUrl || !textValue.trim()}
+                onClick={() => {
+                  try {
+                    store.beginPlaceTextSticker({
+                      text: textValue,
+                      color: textColor,
+                      bold: textBold,
+                    })
+                  } catch (err) {
+                    store.setStatus(err instanceof Error ? err.message : 'Text failed')
+                  }
+                }}
+              >
+                Place text
+              </button>
+            </div>
+          </div>
+        )}
         {store.placeMode && (
-          <button type="button" className="btn ghost" onClick={() => store.setPlaceMode(false)}>
+          <button type="button" className="btn ghost" onClick={() => store.cancelPlaceMode()}>
             Cancel placement
           </button>
         )}
 
         <p className="hint">
           List order is the print stack — bottom first, top last. Overlaps composite with TD +
-          alpha; upper shells offset outward.
+          alpha; upper shells offset outward. PNG / JPEG / WebP / SVG.
         </p>
         <ul className="sticker-list">
           {store.stickers.map((s, i) => (
@@ -483,12 +624,19 @@ export function Sidebar({
           ))}
         </ul>
 
+        {store.stickers.length > 0 && (
+          <button type="button" className="btn ghost danger" onClick={() => store.clearStickers()}>
+            Clear all stickers
+          </button>
+        )}
+
         {store.selectedSticker && (
           <div className="sticker-editor">
             <label>
               Name
               <input
                 value={store.selectedSticker.name}
+                onFocus={() => store.checkpointHistory()}
                 onChange={(e) =>
                   store.updateSticker(store.selectedSticker!.id, { name: e.target.value })
                 }
@@ -533,6 +681,62 @@ export function Sidebar({
             </div>
 
             <div className="mode-row">
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!store.modelUrl}
+                onClick={() => store.beginRepositionSticker(store.selectedSticker!.id)}
+                title="Reposition (R)"
+              >
+                Move
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => store.duplicateSticker(store.selectedSticker!.id)}
+                title="Duplicate (⌘/Ctrl+D)"
+              >
+                Duplicate
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => replaceImgInput.current?.click()}
+              >
+                Replace image
+              </button>
+            </div>
+
+            <div className="mode-row">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void store.flipSelectedSticker({ horizontal: true })}
+              >
+                Flip H
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void store.flipSelectedSticker({ vertical: true })}
+              >
+                Flip V
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() =>
+                  void store.dropBackgroundOnSelected().catch((err) =>
+                    store.setStatus(err instanceof Error ? err.message : 'Drop bg failed'),
+                  )
+                }
+                title="Make near-white pixels transparent"
+              >
+                Drop bg
+              </button>
+            </div>
+
+            <div className="mode-row">
               {MODES.map((m) => (
                 <button
                   key={m.id}
@@ -562,53 +766,98 @@ export function Sidebar({
               </button>
             </div>
             <label>
-              Width (mm-ish) ({store.selectedSticker.width})
-              <input
-                type="range"
-                min={SIZE_MIN}
-                max={SIZE_MAX}
-                step={0.5}
-                value={store.selectedSticker.width}
-                onChange={(e) => {
-                  const next = Number(e.target.value)
-                  const sticker = store.selectedSticker!
-                  store.updateSticker(
-                    sticker.id,
-                    lockAspect
-                      ? linkedSize(next, sticker.width, sticker.height, 'width')
-                      : { width: next },
-                  )
-                }}
-              />
+              Width (mm-ish)
+              <div className="slider-with-num">
+                <input
+                  type="range"
+                  min={SIZE_MIN}
+                  max={SIZE_MAX}
+                  step={0.5}
+                  value={store.selectedSticker.width}
+                  onPointerDown={() => store.checkpointHistory()}
+                  onChange={(e) => {
+                    const next = Number(e.target.value)
+                    const sticker = store.selectedSticker!
+                    store.updateSticker(
+                      sticker.id,
+                      lockAspect
+                        ? linkedSize(next, sticker.width, sticker.height, 'width')
+                        : { width: next },
+                    )
+                  }}
+                />
+                <input
+                  className="num-input"
+                  type="number"
+                  min={SIZE_MIN}
+                  max={SIZE_MAX}
+                  step={0.5}
+                  value={store.selectedSticker.width}
+                  onFocus={() => store.checkpointHistory()}
+                  onChange={(e) => {
+                    const next = clampSize(Number(e.target.value))
+                    const sticker = store.selectedSticker!
+                    store.updateSticker(
+                      sticker.id,
+                      lockAspect
+                        ? linkedSize(next, sticker.width, sticker.height, 'width')
+                        : { width: next },
+                    )
+                  }}
+                />
+              </div>
             </label>
             <label>
-              Height ({store.selectedSticker.height})
-              <input
-                type="range"
-                min={SIZE_MIN}
-                max={SIZE_MAX}
-                step={0.5}
-                value={store.selectedSticker.height}
-                onChange={(e) => {
-                  const next = Number(e.target.value)
-                  const sticker = store.selectedSticker!
-                  store.updateSticker(
-                    sticker.id,
-                    lockAspect
-                      ? linkedSize(next, sticker.width, sticker.height, 'height')
-                      : { height: next },
-                  )
-                }}
-              />
+              Height
+              <div className="slider-with-num">
+                <input
+                  type="range"
+                  min={SIZE_MIN}
+                  max={SIZE_MAX}
+                  step={0.5}
+                  value={store.selectedSticker.height}
+                  onPointerDown={() => store.checkpointHistory()}
+                  onChange={(e) => {
+                    const next = Number(e.target.value)
+                    const sticker = store.selectedSticker!
+                    store.updateSticker(
+                      sticker.id,
+                      lockAspect
+                        ? linkedSize(next, sticker.width, sticker.height, 'height')
+                        : { height: next },
+                    )
+                  }}
+                />
+                <input
+                  className="num-input"
+                  type="number"
+                  min={SIZE_MIN}
+                  max={SIZE_MAX}
+                  step={0.5}
+                  value={store.selectedSticker.height}
+                  onFocus={() => store.checkpointHistory()}
+                  onChange={(e) => {
+                    const next = clampSize(Number(e.target.value))
+                    const sticker = store.selectedSticker!
+                    store.updateSticker(
+                      sticker.id,
+                      lockAspect
+                        ? linkedSize(next, sticker.width, sticker.height, 'height')
+                        : { height: next },
+                    )
+                  }}
+                />
+              </div>
             </label>
             <label>
-              Rotation
+              Rotation ({Math.round((store.selectedSticker.rotation * 180) / Math.PI)}°)
               <input
                 type="range"
                 min={-Math.PI}
                 max={Math.PI}
                 step={0.01}
                 value={store.selectedSticker.rotation}
+                onPointerDown={() => store.checkpointHistory()}
                 onChange={(e) =>
                   store.updateSticker(store.selectedSticker!.id, {
                     rotation: Number(e.target.value),
@@ -616,6 +865,44 @@ export function Sidebar({
                 }
               />
             </label>
+            <div className="mode-row">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  store.checkpointHistory()
+                  store.updateSticker(store.selectedSticker!.id, {
+                    rotation: store.selectedSticker!.rotation - SNAP_RAD,
+                  })
+                }}
+              >
+                −15°
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  store.checkpointHistory()
+                  store.updateSticker(store.selectedSticker!.id, {
+                    rotation: snapRotation(store.selectedSticker!.rotation),
+                  })
+                }}
+              >
+                Snap 15°
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  store.checkpointHistory()
+                  store.updateSticker(store.selectedSticker!.id, {
+                    rotation: store.selectedSticker!.rotation + SNAP_RAD,
+                  })
+                }}
+              >
+                +15°
+              </button>
+            </div>
             {store.selectedSticker.mode === 'raise' && (
               <label>
                 Raise (mm)
@@ -625,6 +912,7 @@ export function Sidebar({
                   max={3}
                   step={0.05}
                   value={store.selectedSticker.raiseMm}
+                  onPointerDown={() => store.checkpointHistory()}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       raiseMm: Number(e.target.value),
@@ -645,6 +933,7 @@ export function Sidebar({
                   max={1.5}
                   step={0.05}
                   value={store.selectedSticker.shellMm}
+                  onPointerDown={() => store.checkpointHistory()}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       shellMm: Number(e.target.value),
@@ -670,6 +959,7 @@ export function Sidebar({
                     colorSliderMax,
                     Math.max(colorSliderMin, store.selectedSticker.maxColors),
                   )}
+                  onPointerDown={() => store.checkpointHistory()}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       maxColors: Number(e.target.value),
@@ -680,6 +970,52 @@ export function Sidebar({
                   {colorSliderMin} filaments ← → {colorSliderMax} mixed colors
                 </span>
               </label>
+            )}
+
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setShowAdvanced((v) => !v)}
+            >
+              {showAdvanced ? 'Hide projection' : 'Projection settings'}
+            </button>
+            {showAdvanced && (
+              <>
+                <label>
+                  Wrap angle ({store.selectedSticker.wrapDeg ?? 110}°)
+                  <input
+                    type="range"
+                    min={45}
+                    max={180}
+                    step={1}
+                    value={store.selectedSticker.wrapDeg ?? 110}
+                    onPointerDown={() => store.checkpointHistory()}
+                    onChange={(e) =>
+                      store.updateSticker(store.selectedSticker!.id, {
+                        wrapDeg: Number(e.target.value),
+                      })
+                    }
+                  />
+                  <span className="meta">Max angle from hit normal — past this, samples drop</span>
+                </label>
+                <label>
+                  Project resolution ({store.selectedSticker.projectRes ?? 24})
+                  <input
+                    type="range"
+                    min={6}
+                    max={36}
+                    step={1}
+                    value={store.selectedSticker.projectRes ?? 24}
+                    onPointerDown={() => store.checkpointHistory()}
+                    onChange={(e) =>
+                      store.updateSticker(store.selectedSticker!.id, {
+                        projectRes: Number(e.target.value),
+                      })
+                    }
+                  />
+                  <span className="meta">UV-grid density along sticker width</span>
+                </label>
+              </>
             )}
 
             <button
@@ -755,7 +1091,7 @@ export function Sidebar({
               if (!geometryRef.current) return
               setExporting(true)
               try {
-                const baseName = (store.modelName ?? 'model').replace(/\.stl$/i, '')
+                const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
                 const thicknessMm = store.selectedSticker
                   ? stickerMatchThicknessMm(store.selectedSticker)
                   : 0.4
