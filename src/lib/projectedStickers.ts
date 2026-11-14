@@ -11,7 +11,11 @@ import {
   type ResolvedStackLayer,
 } from './stickerStack'
 import { buildDecalPreviewGeometry } from './decalStickerPreview'
-import { buildLogmapPreviewGeometry } from './logmapStickerPreview'
+import {
+  buildLogmapPreviewGeometry,
+  computeLogmapChart,
+  fillProjectionFieldFromLogmap,
+} from './logmapStickerPreview'
 import {
   buildProjectedCellPrism,
   buildProjectedPatch,
@@ -50,6 +54,11 @@ export async function alphaCellMask(
 export type ProjectFieldOptions = {
   /** Override sticker.projectRes (e.g. ghost preview uses a coarser grid). */
   projectRes?: number
+  /**
+   * When true (default for async path), fill planar-raycast pinholes from the
+   * geometry-central log-map UV chart so export shells follow folds.
+   */
+  logmapFill?: boolean
 }
 
 /**
@@ -64,6 +73,29 @@ export function projectFieldForSticker(
   const projectRes = options?.projectRes ?? sticker.projectRes
   const { gridW, gridH } = stickerProjectionRes({ ...sticker, projectRes })
   return projectStickerField(baseGeometry, sticker, gridW, gridH)
+}
+
+/**
+ * Async field: planar raycast + optional log-map UV fill for groove coverage.
+ * Prefer this for export shells; sync `projectFieldForSticker` stays for tests.
+ */
+export async function projectFieldForStickerAsync(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: ProjectionTarget &
+    Pick<Sticker, 'width' | 'height' | 'rotation' | 'wrapDeg'> & {
+      projectRes?: number
+    },
+  options?: ProjectFieldOptions,
+): Promise<ProjectionField> {
+  const field = projectFieldForSticker(baseGeometry, sticker, options)
+  if (options?.logmapFill === false) return field
+  try {
+    const chart = await computeLogmapChart(baseGeometry, sticker)
+    if (chart) fillProjectionFieldFromLogmap(field, chart, baseGeometry)
+  } catch {
+    // Keep planar field on WASM / manifold failure.
+  }
+  return field
 }
 
 /** Stack-only preview lift. DecalGeometry is already flush on source tris. */
@@ -98,12 +130,12 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 /**
  * Viewer sticker mesh (any STL).
  *
- * Primary path: geometry-central AffineLocal log map (WASM) on a local
- * geodesic neighborhood — surface chart UVs on source triangles, so stickers
- * wrap folds without planar box punches through hollow shells.
+ * Primary path: geometry-central log map (WASM: AffineLocal → Adaptive →
+ * VectorHeat) on a face-seeded geodesic neighborhood — surface chart UVs on
+ * source triangles, so stickers wrap folds without planar box punches.
  *
  * Fallback: Three.js DecalGeometry near-surface filter, then the BVH field
- * membrane. Export still uses the BVH raycast field for solid shells.
+ * membrane. Export shells use BVH raycast + log-map UV pinhole fill.
  */
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -146,7 +178,7 @@ export async function buildProjectedTexturedShell(
   stack?: { stickers: Sticker[]; objectColorHex: string },
 ): Promise<THREE.BufferGeometry | null> {
   if (!stack || stack.stickers.length <= 1) {
-    const field = projectFieldForSticker(baseGeometry, sticker)
+    const field = await projectFieldForStickerAsync(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     const { inner, outer } = shellOffsets(sticker)
     return buildProjectedShell(field, inner, outer, mask)
@@ -306,7 +338,7 @@ export async function buildProjectedMixParts(
     return buildMixPartsFromResolvedLayer(resolved[index], resolved.slice(0, index))
   }
 
-  const field = projectFieldForSticker(baseGeometry, sticker)
+  const field = await projectFieldForStickerAsync(baseGeometry, sticker)
   const { inner, outer } = shellOffsets(sticker)
   const mode = normalizeStickerMode(sticker.mode)
 

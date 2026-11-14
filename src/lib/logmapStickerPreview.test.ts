@@ -57,6 +57,7 @@ function sampleSticker(
 async function testWasmLoads() {
   const M = await ensureLogmapModule()
   assert.equal(typeof M._gc_compute_logmap, 'function')
+  assert.equal(typeof M._gc_compute_logmap_ex, 'function')
 }
 
 async function testBenchyCabinRoofLogmap() {
@@ -108,6 +109,10 @@ async function testBrainTopLogmap() {
     position: hit.point.toArray() as [number, number, number],
     normal: n.toArray() as [number, number, number],
   })
+  const logmap = await buildLogmapPreviewGeometry(geometry, sticker)
+  assert.ok(logmap, 'brain top logmap patch missing')
+  assert.ok((logmap!.getAttribute('position')?.count ?? 0) >= 48)
+  logmap!.dispose()
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   assert.ok((patch!.getAttribute('position')?.count ?? 0) >= 48)
