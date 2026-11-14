@@ -7,8 +7,8 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 ## Modes
 
 ### Standard
-1. Upload an STL
-2. Place any image (full color depth) on the model
+1. Upload an **STL** or **OBJ**
+2. Place any image (PNG / JPEG / WebP / SVG) or typed **text** on the model
 3. Export a **textured GLB** with full-color stickers
 
 ### Filament
@@ -19,6 +19,18 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
 6. Choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target
 7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
+
+## Sticker editing (parity with Layerpaint / Filafy-style flows)
+
+- **Undo / redo** — ⌘/Ctrl+Z and ⌘/Ctrl+Y (or Shift+Z)
+- **Move** a placed sticker (R) · **Duplicate** (⌘/Ctrl+D) · **Delete** (Del / Backspace)
+- **Replace image**, **Flip H/V**, **Drop bg** (near-white → transparent)
+- **Text stickers** — type words, pick color / bold, place like an image
+- **Rotation snap** — ±15° and Snap 15°
+- **Projection settings** — wrap angle and project resolution per sticker
+- **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, mode, and the model
+- **Reset view** — identity rotation and scale
+- Esc cancels placement
 
 ## Run
 

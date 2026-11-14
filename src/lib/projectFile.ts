@@ -1,0 +1,103 @@
+import type { AppColorMode, Filament, SlicerTarget, Sticker } from '../types'
+import { normalizeStickerMode } from './stickerFrame'
+
+export const PROJECT_VERSION = 1 as const
+export const PROJECT_MIME = 'application/x-spoolmark-project+json'
+
+export interface SpoolmarkProject {
+  version: typeof PROJECT_VERSION
+  colorMode: AppColorMode
+  slicerTarget: SlicerTarget
+  baseColor: string
+  baseFilamentId: string | null
+  filaments: Filament[]
+  stickers: Sticker[]
+  /** Original model filename */
+  modelName: string | null
+  /** Model file as base64 data URL (stl/obj) when saved with geometry */
+  modelDataUrl: string | null
+}
+
+function isSticker(raw: unknown): raw is Sticker {
+  if (!raw || typeof raw !== 'object') return false
+  const s = raw as Record<string, unknown>
+  return (
+    typeof s.id === 'string' &&
+    typeof s.imageDataUrl === 'string' &&
+    Array.isArray(s.position) &&
+    Array.isArray(s.normal) &&
+    typeof s.width === 'number' &&
+    typeof s.height === 'number'
+  )
+}
+
+export function serializeProject(project: SpoolmarkProject): string {
+  return JSON.stringify(project, null, 2)
+}
+
+export function parseProject(json: string): SpoolmarkProject {
+  const raw = JSON.parse(json) as Partial<SpoolmarkProject>
+  if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
+  if (raw.version !== 1) throw new Error(`Unsupported project version: ${String(raw.version)}`)
+  if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
+    throw new Error('Project missing filaments or stickers')
+  }
+  const stickers = raw.stickers.filter(isSticker).map((s) => ({
+    ...s,
+    mode: normalizeStickerMode(s.mode),
+    rotation: typeof s.rotation === 'number' ? s.rotation : 0,
+    raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
+    shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
+    maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
+    wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
+    projectRes: typeof s.projectRes === 'number' ? s.projectRes : 24,
+  }))
+  return {
+    version: 1,
+    colorMode: raw.colorMode === 'filament' ? 'filament' : 'standard',
+    slicerTarget:
+      raw.slicerTarget === 'bambu' || raw.slicerTarget === 'prusa' ? raw.slicerTarget : 'orca',
+    baseColor: typeof raw.baseColor === 'string' ? raw.baseColor : '#D8D2C8',
+    baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
+    filaments: raw.filaments as Filament[],
+    stickers,
+    modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
+    modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
+  }
+}
+
+export function downloadProjectJson(project: SpoolmarkProject, filename: string) {
+  const blob = new Blob([serializeProject(project)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename.endsWith('.spoolmark.json') ? filename : `${filename}.spoolmark.json`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export async function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result)
+      else reject(new Error('Could not read file'))
+    }
+    reader.onerror = () => reject(new Error('Could not read file'))
+    reader.readAsDataURL(file)
+  })
+}
+
+export function dataUrlToObjectUrl(dataUrl: string): string {
+  const comma = dataUrl.indexOf(',')
+  if (comma < 0) throw new Error('Invalid data URL')
+  const header = dataUrl.slice(0, comma)
+  const payload = dataUrl.slice(comma + 1)
+  const isBase64 = /;base64/i.test(header)
+  const mimeMatch = /^data:([^;,]+)/i.exec(header)
+  const mime = mimeMatch?.[1] ?? 'application/octet-stream'
+  const binary = isBase64 ? atob(payload) : decodeURIComponent(payload)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return URL.createObjectURL(new Blob([bytes], { type: mime }))
+}

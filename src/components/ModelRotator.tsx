@@ -6,18 +6,29 @@ import * as THREE from 'three'
 /**
  * Fixed camera: drag rotates the model group (trackball-ish).
  * Wheel scales the model. Does not move the camera.
+ * `resetToken` bumps restore identity rotation + unit scale.
  */
 export function ModelRotator({
   group,
   enabled = true,
+  resetToken = 0,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
+  resetToken?: number
 }) {
   const { gl, size } = useThree()
   const dragging = useRef(false)
   const last = useRef({ x: 0, y: 0 })
   const scale = useRef(1)
+
+  useEffect(() => {
+    scale.current = 1
+    if (group.current) {
+      group.current.quaternion.identity()
+      group.current.scale.setScalar(1)
+    }
+  }, [resetToken, group])
 
   useEffect(() => {
     const el = gl.domElement

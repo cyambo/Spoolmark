@@ -118,11 +118,9 @@ function pickNeighborhood(
     const e2ok = tryPeel(welded, e2, seed, seedFaceWelded, seedBary)
     if (e2ok && e2ok.nVerts <= MAX_VERTS) return e2ok
   }
-  // Last resort: accept a manifold patch even if large — solveLogmap will
-  // skip heavy strategies; caller may still fall back to Decal.
-  if (geoOk && geoOk.nVerts <= MAX_VERTS) return geoOk
-  if (eucOk && eucOk.nVerts <= MAX_VERTS) return eucOk
-  return geoOk ?? eucOk ?? (geo && geo.nFaces >= 8 ? geo : euc)
+  // Last resort: accept a raw face-ball even if peel failed — solveLogmap /
+  // Decal fallbacks may still recover. (geoOk/eucOk already returned above.)
+  return geo && geo.nFaces >= 8 ? geo : euc
 }
 
 /**

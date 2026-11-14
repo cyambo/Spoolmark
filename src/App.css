@@ -491,6 +491,51 @@ input[type='color'] {
   line-height: 1.35;
 }
 
+.slider-with-num {
+  display: grid;
+  grid-template-columns: 1fr 4.2rem;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.num-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  border-radius: 8px;
+  padding: 0.35rem 0.4rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.text-sticker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+
+.text-sticker-panel textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fffaf2;
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  resize: vertical;
+  min-height: 2.8rem;
+}
+
+.text-sticker-panel .row {
+  grid-template-columns: auto auto 1fr;
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 1fr;
