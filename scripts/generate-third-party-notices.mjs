@@ -149,7 +149,7 @@ const VENDORED_WASM = [
     homepage: 'https://geometry-central.net/',
     source: 'https://github.com/nmwsharp/geometry-central',
     notice:
-      'Compiled into `src/wasm/logmap.wasm` / `public/logmap/logmap.wasm` for sticker UV charts. Spoolmark overlays `positive_definite_solvers.cpp` so the build uses Eigen’s MPL2 ConjugateGradient API instead of LGPL SimplicialLDLT.',
+      'Compiled into `src/wasm/logmap.wasm` / `public/logmap/logmap.wasm` for sticker UV charts (`AffineLocal` / `AffineAdaptive` / `VectorHeat`, vertex or face seeds via `gc_compute_logmap_ex`). Spoolmark overlays `positive_definite_solvers.cpp` so the build uses Eigen’s MPL2 ConjugateGradient API instead of LGPL SimplicialLDLT.',
     files: [
       {
         src: join(root, 'licenses', 'vendored', 'geometry-central', 'LICENSE'),

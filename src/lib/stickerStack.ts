@@ -12,6 +12,10 @@ import {
   selectMixesForImage,
 } from './color'
 import {
+  computeLogmapChart,
+  fillProjectionFieldFromLogmap,
+} from './logmapStickerPreview'
+import {
   projectStickerField,
   projectionFrame,
   stickerProjectionRes,
@@ -19,9 +23,19 @@ import {
 } from './stickerProjection'
 import { stickerMatchThicknessMm } from './stickerFrame'
 
-function projectField(baseGeometry: THREE.BufferGeometry, sticker: Sticker): ProjectionField {
+async function projectField(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Sticker,
+): Promise<ProjectionField> {
   const { gridW, gridH } = stickerProjectionRes(sticker)
-  return projectStickerField(baseGeometry, sticker, gridW, gridH)
+  const field = projectStickerField(baseGeometry, sticker, gridW, gridH)
+  try {
+    const chart = await computeLogmapChart(baseGeometry, sticker)
+    if (chart) fillProjectionFieldFromLogmap(field, chart, baseGeometry)
+  } catch {
+    // Keep planar field.
+  }
+  return field
 }
 
 /** Air gap between stacked sticker shells (mm). */
@@ -197,7 +211,7 @@ export async function resolveFilamentStack(options: {
   for (let si = 0; si < stickers.length; si++) {
     const sticker = stickers[si]
     const thicknessMm = stickerMatchThicknessMm(sticker)
-    const field = projectField(baseGeometry, sticker)
+    const field = await projectField(baseGeometry, sticker)
     const image = await loadImageData(sticker.imageDataUrl)
 
     const basePalette = buildFilamentMixPalette(filaments, 32, {
@@ -393,7 +407,7 @@ export async function resolveStandardStack(options: {
 
   for (const sticker of stickers) {
     const thicknessMm = stickerMatchThicknessMm(sticker)
-    const field = projectField(baseGeometry, sticker)
+    const field = await projectField(baseGeometry, sticker)
     const image = await loadImageData(sticker.imageDataUrl)
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
     const cols = field.gridW + 1

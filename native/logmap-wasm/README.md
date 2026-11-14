@@ -1,7 +1,8 @@
 # Spoolmark log-map WASM
 
 Browser build of [geometry-central](https://geometry-central.net/)'s
-**AffineLocal** logarithmic map for sticker UV charts.
+logarithmic map (`AffineLocal` / `AffineAdaptive` / `VectorHeat`) for sticker
+UV charts. Supports vertex or face+barycentric seeds via `gc_compute_logmap_ex`.
 
 ## Licenses
 

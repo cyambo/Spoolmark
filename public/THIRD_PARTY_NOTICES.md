@@ -32,7 +32,7 @@ texts are also copied to [`public/licenses/`](public/licenses/).
 - License: MIT
 - Homepage: https://geometry-central.net/
 - Source: https://github.com/nmwsharp/geometry-central
-- Compiled into `src/wasm/logmap.wasm` / `public/logmap/logmap.wasm` for sticker UV charts. Spoolmark overlays `positive_definite_solvers.cpp` so the build uses Eigen’s MPL2 ConjugateGradient API instead of LGPL SimplicialLDLT.
+- Compiled into `src/wasm/logmap.wasm` / `public/logmap/logmap.wasm` for sticker UV charts (`AffineLocal` / `AffineAdaptive` / `VectorHeat`, vertex or face seeds via `gc_compute_logmap_ex`). Spoolmark overlays `positive_definite_solvers.cpp` so the build uses Eigen’s MPL2 ConjugateGradient API instead of LGPL SimplicialLDLT.
 
 <details>
 <summary>LICENSE</summary>

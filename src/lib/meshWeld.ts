@@ -9,6 +9,11 @@ export type WeldedMesh = {
   nFaces: number
   /** Original vertex → welded representative. */
   rep: Int32Array
+  /**
+   * Original triangle index → welded face index (-1 if degenerate / dropped).
+   * Length = source triangle count.
+   */
+  origToWeldedFace: Int32Array
   /** Faces incident to each welded vertex. */
   vertFaces: number[][]
   /** Edge-adjacent faces with shared-edge length (manifold edges only). */
@@ -73,6 +78,7 @@ export function weldTriangleMesh(
   const edgeKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`)
 
   const triCount = index ? index.count / 3 : Math.floor(nOrig / 3)
+  const origToWeldedFace = new Int32Array(triCount).fill(-1)
   for (let t = 0; t < triCount; t++) {
     const i0 = index ? index.getX(t * 3) : t * 3
     const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
@@ -83,6 +89,7 @@ export function weldTriangleMesh(
     if (a === b || b === c || a === c) continue
     const fi = faces.length / 3
     faces.push(a, b, c)
+    origToWeldedFace[t] = fi
     vertFaces[a].push(fi)
     vertFaces[b].push(fi)
     vertFaces[c].push(fi)
@@ -125,6 +132,7 @@ export function weldTriangleMesh(
     nVerts,
     nFaces,
     rep,
+    origToWeldedFace,
     vertFaces,
     faceNeighbors,
   }
@@ -148,4 +156,49 @@ export function closestWeldedVertex(
     }
   }
   return best
+}
+
+/** Barycentric coords of point in welded face (a,b,c). */
+export function barycentricInWeldedFace(
+  welded: WeldedMesh,
+  faceIndex: number,
+  point: THREE.Vector3,
+): [number, number, number] {
+  const { positions, faces } = welded
+  const a = faces[faceIndex * 3]
+  const b = faces[faceIndex * 3 + 1]
+  const c = faces[faceIndex * 3 + 2]
+  const ax = positions[a * 3]
+  const ay = positions[a * 3 + 1]
+  const az = positions[a * 3 + 2]
+  const bx = positions[b * 3]
+  const by = positions[b * 3 + 1]
+  const bz = positions[b * 3 + 2]
+  const cx = positions[c * 3]
+  const cy = positions[c * 3 + 1]
+  const cz = positions[c * 3 + 2]
+  const v0x = bx - ax
+  const v0y = by - ay
+  const v0z = bz - az
+  const v1x = cx - ax
+  const v1y = cy - ay
+  const v1z = cz - az
+  const v2x = point.x - ax
+  const v2y = point.y - ay
+  const v2z = point.z - az
+  const d00 = v0x * v0x + v0y * v0y + v0z * v0z
+  const d01 = v0x * v1x + v0y * v1y + v0z * v1z
+  const d11 = v1x * v1x + v1y * v1y + v1z * v1z
+  const d20 = v2x * v0x + v2y * v0y + v2z * v0z
+  const d21 = v2x * v1x + v2y * v1y + v2z * v1z
+  const denom = d00 * d11 - d01 * d01
+  if (!(Math.abs(denom) > 1e-18)) return [1, 0, 0]
+  const v = (d11 * d20 - d01 * d21) / denom
+  const w = (d00 * d21 - d01 * d20) / denom
+  const u = 1 - v - w
+  return [
+    Math.max(0, Math.min(1, u)),
+    Math.max(0, Math.min(1, v)),
+    Math.max(0, Math.min(1, w)),
+  ]
 }
