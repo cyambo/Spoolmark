@@ -106,7 +106,7 @@ container run -d --name spoolmark -p 5173:5173 spoolmark:latest
 container logs spoolmark
 ```
 
-TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. After the port is paired once, **Scan with TD-1 (USB)** reuses it via `getPorts()` — do not fight the chooser when it shows Paired with Connect disabled. Insert filament after the port opens (the device only emits a measurement with filament inserted).
+TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. After the port is paired once, **Scan with TD-1 (USB)** reuses it via `getPorts()` — do not fight the chooser when it shows Paired with Connect disabled. Spoolmark uses the HueForge-style serial handshake (`connect` → `ready` → `P`) used by TigerTag Studio / filacalc, then waits for a CSV measurement after filament is inserted.
 
 ## Notes
 
