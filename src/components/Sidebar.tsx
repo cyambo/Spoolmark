@@ -425,10 +425,11 @@ export function Sidebar({
             Pick USB port…
           </button>
           <p className="hint">
-            If Chrome shows <code>TD-1 … Paired</code> with Connect grayed out, that means the site
-            already has access — Cancel and use <strong>Scan with TD-1 (USB)</strong> (no dialog).
-            First-time only: Pick USB port → <code>cu.usbmodem…</code> → Connect. Then{' '}
-            <strong>insert filament</strong>. Close HueForge if it locks the port.
+            Spoolmark handshakes like HueForge (<code>connect</code> → <code>P</code>), then listens
+            for a reading. If Chrome shows <code>TD-1 … Paired</code> with Connect grayed out, Cancel
+            and use <strong>Scan with TD-1 (USB)</strong> (no dialog). First-time: Pick USB port →{' '}
+            <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. Close HueForge
+            if it locks the port.
           </p>
           {!isWebSerialSupported() && (
             <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
