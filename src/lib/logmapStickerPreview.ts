@@ -395,7 +395,10 @@ export async function buildLogmapPreviewGeometry(
     chart.frame,
     wrapDeg,
   )
-  for (const mode of ['strict', 'loose', 'uvOnly'] as const) {
+  // Prefer UV-only (geodesic sticker gate + backface reject). Strict facing
+  // cull leaves ridge shards and empty sulci — the “swiss cheese” look.
+  // Fall back to looser planar depth only if UV-only somehow yields nothing.
+  for (const mode of ['uvOnly', 'loose', 'strict'] as const) {
     const painted = paintLogmapChart(baseGeometry, chart, {
       lift,
       wrapDeg,
