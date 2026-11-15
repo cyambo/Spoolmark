@@ -395,21 +395,16 @@ export async function buildLogmapPreviewGeometry(
     chart.frame,
     wrapDeg,
   )
-  const painted = paintLogmapChart(baseGeometry, chart, {
-    lift,
-    wrapDeg,
-    measured,
-    loose: false,
-  })
-  if (painted) return painted
-  // Second pass: looser facing/depth when Procrustes alignment is weak on
-  // coarse / folded charts (still gated by geodesic sticker UVs).
-  return paintLogmapChart(baseGeometry, chart, {
-    lift,
-    wrapDeg,
-    measured,
-    loose: true,
-  })
+  for (const mode of ['strict', 'loose', 'uvOnly'] as const) {
+    const painted = paintLogmapChart(baseGeometry, chart, {
+      lift,
+      wrapDeg,
+      measured,
+      mode,
+    })
+    if (painted) return painted
+  }
+  return null
 }
 
 function paintLogmapChart(
@@ -419,7 +414,7 @@ function paintLogmapChart(
     lift: number
     wrapDeg: number
     measured: { maxSurfaceDepth: number }
-    loose: boolean
+    mode: 'strict' | 'loose' | 'uvOnly'
   },
 ): THREE.BufferGeometry | null {
   const { welded, globalUV, frame } = chart
@@ -427,18 +422,29 @@ function paintLogmapChart(
   const index = baseGeometry.getIndex()
   const nOrig = posAttr.count
   const triCount = index ? index.count / 3 : Math.floor(nOrig / 3)
-  const pad = opts.loose ? 0.08 : 0.04
+  const loose = opts.mode !== 'strict'
+  const uvOnly = opts.mode === 'uvOnly'
+  const pad = uvOnly ? 0.1 : loose ? 0.08 : 0.04
   const minDot = Math.cos((Math.min(opts.wrapDeg, 170) * Math.PI) / 180)
   const ridge = Math.max(
     0.8,
-    opts.measured.maxSurfaceDepth * (opts.loose ? 0.35 : 0.2) + 0.5,
+    opts.measured.maxSurfaceDepth * (loose ? 0.45 : 0.2) + 0.5,
   )
   const depthLimit = Math.max(
     4,
-    opts.measured.maxSurfaceDepth * (opts.loose ? 2.4 : 1.85) + 2,
+    opts.measured.maxSurfaceDepth * (loose ? 2.8 : 1.85) + 2,
   )
-  const geoLimit =
-    Math.hypot(frame.width * 0.5, frame.height * 0.5) * (opts.loose ? 1.35 : 1.22)
+  // geoLimit must follow the chart radius, not the full sticker half-diag —
+  // large stickers only solve a ~22mm neighborhood; gating by sticker size
+  // would keep every chart tri or none.
+  const chartRadius = Math.max(
+    6,
+    Math.min(
+      Math.hypot(frame.width * 0.5, frame.height * 0.5) * 1.15,
+      24,
+    ),
+  )
+  const geoLimit = chartRadius * (uvOnly ? 1.4 : loose ? 1.25 : 1.1)
 
   const positions: number[] = []
   const uvs: number[] = []
@@ -495,19 +501,24 @@ function paintLogmapChart(
       _n.negate()
       facing = -facing
     }
-    const softFloor = opts.loose ? 0.02 : 0.08
-    const softMin =
-      geoR < geoLimit * 0.85 ? Math.min(minDot, softFloor) : minDot
-    if (facing < softMin) continue
+    if (!uvOnly) {
+      const softFloor = loose ? 0.02 : 0.08
+      const softMin =
+        geoR < geoLimit * 0.85 ? Math.min(minDot, softFloor) : minDot
+      if (facing < softMin) continue
 
-    const cx = (_a.x + _b.x + _c.x) / 3
-    const cy = (_a.y + _b.y + _c.y) / 3
-    const cz = (_a.z + _b.z + _c.z) / 3
-    const depth =
-      -((cx - frame.origin.x) * frame.z.x +
-        (cy - frame.origin.y) * frame.z.y +
-        (cz - frame.origin.z) * frame.z.z)
-    if (depth < -ridge || depth > depthLimit) continue
+      const cx = (_a.x + _b.x + _c.x) / 3
+      const cy = (_a.y + _b.y + _c.y) / 3
+      const cz = (_a.z + _b.z + _c.z) / 3
+      const depth =
+        -((cx - frame.origin.x) * frame.z.x +
+          (cy - frame.origin.y) * frame.z.y +
+          (cz - frame.origin.z) * frame.z.z)
+      if (depth < -ridge || depth > depthLimit) continue
+    } else if (facing < 0.02) {
+      // UV-only still rejects true backfaces (far hemisphere).
+      continue
+    }
 
     for (const [ii, uu, vv] of [
       [i0, u0, v0],

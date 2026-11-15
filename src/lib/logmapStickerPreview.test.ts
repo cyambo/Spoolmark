@@ -116,6 +116,52 @@ async function testBrainTopLogmap() {
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   assert.ok((patch!.getAttribute('position')?.count ?? 0) >= 48)
+  // Preview must never fall back to DecalGeometry (planar membrane across sulci).
+  assert.equal(patch!.userData.previewSource, 'logmap')
+  patch!.dispose()
+  geometry.dispose()
+}
+
+/** Large sticker into a sulcus: still log-map source tris, never Decal membrane. */
+async function testBrainSulcusNoDecalMembrane() {
+  const geometry = loadScaled('public/fixtures/brain_cut.stl')
+  const bvh = ensureBoundsTree(geometry)
+  const hit = bvh.raycastFirst(
+    new THREE.Ray(new THREE.Vector3(-8, 50, 8), new THREE.Vector3(0, -1, 0)),
+    THREE.FrontSide,
+    0,
+    120,
+  )
+  assert.ok(hit?.point && hit.face)
+  let n = hit.face.normal.clone()
+  if (n.y < 0) n.negate()
+  const sticker = sampleSticker({
+    position: hit.point.toArray() as [number, number, number],
+    normal: n.toArray() as [number, number, number],
+    width: 40,
+    height: 40,
+    wrapDeg: 120,
+  })
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(patch, 'sulcus preview missing')
+  assert.notEqual(patch!.userData.previewSource, 'decal')
+  assert.ok(
+    patch!.userData.previewSource === 'logmap' ||
+      patch!.userData.previewSource === 'field',
+    `unexpected previewSource ${patch!.userData.previewSource}`,
+  )
+  // Source-tri / field patches stay near the placement — not a flat span across air.
+  const pos = patch!.getAttribute('position')!
+  let maxDist = 0
+  for (let i = 0; i < pos.count; i++) {
+    const d = Math.hypot(
+      pos.getX(i) - hit.point.x,
+      pos.getY(i) - hit.point.y,
+      pos.getZ(i) - hit.point.z,
+    )
+    maxDist = Math.max(maxDist, d)
+  }
+  assert.ok(maxDist < 45, `preview spanned too far maxDist=${maxDist}`)
   patch!.dispose()
   geometry.dispose()
 }
@@ -125,6 +171,7 @@ async function main() {
     ['wasmLoads', testWasmLoads],
     ['benchyCabinRoofLogmap', testBenchyCabinRoofLogmap],
     ['brainTopLogmap', testBrainTopLogmap],
+    ['brainSulcusNoDecalMembrane', testBrainSulcusNoDecalMembrane],
   ]
   let failed = 0
   for (const [name, fn] of tests) {

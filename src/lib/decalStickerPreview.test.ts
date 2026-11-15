@@ -105,18 +105,23 @@ await (async () => {
   const depth = decalProjectorDepth(geometry, sticker)
   assert.ok(depth <= 4.5, `cabin roof decal depth too deep ${depth}`)
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
-  assert.ok(patch, 'cabin roof should yield a DecalGeometry patch')
+  assert.ok(patch, 'cabin roof should yield a preview patch')
+  assert.notEqual(
+    patch!.userData.previewSource,
+    'decal',
+    'preview must not use DecalGeometry (planar membrane)',
+  )
   const verts = patch!.getAttribute('position')?.count ?? 0
   assert.ok(verts >= 24, `cabin roof verts ${verts}`)
   const rms = rmsToSurface(patch!, bvh, n)
-  assert.ok(rms < 0.35, `cabin roof decal not flush rms=${rms}`)
-  // First-hit filter: must not keep opposite cabin walls / doorway spans.
+  assert.ok(rms < 0.35, `cabin roof preview not flush rms=${rms}`)
+  // First-hit / geodesic filter: must not keep opposite cabin walls / doorway spans.
   const pos = patch!.getAttribute('position')!
   let minY = Infinity
   for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i))
   // Corner wrap may climb a few mm down the wall; must not reach cabin floor (~0).
-  assert.ok(minY > hit.point.y - 4, `cabin roof decal dove into cabin minY=${minY}`)
-  assert.ok(minY > 6, `cabin roof decal reached cabin interior minY=${minY}`)
+  assert.ok(minY > hit.point.y - 4, `cabin roof preview dove into cabin minY=${minY}`)
+  assert.ok(minY > 6, `cabin roof preview reached cabin interior minY=${minY}`)
   patch!.dispose()
   geometry.dispose()
   console.log('ok - benchyCabinRoofDecalIsFlush')

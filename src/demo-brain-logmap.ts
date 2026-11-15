@@ -5,7 +5,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
-import { buildLogmapPreviewGeometry } from './lib/logmapStickerPreview'
+import { buildProjectedPreviewPatch } from './lib/projectedStickers'
+import type { Sticker } from './types'
 
 const hud = document.getElementById('hud')!
 const canvas = document.getElementById('c') as HTMLCanvasElement
@@ -109,8 +110,8 @@ async function main() {
     imageDataUrl: 'data:,',
     position: hit.point.toArray() as [number, number, number],
     normal: n.toArray() as [number, number, number],
-    width: 28,
-    height: 28,
+    width: 36,
+    height: 36,
     rotation: 0.15,
     wrapDeg: 120,
     mode: 'color' as const,
@@ -118,16 +119,20 @@ async function main() {
     shellMm: 0.2,
     maxColors: 8,
     projectRes: 28,
-  }
+  } satisfies Sticker
 
   setHud(
-    'Computing geometry-central log map…',
-    'Face-seeded AffineLocal → Adaptive → VectorHeat',
+    'Computing preview…',
+    'log-map only — DecalGeometry fallback removed',
   )
   const t0 = performance.now()
-  const patch = await buildLogmapPreviewGeometry(geometry, sticker)
+  // Same entry as the live viewer (never Decal membranes).
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
   const ms = (performance.now() - t0).toFixed(0)
-  if (!patch) throw new Error('logmap patch empty')
+  if (!patch) throw new Error('preview patch empty')
+  if (patch.userData.previewSource === 'decal') {
+    throw new Error('preview used DecalGeometry — membrane path must stay dead')
+  }
 
   const tex = makeCheckerTexture()
   const stickerMesh = new THREE.Mesh(
@@ -147,8 +152,8 @@ async function main() {
 
   const verts = patch.getAttribute('position')!.count
   setHud(
-    'Refined log-map sticker on brain',
-    `${verts} verts · ${ms} ms · geodesic UV gate · face seed`,
+    'Log-map preview on brain (no Decal)',
+    `${verts} verts · ${ms} ms · source=${patch.userData.previewSource}`,
   )
 
   controls.target.copy(hit.point)
