@@ -10,7 +10,6 @@ import {
   resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
-import { buildDecalPreviewGeometry } from './decalStickerPreview'
 import {
   buildLogmapPreviewGeometry,
   computeLogmapChart,
@@ -130,12 +129,14 @@ export function previewDecalDepth(maxSurfaceDepth: number) {
 /**
  * Viewer sticker mesh (any STL).
  *
- * Primary path: geometry-central log map (WASM: AffineLocal → Adaptive →
- * VectorHeat) on a face-seeded geodesic neighborhood — surface chart UVs on
- * source triangles, so stickers wrap folds without planar box punches.
+ * Primary path: geometry-central log map (WASM) on a face-seeded geodesic
+ * neighborhood — source-triangle UVs, so stickers wrap folds without planar
+ * box punches.
  *
- * Fallback: Three.js DecalGeometry near-surface filter, then the BVH field
- * membrane. Export shells use BVH raycast + log-map UV pinhole fill.
+ * DecalGeometry is intentionally NOT used as a preview fallback: its clip box
+ * paints planar membranes across brain sulci / hollow openings (the failure
+ * mode users keep hitting). If log-map fails, fall through to the BVH field
+ * with log-map UV pinhole fill — still no projector-box membrane.
  */
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -149,23 +150,23 @@ export async function buildProjectedPreviewPatch(
     const logmap = await buildLogmapPreviewGeometry(baseGeometry, sticker, {
       extraOffsetMm: offset,
     })
-    if (logmap) return logmap
+    if (logmap) {
+      logmap.userData.previewSource = 'logmap'
+      return logmap
+    }
   } catch {
-    // WASM / manifold failure — fall through.
+    // WASM / manifold failure — fall through to field (never Decal).
   }
 
-  const decal = buildDecalPreviewGeometry(baseGeometry, sticker, {
-    extraOffsetMm: offset,
-  })
-  if (decal) return decal
-
-  // Rare fallback if the clip box is empty (degenerate placement).
-  const field = projectFieldForSticker(baseGeometry, sticker, {
+  // No DecalGeometry fallback — that path spans air across folds.
+  const field = await projectFieldForStickerAsync(baseGeometry, sticker, {
     projectRes: previewProjectRes(sticker, ghost),
   })
-  return buildProjectedPatch(field, Math.max(0.05, offset), undefined, {
+  const patch = buildProjectedPatch(field, Math.max(0.05, offset), undefined, {
     offsetMode: 'normal',
   })
+  if (patch) patch.userData.previewSource = 'field'
+  return patch
 }
 
 /**
