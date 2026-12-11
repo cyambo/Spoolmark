@@ -127,7 +127,8 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 - **PrusaSlicer 3MF (v1):** each pure/mix becomes a **solid** extruder slot (recipe RGB — no bbs sublayer blends). Writes `Application: PrusaSlicer-*`, `Metadata/Slic3r_PE_model.config` (per-object extruders), and `Metadata/Prusa_Slicer_full_spectrum.json` (slot colors). Open as a project; if prompted about multiple parts, load as separate objects for MMU/XL.
 - Mixed-filament prefers ≤ 16 total slots (physical + mixes). Larger palettes still export.
 - Default color-shell thickness is **0.4 mm** so thin stickers are less washed by the object filament in both matching and print.
-- **Preview** uses Three.js **`DecalGeometry`** (clipped source triangles) so stickers sit flush on the mesh — not a separate UV-grid membrane. A shallow clip depth plus `wrapDeg` facing filter keeps hollow far walls out of the box. **Export** still builds shells from `projectFieldForSticker` (`three-mesh-bvh` first-hit rays). Transparent pixels are omitted; openings are not capped.
+- **Preview and export share one projection field.** Each sticker is projected orthographically from its plane onto the mesh (`three-mesh-bvh` rays, one sample per `cellMm` cell, default 0.4 mm). A measured depth band plus the `wrapDeg` facing gate keep samples on the near surface, so hollow far walls are never painted. The viewer shows the top of the printed shell; GLB / 3MF exports extrude shells from the same samples. Transparent pixels are omitted; openings are not capped.
+- **Placement** stands new stickers upright on the model's up axis (Z for STL, Y for OBJ) and keeps the image's aspect ratio. Moving a sticker keeps its spin relative to upright.
 - **Raise** embosses along those projected normals (no boolean cut). In filament mode, raise stickers quantize to the same mix palette as color mode and export one emboss shell per mix region.
 - **Stacked stickers:** list order is bottom→top. Overlapping regions composite with TD + image alpha over whatever is underneath (lower sticker or object filament). Export uses an **offset stack** — upper shells are lifted by the thickness of covering lower layers so they print as real layers, not intersecting solids.
 - Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Non-repairable meshes fail export with a clear error.
@@ -136,7 +137,7 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 
 [MIT](LICENSE)
 
-Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also published as `/THIRD_PARTY_NOTICES.md` with the static build). That file covers npm packages **and** the vendored geometry-central / Eigen / Emscripten log-map WASM stack (see [`licenses/vendored/`](licenses/vendored/) and [`public/licenses/`](public/licenses/)). Spoolmark elects the **MIT** option for dual-licensed JSZip and for Emscripten’s MIT/NCSA dual license. Regenerate and verify with:
+Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also published as `/THIRD_PARTY_NOTICES.md` with the static build). Regenerate and verify with:
 
 ```bash
 npm run licenses

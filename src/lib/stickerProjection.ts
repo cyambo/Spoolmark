@@ -844,6 +844,8 @@ export type PatchBuildOptions = {
    * `normal` — offset along each hit normal (seats better on steep groove walls).
    */
   offsetMode?: 'projector' | 'normal'
+  /** Extra outward offset per sample (mm), e.g. the offset-stack lift over lower stickers. */
+  liftAt?: (hit: ProjectedHit) => number
 }
 
 /** Textured surface that sits on the mesh. */
@@ -872,7 +874,7 @@ export function buildProjectedPatch(
     const hit = field.hits[vertIndex(field.gridW, i, j)]
     if (!hit) return -1
     const idx = positions.length / 3
-    pushOffset(positions, uvs, hit, offset, along)
+    pushOffset(positions, uvs, hit, offset + (options?.liftAt?.(hit) ?? 0), along)
     cache.set(key, idx)
     return idx
   }

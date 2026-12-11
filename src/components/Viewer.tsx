@@ -4,7 +4,7 @@ import { Canvas } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
-import { ModelMesh } from './ModelMesh'
+import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import type { ModelKind } from '../lib/loadModelGeometry'
 
@@ -37,11 +37,7 @@ export function Viewer({
   filaments: Filament[]
   objectFilament: Filament | null
   viewResetToken: number
-  onPlace: (hit: {
-    position: [number, number, number]
-    normal: [number, number, number]
-    size?: number
-  }) => void
+  onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
 }) {
@@ -81,6 +77,7 @@ export function Viewer({
                 selectedStickerId={selectedStickerId}
                 placeMode={placeMode}
                 pendingImage={pendingImage}
+                repositioning={repositioning}
                 colorMode={colorMode}
                 filaments={filaments}
                 objectFilament={objectFilament}

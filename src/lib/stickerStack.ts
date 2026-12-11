@@ -87,19 +87,29 @@ export function sampleImageData(
  * Map a mesh-local point into a sticker's plane UV.
  * Returns null when outside the sticker rectangle or too far off-plane.
  */
+// Stickers are immutable state snapshots, so a frame per object is safe to reuse.
+const frameCache = new WeakMap<Sticker, ReturnType<typeof projectionFrame>>()
+const _delta = new THREE.Vector3()
+
 export function worldPointToStickerUv(
   sticker: Sticker,
   point: THREE.Vector3,
   planeSlopMm = STACK_PLANE_SLOP_MM,
 ): { u: number; v: number; planeDist: number } | null {
-  const frame = projectionFrame(sticker)
-  const delta = point.clone().sub(frame.origin)
+  let frame = frameCache.get(sticker)
+  if (!frame) {
+    frame = projectionFrame(sticker)
+    frameCache.set(sticker, frame)
+  }
+  const delta = _delta.copy(point).sub(frame.origin)
   const planeDist = delta.dot(frame.z)
   if (Math.abs(planeDist) > planeSlopMm) return null
+  // Field v runs top → bottom (v = 0 at the image's top row, along +y).
   const u = 0.5 + delta.dot(frame.x) / Math.max(frame.width, 1e-6)
-  const v = 0.5 + delta.dot(frame.y) / Math.max(frame.height, 1e-6)
-  if (u < 0 || u > 1 || v < 0 || v > 1) return null
-  return { u, v, planeDist }
+  const v = 0.5 - delta.dot(frame.y) / Math.max(frame.height, 1e-6)
+  const eps = 1e-6
+  if (u < -eps || u > 1 + eps || v < -eps || v > 1 + eps) return null
+  return { u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)), planeDist }
 }
 
 /** Stickers below `index` in array order (lower index = bottom). */
@@ -156,25 +166,6 @@ export function stackLiftAtPoint(
     lift += cell.thicknessMm + STACK_GAP_MM
   }
   return lift
-}
-
-/** Mean stack lift over opaque field hits (for preview patch offset). */
-export function averageStackLift(
-  field: ProjectionField,
-  lowerLayers: ResolvedStackLayer[],
-): number {
-  if (lowerLayers.length === 0) return 0
-  let sum = 0
-  let n = 0
-  for (const hit of field.hits) {
-    if (!hit) continue
-    const lift = stackLiftAtPoint(lowerLayers, hit.point)
-    if (lift > 0) {
-      sum += lift
-      n++
-    }
-  }
-  return n > 0 ? sum / n : 0
 }
 
 function mixTd(mix: FilamentMix, filaments: Filament[]): number {

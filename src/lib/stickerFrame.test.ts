@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import {
+  modelUpAxis,
+  rotationAfterMove,
+  sizeForAspect,
+  uprightRotation,
+} from './stickerFrame'
+import { projectionFrame } from './stickerProjection'
+
+type V3 = [number, number, number]
+
+function frameFor(normal: V3, rotation: number) {
+  return projectionFrame({ position: [0, 0, 0], normal, rotation, width: 1, height: 1 })
+}
+
+/** On every wall of a Z-up STL, the image's top points up (+Z), not sideways. */
+function testUprightOnStlWalls() {
+  const up = modelUpAxis('stl')
+  const walls: V3[] = [
+    [0, -1, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [-1, 0, 0],
+    [0.6, -0.6, 0.3],
+  ]
+  for (const n of walls) {
+    const f = frameFor(n, uprightRotation(n, up))
+    const projectedUp = new THREE.Vector3(...up).addScaledVector(f.z, -f.z.z).normalize()
+    assert.ok(f.y.dot(projectedUp) > 0.999, `wall ${n}: y ${f.y.toArray()} should point up`)
+    // Right-handed on the surface: x × y = outward normal (image not mirrored).
+    assert.ok(new THREE.Vector3().crossVectors(f.x, f.y).dot(f.z) > 0.999)
+  }
+}
+
+/** Faces pointing along up keep the default basis (no surface "up" to follow). */
+function testTopAndBottomKeepDefault() {
+  assert.equal(uprightRotation([0, 0, 1], [0, 0, 1]), 0)
+  assert.equal(uprightRotation([0, 0, -1], [0, 0, 1]), 0)
+  assert.equal(uprightRotation([0, 1, 0], [0, 1, 0]), 0)
+}
+
+/** OBJ is Y-up: a +Z wall is already upright at rotation 0. */
+function testObjWallUpright() {
+  assert.ok(Math.abs(uprightRotation([0, 0, 1], modelUpAxis('obj'))) < 1e-9)
+}
+
+function testMoveKeepsSpinRelativeToUpright() {
+  const up = modelUpAxis('stl')
+  const from: V3 = [0, -1, 0]
+  const spin = 0.4
+  const sticker = { normal: from, rotation: uprightRotation(from, up) + spin }
+  const to: V3 = [1, 0, 0]
+  const r = rotationAfterMove(sticker, to, up)
+  assert.ok(Math.abs(r - (uprightRotation(to, up) + spin)) < 1e-9)
+}
+
+function testSizeForAspect() {
+  assert.deepEqual(sizeForAspect(20, 2), { width: 20, height: 10 })
+  assert.deepEqual(sizeForAspect(20, 0.5), { width: 10, height: 20 })
+  assert.deepEqual(sizeForAspect(20, undefined), { width: 20, height: 20 })
+  assert.deepEqual(sizeForAspect(20, 0), { width: 20, height: 20 })
+}
+
+const tests: [string, () => void][] = [
+  ['uprightOnStlWalls', testUprightOnStlWalls],
+  ['topAndBottomKeepDefault', testTopAndBottomKeepDefault],
+  ['objWallUpright', testObjWallUpright],
+  ['moveKeepsSpinRelativeToUpright', testMoveKeepsSpinRelativeToUpright],
+  ['sizeForAspect', testSizeForAspect],
+]
+
+let failed = 0
+for (const [name, fn] of tests) {
+  try {
+    fn()
+    console.log(`ok - ${name}`)
+  } catch (err) {
+    failed++
+    console.error(`fail - ${name}`)
+    console.error(err)
+  }
+}
+if (failed) {
+  console.error(`${failed} failed`)
+  process.exit(1)
+}
+console.log(`All ${tests.length} passed`)

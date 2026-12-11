@@ -4,7 +4,7 @@ import type { Filament, FilamentMix, Sticker } from '../types'
 import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
 import {
   assignmentsForLayer,
-  averageStackLift,
+  stackLiftAtPoint,
   resolveFilamentStack,
   resolveStandardStack,
   type ResolvedStackLayer,
@@ -69,7 +69,12 @@ export function projectFieldForSticker(
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
-  options?: { ghost?: boolean; extraOffsetMm?: number },
+  options?: {
+    ghost?: boolean
+    extraOffsetMm?: number
+    /** Lower stack layers: each sample rides the same lift the export gives it. */
+    lowerLayers?: ResolvedStackLayer[]
+  },
 ): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
   const field = projectFieldForSticker(
@@ -79,7 +84,11 @@ export async function buildProjectedPreviewPatch(
   )
   const { outer } = shellOffsets(sticker)
   const offset = outer + Math.max(0, options?.extraOffsetMm ?? 0)
-  return buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
+  const lower = options?.lowerLayers
+  return buildProjectedPatch(field, offset, undefined, {
+    offsetMode: 'normal',
+    liftAt: lower && lower.length > 0 ? (hit) => stackLiftAtPoint(lower, hit.point) : undefined,
+  })
 }
 
 /**
@@ -241,14 +250,4 @@ export async function buildProjectedMixParts(
     Math.min(sticker.maxColors, mixes.length),
   )
   return shellsByMix(field, indices, null, inner, outer)
-}
-
-/** Preview offset helper when lower stack layers are already resolved. */
-export function previewStackExtraOffset(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  lowerLayers: ResolvedStackLayer[],
-): number {
-  if (lowerLayers.length === 0) return 0
-  return averageStackLift(projectFieldForSticker(baseGeometry, sticker), lowerLayers)
 }
