@@ -143,7 +143,7 @@ for (const row of rows.filter((r) => String(r.license).includes('Apache-2.0'))) 
 const lines = []
 lines.push('# Third-party notices')
 lines.push('')
-lines.push('Spoolmark is MIT-licensed (see [`LICENSE`](LICENSE)). This file lists third-party')
+lines.push('Spoolmark is licensed under AGPL-3.0-or-later (see [`LICENSE`](LICENSE)). This file lists third-party')
 lines.push('software **included in the browser production build** (`dist/`), with copyright and')
 lines.push('license information required by those licenses.')
 lines.push('')
