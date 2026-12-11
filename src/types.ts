@@ -63,8 +63,11 @@ export interface Sticker {
   maxColors: number
   /** Max angle between hit normal and projector (degrees). Past this, samples drop. */
   wrapDeg?: number
-  /** UV-grid resolution along the sticker width (6–36). */
-  projectRes?: number
+  /**
+   * Printed detail: projection cell size in mm (default 0.4). Each cell is one
+   * colour sample in the preview and in every export.
+   */
+  cellMm?: number
 }
 
 export interface AppState {

@@ -54,17 +54,80 @@ export async function loadModelGeometry(
   return loader.loadAsync(url)
 }
 
-/** Center + normalize long axis to ~80 (same prep as live viewer). */
+/**
+ * Model geometry in its own file coordinates (millimetres). Sticker placement,
+ * projection and export all work in this space, so printed size and position
+ * match the uploaded file. Only normals are recomputed.
+ */
 export function prepareModelGeometry(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const g = geometry.clone()
   g.computeVertexNormals()
-  g.center()
-  g.computeBoundingBox()
-  const size = new THREE.Vector3()
-  g.boundingBox!.getSize(size)
-  const maxDim = Math.max(size.x, size.y, size.z) || 1
-  const scale = 80 / maxDim
-  g.scale(scale, scale, scale)
   g.computeBoundingBox()
   return g
+}
+
+/** Long-axis size the viewer scales every model to (display only). */
+export const VIEW_SIZE = 80
+
+export type ModelDisplayTransform = {
+  /** Rotation about X applied before centering (STL is Z-up, the viewer is Y-up). */
+  rotationX: number
+  scale: number
+  position: [number, number, number]
+}
+
+/**
+ * View-only transform: turn Z-up STLs upright, center, and fit to VIEW_SIZE.
+ * Never applied to the geometry itself.
+ */
+export function modelDisplayTransform(
+  geometry: THREE.BufferGeometry,
+  kind: ModelKind,
+): ModelDisplayTransform {
+  const rotationX = kind === 'stl' ? -Math.PI / 2 : 0
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const box = geometry.boundingBox!.clone()
+  box.applyMatrix4(new THREE.Matrix4().makeRotationX(rotationX))
+  const size = new THREE.Vector3()
+  const center = new THREE.Vector3()
+  box.getSize(size)
+  box.getCenter(center)
+  const maxDim = Math.max(size.x, size.y, size.z) || 1
+  const scale = VIEW_SIZE / maxDim
+  return {
+    rotationX,
+    scale,
+    position: [-center.x * scale, -center.y * scale, -center.z * scale],
+  }
+}
+
+/** Default sticker edge (mm) for a model: 20 mm, smaller on small models. */
+export function defaultStickerSize(geometry: THREE.BufferGeometry | null): number {
+  if (!geometry) return 20
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const size = new THREE.Vector3()
+  geometry.boundingBox!.getSize(size)
+  const maxDim = Math.max(size.x, size.y, size.z)
+  if (!(maxDim > 0)) return 20
+  return Math.max(2, Math.min(20, Math.round(maxDim * 0.3)))
+}
+
+/**
+ * Before project version 2, models were centered and scaled to an 80 mm long
+ * axis and stickers were stored in that space. Returns the map back to file
+ * coordinates: file = stored / scale + center.
+ */
+export function legacyNormalizedFrame(geometry: THREE.BufferGeometry): {
+  center: THREE.Vector3
+  scale: number
+} {
+  const g = geometry.clone()
+  g.computeBoundingBox()
+  const center = new THREE.Vector3()
+  const size = new THREE.Vector3()
+  g.boundingBox!.getCenter(center)
+  g.boundingBox!.getSize(size)
+  g.dispose()
+  const maxDim = Math.max(size.x, size.y, size.z) || 1
+  return { center, scale: 80 / maxDim }
 }

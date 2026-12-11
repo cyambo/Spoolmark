@@ -12,13 +12,8 @@ import {
   selectMixesForImage,
 } from './color'
 import {
-  computeLogmapChart,
-  fillProjectionFieldFromLogmap,
-} from './logmapStickerPreview'
-import {
-  projectStickerField,
+  projectStickerFieldCached,
   projectionFrame,
-  stickerProjectionRes,
   type ProjectionField,
 } from './stickerProjection'
 import { stickerMatchThicknessMm } from './stickerFrame'
@@ -27,15 +22,7 @@ async function projectField(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
 ): Promise<ProjectionField> {
-  const { gridW, gridH } = stickerProjectionRes(sticker)
-  const field = projectStickerField(baseGeometry, sticker, gridW, gridH)
-  try {
-    const chart = await computeLogmapChart(baseGeometry, sticker)
-    if (chart) fillProjectionFieldFromLogmap(field, chart, baseGeometry)
-  } catch {
-    // Keep planar field.
-  }
-  return field
+  return projectStickerFieldCached(baseGeometry, sticker)
 }
 
 /** Air gap between stacked sticker shells (mm). */

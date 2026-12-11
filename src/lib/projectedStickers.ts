@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
-import { normalizeStickerMode } from './stickerFrame'
 import {
   assignmentsForLayer,
   averageStackLift,
@@ -11,17 +10,10 @@ import {
   type ResolvedStackLayer,
 } from './stickerStack'
 import {
-  buildLogmapPreviewGeometry,
-  computeLogmapChart,
-  fillProjectionFieldFromLogmap,
-} from './logmapStickerPreview'
-import {
-  buildProjectedCellPrism,
   buildProjectedPatch,
   buildProjectedShell,
-  projectStickerField,
+  projectStickerFieldCached,
   shellOffsets,
-  stickerProjectionRes,
   type ProjectionField,
   type ProjectionTarget,
 } from './stickerProjection'
@@ -51,75 +43,28 @@ export async function alphaCellMask(
 }
 
 export type ProjectFieldOptions = {
-  /** Override sticker.projectRes (e.g. ghost preview uses a coarser grid). */
-  projectRes?: number
-  /**
-   * When true (default for async path), fill planar-raycast pinholes from the
-   * geometry-central log-map UV chart so export shells follow folds.
-   */
-  logmapFill?: boolean
+  /** Fix the grid cell count along the width (coarse ghost preview, tests). */
+  gridOverride?: number
 }
 
+/** Grid along the width used for the translucent hover ghost (speed over detail). */
+export const GHOST_GRID = 16
+
 /**
- * Single entry for sticker → surface UV field (planar raycast projection).
- * Preview patches and GLB/3MF shells all start here.
+ * The single sticker → surface field. Preview, stack resolution and every
+ * export read this same (cached) field, so what you see is what is printed.
  */
 export function projectFieldForSticker(
   baseGeometry: THREE.BufferGeometry,
-  sticker: ProjectionTarget & { projectRes?: number },
+  sticker: ProjectionTarget & { cellMm?: number },
   options?: ProjectFieldOptions,
 ): ProjectionField {
-  const projectRes = options?.projectRes ?? sticker.projectRes
-  const { gridW, gridH } = stickerProjectionRes({ ...sticker, projectRes })
-  return projectStickerField(baseGeometry, sticker, gridW, gridH)
+  return projectStickerFieldCached(baseGeometry, sticker, options?.gridOverride)
 }
 
 /**
- * Async field: planar raycast + optional log-map UV fill for groove coverage.
- * Prefer this for export shells; sync `projectFieldForSticker` stays for tests.
- */
-export async function projectFieldForStickerAsync(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: ProjectionTarget &
-    Pick<Sticker, 'width' | 'height' | 'rotation' | 'wrapDeg'> & {
-      projectRes?: number
-    },
-  options?: ProjectFieldOptions,
-): Promise<ProjectionField> {
-  const field = projectFieldForSticker(baseGeometry, sticker, options)
-  if (options?.logmapFill === false) return field
-  try {
-    const chart = await computeLogmapChart(baseGeometry, sticker)
-    if (chart) fillProjectionFieldFromLogmap(field, chart, baseGeometry)
-  } catch {
-    // Keep planar field on WASM / manifold failure.
-  }
-  return field
-}
-
-export function previewProjectRes(
-  sticker: { projectRes?: number; width?: number; height?: number },
-  ghost = false,
-) {
-  const base = sticker.projectRes ?? 20
-  const span = Math.hypot(sticker.width ?? 20, sticker.height ?? 20)
-  // Huge footprints need denser UV samples so field gating / export shells
-  // don't Swiss-cheese the contact region on folded meshes.
-  const sized = Math.min(64, Math.max(base, Math.round(span / 2.2)))
-  return ghost ? Math.min(sized, 16) : Math.max(sized, 28)
-}
-
-/**
- * Viewer sticker mesh (any STL).
- *
- * Primary path: geometry-central log map (WASM) on a face-seeded geodesic
- * neighborhood — source-triangle UVs, so stickers wrap folds without planar
- * box punches.
- *
- * DecalGeometry is intentionally NOT used as a preview fallback: its clip box
- * paints planar membranes across brain sulci / hollow openings (the failure
- * mode users keep hitting). If log-map fails, fall through to the BVH field
- * with log-map UV pinhole fill — still no projector-box membrane.
+ * Viewer sticker mesh: the export field's top surface (outer shell offset),
+ * textured with the sticker image. Same samples as the printed shell.
  */
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -127,28 +72,63 @@ export async function buildProjectedPreviewPatch(
   options?: { ghost?: boolean; extraOffsetMm?: number },
 ): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
-  const offset = Math.max(0, options?.extraOffsetMm ?? 0)
+  const field = projectFieldForSticker(
+    baseGeometry,
+    sticker,
+    ghost ? { gridOverride: GHOST_GRID } : undefined,
+  )
+  const { outer } = shellOffsets(sticker)
+  const offset = outer + Math.max(0, options?.extraOffsetMm ?? 0)
+  return buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
+}
 
-  try {
-    const logmap = await buildLogmapPreviewGeometry(baseGeometry, sticker, {
-      extraOffsetMm: offset,
-    })
-    if (logmap) {
-      logmap.userData.previewSource = 'logmap'
-      return logmap
+/**
+ * Group cells by (mix, lift) and extrude each group into one closed shell.
+ * Cells with mix < 0 are empty. Returns geometry per mix index.
+ */
+export function shellsByMix(
+  field: ProjectionField,
+  mixOfCell: Int16Array,
+  liftOfCell: Float32Array | null,
+  inner: number,
+  outer: number,
+): Map<number, THREE.BufferGeometry> {
+  const groups = new Map<string, { mix: number; lift: number; cells: number[] }>()
+  for (let i = 0; i < mixOfCell.length; i++) {
+    const mix = mixOfCell[i]
+    if (mix < 0) continue
+    const lift = liftOfCell ? Math.round(liftOfCell[i] * 1000) / 1000 : 0
+    const key = `${mix}:${lift}`
+    let g = groups.get(key)
+    if (!g) {
+      g = { mix, lift, cells: [] }
+      groups.set(key, g)
     }
-  } catch {
-    // WASM / manifold failure — fall through to the BVH field.
+    g.cells.push(i)
   }
 
-  const field = await projectFieldForStickerAsync(baseGeometry, sticker, {
-    projectRes: previewProjectRes(sticker, ghost),
-  })
-  const patch = buildProjectedPatch(field, Math.max(0.05, offset), undefined, {
-    offsetMode: 'normal',
-  })
-  if (patch) patch.userData.previewSource = 'field'
-  return patch
+  const perMix = new Map<number, THREE.BufferGeometry[]>()
+  for (const { mix, lift, cells } of groups.values()) {
+    const mask: { alpha: number }[] = Array.from({ length: mixOfCell.length }, () => ({ alpha: 0 }))
+    for (const i of cells) mask[i].alpha = 255
+    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask)
+    if (!shell) continue
+    const list = perMix.get(mix) ?? []
+    list.push(shell)
+    perMix.set(mix, list)
+  }
+
+  const result = new Map<number, THREE.BufferGeometry>()
+  for (const [mix, geoms] of perMix) {
+    if (geoms.length === 1) {
+      result.set(mix, geoms[0])
+      continue
+    }
+    const merged = mergeGeometries(geoms, false)
+    for (const g of geoms) g.dispose()
+    if (merged) result.set(mix, merged)
+  }
+  return result
 }
 
 /**
@@ -160,10 +140,11 @@ export async function buildProjectedTexturedShell(
   sticker: Sticker,
   stack?: { stickers: Sticker[]; objectColorHex: string },
 ): Promise<THREE.BufferGeometry | null> {
+  const { inner, outer } = shellOffsets(sticker)
+
   if (!stack || stack.stickers.length <= 1) {
-    const field = await projectFieldForStickerAsync(baseGeometry, sticker)
+    const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
-    const { inner, outer } = shellOffsets(sticker)
     return buildProjectedShell(field, inner, outer, mask)
   }
 
@@ -175,35 +156,12 @@ export async function buildProjectedTexturedShell(
   const index = stack.stickers.findIndex((s) => s.id === sticker.id)
   if (index < 0) return null
   const layer = layers[index]
-  const lower = layers.slice(0, index)
-  const { indices, lifts } = assignmentsForLayer(layer, lower)
-  const { inner, outer } = shellOffsets(sticker)
-
-  const geoms: THREE.BufferGeometry[] = []
-  for (let gy = 0; gy < layer.field.gridH; gy++) {
-    for (let gx = 0; gx < layer.field.gridW; gx++) {
-      const i = gy * layer.field.gridW + gx
-      if (indices[i] < 0) continue
-      const lift = lifts[i]
-      const prism = buildProjectedCellPrism(
-        layer.field,
-        gx,
-        gy,
-        inner + lift,
-        outer + lift,
-      )
-      if (prism) geoms.push(prism)
-    }
-  }
-  if (geoms.length === 0) return null
-  if (geoms.length === 1) return geoms[0]
-  const merged = mergeGeometries(geoms, false)
-  for (const g of geoms) g.dispose()
-  return merged
+  const { indices, lifts } = assignmentsForLayer(layer, layers.slice(0, index))
+  return shellsByMix(layer.field, indices, lifts, inner, outer).get(0) ?? null
 }
 
 /**
- * Build per-mix alpha masks from a quantized index grid (raise multi-mix shells).
+ * Build per-mix alpha masks from a quantized index grid.
  * Cells with index < 0 (transparent) are off in every mask.
  */
 export function masksByMixIndex(
@@ -226,71 +184,24 @@ export function masksByMixIndex(
   return out
 }
 
-function mergeMixBuckets(
-  buckets: Map<number, THREE.BufferGeometry[]>,
-  result: Map<number, THREE.BufferGeometry>,
-) {
-  for (const [mi, geoms] of buckets) {
-    if (geoms.length === 1) {
-      result.set(mi, geoms[0])
-      continue
-    }
-    const merged = mergeGeometries(geoms, false)
-    for (const g of geoms) g.dispose()
-    if (merged) result.set(mi, merged)
-  }
-}
-
 /**
- * Build filament mix parts for one sticker from a pre-resolved stack layer
+ * Filament parts for one sticker from a pre-resolved stack layer
  * (TD/alpha compositing + per-cell offset-stack lift already computed).
+ * One closed solid per mix (per stack height), not one block per cell.
  */
 export function buildMixPartsFromResolvedLayer(
   layer: ResolvedStackLayer,
   lowerLayers: ResolvedStackLayer[],
 ): Map<number, THREE.BufferGeometry> {
-  const result = new Map<number, THREE.BufferGeometry>()
   const { indices, lifts } = assignmentsForLayer(layer, lowerLayers)
   const { inner, outer } = shellOffsets(layer.sticker)
-  const mode = normalizeStickerMode(layer.sticker.mode)
-
-  // Raise without anything underneath can stay a smooth shell per mix.
-  if (mode === 'raise' && lowerLayers.length === 0) {
-    for (const [mi, mask] of masksByMixIndex(indices, layer.field.gridW, layer.field.gridH)) {
-      const shell = buildProjectedShell(layer.field, inner, outer, mask)
-      if (shell) result.set(mi, shell)
-    }
-    return result
-  }
-
-  const buckets = new Map<number, THREE.BufferGeometry[]>()
-  for (let gy = 0; gy < layer.field.gridH; gy++) {
-    for (let gx = 0; gx < layer.field.gridW; gx++) {
-      const i = gy * layer.field.gridW + gx
-      const mi = indices[i]
-      if (mi < 0) continue
-      const lift = lifts[i]
-      const prism = buildProjectedCellPrism(
-        layer.field,
-        gx,
-        gy,
-        inner + lift,
-        outer + lift,
-      )
-      if (!prism) continue
-      const list = buckets.get(mi) ?? []
-      list.push(prism)
-      buckets.set(mi, list)
-    }
-  }
-  mergeMixBuckets(buckets, result)
-  return result
+  return shellsByMix(layer.field, indices, lifts, inner, outer)
 }
 
 /**
  * Filament-mode: geometry grouped by mix index.
  * With `stack`, resolves TD/alpha over lower stickers and offset-stacks shells.
- * Without stack (legacy): quantize over object-apparent mixes only, no lift.
+ * Without stack: quantize over object-apparent mixes only, no lift.
  */
 export async function buildProjectedMixParts(
   baseGeometry: THREE.BufferGeometry,
@@ -304,8 +215,7 @@ export async function buildProjectedMixParts(
     resolved?: ResolvedStackLayer[]
   },
 ): Promise<Map<number, THREE.BufferGeometry>> {
-  const result = new Map<number, THREE.BufferGeometry>()
-  if (mixes.length === 0 && !stack) return result
+  if (mixes.length === 0 && !stack) return new Map()
 
   if (stack) {
     const resolved =
@@ -317,14 +227,12 @@ export async function buildProjectedMixParts(
         objectFilament: stack.objectFilament,
       }))
     const index = stack.stickers.findIndex((s) => s.id === sticker.id)
-    if (index < 0) return result
+    if (index < 0) return new Map()
     return buildMixPartsFromResolvedLayer(resolved[index], resolved.slice(0, index))
   }
 
-  const field = await projectFieldForStickerAsync(baseGeometry, sticker)
+  const field = projectFieldForSticker(baseGeometry, sticker)
   const { inner, outer } = shellOffsets(sticker)
-  const mode = normalizeStickerMode(sticker.mode)
-
   const indices = await quantizeStickerToPalette(
     sticker.imageDataUrl,
     mixes.map((m) => matchColorHex(m)),
@@ -332,29 +240,7 @@ export async function buildProjectedMixParts(
     field.gridH,
     Math.min(sticker.maxColors, mixes.length),
   )
-
-  if (mode === 'raise') {
-    for (const [mi, mask] of masksByMixIndex(indices, field.gridW, field.gridH)) {
-      const shell = buildProjectedShell(field, inner, outer, mask)
-      if (shell) result.set(mi, shell)
-    }
-    return result
-  }
-
-  const buckets = new Map<number, THREE.BufferGeometry[]>()
-  for (let gy = 0; gy < field.gridH; gy++) {
-    for (let gx = 0; gx < field.gridW; gx++) {
-      const mi = indices[gy * field.gridW + gx]
-      if (mi < 0) continue
-      const prism = buildProjectedCellPrism(field, gx, gy, inner, outer)
-      if (!prism) continue
-      const list = buckets.get(mi) ?? []
-      list.push(prism)
-      buckets.set(mi, list)
-    }
-  }
-  mergeMixBuckets(buckets, result)
-  return result
+  return shellsByMix(field, indices, null, inner, outer)
 }
 
 /** Preview offset helper when lower stack layers are already resolved. */
@@ -362,11 +248,7 @@ export function previewStackExtraOffset(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   lowerLayers: ResolvedStackLayer[],
-  ghost = false,
 ): number {
   if (lowerLayers.length === 0) return 0
-  const field = projectFieldForSticker(baseGeometry, sticker, {
-    projectRes: previewProjectRes(sticker, ghost),
-  })
-  return averageStackLift(field, lowerLayers)
+  return averageStackLift(projectFieldForSticker(baseGeometry, sticker), lowerLayers)
 }

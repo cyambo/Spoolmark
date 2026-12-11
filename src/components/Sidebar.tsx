@@ -10,6 +10,7 @@ import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import { isSupportedModelFile } from '../lib/loadModelGeometry'
+import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -19,7 +20,7 @@ const MODES: { id: StickerMode; label: string }[] = [
 ]
 
 const SIZE_MIN = 2
-/** Models are normalized to ~80 on the long axis; allow stickers well past that. */
+/** Sticker edge limits in model millimetres. */
 const SIZE_MAX = 240
 const SNAP_RAD = Math.PI / 12 // 15°
 
@@ -999,21 +1000,23 @@ export function Sidebar({
                   <span className="meta">Max angle from hit normal — past this, samples drop</span>
                 </label>
                 <label>
-                  Project resolution ({store.selectedSticker.projectRes ?? 24})
+                  Detail ({(store.selectedSticker.cellMm ?? DEFAULT_CELL_MM).toFixed(1)} mm cells)
                   <input
                     type="range"
-                    min={6}
-                    max={36}
-                    step={1}
-                    value={store.selectedSticker.projectRes ?? 24}
+                    min={0.2}
+                    max={2}
+                    step={0.1}
+                    value={store.selectedSticker.cellMm ?? DEFAULT_CELL_MM}
                     onPointerDown={() => store.checkpointHistory()}
                     onChange={(e) =>
                       store.updateSticker(store.selectedSticker!.id, {
-                        projectRes: Number(e.target.value),
+                        cellMm: Number(e.target.value),
                       })
                     }
                   />
-                  <span className="meta">UV-grid density along sticker width</span>
+                  <span className="meta">
+                    Size of one printed colour cell. 0.4 mm ≈ one nozzle line; larger is faster.
+                  </span>
                 </label>
               </>
             )}

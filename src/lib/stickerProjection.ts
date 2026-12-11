@@ -62,12 +62,36 @@ export function stickerWrapDeg(sticker: { wrapDeg?: number }): number {
   return Math.max(20, Math.min(180, value))
 }
 
-export function stickerProjectionRes(sticker: { width: number; height: number; projectRes?: number }) {
-  // Allow denser grids for huge footprints (brain-sized stickers on ~80 models).
-  const res = Math.max(6, Math.min(64, Math.round(sticker.projectRes ?? 20)))
-  const gridW = res
-  const gridH = Math.max(6, Math.round(res * (sticker.height / Math.max(sticker.width, 0.001))))
-  return { gridW, gridH }
+/** Default printed cell size (mm): one colour sample ≈ one 0.4 mm nozzle line. */
+export const DEFAULT_CELL_MM = 0.4
+/** Upper bound on grid cells per side so huge stickers stay tractable. */
+export const MAX_GRID = 256
+
+export function stickerCellMm(sticker: { cellMm?: number }): number {
+  const v = sticker.cellMm ?? DEFAULT_CELL_MM
+  return Math.max(0.1, Math.min(5, Number.isFinite(v) ? v : DEFAULT_CELL_MM))
+}
+
+/**
+ * Projection grid for a sticker: cells of `cellMm` (default 0.4 mm), so colour
+ * detail is set in millimetres, not by an arbitrary sample count. `gridOverride`
+ * fixes the cell count along the width (tests / coarse previews).
+ */
+export function stickerProjectionRes(
+  sticker: { width: number; height: number; cellMm?: number },
+  gridOverride?: number,
+) {
+  const clampGrid = (n: number) => Math.max(6, Math.min(MAX_GRID, Math.round(n)))
+  if (gridOverride != null) {
+    const gridW = clampGrid(gridOverride)
+    const gridH = clampGrid(gridW * (sticker.height / Math.max(sticker.width, 0.001)))
+    return { gridW, gridH }
+  }
+  const cell = stickerCellMm(sticker)
+  return {
+    gridW: clampGrid(Math.ceil(sticker.width / cell)),
+    gridH: clampGrid(Math.ceil(sticker.height / cell)),
+  }
 }
 
 export function projectionFrame(target: ProjectionTarget): ProjectionFrame {
@@ -210,12 +234,10 @@ export function measureProjectorHalfDepth(
   }
   depths.sort((a, b) => a - b)
   const { maxSurface, bimodal, p50, punchThroughAt } = selectSurfaceBandDepth(depths)
-  // Only footprints that rival the whole model (~80 long axis) need the hard
-  // plane-slab clamp. Applying that clamp to normal ~12–40mm stickers was
-  // starving brain sulci and forcing the sparse "oversized" field path —
-  // which reads as shredded stickers on folded meshes.
+  // Only footprints that rival the whole model need the hard plane-slab clamp.
+  // Applying it to ordinary stickers starves grooves (e.g. brain sulci).
   const span = Math.hypot(frame.width, frame.height)
-  const oversized = span >= 64
+  const oversized = span >= 0.8 * modelLongAxis(bvh)
   let maxSurfaceDepth = Math.max(0.5, maxSurface)
   if (oversized) {
     const spanCap = Math.max(3.5, Math.min(8, span * 0.12 + 1.2))
@@ -238,6 +260,14 @@ export function measureProjectorHalfDepth(
     oversized,
     punchThroughAt,
   }
+}
+
+function modelLongAxis(bvh: MeshBVH): number {
+  const geometry = bvh.geometry
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const size = new THREE.Vector3()
+  geometry.boundingBox!.getSize(size)
+  return Math.max(size.x, size.y, size.z) || 80
 }
 
 function snapOrigin(
@@ -527,6 +557,49 @@ export function projectStickerField(
   }
 }
 
+type FieldCacheEntry = { key: string; field: ProjectionField }
+const fieldCache = new WeakMap<THREE.BufferGeometry, FieldCacheEntry[]>()
+const FIELD_CACHE_SIZE = 24
+
+/**
+ * The one sticker → surface field used by the preview, the stack resolver and
+ * every export. Cached per geometry + placement so preview and export share
+ * identical samples and slider drags that don't move the sticker are free.
+ * Treat the returned field as read-only.
+ */
+export function projectStickerFieldCached(
+  geometry: THREE.BufferGeometry,
+  sticker: ProjectionTarget & { cellMm?: number },
+  gridOverride?: number,
+): ProjectionField {
+  const { gridW, gridH } = stickerProjectionRes(sticker, gridOverride)
+  const key = JSON.stringify([
+    sticker.position,
+    sticker.normal,
+    sticker.rotation,
+    sticker.width,
+    sticker.height,
+    stickerWrapDeg(sticker),
+    gridW,
+    gridH,
+  ])
+  let entries = fieldCache.get(geometry)
+  if (!entries) {
+    entries = []
+    fieldCache.set(geometry, entries)
+  }
+  const at = entries.findIndex((e) => e.key === key)
+  if (at >= 0) {
+    const [hit] = entries.splice(at, 1)
+    entries.push(hit)
+    return hit.field
+  }
+  const field = projectStickerField(geometry, sticker, gridW, gridH)
+  entries.push({ key, field })
+  if (entries.length > FIELD_CACHE_SIZE) entries.shift()
+  return field
+}
+
 /**
  * Interpolate isolated null samples from their hit neighbors.
  * Seals single-cell ray cracks that jitter/closest-point still missed.
@@ -615,8 +688,10 @@ function keepConnectedHits(
   // different depths (roof → chimney / near wall → far cabin through a window).
   // Oversized organic meshes: a loose jump walks the BFS around the silhouette
   // onto the far hemisphere (96mm brain TOP → bottom shreds).
+  // Oversized: also cap the per-step slope (~65°) so fine grids can't creep
+  // down steep sides one small step at a time.
   const depthJumpLimit = oversized
-    ? Math.max(1.8, maxSurfaceDepth * 0.35 + 0.6)
+    ? Math.min(Math.max(1.8, maxSurfaceDepth * 0.35 + 0.6), Math.max(0.5, Math.max(cellW, cellH) * 2.2))
     : Math.max(3.5, maxSurfaceDepth * 0.95 + 1.75)
   let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
   if (!hits[start]) {
@@ -701,6 +776,16 @@ function cellValid(
 ): boolean {
   // Shells/prisms need a full quad; preview patches may triangulate 3-corners.
   return cellCorners(field, gx, gy, mask).count === 4
+}
+
+/** Full quad that does not bridge a groove cliff — safe to extrude into a shell. */
+function cellSolid(
+  field: ProjectionField,
+  gx: number,
+  gy: number,
+  mask?: { alpha: number }[],
+): boolean {
+  return cellValid(field, gx, gy, mask) && cellRenderable(field, gx, gy, mask)
 }
 
 function cellRenderable(
@@ -822,87 +907,97 @@ function addWall(
   indices.push(o0, o1, i1, o0, i1, i0)
 }
 
-/** Watertight volume between two normal offsets. */
+/**
+ * Watertight volume between two normal offsets over the masked cells.
+ *
+ * Every masked region becomes one closed solid. Where two cells touch only at
+ * a corner, that corner gets separate vertices per side so the result stays an
+ * oriented 2-manifold (no edge shared by four faces).
+ */
 export function buildProjectedShell(
   field: ProjectionField,
   innerOffset: number,
   outerOffset: number,
   mask?: { alpha: number }[],
 ): THREE.BufferGeometry | null {
+  const { gridW, gridH } = field
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
   const cache = new Map<string, number>()
 
-  const vert = (i: number, j: number, which: 'in' | 'out') => {
-    const key = `${i}:${j}:${which}`
+  const valid = new Uint8Array(gridW * gridH)
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      if (cellSolid(field, gx, gy, mask)) valid[gy * gridW + gx] = 1
+    }
+  }
+  const isValid = (gx: number, gy: number) =>
+    gx >= 0 && gy >= 0 && gx < gridW && gy < gridH && valid[gy * gridW + gx] === 1
+
+  /**
+   * Which edge-connected fan around grid vertex (i, j) cell (gx, gy) belongs to.
+   * Cells around a vertex in cyclic order: (i-1,j-1) (i,j-1) (i,j) (i-1,j);
+   * neighbours in that cycle share an edge.
+   */
+  const fanId = (i: number, j: number, gx: number, gy: number) => {
+    const ring: [number, number][] = [
+      [i - 1, j - 1],
+      [i, j - 1],
+      [i, j],
+      [i - 1, j],
+    ]
+    const on = ring.map(([x, y]) => isValid(x, y))
+    if (on.every(Boolean)) return 0
+    const k = ring.findIndex(([x, y]) => x === gx && y === gy)
+    let id = k
+    for (let step = 1; step < 4; step++) {
+      const prev = (k - step + 4) % 4
+      if (!on[prev]) break
+      id = Math.min(id, prev)
+    }
+    for (let step = 1; step < 4; step++) {
+      const next = (k + step) % 4
+      if (!on[next]) break
+      id = Math.min(id, next)
+    }
+    return id
+  }
+
+  const vert = (i: number, j: number, gx: number, gy: number, which: 'in' | 'out') => {
+    const key = `${i}:${j}:${fanId(i, j, gx, gy)}:${which}`
     const existing = cache.get(key)
     if (existing !== undefined) return existing
-    const hit = field.hits[vertIndex(field.gridW, i, j)]
-    if (!hit) return -1
+    const hit = field.hits[vertIndex(gridW, i, j)]!
     const idx = positions.length / 3
     pushOffset(positions, uvs, hit, which === 'out' ? outerOffset : innerOffset)
     cache.set(key, idx)
     return idx
   }
 
-  const valid = Array.from({ length: field.gridW * field.gridH }, (_, n) =>
-    cellValid(field, n % field.gridW, Math.floor(n / field.gridW), mask),
-  )
-
-  for (let gy = 0; gy < field.gridH; gy++) {
-    for (let gx = 0; gx < field.gridW; gx++) {
-      if (!valid[gy * field.gridW + gx]) continue
-      const oa = vert(gx, gy, 'out')
-      const ob = vert(gx + 1, gy, 'out')
-      const oc = vert(gx + 1, gy + 1, 'out')
-      const od = vert(gx, gy + 1, 'out')
-      const ia = vert(gx, gy, 'in')
-      const ib = vert(gx + 1, gy, 'in')
-      const ic = vert(gx + 1, gy + 1, 'in')
-      const id = vert(gx, gy + 1, 'in')
-      if ([oa, ob, oc, od, ia, ib, ic, id].some((n) => n < 0)) continue
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      if (!isValid(gx, gy)) continue
+      const oa = vert(gx, gy, gx, gy, 'out')
+      const ob = vert(gx + 1, gy, gx, gy, 'out')
+      const oc = vert(gx + 1, gy + 1, gx, gy, 'out')
+      const od = vert(gx, gy + 1, gx, gy, 'out')
+      const ia = vert(gx, gy, gx, gy, 'in')
+      const ib = vert(gx + 1, gy, gx, gy, 'in')
+      const ic = vert(gx + 1, gy + 1, gx, gy, 'in')
+      const id = vert(gx, gy + 1, gx, gy, 'in')
 
       indices.push(oa, od, oc, oa, oc, ob)
       indices.push(ia, ib, ic, ia, ic, id)
 
-      const left = gx === 0 || !valid[gy * field.gridW + (gx - 1)]
-      const right = gx === field.gridW - 1 || !valid[gy * field.gridW + (gx + 1)]
-      const bottom = gy === 0 || !valid[(gy - 1) * field.gridW + gx]
-      const top = gy === field.gridH - 1 || !valid[(gy + 1) * field.gridW + gx]
-      if (bottom) addWall(indices, oa, ob, ib, ia)
-      if (right) addWall(indices, ob, oc, ic, ib)
-      if (top) addWall(indices, oc, od, id, ic)
-      if (left) addWall(indices, od, oa, ia, id)
+      if (!isValid(gx, gy - 1)) addWall(indices, oa, ob, ib, ia)
+      if (!isValid(gx + 1, gy)) addWall(indices, ob, oc, ic, ib)
+      if (!isValid(gx, gy + 1)) addWall(indices, oc, od, id, ic)
+      if (!isValid(gx - 1, gy)) addWall(indices, od, oa, ia, id)
     }
   }
 
   return finishGeometry(positions, uvs, indices)
-}
-
-export function buildProjectedCellPrism(
-  field: ProjectionField,
-  gx: number,
-  gy: number,
-  innerOffset: number,
-  outerOffset: number,
-): THREE.BufferGeometry | null {
-  if (!cellValid(field, gx, gy)) return null
-  return buildProjectedShell(
-    {
-      ...field,
-      gridW: 1,
-      gridH: 1,
-      hits: [
-        field.hits[vertIndex(field.gridW, gx, gy)],
-        field.hits[vertIndex(field.gridW, gx + 1, gy)],
-        field.hits[vertIndex(field.gridW, gx, gy + 1)],
-        field.hits[vertIndex(field.gridW, gx + 1, gy + 1)],
-      ],
-    },
-    innerOffset,
-    outerOffset,
-  )
 }
 
 export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm'>) {

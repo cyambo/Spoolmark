@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   buildProjectedPreviewPatch,
-  previewProjectRes,
+  GHOST_GRID,
   projectFieldForSticker,
 } from './projectedStickers'
 import type { Sticker } from '../types'
@@ -29,7 +29,6 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     shellMm: 0.2,
     maxColors: 8,
     wrapDeg: 80,
-    projectRes: 20,
     ...overrides,
   }
 }
@@ -69,17 +68,16 @@ function wavyGroovePlate() {
 
 async function testPreviewAndExportShareField() {
   const geometry = cube()
-  const sticker = sampleSticker({ projectRes: 20 })
+  const sticker = sampleSticker()
   const exportField = projectFieldForSticker(geometry, sticker)
-  const previewField = projectFieldForSticker(geometry, sticker, {
-    projectRes: previewProjectRes(sticker, false),
-  })
-
-  // Non-ghost preview bumps res to ≥28; export keeps sticker.projectRes (20).
+  // Preview and export read the very same cached field.
+  assert.equal(projectFieldForSticker(geometry, { ...sticker }), exportField)
+  // 8 mm at the default 0.4 mm cells → 20 cells per side.
   assert.equal(exportField.gridW, 20)
-  assert.equal(previewField.gridW, 28)
+  assert.equal(exportField.gridH, 20)
   assert.ok(exportField.coverage > 0.95, `export coverage ${exportField.coverage}`)
-  assert.ok(previewField.coverage > 0.95, `preview coverage ${previewField.coverage}`)
+  // Finer detail setting → more cells.
+  assert.equal(projectFieldForSticker(geometry, { ...sticker, cellMm: 0.2 }).gridW, 40)
 
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
@@ -93,11 +91,10 @@ async function testPreviewAndExportShareField() {
 }
 
 function testGhostUsesCoarserGrid() {
-  const sticker = sampleSticker({ projectRes: 24 })
-  assert.equal(previewProjectRes(sticker, true), 16)
-  // Live preview floors at 28 so field-gated Decals stay dense on folds.
-  assert.equal(previewProjectRes(sticker, false), 28)
-  assert.equal(previewProjectRes(sampleSticker({ projectRes: 32 }), false), 32)
+  const geometry = cube()
+  const field = projectFieldForSticker(geometry, sampleSticker(), { gridOverride: GHOST_GRID })
+  assert.equal(field.gridW, GHOST_GRID)
+  geometry.dispose()
 }
 
 async function testPreviewFollowsDeepGrooves() {

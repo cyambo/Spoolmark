@@ -1,7 +1,7 @@
-import { Suspense, useRef } from 'react'
-import type { MutableRefObject } from 'react'
+import { Component, Suspense, useRef } from 'react'
+import type { MutableRefObject, ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { ContactShadows, Environment } from '@react-three/drei'
+import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { ModelMesh } from './ModelMesh'
@@ -40,6 +40,7 @@ export function Viewer({
   onPlace: (hit: {
     position: [number, number, number]
     normal: [number, number, number]
+    size?: number
   }) => void
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
@@ -49,6 +50,7 @@ export function Viewer({
 
   return (
     <div className="viewer">
+      <ViewerErrorBoundary>
       <Canvas
         camera={{ position: [0, 40, 140], fov: 35, near: 0.1, far: 2000 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
@@ -65,7 +67,8 @@ export function Viewer({
           shadow-mapSize={[1024, 1024]}
         />
         <directionalLight position={[-40, 20, -30]} intensity={0.35} />
-        <Environment preset="warehouse" environmentIntensity={0.35} />
+        {/* Local lights only — no runtime HDR download that can blank the app. */}
+        <hemisphereLight args={['#fffaf0', '#8a8378', 0.6]} />
 
         <group ref={modelGroup}>
           {modelUrl ? (
@@ -103,6 +106,7 @@ export function Viewer({
           far={90}
         />
       </Canvas>
+      </ViewerErrorBoundary>
 
       {!modelUrl && (
         <div className="viewer-empty">
@@ -118,4 +122,24 @@ export function Viewer({
       )}
     </div>
   )
+}
+
+/** Keep the sidebar usable when WebGL or a 3D asset fails. */
+class ViewerErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null }
+
+  static getDerivedStateFromError(err: unknown) {
+    return { error: err instanceof Error ? err.message : String(err) }
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="viewer-empty">
+          <p>3D view failed: {this.state.error}</p>
+        </div>
+      )
+    }
+    return this.props.children
+  }
 }

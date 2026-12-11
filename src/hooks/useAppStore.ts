@@ -2,12 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 import { normalizeStickerMode } from '../lib/stickerFrame'
 import {
+  convertLegacyStickers,
   dataUrlToObjectUrl,
   fileToDataUrl,
   parseProject,
+  PROJECT_VERSION,
   type SpoolmarkProject,
 } from '../lib/projectFile'
-import { detectModelKind, isSupportedModelFile } from '../lib/loadModelGeometry'
+import {
+  detectModelKind,
+  isSupportedModelFile,
+  legacyNormalizedFrame,
+  loadModelGeometry,
+} from '../lib/loadModelGeometry'
 import {
   dropLightBackground,
   fileToStickerDataUrl,
@@ -110,7 +117,6 @@ function defaultStickerFields(imageDataUrl: string, index: number, filamentCount
     shellMm: 0.4,
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
     wrapDeg: 110,
-    projectRes: 24,
   }
 }
 
@@ -375,6 +381,8 @@ export function useAppStore() {
     (hit: {
       position: [number, number, number]
       normal: [number, number, number]
+      /** Default edge (mm) for new stickers on this model. */
+      size?: number
     }) => {
       const movingId = repositionIdRef.current
       if (movingId) {
@@ -396,6 +404,7 @@ export function useAppStore() {
         ...defaultStickerFields(image, stickersRef.current.length, filaments.length),
         position: hit.position,
         normal: hit.normal,
+        ...(hit.size ? { width: hit.size, height: hit.size } : {}),
       }
       commitStickers((prev) => [...prev, sticker])
       setSelectedStickerId(sticker.id)
@@ -567,7 +576,7 @@ export function useAppStore() {
 
   const buildProject = useCallback((): SpoolmarkProject => {
     return {
-      version: 1,
+      version: PROJECT_VERSION,
       colorMode,
       slicerTarget,
       baseColor,
@@ -601,6 +610,16 @@ export function useAppStore() {
         nextKind = detectModelKind(project.modelName) ?? 'stl'
       }
 
+      let stickers = project.stickers
+      if (project.legacyNormalized && stickers.length > 0) {
+        if (!nextUrl || !nextKind) {
+          throw new Error('This older project has no embedded model, so its stickers cannot be placed')
+        }
+        const geometry = await loadModelGeometry(nextUrl, nextKind)
+        stickers = convertLegacyStickers(stickers, legacyNormalizedFrame(geometry))
+        geometry.dispose()
+      }
+
       setColorModeState(project.colorMode)
       setSlicerTargetState(project.slicerTarget)
       setBaseColor(project.baseColor)
@@ -618,8 +637,8 @@ export function useAppStore() {
       pastRef.current = []
       futureRef.current = []
       syncHistoryFlags()
-      setStickers(cloneStickers(project.stickers))
-      setSelectedStickerId(project.stickers[project.stickers.length - 1]?.id ?? null)
+      setStickers(cloneStickers(stickers))
+      setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
       clearPlacement()
       setViewResetToken((t) => t + 1)
       setStatus(
