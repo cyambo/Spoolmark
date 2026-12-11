@@ -8,8 +8,8 @@
  *   4. Rotate chart into the sticker frame and paint source triangles
  *      gated by geodesic UV radius (soft wrap), not planar punch depth
  *
- * Falls back to null when the local patch is not manifold / WASM fails —
- * callers keep DecalGeometry as a last resort.
+ * Returns null when the local patch is not manifold / WASM fails —
+ * callers then fall back to the BVH projection field.
  */
 import * as THREE from 'three'
 import type { Sticker } from '../types'

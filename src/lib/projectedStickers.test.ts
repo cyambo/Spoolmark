@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   buildProjectedPreviewPatch,
-  previewDecalDepth,
   previewProjectRes,
   projectFieldForSticker,
 } from './projectedStickers'
@@ -120,11 +119,9 @@ async function testPreviewFollowsDeepGrooves() {
     minY = Math.min(minY, pos.getY(i))
     maxY = Math.max(maxY, pos.getY(i))
   }
-  // DecalGeometry follows relief inside a shallow clip box (not a geodesic flood).
+  // Preview follows the groove relief rather than staying planar.
   assert.ok(maxY > 2, `preview max y ${maxY}`)
   assert.ok(maxY - minY > 1.5, `preview ySpan too flat ${maxY - minY}`)
-  const decalDepth = previewDecalDepth(8)
-  assert.ok(decalDepth >= 16 && decalDepth <= 22, `decalDepth ${decalDepth}`)
   geometry.dispose()
   patch!.dispose()
 }

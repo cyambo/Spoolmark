@@ -171,7 +171,7 @@ export function stackLiftAtPoint(
   return lift
 }
 
-/** Mean stack lift over opaque field hits (for preview decal offset). */
+/** Mean stack lift over opaque field hits (for preview patch offset). */
 export function averageStackLift(
   field: ProjectionField,
   lowerLayers: ResolvedStackLayer[],

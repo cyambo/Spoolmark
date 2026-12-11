@@ -905,32 +905,6 @@ export function buildProjectedCellPrism(
   )
 }
 
-export function fieldCellHit(field: ProjectionField, gx: number, gy: number): ProjectedHit | null {
-  if (!cellValid(field, gx, gy)) return null
-  const hits = [
-    field.hits[vertIndex(field.gridW, gx, gy)],
-    field.hits[vertIndex(field.gridW, gx + 1, gy)],
-    field.hits[vertIndex(field.gridW, gx + 1, gy + 1)],
-    field.hits[vertIndex(field.gridW, gx, gy + 1)],
-  ].filter((h): h is ProjectedHit => !!h)
-  if (hits.length === 0) return null
-  const point = new THREE.Vector3()
-  const normal = new THREE.Vector3()
-  for (const hit of hits) {
-    point.add(hit.point)
-    normal.add(hit.normal)
-  }
-  point.multiplyScalar(1 / hits.length)
-  normal.normalize()
-  return {
-    point,
-    normal,
-    u: (gx + 0.5) / field.gridW,
-    v: (gy + 0.5) / field.gridH,
-    dist: hits.reduce((s, h) => s + h.dist, 0) / hits.length,
-  }
-}
-
 export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm'>) {
   const overshoot = 0.08
   if (sticker.mode === 'raise') return { inner: -overshoot, outer: Math.max(0.05, sticker.raiseMm) }

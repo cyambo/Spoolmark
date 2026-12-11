@@ -97,11 +97,6 @@ export async function projectFieldForStickerAsync(
   return field
 }
 
-/** Stack-only preview lift. DecalGeometry is already flush on source tris. */
-export function previewPatchOffset(ghost = false) {
-  return ghost ? 0 : 0
-}
-
 export function previewProjectRes(
   sticker: { projectRes?: number; width?: number; height?: number },
   ghost = false,
@@ -112,18 +107,6 @@ export function previewProjectRes(
   // don't Swiss-cheese the contact region on folded meshes.
   const sized = Math.min(64, Math.max(base, Math.round(span / 2.2)))
   return ghost ? Math.min(sized, 16) : Math.max(sized, 28)
-}
-
-/**
- * Decal box depth centered on the sticker plane: enough to reach measured
- * grooves on both sides of the plane, capped so huge stickers stay tractable.
- */
-export function previewDecalDepth(maxSurfaceDepth: number) {
-  // DecalGeometry's Z size is the full box depth centered on the sticker plane,
-  // so we need ~2× the measured surface band. maxSurfaceDepth is already capped
-  // for huge footprints in measureProjectorHalfDepth.
-  const full = 2 * (Math.max(0.6, maxSurfaceDepth) + 0.85)
-  return Math.min(36, Math.max(2.4, full))
 }
 
 /**
@@ -144,7 +127,7 @@ export async function buildProjectedPreviewPatch(
   options?: { ghost?: boolean; extraOffsetMm?: number },
 ): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
-  const offset = previewPatchOffset(ghost) + Math.max(0, options?.extraOffsetMm ?? 0)
+  const offset = Math.max(0, options?.extraOffsetMm ?? 0)
 
   try {
     const logmap = await buildLogmapPreviewGeometry(baseGeometry, sticker, {
@@ -155,10 +138,9 @@ export async function buildProjectedPreviewPatch(
       return logmap
     }
   } catch {
-    // WASM / manifold failure — fall through to field (never Decal).
+    // WASM / manifold failure — fall through to the BVH field.
   }
 
-  // No DecalGeometry fallback — that path spans air across folds.
   const field = await projectFieldForStickerAsync(baseGeometry, sticker, {
     projectRes: previewProjectRes(sticker, ghost),
   })
