@@ -542,6 +542,7 @@ export function projectStickerField(
     frame,
     maxSurfaceDepth,
     !!oversized,
+    bvh,
   )
   const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
@@ -678,6 +679,7 @@ function keepConnectedHits(
   frame?: ProjectionFrame,
   maxSurfaceDepth = 8,
   oversized = false,
+  bvh?: MeshBVH,
 ) {
   // Drop islands separated by openings (windows) so shells don't bridge.
   // Compare LATERAL distance in the sticker plane so ridge↔groove neighbors
@@ -719,8 +721,18 @@ function keepConnectedHits(
     const latSq = dx * dx + dy * dy + dz * dz - along * along
     if (latSq > limitSq) return false
     if (Math.abs(along) > depthJumpLimit) return false
+    // A big depth step is fine down a groove wall, but not onto a different
+    // part of the model that only sits behind the sticker (a knot's other
+    // strand, a handle): those are far apart when walking over the surface.
+    if (bvh && Math.abs(along) > gapCheckDepth) {
+      const step = Math.sqrt(latSq + along * along)
+      if (!surfaceConnected(bvh, a.point, b.point, step * 2.5 + 2)) return false
+    }
     return true
   }
+
+  const cell = Math.max(cellW, cellH)
+  const gapCheckDepth = Math.max(1.5, cell * 3)
 
   const keep = new Array(hits.length).fill(false)
   const queue = [start]
@@ -751,6 +763,233 @@ function keepConnectedHits(
   return hits.map((hit, i) => (keep[i] ? hit : null))
 }
 
+/**
+ * Triangle adjacency over welded vertices, cached per geometry. Lets the
+ * connectivity pass ask "are these two hits joined by a short walk over the
+ * surface?" — the difference between a groove floor (joined via its wall) and
+ * another part of the model that merely sits behind the sticker.
+ */
+type SurfaceGraph = {
+  faceCount: number
+  /** Neighbour across each of a face's three edges (−1 = open edge). */
+  neighbor: Int32Array
+  centroid: Float32Array
+  /** Max centroid → vertex distance per face (so big faces aren't pruned). */
+  radius: Float32Array
+  visited: Int32Array
+  stamp: number
+}
+
+const surfaceGraphs = new WeakMap<THREE.BufferGeometry, SurfaceGraph>()
+
+function hashTableSize(n: number) {
+  let size = 1
+  while (size < n * 2) size <<= 1
+  return size
+}
+
+function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
+  const geometry = bvh.geometry
+  const cached = surfaceGraphs.get(geometry)
+  if (cached) return cached
+  const pos = geometry.getAttribute('position')
+  const index = geometry.getIndex()
+  const faceCount = Math.floor((index ? index.count : pos.count) / 3)
+  const vertCount = pos.count
+
+  // Weld by quantized position (STL triangles share no vertices).
+  const q = 1e4
+  const qx = new Int32Array(vertCount)
+  const qy = new Int32Array(vertCount)
+  const qz = new Int32Array(vertCount)
+  for (let v = 0; v < vertCount; v++) {
+    qx[v] = Math.round(pos.getX(v) * q)
+    qy[v] = Math.round(pos.getY(v) * q)
+    qz[v] = Math.round(pos.getZ(v) * q)
+  }
+  const vSize = hashTableSize(vertCount)
+  const vMask = vSize - 1
+  const vTable = new Int32Array(vSize).fill(-1)
+  const welded = new Int32Array(vertCount)
+  for (let v = 0; v < vertCount; v++) {
+    let h = (Math.imul(qx[v], 73856093) ^ Math.imul(qy[v], 19349663) ^ Math.imul(qz[v], 83492791)) & vMask
+    for (;;) {
+      const r = vTable[h]
+      if (r < 0) {
+        vTable[h] = v
+        welded[v] = v
+        break
+      }
+      if (qx[r] === qx[v] && qy[r] === qy[v] && qz[r] === qz[v]) {
+        welded[v] = r
+        break
+      }
+      h = (h + 1) & vMask
+    }
+  }
+
+  // Pair faces across shared edges.
+  const neighbor = new Int32Array(faceCount * 3).fill(-1)
+  const eSize = hashTableSize(faceCount * 3)
+  const eMask = eSize - 1
+  const eLo = new Int32Array(eSize)
+  const eHi = new Int32Array(eSize)
+  const eSlot = new Int32Array(eSize).fill(-1)
+  const centroid = new Float32Array(faceCount * 3)
+  const radius = new Float32Array(faceCount)
+  const ids = [0, 0, 0]
+  const px = [0, 0, 0]
+  const py = [0, 0, 0]
+  const pz = [0, 0, 0]
+  for (let f = 0; f < faceCount; f++) {
+    for (let k = 0; k < 3; k++) {
+      const v = index ? index.getX(f * 3 + k) : f * 3 + k
+      ids[k] = welded[v]
+      px[k] = pos.getX(v)
+      py[k] = pos.getY(v)
+      pz[k] = pos.getZ(v)
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = ids[k]
+      const b = ids[(k + 1) % 3]
+      if (a === b) continue
+      const lo = Math.min(a, b)
+      const hi = Math.max(a, b)
+      let h = (Math.imul(lo, 73856093) ^ Math.imul(hi, 19349663)) & eMask
+      const slot = f * 3 + k
+      for (;;) {
+        const other = eSlot[h]
+        if (other < 0) {
+          eSlot[h] = slot
+          eLo[h] = lo
+          eHi[h] = hi
+          break
+        }
+        if (eLo[h] === lo && eHi[h] === hi) {
+          // Manifold edges pair once; extra faces on a non-manifold edge
+          // link to the first face only (enough for reachability).
+          neighbor[slot] = Math.floor(other / 3)
+          if (neighbor[other] < 0) neighbor[other] = f
+          break
+        }
+        h = (h + 1) & eMask
+      }
+    }
+    const cx = (px[0] + px[1] + px[2]) / 3
+    const cy = (py[0] + py[1] + py[2]) / 3
+    const cz = (pz[0] + pz[1] + pz[2]) / 3
+    centroid[f * 3] = cx
+    centroid[f * 3 + 1] = cy
+    centroid[f * 3 + 2] = cz
+    let rad = 0
+    for (let k = 0; k < 3; k++) rad = Math.max(rad, Math.hypot(px[k] - cx, py[k] - cy, pz[k] - cz))
+    radius[f] = rad
+  }
+
+  const graph: SurfaceGraph = {
+    faceCount,
+    neighbor,
+    centroid,
+    radius,
+    visited: new Int32Array(faceCount),
+    stamp: 0,
+  }
+  surfaceGraphs.set(geometry, graph)
+  return graph
+}
+
+const _nearA = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
+const _nearB = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
+/** Give up (and trust the depth gates) past this many faces per query. */
+const SURFACE_WALK_MAX_FACES = 60000
+
+/**
+ * True when `a` and `b` are joined by a walk over the mesh surface that stays
+ * inside the ellipsoid |x − a| + |x − b| ≤ maxLen. A groove floor is reached
+ * down its wall; a separate part of the model that only sits behind the
+ * sticker (a knot's other strand, a handle) is not.
+ */
+export function surfaceConnected(
+  bvh: MeshBVH,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  maxLen: number,
+): boolean {
+  const fa = bvh.closestPointToPoint(a, _nearA)?.faceIndex
+  const fb = bvh.closestPointToPoint(b, _nearB)?.faceIndex
+  if (fa == null || fb == null) return true
+  if (fa === fb) return true
+  const graph = surfaceGraph(bvh)
+  const { neighbor, centroid, radius, visited } = graph
+  const stamp = ++graph.stamp
+  if (stamp >= 0x7fffffff) {
+    visited.fill(0)
+    graph.stamp = 1
+  }
+  const inside = (f: number) => {
+    const x = centroid[f * 3]
+    const y = centroid[f * 3 + 1]
+    const z = centroid[f * 3 + 2]
+    const da = Math.hypot(x - a.x, y - a.y, z - a.z)
+    const db = Math.hypot(x - b.x, y - b.y, z - b.z)
+    return da + db - 2 * radius[f] <= maxLen
+  }
+  // Best-first toward b: connected pairs (the common case) finish quickly.
+  const heap: number[] = []
+  const key: number[] = []
+  const push = (f: number) => {
+    const d = Math.hypot(centroid[f * 3] - b.x, centroid[f * 3 + 1] - b.y, centroid[f * 3 + 2] - b.z)
+    heap.push(f)
+    key.push(d)
+    let i = heap.length - 1
+    while (i > 0) {
+      const parent = (i - 1) >> 1
+      if (key[parent] <= key[i]) break
+      ;[heap[parent], heap[i]] = [heap[i], heap[parent]]
+      ;[key[parent], key[i]] = [key[i], key[parent]]
+      i = parent
+    }
+  }
+  const pop = (): number => {
+    const top = heap[0]
+    const lastF = heap.pop()!
+    const lastK = key.pop()!
+    if (heap.length) {
+      heap[0] = lastF
+      key[0] = lastK
+      let i = 0
+      for (;;) {
+        const l = i * 2 + 1
+        const r = l + 1
+        let m = i
+        if (l < heap.length && key[l] < key[m]) m = l
+        if (r < heap.length && key[r] < key[m]) m = r
+        if (m === i) break
+        ;[heap[m], heap[i]] = [heap[i], heap[m]]
+        ;[key[m], key[i]] = [key[i], key[m]]
+        i = m
+      }
+    }
+    return top
+  }
+  visited[fa] = stamp
+  push(fa)
+  let seen = 0
+  while (heap.length) {
+    const f = pop()
+    if (f === fb) return true
+    if (++seen > SURFACE_WALK_MAX_FACES) return true
+    for (let k: number = f * 3; k < f * 3 + 3; k++) {
+      const g = neighbor[k]
+      if (g < 0 || visited[g] === stamp) continue
+      visited[g] = stamp
+      if (!inside(g)) continue
+      push(g)
+    }
+  }
+  return false
+}
+
 function cellCorners(
   field: ProjectionField,
   gx: number,
@@ -774,12 +1013,15 @@ function cellValid(
   gy: number,
   mask?: { alpha: number }[],
 ): boolean {
-  // Shells/prisms need a full quad; preview patches may triangulate 3-corners.
+  // Shells and the preview patch both need a full quad.
   return cellCorners(field, gx, gy, mask).count === 4
 }
 
-/** Full quad that does not bridge a groove cliff — safe to extrude into a shell. */
-function cellSolid(
+/**
+ * Full quad that does not bridge a groove cliff — the cells the printed shell
+ * extrudes and the preview patch draws.
+ */
+export function cellSolid(
   field: ProjectionField,
   gx: number,
   gy: number,
@@ -848,7 +1090,7 @@ export type PatchBuildOptions = {
   liftAt?: (hit: ProjectedHit) => number
 }
 
-/** Textured surface that sits on the mesh. */
+/** Textured surface that sits on the mesh: the top of the printed shell. */
 export function buildProjectedPatch(
   field: ProjectionField,
   offset = 0.04,
@@ -879,21 +1121,18 @@ export function buildProjectedPatch(
     return idx
   }
 
+  // Exactly the cells the printed shell uses (full quads only). Three-corner
+  // edge cells used to get a single triangle here; on steep surfaces those
+  // became long spikes and loose slivers that the export never printed.
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
-      if (!cellRenderable(field, gx, gy, mask)) continue
+      if (!cellSolid(field, gx, gy, mask)) continue
       const a = vert(gx, gy)
       const b = vert(gx + 1, gy)
       const c = vert(gx + 1, gy + 1)
       const d = vert(gx, gy + 1)
-      if (a >= 0 && b >= 0 && c >= 0 && d >= 0) {
-        // CCW from outside so FrontSide faces outward along the normal.
-        indices.push(a, d, c, a, c, b)
-      } else {
-        // Seal pinholes when one corner missed — one triangle instead of a dropped quad.
-        const tri = [a, d, c, b].filter((i) => i >= 0)
-        if (tri.length === 3) indices.push(tri[0], tri[1], tri[2])
-      }
+      // CCW from outside so FrontSide faces outward along the normal.
+      indices.push(a, d, c, a, c, b)
     }
   }
   return finishGeometry(positions, uvs, indices)

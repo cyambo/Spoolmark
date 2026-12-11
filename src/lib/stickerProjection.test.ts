@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   buildProjectedPatch,
   buildProjectedShell,
+  cellSolid,
   projectStickerField,
+  projectionFrame,
 } from './stickerProjection'
 import { twistedSpiralCylinder } from './sampleSpiral'
 
@@ -407,6 +409,83 @@ function testDoesNotCapTorusHole() {
   patch!.dispose()
 }
 
+/** STL-style (non-indexed, Z-up) copy of a three.js shape, as the app loads it. */
+function asStl(geometry: THREE.BufferGeometry) {
+  geometry.rotateX(Math.PI / 2)
+  const g = geometry.index ? geometry.toNonIndexed() : geometry
+  g.computeVertexNormals()
+  return g
+}
+
+/**
+ * Torus knot: rows past the upper strand's silhouette used to land on the
+ * strand behind it (≈13 mm deeper) and stay "connected" through the big
+ * groove-depth allowance — a detached island in preview and print.
+ */
+function testKnotDoesNotPaintStrandBehind() {
+  const geometry = asStl(new THREE.TorusKnotGeometry(16, 6, 256, 48))
+  const sticker = {
+    position: [2.5457, -12.8897, 15.1677] as [number, number, number],
+    normal: [-0.3415, -0.8708, 0.3537] as [number, number, number],
+    rotation: -0.837,
+    width: 16,
+    height: 16,
+  }
+  const field = projectStickerField(geometry, sticker, 40, 40)
+  const frame = projectionFrame(sticker)
+  let kept = 0
+  let deepest = 0
+  for (const hit of field.hits) {
+    if (!hit) continue
+    kept++
+    deepest = Math.max(deepest, frame.origin.dot(frame.z) - hit.point.dot(frame.z))
+  }
+  assert.ok(deepest < 10, `far strand painted (deepest hit ${deepest.toFixed(1)} mm)`)
+  assert.ok(kept / field.hits.length > 0.6, `near strand lost coverage ${kept / field.hits.length}`)
+}
+
+/**
+ * The preview patch draws exactly the cells the shell prints. Three-corner
+ * edge cells used to get a lone triangle, which turned into long spikes on
+ * the steep lower bulge of a vase.
+ */
+function testPreviewPatchMatchesPrintedCells() {
+  const profile: THREE.Vector2[] = [new THREE.Vector2(0, -22)]
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60
+    profile.push(new THREE.Vector2(10 + 8 * Math.sin(t * Math.PI * 1.6) + 4 * t, t * 44 - 22))
+  }
+  profile.push(new THREE.Vector2(0, 22))
+  const geometry = asStl(new THREE.LatheGeometry(profile, 128))
+  const sticker = {
+    position: [0, -15.7556, 1.3748] as [number, number, number],
+    normal: [0.02, -0.8153, 0.5787] as [number, number, number],
+    rotation: 0.0424,
+    width: 24,
+    height: 24,
+  }
+  const field = projectStickerField(geometry, sticker, 60, 60)
+  const cols = field.gridW + 1
+  let printed = 0
+  let threeCorner = 0
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      if (cellSolid(field, gx, gy)) printed++
+      const corners = [
+        field.hits[gy * cols + gx],
+        field.hits[gy * cols + gx + 1],
+        field.hits[(gy + 1) * cols + gx],
+        field.hits[(gy + 1) * cols + gx + 1],
+      ].filter(Boolean).length
+      if (corners === 3) threeCorner++
+    }
+  }
+  assert.ok(threeCorner > 0, 'fixture should have ragged three-corner edge cells')
+  const patch = buildProjectedPatch(field, 0.42, undefined, { offsetMode: 'normal' })
+  assert.ok(patch)
+  assert.equal(patch!.index!.count / 3, printed * 2)
+}
+
 const tests: [string, () => void][] = [
   ['frontFaceCoverage', testFrontFaceCoverage],
   ['dropsOffCubeEdge', testDropsOffCubeEdge],
@@ -419,6 +498,8 @@ const tests: [string, () => void][] = [
   ['noInteriorPinholesOnSphere', testNoInteriorPinholesOnSphere],
   ['facetedCylinderHasNoPinholes', testFacetedCylinderHasNoPinholes],
   ['doesNotCapTorusHole', testDoesNotCapTorusHole],
+  ['knotDoesNotPaintStrandBehind', testKnotDoesNotPaintStrandBehind],
+  ['previewPatchMatchesPrintedCells', testPreviewPatchMatchesPrintedCells],
 ]
 
 let failed = 0
