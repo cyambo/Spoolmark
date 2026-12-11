@@ -8,6 +8,20 @@ import {
 } from '../lib/color'
 import { posterizeStickerInStack } from '../lib/stickerStack'
 
+const imageIds = new Map<string, number>()
+let nextImageId = 1
+
+/** Short stable id for an image data URL, so cache keys don't copy megabytes. */
+function imageKey(dataUrl: string): number {
+  let id = imageIds.get(dataUrl)
+  if (id == null) {
+    if (imageIds.size >= 256) imageIds.clear()
+    id = nextImageId++
+    imageIds.set(dataUrl, id)
+  }
+  return id
+}
+
 /**
  * In filament mode, returns a posterized data URL for the sticker preview.
  * When `stack` + `baseGeometry` are set, matching composites TD/alpha over
@@ -34,17 +48,19 @@ export function usePosterizedImage(
   const objectKey = objectFilament
     ? `${objectFilament.id}:${objectFilament.color}:${objectFilament.td ?? ''}`
     : 'none'
+  // Everything the stack resolve reads: placement (projection field), image and
+  // print settings of this sticker and every one below it.
   const stackKey = stack
     ? `${stack.stickerId}::${stack.stickers
         .map(
           (s) =>
-            `${s.id}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.maxColors}:${s.position.join(',')}:${s.rotation}:${s.width}x${s.height}`,
+            `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
         )
         .join('|')}`
     : 'nostack'
   const requestKey = enabled
-    ? `${imageDataUrl}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}::${stackKey}`
-    : `off::${imageDataUrl}`
+    ? `${imageKey(imageDataUrl)}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}::${stackKey}`
+    : `off::${imageKey(imageDataUrl)}`
 
   const [result, setResult] = useState<{ key: string; url: string } | null>(null)
 

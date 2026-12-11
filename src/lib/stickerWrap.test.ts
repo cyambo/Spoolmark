@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { assertManifold } from './manifold'
+import { shellsByMix } from './projectedStickers'
+import { cellSolid, projectStickerField, shellOffsets } from './stickerProjection'
+import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
+
+type V3 = [number, number, number]
+
+/** STL-style (non-indexed, Z-up) copy of a three.js shape, as the app loads it. */
+function asStl(geometry: THREE.BufferGeometry) {
+  geometry.rotateX(Math.PI / 2)
+  const g = geometry.index ? geometry.toNonIndexed() : geometry
+  g.computeVertexNormals()
+  return g
+}
+
+const R = 10
+const cylinder = () => asStl(new THREE.CylinderGeometry(R, R, 40, 96, 8))
+
+function wrapSticker(over: Partial<{ position: V3; normal: V3; rotation: number; width: number; height: number }>) {
+  return {
+    position: [0, -R, 0] as V3,
+    normal: [0, -1, 0] as V3,
+    rotation: Math.PI / 2, // upright on a Z-up wall
+    width: 20,
+    height: 12,
+    mapping: 'wrap' as const,
+    mode: 'color' as const,
+    raiseMm: 0.4,
+    shellMm: 0.4,
+    ...over,
+  }
+}
+
+/** Around a cylinder the wrap is an exact unroll: arc length = angle × radius. */
+function testCylinderUnrollsExactly() {
+  const field = projectStickerField(cylinder(), wrapSticker({ width: 40 }), 100, 30)
+  assert.equal(field.coverage, 1)
+  const cols = field.gridW + 1
+  for (const hit of field.hits) {
+    const r = Math.hypot(hit!.point.x, hit!.point.y)
+    assert.ok(Math.abs(r - R) < 0.02, `off the surface: r = ${r}`)
+  }
+  const mid = 15
+  for (const i of [0, 25, 75, 100]) {
+    const hit = field.hits[mid * cols + i]!
+    const arc = (i / field.gridW - 0.5) * 40
+    const angle = Math.atan2(hit.point.x, -hit.point.y)
+    assert.ok(Math.abs(angle * R - arc) < 0.05, `column ${i}: arc ${arc} but angle·R ${angle * R}`)
+  }
+  // Image top (row 0) is up, bottom row down.
+  assert.ok(field.hits[50]!.point.z > 5.9)
+  assert.ok(field.hits[30 * cols + 50]!.point.z < -5.9)
+}
+
+/** Wider than the way round: covers the back and laps over itself there. */
+function testWideStickerWrapsAndLaps() {
+  const width = 80 // circumference ≈ 62.8 mm
+  const field = projectStickerField(cylinder(), wrapSticker({ width }), 200, 20)
+  assert.equal(field.coverage, 1)
+  const cols = field.gridW + 1
+  // Both ends pass the back (180°).
+  for (const i of [0, field.gridW]) {
+    const hit = field.hits[10 * cols + i]!
+    const angle = Math.abs(Math.atan2(hit.point.x, -hit.point.y))
+    assert.ok(angle < Math.PI * 0.8, `end ${i} should have wrapped past the back (angle ${angle})`)
+  }
+  const layers = field.overlapLayer!
+  let lapped = 0
+  for (let gx = 0; gx < field.gridW; gx++) if (layers[10 * field.gridW + gx] > 0) lapped++
+  const overlapMm = width - 2 * Math.PI * R
+  const expected = (overlapMm / width) * field.gridW
+  assert.ok(Math.abs(lapped - expected) <= 4, `lapped ${lapped} cells, expected ≈ ${expected.toFixed(1)}`)
+  // Nothing near the front centre laps.
+  assert.equal(layers[10 * field.gridW + field.gridW / 2], 0)
+  // One end lies wholly on top of the other, as vinyl would: the +x end.
+  for (let gx = 0; gx < field.gridW; gx++) {
+    const lap = layers[10 * field.gridW + gx]
+    if (gx < field.gridW / 2) assert.equal(lap, 0, `-x end lifted at column ${gx}`)
+    else if (gx >= field.gridW - lapped) assert.equal(lap, 1, `+x end not on top at column ${gx}`)
+  }
+}
+
+/** Laps print one layer up, every shell stays watertight. */
+async function testLappedShellsAreManifoldAndClear() {
+  const sticker = wrapSticker({ width: 80 })
+  const field = projectStickerField(cylinder(), sticker, 120, 10)
+  const lifts = cellLiftsFor(field, sticker, [])
+  const lap = 0.4 + STACK_GAP_MM
+  let lifted = 0
+  for (let i = 0; i < lifts.length; i++) {
+    assert.ok(Math.abs(lifts[i] - field.overlapLayer![i] * lap) < 1e-6)
+    if (lifts[i] > 0) lifted++
+  }
+  assert.ok(lifted > 0)
+  const { inner, outer } = shellOffsets(sticker)
+  const cells = new Int16Array(field.gridW * field.gridH)
+  const parts = shellsByMix(field, cells, lifts, inner, outer)
+  for (const [, geo] of parts) await assertManifold(geo, 'lapped wrap shell')
+  // Lifted inner surface clears the lower lap's outer surface.
+  assert.ok(inner + lap > outer, 'lap must sit on top of the lower layer')
+}
+
+/** Over a box edge the sticker folds onto the next face instead of stopping. */
+function testFoldsOverBoxEdge() {
+  const box = asStl(new THREE.BoxGeometry(30, 30, 30, 6, 6, 6))
+  // On the front wall (y = −15), 4 mm below the top edge, 20 mm tall.
+  const sticker = wrapSticker({ position: [0, -15, 11], normal: [0, -1, 0], width: 10, height: 20 })
+  const field = projectStickerField(box, sticker, 10, 20)
+  assert.equal(field.coverage, 1)
+  const top = field.hits[5]!
+  // Image top is 10 mm above centre: 4 mm reach the edge, 6 mm continue on top.
+  assert.ok(Math.abs(top.point.z - 15) < 1e-3, `top row on the top face (z ${top.point.z})`)
+  assert.ok(Math.abs(top.point.y - -9) < 0.05, `6 mm over the edge (y ${top.point.y})`)
+  assert.ok(top.normal.z > 0.99)
+  let printed = 0
+  for (let gy = 0; gy < field.gridH; gy++) for (let gx = 0; gx < field.gridW; gx++) if (cellSolid(field, gx, gy)) printed++
+  assert.equal(printed, field.gridW * field.gridH, 'every cell prints, including the folded ones')
+}
+
+/** An open sheet: the wrap stops at the edge instead of failing. */
+function testStopsAtOpenEdge() {
+  const plane = asStl(new THREE.PlaneGeometry(20, 20, 10, 10))
+  // asStl turned the plane to face −y.
+  const sticker = wrapSticker({ position: [0, 0, 0], normal: [0, -1, 0], width: 30, height: 10 })
+  const field = projectStickerField(plane, sticker, 30, 10)
+  assert.ok(field.coverage > 0.6 && field.coverage < 0.75, `coverage ${field.coverage}`)
+  const cols = field.gridW + 1
+  assert.equal(field.hits[5 * cols + 0], null)
+  assert.ok(field.hits[5 * cols + 15])
+}
+
+/** Non-developable surfaces still get a continuous, on-surface wrap. */
+function testSphereStaysOnSurface() {
+  const sphere = asStl(new THREE.SphereGeometry(15, 64, 48))
+  const sticker = wrapSticker({ position: [0, -15, 0], width: 30, height: 30 })
+  const field = projectStickerField(sphere, sticker, 40, 40)
+  assert.equal(field.coverage, 1)
+  for (const hit of field.hits) {
+    const r = hit!.point.length()
+    assert.ok(r > 14.8 && r < 15.01, `off the sphere: r = ${r}`)
+  }
+}
+
+/**
+ * Lathe poles: every triangle touching the pole has two coincident corners.
+ * Walks used to get stuck there (and on STL slivers) and drop the rest of the
+ * sticker.
+ */
+function testCrossesDegeneratePole() {
+  const profile = [new THREE.Vector2(0, -20)]
+  for (let i = 0; i <= 20; i++) profile.push(new THREE.Vector2(12 + 3 * Math.sin(i / 3), -20 + i * 2))
+  profile.push(new THREE.Vector2(0, 20))
+  const vase = asStl(new THREE.LatheGeometry(profile, 64))
+  // asStl maps lathe y → z, so the bottom pole sits at z = −20.
+  const sticker = wrapSticker({ position: [0.3, 0.2, -20], normal: [0, 0, -1], rotation: 0, width: 30, height: 30 })
+  const field = projectStickerField(vase, sticker, 30, 30)
+  assert.equal(field.coverage, 1, `coverage ${field.coverage}`)
+}
+
+const tests: [string, () => void | Promise<void>][] = [
+  ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
+  ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
+  ['lappedShellsAreManifoldAndClear', testLappedShellsAreManifoldAndClear],
+  ['foldsOverBoxEdge', testFoldsOverBoxEdge],
+  ['stopsAtOpenEdge', testStopsAtOpenEdge],
+  ['sphereStaysOnSurface', testSphereStaysOnSurface],
+  ['crossesDegeneratePole', testCrossesDegeneratePole],
+]
+
+let failed = 0
+for (const [name, fn] of tests) {
+  try {
+    await fn()
+    console.log(`ok - ${name}`)
+  } catch (err) {
+    failed++
+    console.error(`fail - ${name}`)
+    console.error(err)
+  }
+}
+if (failed) {
+  console.error(`${failed} failed`)
+  process.exit(1)
+}
+console.log(`All ${tests.length} passed`)

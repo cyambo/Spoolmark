@@ -6,10 +6,10 @@ import {
   sampleResolvedLayerAt,
   stackLiftAtPoint,
   undercolorAtPoint,
-  worldPointToStickerUv,
   type ResolvedStackLayer,
   type StackLayerCell,
 } from './stickerStack'
+import { projectStickerField } from './stickerProjection'
 import type { Sticker } from '../types'
 
 function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
@@ -30,86 +30,57 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
   }
 }
 
-function testWorldPointToStickerUvCenter() {
-  const sticker = sampleSticker()
-  const uv = worldPointToStickerUv(sticker, new THREE.Vector3(0, 0, 0))
-  assert.ok(uv)
-  assert.ok(Math.abs(uv!.u - 0.5) < 1e-6)
-  assert.ok(Math.abs(uv!.v - 0.5) < 1e-6)
+const cellA: StackLayerCell = {
+  recipeHex: '#FF0000',
+  compositedHex: '#CC0000',
+  td: 1.2,
+  thicknessMm: 0.4,
+  alpha: 255,
+  mixIndex: 0,
 }
 
-function testWorldPointToStickerUvOutside() {
-  const sticker = sampleSticker()
-  assert.equal(worldPointToStickerUv(sticker, new THREE.Vector3(20, 0, 0)), null)
-  assert.equal(worldPointToStickerUv(sticker, new THREE.Vector3(0, 0, 10)), null)
-}
-
-function testWorldPointCorner() {
-  const sticker = sampleSticker()
-  const uv = worldPointToStickerUv(sticker, new THREE.Vector3(5, -5, 0.1))
-  assert.ok(uv)
-  assert.ok(Math.abs(uv!.u - 1) < 1e-6)
-  assert.ok(Math.abs(uv!.v - 0) < 1e-6)
-}
-
-function mockLayer(
+/** A real resolved layer on a flat slab, with chosen cells opaque. */
+function slabLayer(
   sticker: Sticker,
-  cell: StackLayerCell | null,
-  grid = 1,
+  grid: number,
+  opaque: (gx: number, gy: number) => boolean,
+  lift = 0,
 ): ResolvedStackLayer {
-  const hits = Array.from({ length: (grid + 1) * (grid + 1) }, () => ({
-    point: new THREE.Vector3(...sticker.position),
-    normal: new THREE.Vector3(...sticker.normal),
-    u: 0.5,
-    v: 0.5,
-    dist: 0,
-  }))
-  return {
-    sticker,
-    field: {
-      gridW: grid,
-      gridH: grid,
-      hits,
-      coverage: 1,
-      wrapDeg: 90,
-      cellW: sticker.width / grid,
-      cellH: sticker.height / grid,
-      projectorZ: sticker.normal,
-    },
-    mixes: [],
-    cells: [cell],
-  }
+  const slab = new THREE.BoxGeometry(60, 60, 4, 30, 30, 1)
+  slab.translate(0, 0, -2) // top face at z = 0
+  const field = projectStickerField(slab, sticker, grid, grid)
+  const cells = Array.from({ length: grid * grid }, (_, i) =>
+    opaque(i % grid, Math.floor(i / grid)) ? { ...cellA } : null,
+  )
+  return { sticker, field, mixes: [], cells, lifts: new Float32Array(grid * grid).fill(lift) }
 }
 
 function testUndercolorAndLift() {
-  const bottom = sampleSticker({ id: 'bottom', position: [0, 0, 0] })
-  const top = sampleSticker({ id: 'top', position: [0, 0, 0] })
-  const bottomCell: StackLayerCell = {
-    recipeHex: '#FF0000',
-    compositedHex: '#CC0000',
-    td: 1.2,
-    thicknessMm: 0.4,
-    alpha: 255,
-    mixIndex: 0,
-  }
-  const layer = mockLayer(bottom, bottomCell)
+  const layer = slabLayer(sampleSticker({ id: 'bottom' }), 4, () => true)
   const point = new THREE.Vector3(0, 0, 0)
-
   assert.equal(undercolorAtPoint([layer], point, '#FFFFFF'), '#CC0000')
   assert.equal(undercolorAtPoint([], point, '#FFFFFF'), '#FFFFFF')
+  assert.ok(Math.abs(stackLiftAtPoint([layer], point) - (0.4 + STACK_GAP_MM)) < 1e-9)
+  assert.equal(sampleResolvedLayerAt(layer, point)!.cell.recipeHex, '#FF0000')
+  // Outside the sticker, and on the far side of a wall (opposite normal).
+  assert.equal(stackLiftAtPoint([layer], new THREE.Vector3(50, 0, 0)), 0)
+  assert.equal(stackLiftAtPoint([layer], point, new THREE.Vector3(0, 0, -1)), 0)
+}
 
-  const lift = stackLiftAtPoint([layer], point)
-  assert.ok(Math.abs(lift - (0.4 + STACK_GAP_MM)) < 1e-9)
+/** A lower sticker opaque only in its top half lifts the upper one only there. */
+function testLiftFollowsLowerStickerTopHalf() {
+  // Row 0 (gy = 0) is the image's top row → +y on the model.
+  const layer = slabLayer(sampleSticker({ id: 'bottom' }), 4, (_, gy) => gy < 2)
+  assert.ok(stackLiftAtPoint([layer], new THREE.Vector3(0, 2.5, 0)) > 0.4)
+  assert.equal(stackLiftAtPoint([layer], new THREE.Vector3(0, -2.5, 0)), 0)
+}
 
-  const sampled = sampleResolvedLayerAt(layer, point)
-  assert.ok(sampled)
-  assert.equal(sampled!.recipeHex, '#FF0000')
-
-  // Far away — no cover from this layer's UV
-  const far = stackLiftAtPoint([layer], new THREE.Vector3(50, 0, 0))
-  assert.equal(far, 0)
-
-  void top
+/** Clear the outermost covering layer, not the sum: lifts already include what's below. */
+function testLiftClearsOutermostLayer() {
+  const lower = slabLayer(sampleSticker({ id: 'a' }), 4, () => true, 0)
+  const middle = slabLayer(sampleSticker({ id: 'b' }), 4, () => true, 0.42)
+  const lift = stackLiftAtPoint([lower, middle], new THREE.Vector3(0, 0, 0))
+  assert.ok(Math.abs(lift - (0.42 + 0.4 + STACK_GAP_MM)) < 1e-6, `lift ${lift}`)
 }
 
 function testAlphaCompositeCoverage() {
@@ -126,10 +97,9 @@ function testAlphaCompositeCoverage() {
 }
 
 const tests: [string, () => void][] = [
-  ['worldPointToStickerUvCenter', testWorldPointToStickerUvCenter],
-  ['worldPointToStickerUvOutside', testWorldPointToStickerUvOutside],
-  ['worldPointCorner', testWorldPointCorner],
   ['undercolorAndLift', testUndercolorAndLift],
+  ['liftFollowsLowerStickerTopHalf', testLiftFollowsLowerStickerTopHalf],
+  ['liftClearsOutermostLayer', testLiftClearsOutermostLayer],
   ['alphaCompositeCoverage', testAlphaCompositeCoverage],
 ]
 

@@ -58,6 +58,7 @@ export function parseProject(json: string): ParsedProject {
     shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
     maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
     wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
+    mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
     cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
   }))
   return {

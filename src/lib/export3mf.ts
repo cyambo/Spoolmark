@@ -531,7 +531,7 @@ export async function exportPrintable3mf(options: {
   for (let li = 0; li < resolvedStack.length; li++) {
     const layer = resolvedStack[li]
     const selected = layer.mixes
-    const geoms = buildMixPartsFromResolvedLayer(layer, resolvedStack.slice(0, li))
+    const geoms = buildMixPartsFromResolvedLayer(layer)
 
     for (const [localIdx, geo] of geoms) {
       const mix = selected[localIdx]

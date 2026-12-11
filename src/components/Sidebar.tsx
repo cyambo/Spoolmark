@@ -750,6 +750,28 @@ export function Sidebar({
               ))}
             </div>
 
+            <div className="mode-row" role="group" aria-label="How the sticker goes on">
+              {(
+                [
+                  { id: 'wrap', label: 'Wrap', title: 'Lay it on the surface like vinyl — follows curves all the way round' },
+                  { id: 'project', label: 'Project', title: 'Shoot it straight along the surface normal — best on rough, bumpy models' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  title={m.title}
+                  className={`chip ${(store.selectedSticker!.mapping ?? 'project') === m.id ? 'on' : ''}`}
+                  aria-pressed={(store.selectedSticker!.mapping ?? 'project') === m.id}
+                  onClick={() =>
+                    store.updateSticker(store.selectedSticker!.id, { mapping: m.id }, { record: true })
+                  }
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
             <div className="inline-label">
               <span>Size</span>
               <button
@@ -982,6 +1004,7 @@ export function Sidebar({
             </button>
             {showAdvanced && (
               <>
+                {(store.selectedSticker.mapping ?? 'project') === 'project' && (
                 <label>
                   Wrap angle ({store.selectedSticker.wrapDeg ?? 110}°)
                   <input
@@ -999,6 +1022,7 @@ export function Sidebar({
                   />
                   <span className="meta">Max angle from hit normal — past this, samples drop</span>
                 </label>
+                )}
                 <label>
                   Detail ({(store.selectedSticker.cellMm ?? DEFAULT_CELL_MM).toFixed(1)} mm cells)
                   <input

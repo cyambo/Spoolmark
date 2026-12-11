@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
-import { normalizeStickerMode } from '../lib/stickerFrame'
+import {
+  normalizeStickerMode,
+  rotationAfterMove,
+  sizeForAspect,
+  uprightRotation,
+} from '../lib/stickerFrame'
 import {
   convertLegacyStickers,
   dataUrlToObjectUrl,
@@ -22,6 +27,7 @@ import {
   renderTextSticker,
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
+import { loadImage } from '../lib/color'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
@@ -116,6 +122,7 @@ function defaultStickerFields(imageDataUrl: string, index: number, filamentCount
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
+    mapping: 'wrap',
     wrapDeg: 110,
   }
 }
@@ -381,15 +388,24 @@ export function useAppStore() {
     (hit: {
       position: [number, number, number]
       normal: [number, number, number]
+      /** Model up axis: new stickers stand upright on it, moves keep their spin. */
+      up?: [number, number, number]
       /** Default edge (mm) for new stickers on this model. */
       size?: number
+      /** Image width / height for new stickers. */
+      aspect?: number
     }) => {
       const movingId = repositionIdRef.current
       if (movingId) {
         commitStickers((prev) =>
           prev.map((s) =>
             s.id === movingId
-              ? { ...s, position: hit.position, normal: hit.normal }
+              ? {
+                  ...s,
+                  position: hit.position,
+                  normal: hit.normal,
+                  rotation: hit.up ? rotationAfterMove(s, hit.normal, hit.up) : s.rotation,
+                }
               : s,
           ),
         )
@@ -404,7 +420,8 @@ export function useAppStore() {
         ...defaultStickerFields(image, stickersRef.current.length, filaments.length),
         position: hit.position,
         normal: hit.normal,
-        ...(hit.size ? { width: hit.size, height: hit.size } : {}),
+        rotation: hit.up ? uprightRotation(hit.normal, hit.up) : 0,
+        ...(hit.size ? sizeForAspect(hit.size, hit.aspect) : {}),
       }
       commitStickers((prev) => [...prev, sticker])
       setSelectedStickerId(sticker.id)
@@ -483,8 +500,20 @@ export function useAppStore() {
   const replaceStickerImage = useCallback(
     async (id: string, file: File) => {
       const dataUrl = await fileToStickerDataUrl(file)
+      const img = await loadImage(dataUrl)
+      const w = img.naturalWidth || img.width
+      const h = img.naturalHeight || img.height
+      // Keep the sticker's longer edge but take the new image's proportions.
       commitStickers((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, imageDataUrl: dataUrl } : s)),
+        prev.map((s) =>
+          s.id === id
+            ? {
+                ...s,
+                imageDataUrl: dataUrl,
+                ...(w > 0 && h > 0 ? sizeForAspect(Math.max(s.width, s.height), w / h) : {}),
+              }
+            : s,
+        ),
       )
       setStatus('Sticker image replaced')
     },

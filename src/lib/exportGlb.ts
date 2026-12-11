@@ -148,7 +148,7 @@ export async function exportPrintableGlb(options: {
     })
     for (let i = 0; i < resolved.length; i++) {
       const layer = resolved[i]
-      const byMix = buildMixPartsFromResolvedLayer(layer, resolved.slice(0, i))
+      const byMix = buildMixPartsFromResolvedLayer(layer)
       if (byMix.size === 0) {
         throw new Error(`Sticker "${layer.sticker.name}" produced no printable mesh`)
       }

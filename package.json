@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "npm run licenses:check && tsx src/lib/stickerSilhouette.test.ts && tsx src/lib/manifold.test.ts && tsx src/lib/stickerProjection.test.ts && tsx src/lib/projectedStickers.test.ts && tsx src/lib/projectionPolicy.test.ts && tsx src/lib/projectionExtreme.test.ts && tsx src/lib/projectionFixtures.test.ts && tsx src/lib/projectionAlphaRaise.test.ts && tsx src/lib/td1s.test.ts && tsx src/lib/color.test.ts && tsx src/lib/projectedMixMasks.test.ts && tsx src/lib/stickerStack.test.ts && tsx src/lib/export3mf.test.ts && tsx src/lib/filamentColors.test.ts && tsx src/lib/projectFile.test.ts && tsx src/lib/loadModelGeometry.test.ts && tsx src/lib/stickerImageOps.test.ts && tsx src/lib/shellManifold.test.ts",
+    "test": "npm run licenses:check && tsx src/lib/stickerSilhouette.test.ts && tsx src/lib/manifold.test.ts && tsx src/lib/stickerProjection.test.ts && tsx src/lib/projectedStickers.test.ts && tsx src/lib/projectionPolicy.test.ts && tsx src/lib/projectionExtreme.test.ts && tsx src/lib/projectionFixtures.test.ts && tsx src/lib/projectionAlphaRaise.test.ts && tsx src/lib/td1s.test.ts && tsx src/lib/color.test.ts && tsx src/lib/projectedMixMasks.test.ts && tsx src/lib/stickerStack.test.ts && tsx src/lib/stickerFrame.test.ts && tsx src/lib/stickerWrap.test.ts && tsx src/lib/export3mf.test.ts && tsx src/lib/filamentColors.test.ts && tsx src/lib/projectFile.test.ts && tsx src/lib/loadModelGeometry.test.ts && tsx src/lib/stickerImageOps.test.ts && tsx src/lib/shellManifold.test.ts",
     "preview": "vite preview",
     "licenses:generate": "node scripts/generate-third-party-notices.mjs",
     "licenses:check": "node scripts/check-licenses.mjs",

@@ -4,7 +4,7 @@ import type { Filament, FilamentMix, Sticker } from '../types'
 import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
 import {
   assignmentsForLayer,
-  averageStackLift,
+  cellLiftsFor,
   resolveFilamentStack,
   resolveStandardStack,
   type ResolvedStackLayer,
@@ -69,7 +69,12 @@ export function projectFieldForSticker(
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
-  options?: { ghost?: boolean; extraOffsetMm?: number },
+  options?: {
+    ghost?: boolean
+    extraOffsetMm?: number
+    /** Lower stack layers: each sample rides the same lift the export gives it. */
+    lowerLayers?: ResolvedStackLayer[]
+  },
 ): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
   const field = projectFieldForSticker(
@@ -79,7 +84,11 @@ export async function buildProjectedPreviewPatch(
   )
   const { outer } = shellOffsets(sticker)
   const offset = outer + Math.max(0, options?.extraOffsetMm ?? 0)
-  return buildProjectedPatch(field, offset, undefined, { offsetMode: 'normal' })
+  return buildProjectedPatch(field, offset, undefined, {
+    offsetMode: 'normal',
+    // Same per-cell lift as the export: over lower stickers and over its own laps.
+    cellLift: cellLiftsFor(field, sticker, options?.lowerLayers ?? []),
+  })
 }
 
 /**
@@ -145,7 +154,8 @@ export async function buildProjectedTexturedShell(
   if (!stack || stack.stickers.length <= 1) {
     const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
-    return buildProjectedShell(field, inner, outer, mask)
+    const cells = Int16Array.from(mask, (m) => (m.alpha >= 24 ? 0 : -1))
+    return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer).get(0) ?? null
   }
 
   const layers = await resolveStandardStack({
@@ -156,7 +166,7 @@ export async function buildProjectedTexturedShell(
   const index = stack.stickers.findIndex((s) => s.id === sticker.id)
   if (index < 0) return null
   const layer = layers[index]
-  const { indices, lifts } = assignmentsForLayer(layer, layers.slice(0, index))
+  const { indices, lifts } = assignmentsForLayer(layer)
   return shellsByMix(layer.field, indices, lifts, inner, outer).get(0) ?? null
 }
 
@@ -191,9 +201,8 @@ export function masksByMixIndex(
  */
 export function buildMixPartsFromResolvedLayer(
   layer: ResolvedStackLayer,
-  lowerLayers: ResolvedStackLayer[],
 ): Map<number, THREE.BufferGeometry> {
-  const { indices, lifts } = assignmentsForLayer(layer, lowerLayers)
+  const { indices, lifts } = assignmentsForLayer(layer)
   const { inner, outer } = shellOffsets(layer.sticker)
   return shellsByMix(layer.field, indices, lifts, inner, outer)
 }
@@ -201,7 +210,7 @@ export function buildMixPartsFromResolvedLayer(
 /**
  * Filament-mode: geometry grouped by mix index.
  * With `stack`, resolves TD/alpha over lower stickers and offset-stacks shells.
- * Without stack: quantize over object-apparent mixes only, no lift.
+ * Without stack: quantize over object-apparent mixes only (laps still lift).
  */
 export async function buildProjectedMixParts(
   baseGeometry: THREE.BufferGeometry,
@@ -228,7 +237,7 @@ export async function buildProjectedMixParts(
       }))
     const index = stack.stickers.findIndex((s) => s.id === sticker.id)
     if (index < 0) return new Map()
-    return buildMixPartsFromResolvedLayer(resolved[index], resolved.slice(0, index))
+    return buildMixPartsFromResolvedLayer(resolved[index])
   }
 
   const field = projectFieldForSticker(baseGeometry, sticker)
@@ -240,15 +249,5 @@ export async function buildProjectedMixParts(
     field.gridH,
     Math.min(sticker.maxColors, mixes.length),
   )
-  return shellsByMix(field, indices, null, inner, outer)
-}
-
-/** Preview offset helper when lower stack layers are already resolved. */
-export function previewStackExtraOffset(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  lowerLayers: ResolvedStackLayer[],
-): number {
-  if (lowerLayers.length === 0) return 0
-  return averageStackLift(projectFieldForSticker(baseGeometry, sticker), lowerLayers)
+  return shellsByMix(field, indices, cellLiftsFor(field, sticker, []), inner, outer)
 }

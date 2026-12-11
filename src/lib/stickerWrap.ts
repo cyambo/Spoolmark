@@ -1,0 +1,392 @@
+import * as THREE from 'three'
+import type { MeshBVH } from 'three-mesh-bvh'
+import { surfaceGraph, type SurfaceGraph } from './surfaceGraph'
+
+/**
+ * Wrap mapping: lay the sticker on the surface like vinyl instead of
+ * projecting it along one direction.
+ *
+ * The sticker's horizontal centre line is a straightest geodesic from the
+ * placement point; every column hangs off that line as a geodesic along the
+ * sticker's vertical. On developable surfaces (cylinders, cones, box faces
+ * folded over an edge) this unrolls the image without distortion, so a wide
+ * sticker goes all the way round a cylinder and laps over itself on the back.
+ */
+
+/** A point travelling over the mesh with the sticker's tangent frame. */
+type WalkState = {
+  face: number
+  p: THREE.Vector3
+  /** Sticker +x and +y, transported across edges (stay in the face plane). */
+  tx: THREE.Vector3
+  ty: THREE.Vector3
+  /** Edge of `face` we entered through (skipped when looking for the exit). */
+  entry: number
+}
+
+export type WrapSample = {
+  point: THREE.Vector3
+  /** Outward normal (tx × ty). */
+  normal: THREE.Vector3
+  face: number
+}
+
+function cloneState(s: WalkState): WalkState {
+  return { face: s.face, p: s.p.clone(), tx: s.tx.clone(), ty: s.ty.clone(), entry: s.entry }
+}
+
+const _a = new THREE.Vector3()
+const _b = new THREE.Vector3()
+const _c = new THREE.Vector3()
+const _e = new THREE.Vector3()
+const _m = new THREE.Vector3()
+const _n = new THREE.Vector3()
+const _t = new THREE.Vector3()
+
+function corner(graph: SurfaceGraph, face: number, k: number, out: THREE.Vector3) {
+  const o = face * 9 + (k % 3) * 3
+  return out.set(graph.cornerPos[o], graph.cornerPos[o + 1], graph.cornerPos[o + 2])
+}
+
+/** Unit vector in `face`'s plane, perpendicular to edge k, pointing into the face. */
+function inwardNormal(graph: SurfaceGraph, face: number, k: number, out: THREE.Vector3): boolean {
+  corner(graph, face, k, _a)
+  corner(graph, face, k + 1, _b)
+  corner(graph, face, k + 2, _c)
+  _e.subVectors(_b, _a)
+  const len = _e.length()
+  if (len < 1e-12) return false
+  _e.multiplyScalar(1 / len)
+  out.subVectors(_c, _a)
+  out.addScaledVector(_e, -out.dot(_e))
+  const h = out.length()
+  if (h < 1e-9) return false
+  out.multiplyScalar(1 / h)
+  return true
+}
+
+/** Project v into the plane of `face` (keeps transported frames from drifting). */
+function intoPlane(graph: SurfaceGraph, face: number, v: THREE.Vector3) {
+  corner(graph, face, 0, _a)
+  corner(graph, face, 1, _b)
+  corner(graph, face, 2, _c)
+  _n.subVectors(_b, _a).cross(_t.subVectors(_c, _a))
+  const len = _n.length()
+  if (len < 1e-18) return
+  _n.multiplyScalar(1 / len)
+  v.addScaledVector(_n, -v.dot(_n))
+}
+
+/**
+ * Move `state` a distance `length` along its +x (axis 'x') or +y (axis 'y'),
+ * times `sign`. Crossing an edge unfolds the frame about that edge, which is
+ * exactly how a strip of tape bends over it. Returns false at an open edge.
+ */
+function walk(
+  graph: SurfaceGraph,
+  state: WalkState,
+  axis: 'x' | 'y',
+  sign: 1 | -1,
+  length: number,
+): boolean {
+  let remaining = length
+  const dir = new THREE.Vector3()
+  const mf = new THREE.Vector3()
+  const mg = new THREE.Vector3()
+  const edge = new THREE.Vector3()
+  for (let guard = 0; guard < 100000 && remaining > 1e-9; guard++) {
+    dir.copy(axis === 'x' ? state.tx : state.ty).multiplyScalar(sign)
+    const f = state.face
+    // Exit edge: smallest t > 0 where p + t·dir meets an edge (not the entry).
+    let bestT = Infinity
+    let bestK = -1
+    let bestS = 0
+    // Edge we're sitting on and heading out across (walks that start on an edge).
+    let onK = -1
+    let onS = 0
+    for (let k = 0; k < 3; k++) {
+      if (k === state.entry) continue
+      corner(graph, f, k, _a)
+      corner(graph, f, k + 1, _b)
+      _e.subVectors(_b, _a)
+      // Solve p + t·dir = a + s·e in the face plane (least squares, 2×2).
+      _m.subVectors(_a, state.p)
+      const dd = dir.dot(dir)
+      const de = dir.dot(_e)
+      const ee = _e.dot(_e)
+      const det = dd * ee - de * de
+      if (Math.abs(det) < 1e-14 * Math.max(1, dd * ee)) continue
+      const md = _m.dot(dir)
+      const me = _m.dot(_e)
+      const t = (md * ee - me * de) / det
+      const s = (md * de - me * dd) / det
+      if (s < -1e-6 || s > 1 + 1e-6) continue
+      if (t <= 1e-10) {
+        if (t > -1e-7 && inwardNormal(graph, f, k, mf) && dir.dot(mf) < 0) {
+          onK = k
+          onS = Math.min(1, Math.max(0, s))
+        }
+        continue
+      }
+      if (t < bestT) {
+        bestT = t
+        bestK = k
+        bestS = Math.min(1, Math.max(0, s))
+      }
+    }
+    if (bestK < 0) {
+      if (onK < 0) return false
+      bestK = onK
+      bestS = onS
+      bestT = 0
+    }
+    if (bestT >= remaining) {
+      state.p.addScaledVector(dir, remaining)
+      return true
+    }
+    remaining -= bestT
+    corner(graph, f, bestK, _a)
+    corner(graph, f, bestK + 1, _b)
+    state.p.copy(_a).lerp(_b, bestS)
+    if (!inwardNormal(graph, f, bestK, mf)) return false
+    let g = graph.neighbor[f * 3 + bestK]
+    let gk = sharedEdge(graph, f, bestK, g)
+    // Zero-area slivers (common in STLs) lie along one line: step straight
+    // through them onto the next real triangle, hinging about that line.
+    for (let hop = 0; gk >= 0 && !inwardNormal(graph, g, gk, mg) && hop < 16; hop++) {
+      const k2 = exitThroughSliver(graph, g, gk, state.p)
+      if (k2 < 0) return false
+      const h = graph.neighbor[g * 3 + k2]
+      gk = sharedEdge(graph, g, k2, h)
+      g = h
+    }
+    if (g < 0 || gk < 0 || !inwardNormal(graph, g, gk, mg)) return false
+    edge.subVectors(_b, _a).normalize()
+    // Hinge: the along-edge part stays; "leaving f" becomes "entering g".
+    for (const v of [state.tx, state.ty]) {
+      const along = v.dot(edge)
+      const across = v.dot(mf)
+      v.copy(edge).multiplyScalar(along).addScaledVector(mg, -across)
+    }
+    state.face = g
+    state.entry = gk
+    intoPlane(graph, g, state.tx)
+    intoPlane(graph, g, state.ty)
+    state.tx.normalize()
+    state.ty.addScaledVector(state.tx, -state.ty.dot(state.tx)).normalize()
+  }
+  return remaining <= 1e-9
+}
+
+/** Edge index of `g` shared with edge `k` of `f`, or −1 (also when g < 0). */
+function sharedEdge(graph: SurfaceGraph, f: number, k: number, g: number): number {
+  if (g < 0) return -1
+  const va = graph.corner[f * 3 + k]
+  const vb = graph.corner[f * 3 + ((k + 1) % 3)]
+  for (let e = 0; e < 3; e++) {
+    const x = graph.corner[g * 3 + e]
+    const y = graph.corner[g * 3 + ((e + 1) % 3)]
+    if ((x === va && y === vb) || (x === vb && y === va)) return e
+  }
+  return -1
+}
+
+/** In a zero-area face entered through edge `entry`, the other edge that holds `p`. */
+function exitThroughSliver(graph: SurfaceGraph, face: number, entry: number, p: THREE.Vector3): number {
+  let best = -1
+  let bestD = Infinity
+  for (let k = 0; k < 3; k++) {
+    if (k === entry) continue
+    corner(graph, face, k, _a)
+    corner(graph, face, k + 1, _b)
+    _e.subVectors(_b, _a)
+    const len2 = _e.lengthSq()
+    if (len2 < 1e-18) continue
+    const t = Math.min(1, Math.max(0, _m.subVectors(p, _a).dot(_e) / len2))
+    const d = _m.copy(_a).addScaledVector(_e, t).distanceToSquared(p)
+    if (d < bestD) {
+      bestD = d
+      best = k
+    }
+  }
+  return best
+}
+
+function sampleOf(state: WalkState): WrapSample {
+  return {
+    point: state.p.clone(),
+    normal: new THREE.Vector3().crossVectors(state.tx, state.ty).normalize(),
+    face: state.face,
+  }
+}
+
+/**
+ * Walk to every grid vertex. `xs[i]` / `ys[j]` are sticker-plane offsets (mm)
+ * from the centre (+y = image top). Returns samples in row-major order
+ * (j * xs.length + i), null where the walk ran off an open edge.
+ */
+export function wrapGrid(
+  bvh: MeshBVH,
+  origin: THREE.Vector3,
+  frame: { x: THREE.Vector3; y: THREE.Vector3; z: THREE.Vector3 },
+  xs: number[],
+  ys: number[],
+): (WrapSample | null)[] {
+  const graph = surfaceGraph(bvh)
+  const out: (WrapSample | null)[] = new Array(xs.length * ys.length).fill(null)
+  const near = bvh.closestPointToPoint(origin)
+  if (!near) return out
+
+  // Start frame: the sticker axes laid into the clicked face, normal outward.
+  const start: WalkState = {
+    face: near.faceIndex,
+    p: near.point.clone(),
+    tx: frame.x.clone(),
+    ty: frame.y.clone(),
+    entry: -1,
+  }
+  intoPlane(graph, start.face, start.tx)
+  if (start.tx.lengthSq() < 1e-12) {
+    // Clicked face is perpendicular to the sticker x axis: fall back to y × n.
+    start.tx.copy(frame.y).cross(frame.z)
+    intoPlane(graph, start.face, start.tx)
+  }
+  start.tx.normalize()
+  start.ty.copy(frame.z).cross(start.tx)
+  intoPlane(graph, start.face, start.ty)
+  start.ty.addScaledVector(start.tx, -start.ty.dot(start.tx)).normalize()
+  // Keep the image facing out: tx × ty must agree with the placement normal.
+  corner(graph, start.face, 0, _a)
+  corner(graph, start.face, 1, _b)
+  corner(graph, start.face, 2, _c)
+  _n.subVectors(_b, _a).cross(_t.subVectors(_c, _a))
+  if (_n.dot(frame.z) < 0) _n.negate()
+  if (_t.crossVectors(start.tx, start.ty).dot(_n) < 0) start.ty.negate()
+
+  /** Visit offsets in walking order from 0 outward, on one side. */
+  const side = (values: number[], positive: boolean) =>
+    values
+      .map((v, i) => ({ v, i }))
+      .filter(({ v }) => (positive ? v >= 0 : v < 0))
+      .sort((p, q) => Math.abs(p.v) - Math.abs(q.v))
+
+  const columns = new Array<WalkState | null>(xs.length).fill(null)
+  for (const positive of [true, false]) {
+    const state = cloneState(start)
+    let at = 0
+    for (const { v, i } of side(xs, positive)) {
+      if (!walk(graph, state, 'x', positive ? 1 : -1, Math.abs(v) - at)) break
+      at = Math.abs(v)
+      columns[i] = cloneState(state)
+    }
+  }
+
+  for (let i = 0; i < xs.length; i++) {
+    const column = columns[i]
+    if (!column) continue
+    for (const positive of [true, false]) {
+      const state = cloneState(column)
+      // A rib starts on the spine: the spine's entry edge means nothing here.
+      state.entry = -1
+      let at = 0
+      for (const { v, i: j } of side(ys, positive)) {
+        if (!walk(graph, state, 'y', positive ? 1 : -1, Math.abs(v) - at)) break
+        at = Math.abs(v)
+        out[j * xs.length + i] = sampleOf(state)
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Overlap layer per cell (0 = on the model, 1 = lapping over one layer of
+ * itself, …). Cells are laid in order of how far the wrap travelled to reach
+ * them; a cell lands on top of any earlier cell of the same sticker that sits
+ * at the same spot facing the same way.
+ */
+export function wrapOverlapLayers(
+  hits: ({ point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null)[],
+  gridW: number,
+  gridH: number,
+  width: number,
+  height: number,
+): Uint8Array {
+  const layers = new Uint8Array(gridW * gridH)
+  const cols = gridW + 1
+  const cellW = width / gridW
+  const cellH = height / gridH
+  type Cell = { index: number; gx: number; gy: number; c: THREE.Vector3; n: THREE.Vector3; order: number }
+  const cells: Cell[] = []
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const corners = [
+        hits[gy * cols + gx],
+        hits[gy * cols + gx + 1],
+        hits[(gy + 1) * cols + gx],
+        hits[(gy + 1) * cols + gx + 1],
+      ]
+      if (corners.some((h) => !h)) continue
+      const c = new THREE.Vector3()
+      const n = new THREE.Vector3()
+      for (const h of corners) {
+        c.add(h!.point)
+        n.add(h!.normal)
+      }
+      c.multiplyScalar(0.25)
+      n.normalize()
+      // Laying order, as with vinyl: from the placement point outward, the
+      // -x half first and the +x half after it (likewise for y), so where
+      // the two ends meet the +x end lies wholly on top of the -x end.
+      const du = ((gx + 0.5) / gridW - 0.5) * width
+      const dv = ((gy + 0.5) / gridH - 0.5) * height
+      const order = Math.abs(du) + (du >= 0 ? width : 0) + Math.abs(dv) + (dv >= 0 ? height : 0)
+      cells.push({ index: gy * gridW + gx, gx, gy, c, n, order })
+    }
+  }
+  if (!cells.length) return layers
+
+  // Two sheets overlap when cell centres are within about half a cell.
+  const radius = 0.6 * Math.hypot(cellW, cellH)
+  const hashSize = radius
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`
+  const grid = new Map<string, Cell[]>()
+  const placed = (cell: Cell) => {
+    const k = key(
+      Math.floor(cell.c.x / hashSize),
+      Math.floor(cell.c.y / hashSize),
+      Math.floor(cell.c.z / hashSize),
+    )
+    const list = grid.get(k)
+    if (list) list.push(cell)
+    else grid.set(k, [cell])
+  }
+  cells.sort((p, q) => p.order - q.order)
+  // Cells this close in the grid are neighbours on one sheet, not an overlap.
+  const nearCells = 3
+  for (const cell of cells) {
+    const hx = Math.floor(cell.c.x / hashSize)
+    const hy = Math.floor(cell.c.y / hashSize)
+    const hz = Math.floor(cell.c.z / hashSize)
+    let layer = 0
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const list = grid.get(key(hx + dx, hy + dy, hz + dz))
+          if (!list) continue
+          for (const other of list) {
+            if (Math.abs(other.gx - cell.gx) <= nearCells && Math.abs(other.gy - cell.gy) <= nearCells) {
+              continue
+            }
+            if (other.n.dot(cell.n) < 0.5) continue
+            if (other.c.distanceToSquared(cell.c) > radius * radius) continue
+            layer = Math.max(layer, layers[other.index] + 1)
+          }
+        }
+      }
+    }
+    layers[cell.index] = Math.min(255, layer)
+    placed(cell)
+  }
+  return layers
+}

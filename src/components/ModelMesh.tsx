@@ -3,17 +3,19 @@ import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import {
-  buildProjectedPreviewPatch,
-  previewStackExtraOffset,
-  projectFieldForSticker,
-} from '../lib/projectedStickers'
+  modelUpAxis,
+  rotationAfterMove,
+  sizeForAspect,
+  stickerMatchThicknessMm,
+  uprightRotation,
+} from '../lib/stickerFrame'
+import { loadImage } from '../lib/color'
+import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
 import {
-  averageStackLift,
-  resolveFilamentStack,
   resolveStandardStack,
   STACK_GAP_MM,
+  type ResolvedStackLayer,
 } from '../lib/stickerStack'
 import {
   defaultStickerSize,
@@ -23,11 +25,35 @@ import {
   type ModelKind,
 } from '../lib/loadModelGeometry'
 
-type PlaceHit = {
+export type PlaceHit = {
   position: [number, number, number]
   normal: [number, number, number]
+  /** The model's up axis (file coordinates) — new stickers stand upright on it. */
+  up?: [number, number, number]
   /** Default sticker edge (mm) for this model. */
   size?: number
+  /** Pending image width / height, so new stickers keep the image's shape. */
+  aspect?: number
+}
+
+/** width / height of an image, or null until it has loaded. */
+function useImageAspect(url: string | null): number | null {
+  const [state, setState] = useState<{ url: string; aspect: number } | null>(null)
+  useEffect(() => {
+    if (!url) return
+    let cancelled = false
+    loadImage(url)
+      .then((img) => {
+        const w = img.naturalWidth || img.width
+        const h = img.naturalHeight || img.height
+        if (!cancelled && w > 0 && h > 0) setState({ url, aspect: w / h })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [url])
+  return url && state?.url === url ? state.aspect : null
 }
 
 function localHit(e: {
@@ -57,6 +83,7 @@ export function ModelMesh({
   selectedStickerId,
   placeMode,
   pendingImage,
+  repositioning,
   colorMode,
   filaments,
   objectFilament,
@@ -71,6 +98,8 @@ export function ModelMesh({
   selectedStickerId: string | null
   placeMode: boolean
   pendingImage: string | null
+  /** Placement is moving the selected sticker rather than adding a new one. */
+  repositioning?: boolean
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
@@ -122,6 +151,8 @@ export function ModelMesh({
     [prepared, kind],
   )
   const placeSize = useMemo(() => defaultStickerSize(prepared), [prepared])
+  const up = useMemo(() => modelUpAxis(kind), [kind])
+  const pendingAspect = useImageAspect(placeMode ? pendingImage : null)
 
   useEffect(() => {
     geometryRef.current = prepared
@@ -133,6 +164,37 @@ export function ModelMesh({
   useEffect(() => () => prepared?.dispose(), [prepared])
 
   const hoverHit = placeMode ? hover : null
+  const movingSticker = repositioning
+    ? (stickers.find((s) => s.id === selectedStickerId) ?? null)
+    : null
+  // The ghost shows exactly where and how the click will place the sticker.
+  const ghostSticker: Sticker | null =
+    placeMode && pendingImage && hoverHit
+      ? movingSticker
+        ? {
+            ...movingSticker,
+            id: 'ghost',
+            imageDataUrl: pendingImage,
+            position: hoverHit.position,
+            normal: hoverHit.normal,
+            rotation: rotationAfterMove(movingSticker, hoverHit.normal, up),
+          }
+        : {
+            id: 'ghost',
+            name: 'ghost',
+            imageDataUrl: pendingImage,
+            position: hoverHit.position,
+            normal: hoverHit.normal,
+            rotation: uprightRotation(hoverHit.normal, up),
+            ...sizeForAspect(placeSize, pendingAspect),
+            mode: 'color',
+            raiseMm: 0.4,
+            shellMm: 0.4,
+            maxColors: 8,
+            mapping: 'wrap',
+            wrapDeg: 110,
+          }
+      : null
 
   if (loadError) {
     return null
@@ -155,7 +217,12 @@ export function ModelMesh({
         onClick={(e) => {
           e.stopPropagation()
           if (!placeMode || !e.face) return
-          onPlace({ ...localHit(e), size: placeSize })
+          onPlace({
+            ...localHit(e),
+            up,
+            size: placeSize,
+            ...(pendingAspect ? { aspect: pendingAspect } : {}),
+          })
         }}
         onPointerMove={(e) => {
           if (!placeMode || !e.face) return
@@ -188,24 +255,10 @@ export function ModelMesh({
         />
       ))}
 
-      {placeMode && pendingImage && hoverHit && (
+      {ghostSticker && (
         <ProjectedSticker
           source={prepared}
-          sticker={{
-            id: 'ghost',
-            name: 'ghost',
-            imageDataUrl: pendingImage,
-            position: hoverHit.position,
-            normal: hoverHit.normal,
-            rotation: 0,
-            width: placeSize,
-            height: placeSize,
-            mode: 'color',
-            raiseMm: 0.4,
-            shellMm: 0.4,
-            maxColors: 8,
-            wrapDeg: 110,
-          }}
+          sticker={ghostSticker}
           stickers={stickers}
           selected={false}
           placeMode
@@ -259,64 +312,52 @@ function ProjectedSticker({
       : undefined,
   )
 
-  const [asyncLift, setAsyncLift] = useState(0)
-  const extraOffset = ghost || stackIndex <= 0 ? 0 : asyncLift
+  // Lower stack layers: the preview lifts each sample exactly as the export
+  // lifts that cell. Lift only depends on which lower cells are opaque and how
+  // thick they print, so the full-color resolver serves both modes.
+  const [lower, setLower] = useState<{
+    layers: ResolvedStackLayer[] | null
+    fallbackLift: number
+  } | null>(null)
+  const stacked = !ghost && stackIndex > 0
 
   useEffect(() => {
-    if (ghost || stackIndex <= 0) return
+    if (!stacked) return
     let cancelled = false
     const lowerStickers = stickers.slice(0, stackIndex)
     ;(async () => {
       try {
-        if (colorMode === 'filament' && filaments.length > 0) {
-          const layers = await resolveFilamentStack({
-            baseGeometry: source,
-            stickers: lowerStickers,
-            filaments,
-            objectFilament,
-          })
-          const lift = previewStackExtraOffset(source, sticker, layers)
-          if (!cancelled) setAsyncLift(lift)
-        } else {
-          const layers = await resolveStandardStack({
-            baseGeometry: source,
-            stickers: lowerStickers,
-            objectColorHex: objectFilament?.color ?? baseColor,
-          })
-          const field = projectFieldForSticker(source, sticker)
-          const lift = averageStackLift(field, layers)
-          if (!cancelled) setAsyncLift(lift)
-        }
+        const layers = await resolveStandardStack({
+          baseGeometry: source,
+          stickers: lowerStickers,
+          objectColorHex: baseColor,
+        })
+        if (!cancelled) setLower({ layers, fallbackLift: 0 })
       } catch {
         if (!cancelled) {
-          setAsyncLift(
-            lowerStickers.reduce(
+          setLower({
+            layers: null,
+            fallbackLift: lowerStickers.reduce(
               (s, L) => s + stickerMatchThicknessMm(L) + STACK_GAP_MM,
               0,
             ),
-          )
+          })
         }
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [
-    ghost,
-    stackIndex,
-    stickers,
-    source,
-    sticker,
-    colorMode,
-    filaments,
-    objectFilament,
-    baseColor,
-  ])
+  }, [stacked, stackIndex, stickers, source, baseColor])
+
+  const lowerLayers = stacked ? (lower?.layers ?? undefined) : undefined
+  const extraOffset = stacked ? (lower?.fallbackLift ?? 0) : 0
 
   const texture = useMemo(() => {
     const t = new THREE.TextureLoader().load(displayUrl)
     t.colorSpace = THREE.SRGBColorSpace
-    t.flipY = true
+    // Field UVs put v = 0 at the image's top row (same as the GLB export).
+    t.flipY = false
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
     return t
@@ -334,6 +375,7 @@ function ProjectedSticker({
         const next = await buildProjectedPreviewPatch(source, sticker, {
           ghost: !!ghost,
           extraOffsetMm: extraOffset,
+          lowerLayers,
         })
         if (cancelled) {
           next?.dispose()
@@ -349,7 +391,7 @@ function ProjectedSticker({
       cancelled = true
       built?.dispose()
     }
-  }, [source, sticker, ghost, extraOffset])
+  }, [source, sticker, ghost, extraOffset, lowerLayers])
 
   useEffect(() => () => patch?.dispose(), [patch])
 
