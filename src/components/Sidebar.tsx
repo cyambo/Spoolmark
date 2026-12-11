@@ -395,7 +395,7 @@ export function Sidebar({
               {store.filaments.map((f, i) => (
                 <option key={f.id} value={f.id}>
                   #{i + 1} {f.name}
-                  {f.td != null ? ` · TD ${f.td}` : ' · TD est.'}
+                  {f.td != null ? ` · TD ${f.tdApprox ? '~' : ''}${f.td}` : ' · TD est.'}
                 </option>
               ))}
             </select>
@@ -422,7 +422,8 @@ export function Sidebar({
                   />
                   <span className="meta">
                     #{i + 1} · {f.color}
-                    {f.td != null ? ` · TD ${f.td}` : ''}
+                    {f.td != null ? ` · TD ${f.tdApprox ? '~' : ''}${f.td}` : ' · TD est.'}
+                    {f.tdApprox ? ' (library)' : ''}
                     {f.source === 'td1s' ? ' · TD-1S' : ''}
                     {f.source === 'filamentcolors' ? ' · FilamentColors' : ''}
                     {store.baseFilamentId === f.id ? ' · object' : ''}
@@ -438,7 +439,7 @@ export function Sidebar({
                 />
                 <TdInput
                   value={f.td}
-                  onChange={(td) => store.updateFilament(f.id, { td })}
+                  onChange={(td) => store.updateFilament(f.id, { td, tdApprox: undefined })}
                 />
                 <button
                   type="button"

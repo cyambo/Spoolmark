@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   FILAMENTCOLORS_ATTRIBUTION,
+  catalogFacets,
+  loadFilamentColorsCatalog,
+  materialFamily,
   filamentColorsDisplayName,
   filterSnapshotSwatches,
   parseFilamentColorsSwatch,
@@ -25,7 +28,7 @@ test('parseFilamentColorsSwatch normalizes hex and nested fields', () => {
   assert.equal(s.hex, '#FF6600')
   assert.equal(s.manufacturer, 'Prusament')
   assert.equal(s.colorName, 'Orange')
-  assert.equal(s.tdIndex, 12)
+  assert.equal(s.td, 12)
   assert.equal(s.url, 'https://filamentcolors.xyz/swatch/42/')
 })
 
@@ -36,7 +39,7 @@ test('parseFilamentColorsSwatch rejects missing hex', () => {
   )
 })
 
-test('swatchToFilament never copies FilamentColors TD index as mm', () => {
+test('swatchToFilament imports FilamentColors TD as approximate mm', () => {
   const filament = swatchToFilament({
     id: 7,
     slug: 'x',
@@ -44,12 +47,13 @@ test('swatchToFilament never copies FilamentColors TD index as mm', () => {
     colorName: 'Basic Red',
     filamentType: 'PLA',
     hex: '#C12E1E',
-    tdIndex: 55,
+    td: 2.8,
     url: 'https://filamentcolors.xyz/swatch/7/',
   })
   assert.equal(filament.source, 'filamentcolors')
   assert.equal(filament.color, '#C12E1E')
-  assert.equal(filament.td, undefined)
+  assert.equal(filament.td, 2.8)
+  assert.equal(filament.tdApprox, true)
   assert.equal(filament.libraryId, 7)
   assert.equal(
     filamentColorsDisplayName({
@@ -59,7 +63,7 @@ test('swatchToFilament never copies FilamentColors TD index as mm', () => {
       colorName: 'Basic Red',
       filamentType: 'PLA',
       hex: '#C12E1E',
-      tdIndex: 55,
+      td: 55,
       url: 'https://filamentcolors.xyz/swatch/7/',
     }),
     'Bambu Lab Basic Red',
@@ -75,7 +79,7 @@ test('filterSnapshotSwatches ranks brand+color matches', () => {
       colorName: 'Basic Red',
       filamentType: 'PLA',
       hex: '#C12E1E',
-      tdIndex: null,
+      td: null,
       url: 'https://filamentcolors.xyz/swatch/1/',
     },
     {
@@ -85,7 +89,7 @@ test('filterSnapshotSwatches ranks brand+color matches', () => {
       colorName: 'PolyTerra Red',
       filamentType: 'PLA',
       hex: '#AA0000',
-      tdIndex: null,
+      td: null,
       url: 'https://filamentcolors.xyz/swatch/2/',
     },
   ]
@@ -112,7 +116,7 @@ test('searchFilamentColors uses bundled snapshot via fetchImpl', async () => {
             colorName: 'Cotton White',
             filamentType: 'PLA',
             hex: '#F4F1EA',
-            tdIndex: 8,
+            td: 8,
           },
         ],
       }),
@@ -132,4 +136,94 @@ test('searchFilamentColors uses bundled snapshot via fetchImpl', async () => {
 test('searchFilamentColors returns empty for blank query', async () => {
   const results = await searchFilamentColors({ query: '   ' })
   assert.deepEqual(results, [])
+})
+
+test('swatchToFilament leaves TD unset when the swatch has none', () => {
+  const filament = swatchToFilament({
+    id: 3,
+    slug: 'c',
+    manufacturer: 'COEX',
+    colorName: 'Pumpkin Orange',
+    filamentType: 'PLA',
+    hex: '#E87336',
+    td: null,
+    url: 'https://filamentcolors.xyz/swatch/3/',
+  })
+  assert.equal(filament.td, undefined)
+  assert.equal(filament.tdApprox, undefined)
+})
+
+test('parseFilamentColorsSwatch clamps TD to 100 and drops non-positive TD', () => {
+  const base = { id: 5, hex_color: '#ffffff' }
+  assert.equal(parseFilamentColorsSwatch({ ...base, td: 140 })?.td, 100)
+  assert.equal(parseFilamentColorsSwatch({ ...base, td: 0 })?.td, null)
+  assert.equal(parseFilamentColorsSwatch({ ...base, td: null })?.td, null)
+})
+
+test('materialFamily groups product lines into base materials', () => {
+  assert.equal(materialFamily('PLA Extrafill'), 'PLA')
+  assert.equal(materialFamily('Panchroma Starlight'), 'PLA')
+  assert.equal(materialFamily('PolyLite PETG'), 'PETG')
+  assert.equal(materialFamily('CPE HG100'), 'PETG')
+  assert.equal(materialFamily('PCTG'), 'PCTG')
+  assert.equal(materialFamily('Flexfill TPU 98A'), 'TPU')
+  assert.equal(materialFamily('PLA/TPU'), 'TPU')
+  assert.equal(materialFamily('rABS'), 'ABS')
+  assert.equal(materialFamily('ASA Extrafill'), 'ASA')
+  assert.equal(materialFamily('PC Blend'), 'PC')
+  assert.equal(materialFamily('PAHT-CF'), 'Nylon')
+  assert.equal(materialFamily('HIPS'), 'Other')
+})
+
+const browseCatalog: FilamentColorsSwatch[] = [
+  { id: 1, slug: 'a', manufacturer: 'Prusament', colorName: 'Galaxy Black', filamentType: 'PLA', hex: '#222222', td: 0.4, url: 'u1' },
+  { id: 2, slug: 'b', manufacturer: 'Prusament', colorName: 'Azure Blue', filamentType: 'PETG', hex: '#2255AA', td: null, url: 'u2' },
+  { id: 3, slug: 'c', manufacturer: 'Bambu Lab', colorName: 'Basic Red', filamentType: 'PLA Basic', hex: '#C12E1E', td: 3.1, url: 'u3' },
+  { id: 4, slug: 'd', manufacturer: 'Prusament', colorName: 'Army Green', filamentType: 'PLA', hex: '#445533', td: null, url: 'u4' },
+]
+
+test('filterSnapshotSwatches browses by brand without a query, sorted by colour', () => {
+  const hits = filterSnapshotSwatches(browseCatalog, '', 10, { brand: 'Prusament' })
+  assert.deepEqual(hits.map((s) => s.id), [4, 2, 1])
+})
+
+test('filterSnapshotSwatches combines material, has-TD and query filters', () => {
+  assert.deepEqual(
+    filterSnapshotSwatches(browseCatalog, '', 10, { family: 'PLA', withTd: true }).map((s) => s.id),
+    [3, 1],
+  )
+  assert.deepEqual(
+    filterSnapshotSwatches(browseCatalog, 'black', 10, { family: 'PLA' }).map((s) => s.id),
+    [1],
+  )
+  assert.deepEqual(filterSnapshotSwatches(browseCatalog, '', 10), [])
+})
+
+test('catalogFacets counts brands, material families and TD coverage', () => {
+  const f = catalogFacets(browseCatalog)
+  assert.deepEqual(f.brands, [
+    { name: 'Bambu Lab', count: 1 },
+    { name: 'Prusament', count: 3 },
+  ])
+  assert.deepEqual(f.families, [
+    { name: 'PLA', count: 3 },
+    { name: 'PETG', count: 1 },
+  ])
+  assert.equal(f.withTd, 2)
+})
+
+test('snapshot loader still reads the legacy tdIndex key as mm', async () => {
+  resetFilamentColorsSnapshotCache()
+  const fetchImpl: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        swatches: [
+          { id: 1, slug: 'x', manufacturer: 'A', colorName: 'B', filamentType: 'PLA', hex: '#111111', tdIndex: 0.3 },
+        ],
+      }),
+      { status: 200 },
+    )
+  const rows = await loadFilamentColorsCatalog(fetchImpl)
+  assert.equal(rows[0].td, 0.3)
+  resetFilamentColorsSnapshotCache()
 })

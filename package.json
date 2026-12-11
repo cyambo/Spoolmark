@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "licenses:generate": "node scripts/generate-third-party-notices.mjs",
     "licenses:check": "node scripts/check-licenses.mjs",
-    "licenses": "npm run licenses:generate && npm run licenses:check"
+    "licenses": "npm run licenses:generate && npm run licenses:check",
+    "data:filamentcolors": "tsx scripts/update-filamentcolors-snapshot.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
