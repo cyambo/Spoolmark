@@ -4,6 +4,7 @@ import type { Filament, Sticker } from '../types'
 import {
   buildFilamentMixPalette,
   MIX_CANDIDATE_LIMIT,
+  type MixPrintSettings,
   posterizeImageToMixes,
   selectMixesForImage,
 } from '../lib/color'
@@ -41,6 +42,8 @@ export function usePosterizedImage(
     stickerId: string
     /** Read inside the effect — avoid touching refs during render. */
     getBaseGeometry: () => BufferGeometry | null
+    /** Blend-ratio limits (layer height etc.). */
+    print?: MixPrintSettings
   },
 ): string {
   const filamentKey = filaments
@@ -52,7 +55,7 @@ export function usePosterizedImage(
   // Everything the stack resolve reads: placement (projection field), image and
   // print settings of this sticker and every one below it.
   const stackKey = stack
-    ? `${stack.stickerId}::${stack.stickers
+    ? `${stack.stickerId}::${stack.print ? `${stack.print.layerHeightMm}/${stack.print.sublayers}/${stack.print.layerLimited}` : 'free'}::${stack.stickers
         .map(
           (s) =>
             `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
@@ -82,6 +85,7 @@ export function usePosterizedImage(
             stickerId: stack.stickerId,
             filaments,
             objectFilament,
+            print: stack.print,
           })
         } else {
           const palette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {

@@ -258,6 +258,67 @@ export function matchColorHex(mix: FilamentMix): string {
   return mix.apparentColor || mix.color
 }
 
+/** Print settings that limit which blend ratios a thin shell can show. */
+export type MixPrintSettings = {
+  /** Slicer layer height (mm). */
+  layerHeightMm: number
+  /** Slicer splits each layer into two passes ("Mixed color sublayer"). */
+  sublayers: boolean
+  /** False when mixes print as solid colours (PrusaSlicer): no layer limit. */
+  layerLimited: boolean
+}
+
+export const DEFAULT_LAYER_HEIGHT_MM = 0.2
+
+/**
+ * Layer counts at or above this print every ratio in the palette within
+ * tolerance (tested), so they are all treated alike.
+ */
+export const UNLIMITED_LAYERS = 8
+
+/** Largest error allowed between a mix's ratio and what its layers give (75/25 in 3 layers passes; 62.5/37.5 in 2 does not). */
+const RATIO_TOLERANCE = 0.1
+
+/**
+ * Blend layers (or sub-layers) a shell of `thicknessMm` crosses where the
+ * surface normal has build-axis component `normalZ`. Slicer mixes give each
+ * filament a share of layers, so a flat top only `thickness / layerHeight`
+ * layers deep can't show fine ratios; on a wall the shell spans many layers.
+ */
+export function blendLayersAt(
+  thicknessMm: number,
+  normalZ: number,
+  print: MixPrintSettings,
+): number {
+  if (!print.layerLimited) return UNLIMITED_LAYERS
+  const h = Math.max(0.01, print.layerHeightMm)
+  const vertical = thicknessMm / Math.max(Math.abs(normalZ), 1e-3)
+  const layers = Math.max(1, Math.floor(vertical / h + 1e-6)) * (print.sublayers ? 2 : 1)
+  return Math.min(UNLIMITED_LAYERS, layers)
+}
+
+/**
+ * Whether `layers` layers can be shared out close to the mix's ratios
+ * (largest-remainder rounding, every filament at least one layer).
+ */
+export function mixPrintableInLayers(
+  components: { ratio: number }[],
+  layers: number,
+): boolean {
+  if (components.length <= 1) return true
+  if (layers < components.length) return false
+  const exact = components.map((c) => c.ratio * layers)
+  const alloc = exact.map(Math.floor)
+  let left = layers - alloc.reduce((a, b) => a + b, 0)
+  const order = exact.map((e, i) => ({ i, r: e - Math.floor(e) })).sort((a, b) => b.r - a.r)
+  for (const { i } of order) {
+    if (left <= 0) break
+    alloc[i]++
+    left--
+  }
+  return alloc.every((n, i) => n >= 1 && Math.abs(n / layers - components[i].ratio) <= RATIO_TOLERANCE)
+}
+
 /**
  * Candidate pool size for choosing a sticker's mixes. Larger than the 32 slots
  * a sticker can use: the image decides which of these are worth a slot.
@@ -413,6 +474,8 @@ export function selectMixIndicesForPixels(
   rgba: ArrayLike<number>,
   palette: FilamentMix[],
   n: number,
+  /** Per pixel: blend layers available there (see blendLayersAt). Omit = no limit. */
+  layers?: ArrayLike<number>,
 ): number[] {
   const selected = new Set<number>()
   palette.forEach((m, i) => {
@@ -420,20 +483,26 @@ export function selectMixIndicesForPixels(
   })
   if (selected.size >= n || selected.size >= palette.length) return [...selected].sort((a, b) => a - b)
 
-  // Histogram of opaque pixels on a 5-bit grid keeps the work small.
-  const hist = new Map<number, { rgb: Rgb; count: number }>()
+  // Histogram of opaque pixels on a 5-bit grid (and layer count) keeps the work small.
+  const hist = new Map<number, { rgb: Rgb; layers: number; count: number }>()
   for (let o = 0; o + 3 < rgba.length; o += 4) {
     if (rgba[o + 3] < 24) continue
-    const key = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)
+    const L = layers ? Math.max(1, Math.min(UNLIMITED_LAYERS, Math.round(layers[o / 4]))) : UNLIMITED_LAYERS
+    const key = (((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)) * 16 + L
     const h = hist.get(key)
     if (h) h.count++
-    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, count: 1 })
+    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, layers: L, count: 1 })
   }
   const bins = [...hist.values()]
   const binLab = bins.map((b) => rgbToLab(b.rgb))
   const palLab = palette.map((m) => rgbToLab(hexToRgb(matchColorHex(m))))
+  // printable[L][pi]: can mix pi print where only L blend layers exist?
+  const printable = Array.from({ length: UNLIMITED_LAYERS + 1 }, (_, L) =>
+    palette.map((m) => mixPrintableInLayers(m.components, Math.max(1, L))),
+  )
 
-  const dist = (bi: number, pi: number) => Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+  const dist = (bi: number, pi: number) =>
+    printable[bins[bi].layers][pi] ? Math.sqrt(labDistSq(binLab[bi], palLab[pi])) : Infinity
   const best = bins.map((_, bi) => {
     let d = Infinity
     for (const pi of selected) d = Math.min(d, dist(bi, pi))

@@ -20,6 +20,10 @@ export interface SpoolmarkProject {
   modelName: string | null
   /** Model file as base64 data URL (stl/obj) when saved with geometry */
   modelDataUrl: string | null
+  /** Slicer layer height (mm) used to limit blend ratios. Missing in older files. */
+  layerHeightMm?: number
+  /** Slicer "Mixed color sublayer" (two passes per layer). */
+  mixSublayers?: boolean
 }
 
 /** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
@@ -73,6 +77,9 @@ export function parseProject(json: string): ParsedProject {
     stickers,
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
+    layerHeightMm:
+      typeof raw.layerHeightMm === 'number' && raw.layerHeightMm > 0 ? raw.layerHeightMm : undefined,
+    mixSublayers: typeof raw.mixSublayers === 'boolean' ? raw.mixSublayers : undefined,
   }
 }
 

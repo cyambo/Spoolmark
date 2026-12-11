@@ -102,3 +102,14 @@ const sample: SpoolmarkProject = {
 }
 
 console.log('projectFile.test.ts: ok')
+
+{
+  // Layer settings round-trip; older files without them leave them unset.
+  const withLayers = parseProject(serializeProject({ ...sample, layerHeightMm: 0.12, mixSublayers: true }))
+  assert.equal(withLayers.layerHeightMm, 0.12)
+  assert.equal(withLayers.mixSublayers, true)
+  const old = parseProject(serializeProject(sample))
+  assert.equal(old.layerHeightMm, undefined)
+  assert.equal(old.mixSublayers, undefined)
+  console.log('ok - layerSettingsRoundTrip')
+}

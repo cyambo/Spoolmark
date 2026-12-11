@@ -27,13 +27,15 @@ import {
   renderTextSticker,
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
-import { loadImage } from '../lib/color'
+import { DEFAULT_LAYER_HEIGHT_MM, loadImage, type MixPrintSettings } from '../lib/color'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
+const LAYER_HEIGHT_KEY = 'spoolmark-layer-height'
+const SUBLAYERS_KEY = 'spoolmark-mix-sublayers'
 const HISTORY_LIMIT = 40
 
 function loadFilaments(): Filament[] {
@@ -60,6 +62,16 @@ function defaultFilaments(): Filament[] {
 function loadMode(): AppColorMode {
   const v = localStorage.getItem(MODE_KEY)
   return v === 'filament' ? 'filament' : 'standard'
+}
+
+export function clampLayerHeight(mm: number): number {
+  if (!Number.isFinite(mm)) return DEFAULT_LAYER_HEIGHT_MM
+  return Math.min(0.6, Math.max(0.04, Math.round(mm * 100) / 100))
+}
+
+function loadLayerHeight(): number {
+  const v = localStorage.getItem(LAYER_HEIGHT_KEY)
+  return v == null ? DEFAULT_LAYER_HEIGHT_MM : clampLayerHeight(Number(v))
 }
 
 function loadSlicerTarget(): SlicerTarget {
@@ -148,6 +160,10 @@ export function useAppStore() {
   const [baseColor, setBaseColor] = useState(
     () => localStorage.getItem(BASE_COLOR_KEY) || '#D8D2C8',
   )
+  const [layerHeightMm, setLayerHeightState] = useState(() => loadLayerHeight())
+  const [mixSublayers, setMixSublayers] = useState(
+    () => localStorage.getItem(SUBLAYERS_KEY) === '1',
+  )
   const [status, setStatus] = useState<string | null>(null)
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
@@ -227,6 +243,22 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(BASE_COLOR_KEY, baseColor)
   }, [baseColor])
+
+  useEffect(() => {
+    localStorage.setItem(LAYER_HEIGHT_KEY, String(layerHeightMm))
+  }, [layerHeightMm])
+
+  useEffect(() => {
+    localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
+  }, [mixSublayers])
+
+  const setLayerHeightMm = useCallback((mm: number) => setLayerHeightState(clampLayerHeight(mm)), [])
+
+  /** Blend-ratio limits for matching; PrusaSlicer prints mixes as solid slots. */
+  const mixPrint = useMemo<MixPrintSettings>(
+    () => ({ layerHeightMm, sublayers: mixSublayers, layerLimited: slicerTarget !== 'prusa' }),
+    [layerHeightMm, mixSublayers, slicerTarget],
+  )
 
   const resolvedBaseFilamentId =
     filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
@@ -614,8 +646,12 @@ export function useAppStore() {
       stickers: cloneStickers(stickers),
       modelName,
       modelDataUrl,
+      layerHeightMm,
+      mixSublayers,
     }
   }, [
+    layerHeightMm,
+    mixSublayers,
     colorMode,
     slicerTarget,
     baseColor,
@@ -659,6 +695,8 @@ export function useAppStore() {
         ),
       )
       setBaseFilamentIdState(project.baseFilamentId)
+      if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
+      if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
       setModelName(project.modelName)
       setModelDataUrl(project.modelDataUrl)
       setModelUrl(nextUrl)
@@ -680,6 +718,11 @@ export function useAppStore() {
   )
 
   return {
+    layerHeightMm,
+    setLayerHeightMm,
+    mixSublayers,
+    setMixSublayers,
+    mixPrint,
     colorMode,
     setColorMode,
     slicerTarget,

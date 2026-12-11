@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
+import { loadImage, matchColorHex, quantizeStickerToPalette, type MixPrintSettings } from './color'
 import {
   assignmentsForLayer,
   cellLiftsFor,
@@ -222,6 +222,7 @@ export async function buildProjectedMixParts(
     objectFilament: Filament | null
     /** Precomputed full stack; avoids N re-resolves during export. */
     resolved?: ResolvedStackLayer[]
+    print?: MixPrintSettings
   },
 ): Promise<Map<number, THREE.BufferGeometry>> {
   if (mixes.length === 0 && !stack) return new Map()
@@ -234,6 +235,7 @@ export async function buildProjectedMixParts(
         stickers: stack.stickers,
         filaments: stack.filaments,
         objectFilament: stack.objectFilament,
+        print: stack.print,
       }))
     const index = stack.stickers.findIndex((s) => s.id === sticker.id)
     if (index < 0) return new Map()

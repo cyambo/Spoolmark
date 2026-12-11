@@ -11,8 +11,12 @@ import {
   loadImage,
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
+  blendLayersAt,
+  mixPrintableInLayers,
   rgbToHex,
-  selectMixesForImage,
+  selectMixIndicesForPixels,
+  UNLIMITED_LAYERS,
+  type MixPrintSettings,
 } from './color'
 import { projectStickerFieldCached, type ProjectionField } from './stickerProjection'
 import { stickerMatchThicknessMm } from './stickerFrame'
@@ -248,8 +252,10 @@ export async function resolveFilamentStack(options: {
   stickers: Sticker[]
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Layer height etc. Omit = no layer limit on blend ratios. */
+  print?: MixPrintSettings
 }): Promise<ResolvedStackLayer[]> {
-  const { baseGeometry, stickers, filaments, objectFilament } = options
+  const { baseGeometry, stickers, filaments, objectFilament, print } = options
   const objectColor = objectFilament?.color ?? '#CCCCCC'
   const resolved: ResolvedStackLayer[] = []
 
@@ -258,63 +264,81 @@ export async function resolveFilamentStack(options: {
     const thicknessMm = stickerMatchThicknessMm(sticker)
     const field = await projectField(baseGeometry, sticker)
     const image = await loadImageData(sticker.imageDataUrl)
+    const nCells = field.gridW * field.gridH
+    const centers = fieldCellCenters(field)
 
+    // Sample every printable cell once: its pixel and how many blend layers
+    // the shell spans there (file Z is the build axis in the exported 3MF).
+    const rgbaCells = new Uint8ClampedArray(nCells * 4)
+    const layers = new Uint8Array(nCells)
+    for (let gy = 0; gy < field.gridH; gy++) {
+      for (let gx = 0; gx < field.gridW; gx++) {
+        const i = gy * field.gridW + gx
+        const center = centers[i]
+        if (!center) continue
+        const rgba = sampleImageData(image, (gx + 0.5) / field.gridW, (gy + 0.5) / field.gridH)
+        rgbaCells.set([rgba.r, rgba.g, rgba.b, rgba.a], i * 4)
+        layers[i] = print ? blendLayersAt(thicknessMm, center.n.z, print) : UNLIMITED_LAYERS
+      }
+    }
+
+    // Choose this sticker's mixes from its own cells, so a blend only earns a
+    // slot where the shell has the layers to print it.
     const basePalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
       objectFilament,
       thicknessMm,
     })
     const k = Math.min(32, Math.max(filaments.length, sticker.maxColors))
-    const mixes = await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
-
+    const mixes = selectMixIndicesForPixels(rgbaCells, basePalette, k, layers).map(
+      (i) => basePalette[i],
+    )
     const mixTds = mixes.map((m) => mixTd(m, filaments))
-    const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
-    const centers = fieldCellCenters(field)
+    const printableAt = new Map<number, boolean[]>()
+    const printable = (L: number) => {
+      let row = printableAt.get(L)
+      if (!row) {
+        row = mixes.map((m) => mixPrintableInLayers(m.components, L))
+        printableAt.set(L, row)
+      }
+      return row
+    }
 
-    for (let gy = 0; gy < field.gridH; gy++) {
-      for (let gx = 0; gx < field.gridW; gx++) {
-        const u = (gx + 0.5) / field.gridW
-        const v = (gy + 0.5) / field.gridH
-        const rgba = sampleImageData(image, u, v)
-        if (rgba.a < 24) continue
+    const cells: (StackLayerCell | null)[] = new Array(nCells).fill(null)
+    for (let i = 0; i < nCells; i++) {
+      const center = centers[i]
+      const o = i * 4
+      if (!center || rgbaCells[o + 3] < 24) continue
+      const rgba = { r: rgbaCells[o], g: rgbaCells[o + 1], b: rgbaCells[o + 2], a: rgbaCells[o + 3] }
+      const under = undercolorAtPoint(resolved, center.c, objectColor, center.n)
+      const ok = printable(layers[i])
 
-        const center = centers[gy * field.gridW + gx]
-        if (!center) continue
-        const under = undercolorAtPoint(resolved, center.c, objectColor, center.n)
-
-        // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
-        // no partial coverage on the part. So match what the artist sees (the
-        // pixel over the undercolour, by its alpha) against what the shell
-        // really prints (the mix over the undercolour at full coverage).
-        const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
-        let best = 0
-        let bestDist = Infinity
-        let bestHex = under
-        for (let mi = 0; mi < mixes.length; mi++) {
-          const apparent = apparentOverBase(
-            mixes[mi].color,
-            under,
-            mixTds[mi],
-            thicknessMm,
-          )
-          const d = colorDistance(target, hexToRgb(apparent))
-          if (d < bestDist) {
-            bestDist = d
-            best = mi
-            bestHex = apparent
-          }
+      // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
+      // no partial coverage on the part. So match what the artist sees (the
+      // pixel over the undercolour, by its alpha) against what the shell
+      // really prints (the mix over the undercolour at full coverage).
+      const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
+      let best = -1
+      let bestDist = Infinity
+      let bestHex = under
+      for (let mi = 0; mi < mixes.length; mi++) {
+        if (!ok[mi]) continue
+        const apparent = apparentOverBase(mixes[mi].color, under, mixTds[mi], thicknessMm)
+        const d = colorDistance(target, hexToRgb(apparent))
+        if (d < bestDist) {
+          bestDist = d
+          best = mi
+          bestHex = apparent
         }
+      }
+      if (best < 0) continue // no filaments at all
 
-        const mix = mixes[best]
-        const td = mixTds[best]
-        const compositedHex = bestHex
-        cells[gy * field.gridW + gx] = {
-          recipeHex: mix.color,
-          compositedHex,
-          td,
-          thicknessMm,
-          alpha: rgba.a,
-          mixIndex: best,
-        }
+      cells[i] = {
+        recipeHex: mixes[best].color,
+        compositedHex: bestHex,
+        td: mixTds[best],
+        thicknessMm,
+        alpha: rgba.a,
+        mixIndex: best,
       }
     }
 
@@ -334,8 +358,9 @@ export async function posterizeStickerInStack(options: {
   stickerId: string
   filaments: Filament[]
   objectFilament: Filament | null
+  print?: MixPrintSettings
 }): Promise<string> {
-  const { baseGeometry, stickers, stickerId, filaments, objectFilament } = options
+  const { baseGeometry, stickers, stickerId, filaments, objectFilament, print } = options
   const index = stickerIndex(stickers, stickerId)
   if (index < 0) throw new Error('Sticker not in stack')
 
@@ -346,6 +371,7 @@ export async function posterizeStickerInStack(options: {
     stickers: slice,
     filaments,
     objectFilament,
+    print,
   })
   const layer = layers[layers.length - 1]
   const { field, cells } = layer

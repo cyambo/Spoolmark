@@ -10,7 +10,10 @@ import {
   estimateTd,
   hexToRgb,
   rgbToLab,
+  blendLayersAt,
+  mixPrintableInLayers,
   selectMixIndicesForPixels,
+  UNLIMITED_LAYERS,
   transmissionThrough,
 } from './color'
 import type { Filament } from '../types'
@@ -161,7 +164,63 @@ function testGreedySelectionCoversImageColors() {
   assert.equal(selectMixIndicesForPixels(px, palette, 10).length, 3)
 }
 
+function testLayerCountFollowsSlope() {
+  const print = { layerHeightMm: 0.2, sublayers: false, layerLimited: true }
+  assert.equal(blendLayersAt(0.4, 1, print), 2) // flat top: 0.4 / 0.2
+  assert.equal(blendLayersAt(0.4, -1, print), 2) // underside too
+  assert.equal(blendLayersAt(0.1, 1, print), 1) // thinner than a layer still prints one
+  assert.equal(blendLayersAt(0.4, 1, { ...print, sublayers: true }), 4)
+  assert.equal(blendLayersAt(0.4, 0.5, print), 4) // 60° slope spans twice the height
+  assert.equal(blendLayersAt(0.4, 0, print), UNLIMITED_LAYERS) // wall
+  assert.equal(blendLayersAt(0.4, 1, { ...print, layerLimited: false }), UNLIMITED_LAYERS)
+}
+
+function testWhichRatiosFitInLayers() {
+  const mix = (...r: number[]) => r.map((ratio) => ({ ratio }))
+  assert.equal(mixPrintableInLayers(mix(1), 1), true)
+  assert.equal(mixPrintableInLayers(mix(0.5, 0.5), 1), false)
+  assert.equal(mixPrintableInLayers(mix(0.5, 0.5), 2), true)
+  assert.equal(mixPrintableInLayers(mix(0.75, 0.25), 2), false)
+  assert.equal(mixPrintableInLayers(mix(0.75, 0.25), 4), true)
+  assert.equal(mixPrintableInLayers(mix(0.875, 0.125), 4), false)
+  assert.equal(mixPrintableInLayers(mix(0.875, 0.125), 8), true)
+  assert.equal(mixPrintableInLayers(mix(1 / 3, 1 / 3, 1 / 3), 2), false)
+  assert.equal(mixPrintableInLayers(mix(1 / 3, 1 / 3, 1 / 3), 3), true)
+  // 3 layers of 75/25 print 67/33: close enough (within 1/8).
+  assert.equal(mixPrintableInLayers(mix(0.75, 0.25), 3), true)
+  // 2 layers can only print 50/50; 62.5/37.5 would preview a colour that won't print.
+  assert.equal(mixPrintableInLayers(mix(0.625, 0.375), 2), false)
+  // Every palette ratio fits once a shell spans UNLIMITED_LAYERS layers or more.
+  const palette = buildFilamentMixPalette(eight, 512)
+  for (let L = UNLIMITED_LAYERS; L <= 24; L++) {
+    for (const m of palette) {
+      assert.ok(mixPrintableInLayers(m.components, L), `${m.id} should fit in ${L} layers`)
+    }
+  }
+}
+
+function testSelectionSkipsMixesThinShellCannotPrint() {
+  const filaments: Filament[] = [
+    { id: 'r', name: 'R', color: '#FF0000', source: 'manual' },
+    { id: 'w', name: 'W', color: '#FFFFFF', source: 'manual' },
+  ]
+  const palette = buildFilamentMixPalette(filaments, 512)
+  const light = palette.find((m) => m.components[0]?.ratio === 0.25 && m.components[1]?.ratio === 0.75)!
+  const c = hexToRgb(light.color)
+  const px: number[] = []
+  for (let i = 0; i < 100; i++) px.push(c.r, c.g, c.b, 255)
+  const at = (L: number) => selectMixIndicesForPixels(px, palette, 3, new Array(100).fill(L))
+  // 4 layers fit 25/75 exactly; 2 layers can't, so it is never chosen there.
+  assert.ok(at(4).includes(palette.indexOf(light)))
+  const two = at(2).map((i) => palette[i])
+  assert.ok(!two.includes(light))
+  assert.ok(two.every((m) => mixPrintableInLayers(m.components, 2)))
+}
+
 const tests: [string, () => void][] = [
+  ['layerCountFollowsSlope', testLayerCountFollowsSlope],
+  ['whichRatiosFitInLayers', testWhichRatiosFitInLayers],
+  ['selectionSkipsMixesThinShellCannotPrint', testSelectionSkipsMixesThinShellCannotPrint],
   ['cappedPaletteKeepsBothDirectionsOfEachPair', testCappedPaletteKeepsBothDirectionsOfEachPair],
   ['greedySelectionCoversImageColors', testGreedySelectionCoversImageColors],
   ['estimateTdNearBlackIsOpaque', testEstimateTdNearBlackIsOpaque],

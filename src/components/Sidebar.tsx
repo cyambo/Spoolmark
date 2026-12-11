@@ -4,7 +4,7 @@ import type { AppStore } from '../hooks/useAppStore'
 import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
-import { buildFilamentMixPalette } from '../lib/color'
+import { blendLayersAt, buildFilamentMixPalette, UNLIMITED_LAYERS } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
@@ -247,6 +247,7 @@ export function Sidebar({
           filaments: store.filaments,
           objectFilamentId: store.baseFilamentId,
           slicer: store.slicerTarget,
+          print: { layerHeightMm: store.layerHeightMm, sublayers: store.mixSublayers },
           filename: `${baseName}-stickers.3mf`,
         })
         const warn =
@@ -403,6 +404,45 @@ export function Sidebar({
           <p className="hint">
             The model prints in this filament. Sticker mixes are matched using TD + color as they
             appear over it ({mixPaletteSize} mix colors available).
+          </p>
+          <div className="row">
+            <label className="inline-label">
+              Layer height (mm)
+              <input
+                className="td-input"
+                type="number"
+                min={0.04}
+                max={0.6}
+                step={0.02}
+                value={store.layerHeightMm}
+                onChange={(e) => {
+                  const v = Number(e.target.value)
+                  if (e.target.value !== '' && Number.isFinite(v) && v > 0) store.setLayerHeightMm(v)
+                }}
+              />
+            </label>
+            <label className="inline-label">
+              <input
+                type="checkbox"
+                checked={store.mixSublayers}
+                onChange={(e) => store.setMixSublayers(e.target.checked)}
+              />
+              Sub-layers
+            </label>
+          </div>
+          <p className="hint">
+            {store.slicerTarget === 'prusa'
+              ? 'PrusaSlicer prints each mix as a solid colour, so layer height does not limit mixes.'
+              : (() => {
+                  const n = blendLayersAt(0.4, 1, store.mixPrint)
+                  const what =
+                    n >= UNLIMITED_LAYERS
+                      ? 'every mix ratio fits even on flat tops'
+                      : n < 2
+                        ? 'flat tops get pure filaments only'
+                        : 'flat tops only get coarse ratios; walls get all of them'
+                  return `Match your slicer. Mixes share layers between filaments: a 0.4 mm shell spans ${n} blend layer${n === 1 ? '' : 's'} here, so ${what}. Tick Sub-layers if the slicer's "Mixed color sublayer" is on.`
+                })()}
           </p>
           <ul className="filament-list">
             {store.filaments.map((f, i) => (
@@ -658,6 +698,7 @@ export function Sidebar({
               filaments={store.filaments}
               objectFilament={objectFilament}
               stickers={store.stickers}
+              mixPrint={store.mixPrint}
               getGeometry={() => geometryRef.current}
               onSelect={() => store.setSelectedStickerId(s.id)}
               onMove={(delta) => store.moveSticker(s.id, delta)}
@@ -693,6 +734,7 @@ export function Sidebar({
                 thicknessMm={stickerMatchThicknessMm(store.selectedSticker)}
                 stickers={store.stickers}
                 stickerId={store.selectedSticker.id}
+                mixPrint={store.mixPrint}
                 getGeometry={() => geometryRef.current}
               />
             )}
@@ -1174,6 +1216,7 @@ export function Sidebar({
                   filaments: store.filaments,
                   mixes: palette,
                   objectFilament,
+                  print: store.mixPrint,
                   colorMode: 'filament',
                   filename: `${baseName}-stickers.glb`,
                 })
@@ -1204,6 +1247,7 @@ function StickerListItem({
   filaments,
   objectFilament,
   stickers,
+  mixPrint,
   getGeometry,
   onSelect,
   onMove,
@@ -1216,6 +1260,7 @@ function StickerListItem({
   filaments: AppStore['filaments']
   objectFilament: AppStore['filaments'][number] | null
   stickers: AppStore['stickers']
+  mixPrint: AppStore['mixPrint']
   getGeometry: () => THREE.BufferGeometry | null
   onSelect: () => void
   onMove: (delta: number) => void
@@ -1228,7 +1273,7 @@ function StickerListItem({
     objectFilament,
     stickerMatchThicknessMm(sticker),
     colorMode === 'filament'
-      ? { stickers, stickerId: sticker.id, getBaseGeometry: getGeometry }
+      ? { stickers, stickerId: sticker.id, getBaseGeometry: getGeometry, print: mixPrint }
       : undefined,
   )
 
@@ -1280,6 +1325,7 @@ function PosterizePreview({
   thicknessMm,
   stickers,
   stickerId,
+  mixPrint,
   getGeometry,
 }: {
   imageDataUrl: string
@@ -1287,6 +1333,7 @@ function PosterizePreview({
   maxColors: number
   objectFilament: AppStore['filaments'][number] | null
   thicknessMm: number
+  mixPrint: AppStore['mixPrint']
   stickers: AppStore['stickers']
   stickerId: string
   getGeometry: () => THREE.BufferGeometry | null
@@ -1298,7 +1345,7 @@ function PosterizePreview({
     true,
     objectFilament,
     thicknessMm,
-    { stickers, stickerId, getBaseGeometry: getGeometry },
+    { stickers, stickerId, getBaseGeometry: getGeometry, print: mixPrint },
   )
 
   return (

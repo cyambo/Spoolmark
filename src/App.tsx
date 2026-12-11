@@ -142,6 +142,7 @@ export default function App() {
         colorMode={store.colorMode}
         filaments={store.filaments}
         objectFilament={objectFilament}
+        mixPrint={store.mixPrint}
         viewResetToken={store.viewResetToken}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}

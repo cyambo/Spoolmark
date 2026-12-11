@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
+import type { MixPrintSettings } from './color'
 import { assertManifold, ensureManifoldGeometry } from './manifold'
 import {
   buildMixPartsFromResolvedLayer,
@@ -112,6 +113,8 @@ export async function exportPrintableGlb(options: {
   objectFilament?: Filament | null
   /** standard = textured full color; filament = quantized meshes */
   colorMode?: 'standard' | 'filament'
+  /** Filament mode: blend-ratio limits, as the 3MF export uses them. */
+  print?: MixPrintSettings
   filename?: string
 }): Promise<void> {
   const {
@@ -124,6 +127,7 @@ export async function exportPrintableGlb(options: {
     objectFilament = null,
     colorMode = 'standard',
     filename = 'spoolmark.glb',
+    print,
   } = options
 
   const root = new THREE.Group()
@@ -145,6 +149,7 @@ export async function exportPrintableGlb(options: {
       stickers,
       filaments,
       objectFilament: objectFilament ?? filaments[0] ?? null,
+      print,
     })
     for (let i = 0; i < resolved.length; i++) {
       const layer = resolved[i]

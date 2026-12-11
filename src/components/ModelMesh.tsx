@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
+import type { MixPrintSettings } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import {
   modelUpAxis,
@@ -87,6 +88,7 @@ export function ModelMesh({
   colorMode,
   filaments,
   objectFilament,
+  mixPrint,
   onPlace,
   onSelectSticker,
   geometryRef,
@@ -103,6 +105,7 @@ export function ModelMesh({
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
+  mixPrint?: MixPrintSettings
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
@@ -250,6 +253,7 @@ export function ModelMesh({
           colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
+          mixPrint={mixPrint}
           baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
         />
@@ -266,6 +270,7 @@ export function ModelMesh({
           colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
+          mixPrint={mixPrint}
           baseColor={color}
           onSelect={() => undefined}
         />
@@ -284,6 +289,7 @@ function ProjectedSticker({
   colorMode,
   filaments,
   objectFilament,
+  mixPrint,
   baseColor,
   onSelect,
 }: {
@@ -296,6 +302,7 @@ function ProjectedSticker({
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
+  mixPrint?: MixPrintSettings
   baseColor: string
   onSelect: () => void
 }) {
@@ -308,7 +315,7 @@ function ProjectedSticker({
     objectFilament,
     stickerMatchThicknessMm(sticker),
     !ghost && colorMode === 'filament'
-      ? { stickers, stickerId: sticker.id, getBaseGeometry: () => source }
+      ? { stickers, stickerId: sticker.id, getBaseGeometry: () => source, print: mixPrint }
       : undefined,
   )
 

@@ -2,7 +2,13 @@ import * as THREE from 'three'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
-import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } from './color'
+import {
+  buildFilamentMixPalette,
+  DEFAULT_LAYER_HEIGHT_MM,
+  MIX_CANDIDATE_LIMIT,
+  selectMixesForImage,
+  type MixPrintSettings,
+} from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry } from './manifold'
 import { buildMixPartsFromResolvedLayer } from './projectedStickers'
@@ -481,6 +487,8 @@ export async function exportPrintable3mf(options: {
   objectFilamentId?: string | null
   slicer?: SlicerTarget
   filename?: string
+  /** Layer height / sub-layers; `layerLimited` is forced off for PrusaSlicer. */
+  print?: Omit<MixPrintSettings, 'layerLimited'>
 }): Promise<{
   slotCount: number
   mixCount: number
@@ -497,6 +505,12 @@ export async function exportPrintable3mf(options: {
     slicer = 'orca',
     filename = 'spoolmark.3mf',
   } = options
+  // Orca/Bambu blend by sharing layers; Prusa v1 prints each mix as a solid slot.
+  const print: MixPrintSettings = {
+    layerHeightMm: options.print?.layerHeightMm ?? DEFAULT_LAYER_HEIGHT_MM,
+    sublayers: options.print?.sublayers ?? false,
+    layerLimited: slicer !== 'prusa',
+  }
 
   if (filaments.length === 0) throw new Error('Add at least one filament')
 
@@ -512,6 +526,7 @@ export async function exportPrintable3mf(options: {
     stickers,
     filaments,
     objectFilament,
+    print,
   })
 
   const maxPerSticker = Math.max(...stickers.map((s) => s.maxColors), filaments.length)

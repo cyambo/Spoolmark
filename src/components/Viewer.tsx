@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { AppColorMode, Filament, Sticker } from '../types'
+import type { MixPrintSettings } from '../lib/color'
 import type { ModelKind } from '../lib/loadModelGeometry'
 
 export function Viewer({
@@ -20,6 +21,7 @@ export function Viewer({
   colorMode,
   filaments,
   objectFilament,
+  mixPrint,
   viewResetToken,
   onPlace,
   onSelectSticker,
@@ -36,6 +38,7 @@ export function Viewer({
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
+  mixPrint?: MixPrintSettings
   viewResetToken: number
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
@@ -81,6 +84,7 @@ export function Viewer({
                 colorMode={colorMode}
                 filaments={filaments}
                 objectFilament={objectFilament}
+                mixPrint={mixPrint}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
                 geometryRef={geometryRef}
