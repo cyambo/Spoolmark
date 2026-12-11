@@ -60,21 +60,19 @@ function geometryToManifoldMesh(
   return new Mesh({ numProp: 3, vertProperties, triVerts })
 }
 
+/** Indexed geometry from a Manifold mesh (shared vertices keep the solid closed). */
 function manifoldMeshToGeometry(mesh: ManifoldMesh): THREE.BufferGeometry {
   const { numProp, vertProperties, triVerts } = mesh
-  const positions = new Float32Array((triVerts.length / 3) * 9)
-  let o = 0
-  for (let t = 0; t < triVerts.length; t += 3) {
-    for (let k = 0; k < 3; k++) {
-      const vi = triVerts[t + k]
-      const base = vi * numProp
-      positions[o++] = vertProperties[base]
-      positions[o++] = vertProperties[base + 1]
-      positions[o++] = vertProperties[base + 2]
-    }
+  const count = vertProperties.length / numProp
+  const positions = new Float32Array(count * 3)
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = vertProperties[i * numProp]
+    positions[i * 3 + 1] = vertProperties[i * numProp + 1]
+    positions[i * 3 + 2] = vertProperties[i * numProp + 2]
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(triVerts), 1))
   geo.computeVertexNormals()
   return geo
 }
@@ -122,4 +120,14 @@ export async function ensureManifoldGeometry(
   } finally {
     solid.delete()
   }
+}
+
+/**
+ * Check that a mesh is an oriented, watertight solid without replacing it.
+ * Use for geometry that carries extra attributes (UVs) that a Manifold
+ * round trip would drop. Throws with the same messages as ensureManifoldGeometry.
+ */
+export async function assertManifold(geometry: THREE.BufferGeometry, label = 'mesh'): Promise<void> {
+  const { geometry: checked } = await ensureManifoldGeometry(geometry, label)
+  checked.dispose()
 }

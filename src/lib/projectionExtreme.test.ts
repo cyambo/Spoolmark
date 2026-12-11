@@ -32,7 +32,6 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     shellMm: 0.2,
     maxColors: 8,
     wrapDeg: 90,
-    projectRes: 20,
     ...overrides,
   }
 }

@@ -16,23 +16,33 @@ import {
   STACK_GAP_MM,
 } from '../lib/stickerStack'
 import {
+  defaultStickerSize,
   loadModelGeometry,
+  modelDisplayTransform,
   prepareModelGeometry,
   type ModelKind,
 } from '../lib/loadModelGeometry'
 
-const _invWorld = new THREE.Matrix4()
+type PlaceHit = {
+  position: [number, number, number]
+  normal: [number, number, number]
+  /** Default sticker edge (mm) for this model. */
+  size?: number
+}
 
 function localHit(e: {
   object: THREE.Object3D
   point: THREE.Vector3
   face?: THREE.Face | null
   normal?: THREE.Vector3
-}): { position: [number, number, number]; normal: [number, number, number] } {
+}): PlaceHit {
   const localPoint = e.object.worldToLocal(e.point.clone())
-  const localNormal = e.normal
-    ? e.normal.clone().transformDirection(_invWorld.copy(e.object.matrixWorld).invert()).normalize()
-    : (e.face?.normal.clone().normalize() ?? new THREE.Vector3(0, 0, 1))
+  // three.js reports intersection normals in the mesh's own (local) space
+  // already — transforming them again rotated the projector whenever the
+  // model was rotated or shown Z-up.
+  const localNormal = (e.normal ?? e.face?.normal ?? new THREE.Vector3(0, 0, 1))
+    .clone()
+    .normalize()
   return {
     position: [localPoint.x, localPoint.y, localPoint.z],
     normal: [localNormal.x, localNormal.y, localNormal.z],
@@ -64,20 +74,14 @@ export function ModelMesh({
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
-  onPlace: (hit: {
-    position: [number, number, number]
-    normal: [number, number, number]
-  }) => void
+  onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
 }) {
   const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const meshRef = useRef<THREE.Mesh>(null)
-  const [hover, setHover] = useState<{
-    position: [number, number, number]
-    normal: [number, number, number]
-  } | null>(null)
+  const [hover, setHover] = useState<PlaceHit | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -113,6 +117,12 @@ export function ModelMesh({
     return prepareModelGeometry(rawGeometry)
   }, [rawGeometry])
 
+  const display = useMemo(
+    () => (prepared ? modelDisplayTransform(prepared, kind) : null),
+    [prepared, kind],
+  )
+  const placeSize = useMemo(() => defaultStickerSize(prepared), [prepared])
+
   useEffect(() => {
     geometryRef.current = prepared
     return () => {
@@ -128,10 +138,15 @@ export function ModelMesh({
     return null
   }
 
-  if (!prepared) return null
+  if (!prepared || !display) return null
 
+  // Geometry stays in file coordinates (mm); only this group fits it to the view.
   return (
-    <group>
+    <group
+      position={display.position}
+      rotation={[display.rotationX, 0, 0]}
+      scale={display.scale}
+    >
       <mesh
         ref={meshRef}
         geometry={prepared}
@@ -140,7 +155,7 @@ export function ModelMesh({
         onClick={(e) => {
           e.stopPropagation()
           if (!placeMode || !e.face) return
-          onPlace(localHit(e))
+          onPlace({ ...localHit(e), size: placeSize })
         }}
         onPointerMove={(e) => {
           if (!placeMode || !e.face) return
@@ -183,14 +198,13 @@ export function ModelMesh({
             position: hoverHit.position,
             normal: hoverHit.normal,
             rotation: 0,
-            width: 20,
-            height: 20,
+            width: placeSize,
+            height: placeSize,
             mode: 'color',
             raiseMm: 0.4,
             shellMm: 0.4,
             maxColors: 8,
             wrapDeg: 110,
-            projectRes: 14,
           }}
           stickers={stickers}
           selected={false}
@@ -261,7 +275,7 @@ function ProjectedSticker({
             filaments,
             objectFilament,
           })
-          const lift = previewStackExtraOffset(source, sticker, layers, false)
+          const lift = previewStackExtraOffset(source, sticker, layers)
           if (!cancelled) setAsyncLift(lift)
         } else {
           const layers = await resolveStandardStack({

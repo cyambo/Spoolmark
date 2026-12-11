@@ -1,9 +1,0 @@
-Subject: Use MPL2-safe Eigen PD solver (no SimplicialLDLT / LGPL)
-
-Spoolmark builds geometry-central with -DEIGEN_MPL2_ONLY. Upstream's
-PositiveDefiniteSolver uses Eigen::SimplicialLDLT, which pulls LGPL
-OrderingMethods/Amd + SparseCholesky. This tree is patched via
-overlays/positive_definite_solvers.cpp (copied over the upstream file at
-CMake configure time) to use ConjugateGradient + DiagonalPreconditioner.
-
-See licenses/vendored/eigen/COPYING.README and public/licenses/.

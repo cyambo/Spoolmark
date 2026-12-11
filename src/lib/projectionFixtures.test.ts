@@ -61,7 +61,6 @@ function asSticker(p: {
     shellMm: 0.2,
     maxColors: 8,
     wrapDeg: p.wrapDeg ?? 95,
-    projectRes: 20,
   }
 }
 

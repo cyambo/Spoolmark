@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
-import { parseProject, serializeProject, type SpoolmarkProject } from './projectFile.js'
+import {
+  convertLegacyStickers,
+  parseProject,
+  serializeProject,
+  type SpoolmarkProject,
+} from './projectFile.js'
 
 const sample: SpoolmarkProject = {
-  version: 1,
+  version: 2,
   colorMode: 'filament',
   slicerTarget: 'prusa',
   baseColor: '#AABBCC',
@@ -26,7 +31,6 @@ const sample: SpoolmarkProject = {
       shellMm: 0.4,
       maxColors: 8,
       wrapDeg: 100,
-      projectRes: 20,
     },
   ],
   modelName: 'cube.stl',
@@ -36,7 +40,8 @@ const sample: SpoolmarkProject = {
 {
   const json = serializeProject(sample)
   const parsed = parseProject(json)
-  assert.equal(parsed.version, 1)
+  assert.equal(parsed.version, 2)
+  assert.equal(parsed.legacyNormalized, false)
   assert.equal(parsed.colorMode, 'filament')
   assert.equal(parsed.slicerTarget, 'prusa')
   assert.equal(parsed.stickers.length, 1)
@@ -79,8 +84,21 @@ const sample: SpoolmarkProject = {
     modelDataUrl: null,
   }
   const parsed = parseProject(JSON.stringify(legacy))
+  assert.equal(parsed.legacyNormalized, true)
   assert.equal(parsed.stickers[0]!.shellMm, 0.4)
-  assert.equal(parsed.stickers[0]!.projectRes, 24)
+  assert.equal(parsed.stickers[0]!.cellMm, undefined)
+}
+
+{
+  // v1 stored stickers in a centered space scaled to 80 mm; map back to file mm.
+  const [s] = convertLegacyStickers(
+    [{ ...sample.stickers[0]!, position: [8, 0, -4], width: 16, height: 8 }],
+    { center: { x: 100, y: 50, z: 10 }, scale: 0.4 },
+  )
+  assert.deepEqual(s!.position, [120, 50, 0])
+  assert.equal(s!.width, 40)
+  assert.equal(s!.height, 20)
+  assert.equal(s!.shellMm, 0.4)
 }
 
 console.log('projectFile.test.ts: ok')

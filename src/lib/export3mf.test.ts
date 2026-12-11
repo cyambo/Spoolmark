@@ -22,15 +22,16 @@ function testFilamentColorHex() {
 }
 
 function testPrusaModelConfig() {
-  const xml = buildPrusaModelConfig([
-    { objectId: 1, name: 'Base', extruder: 1 },
-    { objectId: 2, name: 'Logo_Red', extruder: 2 },
+  const xml = buildPrusaModelConfig('Benchy', [
+    { name: 'Base', extruder: 1, firstTriangle: 0, lastTriangle: 11 },
+    { name: 'Logo_Red', extruder: 2, firstTriangle: 12, lastTriangle: 23 },
   ])
-  assert.match(xml, /Slic3r|config/)
-  assert.match(xml, /<object id="1" instances_count="1">/)
-  assert.match(xml, /key="extruder" value="2"/)
+  // One object, split into volumes by triangle range.
+  assert.equal(xml.match(/<object /g)?.length, 1)
+  assert.match(xml, /<volume firstid="12" lastid="23">/)
+  assert.match(xml, /key="volume_type" value="ModelPart"/)
+  assert.match(xml, /type="volume" key="extruder" value="2"/)
   assert.match(xml, /key="name" value="Logo_Red"/)
-  assert.match(xml, /type="object"/)
 }
 
 function testPrusaFullSpectrumSolidSlots() {

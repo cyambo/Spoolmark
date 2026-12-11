@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import JSZip from 'jszip'
+import { strToU8, zipSync, type Zippable } from 'fflate'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
@@ -16,25 +17,83 @@ function escapeXml(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function geometryToMeshXml(geometry: THREE.BufferGeometry): string {
-  const geo = geometry.index ? geometry.toNonIndexed() : geometry.clone()
-  const pos = geo.getAttribute('position')
-  if (!pos) return '<vertices/><triangles/>'
-
-  const vertices: string[] = []
+/** Indexed triangles for 3MF (shared vertices, so slicers see closed solids). */
+function indexedTriangles(geometry: THREE.BufferGeometry): { positions: Float32Array; indices: Uint32Array } {
+  const source = geometry.index ? geometry : mergeVertices(geometry, 1e-5)
+  const pos = source.getAttribute('position')
+  const positions = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {
-    vertices.push(
-      `<vertex x="${pos.getX(i).toFixed(5)}" y="${pos.getY(i).toFixed(5)}" z="${pos.getZ(i).toFixed(5)}"/>`,
-    )
+    positions[i * 3] = pos.getX(i)
+    positions[i * 3 + 1] = pos.getY(i)
+    positions[i * 3 + 2] = pos.getZ(i)
   }
+  const index = source.getIndex()!
+  const indices = new Uint32Array(index.count)
+  for (let i = 0; i < index.count; i++) indices[i] = index.getX(i)
+  if (source !== geometry) source.dispose()
+  return { positions, indices }
+}
 
+function fmt(n: number): string {
+  return Number.isFinite(n) ? n.toFixed(5).replace(/\.?0+$/, '') : '0'
+}
+
+/** One 3MF <mesh> body from several parts; returns per-part triangle ranges. */
+function meshXml(parts: { positions: Float32Array; indices: Uint32Array }[]): {
+  xml: string
+  ranges: { first: number; last: number }[]
+} {
+  const vertices: string[] = []
   const triangles: string[] = []
-  for (let i = 0; i < pos.count; i += 3) {
-    triangles.push(`<triangle v1="${i}" v2="${i + 1}" v3="${i + 2}"/>`)
+  const ranges: { first: number; last: number }[] = []
+  let vertexBase = 0
+  for (const part of parts) {
+    const p = part.positions
+    for (let i = 0; i < p.length; i += 3) {
+      vertices.push(`<vertex x="${fmt(p[i])}" y="${fmt(p[i + 1])}" z="${fmt(p[i + 2])}"/>`)
+    }
+    const first = triangles.length
+    const t = part.indices
+    for (let i = 0; i < t.length; i += 3) {
+      triangles.push(
+        `<triangle v1="${t[i] + vertexBase}" v2="${t[i + 1] + vertexBase}" v3="${t[i + 2] + vertexBase}"/>`,
+      )
+    }
+    ranges.push({ first, last: triangles.length - 1 })
+    vertexBase += p.length / 3
   }
+  return {
+    xml: `<vertices>\n${vertices.join('\n')}\n</vertices>\n<triangles>\n${triangles.join('\n')}\n</triangles>`,
+    ranges,
+  }
+}
 
-  geo.dispose()
-  return `<vertices>\n${vertices.join('\n')}\n</vertices>\n<triangles>\n${triangles.join('\n')}\n</triangles>`
+const IDENTITY_4X4 = '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1'
+
+/** Bed centre used to place the exported object (mm). */
+const BED_CENTER: Record<SlicerTarget, [number, number]> = {
+  bambu: [128, 128],
+  orca: [128, 128],
+  prusa: [125, 105],
+}
+
+/** Translation that sits the parts on the bed (min Z = 0), centred in XY. */
+function placementOffset(
+  parts: { positions: Float32Array }[],
+  slicer: SlicerTarget,
+): [number, number, number] {
+  const min = [Infinity, Infinity, Infinity]
+  const max = [-Infinity, -Infinity, -Infinity]
+  for (const { positions } of parts) {
+    for (let i = 0; i < positions.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        min[k] = Math.min(min[k], positions[i + k])
+        max[k] = Math.max(max[k], positions[i + k])
+      }
+    }
+  }
+  const [cx, cy] = BED_CENTER[slicer]
+  return [cx - (min[0] + max[0]) / 2, cy - (min[1] + max[1]) / 2, -min[2]]
 }
 
 function mixSlotName(mix: FilamentMix, filaments: Filament[]): string {
@@ -136,24 +195,31 @@ export function buildPrusaFullSpectrumJson(exportSlots: FilamentMix[]): string {
 }
 
 /**
- * PrusaSlicer model config: per-object name + extruder (1-based).
- * Separate build items → separate ModelObjects (MMU-friendly after "load as separate").
+ * PrusaSlicer model config: ONE object whose single mesh is split into volumes
+ * (parts) by triangle range, each with its own extruder.
  */
 export function buildPrusaModelConfig(
-  parts: { objectId: number; name: string; extruder: number }[],
+  objectName: string,
+  volumes: { name: string; extruder: number; firstTriangle: number; lastTriangle: number }[],
 ): string {
-  const objects = parts
+  const body = volumes
     .map(
-      (p) => `  <object id="${p.objectId}" instances_count="1">
-    <metadata type="object" key="name" value="${escapeXml(p.name)}"/>
-    <metadata type="object" key="extruder" value="${p.extruder}"/>
-  </object>`,
+      (v) => `  <volume firstid="${v.firstTriangle}" lastid="${v.lastTriangle}">
+   <metadata type="volume" key="name" value="${escapeXml(v.name)}"/>
+   <metadata type="volume" key="volume_type" value="ModelPart"/>
+   <metadata type="volume" key="extruder" value="${v.extruder}"/>
+   <metadata type="volume" key="matrix" value="${IDENTITY_4X4}"/>
+  </volume>`,
     )
     .join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <config>
-${objects}
+ <object id="1" instances_count="1">
+  <metadata type="object" key="name" value="${escapeXml(objectName)}"/>
+  <metadata type="object" key="extruder" value="${volumes[0]?.extruder ?? 1}"/>
+${body}
+ </object>
 </config>
 `
 }
@@ -175,49 +241,51 @@ function withObjectFilamentMeta(
   }
 }
 
-function buildModelSettings(
+/**
+ * Bambu Studio / Orca model_settings: one object, one <part> per component
+ * mesh (part id = component object id), each with its own extruder.
+ */
+export function buildBbsModelSettings(
+  objectId: number,
+  objectName: string,
   parts: { objectId: number; name: string; extruder: number }[],
 ): string {
-  const objects = parts
+  const body = parts
     .map(
-      (p) => `  <object id="${p.objectId}">
-    <metadata key="name" value="${escapeXml(p.name)}"/>
-    <metadata key="extruder" value="${p.extruder}"/>
-    <metadata key="subtype" value="normal_part"/>
-  </object>`,
+      (p) => `    <part id="${p.objectId}" subtype="normal_part">
+      <metadata key="name" value="${escapeXml(p.name)}"/>
+      <metadata key="matrix" value="${IDENTITY_4X4}"/>
+      <metadata key="extruder" value="${p.extruder}"/>
+    </part>`,
     )
     .join('\n')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <config>
-${objects}
+  <object id="${objectId}">
+    <metadata key="name" value="${escapeXml(objectName)}"/>
+    <metadata key="extruder" value="${parts[0]?.extruder ?? 1}"/>
+${body}
+  </object>
 </config>
 `
 }
 
+/** 3dmodel.model XML. `objects` are written in order; `buildItem` is the printed object. */
 function build3dModel(
-  objects: { id: number; name: string; meshXml: string }[],
+  objects: string[],
+  buildItem: { objectId: number; offset: [number, number, number] },
   slicer: SlicerTarget,
 ): string {
-  const resources = objects
-    .map(
-      (o) => `  <object id="${o.id}" type="model" name="${escapeXml(o.name)}">
-    <mesh>
-${o.meshXml}
-    </mesh>
-  </object>`,
-    )
-    .join('\n')
-
-  const build = objects.map((o) => `  <item objectid="${o.id}"/>`).join('\n')
-
   // Tag Application so the chosen slicer opens this as a project (filament /
   // extruder metadata) instead of silent geometry-only import.
   let appMeta: string
   let xmlnsExtra = ''
   if (slicer === 'prusa') {
     // Must appear early in 3dmodel.model for is_project_3mf() (first ~1KB).
-    appMeta = `  <metadata name="Application">PrusaSlicer-2.9.2</metadata>`
+    appMeta = `  <metadata name="Application">PrusaSlicer-2.9.2</metadata>
+  <metadata name="slic3rpe:Version3mf">1</metadata>`
+    xmlnsExtra = `\n  xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06"`
   } else if (slicer === 'orca') {
     xmlnsExtra = `\n  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"`
     appMeta = `  <metadata name="Application">OrcaSlicer-2.3.5</metadata>
@@ -228,6 +296,7 @@ ${o.meshXml}
     appMeta = `  <metadata name="Application">BambuStudio-02.07.01.62</metadata>
   <metadata name="BambuStudio:3mfVersion">1</metadata>`
   }
+  const [tx, ty, tz] = buildItem.offset
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US"
@@ -235,13 +304,111 @@ ${o.meshXml}
 ${appMeta}
   <metadata name="Generator">Spoolmark</metadata>
   <resources>
-${resources}
+${objects.join('\n')}
   </resources>
   <build>
-${build}
+    <item objectid="${buildItem.objectId}" transform="1 0 0 0 1 0 0 0 1 ${fmt(tx)} ${fmt(ty)} ${fmt(tz)}"/>
   </build>
 </model>
 `
+}
+
+export type ExportPart = {
+  name: string
+  /** 1-based extruder / filament slot. */
+  extruder: number
+  geometry: THREE.BufferGeometry
+}
+
+/**
+ * Package parts as ONE printable object made of several parts (base + sticker
+ * colours), in the layout the chosen slicer reads: components + model_settings
+ * for Bambu/Orca, a single mesh split into volumes for PrusaSlicer.
+ */
+export function package3mf(options: {
+  objectName: string
+  parts: ExportPart[]
+  slicer: SlicerTarget
+  extraMetadata?: Record<string, string>
+}): Uint8Array {
+  const { objectName, parts, slicer } = options
+  if (parts.length === 0) throw new Error('Nothing to export')
+  const meshes = parts.map((p) => indexedTriangles(p.geometry))
+  const offset = placementOffset(meshes, slicer)
+
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+  <Default Extension="config" ContentType="application/octet-stream"/>
+  <Default Extension="json" ContentType="application/json"/>
+</Types>
+`
+  const rels = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>
+`
+  // fflate compresses synchronously in one pass. JSZip's async generator
+  // yields to the event loop every 16 KB, which took minutes in a busy tab.
+  const files: Zippable = {
+    '[Content_Types].xml': strToU8(contentTypes),
+    '_rels/.rels': strToU8(rels),
+  }
+  const addFile = (path: string, text: string) => {
+    files[path] = strToU8(text)
+  }
+  const meta = { file: (name: string, text: string) => addFile(`Metadata/${name}`, text) }
+
+  if (slicer === 'prusa') {
+    const { xml, ranges } = meshXml(meshes)
+    const object = `  <object id="1" type="model" name="${escapeXml(objectName)}">
+    <mesh>
+${xml}
+    </mesh>
+  </object>`
+    addFile('3D/3dmodel.model', build3dModel([object], { objectId: 1, offset }, slicer))
+    meta.file(
+      'Slic3r_PE_model.config',
+      buildPrusaModelConfig(
+        objectName,
+        parts.map((p, i) => ({
+          name: p.name,
+          extruder: p.extruder,
+          firstTriangle: ranges[i].first,
+          lastTriangle: ranges[i].last,
+        })),
+      ),
+    )
+  } else {
+    const objects = meshes.map((m, i) => {
+      const { xml } = meshXml([m])
+      return `  <object id="${i + 1}" type="model" name="${escapeXml(parts[i].name)}">
+    <mesh>
+${xml}
+    </mesh>
+  </object>`
+    })
+    const parentId = parts.length + 1
+    const components = parts.map((_, i) => `      <component objectid="${i + 1}"/>`).join('\n')
+    objects.push(`  <object id="${parentId}" type="model" name="${escapeXml(objectName)}">
+    <components>
+${components}
+    </components>
+  </object>`)
+    addFile('3D/3dmodel.model', build3dModel(objects, { objectId: parentId, offset }, slicer))
+    meta.file(
+      'model_settings.config',
+      buildBbsModelSettings(
+        parentId,
+        objectName,
+        parts.map((p, i) => ({ objectId: i + 1, name: p.name, extruder: p.extruder })),
+      ),
+    )
+  }
+
+  for (const [name, text] of Object.entries(options.extraMetadata ?? {})) meta.file(name, text)
+  return zipSync(files, { level: 6 })
 }
 
 /**
@@ -356,25 +523,10 @@ export async function exportPrintable3mf(options: {
   // Map mix id → slot index in exportSlots
   const slotIndex = new Map(exportSlots.map((m, i) => [m.id, i]))
 
-  type Part = {
-    objectId: number
-    name: string
-    extruder: number
-    meshXml: string
-    geometry: THREE.BufferGeometry
-  }
-  const parts: Part[] = []
-  let nextId = 1
-
+  const parts: ExportPart[] = []
   const baseLabel = baseName || 'Base'
   const { geometry: baseGeo } = await ensureManifoldGeometry(baseGeometry, baseLabel)
-  parts.push({
-    objectId: nextId++,
-    name: baseLabel,
-    extruder: objectFilamentIndex + 1,
-    meshXml: geometryToMeshXml(baseGeo),
-    geometry: baseGeo,
-  })
+  parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry: baseGeo })
 
   for (let li = 0; li < resolvedStack.length; li++) {
     const layer = resolvedStack[li]
@@ -396,84 +548,41 @@ export async function exportPrintable3mf(options: {
       const partName = `${layer.sticker.name}_${mixSlotName(mix, filaments)}`
       const { geometry: solidGeo } = await ensureManifoldGeometry(geo, partName)
       geo.dispose()
-      parts.push({
-        objectId: nextId++,
-        name: partName,
-        extruder: si + 1,
-        meshXml: geometryToMeshXml(solidGeo),
-        geometry: solidGeo,
-      })
+      parts.push({ name: partName, extruder: si + 1, geometry: solidGeo })
     }
   }
 
-  const partMeta = parts.map((p) => ({
-    objectId: p.objectId,
-    name: p.name,
-    extruder: p.extruder,
-  }))
-  const modelXml = build3dModel(
-    parts.map((p) => ({ id: p.objectId, name: p.name, meshXml: p.meshXml })),
-    slicer,
-  )
-
-  const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
-  <Default Extension="config" ContentType="application/octet-stream"/>
-  <Default Extension="json" ContentType="application/json"/>
-</Types>
-`
-
-  const rels = `<?xml version="1.0" encoding="UTF-8"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
-</Relationships>
-`
-
-  const zip = new JSZip()
-  zip.file('[Content_Types].xml', contentTypes)
-  zip.folder('_rels')?.file('.rels', rels)
-  zip.folder('3D')?.file('3dmodel.model', modelXml)
-  const meta = zip.folder('Metadata')
-
+  const extraMetadata: Record<string, string> = {}
   if (slicer === 'prusa') {
-    // Prusa project path: model config + FullSpectrum solid colors.
-    // Skip Slic3r_PE.config so user print/filament presets stay intact.
-    meta?.file('Slic3r_PE_model.config', buildPrusaModelConfig(partMeta))
-    meta?.file('Prusa_Slicer_full_spectrum.json', buildPrusaFullSpectrumJson(exportSlots))
+    extraMetadata['Prusa_Slicer_full_spectrum.json'] = buildPrusaFullSpectrumJson(exportSlots)
     // Spoolmark breadcrumbs (ignored by Prusa; useful for debugging round-trips)
-    meta?.file(
-      'spoolmark_export.json',
-      JSON.stringify(
-        withObjectFilamentMeta(
-          {
-            stick_stl_slicer_target: 'prusa',
-            stick_stl_physical_filaments: filaments.map((f) => ({
-              name: f.name,
-              color: f.color,
-              td: f.td ?? null,
-            })),
-            stick_stl_export_slots: exportSlots.map((m, i) => ({
-              slot: i + 1,
-              id: m.id,
-              color: m.color,
-              isPure: m.isPure,
-              name: mixSlotName(m, filaments),
-            })),
-            stick_stl_note:
-              'Prusa v1: each mix is a solid extruder slot (recipe RGB). Open as project.',
-          },
-          objectFilament,
-          objectFilamentIndex,
-        ),
-        null,
-        2,
+    extraMetadata['spoolmark_export.json'] = JSON.stringify(
+      withObjectFilamentMeta(
+        {
+          stick_stl_slicer_target: 'prusa',
+          stick_stl_physical_filaments: filaments.map((f) => ({
+            name: f.name,
+            color: f.color,
+            td: f.td ?? null,
+          })),
+          stick_stl_export_slots: exportSlots.map((m, i) => ({
+            slot: i + 1,
+            id: m.id,
+            color: m.color,
+            isPure: m.isPure,
+            name: mixSlotName(m, filaments),
+          })),
+          stick_stl_note:
+            'Prusa v1: each mix is a solid extruder slot (recipe RGB). Open as project.',
+        },
+        objectFilament,
+        objectFilamentIndex,
       ),
+      null,
+      2,
     )
   } else {
-    const modelSettings = buildModelSettings(partMeta)
-    const projectSettings = JSON.stringify(
+    extraMetadata['project_settings.config'] = JSON.stringify(
       withObjectFilamentMeta(
         buildBbsProjectSettings(filaments, exportSlots, slicer),
         objectFilament,
@@ -482,11 +591,10 @@ export async function exportPrintable3mf(options: {
       null,
       2,
     )
-    meta?.file('model_settings.config', modelSettings)
-    meta?.file('project_settings.config', projectSettings)
   }
 
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
+  const bytes = package3mf({ objectName: baseLabel, parts, slicer, extraMetadata })
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'model/3mf' })
   downloadBlob(blob, filename.endsWith('.3mf') ? filename : `${filename}.3mf`)
 
   for (const p of parts) p.geometry.dispose()

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { ensureManifoldGeometry } from './manifold'
+import { assertManifold, ensureManifoldGeometry } from './manifold'
 import {
   buildMixPartsFromResolvedLayer,
   buildProjectedMixParts,
@@ -175,13 +175,15 @@ export async function exportPrintableGlb(options: {
     }
   }
 
-  // Watertight-check every solid mesh (base + sticker shells).
+  // Watertight-check every solid. Sticker shells are only checked, never
+  // replaced: a Manifold round trip drops their UVs (the sticker image).
   const meshes: THREE.Mesh[] = []
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) meshes.push(obj)
   })
   for (const mesh of meshes) {
-    await manifoldizeMesh(mesh, mesh.name || 'mesh')
+    if (mesh === base) await manifoldizeMesh(mesh, mesh.name || 'mesh')
+    else await assertManifold(mesh.geometry, mesh.name || 'mesh')
   }
 
   const exporter = new GLTFExporter()

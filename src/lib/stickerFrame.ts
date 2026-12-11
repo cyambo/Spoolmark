@@ -14,18 +14,6 @@ export function stickerBasis(normal: THREE.Vector3): {
   return { x, y, z }
 }
 
-export function stickerQuaternion(
-  normal: [number, number, number],
-  rotation: number,
-): THREE.Quaternion {
-  const n = new THREE.Vector3(...normal)
-  const { x, y, z } = stickerBasis(n)
-  const m = new THREE.Matrix4().makeBasis(x, y, z)
-  const q = new THREE.Quaternion().setFromRotationMatrix(m)
-  const spin = new THREE.Quaternion().setFromAxisAngle(z, rotation)
-  return q.multiply(spin)
-}
-
 /** Coerce legacy recess/combined stickers to raise (emboss shell, no boolean cut). */
 export function normalizeStickerMode(mode: string): StickerMode {
   if (mode === 'raise' || mode === 'recess' || mode === 'combined') return 'raise'
@@ -46,10 +34,4 @@ export function stickerMatchThicknessMm(sticker: {
   shellMm: number
 }): number {
   return stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm)
-}
-
-/** Offset along normal so the shell sits mostly outside the surface. */
-export function stickerCenterOffset(mode: StickerMode | string, raiseMm: number, shellMm: number) {
-  const depth = stickerDepthMm(mode, raiseMm, shellMm)
-  return depth / 2 + 0.02
 }

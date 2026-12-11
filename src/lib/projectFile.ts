@@ -1,7 +1,11 @@
 import type { AppColorMode, Filament, SlicerTarget, Sticker } from '../types'
 import { normalizeStickerMode } from './stickerFrame'
 
-export const PROJECT_VERSION = 1 as const
+/**
+ * 2: stickers are stored in model file coordinates (mm).
+ * 1: stickers were stored in a centered, 80 mm-normalized model space.
+ */
+export const PROJECT_VERSION = 2 as const
 export const PROJECT_MIME = 'application/x-spoolmark-project+json'
 
 export interface SpoolmarkProject {
@@ -17,6 +21,9 @@ export interface SpoolmarkProject {
   /** Model file as base64 data URL (stl/obj) when saved with geometry */
   modelDataUrl: string | null
 }
+
+/** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
+export type ParsedProject = SpoolmarkProject & { legacyNormalized: boolean }
 
 function isSticker(raw: unknown): raw is Sticker {
   if (!raw || typeof raw !== 'object') return false
@@ -35,10 +42,11 @@ export function serializeProject(project: SpoolmarkProject): string {
   return JSON.stringify(project, null, 2)
 }
 
-export function parseProject(json: string): SpoolmarkProject {
+export function parseProject(json: string): ParsedProject {
   const raw = JSON.parse(json) as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
-  if (raw.version !== 1) throw new Error(`Unsupported project version: ${String(raw.version)}`)
+  const version = raw.version as number | undefined
+  if (version !== 1 && version !== 2) throw new Error(`Unsupported project version: ${String(raw.version)}`)
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
@@ -50,10 +58,11 @@ export function parseProject(json: string): SpoolmarkProject {
     shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
     maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
     wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
-    projectRes: typeof s.projectRes === 'number' ? s.projectRes : 24,
+    cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
   }))
   return {
-    version: 1,
+    version: PROJECT_VERSION,
+    legacyNormalized: version === 1,
     colorMode: raw.colorMode === 'filament' ? 'filament' : 'standard',
     slicerTarget:
       raw.slicerTarget === 'bambu' || raw.slicerTarget === 'prusa' ? raw.slicerTarget : 'orca',
@@ -64,6 +73,29 @@ export function parseProject(json: string): SpoolmarkProject {
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
   }
+}
+
+/**
+ * Map v1 stickers (normalized space) back into model file coordinates.
+ * Sizes scale with the model so each sticker covers the same area; shell
+ * thicknesses are physical intents and stay as they were.
+ */
+export function convertLegacyStickers(
+  stickers: Sticker[],
+  frame: { center: { x: number; y: number; z: number }; scale: number },
+): Sticker[] {
+  const k = 1 / frame.scale
+  return stickers.map((s) => ({
+    ...s,
+    position: [
+      s.position[0] * k + frame.center.x,
+      s.position[1] * k + frame.center.y,
+      s.position[2] * k + frame.center.z,
+    ],
+    normal: [...s.normal] as [number, number, number],
+    width: s.width * k,
+    height: s.height * k,
+  }))
 }
 
 export function downloadProjectJson(project: SpoolmarkProject, filename: string) {
