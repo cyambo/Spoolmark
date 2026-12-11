@@ -35,13 +35,9 @@ export function rgbToHex({ r, g, b }: Rgb): string {
 
 /** sRGB 0–255 → CIE Lab (D65). Used for perceptual nearest-color matching. */
 export function rgbToLab({ r, g, b }: Rgb): { L: number; a: number; b: number } {
-  const lin = (c: number) => {
-    const x = c / 255
-    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
-  }
-  const R = lin(r)
-  const G = lin(g)
-  const B = lin(b)
+  const R = srgbToLinear(r)
+  const G = srgbToLinear(g)
+  const B = srgbToLinear(b)
   // sRGB to XYZ (D65)
   let x = R * 0.4124564 + G * 0.3575761 + B * 0.1804375
   let y = R * 0.2126729 + G * 0.7151522 + B * 0.072175
@@ -88,28 +84,45 @@ export async function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   })
 }
 
+/** sRGB channel 0–255 → linear light 0–1. */
+export function srgbToLinear(c: number): number {
+  const x = c / 255
+  return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
+}
+
+/** Linear light 0–1 → sRGB channel 0–255. */
+export function linearToSrgb(v: number): number {
+  const x = Math.max(0, Math.min(1, v))
+  const s = x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055
+  return s * 255
+}
+
+/**
+ * Weighted mix of colours in linear light. Averaging gamma-encoded sRGB makes
+ * blends too dark (50/50 red + green → #808000 instead of #BCBC00); light from
+ * interleaved layers adds linearly.
+ */
 function mixRgb(components: { rgb: Rgb; ratio: number }[]): Rgb {
   let r = 0
   let g = 0
   let b = 0
   let sum = 0
   for (const c of components) {
-    r += c.rgb.r * c.ratio
-    g += c.rgb.g * c.ratio
-    b += c.rgb.b * c.ratio
+    r += srgbToLinear(c.rgb.r) * c.ratio
+    g += srgbToLinear(c.rgb.g) * c.ratio
+    b += srgbToLinear(c.rgb.b) * c.ratio
     sum += c.ratio
   }
   if (sum <= 0) return { r: 0, g: 0, b: 0 }
-  return { r: r / sum, g: g / sum, b: b / sum }
+  return { r: linearToSrgb(r / sum), g: linearToSrgb(g / sum), b: linearToSrgb(b / sum) }
 }
 
+/** Interpolate a → b in linear light (t = 0 → a, t = 1 → b). */
 function lerpRgb(a: Rgb, b: Rgb, t: number): Rgb {
   const u = Math.max(0, Math.min(1, t))
-  return {
-    r: a.r * (1 - u) + b.r * u,
-    g: a.g * (1 - u) + b.g * u,
-    b: a.b * (1 - u) + b.b * u,
-  }
+  const ch = (x: number, y: number) =>
+    linearToSrgb(srgbToLinear(x) * (1 - u) + srgbToLinear(y) * u)
+  return { r: ch(a.r, b.r), g: ch(a.g, b.g), b: ch(a.b, b.b) }
 }
 
 function normalizeRatios(ratios: number[]): number[] {
@@ -151,12 +164,27 @@ export function filamentTd(filament: Filament): number {
 }
 
 /**
- * Transmission through `thicknessMm` given TD (distance for ~1/e attenuation).
+ * TD (HueForge / TD-1S) is measured backlit, with light passing through the
+ * filament once. Viewed front-lit, light crosses the layer twice and reads
+ * against reflection, so the thickness that hides the base is roughly TD / 10.
+ * Tune this if test prints show more or less show-through than the preview.
+ */
+export const TD_TO_HIDING_DISTANCE = 0.1
+
+/** Front-lit hiding distance (mm) for a TD in mm: 10% of the base shows at this thickness. */
+export function hidingDistanceMm(tdMm: number): number {
+  return Math.max(0.001, tdMm * TD_TO_HIDING_DISTANCE)
+}
+
+/**
+ * Fraction of the base colour that shows through `thicknessMm` of a filament
+ * with transmission distance `tdMm`, viewed front-lit.
+ * Beer-Lambert in base 10 over the hiding distance: T = 10^(−t / (TD × 0.1)).
  */
 export function transmissionThrough(tdMm: number, thicknessMm: number): number {
-  const td = Math.max(0.01, tdMm)
+  const hd = hidingDistanceMm(Math.max(0.01, tdMm))
   const t = Math.max(0, thicknessMm)
-  return Math.exp(-t / td)
+  return Math.pow(10, -t / hd)
 }
 
 /**

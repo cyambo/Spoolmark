@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import {
+  apparentOverBase,
   apparentOverBaseWithAlpha,
+  buildFilamentMixPalette,
+  hidingDistanceMm,
+  linearToSrgb,
+  srgbToLinear,
   colorDistance,
   estimateTd,
   hexToRgb,
@@ -70,6 +75,35 @@ function testDefaultShellLessTransmissiveThanOld02() {
   assert.ok(thick < 0.75, `0.4mm @ TD1.2 should be under 75% transmit, got ${thick}`)
 }
 
+function testTransmissionUsesHueForgeHidingDistance() {
+  // Front-lit hiding distance is TD / 10: 10% of the base shows at that thickness.
+  assert.ok(Math.abs(transmissionThrough(3, 0.3) - 0.1) < 1e-9)
+  assert.ok(Math.abs(transmissionThrough(3, 0.6) - 0.01) < 1e-9)
+  assert.equal(transmissionThrough(3, 0), 1)
+  // HueForge calls TD 1–3 opaque: a 0.4 mm layer at TD 3 hides ~95% of the base.
+  const t = transmissionThrough(3, 0.4)
+  assert.ok(t > 0.03 && t < 0.07, `TD3 @ 0.4mm should leave ~5% base, got ${t}`)
+  // Translucent TD 6 at one 0.2 mm layer still lets plenty through.
+  assert.ok(transmissionThrough(6, 0.2) > 0.4)
+}
+
+function testMixesInLinearLight() {
+  // 50/50 red + green: sRGB average would be #808000; linear light gives ~#BCBC00.
+  const half = buildFilamentMixPalette(
+    [
+      { id: 'r', name: 'Red', color: '#FF0000', source: 'manual' },
+      { id: 'g', name: 'Green', color: '#00FF00', source: 'manual' },
+    ],
+    32,
+  ).find((m) => m.components.length === 2 && m.components[0].ratio === 0.5)
+  assert.ok(half, 'expected a 50/50 mix')
+  assert.equal(half!.color, '#BCBC00')
+  // Black/white midpoint in linear light is #BCBCBC, not #808080.
+  assert.equal(apparentOverBase('#000000', '#FFFFFF', 3, hidingDistanceMm(3) * Math.log10(2)), '#BCBCBC')
+  // Round trip is exact on all 8-bit values.
+  for (let c = 0; c <= 255; c++) assert.equal(Math.round(linearToSrgb(srgbToLinear(c))), c)
+}
+
 function testApparentWithAlpha() {
   assert.equal(apparentOverBaseWithAlpha('#FF0000', '#00FF00', 1, 0.4, 0), '#00FF00')
   const solid = apparentOverBaseWithAlpha('#FF0000', '#00FF00', 100, 0.4, 255)
@@ -89,6 +123,8 @@ const tests: [string, () => void][] = [
   ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],
   ['defaultShellLessTransmissiveThanOld02', testDefaultShellLessTransmissiveThanOld02],
   ['apparentWithAlpha', testApparentWithAlpha],
+  ['transmissionUsesHueForgeHidingDistance', testTransmissionUsesHueForgeHidingDistance],
+  ['mixesInLinearLight', testMixesInLinearLight],
 ]
 
 let failed = 0
