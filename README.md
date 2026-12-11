@@ -4,7 +4,7 @@ I've been seeing creators releasing their 3d printing utilities that serve a rea
 
 The code is licensed with the [AGPL3](LICENSE). Plus anything created with Spoolmark is free to use commercially and non-commercially without attribution.
 
-Everything runs in your browser: your models and images are never uploaded anywhere, and there's no account or sign-up.
+Everything runs in your browser: your models and images are never uploaded anywhere, the app makes no calls to third-party services (fonts and filament data are bundled), and there's no account or sign-up.
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 

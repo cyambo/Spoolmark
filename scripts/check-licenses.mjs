@@ -22,6 +22,7 @@ const ALLOWED = new Set([
   'CC0-1.0',
   'Unlicense',
   'Python-2.0',
+  'OFL-1.1', // bundled web fonts (Fraunces, IBM Plex Sans)
   '(MIT OR GPL-3.0-or-later)', // JSZip — MIT elected in THIRD_PARTY_NOTICES.md
   '(MIT AND Zlib)', // pako
   'MIT*',
