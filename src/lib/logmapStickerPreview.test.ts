@@ -138,10 +138,7 @@ async function testBrainSulcusNoDecalMembrane() {
   const sticker = sampleSticker({
     position: hit.point.toArray() as [number, number, number],
     normal: n.toArray() as [number, number, number],
-    width: 40,
-    height: 40,
-    wrapDeg: 120,
-  })
+  }, { width: 40, height: 40, wrapDeg: 120 })
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch, 'sulcus preview missing')
   assert.notEqual(patch!.userData.previewSource, 'decal')
