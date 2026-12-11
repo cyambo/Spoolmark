@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
  * Fail if production dependencies use licenses outside the allowlist.
+ * Spoolmark is AGPL-3.0-or-later, so permissive and AGPL-compatible copyleft
+ * licenses are both allowed. Source-available licenses (SSPL, BUSL,
+ * Commons Clause) are not open source and stay blocked.
  * JSZip is dual-licensed MIT OR GPL-3.0-or-later; Spoolmark elects MIT.
  */
 import { createRequire } from 'node:module'
@@ -22,12 +25,22 @@ const ALLOWED = new Set([
   'CC0-1.0',
   'Unlicense',
   'Python-2.0',
+  'OFL-1.1', // bundled web fonts (Fraunces, IBM Plex Sans)
+  'MPL-2.0',
+  'LGPL-2.1-or-later',
+  'LGPL-3.0-only',
+  'LGPL-3.0-or-later',
+  'GPL-2.0-or-later',
+  'GPL-3.0-only',
+  'GPL-3.0-or-later',
+  'AGPL-3.0-only',
+  'AGPL-3.0-or-later',
   '(MIT OR GPL-3.0-or-later)', // JSZip — MIT elected in THIRD_PARTY_NOTICES.md
   '(MIT AND Zlib)', // pako
   'MIT*',
 ])
 
-const BLOCKED_SUBSTRINGS = ['GPL-3.0', 'AGPL', 'LGPL', 'SSPL', 'BUSL', 'Commons-Clause']
+const BLOCKED_SUBSTRINGS = ['SSPL', 'BUSL', 'Commons-Clause']
 
 function normalizeLicense(raw) {
   if (raw == null) return null
@@ -108,28 +121,11 @@ const failures = []
 for (const p of packages) {
   const lic = p.license
   if (ALLOWED.has(lic)) continue
-  // Dual / compound expressions already allowlisted when exact; otherwise block copyleft tokens
-  // unless the whole expression is allowlisted.
+  // Anything not exactly allowlisted fails; source-available licenses are named explicitly.
   const blocked = BLOCKED_SUBSTRINGS.some((b) => lic.includes(b) && !ALLOWED.has(lic))
   if (blocked || !ALLOWED.has(lic)) {
     failures.push(`${p.name}@${p.version}: ${lic}`)
   }
-}
-
-// Sharp must be the local stub (no LGPL libvips).
-const sharpPkgPath = join(root, 'node_modules', 'sharp', 'package.json')
-if (existsSync(sharpPkgPath)) {
-  const sharpPkg = JSON.parse(readFileSync(sharpPkgPath, 'utf8'))
-  const stubMarker = sharpPkg.description?.includes('No-op stub')
-  if (!stubMarker) {
-    failures.push(
-      `sharp@${sharpPkg.version}: expected licenses/stubs/sharp-stub override (avoid LGPL libvips)`,
-    )
-  }
-}
-
-if (existsSync(join(root, 'node_modules', '@img', 'sharp-libvips-linux-x64'))) {
-  failures.push('@img/sharp-libvips-*: LGPL package present; sharp stub override is not applied')
 }
 
 console.log(`Checked ${packages.length} production packages.`)

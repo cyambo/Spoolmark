@@ -1,6 +1,10 @@
 # Spoolmark
 
-**Fully client-side** browser SPA â€” no backend, no API server. All STL parsing, stickers, TD-1S reads, and exports run in the browser. Host the built `dist/` folder on any static host.
+I've been seeing creators releasing their 3d printing utilities that serve a real purpose.  I didn't want to pay to put stickers on my prints, or be hobbled by licensing. So, after a bunch of tokens spent, Spoolmark is here.
+
+The code is licensed with the [AGPL3](LICENSE). Plus anything created with Spoolmark is free to use commercially and non-commercially without attribution.
+
+Everything runs in your browser: your models and images are never uploaded anywhere, the app makes no calls to third-party services (fonts and filament data are bundled), and there's no account or sign-up.
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
@@ -38,6 +42,8 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 npm install
 npm run dev
 ```
+
+Spoolmark is a fully client-side single-page app with no backend or API server: STL parsing, stickers, TD-1S reads and exports all run in the browser, so the built `dist/` folder can be hosted on any static host.
 
 Production static build:
 
@@ -137,6 +143,8 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** â€
 ## License
 
 Copyright (C) 2026 Cristiana Yambo
+
+Files you export with Spoolmark (GLB, 3MF, project files) are yours: use them commercially or non-commercially, with no attribution required. The AGPL applies to Spoolmark's own source code, not to what you make with it. (Rights in the images and models you bring in stay with whoever owns them.)
 
 Spoolmark is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
