@@ -151,12 +151,27 @@ export function filamentTd(filament: Filament): number {
 }
 
 /**
- * Transmission through `thicknessMm` given TD (distance for ~1/e attenuation).
+ * TD (HueForge / TD-1S) is measured backlit, with light passing through the
+ * filament once. Viewed front-lit, light crosses the layer twice and reads
+ * against reflection, so the thickness that hides the base is roughly TD / 10.
+ * Tune this if test prints show more or less show-through than the preview.
+ */
+export const TD_TO_HIDING_DISTANCE = 0.1
+
+/** Front-lit hiding distance (mm) for a TD in mm: 10% of the base shows at this thickness. */
+export function hidingDistanceMm(tdMm: number): number {
+  return Math.max(0.001, tdMm * TD_TO_HIDING_DISTANCE)
+}
+
+/**
+ * Fraction of the base colour that shows through `thicknessMm` of a filament
+ * with transmission distance `tdMm`, viewed front-lit.
+ * Beer-Lambert in base 10 over the hiding distance: T = 10^(−t / (TD × 0.1)).
  */
 export function transmissionThrough(tdMm: number, thicknessMm: number): number {
-  const td = Math.max(0.01, tdMm)
+  const hd = hidingDistanceMm(Math.max(0.01, tdMm))
   const t = Math.max(0, thicknessMm)
-  return Math.exp(-t / td)
+  return Math.pow(10, -t / hd)
 }
 
 /**

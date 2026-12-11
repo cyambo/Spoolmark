@@ -70,6 +70,18 @@ function testDefaultShellLessTransmissiveThanOld02() {
   assert.ok(thick < 0.75, `0.4mm @ TD1.2 should be under 75% transmit, got ${thick}`)
 }
 
+function testTransmissionUsesHueForgeHidingDistance() {
+  // Front-lit hiding distance is TD / 10: 10% of the base shows at that thickness.
+  assert.ok(Math.abs(transmissionThrough(3, 0.3) - 0.1) < 1e-9)
+  assert.ok(Math.abs(transmissionThrough(3, 0.6) - 0.01) < 1e-9)
+  assert.equal(transmissionThrough(3, 0), 1)
+  // HueForge calls TD 1–3 opaque: a 0.4 mm layer at TD 3 hides ~95% of the base.
+  const t = transmissionThrough(3, 0.4)
+  assert.ok(t > 0.03 && t < 0.07, `TD3 @ 0.4mm should leave ~5% base, got ${t}`)
+  // Translucent TD 6 at one 0.2 mm layer still lets plenty through.
+  assert.ok(transmissionThrough(6, 0.2) > 0.4)
+}
+
 function testApparentWithAlpha() {
   assert.equal(apparentOverBaseWithAlpha('#FF0000', '#00FF00', 1, 0.4, 0), '#00FF00')
   const solid = apparentOverBaseWithAlpha('#FF0000', '#00FF00', 100, 0.4, 255)
@@ -89,6 +101,7 @@ const tests: [string, () => void][] = [
   ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],
   ['defaultShellLessTransmissiveThanOld02', testDefaultShellLessTransmissiveThanOld02],
   ['apparentWithAlpha', testApparentWithAlpha],
+  ['transmissionUsesHueForgeHidingDistance', testTransmissionUsesHueForgeHidingDistance],
 ]
 
 let failed = 0
