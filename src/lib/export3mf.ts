@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import JSZip from 'jszip'
+import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, selectMixesForImage } from './color'
@@ -330,7 +330,7 @@ export function package3mf(options: {
   parts: ExportPart[]
   slicer: SlicerTarget
   extraMetadata?: Record<string, string>
-}): JSZip {
+}): Uint8Array {
   const { objectName, parts, slicer } = options
   if (parts.length === 0) throw new Error('Nothing to export')
   const meshes = parts.map((p) => indexedTriangles(p.geometry))
@@ -349,10 +349,16 @@ export function package3mf(options: {
   <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
 </Relationships>
 `
-  const zip = new JSZip()
-  zip.file('[Content_Types].xml', contentTypes)
-  zip.folder('_rels')?.file('.rels', rels)
-  const meta = zip.folder('Metadata')!
+  // fflate compresses synchronously in one pass. JSZip's async generator
+  // yields to the event loop every 16 KB, which took minutes in a busy tab.
+  const files: Zippable = {
+    '[Content_Types].xml': strToU8(contentTypes),
+    '_rels/.rels': strToU8(rels),
+  }
+  const addFile = (path: string, text: string) => {
+    files[path] = strToU8(text)
+  }
+  const meta = { file: (name: string, text: string) => addFile(`Metadata/${name}`, text) }
 
   if (slicer === 'prusa') {
     const { xml, ranges } = meshXml(meshes)
@@ -361,7 +367,7 @@ export function package3mf(options: {
 ${xml}
     </mesh>
   </object>`
-    zip.folder('3D')?.file('3dmodel.model', build3dModel([object], { objectId: 1, offset }, slicer))
+    addFile('3D/3dmodel.model', build3dModel([object], { objectId: 1, offset }, slicer))
     meta.file(
       'Slic3r_PE_model.config',
       buildPrusaModelConfig(
@@ -390,7 +396,7 @@ ${xml}
 ${components}
     </components>
   </object>`)
-    zip.folder('3D')?.file('3dmodel.model', build3dModel(objects, { objectId: parentId, offset }, slicer))
+    addFile('3D/3dmodel.model', build3dModel(objects, { objectId: parentId, offset }, slicer))
     meta.file(
       'model_settings.config',
       buildBbsModelSettings(
@@ -402,7 +408,7 @@ ${components}
   }
 
   for (const [name, text] of Object.entries(options.extraMetadata ?? {})) meta.file(name, text)
-  return zip
+  return zipSync(files, { level: 6 })
 }
 
 /**
@@ -587,8 +593,8 @@ export async function exportPrintable3mf(options: {
     )
   }
 
-  const zip = package3mf({ objectName: baseLabel, parts, slicer, extraMetadata })
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
+  const bytes = package3mf({ objectName: baseLabel, parts, slicer, extraMetadata })
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'model/3mf' })
   downloadBlob(blob, filename.endsWith('.3mf') ? filename : `${filename}.3mf`)
 
   for (const p of parts) p.geometry.dispose()
