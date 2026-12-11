@@ -142,6 +142,24 @@ body,
   color: var(--accent-deep);
 }
 
+.sidebar-footer {
+  margin-top: auto;
+  padding: 0.25rem 0.15rem 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.sidebar-footer a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sidebar-footer a:hover {
+  color: var(--accent-deep);
+}
+
 .meta {
   margin: 0;
   font-size: 0.75rem;

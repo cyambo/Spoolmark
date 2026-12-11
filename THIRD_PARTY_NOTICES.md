@@ -1,6 +1,6 @@
 # Third-party notices
 
-Spoolmark is MIT-licensed (see [`LICENSE`](LICENSE)). This file lists third-party
+Spoolmark is licensed under AGPL-3.0-or-later (see [`LICENSE`](LICENSE)). This file lists third-party
 software **included in the browser production build** (`dist/`), with copyright and
 license information required by those licenses.
 

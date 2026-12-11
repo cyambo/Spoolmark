@@ -136,7 +136,15 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** â€
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 Cristiana Yambo
+
+Spoolmark is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Spoolmark is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+If you run a modified version of Spoolmark where other people use it over a network (for example on a public website), the AGPL requires you to offer those users the source code of your version. The app's sidebar links to the source; keep that link pointing at your modified code.
+
+Versions released before this change were MIT-licensed; those copies keep their MIT terms.
 
 Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also published as `/THIRD_PARTY_NOTICES.md` with the static build). Regenerate and verify with:
 

@@ -1191,6 +1191,21 @@ export function Sidebar({
       </section>
 
       {store.status && <p className="status">{store.status}</p>}
+
+      <footer className="sidebar-footer">
+        Free software under{' '}
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">
+          AGPL-3.0-or-later
+        </a>
+        {' · '}
+        <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
+          Source code
+        </a>
+        {' · '}
+        <a href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`} target="_blank" rel="noreferrer">
+          Notices
+        </a>
+      </footer>
     </aside>
   )
 }
