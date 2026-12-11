@@ -45,6 +45,41 @@ function linkedSize(
   return { width: clampSize(h * ratio), height: h }
 }
 
+/** TD in mm from user text: positive finite number, else unset (estimated). */
+function parseTd(text: string): number | undefined {
+  const v = Number(text.trim().replace(',', '.'))
+  return text.trim() !== '' && Number.isFinite(v) && v > 0 ? v : undefined
+}
+
+/**
+ * TD field that edits a text draft, so partial input like "1." or "0." isn't
+ * rewritten to "1" / "0" mid-typing, and junk never reaches the filament.
+ */
+function TdInput({
+  value,
+  onChange,
+}: {
+  value: number | undefined
+  onChange: (td: number | undefined) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      className="td-input"
+      inputMode="decimal"
+      placeholder="TD"
+      value={draft ?? (value != null ? String(value) : '')}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const td = parseTd(e.target.value)
+        if (td !== value && (td != null || e.target.value.trim() === '')) onChange(td)
+      }}
+      onBlur={() => setDraft(null)}
+      title="Transmission distance (mm). Empty = estimated from colour."
+    />
+  )
+}
+
 function snapRotation(rad: number): number {
   return Math.round(rad / SNAP_RAD) * SNAP_RAD
 }
@@ -64,6 +99,7 @@ export function Sidebar({
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
   const [scanning, setScanning] = useState(false)
+  const scanAbort = useRef<AbortController | null>(null)
   const [exporting, setExporting] = useState(false)
   /** When on, width/height sliders stay proportional (equal when square). */
   const [lockAspect, setLockAspect] = useState(true)
@@ -112,11 +148,10 @@ export function Sidebar({
       return
     }
     const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
-    const td = manualTd.trim() === '' ? undefined : Number(manualTd)
     store.addFilament({
       name,
-      color: manualColor,
-      td: Number.isFinite(td) ? td : undefined,
+      color: manualColor.toUpperCase(),
+      td: parseTd(manualTd),
       source: 'manual',
     })
     setManualName('')
@@ -129,6 +164,8 @@ export function Sidebar({
       store.setStatus('Web Serial needs Chrome or Edge on desktop')
       return
     }
+    const abort = new AbortController()
+    scanAbort.current = abort
     setScanning(true)
     store.setStatus(
       forcePrompt
@@ -142,18 +179,23 @@ export function Sidebar({
       })
       const m = await readTd1sOnce(port, {
         timeoutMs: 60000,
+        signal: abort.signal,
         onStatus: (message) => store.setStatus(message),
       })
-      const name = `TD-1S ${m.color}`
-      store.addFilament({
-        name,
-        color: m.color,
-        td: m.td,
-        source: 'td1s',
-      })
-      store.setStatus(`Scanned ${m.color} · TD ${m.td}`)
+      // TD-0 measures TD only: keep the colour picked in the Add row.
+      const color = m.hasColor ? m.color : manualColor.toUpperCase()
+      const name = manualName.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
+      store.addFilament({ name, color, td: m.td, source: 'td1s' })
+      setManualName('')
+      store.setStatus(
+        m.hasColor
+          ? `Scanned ${m.color} · TD ${m.td}`
+          : `Scanned TD ${m.td} (no colour sensor — set the colour by hand)`,
+      )
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'NotFoundError') {
+      if (err instanceof Error && err.name === 'AbortError') {
+        store.setStatus('TD-1 scan cancelled')
+      } else if (err instanceof DOMException && err.name === 'NotFoundError') {
         store.setStatus(
           'No serial port selected. If TD-1 showed as Paired with Connect disabled, Cancel and click Scan with TD-1 (USB) instead.',
         )
@@ -161,6 +203,7 @@ export function Sidebar({
         store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
       }
     } finally {
+      if (scanAbort.current === abort) scanAbort.current = null
       setScanning(false)
     }
   }
@@ -393,18 +436,9 @@ export function Sidebar({
                   }
                   title="Color"
                 />
-                <input
-                  className="td-input"
-                  inputMode="decimal"
-                  placeholder="TD"
-                  value={f.td ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value.trim()
-                    store.updateFilament(f.id, {
-                      td: v === '' ? undefined : Number(v),
-                    })
-                  }}
-                  title="Transmission distance (mm)"
+                <TdInput
+                  value={f.td}
+                  onChange={(td) => store.updateFilament(f.id, { td })}
                 />
                 <button
                   type="button"
@@ -463,17 +497,23 @@ export function Sidebar({
           >
             {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
           </button>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => void scanTd1s(true)}
-            disabled={scanning || store.filaments.length >= 16}
-          >
-            Pick USB port…
-          </button>
+          {scanning ? (
+            <button type="button" className="btn ghost" onClick={() => scanAbort.current?.abort()}>
+              Cancel scan
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void scanTd1s(true)}
+              disabled={store.filaments.length >= 16}
+            >
+              Pick USB port…
+            </button>
+          )}
           <p className="hint">
-            Spoolmark handshakes like HueForge (<code>connect</code> → <code>P</code>), then listens
-            for a reading. If Chrome shows <code>TD-1 … Paired</code> with Connect grayed out, Cancel
+            Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
+            <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If Chrome shows <code>TD-1 … Paired</code> with Connect grayed out, Cancel
             and use <strong>Scan with TD-1 (USB)</strong> (no dialog). First-time: Pick USB port →{' '}
             <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. Close HueForge
             if it locks the port.

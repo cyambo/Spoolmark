@@ -3,6 +3,7 @@ import type { BufferGeometry } from 'three'
 import type { Filament, Sticker } from '../types'
 import {
   buildFilamentMixPalette,
+  MIX_CANDIDATE_LIMIT,
   posterizeImageToMixes,
   selectMixesForImage,
 } from '../lib/color'
@@ -83,7 +84,7 @@ export function usePosterizedImage(
             objectFilament,
           })
         } else {
-          const palette = buildFilamentMixPalette(filaments, 32, {
+          const palette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
             objectFilament,
             thicknessMm,
           })
