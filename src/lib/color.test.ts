@@ -10,8 +10,10 @@ import {
   estimateTd,
   hexToRgb,
   rgbToLab,
+  selectMixIndicesForPixels,
   transmissionThrough,
 } from './color'
+import type { Filament } from '../types'
 import { stickerMatchThicknessMm } from './stickerFrame'
 
 function testEstimateTdNearBlackIsOpaque() {
@@ -114,7 +116,54 @@ function testApparentWithAlpha() {
   void solid
 }
 
+const eight: Filament[] = ['#FFFFFF', '#000000', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'].map(
+  (color, i) => ({ id: `f${i}`, name: `F${i}`, color, source: 'manual' as const }),
+)
+
+function testCappedPaletteKeepsBothDirectionsOfEachPair() {
+  // With 8 filaments a 32 cap used to hold only 75/25 "mostly i" blends: no
+  // 50/50s and nothing leaning toward the later filament of a pair.
+  const palette = buildFilamentMixPalette(eight, 32)
+  assert.equal(palette.length, 32)
+  const halves = palette.filter((m) => m.components.length === 2 && m.components[0].ratio === 0.5)
+  assert.equal(halves.length, 24)
+  const full = buildFilamentMixPalette(eight, 512)
+  for (const [a, b] of [[0.75, 0.25], [0.25, 0.75]]) {
+    assert.ok(
+      full.some((m) => m.components[0]?.ratio === a && m.components[1]?.ratio === b),
+      `expected ${a}/${b} blends`,
+    )
+  }
+  // Three-way blends with each filament leading.
+  for (const lead of [0, 1, 2]) {
+    assert.ok(full.some((m) => m.components.length === 3 && m.components[lead].ratio === 0.5))
+  }
+}
+
+function testGreedySelectionCoversImageColors() {
+  // Two filaments (red, white) and an image of pure pink #FF8080-ish plus red.
+  const filaments: Filament[] = [
+    { id: 'r', name: 'R', color: '#FF0000', source: 'manual' },
+    { id: 'w', name: 'W', color: '#FFFFFF', source: 'manual' },
+  ]
+  const palette = buildFilamentMixPalette(filaments, 512)
+  const pink = palette.find((m) => m.components.length === 2 && m.components[0].ratio === 0.5)!
+  const px: number[] = []
+  const pinkRgb = hexToRgb(pink.color)
+  for (let i = 0; i < 90; i++) px.push(pinkRgb.r, pinkRgb.g, pinkRgb.b, 255)
+  for (let i = 0; i < 10; i++) px.push(255, 0, 0, 255)
+  for (let i = 0; i < 50; i++) px.push(0, 0, 255, 0) // transparent: ignored
+  const picked = selectMixIndicesForPixels(px, palette, 3)
+  assert.ok(picked.includes(palette.indexOf(pink)), 'should pick the 50/50 mix the image uses')
+  // Pures always kept.
+  assert.ok(picked.includes(0) && picked.includes(1))
+  // Nothing more helps once every colour is matched exactly: no wasted slots.
+  assert.equal(selectMixIndicesForPixels(px, palette, 10).length, 3)
+}
+
 const tests: [string, () => void][] = [
+  ['cappedPaletteKeepsBothDirectionsOfEachPair', testCappedPaletteKeepsBothDirectionsOfEachPair],
+  ['greedySelectionCoversImageColors', testGreedySelectionCoversImageColors],
   ['estimateTdNearBlackIsOpaque', testEstimateTdNearBlackIsOpaque],
   ['estimateTdBrightPastelsTransmit', testEstimateTdBrightPastelsTransmit],
   ['estimateTdSaturatedMid', testEstimateTdSaturatedMid],

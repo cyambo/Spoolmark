@@ -18,7 +18,9 @@ export const TD1S_BAUD = 115200
 
 export interface Td1sMeasurement {
   td: number
+  /** `#RRGGBB`; meaningless when `hasColor` is false (TD-0 sends TD only). */
   color: string
+  hasColor: boolean
   red: number
   green: number
   blue: number
@@ -42,10 +44,13 @@ export type Td1sReadOptions = {
 const HEX_COLOR = /^[0-9A-Fa-f]{6}$/
 const CONTROL_LINE = /^(clearScreen|ready|licensed|done|No file named .*)$/i
 
-function rgbFromHex(hex: string): Pick<Td1sMeasurement, 'red' | 'green' | 'blue' | 'color'> {
+function rgbFromHex(
+  hex: string,
+): Pick<Td1sMeasurement, 'red' | 'green' | 'blue' | 'color' | 'hasColor'> {
   const upper = hex.toUpperCase()
   return {
     color: `#${upper}`,
+    hasColor: true,
     red: Number.parseInt(upper.slice(0, 2), 16),
     green: Number.parseInt(upper.slice(2, 4), 16),
     blue: Number.parseInt(upper.slice(4, 6), 16),
@@ -114,12 +119,12 @@ export function parseTd1sFlexible(line: string): Td1sMeasurement | null {
   }
 
   // TD-0 / filacalc style: measurement ends with a trailing comma and no hex.
+  // The device has no colour sensor, so don't invent one (it used to be black).
   if (td == null && hex == null && line.trim().endsWith(',')) {
     const last = parts[parts.length - 1]
     const v = Number.parseFloat(last.replace(',', '.'))
     if (Number.isFinite(v) && v >= 0 && v <= 40) {
-      td = v
-      hex = '000000'
+      return { td: v, raw: line, ...rgbFromHex('000000'), hasColor: false }
     }
   }
 
@@ -232,37 +237,14 @@ export async function requestTd1sPort(options?: { anyPort?: boolean }): Promise<
   })
 }
 
+function abortError(): Error {
+  const err = new Error('TD-1 scan cancelled')
+  err.name = 'AbortError'
+  return err
+}
+
 function throwIfAborted(signal?: AbortSignal) {
-  if (signal?.aborted) {
-    const err = new Error('TD-1S scan cancelled')
-    err.name = 'AbortError'
-    throw err
-  }
-}
-
-async function ensurePortClosed(port: SerialPort) {
-  if (port.readable || port.writable) {
-    try {
-      await port.close()
-    } catch {
-      /* ignore */
-    }
-  }
-}
-
-async function assertDtr(port: SerialPort) {
-  // USB-CDC devices (and pyserial defaults) often need DTR before they stream.
-  // Pulse low→high so a stuck session wakes the same way a fresh open would.
-  try {
-    await port.setSignals?.({ dataTerminalReady: false, requestToSend: false })
-  } catch {
-    /* optional */
-  }
-  try {
-    await port.setSignals?.({ dataTerminalReady: true, requestToSend: true })
-  } catch {
-    /* optional */
-  }
+  if (signal?.aborted) throw abortError()
 }
 
 async function writeAscii(port: SerialPort, text: string) {
@@ -277,56 +259,87 @@ async function writeAscii(port: SerialPort, text: string) {
   }
 }
 
-type LinePump = {
+export type LinePump = {
+  /** Next non-empty line, or null at the deadline / end of stream. */
   nextLine: (deadlineMs: number) => Promise<string | null>
   gotAnyBytes: () => boolean
+  /** Cancel the reader and release its lock so the port can close. */
   release: () => Promise<void>
 }
 
-function createLinePump(
-  port: SerialPort,
-  signal?: AbortSignal,
-  onChunk?: () => void,
-): LinePump {
-  const readable = port.readable
-  if (!readable) throw new Error('TD-1 port has no readable stream')
+type ReadResult = { value?: Uint8Array; done: boolean }
 
-  const reader = readable.getReader()
+/**
+ * Split a byte stream into lines with at most ONE read in flight.
+ *
+ * A read that loses a race against a timer is kept and awaited next time:
+ * abandoning it (and starting another read) queues reads on the stream, and the
+ * chunk that eventually arrives goes to the abandoned read and is lost. That is
+ * how the device's lines went missing.
+ */
+export function createLinePump(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal?: AbortSignal,
+): LinePump {
   const decoder = new TextDecoder()
   let buffer = ''
   let gotBytes = false
   let closed = false
+  let pending: Promise<ReadResult> | null = null
+
+  // Wake a waiting read immediately on cancel instead of after the next tick.
+  const onAbort = () => {
+    void reader.cancel().catch(() => {})
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  function takeLine(): string | null {
+    while (true) {
+      const m = /\r\n|\n|\r/.exec(buffer)
+      if (!m) return null
+      const line = buffer.slice(0, m.index).trim()
+      buffer = buffer.slice(m.index + m[0].length)
+      if (line) return line
+    }
+  }
 
   async function nextLine(deadlineMs: number): Promise<string | null> {
     while (true) {
       throwIfAborted(signal)
-      const nl = buffer.search(/\r?\n/)
-      if (nl >= 0) {
-        const line = buffer.slice(0, nl).trim()
-        buffer = buffer.slice(nl).replace(/^\r?\n/, '')
-        if (line) return line
-        continue
-      }
+      const line = takeLine()
+      if (line != null) return line
       if (closed) {
         const tail = buffer.trim()
         buffer = ''
         return tail || null
       }
-      if (Date.now() >= deadlineMs) return null
-
       const remaining = deadlineMs - Date.now()
-      const result = await Promise.race([
-        reader.read(),
-        new Promise<{ value?: Uint8Array; done: boolean }>((resolve) =>
-          setTimeout(() => resolve({ done: false }), Math.min(400, Math.max(1, remaining))),
-        ),
-      ])
+      if (remaining <= 0) return null
 
+      if (!pending) pending = reader.read() as Promise<ReadResult>
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const timeout = new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), remaining)
+      })
+      let result: ReadResult | 'timeout'
+      try {
+        result = await Promise.race([pending, timeout])
+      } catch (err) {
+        // Stream errored (device unplugged, or cancelled on abort).
+        pending = null
+        throwIfAborted(signal)
+        closed = true
+        buffer += decoder.decode()
+        if (buffer.trim()) continue
+        throw err
+      } finally {
+        clearTimeout(timer)
+      }
+      if (result === 'timeout') continue // keep `pending` for next time
+      pending = null
       if (result.value && result.value.length) {
         gotBytes = true
-        onChunk?.()
         buffer += decoder.decode(result.value, { stream: true })
-        continue
       }
       if (result.done) {
         closed = true
@@ -339,6 +352,13 @@ function createLinePump(
     nextLine,
     gotAnyBytes: () => gotBytes,
     release: async () => {
+      signal?.removeEventListener('abort', onAbort)
+      // cancel() settles any read in flight; only then can the lock go.
+      try {
+        await reader.cancel()
+      } catch {
+        /* ignore */
+      }
       try {
         reader.releaseLock()
       } catch {
@@ -348,50 +368,16 @@ function createLinePump(
   }
 }
 
-/**
- * HueForge / TigerTag handshake. Returns true if the device acknowledged `ready`.
- * Falls back to false (passive listen) when firmware does not speak the command protocol.
- */
-async function handshakeTd1s(
-  port: SerialPort,
-  pump: LinePump,
-  options?: { deadlineMs?: number; onStatus?: (message: string) => void; onRawLine?: (line: string) => void; signal?: AbortSignal },
-): Promise<boolean> {
-  const deadline = options?.deadlineMs ?? Date.now() + 5000
-  options?.onStatus?.('Handshaking with TD-1 (connect)…')
-  await writeAscii(port, 'connect')
-
-  while (Date.now() < deadline) {
-    throwIfAborted(options?.signal)
-    const line = await pump.nextLine(deadline)
-    if (line == null) break
-    options?.onRawLine?.(line)
-    if (/^ready$/i.test(line)) {
-      options?.onStatus?.('TD-1 ready — starting measurement stream (P)…')
-      await writeAscii(port, 'P')
-      return true
-    }
-    // Some firmware echoes OLED/control traffic before ready; keep waiting.
-    if (parseTd1sMeasurement(line)) {
-      // Already streaming without handshake — treat as success and do not send P.
-      options?.onStatus?.('TD-1 already streaming measurements…')
-      return true
-    }
-  }
-
-  options?.onStatus?.('No handshake reply — listening passively (insert filament)…')
-  // Best-effort: still send P in case the device was ready but reply was missed.
-  try {
-    await writeAscii(port, 'P')
-  } catch {
-    /* ignore */
-  }
-  return false
-}
+/** How long to listen passively before trying the HueForge-style handshake. */
+const PASSIVE_LISTEN_MS = 3000
 
 /**
- * Open a TD-1S over USB serial, handshake like HueForge/TigerTag, and wait for the next valid measurement.
- * The device typically only emits a CSV measurement after filament is inserted (and after `P`).
+ * Open a TD-1 / TD-1S over USB serial and wait for the next valid measurement.
+ *
+ * The TD-1S streams `…,TD,HEX` CSV lines on its own when filament is inserted
+ * (this is all Digicrat's td1_browser and the biqu-td1s reader do), so we only
+ * listen. If the device stays completely silent for a few seconds we send the
+ * `connect` / `P` commands once, for firmware that waits for them.
  */
 export async function readTd1sOnce(
   port: SerialPort,
@@ -407,10 +393,17 @@ export async function readTd1sOnce(
   throwIfAborted(signal)
   onStatus?.('Opening USB serial port…')
 
-  await ensurePortClosed(port)
+  if (port.readable || port.writable) {
+    // Our own earlier session should have closed it; try once anyway.
+    try {
+      await port.close()
+    } catch {
+      /* still locked: open() below reports it */
+    }
+  }
 
   try {
-    await port.open({ baudRate: TD1S_BAUD, bufferSize: 255, flowControl: 'none' })
+    await port.open({ baudRate: TD1S_BAUD })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     if (
@@ -418,7 +411,7 @@ export async function readTd1sOnce(
       (err instanceof DOMException && err.name === 'InvalidStateError')
     ) {
       throw new Error(
-        'TD-1 USB port is already open. Unplug/replug the cable, close HueForge if it is using the device, then try again.',
+        'TD-1 USB port is already open (HueForge or another tab may be using it). Close it, unplug/replug the TD-1, then try again.',
       )
     }
     if (/NetworkError|NotFoundError/i.test(msg)) {
@@ -429,76 +422,82 @@ export async function readTd1sOnce(
     throw err
   }
 
-  await assertDtr(port)
+  // USB-CDC firmware often only writes once the host asserts DTR. Never pulse it
+  // low or touch RTS: on ESP32-style USB serial that sequence resets the chip.
+  try {
+    await port.setSignals?.({ dataTerminalReady: true })
+  } catch {
+    /* optional */
+  }
 
-  const pump = createLinePump(port, signal)
+  const readable = port.readable
+  if (!readable) {
+    await port.close().catch(() => {})
+    throw new Error('TD-1 port has no readable stream')
+  }
+  const pump = createLinePump(readable.getReader(), signal)
   const deadline = Date.now() + timeoutMs
   const seen: string[] = []
-  // Box so nested handshake callbacks can stash a measurement TS still sees.
-  const early: { measurement: Td1sMeasurement | null } = { measurement: null }
+  let handshakeSent = !!skipHandshake
 
   try {
-    if (!skipHandshake) {
-      await handshakeTd1s(port, pump, {
-        deadlineMs: Math.min(deadline, Date.now() + 5000),
-        onStatus,
-        onRawLine: (line) => {
-          onRawLine?.(line)
-          const parsed = parseTd1sMeasurement(line)
-          if (parsed) early.measurement = parsed
-        },
-        signal,
-      })
-      if (early.measurement) {
-        onStatus?.(`Got TD ${early.measurement.td} · ${early.measurement.color}`)
-        return early.measurement
-      }
-    }
-
     onStatus?.('Listening on USB — insert filament into the TD-1…')
 
     while (Date.now() < deadline) {
       throwIfAborted(signal)
-      const line = await pump.nextLine(deadline)
+      const wait = handshakeSent ? deadline : Math.min(deadline, Date.now() + PASSIVE_LISTEN_MS)
+      const line = await pump.nextLine(wait)
       if (line == null) {
-        if (Date.now() >= deadline) break
+        if (!handshakeSent && !pump.gotAnyBytes() && Date.now() < deadline) {
+          handshakeSent = true
+          onStatus?.('TD-1 is quiet — sending connect / P…')
+          try {
+            await writeAscii(port, 'connect')
+            await writeAscii(port, 'P')
+          } catch {
+            /* passive listen continues */
+          }
+        } else if (pump.gotAnyBytes()) {
+          handshakeSent = true // device is talking; no need to poke it
+        }
         continue
       }
 
       const parsed = parseTd1sMeasurement(line)
       if (parsed) {
-        onStatus?.(`Got TD ${parsed.td} · ${parsed.color}`)
+        onStatus?.(`Got TD ${parsed.td}${parsed.hasColor ? ` · ${parsed.color}` : ''}`)
         return parsed
       }
 
+      handshakeSent = true
       seen.push(line)
       if (seen.length > 8) seen.shift()
       onRawLine?.(line)
-      if (/^clearScreen$/i.test(line)) {
-        onStatus?.('Filament cleared — re-insert filament for a reading…')
-      } else if (/licensed/i.test(line)) {
-        onStatus?.('TD-1 licensed — waiting for measurement. Keep filament inserted…')
+      if (/^ready$/i.test(line)) {
+        // Command-mode firmware acknowledged `connect`: start the stream.
+        await writeAscii(port, 'P').catch(() => {})
+        onStatus?.('TD-1 ready — insert filament for a reading…')
+      } else if (/^clearScreen$/i.test(line)) {
+        onStatus?.('Filament removed — insert filament for a reading…')
       } else {
-        onStatus?.('Device is talking — still waiting for a measurement. Keep filament inserted…')
+        onStatus?.('TD-1 connected — waiting for a reading. Keep filament inserted…')
       }
     }
 
     if (!pump.gotAnyBytes()) {
       throw new Error(
-        'No data from the TD-1 over USB. Unplug/replug, close HueForge, use a data cable, then click Scan again (paired ports skip the Connect dialog).',
+        'No data from the TD-1 over USB. Unplug/replug it, close HueForge, use a data cable, then click Scan again.',
       )
     }
     const tail = seen.length ? ` Last lines: ${seen.join(' | ')}` : ''
     throw new Error(
       `Timed out waiting for a TD-1 measurement. Insert filament fully and leave it in until a reading appears.${tail}`,
     )
+  } catch (err) {
+    if (signal?.aborted) throw abortError()
+    throw err
   } finally {
     await pump.release()
-    try {
-      await port.setSignals?.({ dataTerminalReady: false, requestToSend: false })
-    } catch {
-      /* ignore */
-    }
     try {
       await port.close()
     } catch {

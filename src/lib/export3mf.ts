@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
-import { buildFilamentMixPalette, selectMixesForImage } from './color'
+import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry } from './manifold'
 import { buildMixPartsFromResolvedLayer } from './projectedStickers'
@@ -428,7 +428,7 @@ export async function resolveExportMixSlots(
     stickers.length > 0
       ? stickers.reduce((s, st) => s + stickerMatchThicknessMm(st), 0) / stickers.length
       : 0.4
-  const fullPalette = buildFilamentMixPalette(filaments, 32, {
+  const fullPalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
     objectFilament,
     thicknessMm,
   })
@@ -441,13 +441,17 @@ export async function resolveExportMixSlots(
   }
 
   if (resolvedStack) {
+    // Only mixes some printed cell landed on. A selected mix that lost every
+    // cell to a closer one would otherwise burn one of the ~16 mixed slots.
     for (const layer of resolvedStack) {
-      for (const m of layer.mixes) usedIds.add(m.id)
+      for (const cell of layer.cells) {
+        if (cell && cell.alpha >= 24) usedIds.add(layer.mixes[cell.mixIndex].id)
+      }
     }
   } else {
     for (const sticker of stickers) {
       const k = Math.min(Math.max(sticker.maxColors, filaments.length), maxColorsPerSticker, 32)
-      const stickerPalette = buildFilamentMixPalette(filaments, 32, {
+      const stickerPalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
         objectFilament,
         thicknessMm: stickerMatchThicknessMm(sticker),
       })
@@ -518,8 +522,6 @@ export async function exportPrintable3mf(options: {
     objectFilament,
     resolvedStack,
   )
-  const warnedOver16 = exportSlots.length > 16
-
   // Map mix id → slot index in exportSlots
   const slotIndex = new Map(exportSlots.map((m, i) => [m.id, i]))
 
@@ -552,6 +554,7 @@ export async function exportPrintable3mf(options: {
     }
   }
 
+  const warnedOver16 = exportSlots.length > 16
   const extraMetadata: Record<string, string> = {}
   if (slicer === 'prusa') {
     extraMetadata['Prusa_Slicer_full_spectrum.json'] = buildPrusaFullSpectrumJson(exportSlots)

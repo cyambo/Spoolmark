@@ -62,17 +62,31 @@ export function colorDistance(a: Rgb, b: Rgb): number {
   return Math.sqrt(dL * dL + da * da + db * db)
 }
 
-export function nearestColorIndex(target: Rgb, palette: Rgb[]): number {
+type Lab = { L: number; a: number; b: number }
+
+function labDistSq(A: Lab, B: Lab): number {
+  const dL = A.L - B.L
+  const da = A.a - B.a
+  const db = A.b - B.b
+  return dL * dL + da * da + db * db
+}
+
+/** Nearest palette entry to a colour, with the palette already in Lab. */
+export function nearestLabIndex(target: Lab, paletteLab: Lab[]): number {
   let best = 0
   let bestDist = Infinity
-  for (let i = 0; i < palette.length; i++) {
-    const d = colorDistance(target, palette[i])
+  for (let i = 0; i < paletteLab.length; i++) {
+    const d = labDistSq(target, paletteLab[i])
     if (d < bestDist) {
       bestDist = d
       best = i
     }
   }
   return best
+}
+
+export function nearestColorIndex(target: Rgb, palette: Rgb[]): number {
+  return nearestLabIndex(rgbToLab(target), palette.map(rgbToLab))
 }
 
 export async function loadImage(dataUrl: string): Promise<HTMLImageElement> {
@@ -220,6 +234,11 @@ export function apparentOverBaseWithAlpha(
   return rgbToHex(lerpRgb(hexToRgb(baseHex), hexToRgb(over), coverage))
 }
 
+/** An opaque colour laid over a base with coverage alpha (0–255), in linear light. */
+export function coverOver(topHex: string, baseHex: string, alpha: number): string {
+  return rgbToHex(lerpRgb(hexToRgb(baseHex), hexToRgb(topHex), Math.max(0, Math.min(1, alpha / 255))))
+}
+
 /** Harmonic-mean TD for a mix (optical depths add). */
 export function mixEffectiveTd(
   components: { filamentIndex: number; ratio: number }[],
@@ -240,8 +259,14 @@ export function matchColorHex(mix: FilamentMix): string {
 }
 
 /**
+ * Candidate pool size for choosing a sticker's mixes. Larger than the 32 slots
+ * a sticker can use: the image decides which of these are worth a slot.
+ */
+export const MIX_CANDIDATE_LIMIT = 512
+
+/**
  * Build printable colors from physical filaments: pures first, then 2-way and
- * 3-way mixes, capped at `maxColors` (typically 32).
+ * 3-way mixes (coarse ratios first), capped at `maxColors`.
  *
  * When `objectFilament` is set, `apparentColor` is the recipe color as it would
  * look printed over that object filament at `thicknessMm` (TD-aware).
@@ -266,10 +291,8 @@ export function buildFilamentMixPalette(
 
   const push = (components: { filamentIndex: number; ratio: number }[]) => {
     if (out.length >= maxColors) return
-    const normalized = components.map((c, i) => ({
-      ...c,
-      ratio: normalizeRatios(components.map((x) => x.ratio))[i],
-    }))
+    const ratios = normalizeRatios(components.map((x) => x.ratio))
+    const normalized = components.map((c, i) => ({ ...c, ratio: ratios[i] }))
     const key = normalized
       .map((c) => `${c.filamentIndex}:${c.ratio.toFixed(4)}`)
       .sort()
@@ -308,54 +331,54 @@ export function buildFilamentMixPalette(
     push([{ filamentIndex: i, ratio: 1 }])
   }
 
-  const twoWayRatios: [number, number][] = [
-    [0.75, 0.25],
-    [0.5, 0.5],
-    [0.25, 0.75],
-    [0.875, 0.125],
-    [0.625, 0.375],
-    [0.375, 0.625],
-    [0.125, 0.875],
-  ]
-
-  for (const [a, b] of twoWayRatios) {
+  // Coarse blends first, for every pair (and both directions) before finer
+  // ones, so the cap never keeps only the "mostly i" side of each pair. Fine
+  // ratios come last: they need many layers, which a thin shell doesn't have.
+  const pair = (a: number, b: number) => {
     for (let i = 0; i < filaments.length; i++) {
       for (let j = i + 1; j < filaments.length; j++) {
         push([
           { filamentIndex: i, ratio: a },
           { filamentIndex: j, ratio: b },
         ])
-        if (out.length >= maxColors) return out
+      }
+    }
+  }
+  const triple = (ra: number, rb: number, rc: number) => {
+    for (let i = 0; i < filaments.length; i++) {
+      for (let j = i + 1; j < filaments.length; j++) {
+        for (let k = j + 1; k < filaments.length; k++) {
+          push([
+            { filamentIndex: i, ratio: ra },
+            { filamentIndex: j, ratio: rb },
+            { filamentIndex: k, ratio: rc },
+          ])
+        }
       }
     }
   }
 
-  for (let i = 0; i < filaments.length; i++) {
-    for (let j = i + 1; j < filaments.length; j++) {
-      for (let k = j + 1; k < filaments.length; k++) {
-        push([
-          { filamentIndex: i, ratio: 1 / 3 },
-          { filamentIndex: j, ratio: 1 / 3 },
-          { filamentIndex: k, ratio: 1 / 3 },
-        ])
-        if (out.length >= maxColors) return out
-        push([
-          { filamentIndex: i, ratio: 0.5 },
-          { filamentIndex: j, ratio: 0.25 },
-          { filamentIndex: k, ratio: 0.25 },
-        ])
-        if (out.length >= maxColors) return out
-      }
-    }
-  }
+  pair(0.5, 0.5)
+  pair(0.75, 0.25)
+  pair(0.25, 0.75)
+  triple(1 / 3, 1 / 3, 1 / 3)
+  pair(0.625, 0.375)
+  pair(0.375, 0.625)
+  triple(0.5, 0.25, 0.25)
+  triple(0.25, 0.5, 0.25)
+  triple(0.25, 0.25, 0.5)
+  pair(0.875, 0.125)
+  pair(0.125, 0.875)
 
   return out
 }
 
 /**
- * Choose `maxColors` mixes from the full palette, preferring ones that best
- * cover the image (frequency after nearest-match against apparent colors),
- * always keeping pure filaments when possible.
+ * Choose `maxColors` mixes from the palette for an image: every pure filament
+ * (they're physical slots anyway), then greedily the mix that most lowers the
+ * image's total colour error (ΔE to its nearest chosen colour, matched on
+ * apparent colours). Picking by "most frequent nearest match" instead wasted
+ * slots on near-duplicates of colours already covered.
  */
 export async function selectMixesForImage(
   imageDataUrl: string,
@@ -367,10 +390,8 @@ export async function selectMixesForImage(
   const n = Math.max(1, Math.min(maxColors, palette.length))
   if (n >= palette.length) return palette
 
-  const pures = palette.filter((m) => m.isPure)
-  const pureCount = Math.min(pures.length, n)
-
-  if (n <= pureCount) return pures.slice(0, n)
+  const pureIdx = palette.flatMap((m, i) => (m.isPure ? [i] : []))
+  if (n <= pureIdx.length) return pureIdx.slice(0, n).map((i) => palette[i])
 
   const img = await loadImage(imageDataUrl)
   const canvas = document.createElement('canvas')
@@ -380,37 +401,67 @@ export async function selectMixesForImage(
   if (!ctx) return palette.slice(0, n)
   ctx.drawImage(img, 0, 0, sampleSize, sampleSize)
   const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize)
+  const picked = selectMixIndicesForPixels(data, palette, n)
+  return picked.map((i) => palette[i])
+}
 
-  const rgbPalette = palette.map((m) => hexToRgb(matchColorHex(m)))
-  const counts = new Array(palette.length).fill(0)
-
-  for (let i = 0; i < sampleSize * sampleSize; i++) {
-    const o = i * 4
-    if (data[o + 3] < 24) continue
-    const idx = nearestColorIndex({ r: data[o], g: data[o + 1], b: data[o + 2] }, rgbPalette)
-    counts[idx]++
-  }
-
+/**
+ * Greedy mix choice for RGBA pixels (pure, testable core of
+ * selectMixesForImage). Returns palette indices in palette order.
+ */
+export function selectMixIndicesForPixels(
+  rgba: ArrayLike<number>,
+  palette: FilamentMix[],
+  n: number,
+): number[] {
   const selected = new Set<number>()
-  for (let i = 0; i < palette.length && selected.size < pureCount; i++) {
-    if (palette[i].isPure) selected.add(i)
+  palette.forEach((m, i) => {
+    if (m.isPure && selected.size < n) selected.add(i)
+  })
+  if (selected.size >= n || selected.size >= palette.length) return [...selected].sort((a, b) => a - b)
+
+  // Histogram of opaque pixels on a 5-bit grid keeps the work small.
+  const hist = new Map<number, { rgb: Rgb; count: number }>()
+  for (let o = 0; o + 3 < rgba.length; o += 4) {
+    if (rgba[o + 3] < 24) continue
+    const key = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)
+    const h = hist.get(key)
+    if (h) h.count++
+    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, count: 1 })
+  }
+  const bins = [...hist.values()]
+  const binLab = bins.map((b) => rgbToLab(b.rgb))
+  const palLab = palette.map((m) => rgbToLab(hexToRgb(matchColorHex(m))))
+
+  const dist = (bi: number, pi: number) => Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+  const best = bins.map((_, bi) => {
+    let d = Infinity
+    for (const pi of selected) d = Math.min(d, dist(bi, pi))
+    return d
+  })
+
+  while (selected.size < n) {
+    let bestGain = 0
+    let bestIdx = -1
+    for (let pi = 0; pi < palette.length; pi++) {
+      if (selected.has(pi)) continue
+      let gain = 0
+      for (let bi = 0; bi < bins.length; bi++) {
+        const d = dist(bi, pi)
+        if (d < best[bi]) gain += (best[bi] - d) * bins[bi].count
+      }
+      if (gain > bestGain) {
+        bestGain = gain
+        bestIdx = pi
+      }
+    }
+    // Nothing left improves the match: don't spend slots on unused mixes.
+    if (bestIdx < 0) break
+    selected.add(bestIdx)
+    for (let bi = 0; bi < bins.length; bi++) best[bi] = Math.min(best[bi], dist(bi, bestIdx))
   }
 
-  const ranked = counts
-    .map((count, index) => ({ count, index }))
-    .filter((x) => !selected.has(x.index))
-    .sort((a, b) => b.count - a.count)
-
-  for (const { index } of ranked) {
-    if (selected.size >= n) break
-    selected.add(index)
-  }
-
-  for (let i = 0; i < palette.length && selected.size < n; i++) {
-    selected.add(i)
-  }
-
-  return [...selected].sort((a, b) => a - b).map((i) => palette[i])
+  return [...selected].sort((a, b) => a - b)
 }
 
 /**
@@ -434,6 +485,7 @@ export async function quantizeStickerToPalette(
   const { data } = ctx.getImageData(0, 0, gridW, gridH)
 
   const palette = paletteHex.map(hexToRgb)
+  const paletteLab = palette.map(rgbToLab)
   const counts = new Array(palette.length).fill(0)
   const raw = new Int16Array(gridW * gridH)
 
@@ -444,8 +496,7 @@ export async function quantizeStickerToPalette(
       raw[i] = -1
       continue
     }
-    const rgb = { r: data[o], g: data[o + 1], b: data[o + 2] }
-    const idx = nearestColorIndex(rgb, palette)
+    const idx = nearestLabIndex(rgbToLab({ r: data[o], g: data[o + 1], b: data[o + 2] }), paletteLab)
     raw[i] = idx
     counts[idx]++
   }
@@ -458,18 +509,18 @@ export async function quantizeStickerToPalette(
     .slice(0, maxColors)
     .map((x) => x.index)
 
-  const allowed = new Set(ranked)
-  const reducedPalette = ranked.map((i) => palette[i])
+  const rankOf = new Map(ranked.map((p, r) => [p, r]))
+  const reducedLab = ranked.map((i) => paletteLab[i])
 
   for (let i = 0; i < raw.length; i++) {
     if (raw[i] < 0) continue
-    if (allowed.has(raw[i])) {
-      raw[i] = ranked.indexOf(raw[i])
+    const r = rankOf.get(raw[i])
+    if (r != null) {
+      raw[i] = r
       continue
     }
     const o = i * 4
-    const rgb = { r: data[o], g: data[o + 1], b: data[o + 2] }
-    raw[i] = nearestColorIndex(rgb, reducedPalette)
+    raw[i] = nearestLabIndex(rgbToLab({ r: data[o], g: data[o + 1], b: data[o + 2] }), reducedLab)
   }
 
   const remapped = new Int16Array(raw.length)
@@ -496,10 +547,11 @@ export async function posterizeImageToMixes(
   const imageData = ctx.getImageData(0, 0, w, h)
   const { data } = imageData
   const palette = mixes.map((m) => hexToRgb(matchColorHex(m)))
+  const paletteLab = palette.map(rgbToLab)
 
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 24) continue
-    const idx = nearestColorIndex({ r: data[i], g: data[i + 1], b: data[i + 2] }, palette)
+    const idx = nearestLabIndex(rgbToLab({ r: data[i], g: data[i + 1], b: data[i + 2] }), paletteLab)
     const c = palette[idx]
     data[i] = c.r
     data[i + 1] = c.g

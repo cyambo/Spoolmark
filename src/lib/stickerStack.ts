@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import {
+  apparentOverBase,
   apparentOverBaseWithAlpha,
   buildFilamentMixPalette,
   colorDistance,
+  coverOver,
   filamentTd,
   hexToRgb,
   loadImage,
+  MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
   selectMixesForImage,
@@ -256,13 +259,14 @@ export async function resolveFilamentStack(options: {
     const field = await projectField(baseGeometry, sticker)
     const image = await loadImageData(sticker.imageDataUrl)
 
-    const basePalette = buildFilamentMixPalette(filaments, 32, {
+    const basePalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
       objectFilament,
       thicknessMm,
     })
     const k = Math.min(32, Math.max(filaments.length, sticker.maxColors))
     const mixes = await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
 
+    const mixTds = mixes.map((m) => mixTd(m, filaments))
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
     const centers = fieldCellCenters(field)
 
@@ -277,33 +281,32 @@ export async function resolveFilamentStack(options: {
         if (!center) continue
         const under = undercolorAtPoint(resolved, center.c, objectColor, center.n)
 
+        // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
+        // no partial coverage on the part. So match what the artist sees (the
+        // pixel over the undercolour, by its alpha) against what the shell
+        // really prints (the mix over the undercolour at full coverage).
+        const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
         let best = 0
         let bestDist = Infinity
-        const target = { r: rgba.r, g: rgba.g, b: rgba.b }
+        let bestHex = under
         for (let mi = 0; mi < mixes.length; mi++) {
-          const apparent = apparentOverBaseWithAlpha(
+          const apparent = apparentOverBase(
             mixes[mi].color,
             under,
-            mixTd(mixes[mi], filaments),
+            mixTds[mi],
             thicknessMm,
-            rgba.a,
           )
           const d = colorDistance(target, hexToRgb(apparent))
           if (d < bestDist) {
             bestDist = d
             best = mi
+            bestHex = apparent
           }
         }
 
         const mix = mixes[best]
-        const td = mixTd(mix, filaments)
-        const compositedHex = apparentOverBaseWithAlpha(
-          mix.color,
-          under,
-          td,
-          thicknessMm,
-          rgba.a,
-        )
+        const td = mixTds[best]
+        const compositedHex = bestHex
         cells[gy * field.gridW + gx] = {
           recipeHex: mix.color,
           compositedHex,
