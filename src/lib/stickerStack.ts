@@ -11,11 +11,7 @@ import {
   rgbToHex,
   selectMixesForImage,
 } from './color'
-import {
-  projectStickerFieldCached,
-  projectionFrame,
-  type ProjectionField,
-} from './stickerProjection'
+import { projectStickerFieldCached, type ProjectionField } from './stickerProjection'
 import { stickerMatchThicknessMm } from './stickerFrame'
 
 async function projectField(
@@ -28,8 +24,6 @@ async function projectField(
 /** Air gap between stacked sticker shells (mm). */
 export const STACK_GAP_MM = 0.02
 
-/** How far a surface point may sit off a lower sticker's plane and still count as overlap. */
-export const STACK_PLANE_SLOP_MM = 2.5
 
 export type StackLayerCell = {
   /** Mix recipe / display color for this cell (filament recipe hex, or sampled RGB). */
@@ -48,6 +42,11 @@ export type ResolvedStackLayer = {
   mixes: FilamentMix[]
   /** gridW * gridH; null = transparent / no hit */
   cells: (StackLayerCell | null)[]
+  /**
+   * gridW * gridH: how far (mm) each cell's shell is lifted off the model —
+   * over lower stickers and over earlier laps of this same sticker.
+   */
+  lifts: Float32Array
 }
 
 const imageDataCache = new Map<string, Promise<ImageData>>()
@@ -83,35 +82,6 @@ export function sampleImageData(
   return { r: data.data[o], g: data.data[o + 1], b: data.data[o + 2], a: data.data[o + 3] }
 }
 
-/**
- * Map a mesh-local point into a sticker's plane UV.
- * Returns null when outside the sticker rectangle or too far off-plane.
- */
-// Stickers are immutable state snapshots, so a frame per object is safe to reuse.
-const frameCache = new WeakMap<Sticker, ReturnType<typeof projectionFrame>>()
-const _delta = new THREE.Vector3()
-
-export function worldPointToStickerUv(
-  sticker: Sticker,
-  point: THREE.Vector3,
-  planeSlopMm = STACK_PLANE_SLOP_MM,
-): { u: number; v: number; planeDist: number } | null {
-  let frame = frameCache.get(sticker)
-  if (!frame) {
-    frame = projectionFrame(sticker)
-    frameCache.set(sticker, frame)
-  }
-  const delta = _delta.copy(point).sub(frame.origin)
-  const planeDist = delta.dot(frame.z)
-  if (Math.abs(planeDist) > planeSlopMm) return null
-  // Field v runs top → bottom (v = 0 at the image's top row, along +y).
-  const u = 0.5 + delta.dot(frame.x) / Math.max(frame.width, 1e-6)
-  const v = 0.5 - delta.dot(frame.y) / Math.max(frame.height, 1e-6)
-  const eps = 1e-6
-  if (u < -eps || u > 1 + eps || v < -eps || v > 1 + eps) return null
-  return { u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)), planeDist }
-}
-
 /** Stickers below `index` in array order (lower index = bottom). */
 export function stickersBelow(stickers: Sticker[], index: number): Sticker[] {
   if (index <= 0) return []
@@ -122,50 +92,144 @@ export function stickerIndex(stickers: Sticker[], id: string): number {
   return stickers.findIndex((s) => s.id === id)
 }
 
+/** Centre and normal of each printable cell (≥ 3 corner hits), or null. */
+export function fieldCellCenters(field: ProjectionField): ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[] {
+  const cols = field.gridW + 1
+  const out: ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[] = new Array(field.gridW * field.gridH).fill(null)
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      const corners = [
+        field.hits[gy * cols + gx],
+        field.hits[gy * cols + gx + 1],
+        field.hits[(gy + 1) * cols + gx],
+        field.hits[(gy + 1) * cols + gx + 1],
+      ].filter(Boolean) as { point: THREE.Vector3; normal: THREE.Vector3 }[]
+      if (corners.length < 3) continue
+      const c = new THREE.Vector3()
+      const n = new THREE.Vector3()
+      for (const h of corners) {
+        c.add(h.point)
+        n.add(h.normal)
+      }
+      out[gy * field.gridW + gx] = { c: c.multiplyScalar(1 / corners.length), n: n.normalize() }
+    }
+  }
+  return out
+}
+
+type CellLookup = {
+  size: number
+  radiusSq: number
+  buckets: Map<string, number[]>
+  centers: ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[]
+}
+
+// Resolved layers are rebuilt whenever anything changes, so caching by object is safe.
+const lookupCache = new WeakMap<ResolvedStackLayer, CellLookup>()
+
+function cellLookup(layer: ResolvedStackLayer): CellLookup {
+  const cached = lookupCache.get(layer)
+  if (cached) return cached
+  const { field } = layer
+  // A point is covered by a cell when it sits within about half a cell of its
+  // centre on the surface. Works the same for wrapped and projected stickers.
+  const radius = 0.6 * Math.hypot(field.cellW, field.cellH)
+  const centers = fieldCellCenters(field)
+  const buckets = new Map<string, number[]>()
+  centers.forEach((cell, i) => {
+    if (!cell || !layer.cells[i] || layer.cells[i]!.alpha < 24) return
+    const key = `${Math.floor(cell.c.x / radius)},${Math.floor(cell.c.y / radius)},${Math.floor(cell.c.z / radius)}`
+    const list = buckets.get(key)
+    if (list) list.push(i)
+    else buckets.set(key, [i])
+  })
+  const lookup = { size: radius, radiusSq: radius * radius, buckets, centers }
+  lookupCache.set(layer, lookup)
+  return lookup
+}
+
 /**
- * Sample a resolved layer at a world point via the layer's projection field
- * (preferred) or plane UV fallback.
+ * The topmost opaque cell of a resolved layer covering a surface point (the
+ * outermost lap when a wrapped sticker overlaps itself), or null. `normal`
+ * keeps a sticker on one side of a thin wall from covering the other side.
  */
 export function sampleResolvedLayerAt(
   layer: ResolvedStackLayer,
   point: THREE.Vector3,
-): StackLayerCell | null {
-  const { field } = layer
-  const uv = worldPointToStickerUv(layer.sticker, point)
-  if (!uv) return null
-
-  const gx = Math.min(field.gridW - 1, Math.max(0, Math.floor(uv.u * field.gridW)))
-  const gy = Math.min(field.gridH - 1, Math.max(0, Math.floor(uv.v * field.gridH)))
-  const cell = layer.cells[gy * field.gridW + gx]
-  if (!cell || cell.alpha < 24) return null
-  return cell
+  normal?: THREE.Vector3,
+): { cell: StackLayerCell; lift: number } | null {
+  const lookup = cellLookup(layer)
+  const hx = Math.floor(point.x / lookup.size)
+  const hy = Math.floor(point.y / lookup.size)
+  const hz = Math.floor(point.z / lookup.size)
+  let best: { cell: StackLayerCell; lift: number } | null = null
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const list = lookup.buckets.get(`${hx + dx},${hy + dy},${hz + dz}`)
+        if (!list) continue
+        for (const i of list) {
+          const center = lookup.centers[i]!
+          if (center.c.distanceToSquared(point) > lookup.radiusSq) continue
+          if (normal && center.n.dot(normal) < 0.3) continue
+          const lift = layer.lifts[i] ?? 0
+          if (!best || lift > best.lift) best = { cell: layer.cells[i]!, lift }
+        }
+      }
+    }
+  }
+  return best
 }
 
-/** Undercolor at a point: composited appearance of the topmost covering lower layer. */
+/** Undercolor at a point: composited appearance of the outermost covering lower cell. */
 export function undercolorAtPoint(
   lowerLayers: ResolvedStackLayer[],
   point: THREE.Vector3,
   objectColorHex: string,
+  normal?: THREE.Vector3,
 ): string {
-  for (let i = lowerLayers.length - 1; i >= 0; i--) {
-    const cell = sampleResolvedLayerAt(lowerLayers[i], point)
-    if (cell) return cell.compositedHex
+  let best: { cell: StackLayerCell; lift: number } | null = null
+  for (const layer of lowerLayers) {
+    const hit = sampleResolvedLayerAt(layer, point, normal)
+    // Later layers win ties: they sit on top.
+    if (hit && (!best || hit.lift >= best.lift)) best = hit
   }
-  return objectColorHex
+  return best ? best.cell.compositedHex : objectColorHex
 }
 
-/** Outward shell lift (mm) from all lower stickers covering this point. */
+/** How far (mm) a shell at this point must lift to clear every lower sticker. */
 export function stackLiftAtPoint(
   lowerLayers: ResolvedStackLayer[],
   point: THREE.Vector3,
+  normal?: THREE.Vector3,
 ): number {
   let lift = 0
   for (const layer of lowerLayers) {
-    const cell = sampleResolvedLayerAt(layer, point)
-    if (!cell) continue
-    lift += cell.thicknessMm + STACK_GAP_MM
+    const hit = sampleResolvedLayerAt(layer, point, normal)
+    if (!hit) continue
+    lift = Math.max(lift, hit.lift + hit.cell.thicknessMm + STACK_GAP_MM)
   }
   return lift
+}
+
+/**
+ * Per-cell lift (mm) for a sticker: clear the lower stickers under each cell,
+ * then one more layer per lap of itself (wrap overlap).
+ */
+export function cellLiftsFor(
+  field: ProjectionField,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm'>,
+  lowerLayers: ResolvedStackLayer[],
+): Float32Array {
+  const lifts = new Float32Array(field.gridW * field.gridH)
+  const lap = stickerMatchThicknessMm(sticker) + STACK_GAP_MM
+  const centers = lowerLayers.length ? fieldCellCenters(field) : null
+  for (let i = 0; i < lifts.length; i++) {
+    const center = centers?.[i]
+    const under = center ? stackLiftAtPoint(lowerLayers, center.c, center.n) : 0
+    lifts[i] = under + (field.overlapLayer?.[i] ?? 0) * lap
+  }
+  return lifts
 }
 
 function mixTd(mix: FilamentMix, filaments: Filament[]): number {
@@ -200,7 +264,7 @@ export async function resolveFilamentStack(options: {
     const mixes = await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
 
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
-    const cols = field.gridW + 1
+    const centers = fieldCellCenters(field)
 
     for (let gy = 0; gy < field.gridH; gy++) {
       for (let gx = 0; gx < field.gridW; gx++) {
@@ -209,19 +273,9 @@ export async function resolveFilamentStack(options: {
         const rgba = sampleImageData(image, u, v)
         if (rgba.a < 24) continue
 
-        const corners = [
-          field.hits[gy * cols + gx],
-          field.hits[gy * cols + gx + 1],
-          field.hits[(gy + 1) * cols + gx],
-          field.hits[(gy + 1) * cols + gx + 1],
-        ].filter(Boolean) as { point: THREE.Vector3 }[]
-        if (corners.length < 3) continue
-
-        const point = new THREE.Vector3()
-        for (const c of corners) point.add(c.point)
-        point.multiplyScalar(1 / corners.length)
-
-        const under = undercolorAtPoint(resolved, point, objectColor)
+        const center = centers[gy * field.gridW + gx]
+        if (!center) continue
+        const under = undercolorAtPoint(resolved, center.c, objectColor, center.n)
 
         let best = 0
         let bestDist = Infinity
@@ -261,7 +315,7 @@ export async function resolveFilamentStack(options: {
       }
     }
 
-    resolved.push({ sticker, field, mixes, cells })
+    resolved.push({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) })
   }
 
   return resolved
@@ -327,48 +381,17 @@ export async function posterizeStickerInStack(options: {
   return canvas.toDataURL('image/png')
 }
 
-/**
- * Given a fully resolved stack, return mix indices + lifts for one layer
- * (lifts require the lower layers list).
- */
-export function assignmentsForLayer(
-  layer: ResolvedStackLayer,
-  lowerLayers: ResolvedStackLayer[],
-): { indices: Int16Array; lifts: Float32Array } {
-  const { field, cells } = layer
-  const n = field.gridW * field.gridH
-  const indices = new Int16Array(n)
-  const lifts = new Float32Array(n)
-  const cols = field.gridW + 1
-
-  for (let gy = 0; gy < field.gridH; gy++) {
-    for (let gx = 0; gx < field.gridW; gx++) {
-      const i = gy * field.gridW + gx
-      const cell = cells[i]
-      if (!cell || cell.alpha < 24) {
-        indices[i] = -1
-        continue
-      }
-      indices[i] = cell.mixIndex
-
-      const corners = [
-        field.hits[gy * cols + gx],
-        field.hits[gy * cols + gx + 1],
-        field.hits[(gy + 1) * cols + gx],
-        field.hits[(gy + 1) * cols + gx + 1],
-      ].filter(Boolean) as { point: THREE.Vector3 }[]
-      if (corners.length === 0) {
-        lifts[i] = 0
-        continue
-      }
-      const point = new THREE.Vector3()
-      for (const c of corners) point.add(c.point)
-      point.multiplyScalar(1 / corners.length)
-      lifts[i] = stackLiftAtPoint(lowerLayers, point)
-    }
+/** Mix index per cell (−1 = empty) and its shell lift, for one resolved layer. */
+export function assignmentsForLayer(layer: ResolvedStackLayer): {
+  indices: Int16Array
+  lifts: Float32Array
+} {
+  const indices = new Int16Array(layer.cells.length)
+  for (let i = 0; i < indices.length; i++) {
+    const cell = layer.cells[i]
+    indices[i] = cell && cell.alpha >= 24 ? cell.mixIndex : -1
   }
-
-  return { indices, lifts }
+  return { indices, lifts: layer.lifts }
 }
 
 /**
@@ -388,7 +411,7 @@ export async function resolveStandardStack(options: {
     const field = await projectField(baseGeometry, sticker)
     const image = await loadImageData(sticker.imageDataUrl)
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
-    const cols = field.gridW + 1
+    const centers = fieldCellCenters(field)
     const mixes: FilamentMix[] = []
 
     for (let gy = 0; gy < field.gridH; gy++) {
@@ -398,21 +421,11 @@ export async function resolveStandardStack(options: {
         const rgba = sampleImageData(image, u, v)
         if (rgba.a < 24) continue
 
-        const corners = [
-          field.hits[gy * cols + gx],
-          field.hits[gy * cols + gx + 1],
-          field.hits[(gy + 1) * cols + gx],
-          field.hits[(gy + 1) * cols + gx + 1],
-        ].filter(Boolean) as { point: THREE.Vector3 }[]
-        if (corners.length < 3) continue
-
-        const point = new THREE.Vector3()
-        for (const c of corners) point.add(c.point)
-        point.multiplyScalar(1 / corners.length)
-
+        const center = centers[gy * field.gridW + gx]
+        if (!center) continue
         const recipeHex = rgbToHex({ r: rgba.r, g: rgba.g, b: rgba.b })
         const td = estimateTdFromHex(recipeHex)
-        const under = undercolorAtPoint(resolved, point, objectColorHex)
+        const under = undercolorAtPoint(resolved, center.c, objectColorHex, center.n)
         const compositedHex = apparentOverBaseWithAlpha(
           recipeHex,
           under,
@@ -431,7 +444,7 @@ export async function resolveStandardStack(options: {
       }
     }
 
-    resolved.push({ sticker, field, mixes, cells })
+    resolved.push({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) })
   }
 
   return resolved

@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import type { Sticker } from '../types'
+import type { Sticker, StickerMapping } from '../types'
 import {
   selectSurfaceBandDepth,
   steepFacingFloor,
   surfaceDepthLimit,
 } from './projectionPolicy'
 import { stickerBasis } from './stickerFrame'
+import { surfaceGraph } from './surfaceGraph'
+import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
 
 export interface ProjectionFrame {
   origin: THREE.Vector3
@@ -35,6 +37,19 @@ export interface ProjectionField {
   cellH: number
   /** Sticker-plane normal — preview patches offset along this for continuity on rough meshes. */
   projectorZ: [number, number, number]
+  /** How the field was made: laid along the surface, or projected along the normal. */
+  mapping: StickerMapping
+  /**
+   * Wrap only: per cell (gridW * gridH), how many layers of this same sticker
+   * it laps over (0 = sits on the model). Printed and previewed that many
+   * layers up.
+   */
+  overlapLayer?: Uint8Array
+}
+
+
+export function stickerMapping(sticker: { mapping?: StickerMapping }): StickerMapping {
+  return sticker.mapping === 'wrap' ? 'wrap' : 'project'
 }
 
 export interface ProjectionTarget {
@@ -44,6 +59,7 @@ export interface ProjectionTarget {
   width: number
   height: number
   wrapDeg?: number
+  mapping?: StickerMapping
 }
 
 const _ray = new THREE.Ray()
@@ -487,6 +503,7 @@ export function projectStickerField(
   gridW: number,
   gridH: number,
 ): ProjectionField {
+  if (stickerMapping(target) === 'wrap') return wrapStickerField(geometry, target, gridW, gridH)
   const frame = projectionFrame(target)
   const bvh = ensureBoundsTree(geometry)
   const wrapDeg = stickerWrapDeg(target)
@@ -555,6 +572,46 @@ export function projectStickerField(
     cellW,
     cellH,
     projectorZ: [frame.z.x, frame.z.y, frame.z.z],
+    mapping: 'project',
+  }
+}
+
+/** Wrap mapping: walk the sticker grid over the surface (see stickerWrap.ts). */
+function wrapStickerField(
+  geometry: THREE.BufferGeometry,
+  target: ProjectionTarget,
+  gridW: number,
+  gridH: number,
+): ProjectionField {
+  const frame = projectionFrame(target)
+  const bvh = ensureBoundsTree(geometry)
+  const xs = Array.from({ length: gridW + 1 }, (_, i) => (i / gridW - 0.5) * frame.width)
+  const ys = Array.from({ length: gridH + 1 }, (_, j) => (0.5 - j / gridH) * frame.height)
+  const samples = wrapGrid(bvh, frame.origin, frame, xs, ys)
+  const hits: (ProjectedHit | null)[] = samples.map((sample, k) => {
+    if (!sample) return null
+    const i = k % (gridW + 1)
+    const j = Math.floor(k / (gridW + 1))
+    return {
+      point: sample.point,
+      normal: sample.normal,
+      u: i / gridW,
+      v: j / gridH,
+      dist: frame.origin.distanceTo(sample.point),
+    }
+  })
+  const kept = hits.reduce((n, hit) => n + (hit ? 1 : 0), 0)
+  return {
+    gridW,
+    gridH,
+    hits,
+    coverage: kept / hits.length,
+    wrapDeg: stickerWrapDeg(target),
+    cellW: frame.width / gridW,
+    cellH: frame.height / gridH,
+    projectorZ: [frame.z.x, frame.z.y, frame.z.z],
+    mapping: 'wrap',
+    overlapLayer: wrapOverlapLayers(hits, gridW, gridH, frame.width, frame.height),
   }
 }
 
@@ -581,6 +638,7 @@ export function projectStickerFieldCached(
     sticker.width,
     sticker.height,
     stickerWrapDeg(sticker),
+    stickerMapping(sticker),
     gridW,
     gridH,
   ])
@@ -761,141 +819,6 @@ function keepConnectedHits(
     }
   }
   return hits.map((hit, i) => (keep[i] ? hit : null))
-}
-
-/**
- * Triangle adjacency over welded vertices, cached per geometry. Lets the
- * connectivity pass ask "are these two hits joined by a short walk over the
- * surface?" — the difference between a groove floor (joined via its wall) and
- * another part of the model that merely sits behind the sticker.
- */
-type SurfaceGraph = {
-  faceCount: number
-  /** Neighbour across each of a face's three edges (−1 = open edge). */
-  neighbor: Int32Array
-  centroid: Float32Array
-  /** Max centroid → vertex distance per face (so big faces aren't pruned). */
-  radius: Float32Array
-  visited: Int32Array
-  stamp: number
-}
-
-const surfaceGraphs = new WeakMap<THREE.BufferGeometry, SurfaceGraph>()
-
-function hashTableSize(n: number) {
-  let size = 1
-  while (size < n * 2) size <<= 1
-  return size
-}
-
-function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
-  const geometry = bvh.geometry
-  const cached = surfaceGraphs.get(geometry)
-  if (cached) return cached
-  const pos = geometry.getAttribute('position')
-  const index = geometry.getIndex()
-  const faceCount = Math.floor((index ? index.count : pos.count) / 3)
-  const vertCount = pos.count
-
-  // Weld by quantized position (STL triangles share no vertices).
-  const q = 1e4
-  const qx = new Int32Array(vertCount)
-  const qy = new Int32Array(vertCount)
-  const qz = new Int32Array(vertCount)
-  for (let v = 0; v < vertCount; v++) {
-    qx[v] = Math.round(pos.getX(v) * q)
-    qy[v] = Math.round(pos.getY(v) * q)
-    qz[v] = Math.round(pos.getZ(v) * q)
-  }
-  const vSize = hashTableSize(vertCount)
-  const vMask = vSize - 1
-  const vTable = new Int32Array(vSize).fill(-1)
-  const welded = new Int32Array(vertCount)
-  for (let v = 0; v < vertCount; v++) {
-    let h = (Math.imul(qx[v], 73856093) ^ Math.imul(qy[v], 19349663) ^ Math.imul(qz[v], 83492791)) & vMask
-    for (;;) {
-      const r = vTable[h]
-      if (r < 0) {
-        vTable[h] = v
-        welded[v] = v
-        break
-      }
-      if (qx[r] === qx[v] && qy[r] === qy[v] && qz[r] === qz[v]) {
-        welded[v] = r
-        break
-      }
-      h = (h + 1) & vMask
-    }
-  }
-
-  // Pair faces across shared edges.
-  const neighbor = new Int32Array(faceCount * 3).fill(-1)
-  const eSize = hashTableSize(faceCount * 3)
-  const eMask = eSize - 1
-  const eLo = new Int32Array(eSize)
-  const eHi = new Int32Array(eSize)
-  const eSlot = new Int32Array(eSize).fill(-1)
-  const centroid = new Float32Array(faceCount * 3)
-  const radius = new Float32Array(faceCount)
-  const ids = [0, 0, 0]
-  const px = [0, 0, 0]
-  const py = [0, 0, 0]
-  const pz = [0, 0, 0]
-  for (let f = 0; f < faceCount; f++) {
-    for (let k = 0; k < 3; k++) {
-      const v = index ? index.getX(f * 3 + k) : f * 3 + k
-      ids[k] = welded[v]
-      px[k] = pos.getX(v)
-      py[k] = pos.getY(v)
-      pz[k] = pos.getZ(v)
-    }
-    for (let k = 0; k < 3; k++) {
-      const a = ids[k]
-      const b = ids[(k + 1) % 3]
-      if (a === b) continue
-      const lo = Math.min(a, b)
-      const hi = Math.max(a, b)
-      let h = (Math.imul(lo, 73856093) ^ Math.imul(hi, 19349663)) & eMask
-      const slot = f * 3 + k
-      for (;;) {
-        const other = eSlot[h]
-        if (other < 0) {
-          eSlot[h] = slot
-          eLo[h] = lo
-          eHi[h] = hi
-          break
-        }
-        if (eLo[h] === lo && eHi[h] === hi) {
-          // Manifold edges pair once; extra faces on a non-manifold edge
-          // link to the first face only (enough for reachability).
-          neighbor[slot] = Math.floor(other / 3)
-          if (neighbor[other] < 0) neighbor[other] = f
-          break
-        }
-        h = (h + 1) & eMask
-      }
-    }
-    const cx = (px[0] + px[1] + px[2]) / 3
-    const cy = (py[0] + py[1] + py[2]) / 3
-    const cz = (pz[0] + pz[1] + pz[2]) / 3
-    centroid[f * 3] = cx
-    centroid[f * 3 + 1] = cy
-    centroid[f * 3 + 2] = cz
-    let rad = 0
-    for (let k = 0; k < 3; k++) rad = Math.max(rad, Math.hypot(px[k] - cx, py[k] - cy, pz[k] - cz))
-    radius[f] = rad
-  }
-
-  const graph: SurfaceGraph = {
-    faceCount,
-    neighbor,
-    centroid,
-    radius,
-    visited: new Int32Array(faceCount),
-    stamp: 0,
-  }
-  surfaceGraphs.set(geometry, graph)
-  return graph
 }
 
 const _nearA = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
@@ -1086,8 +1009,8 @@ export type PatchBuildOptions = {
    * `normal` — offset along each hit normal (seats better on steep groove walls).
    */
   offsetMode?: 'projector' | 'normal'
-  /** Extra outward offset per sample (mm), e.g. the offset-stack lift over lower stickers. */
-  liftAt?: (hit: ProjectedHit) => number
+  /** Extra outward offset per cell (gridW * gridH, mm): stack lift and wrap laps. */
+  cellLift?: Float32Array
 }
 
 /** Textured surface that sits on the mesh: the top of the printed shell. */
@@ -1109,14 +1032,15 @@ export function buildProjectedPatch(
       ? new THREE.Vector3(field.projectorZ[0], field.projectorZ[1], field.projectorZ[2]).normalize()
       : null
 
-  const vert = (i: number, j: number) => {
-    const key = `${i}:${j}`
+  // Cells at different lifts get their own vertices (a step, as in the print).
+  const vert = (i: number, j: number, lift: number) => {
+    const key = `${i}:${j}:${lift}`
     const existing = cache.get(key)
     if (existing !== undefined) return existing
     const hit = field.hits[vertIndex(field.gridW, i, j)]
     if (!hit) return -1
     const idx = positions.length / 3
-    pushOffset(positions, uvs, hit, offset + (options?.liftAt?.(hit) ?? 0), along)
+    pushOffset(positions, uvs, hit, offset + lift, along)
     cache.set(key, idx)
     return idx
   }
@@ -1124,17 +1048,23 @@ export function buildProjectedPatch(
   // Exactly the cells the printed shell uses (full quads only). Three-corner
   // edge cells used to get a single triangle here; on steep surfaces those
   // became long spikes and loose slivers that the export never printed.
+  const quads: { lift: number; quad: number[] }[] = []
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
       if (!cellSolid(field, gx, gy, mask)) continue
-      const a = vert(gx, gy)
-      const b = vert(gx + 1, gy)
-      const c = vert(gx + 1, gy + 1)
-      const d = vert(gx, gy + 1)
+      const lift = Math.round((options?.cellLift?.[gy * field.gridW + gx] ?? 0) * 1000) / 1000
+      const a = vert(gx, gy, lift)
+      const b = vert(gx + 1, gy, lift)
+      const c = vert(gx + 1, gy + 1, lift)
+      const d = vert(gx, gy + 1, lift)
       // CCW from outside so FrontSide faces outward along the normal.
-      indices.push(a, d, c, a, c, b)
+      quads.push({ lift, quad: [a, d, c, a, c, b] })
     }
   }
+  // The preview draws without depth writes, so triangle order decides what
+  // shows: lower lifts first, so a wrap's lap paints over the sheet under it.
+  quads.sort((p, q) => p.lift - q.lift)
+  for (const { quad } of quads) indices.push(...quad)
   return finishGeometry(positions, uvs, indices)
 }
 

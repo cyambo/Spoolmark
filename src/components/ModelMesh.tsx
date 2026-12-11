@@ -191,6 +191,7 @@ export function ModelMesh({
             raiseMm: 0.4,
             shellMm: 0.4,
             maxColors: 8,
+            mapping: 'wrap',
             wrapDeg: 110,
           }
       : null

@@ -122,6 +122,7 @@ function defaultStickerFields(imageDataUrl: string, index: number, filamentCount
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
+    mapping: 'wrap',
     wrapDeg: 110,
   }
 }

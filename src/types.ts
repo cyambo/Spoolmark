@@ -1,3 +1,6 @@
+/** How a sticker is put on the model (see Sticker.mapping). */
+export type StickerMapping = 'wrap' | 'project'
+
 /** Color = thin textured/quantized shell; Raise = emboss shell (does not cut the base mesh). */
 export type StickerMode = 'color' | 'raise'
 
@@ -61,7 +64,13 @@ export interface Sticker {
    * Ignored in standard (full-color) mode.
    */
   maxColors: number
-  /** Max angle between hit normal and projector (degrees). Past this, samples drop. */
+  /**
+   * `wrap`: laid on the surface like vinyl, following the geometry all the way
+   * round (laps over itself when longer than the way round). `project`: shot
+   * straight along the placement normal. Missing = project (older projects).
+   */
+  mapping?: StickerMapping
+  /** Project only: max angle between hit normal and projector (degrees). Past this, samples drop. */
   wrapDeg?: number
   /**
    * Printed detail: projection cell size in mm (default 0.4). Each cell is one
