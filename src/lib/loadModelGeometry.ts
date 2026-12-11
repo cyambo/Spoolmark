@@ -2,14 +2,24 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { parse3mf } from './import3mf'
 
-export type ModelKind = 'stl' | 'obj'
+export type ModelKind = 'stl' | 'obj' | '3mf'
+
+/** File extensions the model picker accepts. */
+export const MODEL_FILE_ACCEPT = '.stl,.obj,.3mf,model/stl,model/obj,model/3mf,text/plain'
+
+/** Model filename without its .stl / .obj / .3mf extension. */
+export function modelBaseName(name: string | null | undefined, fallback = 'model'): string {
+  return (name ?? fallback).replace(/\.(stl|obj|3mf)$/i, '') || fallback
+}
 
 export function detectModelKind(name: string | null | undefined): ModelKind | null {
   if (!name) return null
   const lower = name.toLowerCase()
   if (lower.endsWith('.stl')) return 'stl'
   if (lower.endsWith('.obj')) return 'obj'
+  if (lower.endsWith('.3mf')) return '3mf'
   return null
 }
 
@@ -18,13 +28,19 @@ export function isSupportedModelFile(file: File): boolean {
 }
 
 /**
- * Load an STL or OBJ from a blob/object URL into a single BufferGeometry.
- * OBJ groups with multiple meshes are merged.
+ * Load an STL, OBJ or 3MF from a blob/object URL into a single BufferGeometry.
+ * OBJ groups with multiple meshes, and every object in a 3MF build, are merged.
  */
 export async function loadModelGeometry(
   url: string,
   kind: ModelKind,
 ): Promise<THREE.BufferGeometry> {
+  if (kind === '3mf') {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error('Could not read 3MF file')
+    return parse3mf(await res.arrayBuffer())
+  }
+
   if (kind === 'obj') {
     const loader = new OBJLoader()
     const group = await loader.loadAsync(url)
@@ -70,21 +86,21 @@ export function prepareModelGeometry(geometry: THREE.BufferGeometry): THREE.Buff
 export const VIEW_SIZE = 80
 
 export type ModelDisplayTransform = {
-  /** Rotation about X applied before centering (STL is Z-up, the viewer is Y-up). */
+  /** Rotation about X applied before centering (STL and 3MF are Z-up, the viewer is Y-up). */
   rotationX: number
   scale: number
   position: [number, number, number]
 }
 
 /**
- * View-only transform: turn Z-up STLs upright, center, and fit to VIEW_SIZE.
+ * View-only transform: turn Z-up STL / 3MF models upright, center, and fit to VIEW_SIZE.
  * Never applied to the geometry itself.
  */
 export function modelDisplayTransform(
   geometry: THREE.BufferGeometry,
   kind: ModelKind,
 ): ModelDisplayTransform {
-  const rotationX = kind === 'stl' ? -Math.PI / 2 : 0
+  const rotationX = kind === 'obj' ? 0 : -Math.PI / 2
   if (!geometry.boundingBox) geometry.computeBoundingBox()
   const box = geometry.boundingBox!.clone()
   box.applyMatrix4(new THREE.Matrix4().makeRotationX(rotationX))

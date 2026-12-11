@@ -1,15 +1,15 @@
 # Spoolmark
 
-**Fully client-side** browser SPA — no backend, no API server. All STL parsing, stickers, TD-1S reads, and exports run in the browser. Host the built `dist/` folder on any static host.
+**Fully client-side** browser SPA — no backend, no API server. All STL / OBJ / 3MF parsing, stickers, TD-1S reads, and exports run in the browser. Host the built `dist/` folder on any static host.
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
 ## Modes
 
 ### Standard
-1. Upload an **STL** or **OBJ**
+1. Upload an **STL**, **OBJ** or **3MF**
 2. Place any image (PNG / JPEG / WebP / SVG) or typed **text** on the model
-3. Export a **textured GLB** with full-color stickers
+3. Export a **textured GLB**, or a **full-color 3MF** (base part with a display colour plus one textured part per sticker, via the 3MF Materials extension — readers without it still get the geometry)
 
 ### Filament
 1. Set how many filaments your printer has (2–16)
@@ -19,6 +19,10 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
 6. Choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target
 7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
+
+## 3MF import
+
+3MF files load like STL: millimetres, Z-up. Every printable object in the build is merged into one model, with build-item and component transforms, the file's `unit`, and Production-extension `p:path` parts (how Bambu Studio / Orca store objects in `3D/Objects/*.model`). Support objects, thumbnails, colours and slicer settings are ignored.
 
 ## Sticker editing (parity with Layerpaint / Filafy-style flows)
 

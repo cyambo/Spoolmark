@@ -40,7 +40,7 @@ export function stickerMatchThicknessMm(sticker: {
  * The model's own "up" in file coordinates. STL is Z-up (the viewer turns it
  * upright); OBJ is Y-up.
  */
-export function modelUpAxis(kind: 'stl' | 'obj' | null | undefined): [number, number, number] {
+export function modelUpAxis(kind: 'stl' | 'obj' | '3mf' | null | undefined): [number, number, number] {
   return kind === 'obj' ? [0, 1, 0] : [0, 0, 1]
 }
 

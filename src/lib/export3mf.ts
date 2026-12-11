@@ -9,7 +9,7 @@ import { buildMixPartsFromResolvedLayer } from './projectedStickers'
 import { stickerMatchThicknessMm } from './stickerFrame'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 
-function escapeXml(s: string): string {
+export function escapeXml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -34,7 +34,7 @@ function indexedTriangles(geometry: THREE.BufferGeometry): { positions: Float32A
   return { positions, indices }
 }
 
-function fmt(n: number): string {
+export function fmt(n: number): string {
   return Number.isFinite(n) ? n.toFixed(5).replace(/\.?0+$/, '') : '0'
 }
 
@@ -78,7 +78,7 @@ const BED_CENTER: Record<SlicerTarget, [number, number]> = {
 }
 
 /** Translation that sits the parts on the bed (min Z = 0), centred in XY. */
-function placementOffset(
+export function placementOffset(
   parts: { positions: Float32Array }[],
   slicer: SlicerTarget,
 ): [number, number, number] {

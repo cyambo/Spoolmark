@@ -19,6 +19,7 @@ import {
   isSupportedModelFile,
   legacyNormalizedFrame,
   loadModelGeometry,
+  type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
   dropLightBackground,
@@ -132,7 +133,7 @@ export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
-  const [modelKind, setModelKind] = useState<'stl' | 'obj' | null>(null)
+  const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
@@ -293,7 +294,7 @@ export function useAppStore() {
   const loadModel = useCallback(
     async (file: File) => {
       if (!isSupportedModelFile(file)) {
-        setStatus('Please choose an .stl or .obj file')
+        setStatus('Please choose an .stl, .obj or .3mf file')
         return
       }
       const kind = detectModelKind(file.name)!
@@ -633,7 +634,7 @@ export function useAppStore() {
       if (modelUrl) URL.revokeObjectURL(modelUrl)
 
       let nextUrl: string | null = null
-      let nextKind: 'stl' | 'obj' | null = null
+      let nextKind: ModelKind | null = null
       if (project.modelDataUrl) {
         nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
         nextKind = detectModelKind(project.modelName) ?? 'stl'

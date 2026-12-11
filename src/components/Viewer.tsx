@@ -107,7 +107,7 @@ export function Viewer({
 
       {!modelUrl && (
         <div className="viewer-empty">
-          <p>Drop an STL or OBJ to begin</p>
+          <p>Drop an STL, OBJ or 3MF to begin</p>
         </div>
       )}
       {placeMode && (

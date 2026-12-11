@@ -4,12 +4,13 @@ import type { AppStore } from '../hooks/useAppStore'
 import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
+import { exportColor3mf } from '../lib/exportColor3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
-import { isSupportedModelFile } from '../lib/loadModelGeometry'
+import { isSupportedModelFile, MODEL_FILE_ACCEPT, modelBaseName } from '../lib/loadModelGeometry'
 import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
@@ -129,7 +130,7 @@ export function Sidebar({
   const onModel = (file: File | undefined) => {
     if (!file) return
     if (!isSupportedModelFile(file)) {
-      store.setStatus('Please choose an .stl or .obj file')
+      store.setStatus('Please choose an .stl, .obj or .3mf file')
       return
     }
     void store.loadModel(file)
@@ -214,7 +215,7 @@ export function Sidebar({
       return
     }
     setExporting(true)
-    const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
+    const baseName = modelBaseName(store.modelName)
 
     try {
       if (store.colorMode === 'standard') {
@@ -275,7 +276,7 @@ export function Sidebar({
 
   const saveProject = () => {
     const project = store.buildProject()
-    const base = (store.modelName ?? 'project').replace(/\.(stl|obj)$/i, '')
+    const base = modelBaseName(store.modelName, 'project')
     downloadProjectJson(project, `${base}-stickers`)
     store.setStatus('Project saved (.spoolmark.json)')
   }
@@ -286,7 +287,7 @@ export function Sidebar({
         <div className="brand-mark">Spoolmark</div>
         <div className="brand-sub">
           {store.colorMode === 'standard'
-            ? 'Model → full-color stickers → GLB'
+            ? 'Model → full-color stickers → GLB / 3MF'
             : 'Model → filament mixes → 3MF'}
         </div>
       </header>
@@ -311,7 +312,7 @@ export function Sidebar({
         </div>
         <p className="hint">
           {store.colorMode === 'standard'
-            ? 'Any image keeps its full color depth. Export is a textured GLB.'
+            ? 'Any image keeps its full color depth. Export is a textured GLB or full-color 3MF.'
             : 'Images are posterized to mixes of your loaded filaments. Export is a 3MF for Orca, Bambu Studio, or PrusaSlicer.'}
         </p>
       </section>
@@ -321,7 +322,7 @@ export function Sidebar({
         <input
           ref={modelInput}
           type="file"
-          accept=".stl,.obj,model/stl,model/obj,text/plain"
+          accept={MODEL_FILE_ACCEPT}
           hidden
           onChange={(e) => onModel(e.target.files?.[0])}
         />
@@ -340,7 +341,7 @@ export function Sidebar({
           }}
         />
         <button type="button" className="btn primary" onClick={() => modelInput.current?.click()}>
-          Upload STL / OBJ
+          Upload STL / OBJ / 3MF
         </button>
         {store.modelName && <p className="meta">{store.modelName}</p>}
         {store.colorMode === 'standard' && (
@@ -1144,11 +1145,42 @@ export function Sidebar({
         </button>
         <p className="hint">
           {store.colorMode === 'standard'
-            ? 'Full-color textured GLB for preview or full-color printers.'
+            ? 'Full-color textured GLB, or a 3MF with textured sticker parts (3MF Materials extension) for full-color printers and 3MF viewers.'
             : store.slicerTarget === 'prusa'
               ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
               : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}
         </p>
+        {store.colorMode === 'standard' && (
+          <button
+            type="button"
+            className="btn ghost wide"
+            disabled={!store.modelUrl || exporting}
+            onClick={async () => {
+              if (!geometryRef.current) return
+              setExporting(true)
+              try {
+                const baseName = modelBaseName(store.modelName)
+                store.setStatus('Building full-color 3MF…')
+                const result = await exportColor3mf({
+                  baseGeometry: geometryRef.current,
+                  baseColor: store.baseColor,
+                  baseName: `${baseName}_base`,
+                  stickers: store.stickers,
+                  filename: `${baseName}-stickers.3mf`,
+                })
+                store.setStatus(
+                  `Full-color 3MF downloaded · ${result.stickerCount} textured sticker${result.stickerCount === 1 ? '' : 's'}`,
+                )
+              } catch (err) {
+                store.setStatus(err instanceof Error ? err.message : '3MF export failed')
+              } finally {
+                setExporting(false)
+              }
+            }}
+          >
+            Also download full-color 3MF
+          </button>
+        )}
         {store.colorMode === 'filament' && store.filaments.length > 0 && (
           <button
             type="button"
@@ -1158,7 +1190,7 @@ export function Sidebar({
               if (!geometryRef.current) return
               setExporting(true)
               try {
-                const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
+                const baseName = modelBaseName(store.modelName)
                 const thicknessMm = store.selectedSticker
                   ? stickerMatchThicknessMm(store.selectedSticker)
                   : 0.4
