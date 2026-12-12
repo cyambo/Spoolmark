@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { repairMesh, type MeshRepairReport } from './meshRepair'
 
 export type ModelKind = 'stl' | 'obj'
 
@@ -57,13 +58,18 @@ export async function loadModelGeometry(
 /**
  * Model geometry in its own file coordinates (millimetres). Sticker placement,
  * projection and export all work in this space, so printed size and position
- * match the uploaded file. Only normals are recomputed.
+ * match the uploaded file. The mesh gets a light repair (welds, flipped faces,
+ * small holes — see meshRepair.ts) and normals are recomputed.
  */
-export function prepareModelGeometry(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-  const g = geometry.clone()
+export function prepareModelGeometry(geometry: THREE.BufferGeometry): {
+  geometry: THREE.BufferGeometry
+  repair: MeshRepairReport
+} {
+  const { geometry: repaired, report } = repairMesh(geometry)
+  const g = repaired ?? geometry.clone()
   g.computeVertexNormals()
   g.computeBoundingBox()
-  return g
+  return { geometry: g, repair: report }
 }
 
 /** Long-axis size the viewer scales every model to (display only). */

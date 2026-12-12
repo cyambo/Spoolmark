@@ -472,6 +472,29 @@ export async function resolveExportMixSlots(
   return [...pures, ...mixes]
 }
 
+/**
+ * The user's own model for the 3MF. Stickers Spoolmark builds must pass the
+ * Manifold check (a failure there is our bug), but the model came from the
+ * user and every target slicer repairs meshes on import: if it still isn't
+ * watertight after the load-time repair, send it as-is and say so rather
+ * than refusing the whole export.
+ */
+export async function prepareBasePart(
+  baseGeometry: THREE.BufferGeometry,
+  label: string,
+): Promise<{ geometry: THREE.BufferGeometry; notWatertight: string | null }> {
+  try {
+    const { geometry } = await ensureManifoldGeometry(baseGeometry, label)
+    return { geometry, notWatertight: null }
+  } catch (err) {
+    // Positions only, so indexedTriangles() welds shared corners.
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', baseGeometry.getAttribute('position').clone())
+    if (baseGeometry.index) geometry.setIndex(baseGeometry.index.clone())
+    return { geometry, notWatertight: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 export async function exportPrintable3mf(options: {
   baseGeometry: THREE.BufferGeometry
   baseName: string
@@ -487,6 +510,8 @@ export async function exportPrintable3mf(options: {
   warnedOver16: boolean
   slicer: SlicerTarget
   objectFilamentIndex: number
+  /** Why the uploaded model failed the watertight check; it was exported as-is. */
+  baseNotWatertight: string | null
 }> {
   const {
     baseGeometry,
@@ -527,7 +552,10 @@ export async function exportPrintable3mf(options: {
 
   const parts: ExportPart[] = []
   const baseLabel = baseName || 'Base'
-  const { geometry: baseGeo } = await ensureManifoldGeometry(baseGeometry, baseLabel)
+  const { geometry: baseGeo, notWatertight: baseNotWatertight } = await prepareBasePart(
+    baseGeometry,
+    baseLabel,
+  )
   parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry: baseGeo })
 
   for (let li = 0; li < resolvedStack.length; li++) {
@@ -608,5 +636,6 @@ export async function exportPrintable3mf(options: {
     warnedOver16,
     slicer,
     objectFilamentIndex,
+    baseNotWatertight,
   }
 }

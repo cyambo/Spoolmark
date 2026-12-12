@@ -24,6 +24,7 @@ export function Viewer({
   onPlace,
   onSelectSticker,
   geometryRef,
+  onModelNotice,
 }: {
   modelUrl: string | null
   modelKind: ModelKind | null
@@ -40,6 +41,7 @@ export function Viewer({
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
+  onModelNotice?: (message: string) => void
 }) {
   const modelGroup = useRef<THREE.Group>(null)
   const kind = modelKind ?? 'stl'
@@ -84,6 +86,7 @@ export function Viewer({
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
                 geometryRef={geometryRef}
+                onModelNotice={onModelNotice}
               />
             </Suspense>
           ) : (
