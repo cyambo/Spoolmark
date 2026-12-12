@@ -24,6 +24,7 @@ import {
   prepareModelGeometry,
   type ModelKind,
 } from '../lib/loadModelGeometry'
+import { describeMeshRepair } from '../lib/meshRepair'
 
 export type PlaceHit = {
   position: [number, number, number]
@@ -90,6 +91,7 @@ export function ModelMesh({
   onPlace,
   onSelectSticker,
   geometryRef,
+  onModelNotice,
 }: {
   url: string
   kind: ModelKind
@@ -106,6 +108,8 @@ export function ModelMesh({
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   geometryRef: MutableRefObject<THREE.BufferGeometry | null>
+  /** Status-bar message about the model itself (load-time repair). */
+  onModelNotice?: (message: string) => void
 }) {
   const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -141,10 +145,20 @@ export function ModelMesh({
     }
   }, [url, kind])
 
-  const prepared = useMemo(() => {
-    if (!rawGeometry) return null
-    return prepareModelGeometry(rawGeometry)
-  }, [rawGeometry])
+  const preparedModel = useMemo(
+    () => (rawGeometry ? prepareModelGeometry(rawGeometry) : null),
+    [rawGeometry],
+  )
+  const prepared = preparedModel?.geometry ?? null
+
+  // Say what the load-time repair did (or couldn't do), once per model.
+  const noticeRef = useRef(onModelNotice)
+  noticeRef.current = onModelNotice
+  useEffect(() => {
+    if (!preparedModel) return
+    const message = describeMeshRepair(preparedModel.repair)
+    if (message) noticeRef.current?.(message)
+  }, [preparedModel])
 
   const display = useMemo(
     () => (prepared ? modelDisplayTransform(prepared, kind) : null),

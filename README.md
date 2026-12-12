@@ -138,7 +138,8 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 - **Placement** stands new stickers upright on the model's up axis (Z for STL, Y for OBJ) and keeps the image's aspect ratio. Moving a sticker keeps its spin relative to upright.
 - **Raise** embosses along those projected normals (no boolean cut). In filament mode, raise stickers quantize to the same mix palette as color mode and export one emboss shell per mix region.
 - **Stacked stickers:** list order is bottom→top. Overlapping regions composite with TD + image alpha over whatever is underneath (lower sticker or object filament). Export uses an **offset stack** — upper shells are lifted by the thickness of covering lower layers so they print as real layers, not intersecting solids.
-- Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Non-repairable meshes fail export with a clear error.
+- **Model repair on load:** the uploaded mesh gets a light repair before anything else sees it: near-touching vertices are welded, collapsed and duplicate triangles dropped, faces that point the wrong way flipped (an inside-out model is turned right way out; intentional hollows are kept), and small simple holes closed. The status bar says what was fixed. Self-intersections and edges shared by three or more faces are left alone.
+- Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Sticker parts must pass. In a 3MF, a model that still isn't watertight after the load-time repair is exported as-is with a warning, since Orca, Bambu Studio and PrusaSlicer repair meshes on import; GLB export still fails with a clear error.
 
 ## License
 

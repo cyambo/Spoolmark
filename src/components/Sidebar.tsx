@@ -262,8 +262,11 @@ export function Sidebar({
           store.slicerTarget === 'prusa'
             ? `${result.mixCount} solid mix slots`
             : `${result.mixCount} mixes`
+        const meshWarn = result.baseNotWatertight
+          ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
+          : ''
         store.setStatus(
-          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}`,
+          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}`,
         )
       }
     } catch (err) {

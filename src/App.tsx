@@ -146,6 +146,7 @@ export default function App() {
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         geometryRef={geometryRef}
+        onModelNotice={store.setStatus}
       />
       <Sidebar store={store} geometryRef={geometryRef} />
     </div>
