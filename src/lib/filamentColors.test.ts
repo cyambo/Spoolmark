@@ -2,17 +2,19 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   FILAMENTCOLORS_ATTRIBUTION,
+  backfillLibraryTd,
   catalogFacets,
+  topBrands,
   loadFilamentColorsCatalog,
   materialFamily,
   filamentColorsDisplayName,
   filterSnapshotSwatches,
   parseFilamentColorsSwatch,
   resetFilamentColorsSnapshotCache,
-  searchFilamentColors,
   swatchToFilament,
   type FilamentColorsSwatch,
 } from './filamentColors'
+import type { Filament } from '../types'
 
 test('parseFilamentColorsSwatch normalizes hex and nested fields', () => {
   const s = parseFilamentColorsSwatch({
@@ -98,12 +100,12 @@ test('filterSnapshotSwatches ranks brand+color matches', () => {
   assert.equal(hits[0].id, 1)
 })
 
-test('searchFilamentColors uses bundled snapshot via fetchImpl', async () => {
+test('loadFilamentColorsCatalog reads the bundled snapshot via fetchImpl', async () => {
   assert.match(FILAMENTCOLORS_ATTRIBUTION, /CC BY 4\.0/)
   resetFilamentColorsSnapshotCache()
+  const urls: string[] = []
   const fetchImpl: typeof fetch = async (input) => {
-    const url = String(input)
-    assert.match(url, /filamentcolors-swatches\.json/)
+    urls.push(String(input))
     return new Response(
       JSON.stringify({
         license: 'CC BY 4.0',
@@ -124,18 +126,14 @@ test('searchFilamentColors uses bundled snapshot via fetchImpl', async () => {
     )
   }
 
-  const results = await searchFilamentColors({
-    query: 'polymaker white',
-    fetchImpl,
-  })
+  const catalog = await loadFilamentColorsCatalog(fetchImpl)
+  // Only the bundled file — never the FilamentColors API.
+  assert.deepEqual(urls, ['/data/filamentcolors-swatches.json'])
+  const results = filterSnapshotSwatches(catalog, 'polymaker white')
   assert.equal(results.length, 1)
   assert.equal(results[0].hex, '#F4F1EA')
-  assert.equal(results[0].manufacturer, 'Polymaker')
-})
-
-test('searchFilamentColors returns empty for blank query', async () => {
-  const results = await searchFilamentColors({ query: '   ' })
-  assert.deepEqual(results, [])
+  assert.equal(results[0].td, 8)
+  resetFilamentColorsSnapshotCache()
 })
 
 test('swatchToFilament leaves TD unset when the swatch has none', () => {
@@ -212,6 +210,27 @@ test('catalogFacets counts brands, material families and TD coverage', () => {
   assert.equal(f.withTd, 2)
 })
 
+test('catalogFacets narrows each facet by the other filters', () => {
+  const f = catalogFacets(browseCatalog, { brand: 'Prusament', withTd: true })
+  // Material counts: Prusament swatches with TD only.
+  assert.deepEqual(f.families, [
+    { name: 'PLA', count: 1 },
+    { name: 'PETG', count: 0 },
+  ])
+  // Brand counts ignore the brand filter itself but keep the TD filter.
+  assert.deepEqual(f.brands, [
+    { name: 'Bambu Lab', count: 1 },
+    { name: 'Prusament', count: 1 },
+  ])
+  assert.equal(f.withTd, 1)
+  assert.equal(catalogFacets(browseCatalog, { family: 'PETG' }).withTd, 0)
+})
+
+test('topBrands ranks by swatch count', () => {
+  assert.deepEqual(topBrands(browseCatalog, 1), ['Prusament'])
+  assert.deepEqual(topBrands(browseCatalog), ['Prusament', 'Bambu Lab'])
+})
+
 test('snapshot loader still reads the legacy tdIndex key as mm', async () => {
   resetFilamentColorsSnapshotCache()
   const fetchImpl: typeof fetch = async () =>
@@ -226,4 +245,26 @@ test('snapshot loader still reads the legacy tdIndex key as mm', async () => {
   const rows = await loadFilamentColorsCatalog(fetchImpl)
   assert.equal(rows[0].td, 0.3)
   resetFilamentColorsSnapshotCache()
+})
+
+test('backfillLibraryTd fills only library filaments that have no TD', () => {
+  const filaments: Filament[] = [
+    { id: 'a', name: 'Old library', color: '#222222', source: 'filamentcolors', libraryId: 1 },
+    { id: 'b', name: 'Typed TD', color: '#C12E1E', source: 'filamentcolors', libraryId: 3, td: 1.2 },
+    { id: 'c', name: 'No library TD', color: '#2255AA', source: 'filamentcolors', libraryId: 2 },
+    { id: 'd', name: 'Gone from catalog', color: '#ffffff', source: 'filamentcolors', libraryId: 999 },
+    { id: 'e', name: 'Manual', color: '#222222', source: 'manual' },
+    { id: 'f', name: 'Scanned', color: '#222222', source: 'td1s', td: 0.5 },
+  ]
+  const { filaments: out, filled } = backfillLibraryTd(filaments, browseCatalog)
+  assert.equal(filled, 1)
+  assert.deepEqual(out[0], { ...filaments[0], td: 0.4, tdApprox: true })
+  assert.deepEqual(out.slice(1), filaments.slice(1))
+})
+
+test('backfillLibraryTd returns the same array when nothing changes', () => {
+  const filaments: Filament[] = [{ id: 'e', name: 'Manual', color: '#222222', source: 'manual' }]
+  const result = backfillLibraryTd(filaments, browseCatalog)
+  assert.equal(result.filled, 0)
+  assert.equal(result.filaments, filaments)
 })

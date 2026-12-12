@@ -9,6 +9,7 @@ import {
   loadFilamentColorsCatalog,
   materialFamily,
   swatchToFilament,
+  topBrands,
   type FilamentColorsSwatch,
   type MaterialFamily,
 } from '../lib/filamentColors'
@@ -16,6 +17,8 @@ import type { Filament } from '../types'
 
 type Props = {
   disabled?: boolean
+  /** FilamentColors swatch ids already in the filament list (shown as Added). */
+  addedIds?: ReadonlyArray<number | undefined>
   onAdd: (filament: Omit<Filament, 'id'>) => void
   onStatus?: (message: string) => void
 }
@@ -34,7 +37,7 @@ function familyHint(filamentType: string): string {
     : ` (${fam})`
 }
 
-export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
+export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: Props) {
   const searchId = useId()
   const brandId = useId()
   const familyId = useId()
@@ -67,13 +70,26 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
   // New search or filter → start from the first page again.
   useEffect(() => setLimit(PAGE), [query, brand, family, withTd])
 
-  const facets = useMemo(() => (catalog ? catalogFacets(catalog) : null), [catalog])
-
   const trimmed = query.trim()
   const filters = useMemo(
     () => ({ brand: brand || undefined, family: family || undefined, withTd }),
     [brand, family, withTd],
   )
+  const facets = useMemo(
+    () => (catalog ? catalogFacets(catalog, filters) : null),
+    [catalog, filters],
+  )
+  const popularBrands = useMemo(() => (catalog ? topBrands(catalog) : []), [catalog])
+  const added = useMemo(
+    () => new Set(addedIds?.filter((id): id is number => id != null)),
+    [addedIds],
+  )
+  const hasFilter = !!brand || !!family || withTd
+  const clearFilters = () => {
+    setBrand('')
+    setFamily('')
+    setWithTd(false)
+  }
   const browsing = trimmed.length >= 2 || !!brand || !!family || withTd
 
   // One extra row tells us whether "Show more" has anything to show.
@@ -127,7 +143,8 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
                 disabled={disabled || !facets}
               >
                 <option value="">All brands</option>
-                {facets?.brands.map((b) => (
+                {/* Brands with nothing under the other filters are hidden (there are ~150). */}
+                {facets?.brands.filter((b) => b.count > 0 || b.name === brand).map((b) => (
                   <option key={b.name} value={b.name}>
                     {b.name} ({b.count})
                   </option>
@@ -145,7 +162,7 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
               >
                 <option value="">All materials</option>
                 {facets?.families.map((f) => (
-                  <option key={f.name} value={f.name}>
+                  <option key={f.name} value={f.name} disabled={f.count === 0 && f.name !== family}>
                     {f.name} ({f.count})
                   </option>
                 ))}
@@ -194,12 +211,42 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
             </p>
           )}
           {showIdle && (
-            <p className="hint">
-              Pick a brand or material, or type to search {catalog.length} swatches.
-            </p>
+            <div className="filament-library-idle">
+              <p className="hint">
+                Pick a brand or material, or type to search {catalog.length} swatches. Popular
+                brands:
+              </p>
+              <div className="filament-library-chips">
+                {popularBrands.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="chip"
+                    disabled={disabled}
+                    onClick={() => setBrand(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {showHintShort && <p className="hint">Type at least 2 characters.</p>}
-          {showEmpty && <p className="hint">No swatches matched.</p>}
+          {showEmpty && (
+            <p className="hint">
+              No swatches matched
+              {hasFilter ? (
+                <>
+                  {' '}these filters.{' '}
+                  <button type="button" className="btn ghost" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                '.'
+              )}
+            </p>
+          )}
 
           {visible.length > 0 && (
             <ul className="filament-library-results">
@@ -227,14 +274,26 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
                   >
                     ↗
                   </a>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={disabled}
-                    onClick={() => addSwatch(s)}
-                  >
-                    Add
-                  </button>
+                  {added.has(s.id) ? (
+                    <button
+                      type="button"
+                      className="btn added"
+                      disabled
+                      title="Already in your filament list"
+                      aria-label="Already added"
+                    >
+                      ✓
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={disabled}
+                      onClick={() => addSwatch(s)}
+                    >
+                      Add
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
