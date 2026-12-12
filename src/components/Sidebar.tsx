@@ -484,9 +484,17 @@ export function Sidebar({
 
           <FilamentLibraryPicker
             disabled={scanning || store.filaments.length >= 16}
+            addedIds={store.filaments.map((f) => f.libraryId)}
             onAdd={(filament) => {
               if (store.filaments.length >= 16) {
                 store.setStatus('Maximum 16 filaments')
+                return
+              }
+              if (
+                filament.libraryId != null &&
+                store.filaments.some((f) => f.libraryId === filament.libraryId)
+              ) {
+                store.setStatus(`${filament.name} is already in your filaments`)
                 return
               }
               store.addFilament(filament)

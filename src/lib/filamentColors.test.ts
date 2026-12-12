@@ -4,6 +4,7 @@ import {
   FILAMENTCOLORS_ATTRIBUTION,
   backfillLibraryTd,
   catalogFacets,
+  topBrands,
   loadFilamentColorsCatalog,
   materialFamily,
   filamentColorsDisplayName,
@@ -207,6 +208,27 @@ test('catalogFacets counts brands, material families and TD coverage', () => {
     { name: 'PETG', count: 1 },
   ])
   assert.equal(f.withTd, 2)
+})
+
+test('catalogFacets narrows each facet by the other filters', () => {
+  const f = catalogFacets(browseCatalog, { brand: 'Prusament', withTd: true })
+  // Material counts: Prusament swatches with TD only.
+  assert.deepEqual(f.families, [
+    { name: 'PLA', count: 1 },
+    { name: 'PETG', count: 0 },
+  ])
+  // Brand counts ignore the brand filter itself but keep the TD filter.
+  assert.deepEqual(f.brands, [
+    { name: 'Bambu Lab', count: 1 },
+    { name: 'Prusament', count: 1 },
+  ])
+  assert.equal(f.withTd, 1)
+  assert.equal(catalogFacets(browseCatalog, { family: 'PETG' }).withTd, 0)
+})
+
+test('topBrands ranks by swatch count', () => {
+  assert.deepEqual(topBrands(browseCatalog, 1), ['Prusament'])
+  assert.deepEqual(topBrands(browseCatalog), ['Prusament', 'Bambu Lab'])
 })
 
 test('snapshot loader still reads the legacy tdIndex key as mm', async () => {
