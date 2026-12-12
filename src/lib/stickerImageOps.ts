@@ -111,15 +111,115 @@ export function renderTextSticker(options: TextStickerOptions): string {
   return canvasToPngDataUrl(canvas)
 }
 
-/** Convert SVG file text (or data URL) into a PNG data URL. */
-export async function svgToPngDataUrl(svgTextOrDataUrl: string): Promise<string> {
-  let dataUrl = svgTextOrDataUrl
-  if (!dataUrl.startsWith('data:')) {
-    dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgTextOrDataUrl)}`
+/** Longest side (px) SVG stickers are rasterized at, whatever size the file states. */
+export const SVG_RASTER_LONG_SIDE = 2048
+
+const CSS_UNIT_PX: Record<string, number> = {
+  '': 1,
+  px: 1,
+  pt: 96 / 72,
+  pc: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+}
+
+/** An absolute SVG length in px, or null for missing / relative (%, em) values. */
+function parseSvgLength(value: string | null): number | null {
+  if (value == null) return null
+  const m = /^\s*([+]?\d*\.?\d+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(value)
+  if (!m) return null
+  const factor = CSS_UNIT_PX[m[2].toLowerCase()]
+  const n = Number(m[1]) * (factor ?? NaN)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+function getAttr(tag: string, name: string): string | null {
+  const m = new RegExp(`\\s${name}\\s*=\\s*(["'])([^]*?)\\1`, 'i').exec(tag)
+  return m ? m[2] : null
+}
+
+function setAttr(tag: string, name: string, value: string): string {
+  const re = new RegExp(`(\\s${name}\\s*=\\s*)(["'])[^]*?\\2`, 'i')
+  if (re.test(tag)) return tag.replace(re, `$1"${value}"`)
+  return tag.replace(/^<svg\b/i, `<svg ${name}="${value}"`)
+}
+
+/**
+ * Rewrite an SVG's root size so it renders with its longest side at
+ * `longSide` px while keeping its aspect ratio. A viewBox is added from the
+ * stated width/height when missing, so the drawing scales instead of being
+ * cropped. Returns null when the SVG has neither a viewBox nor an absolute
+ * width and height: its drawing size is then unknown.
+ */
+export function resizeSvgForRaster(
+  svgText: string,
+  longSide = SVG_RASTER_LONG_SIDE,
+): { svg: string; width: number; height: number } | null {
+  const open = /<svg\b[^>]*>/i.exec(svgText)
+  if (!open) return null
+  let tag = open[0]
+
+  const vb = getAttr(tag, 'viewBox')
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  const vbValid =
+    vb != null && vb.length === 4 && vb.every(Number.isFinite) && vb[2] > 0 && vb[3] > 0
+  const w = parseSvgLength(getAttr(tag, 'width'))
+  const h = parseSvgLength(getAttr(tag, 'height'))
+
+  let aspect: number
+  if (vbValid) {
+    aspect = w != null && h != null ? w / h : vb[2] / vb[3]
+  } else if (w != null && h != null) {
+    aspect = w / h
+    tag = setAttr(tag, 'viewBox', `0 0 ${w} ${h}`)
+  } else {
+    return null
   }
+
+  const width = Math.max(1, Math.round(aspect >= 1 ? longSide : longSide * aspect))
+  const height = Math.max(1, Math.round(aspect >= 1 ? longSide / aspect : longSide))
+  tag = setAttr(setAttr(tag, 'width', String(width)), 'height', String(height))
+  const svg = svgText.slice(0, open.index) + tag + svgText.slice(open.index + open[0].length)
+  return { svg, width, height }
+}
+
+function decodeSvgDataUrl(dataUrl: string): string | null {
+  const comma = dataUrl.indexOf(',')
+  if (comma < 0 || !/^data:image\/svg\+xml/i.test(dataUrl)) return null
+  const meta = dataUrl.slice(0, comma)
+  const body = dataUrl.slice(comma + 1)
+  try {
+    if (/;base64$/i.test(meta)) {
+      const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
+      return new TextDecoder().decode(bytes)
+    }
+    return decodeURIComponent(body)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Convert SVG file text (or data URL) into a PNG data URL. The SVG is drawn
+ * with its longest side at {@link SVG_RASTER_LONG_SIDE} px, so small stated
+ * sizes (icons at 24×24) still give a sharp sticker.
+ */
+export async function svgToPngDataUrl(svgTextOrDataUrl: string): Promise<string> {
+  const text = svgTextOrDataUrl.startsWith('data:')
+    ? decodeSvgDataUrl(svgTextOrDataUrl)
+    : svgTextOrDataUrl
+  const resized = text != null ? resizeSvgForRaster(text) : null
+  const dataUrl = resized
+    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(resized.svg)}`
+    : svgTextOrDataUrl.startsWith('data:')
+      ? svgTextOrDataUrl
+      : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgTextOrDataUrl)}`
   const img = await loadImage(dataUrl)
-  const w = Math.max(1, img.naturalWidth || img.width || 512)
-  const h = Math.max(1, img.naturalHeight || img.height || 512)
+  const w = resized?.width ?? Math.max(1, img.naturalWidth || img.width || 512)
+  const h = resized?.height ?? Math.max(1, img.naturalHeight || img.height || 512)
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
