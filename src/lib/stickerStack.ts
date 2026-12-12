@@ -14,7 +14,12 @@ import {
   rgbToHex,
   selectMixesForImage,
 } from './color'
-import { projectStickerFieldCached, type ProjectionField } from './stickerProjection'
+import {
+  cellTopDrops,
+  projectStickerFieldCached,
+  shellChamferFor,
+  type ProjectionField,
+} from './stickerProjection'
 import { isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
 
 async function projectField(
@@ -50,6 +55,23 @@ export type ResolvedStackLayer = {
    * over lower stickers and over earlier laps of this same sticker.
    */
   lifts: Float32Array
+  /**
+   * gridW * gridH: how far (mm) a chamfered raise lowers each cell's top below
+   * its full thickness, or absent for square edges.
+   */
+  topDrops?: Float32Array | null
+}
+
+/**
+ * Finish a resolved layer: its chamfer (over exactly the cells it prints) and
+ * how much that lowers each cell's top for stickers stacked above.
+ */
+function finishLayer(layer: Omit<ResolvedStackLayer, 'topDrops'>): ResolvedStackLayer {
+  const chamfer = shellChamferFor(layer.field, layer.sticker, (i) => {
+    const cell = layer.cells[i]
+    return !!cell && cell.alpha >= 24
+  })
+  return { ...layer, topDrops: cellTopDrops(layer.field, chamfer) }
 }
 
 /**
@@ -178,12 +200,12 @@ export function sampleResolvedLayerAt(
   layer: ResolvedStackLayer,
   point: THREE.Vector3,
   normal?: THREE.Vector3,
-): { cell: StackLayerCell; lift: number } | null {
+): { cell: StackLayerCell; lift: number; index: number } | null {
   const lookup = cellLookup(layer)
   const hx = Math.floor(point.x / lookup.size)
   const hy = Math.floor(point.y / lookup.size)
   const hz = Math.floor(point.z / lookup.size)
-  let best: { cell: StackLayerCell; lift: number } | null = null
+  let best: { cell: StackLayerCell; lift: number; index: number } | null = null
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
@@ -194,7 +216,7 @@ export function sampleResolvedLayerAt(
           if (center.c.distanceToSquared(point) > lookup.radiusSq) continue
           if (normal && center.n.dot(normal) < 0.3) continue
           const lift = layer.lifts[i] ?? 0
-          if (!best || lift > best.lift) best = { cell: layer.cells[i]!, lift }
+          if (!best || lift > best.lift) best = { cell: layer.cells[i]!, lift, index: i }
         }
       }
     }
@@ -230,7 +252,9 @@ export function stackLiftAtPoint(
     if (isInsetSticker(layer.sticker)) continue
     const hit = sampleResolvedLayerAt(layer, point, normal)
     if (!hit) continue
-    lift = Math.max(lift, hit.lift + hit.cell.thicknessMm + STACK_GAP_MM)
+    // A chamfered edge sits lower than the full raise, so less to clear there.
+    const top = hit.cell.thicknessMm - (layer.topDrops?.[hit.index] ?? 0)
+    lift = Math.max(lift, hit.lift + top + STACK_GAP_MM)
   }
   return lift
 }
@@ -344,7 +368,9 @@ export async function resolveFilamentStack(options: {
       }
     }
 
-    resolved.push({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) })
+    resolved.push(
+      finishLayer({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) }),
+    )
   }
 
   return resolved
@@ -475,7 +501,9 @@ export async function resolveStandardStack(options: {
       }
     }
 
-    resolved.push({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) })
+    resolved.push(
+      finishLayer({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) }),
+    )
   }
 
   return resolved

@@ -9,7 +9,7 @@ import { stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import { isSupportedModelFile } from '../lib/loadModelGeometry'
-import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
+import { DEFAULT_CELL_MM, MAX_CHAMFER_MM, stickerChamferMm } from '../lib/stickerProjection'
 import {
   clampSize,
   linkedSize,
@@ -1057,6 +1057,36 @@ export function Sidebar({
                   {store.colorMode === 'filament'
                     ? 'Sunk flush into the model — the slicer cuts the pocket (3MF). Also the TD match thickness.'
                     : 'Sunk flush into the model. A GLB is not cut; use Filament mode + 3MF to print it.'}
+                </span>
+              </label>
+            )}
+            {(store.selectedSticker.mode === 'raise' || store.selectedSticker.mode === 'inset') && (
+              <label>
+                Chamfer (mm)
+                <input
+                  type="range"
+                  min={0}
+                  max={MAX_CHAMFER_MM}
+                  step={0.05}
+                  value={stickerChamferMm(store.selectedSticker)}
+                  onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
+                  onChange={(e) =>
+                    store.updateSticker(store.selectedSticker!.id, {
+                      chamferMm: Number(e.target.value),
+                    })
+                  }
+                />
+                <span className="meta">
+                  {stickerChamferMm(store.selectedSticker) > 0
+                    ? `${stickerChamferMm(store.selectedSticker).toFixed(2)} mm bevel on the outline — ${
+                        store.selectedSticker.mode === 'raise'
+                          ? 'the top slopes down to the model'
+                          : 'the pocket narrows toward its floor (the surface stays flush)'
+                      }. 45° up to the ${store.selectedSticker.mode === 'raise' ? 'raise' : 'inset'} depth, shallower past it.`
+                    : 'Off — square edges.'}
                 </span>
               </label>
             )}

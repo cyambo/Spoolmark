@@ -122,6 +122,7 @@ export function parseProject(json: string): ParsedProject {
     wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
     mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
     cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
+    chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
   }))
   return {
     version: PROJECT_VERSION,

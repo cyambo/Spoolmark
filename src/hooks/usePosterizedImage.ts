@@ -69,7 +69,7 @@ export function usePosterizedImage(
     ? `${stack.stickerId}::g${geometryKey(stack.baseGeometry)}::${stack.stickers
         .map(
           (s) =>
-            `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
+            `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
         )
         .join('|')}`
     : 'nostack'
