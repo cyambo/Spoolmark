@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
@@ -90,7 +89,7 @@ export function ModelMesh({
   objectFilament,
   onPlace,
   onSelectSticker,
-  geometryRef,
+  onGeometry,
   onModelNotice,
 }: {
   url: string
@@ -107,7 +106,7 @@ export function ModelMesh({
   objectFilament: Filament | null
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
-  geometryRef: MutableRefObject<THREE.BufferGeometry | null>
+  onGeometry: (geometry: THREE.BufferGeometry | null) => void
   /** Status-bar message about the model itself (load-time repair). */
   onModelNotice?: (message: string) => void
 }) {
@@ -115,6 +114,11 @@ export function ModelMesh({
   const [loadError, setLoadError] = useState<string | null>(null)
   const meshRef = useRef<THREE.Mesh>(null)
   const [hover, setHover] = useState<PlaceHit | null>(null)
+
+  // Status-bar notes about the model: load failures and what the load-time
+  // repair did. useEffectEvent reads the latest onModelNotice without
+  // re-running effects when the parent passes a new callback.
+  const notifyModel = useEffectEvent((message: string) => onModelNotice?.(message))
 
   useEffect(() => {
     let cancelled = false
@@ -132,8 +136,11 @@ export function ModelMesh({
         setLoadError(null)
       } catch (err) {
         if (!cancelled) {
+          const message = err instanceof Error ? err.message : String(err)
           setRawGeometry(null)
-          setLoadError(err instanceof Error ? err.message : 'Failed to load model')
+          setLoadError(message)
+          // Say so: otherwise the status still reads "Loaded …" over an empty view.
+          notifyModel(`Could not read this model: ${message || 'unknown error'}`)
         }
       }
     })()
@@ -151,10 +158,6 @@ export function ModelMesh({
   )
   const prepared = preparedModel?.geometry ?? null
 
-  // Say what the load-time repair did (or couldn't do), once per model.
-  // useEffectEvent reads the latest onModelNotice without re-running the
-  // effect when the parent passes a new callback.
-  const notifyModel = useEffectEvent((message: string) => onModelNotice?.(message))
   useEffect(() => {
     if (!preparedModel) return
     const message = describeMeshRepair(preparedModel.repair)
@@ -169,12 +172,11 @@ export function ModelMesh({
   const up = useMemo(() => modelUpAxis(kind), [kind])
   const pendingAspect = useImageAspect(placeMode ? pendingImage : null)
 
+  const reportGeometry = useEffectEvent((g: THREE.BufferGeometry | null) => onGeometry(g))
   useEffect(() => {
-    geometryRef.current = prepared
-    return () => {
-      if (geometryRef.current === prepared) geometryRef.current = null
-    }
-  }, [prepared, geometryRef])
+    reportGeometry(prepared)
+    return () => reportGeometry(null)
+  }, [prepared])
 
   useEffect(() => () => prepared?.dispose(), [prepared])
 
@@ -323,7 +325,7 @@ function ProjectedSticker({
     objectFilament,
     stickerMatchThicknessMm(sticker),
     !ghost && colorMode === 'filament'
-      ? { stickers, stickerId: sticker.id, getBaseGeometry: () => source }
+      ? { stickers, stickerId: sticker.id, baseGeometry: source }
       : undefined,
   )
 

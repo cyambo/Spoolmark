@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import type { MutableRefObject } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
@@ -11,6 +10,14 @@ import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import { isSupportedModelFile } from '../lib/loadModelGeometry'
 import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
+import {
+  clampSize,
+  linkedSize,
+  parseSizeInput,
+  SIZE_MAX,
+  SIZE_MIN,
+  wrapRotation,
+} from '../lib/stickerSize'
 import type { StickerMode } from '../types'
 import * as THREE from 'three'
 
@@ -20,30 +27,49 @@ const MODES: { id: StickerMode; label: string }[] = [
   { id: 'inset', label: 'Inset' },
 ]
 
-const SIZE_MIN = 2
-/** Sticker edge limits in model millimetres. */
-const SIZE_MAX = 240
 const SNAP_RAD = Math.PI / 12 // 15°
 
-function clampSize(n: number) {
-  const snapped = Math.round(n * 2) / 2
-  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, snapped))
-}
+/** Keys that change a focused range slider. */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
 
-/** Keep width/height on the current aspect when one slider moves. */
-function linkedSize(
-  next: number,
-  width: number,
-  height: number,
-  axis: 'width' | 'height',
-): { width: number; height: number } {
-  const ratio = width / Math.max(height, 0.001)
-  if (axis === 'width') {
-    const w = clampSize(next)
-    return { width: w, height: clampSize(w / ratio) }
-  }
-  const h = clampSize(next)
-  return { width: clampSize(h * ratio), height: h }
+/**
+ * Size field that edits a text draft: partial input ("1" on the way to "15",
+ * or an empty field) isn't clamped mid-typing. In-range values apply as you
+ * type; anything else is clamped when the field loses focus.
+ */
+function SizeInput({
+  value,
+  onFocus,
+  onChange,
+}: {
+  value: number
+  onFocus: () => void
+  onChange: (size: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      className="num-input"
+      type="number"
+      min={SIZE_MIN}
+      max={SIZE_MAX}
+      step={0.5}
+      value={draft ?? String(value)}
+      onFocus={onFocus}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const v = parseSizeInput(e.target.value)
+        if (v != null && v !== value) onChange(v)
+      }}
+      onBlur={() => {
+        if (draft != null && draft.trim() !== '') {
+          const v = clampSize(Number(draft.replace(',', '.')))
+          if (v !== value) onChange(v)
+        }
+        setDraft(null)
+      }}
+    />
+  )
 }
 
 /** TD in mm from user text: positive finite number, else unset (estimated). */
@@ -82,15 +108,16 @@ function TdInput({
 }
 
 function snapRotation(rad: number): number {
-  return Math.round(rad / SNAP_RAD) * SNAP_RAD
+  return wrapRotation(Math.round(rad / SNAP_RAD) * SNAP_RAD)
 }
 
 export function Sidebar({
   store,
-  geometryRef,
+  geometry,
 }: {
   store: AppStore
-  geometryRef: MutableRefObject<THREE.BufferGeometry | null>
+  /** The loaded model's prepared geometry, or null. */
+  geometry: THREE.BufferGeometry | null
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
@@ -210,7 +237,7 @@ export function Sidebar({
   }
 
   const doExport = async () => {
-    if (!geometryRef.current) {
+    if (!geometry) {
       store.setStatus('Load a model first')
       return
     }
@@ -220,15 +247,18 @@ export function Sidebar({
     try {
       if (store.colorMode === 'standard') {
         store.setStatus('Building full-color GLB…')
-        await exportPrintableGlb({
-          baseGeometry: geometryRef.current,
+        const glb = await exportPrintableGlb({
+          baseGeometry: geometry,
           baseColor: store.baseColor,
           baseName: `${baseName}_base`,
           stickers: store.stickers,
           colorMode: 'standard',
           filename: `${baseName}-stickers.glb`,
         })
-        store.setStatus('GLB downloaded — full-color textured stickers')
+        store.setStatus(
+          'GLB downloaded — full-color textured stickers' +
+            (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
+        )
       } else {
         if (store.filaments.length === 0) {
           store.setStatus('Add at least one filament')
@@ -242,7 +272,7 @@ export function Sidebar({
               : 'PrusaSlicer'
         store.setStatus(`Building 3MF for ${slicerLabel}…`)
         const result = await exportPrintable3mf({
-          baseGeometry: geometryRef.current,
+          baseGeometry: geometry,
           baseName: `${baseName}_base`,
           stickers: store.stickers,
           filaments: store.filaments,
@@ -327,7 +357,11 @@ export function Sidebar({
           type="file"
           accept=".stl,.obj,model/stl,model/obj,text/plain"
           hidden
-          onChange={(e) => onModel(e.target.files?.[0])}
+          onChange={(e) => {
+            onModel(e.target.files?.[0])
+            // Clear so choosing the same file again still fires onChange.
+            e.target.value = ''
+          }}
         />
         <input
           ref={projectInput}
@@ -671,7 +705,7 @@ export function Sidebar({
               filaments={store.filaments}
               objectFilament={objectFilament}
               stickers={store.stickers}
-              getGeometry={() => geometryRef.current}
+              geometry={geometry}
               onSelect={() => store.setSelectedStickerId(s.id)}
               onMove={(delta) => store.moveSticker(s.id, delta)}
             />
@@ -706,7 +740,7 @@ export function Sidebar({
                 thicknessMm={stickerMatchThicknessMm(store.selectedSticker)}
                 stickers={store.stickers}
                 stickerId={store.selectedSticker.id}
-                getGeometry={() => geometryRef.current}
+                geometry={geometry}
               />
             )}
 
@@ -851,6 +885,9 @@ export function Sidebar({
                   step={0.5}
                   value={store.selectedSticker.width}
                   onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                   onChange={(e) => {
                     const next = Number(e.target.value)
                     const sticker = store.selectedSticker!
@@ -862,16 +899,10 @@ export function Sidebar({
                     )
                   }}
                 />
-                <input
-                  className="num-input"
-                  type="number"
-                  min={SIZE_MIN}
-                  max={SIZE_MAX}
-                  step={0.5}
+                <SizeInput
                   value={store.selectedSticker.width}
                   onFocus={() => store.checkpointHistory()}
-                  onChange={(e) => {
-                    const next = clampSize(Number(e.target.value))
+                  onChange={(next) => {
                     const sticker = store.selectedSticker!
                     store.updateSticker(
                       sticker.id,
@@ -893,6 +924,9 @@ export function Sidebar({
                   step={0.5}
                   value={store.selectedSticker.height}
                   onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                   onChange={(e) => {
                     const next = Number(e.target.value)
                     const sticker = store.selectedSticker!
@@ -904,16 +938,10 @@ export function Sidebar({
                     )
                   }}
                 />
-                <input
-                  className="num-input"
-                  type="number"
-                  min={SIZE_MIN}
-                  max={SIZE_MAX}
-                  step={0.5}
+                <SizeInput
                   value={store.selectedSticker.height}
                   onFocus={() => store.checkpointHistory()}
-                  onChange={(e) => {
-                    const next = clampSize(Number(e.target.value))
+                  onChange={(next) => {
                     const sticker = store.selectedSticker!
                     store.updateSticker(
                       sticker.id,
@@ -934,6 +962,9 @@ export function Sidebar({
                 step={0.01}
                 value={store.selectedSticker.rotation}
                 onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                 onChange={(e) =>
                   store.updateSticker(store.selectedSticker!.id, {
                     rotation: Number(e.target.value),
@@ -948,7 +979,7 @@ export function Sidebar({
                 onClick={() => {
                   store.checkpointHistory()
                   store.updateSticker(store.selectedSticker!.id, {
-                    rotation: store.selectedSticker!.rotation - SNAP_RAD,
+                    rotation: wrapRotation(store.selectedSticker!.rotation - SNAP_RAD),
                   })
                 }}
               >
@@ -972,7 +1003,7 @@ export function Sidebar({
                 onClick={() => {
                   store.checkpointHistory()
                   store.updateSticker(store.selectedSticker!.id, {
-                    rotation: store.selectedSticker!.rotation + SNAP_RAD,
+                    rotation: wrapRotation(store.selectedSticker!.rotation + SNAP_RAD),
                   })
                 }}
               >
@@ -989,6 +1020,9 @@ export function Sidebar({
                   step={0.05}
                   value={store.selectedSticker.raiseMm}
                   onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       raiseMm: Number(e.target.value),
@@ -1010,6 +1044,9 @@ export function Sidebar({
                   step={0.05}
                   value={stickerInsetMm(store.selectedSticker)}
                   onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       insetMm: Number(e.target.value),
@@ -1033,6 +1070,9 @@ export function Sidebar({
                   step={0.05}
                   value={store.selectedSticker.shellMm}
                   onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       shellMm: Number(e.target.value),
@@ -1059,6 +1099,9 @@ export function Sidebar({
                     Math.max(colorSliderMin, store.selectedSticker.maxColors),
                   )}
                   onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                   onChange={(e) =>
                     store.updateSticker(store.selectedSticker!.id, {
                       maxColors: Number(e.target.value),
@@ -1090,6 +1133,9 @@ export function Sidebar({
                     step={1}
                     value={store.selectedSticker.wrapDeg ?? 110}
                     onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                     onChange={(e) =>
                       store.updateSticker(store.selectedSticker!.id, {
                         wrapDeg: Number(e.target.value),
@@ -1108,6 +1154,9 @@ export function Sidebar({
                     step={0.1}
                     value={store.selectedSticker.cellMm ?? DEFAULT_CELL_MM}
                     onPointerDown={() => store.checkpointHistory()}
+                  onKeyDown={(e) => {
+                    if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
+                  }}
                     onChange={(e) =>
                       store.updateSticker(store.selectedSticker!.id, {
                         cellMm: Number(e.target.value),
@@ -1191,7 +1240,7 @@ export function Sidebar({
             className="btn ghost wide"
             disabled={!store.modelUrl || exporting}
             onClick={async () => {
-              if (!geometryRef.current) return
+              if (!geometry) return
               setExporting(true)
               try {
                 const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
@@ -1202,8 +1251,8 @@ export function Sidebar({
                   objectFilament,
                   thicknessMm,
                 })
-                await exportPrintableGlb({
-                  baseGeometry: geometryRef.current,
+                const glb = await exportPrintableGlb({
+                  baseGeometry: geometry,
                   baseColor: objectFilament?.color ?? '#CCCCCC',
                   baseName: `${baseName}_base`,
                   stickers: store.stickers,
@@ -1213,7 +1262,10 @@ export function Sidebar({
                   colorMode: 'filament',
                   filename: `${baseName}-stickers.glb`,
                 })
-                store.setStatus('Also downloaded quantized GLB preview')
+                store.setStatus(
+                  'Also downloaded quantized GLB preview' +
+                    (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
+                )
               } catch (err) {
                 store.setStatus(err instanceof Error ? err.message : 'GLB export failed')
               } finally {
@@ -1255,7 +1307,7 @@ function StickerListItem({
   filaments,
   objectFilament,
   stickers,
-  getGeometry,
+  geometry,
   onSelect,
   onMove,
 }: {
@@ -1267,7 +1319,7 @@ function StickerListItem({
   filaments: AppStore['filaments']
   objectFilament: AppStore['filaments'][number] | null
   stickers: AppStore['stickers']
-  getGeometry: () => THREE.BufferGeometry | null
+  geometry: THREE.BufferGeometry | null
   onSelect: () => void
   onMove: (delta: number) => void
 }) {
@@ -1279,7 +1331,7 @@ function StickerListItem({
     objectFilament,
     stickerMatchThicknessMm(sticker),
     colorMode === 'filament'
-      ? { stickers, stickerId: sticker.id, getBaseGeometry: getGeometry }
+      ? { stickers, stickerId: sticker.id, baseGeometry: geometry }
       : undefined,
   )
 
@@ -1331,7 +1383,7 @@ function PosterizePreview({
   thicknessMm,
   stickers,
   stickerId,
-  getGeometry,
+  geometry,
 }: {
   imageDataUrl: string
   filaments: AppStore['filaments']
@@ -1340,7 +1392,7 @@ function PosterizePreview({
   thicknessMm: number
   stickers: AppStore['stickers']
   stickerId: string
-  getGeometry: () => THREE.BufferGeometry | null
+  geometry: THREE.BufferGeometry | null
 }) {
   const poster = usePosterizedImage(
     imageDataUrl,
@@ -1349,7 +1401,7 @@ function PosterizePreview({
     true,
     objectFilament,
     thicknessMm,
-    { stickers, stickerId, getBaseGeometry: getGeometry },
+    { stickers, stickerId, baseGeometry: geometry },
   )
 
   return (

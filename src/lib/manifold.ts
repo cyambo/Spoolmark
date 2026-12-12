@@ -131,3 +131,26 @@ export async function assertManifold(geometry: THREE.BufferGeometry, label = 'me
   const { geometry: checked } = await ensureManifoldGeometry(geometry, label)
   checked.dispose()
 }
+
+/**
+ * The user's own model for an export (3MF or GLB). Stickers Spoolmark builds must pass the
+ * Manifold check (a failure there is our bug), but the model came from the
+ * user and every target slicer repairs meshes on import: if it still isn't
+ * watertight after the load-time repair, send it as-is and say so rather
+ * than refusing the whole export.
+ */
+export async function prepareBasePart(
+  baseGeometry: THREE.BufferGeometry,
+  label: string,
+): Promise<{ geometry: THREE.BufferGeometry; notWatertight: string | null }> {
+  try {
+    const { geometry } = await ensureManifoldGeometry(baseGeometry, label)
+    return { geometry, notWatertight: null }
+  } catch (err) {
+    // Positions only, so indexedTriangles() welds shared corners.
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', baseGeometry.getAttribute('position').clone())
+    if (baseGeometry.index) geometry.setIndex(baseGeometry.index.clone())
+    return { geometry, notWatertight: err instanceof Error ? err.message : String(err) }
+  }
+}

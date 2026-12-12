@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { StickerMode } from '../types'
+import { wrapRotation } from './stickerSize'
 
 /** Build a basis where +Z aligns with the surface normal. */
 export function stickerBasis(normal: THREE.Vector3): {
@@ -101,5 +102,5 @@ export function rotationAfterMove(
   up: [number, number, number],
 ): number {
   const spin = sticker.rotation - uprightRotation(sticker.normal, up)
-  return uprightRotation(newNormal, up) + spin
+  return wrapRotation(uprightRotation(newNormal, up) + spin)
 }

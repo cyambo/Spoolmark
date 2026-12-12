@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import { renderTextSticker, resizeSvgForRaster, svgToPngDataUrl } from './stickerImageOps.js'
+import {
+  downscaledSize,
+  RASTER_LONG_SIDE,
+  renderTextSticker,
+  resizeSvgForRaster,
+  svgToPngDataUrl,
+} from './stickerImageOps.js'
 
 // Node lacks a real canvas Image/DOM for flip/drop; cover text + SVG paths that
 // throw without canvas, and the pure validation for empty text.
@@ -72,5 +78,11 @@ import { renderTextSticker, resizeSvgForRaster, svgToPngDataUrl } from './sticke
   assert.equal(resizeSvgForRaster('<svg width="100%" height="100%"></svg>'), null)
   assert.equal(resizeSvgForRaster('not an svg'), null)
 }
+
+// Big photos are scaled to RASTER_LONG_SIDE on upload; small ones are left alone.
+assert.deepEqual(downscaledSize(4000, 3000), { width: RASTER_LONG_SIDE, height: 1536 })
+assert.deepEqual(downscaledSize(1000, 6000), { width: 341, height: RASTER_LONG_SIDE })
+assert.equal(downscaledSize(2048, 1000), null)
+assert.equal(downscaledSize(0, 0), null)
 
 console.log('stickerImageOps.test.ts: ok')

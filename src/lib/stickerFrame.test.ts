@@ -86,3 +86,22 @@ if (failed) {
   process.exit(1)
 }
 console.log(`All ${tests.length} passed`)
+
+// A move never leaves the rotation outside (−π, π], even when the spin plus
+// the new face's upright angle passes ±180°.
+{
+  const up = modelUpAxis('stl')
+  const faces: V3[] = [[0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0.6, -0.6, 0.3]]
+  let wrapped = 0
+  for (const from of faces) {
+    for (const to of faces) {
+      const sticker = { normal: from, rotation: uprightRotation(from, up) + 3 }
+      const raw = uprightRotation(to, up) + 3
+      const r = rotationAfterMove(sticker, to, up)
+      assert.ok(r > -Math.PI && r <= Math.PI, `rotation ${r} out of range`)
+      if (Math.abs(raw) > Math.PI) wrapped++
+    }
+  }
+  assert.ok(wrapped > 0, 'test should include a case past ±180°')
+  console.log('rotation wrap: ok')
+}

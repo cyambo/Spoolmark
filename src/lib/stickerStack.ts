@@ -52,11 +52,21 @@ export type ResolvedStackLayer = {
   lifts: Float32Array
 }
 
+/**
+ * Decoded sticker images, least recently used first. Bounded: every flip,
+ * background drop or replace makes a new data URL, and each decoded image
+ * holds width × height × 4 bytes.
+ */
 const imageDataCache = new Map<string, Promise<ImageData>>()
+const IMAGE_DATA_CACHE_SIZE = 12
 
 export async function loadImageData(dataUrl: string): Promise<ImageData> {
   let pending = imageDataCache.get(dataUrl)
-  if (!pending) {
+  if (pending) {
+    // Refresh its place in the LRU order.
+    imageDataCache.delete(dataUrl)
+    imageDataCache.set(dataUrl, pending)
+  } else {
     pending = (async () => {
       const img = await loadImage(dataUrl)
       const w = img.naturalWidth || img.width
@@ -69,7 +79,15 @@ export async function loadImageData(dataUrl: string): Promise<ImageData> {
       ctx.drawImage(img, 0, 0)
       return ctx.getImageData(0, 0, w, h)
     })()
-    imageDataCache.set(dataUrl, pending)
+    const entry = pending
+    // A failed decode must not stick: the next call retries.
+    entry.catch(() => {
+      if (imageDataCache.get(dataUrl) === entry) imageDataCache.delete(dataUrl)
+    })
+    imageDataCache.set(dataUrl, entry)
+    while (imageDataCache.size > IMAGE_DATA_CACHE_SIZE) {
+      imageDataCache.delete(imageDataCache.keys().next().value!)
+    }
   }
   return pending
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { assertManifold, ensureManifoldGeometry } from './manifold'
+import { assertManifold, prepareBasePart } from './manifold'
 import {
   buildMixPartsFromResolvedLayer,
   buildProjectedMixParts,
@@ -15,7 +15,8 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  // Revoking right after click() can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 function solidMaterial(color: string, name: string) {
@@ -113,7 +114,10 @@ export async function exportPrintableGlb(options: {
   /** standard = textured full color; filament = quantized meshes */
   colorMode?: 'standard' | 'filament'
   filename?: string
-}): Promise<void> {
+}): Promise<{
+  /** Why the uploaded model failed the watertight check; it was exported as-is. */
+  baseNotWatertight: string | null
+}> {
   const {
     baseGeometry,
     baseColor,
@@ -130,7 +134,14 @@ export async function exportPrintableGlb(options: {
   root.name = 'Spoolmark'
 
   const baseLabel = baseName || 'Base'
-  const base = new THREE.Mesh(baseGeometry.clone(), solidMaterial(baseColor, baseLabel))
+  // Same rule as the 3MF: a model that isn't watertight is exported as-is
+  // (with a note) instead of refusing the whole export.
+  const { geometry: baseGeo, notWatertight: baseNotWatertight } = await prepareBasePart(
+    baseGeometry,
+    baseLabel,
+  )
+  if (!baseGeo.getAttribute('normal')) baseGeo.computeVertexNormals()
+  const base = new THREE.Mesh(baseGeo, solidMaterial(baseColor, baseLabel))
   base.name = baseLabel
   root.add(base)
 
@@ -175,16 +186,14 @@ export async function exportPrintableGlb(options: {
     }
   }
 
-  // Watertight-check every solid. Sticker shells are only checked, never
-  // replaced: a Manifold round trip drops their UVs (the sticker image).
+  // Watertight-check every sticker solid Spoolmark built. Shells are only
+  // checked, never replaced: a Manifold round trip drops their UVs (the
+  // sticker image). The base was handled by prepareBasePart above.
   const meshes: THREE.Mesh[] = []
   root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) meshes.push(obj)
+    if (obj instanceof THREE.Mesh && obj !== base) meshes.push(obj)
   })
-  for (const mesh of meshes) {
-    if (mesh === base) await manifoldizeMesh(mesh, mesh.name || 'mesh')
-    else await assertManifold(mesh.geometry, mesh.name || 'mesh')
-  }
+  for (const mesh of meshes) await assertManifold(mesh.geometry, mesh.name || 'mesh')
 
   const exporter = new GLTFExporter()
   const result = await exporter.parseAsync(root, {
@@ -209,10 +218,6 @@ export async function exportPrintableGlb(options: {
       }
     }
   })
-}
 
-async function manifoldizeMesh(mesh: THREE.Mesh, label: string) {
-  const { geometry } = await ensureManifoldGeometry(mesh.geometry, label)
-  mesh.geometry.dispose()
-  mesh.geometry = geometry
+  return { baseNotWatertight }
 }

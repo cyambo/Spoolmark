@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { BufferGeometry } from 'three'
 import type { Filament, Sticker } from '../types'
 import {
@@ -8,6 +8,20 @@ import {
   selectMixesForImage,
 } from '../lib/color'
 import { posterizeStickerInStack } from '../lib/stickerStack'
+
+const geometryIds = new WeakMap<BufferGeometry, number>()
+let nextGeometryId = 1
+
+/** Stable id per geometry object, for the cache key. */
+function geometryKey(geometry: BufferGeometry | null): number {
+  if (!geometry) return 0
+  let id = geometryIds.get(geometry)
+  if (id == null) {
+    id = nextGeometryId++
+    geometryIds.set(geometry, id)
+  }
+  return id
+}
 
 const imageIds = new Map<string, number>()
 let nextImageId = 1
@@ -39,8 +53,8 @@ export function usePosterizedImage(
   stack?: {
     stickers: Sticker[]
     stickerId: string
-    /** Read inside the effect — avoid touching refs during render. */
-    getBaseGeometry: () => BufferGeometry | null
+    /** The model the stack is resolved on (null until it has loaded). */
+    baseGeometry: BufferGeometry | null
   },
 ): string {
   const filamentKey = filaments
@@ -52,10 +66,10 @@ export function usePosterizedImage(
   // Everything the stack resolve reads: placement (projection field), image and
   // print settings of this sticker and every one below it.
   const stackKey = stack
-    ? `${stack.stickerId}::${stack.stickers
+    ? `${stack.stickerId}::g${geometryKey(stack.baseGeometry)}::${stack.stickers
         .map(
           (s) =>
-            `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
+            `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
         )
         .join('|')}`
     : 'nostack'
@@ -65,55 +79,47 @@ export function usePosterizedImage(
 
   const [result, setResult] = useState<{ key: string; url: string } | null>(null)
 
-  useEffect(() => {
-    if (!enabled || filaments.length === 0) return
+  // The work reads the latest arguments, but only runs again when what it
+  // depends on changes (requestKey). Callers pass fresh `stack` objects and
+  // callbacks every render; with those as effect dependencies, every
+  // re-render (a hover move, a status message) restarted the posterize and
+  // cancelled the one in flight, so the preview could fall behind for good.
+  const posterize = useEffectEvent(async (): Promise<string> => {
+    const baseGeometry = stack?.baseGeometry ?? null
+    if (baseGeometry && stack && stack.stickers.length > 0) {
+      return posterizeStickerInStack({
+        baseGeometry,
+        stickers: stack.stickers,
+        stickerId: stack.stickerId,
+        filaments,
+        objectFilament,
+      })
+    }
+    const palette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
+      objectFilament,
+      thicknessMm,
+    })
+    const k = Math.min(32, Math.max(filaments.length, maxColors))
+    const mixes = await selectMixesForImage(imageDataUrl, palette, k)
+    return posterizeImageToMixes(imageDataUrl, mixes)
+  })
 
+  const active = enabled && filaments.length > 0
+  useEffect(() => {
+    if (!active) return
     let cancelled = false
     const key = requestKey
-    const baseGeometry = stack?.getBaseGeometry() ?? null
-
-    ;(async () => {
-      try {
-        let poster: string
-        if (baseGeometry && stack && stack.stickers.length > 0) {
-          poster = await posterizeStickerInStack({
-            baseGeometry,
-            stickers: stack.stickers,
-            stickerId: stack.stickerId,
-            filaments,
-            objectFilament,
-          })
-        } else {
-          const palette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
-            objectFilament,
-            thicknessMm,
-          })
-          const k = Math.min(32, Math.max(filaments.length, maxColors))
-          const mixes = await selectMixesForImage(imageDataUrl, palette, k)
-          poster = await posterizeImageToMixes(imageDataUrl, mixes)
-        }
-        if (!cancelled) setResult({ key, url: poster })
-      } catch {
+    posterize()
+      .then((url) => {
+        if (!cancelled) setResult({ key, url })
+      })
+      .catch(() => {
         // keep showing the original via the render fallback
-      }
-    })()
-
+      })
     return () => {
       cancelled = true
     }
-  }, [
-    enabled,
-    filaments,
-    filamentKey,
-    imageDataUrl,
-    maxColors,
-    objectFilament,
-    objectKey,
-    requestKey,
-    thicknessMm,
-    stack,
-    stackKey,
-  ])
+  }, [active, requestKey])
 
   if (!enabled || filaments.length === 0) return imageDataUrl
   if (result?.key === requestKey) return result.url

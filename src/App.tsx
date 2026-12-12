@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import * as THREE from 'three'
 import { Sidebar } from './components/Sidebar'
@@ -17,6 +17,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export default function App() {
   const store = useAppStore()
   const geometryRef = useRef<THREE.BufferGeometry | null>(null)
+  // State (not only a ref) so the sidebar re-renders once the model's
+  // geometry is ready: its previews and exports work on it.
+  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null)
+  const onGeometry = useCallback((g: THREE.BufferGeometry | null) => {
+    geometryRef.current = g
+    setGeometry(g)
+  }, [])
   const dropRef = useRef<HTMLDivElement>(null)
 
   // Dev-only helpers for automated placement tests.
@@ -145,10 +152,10 @@ export default function App() {
         viewResetToken={store.viewResetToken}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
-        geometryRef={geometryRef}
+        onGeometry={onGeometry}
         onModelNotice={store.setStatus}
       />
-      <Sidebar store={store} geometryRef={geometryRef} />
+      <Sidebar store={store} geometry={geometry} />
     </div>
   )
 }

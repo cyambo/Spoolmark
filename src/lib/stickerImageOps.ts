@@ -229,14 +229,52 @@ export async function svgToPngDataUrl(svgTextOrDataUrl: string): Promise<string>
   return canvasToPngDataUrl(canvas)
 }
 
-/** Read an image File into a PNG/JPEG data URL; SVG is rasterized. */
+/**
+ * Longest side (px) raster stickers are kept at. Every edit, preview and
+ * export walks the image's pixels on the main thread, and a sticker never
+ * prints more than a few hundred cells across, so a 12 MP photo only costs
+ * time and memory.
+ */
+export const RASTER_LONG_SIDE = 2048
+
+/** Size an image is scaled to so its longest side is at most `longSide`, or null if it fits. */
+export function downscaledSize(
+  width: number,
+  height: number,
+  longSide = RASTER_LONG_SIDE,
+): { width: number; height: number } | null {
+  const long = Math.max(width, height)
+  if (!(long > longSide) || !(width > 0) || !(height > 0)) return null
+  const k = longSide / long
+  return {
+    width: Math.max(1, Math.round(width * k)),
+    height: Math.max(1, Math.round(height * k)),
+  }
+}
+
+/** Scale a raster data URL down to {@link RASTER_LONG_SIDE} when it is larger. */
+async function limitRasterSize(dataUrl: string): Promise<string> {
+  const img = await loadImage(dataUrl)
+  const size = downscaledSize(img.naturalWidth || img.width, img.naturalHeight || img.height)
+  if (!size) return dataUrl
+  const canvas = document.createElement('canvas')
+  canvas.width = size.width
+  canvas.height = size.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return dataUrl
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, size.width, size.height)
+  return canvasToPngDataUrl(canvas)
+}
+
+/** Read an image File into a PNG/JPEG data URL; SVG is rasterized, huge rasters scaled down. */
 export async function fileToStickerDataUrl(file: File): Promise<string> {
   const name = file.name.toLowerCase()
   if (name.endsWith('.svg') || file.type === 'image/svg+xml') {
     const text = await file.text()
     return svgToPngDataUrl(text)
   }
-  return new Promise((resolve, reject) => {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result)
@@ -245,4 +283,5 @@ export async function fileToStickerDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('Could not read image'))
     reader.readAsDataURL(file)
   })
+  return limitRasterSize(dataUrl)
 }

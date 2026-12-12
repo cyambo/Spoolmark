@@ -1,5 +1,5 @@
 import { Component, Suspense, useRef } from 'react'
-import type { MutableRefObject, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
@@ -23,7 +23,7 @@ export function Viewer({
   viewResetToken,
   onPlace,
   onSelectSticker,
-  geometryRef,
+  onGeometry,
   onModelNotice,
 }: {
   modelUrl: string | null
@@ -40,7 +40,8 @@ export function Viewer({
   viewResetToken: number
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
-  geometryRef: MutableRefObject<THREE.BufferGeometry | null>
+  /** The prepared model geometry (file coordinates), or null when none is loaded. */
+  onGeometry: (geometry: THREE.BufferGeometry | null) => void
   onModelNotice?: (message: string) => void
 }) {
   const modelGroup = useRef<THREE.Group>(null)
@@ -85,7 +86,7 @@ export function Viewer({
                 objectFilament={objectFilament}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
-                geometryRef={geometryRef}
+                onGeometry={onGeometry}
                 onModelNotice={onModelNotice}
               />
             </Suspense>
