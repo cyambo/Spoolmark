@@ -2,9 +2,10 @@
  * FilamentColors.xyz library for Spoolmark.
  *
  * Swatch data is licensed under Creative Commons Attribution 4.0 International
- * (CC BY 4.0). Spoolmark ships a compact snapshot under public/data/ and may
- * also query the live API. Attribution must stay visible wherever results are
- * shown. See THIRD_PARTY_NOTICES.md and public/data/README.md.
+ * (CC BY 4.0). Spoolmark ships a compact snapshot under public/data/ and only
+ * ever reads that — the browser never calls the FilamentColors API (refresh
+ * the snapshot with npm run data:filamentcolors). Attribution must stay
+ * visible wherever results are shown. See THIRD_PARTY_NOTICES.md and public/data/README.md.
  *
  * FilamentColors' `td` field is HueForge-style transmission distance in mm
  * (TD-1 readings: blacks ≈ 0.3, typical opaque PLA 1–6, translucents 10+,
@@ -16,7 +17,6 @@
 import type { Filament } from '../types'
 
 export const FILAMENTCOLORS_SITE = 'https://filamentcolors.xyz'
-export const FILAMENTCOLORS_API = `${FILAMENTCOLORS_SITE}/api`
 export const FILAMENTCOLORS_LICENSE =
   'https://creativecommons.org/licenses/by/4.0/'
 export const FILAMENTCOLORS_ATTRIBUTION =
@@ -75,13 +75,6 @@ interface ApiSwatch {
   filament_type?: ApiFilamentType | null
   hex_color?: string | null
   td?: number | null
-}
-
-interface ApiListResponse {
-  count?: number
-  next?: string | null
-  previous?: string | null
-  results?: ApiSwatch[]
 }
 
 /** Largest TD FilamentColors reports; readings at the cap mean "clear". */
@@ -334,63 +327,28 @@ export function resetFilamentColorsSnapshotCache() {
   snapshotPromise = null
 }
 
-async function searchLiveApi(
-  query: string,
-  limit: number,
-  fetchImpl: typeof fetch,
-): Promise<FilamentColorsSwatch[]> {
-  const url = new URL(`${FILAMENTCOLORS_API}/swatch/`)
-  url.searchParams.set('q', query)
-  url.searchParams.set('page_size', String(limit))
-  url.searchParams.set('m', 'manufacturer')
-  const res = await fetchImpl(url.toString(), {
-    headers: { Accept: 'application/json' },
-  })
-  if (!res.ok) {
-    throw new Error(`FilamentColors API returned ${res.status}`)
-  }
-  const body = (await res.json()) as ApiListResponse | ApiSwatch[]
-  const rows = Array.isArray(body) ? body : body.results ?? []
-  return rows
-    .map(parseFilamentColorsSwatch)
-    .filter((s): s is FilamentColorsSwatch => s != null)
-    .slice(0, limit)
-}
-
-export type SearchFilamentColorsOptions = {
-  query: string
-  /** Max results to return. */
-  limit?: number
-  /**
-   * Prefer live API when reachable. Default false — bundled CC BY snapshot is
-   * authoritative for Spoolmark so search works offline / behind Cloudflare.
-   */
-  preferLive?: boolean
-  /** Brand / material / has-TD filters (snapshot only). */
-  filters?: SwatchFilters
-  fetchImpl?: typeof fetch
-}
-
 /**
- * Search FilamentColors swatches. Uses the bundled CC BY 4.0 snapshot by
- * default; optionally tries the live API first when `preferLive` is set.
+ * Fill in the library TD for FilamentColors filaments that have none — e.g.
+ * ones added before Spoolmark imported FilamentColors TD. Filaments with any
+ * TD already (scanned, typed or library) are left alone.
  */
-export async function searchFilamentColors(
-  options: SearchFilamentColorsOptions,
-): Promise<FilamentColorsSwatch[]> {
-  const query = options.query.trim()
-  if (!query && !hasFilters(options.filters)) return []
-  const limit = Math.min(100, Math.max(1, options.limit ?? 40))
-  const fetchImpl = options.fetchImpl ?? fetch
+export function backfillLibraryTd(
+  filaments: Filament[],
+  catalog: FilamentColorsSwatch[],
+): { filaments: Filament[]; filled: number } {
+  const byId = new Map(catalog.map((s) => [s.id, s]))
+  let filled = 0
+  const next = filaments.map((f) => {
+    if (!needsLibraryTd(f)) return f
+    const td = byId.get(f.libraryId!)?.td
+    if (td == null) return f
+    filled += 1
+    return { ...f, td, tdApprox: true }
+  })
+  return { filaments: filled ? next : filaments, filled }
+}
 
-  if (options.preferLive && query && !hasFilters(options.filters)) {
-    try {
-      return await searchLiveApi(query, limit, fetchImpl)
-    } catch {
-      // Fall through to snapshot.
-    }
-  }
-
-  const snapshot = await loadSnapshot(fetchImpl)
-  return filterSnapshotSwatches(snapshot, query, limit, options.filters)
+/** A library filament saved with no TD, which the catalog may be able to fill. */
+export function needsLibraryTd(f: Filament): boolean {
+  return f.source === 'filamentcolors' && f.libraryId != null && f.td == null
 }
