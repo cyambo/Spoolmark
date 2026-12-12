@@ -6,7 +6,7 @@ import {
   steepFacingFloor,
   surfaceDepthLimit,
 } from './projectionPolicy'
-import { stickerBasis } from './stickerFrame'
+import { stickerBasis, stickerInsetMm } from './stickerFrame'
 import { surfaceGraph } from './surfaceGraph'
 import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
 
@@ -1171,8 +1171,11 @@ export function buildProjectedShell(
   return finishGeometry(positions, uvs, indices)
 }
 
-export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm'>) {
+export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm'>) {
   const overshoot = 0.08
   if (sticker.mode === 'raise') return { inner: -overshoot, outer: Math.max(0.05, sticker.raiseMm) }
+  // Sunk into the model; the top sits a hair above the surface so the slicer
+  // sees the part reach it (no skin of base left over the pocket).
+  if (sticker.mode === 'inset') return { inner: -stickerInsetMm(sticker), outer: 0.02 }
   return { inner: 0.02, outer: 0.02 + Math.max(0.05, sticker.shellMm) }
 }

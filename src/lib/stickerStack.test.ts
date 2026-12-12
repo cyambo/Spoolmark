@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { apparentOverBaseWithAlpha, hexToRgb } from './color'
+import { shellsByMix } from './projectedStickers'
+import { stickerMatchThicknessMm } from './stickerFrame'
 import {
   STACK_GAP_MM,
+  cellLiftsFor,
   sampleResolvedLayerAt,
   stackLiftAtPoint,
   undercolorAtPoint,
   type ResolvedStackLayer,
   type StackLayerCell,
 } from './stickerStack'
-import { projectStickerField } from './stickerProjection'
+import { projectStickerField, shellOffsets } from './stickerProjection'
 import type { Sticker } from '../types'
 
 function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
@@ -96,7 +99,37 @@ function testAlphaCompositeCoverage() {
   assert.ok(h.b > f.b && h.b < w.b)
 }
 
+/** Inset is sunk into the model: nothing lifts over it, and it never lifts itself. */
+function testInsetNeverLifts() {
+  const inset = slabLayer(sampleSticker({ id: 'inset', mode: 'inset', insetMm: 0.8 }), 4, () => true)
+  const point = new THREE.Vector3(0, 0, 0)
+  assert.equal(stackLiftAtPoint([inset], point), 0)
+
+  // Even over a raised sticker, an inset sticker stays in its pocket.
+  const raised = slabLayer(sampleSticker({ id: 'raised', mode: 'raise' }), 4, () => true)
+  const upper = sampleSticker({ id: 'upper', mode: 'inset', insetMm: 0.8 })
+  const lifts = cellLiftsFor(raised.field, upper, [raised])
+  assert.ok(lifts.every((l) => l === 0))
+}
+
+/** Inset shell runs from the inset depth below the surface to just above it. */
+function testInsetShellIsSunk() {
+  const sticker = sampleSticker({ id: 'inset', mode: 'inset', insetMm: 0.8 })
+  assert.equal(stickerMatchThicknessMm(sticker), 0.8)
+  assert.equal(stickerMatchThicknessMm({ ...sticker, insetMm: undefined }), 0.6)
+  const { inner, outer } = shellOffsets(sticker)
+  const layer = slabLayer(sticker, 4, () => true)
+  const mixOfCell = new Int16Array(16).fill(0)
+  const shell = shellsByMix(layer.field, mixOfCell, cellLiftsFor(layer.field, sticker, []), inner, outer).get(0)!
+  shell.computeBoundingBox()
+  const box = shell.boundingBox!
+  assert.ok(Math.abs(box.min.z + 0.8) < 1e-3, `bottom ${box.min.z}`)
+  assert.ok(box.max.z > 0 && box.max.z < 0.05, `top ${box.max.z}`)
+}
+
 const tests: [string, () => void][] = [
+  ['insetNeverLifts', testInsetNeverLifts],
+  ['insetShellIsSunk', testInsetShellIsSunk],
   ['undercolorAndLift', testUndercolorAndLift],
   ['liftFollowsLowerStickerTopHalf', testLiftFollowsLowerStickerTopHalf],
   ['liftClearsOutermostLayer', testLiftClearsOutermostLayer],

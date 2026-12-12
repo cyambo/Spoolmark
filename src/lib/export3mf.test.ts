@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { strFromU8, unzipSync } from 'fflate'
 import {
   buildPrusaFullSpectrumJson,
   buildPrusaModelConfig,
   filamentColorHex,
+  package3mf,
 } from './export3mf'
 import type { FilamentMix } from '../types'
 
@@ -60,7 +63,41 @@ function testPrusaFullSpectrumSolidSlots() {
   ])
 }
 
+/**
+ * Inset relies on part order: every slicer lets the later part carve the
+ * earlier one, so the base must come first and the sunk sticker after it, both
+ * as ordinary parts (a negative volume would also cut the sticker if the
+ * slicer re-sorts volumes by type).
+ */
+function testInsetPartFollowsBase() {
+  const base = new THREE.BoxGeometry(20, 20, 4)
+  const inset = new THREE.BoxGeometry(5, 5, 0.8)
+  inset.translate(0, 0, 2 - 0.4 + 0.02) // sunk into the top face, flush
+  const parts = [
+    { name: 'Base', extruder: 1, geometry: base },
+    { name: 'Logo_Red', extruder: 2, geometry: inset },
+  ]
+  for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+    const files = unzipSync(package3mf({ objectName: 'Base', parts, slicer }))
+    if (slicer === 'prusa') {
+      const config = strFromU8(files['Metadata/Slic3r_PE_model.config'])
+      const names = [...config.matchAll(/key="name" value="([^"]+)"/g)].map((m) => m[1])
+      assert.deepEqual(names, ['Base', 'Base', 'Logo_Red']) // object name, then volumes in order
+      assert.doesNotMatch(config, /NegativeVolume/)
+    } else {
+      const model = strFromU8(files['3D/3dmodel.model'])
+      const order = [...model.matchAll(/<component objectid="(\d+)"/g)].map((m) => m[1])
+      assert.deepEqual(order, ['1', '2'])
+      const settings = strFromU8(files['Metadata/model_settings.config'])
+      assert.match(settings, /<part id="1" subtype="normal_part">\s*<metadata key="name" value="Base"/)
+      assert.match(settings, /<part id="2" subtype="normal_part">\s*<metadata key="name" value="Logo_Red"/)
+      assert.doesNotMatch(settings, /negative_part/)
+    }
+  }
+}
+
 const tests: [string, () => void][] = [
+  ['insetPartFollowsBase', testInsetPartFollowsBase],
   ['filamentColorHex', testFilamentColorHex],
   ['prusaModelConfig', testPrusaModelConfig],
   ['prusaFullSpectrumSolidSlots', testPrusaFullSpectrumSolidSlots],

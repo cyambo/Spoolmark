@@ -14,26 +14,51 @@ export function stickerBasis(normal: THREE.Vector3): {
   return { x, y, z }
 }
 
-/** Coerce legacy recess/combined stickers to raise (emboss shell, no boolean cut). */
+/** Default inset depth (mm) when a sticker has none stored. */
+export const DEFAULT_INSET_MM = 0.6
+
+/**
+ * Coerce legacy modes: the old recess (a shell sunk into the surface) becomes
+ * inset; combined (raise + recess) stays raise.
+ */
 export function normalizeStickerMode(mode: string): StickerMode {
-  if (mode === 'raise' || mode === 'recess' || mode === 'combined') return 'raise'
+  if (mode === 'inset' || mode === 'recess') return 'inset'
+  if (mode === 'raise' || mode === 'combined') return 'raise'
   return 'color'
 }
 
+/** Inset depth (mm), defaulted and clamped like the other depths. */
+export function stickerInsetMm(sticker: { insetMm?: number }): number {
+  const d = sticker.insetMm
+  return Math.max(0.05, typeof d === 'number' && Number.isFinite(d) ? d : DEFAULT_INSET_MM)
+}
+
 /** Printed sticker depth (mm) — also the optical thickness for TD matching. */
-export function stickerDepthMm(mode: StickerMode | string, raiseMm: number, shellMm: number) {
+export function stickerDepthMm(
+  mode: StickerMode | string,
+  raiseMm: number,
+  shellMm: number,
+  insetMm: number = DEFAULT_INSET_MM,
+) {
   const m = normalizeStickerMode(mode)
   if (m === 'raise') return Math.max(0.05, raiseMm)
+  if (m === 'inset') return Math.max(0.05, insetMm)
   return Math.max(0.05, shellMm)
 }
 
-/** TD-matching thickness: raise uses raiseMm, color uses shellMm. */
+/** TD-matching thickness: raise uses raiseMm, inset insetMm, color shellMm. */
 export function stickerMatchThicknessMm(sticker: {
   mode: StickerMode | string
   raiseMm: number
   shellMm: number
+  insetMm?: number
 }): number {
-  return stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm)
+  return stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm, stickerInsetMm(sticker))
+}
+
+/** Inset stickers sit in the model: they never lift over, or lift, other stickers. */
+export function isInsetSticker(sticker: { mode: StickerMode | string }): boolean {
+  return normalizeStickerMode(sticker.mode) === 'inset'
 }
 
 /**

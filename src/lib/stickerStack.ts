@@ -15,7 +15,7 @@ import {
   selectMixesForImage,
 } from './color'
 import { projectStickerFieldCached, type ProjectionField } from './stickerProjection'
-import { stickerMatchThicknessMm } from './stickerFrame'
+import { isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -208,6 +208,8 @@ export function stackLiftAtPoint(
 ): number {
   let lift = 0
   for (const layer of lowerLayers) {
+    // An inset sticker is sunk into the model, so nothing has to clear it.
+    if (isInsetSticker(layer.sticker)) continue
     const hit = sampleResolvedLayerAt(layer, point, normal)
     if (!hit) continue
     lift = Math.max(lift, hit.lift + hit.cell.thicknessMm + STACK_GAP_MM)
@@ -217,14 +219,17 @@ export function stackLiftAtPoint(
 
 /**
  * Per-cell lift (mm) for a sticker: clear the lower stickers under each cell,
- * then one more layer per lap of itself (wrap overlap).
+ * then one more layer per lap of itself (wrap overlap). Inset stickers stay
+ * in their pocket (all zero): where they overlap another sticker, the part
+ * exported later is the one the slicer keeps.
  */
 export function cellLiftsFor(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm'>,
   lowerLayers: ResolvedStackLayer[],
 ): Float32Array {
   const lifts = new Float32Array(field.gridW * field.gridH)
+  if (isInsetSticker(sticker)) return lifts
   const lap = stickerMatchThicknessMm(sticker) + STACK_GAP_MM
   const centers = lowerLayers.length ? fieldCellCenters(field) : null
   for (let i = 0; i < lifts.length; i++) {
@@ -279,7 +284,10 @@ export async function resolveFilamentStack(options: {
 
         const center = centers[gy * field.gridW + gx]
         if (!center) continue
-        const under = undercolorAtPoint(resolved, center.c, objectColor, center.n)
+        // Inset sits in a pocket of the model: the object filament is under it.
+        const under = isInsetSticker(sticker)
+          ? objectColor
+          : undercolorAtPoint(resolved, center.c, objectColor, center.n)
 
         // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
         // no partial coverage on the part. So match what the artist sees (the
@@ -428,7 +436,9 @@ export async function resolveStandardStack(options: {
         if (!center) continue
         const recipeHex = rgbToHex({ r: rgba.r, g: rgba.g, b: rgba.b })
         const td = estimateTdFromHex(recipeHex)
-        const under = undercolorAtPoint(resolved, center.c, objectColorHex, center.n)
+        const under = isInsetSticker(sticker)
+          ? objectColorHex
+          : undercolorAtPoint(resolved, center.c, objectColorHex, center.n)
         const compositedHex = apparentOverBaseWithAlpha(
           recipeHex,
           under,
