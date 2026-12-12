@@ -28,6 +28,11 @@ import {
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
+import {
+  backfillLibraryTd,
+  loadFilamentColorsCatalog,
+  needsLibraryTd,
+} from '../lib/filamentColors'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
@@ -649,13 +654,27 @@ export function useAppStore() {
         geometry.dispose()
       }
 
+      // Library filaments saved before FilamentColors TD was imported: fill it
+      // in from the bundled catalog. Never block opening the project on this.
+      let loadedFilaments = project.filaments
+      let tdFilled = 0
+      if (loadedFilaments.some(needsLibraryTd)) {
+        try {
+          const result = backfillLibraryTd(loadedFilaments, await loadFilamentColorsCatalog())
+          loadedFilaments = result.filaments
+          tdFilled = result.filled
+        } catch {
+          // Catalog unavailable (offline build without public/data) — keep estimates.
+        }
+      }
+
       setColorModeState(project.colorMode)
       setSlicerTargetState(project.slicerTarget)
       setBaseColor(project.baseColor)
       setFilaments(
         resizeFilaments(
-          project.filaments.length ? project.filaments : defaultFilaments(),
-          Math.min(16, Math.max(2, project.filaments.length || 4)),
+          loadedFilaments.length ? loadedFilaments : defaultFilaments(),
+          Math.min(16, Math.max(2, loadedFilaments.length || 4)),
         ),
       )
       setBaseFilamentIdState(project.baseFilamentId)
@@ -670,10 +689,13 @@ export function useAppStore() {
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
       clearPlacement()
       setViewResetToken((t) => t + 1)
+      const tdNote = tdFilled
+        ? ` · library TD added to ${tdFilled} filament${tdFilled === 1 ? '' : 's'}`
+        : ''
       setStatus(
-        nextUrl
+        (nextUrl
           ? `Loaded project · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`
-          : `Loaded project (re-upload model) · ${project.stickers.length} stickers`,
+          : `Loaded project (re-upload model) · ${project.stickers.length} stickers`) + tdNote,
       )
     },
     [modelUrl, clearPlacement, syncHistoryFlags],

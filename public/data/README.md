@@ -10,8 +10,10 @@
 | **License** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | **Attribution** | Swatch data from FilamentColors.xyz (Joe Kaufeld & contributors), licensed CC BY 4.0. |
 
-Spoolmark ships this snapshot so the library picker works offline and when
-Cloudflare challenges block live browser calls.
+Spoolmark ships this snapshot so the library picker works offline. The app
+only reads this file — it never calls the FilamentColors API from the browser.
+Opening an older project fills in library TD from it for FilamentColors
+filaments that were saved without one.
 
 `td` is FilamentColors’ transmission distance in **millimetres** on the
 HueForge / TD-1 scale (blacks ≈ 0.3, typical opaque PLA 1–6, translucents 10+,
