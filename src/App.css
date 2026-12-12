@@ -313,6 +313,29 @@ input[type='color'] {
   margin: 0;
 }
 
+.filament-library-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.filament-library-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.filament-library-chips .chip {
+  font-size: 0.74rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.filament-library-results .btn.added {
+  min-width: 2.6rem;
+  color: var(--accent-deep);
+  opacity: 0.8;
+}
+
 .filament-library-results {
   list-style: none;
   margin: 0;

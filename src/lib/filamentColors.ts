@@ -249,21 +249,34 @@ export function filterSnapshotSwatches(
 }
 
 export type CatalogFacets = {
+  /** Every brand in the catalog; count is 0 when the other filters exclude it. */
   brands: { name: string; count: number }[]
+  /** Every material family in the catalog; count may be 0 likewise. */
   families: { name: MaterialFamily; count: number }[]
+  /** Swatches with TD under the current brand + material. */
   withTd: number
 }
 
-/** Brand and material lists (with counts) for the browse dropdowns. */
-export function catalogFacets(swatches: FilamentColorsSwatch[]): CatalogFacets {
+/**
+ * Brand and material lists (with counts) for the browse dropdowns. Each
+ * facet's counts apply the *other* filters, so picking a brand narrows the
+ * material counts and vice versa, while the lists themselves stay stable.
+ */
+export function catalogFacets(
+  swatches: FilamentColorsSwatch[],
+  filters: SwatchFilters = {},
+): CatalogFacets {
   const brands = new Map<string, number>()
   const families = new Map<MaterialFamily, number>()
   let withTd = 0
   for (const s of swatches) {
-    brands.set(s.manufacturer, (brands.get(s.manufacturer) ?? 0) + 1)
     const fam = materialFamily(s.filamentType)
-    families.set(fam, (families.get(fam) ?? 0) + 1)
-    if (s.td != null) withTd += 1
+    const brandOk = !filters.brand || s.manufacturer === filters.brand
+    const famOk = !filters.family || fam === filters.family
+    const tdOk = !filters.withTd || s.td != null
+    brands.set(s.manufacturer, (brands.get(s.manufacturer) ?? 0) + (famOk && tdOk ? 1 : 0))
+    families.set(fam, (families.get(fam) ?? 0) + (brandOk && tdOk ? 1 : 0))
+    if (brandOk && famOk && s.td != null) withTd += 1
   }
   return {
     brands: [...brands]
@@ -275,6 +288,16 @@ export function catalogFacets(swatches: FilamentColorsSwatch[]): CatalogFacets {
     })),
     withTd,
   }
+}
+
+/** The brands with the most swatches, for one-click browsing. */
+export function topBrands(swatches: FilamentColorsSwatch[], n = 8): string[] {
+  const counts = new Map<string, number>()
+  for (const s of swatches) counts.set(s.manufacturer, (counts.get(s.manufacturer) ?? 0) + 1)
+  return [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, n)
+    .map(([name]) => name)
 }
 
 /** Load the bundled CC BY 4.0 snapshot (cached after the first call). */
