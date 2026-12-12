@@ -25,17 +25,70 @@ export interface SpoolmarkProject {
 /** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
 export type ParsedProject = SpoolmarkProject & { legacyNormalized: boolean }
 
+function isVec3(v: unknown): v is [number, number, number] {
+  return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n))
+}
+
+function isPositive(n: unknown): n is number {
+  return typeof n === 'number' && Number.isFinite(n) && n > 0
+}
+
 function isSticker(raw: unknown): raw is Sticker {
   if (!raw || typeof raw !== 'object') return false
   const s = raw as Record<string, unknown>
   return (
     typeof s.id === 'string' &&
     typeof s.imageDataUrl === 'string' &&
-    Array.isArray(s.position) &&
-    Array.isArray(s.normal) &&
-    typeof s.width === 'number' &&
-    typeof s.height === 'number'
+    isVec3(s.position) &&
+    isVec3(s.normal) &&
+    isPositive(s.width) &&
+    isPositive(s.height)
   )
+}
+
+const HEX_COLOR = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i
+const FILAMENT_SOURCES = new Set<Filament['source']>(['manual', 'td1s', 'filamentcolors'])
+
+function normalizeColor(c: string): string {
+  const h = c.trim().replace(/^#/, '')
+  const full = h.length === 3 ? [...h].map((x) => x + x).join('') : h
+  return `#${full.toUpperCase()}`
+}
+
+/**
+ * Filaments from a project file or local storage, made safe to use: entries
+ * without a readable colour are dropped, the other fields get defaults.
+ * Anything that reaches the palette code with a bad colour would crash it.
+ */
+export function sanitizeFilaments(raw: unknown): Filament[] {
+  if (!Array.isArray(raw)) return []
+  const out: Filament[] = []
+  const ids = new Set<string>()
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const f = entry as Record<string, unknown>
+    if (typeof f.color !== 'string' || !HEX_COLOR.test(f.color.trim())) continue
+    let id = typeof f.id === 'string' && f.id ? f.id : crypto.randomUUID()
+    if (ids.has(id)) id = crypto.randomUUID()
+    ids.add(id)
+    const source = FILAMENT_SOURCES.has(f.source as Filament['source'])
+      ? (f.source as Filament['source'])
+      : 'manual'
+    const filament: Filament = {
+      id,
+      name: typeof f.name === 'string' ? f.name : `Filament ${out.length + 1}`,
+      color: normalizeColor(f.color),
+      source,
+    }
+    if (isPositive(f.td)) {
+      filament.td = f.td
+      if (f.tdApprox === true) filament.tdApprox = true
+    }
+    if (typeof f.libraryId === 'number' && Number.isFinite(f.libraryId)) filament.libraryId = f.libraryId
+    if (typeof f.libraryUrl === 'string') filament.libraryUrl = f.libraryUrl
+    out.push(filament)
+  }
+  return out
 }
 
 export function serializeProject(project: SpoolmarkProject): string {
@@ -56,10 +109,11 @@ export function parseProject(json: string): ParsedProject {
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
-  const stickers = raw.stickers.filter(isSticker).map((s) => ({
+  const stickers = raw.stickers.filter(isSticker).map((s, i) => ({
     ...s,
+    name: typeof s.name === 'string' ? s.name : `Sticker ${i + 1}`,
     mode: normalizeStickerMode(s.mode),
-    rotation: typeof s.rotation === 'number' ? s.rotation : 0,
+    rotation: typeof s.rotation === 'number' && Number.isFinite(s.rotation) ? s.rotation : 0,
     raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
     shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
     // Old recess projects stored their depth as recessMm.
@@ -78,7 +132,7 @@ export function parseProject(json: string): ParsedProject {
       raw.slicerTarget === 'bambu' || raw.slicerTarget === 'prusa' ? raw.slicerTarget : 'orca',
     baseColor: typeof raw.baseColor === 'string' ? raw.baseColor : '#D8D2C8',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
-    filaments: raw.filaments as Filament[],
+    filaments: sanitizeFilaments(raw.filaments),
     stickers,
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
@@ -115,7 +169,8 @@ export function downloadProjectJson(project: SpoolmarkProject, filename: string)
   a.href = url
   a.download = filename.endsWith('.spoolmark.json') ? filename : `${filename}.spoolmark.json`
   a.click()
-  URL.revokeObjectURL(url)
+  // Revoking right after click() can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export async function fileToDataUrl(file: File): Promise<string> {

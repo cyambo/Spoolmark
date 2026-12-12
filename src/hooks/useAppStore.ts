@@ -12,6 +12,7 @@ import {
   fileToDataUrl,
   parseProject,
   PROJECT_VERSION,
+  sanitizeFilaments,
   type SpoolmarkProject,
 } from '../lib/projectFile'
 import {
@@ -33,20 +34,20 @@ import {
   loadFilamentColorsCatalog,
   needsLibraryTd,
 } from '../lib/filamentColors'
+import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
-const HISTORY_LIMIT = 40
 
 function loadFilaments(): Filament[] {
   try {
     const raw = localStorage.getItem(FILAMENT_KEY)
     if (!raw) return defaultFilaments()
-    const parsed = JSON.parse(raw) as Filament[]
-    if (!Array.isArray(parsed) || !parsed.length) return defaultFilaments()
+    const parsed = sanitizeFilaments(JSON.parse(raw))
+    if (parsed.length < 2) return defaultFilaments()
     return resizeFilaments(parsed, Math.min(16, Math.max(2, parsed.length)))
   } catch {
     return defaultFilaments()
@@ -160,62 +161,99 @@ export function useAppStore() {
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
-  const stickersRef = useRef(stickers)
-
-  useEffect(() => {
-    stickersRef.current = stickers
-  }, [stickers])
+  /**
+   * The current stickers, updated in the same call as every change. Edits and
+   * history read this rather than React's pending state, so the history is
+   * never written from inside a state updater (React may run those twice).
+   */
+  const stickersRef = useRef<Sticker[]>(stickers)
 
   const filamentSlotCount = filaments.length
 
   const syncHistoryFlags = useCallback(() => {
-    setCanUndo(pastRef.current.length > 0)
-    setCanRedo(futureRef.current.length > 0)
+    setCanUndo(hasDistinct(pastRef.current, stickersRef.current))
+    setCanRedo(hasDistinct(futureRef.current, stickersRef.current))
   }, [])
 
-  const commitStickers = useCallback(
-    (updater: (prev: Sticker[]) => Sticker[], opts?: { record?: boolean }) => {
-      const record = opts?.record !== false
-      setStickers((prev) => {
-        const next = updater(prev)
-        if (record) {
-          pastRef.current = [...pastRef.current, cloneStickers(prev)].slice(-HISTORY_LIMIT)
-          futureRef.current = []
-        }
-        return next
-      })
-      // Flags update after React flush; schedule microtask from known lengths.
-      queueMicrotask(() => {
-        setCanUndo(pastRef.current.length > 0)
-        setCanRedo(futureRef.current.length > 0)
-      })
+  const setStickersNow = useCallback((next: Sticker[]) => {
+    stickersRef.current = next
+    setStickers(next)
+  }, [])
+
+  /** Replace all stickers and forget the history (new model / project). */
+  const resetStickers = useCallback(
+    (next: Sticker[]) => {
+      pastRef.current = []
+      futureRef.current = []
+      setStickersNow(next)
+      syncHistoryFlags()
     },
-    [],
+    [setStickersNow, syncHistoryFlags],
   )
 
+  /**
+   * Change the stickers. `record` (default) saves the state before the change
+   * as an undo step; live slider edits pass `record: false` after one
+   * `checkpointHistory()`. Any real change clears redo.
+   */
+  const commitStickers = useCallback(
+    (updater: (prev: Sticker[]) => Sticker[], opts?: { record?: boolean }) => {
+      const prev = stickersRef.current
+      const next = updater(prev)
+      if (next === prev || sameStickers(prev, next)) return
+      if (opts?.record !== false) pastRef.current = pushSnapshot(pastRef.current, cloneStickers(prev))
+      futureRef.current = []
+      setStickersNow(next)
+      syncHistoryFlags()
+    },
+    [setStickersNow, syncHistoryFlags],
+  )
+
+  /** Drop a move in progress whose sticker no longer exists. */
+  const dropStalePlacement = useCallback((next: Sticker[]) => {
+    const moving = repositionIdRef.current
+    if (moving && !next.some((s) => s.id === moving)) {
+      pendingImageRef.current = null
+      repositionIdRef.current = null
+      setPendingImage(null)
+      setRepositionId(null)
+      setPlaceMode(false)
+    }
+  }, [])
+
   const undo = useCallback(() => {
-    const past = pastRef.current
-    if (!past.length) return
-    const prev = past[past.length - 1]!
-    pastRef.current = past.slice(0, -1)
-    futureRef.current = [...futureRef.current, cloneStickers(stickersRef.current)]
-    setStickers(cloneStickers(prev))
-    setSelectedStickerId((cur) => (cur && prev.some((s) => s.id === cur) ? cur : null))
+    const current = stickersRef.current
+    const { snapshot, rest } = popDistinct(pastRef.current, current)
+    pastRef.current = rest
+    if (!snapshot) {
+      syncHistoryFlags()
+      return
+    }
+    futureRef.current = pushSnapshot(futureRef.current, cloneStickers(current))
+    const restored = cloneStickers(snapshot)
+    setStickersNow(restored)
+    setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
+    dropStalePlacement(restored)
     syncHistoryFlags()
     setStatus('Undo')
-  }, [syncHistoryFlags])
+  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
 
   const redo = useCallback(() => {
-    const future = futureRef.current
-    if (!future.length) return
-    const next = future[future.length - 1]!
-    futureRef.current = future.slice(0, -1)
-    pastRef.current = [...pastRef.current, cloneStickers(stickersRef.current)]
-    setStickers(cloneStickers(next))
-    setSelectedStickerId((cur) => (cur && next.some((s) => s.id === cur) ? cur : null))
+    const current = stickersRef.current
+    const { snapshot, rest } = popDistinct(futureRef.current, current)
+    futureRef.current = rest
+    if (!snapshot) {
+      syncHistoryFlags()
+      return
+    }
+    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(current))
+    const restored = cloneStickers(snapshot)
+    setStickersNow(restored)
+    setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
+    dropStalePlacement(restored)
     syncHistoryFlags()
     setStatus('Redo')
-  }, [syncHistoryFlags])
+  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
 
   useEffect(() => {
     localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
@@ -282,8 +320,11 @@ export function useAppStore() {
   const setFilamentSlotCount = useCallback((count: number) => {
     const n = Math.min(16, Math.max(2, Math.round(count)))
     setFilaments((prev) => resizeFilaments(prev, n))
-    commitStickers((prev) =>
-      prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
+    // Filaments aren't in the undo history, so neither is this follow-on edit:
+    // a slider drag used to push one undo step per notch.
+    commitStickers(
+      (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
+      { record: false },
     )
   }, [commitStickers])
 
@@ -310,20 +351,29 @@ export function useAppStore() {
       } catch {
         dataUrl = null
       }
+      // A project opened without its model keeps its stickers until the model
+      // is uploaded ("re-upload model"): keep them for that first upload.
+      // Swapping one loaded model for another starts over.
+      const kept = modelUrl ? [] : stickersRef.current
       setModelUrl(url)
       setModelName(file.name)
       setModelKind(kind)
       setModelDataUrl(dataUrl)
-      pastRef.current = []
-      futureRef.current = []
-      syncHistoryFlags()
-      setStickers([])
-      setSelectedStickerId(null)
+      if (kept.length) {
+        syncHistoryFlags()
+      } else {
+        resetStickers([])
+        setSelectedStickerId(null)
+      }
       clearPlacement()
       setViewResetToken((t) => t + 1)
-      setStatus(`Loaded ${file.name}`)
+      setStatus(
+        kept.length
+          ? `Loaded ${file.name} · kept ${kept.length} sticker${kept.length === 1 ? '' : 's'} from the project`
+          : `Loaded ${file.name}`,
+      )
     },
-    [modelUrl, clearPlacement, syncHistoryFlags],
+    [modelUrl, clearPlacement, syncHistoryFlags, resetStickers],
   )
 
   /** @deprecated use loadModel — kept for existing call sites */
@@ -340,11 +390,13 @@ export function useAppStore() {
       if (prev.length >= 16) return prev
       return [...prev, next]
     })
-    commitStickers((prev) =>
-      prev.map((s) => ({
-        ...s,
-        maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
-      })),
+    commitStickers(
+      (prev) =>
+        prev.map((s) => ({
+          ...s,
+          maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
+        })),
+      { record: false },
     )
     return next
   }, [filamentSlotCount, commitStickers])
@@ -354,15 +406,18 @@ export function useAppStore() {
   }, [])
 
   const removeFilament = useCallback((id: string) => {
+    if (filamentSlotCount <= 2) return
     setFilaments((prev) => {
       if (prev.length <= 2) return prev
       return prev.filter((f) => f.id !== id)
     })
-    commitStickers((prev) =>
-      prev.map((s) => ({
-        ...s,
-        maxColors: clampMaxColors(s.maxColors, Math.max(2, filamentSlotCount - 1)),
-      })),
+    commitStickers(
+      (prev) =>
+        prev.map((s) => ({
+          ...s,
+          maxColors: clampMaxColors(s.maxColors, Math.max(2, filamentSlotCount - 1)),
+        })),
+      { record: false },
     )
     setBaseFilamentIdState((cur) => (cur === id ? null : cur))
   }, [filamentSlotCount, commitStickers])
@@ -452,11 +507,14 @@ export function useAppStore() {
     [commitStickers],
   )
 
+  /**
+   * Save the current state as an undo step before a live edit (slider drag,
+   * typing). Repeats of the newest step are skipped, and undo skips steps
+   * that match the current state, so a checkpoint with no edit after it
+   * costs nothing. Redo is kept until something actually changes.
+   */
   const checkpointHistory = useCallback(() => {
-    pastRef.current = [...pastRef.current, cloneStickers(stickersRef.current)].slice(
-      -HISTORY_LIMIT,
-    )
-    futureRef.current = []
+    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(stickersRef.current))
     syncHistoryFlags()
   }, [syncHistoryFlags])
 
@@ -635,23 +693,30 @@ export function useAppStore() {
     async (file: File) => {
       const text = await file.text()
       const project = parseProject(text)
-      if (modelUrl) URL.revokeObjectURL(modelUrl)
 
       let nextUrl: string | null = null
       let nextKind: 'stl' | 'obj' | null = null
-      if (project.modelDataUrl) {
-        nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
-        nextKind = detectModelKind(project.modelName) ?? 'stl'
-      }
-
       let stickers = project.stickers
-      if (project.legacyNormalized && stickers.length > 0) {
-        if (!nextUrl || !nextKind) {
-          throw new Error('This older project has no embedded model, so its stickers cannot be placed')
+      // Everything that can fail happens before the current model is touched:
+      // a project that won't open leaves the open one as it was.
+      try {
+        if (project.modelDataUrl) {
+          nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
+          nextKind = detectModelKind(project.modelName) ?? 'stl'
         }
-        const geometry = await loadModelGeometry(nextUrl, nextKind)
-        stickers = convertLegacyStickers(stickers, legacyNormalizedFrame(geometry))
-        geometry.dispose()
+        if (project.legacyNormalized && stickers.length > 0) {
+          if (!nextUrl || !nextKind) {
+            throw new Error(
+              'This older project has no embedded model, so its stickers cannot be placed',
+            )
+          }
+          const geometry = await loadModelGeometry(nextUrl, nextKind)
+          stickers = convertLegacyStickers(stickers, legacyNormalizedFrame(geometry))
+          geometry.dispose()
+        }
+      } catch (err) {
+        if (nextUrl) URL.revokeObjectURL(nextUrl)
+        throw err
       }
 
       // Library filaments saved before FilamentColors TD was imported: fill it
@@ -668,6 +733,7 @@ export function useAppStore() {
         }
       }
 
+      if (modelUrl) URL.revokeObjectURL(modelUrl)
       setColorModeState(project.colorMode)
       setSlicerTargetState(project.slicerTarget)
       setBaseColor(project.baseColor)
@@ -682,10 +748,7 @@ export function useAppStore() {
       setModelDataUrl(project.modelDataUrl)
       setModelUrl(nextUrl)
       setModelKind(nextKind)
-      pastRef.current = []
-      futureRef.current = []
-      syncHistoryFlags()
-      setStickers(cloneStickers(stickers))
+      resetStickers(cloneStickers(stickers))
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
       clearPlacement()
       setViewResetToken((t) => t + 1)
@@ -695,10 +758,10 @@ export function useAppStore() {
       setStatus(
         (nextUrl
           ? `Loaded project · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`
-          : `Loaded project (re-upload model) · ${project.stickers.length} stickers`) + tdNote,
+          : `Loaded project (re-upload model) · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`) + tdNote,
       )
     },
-    [modelUrl, clearPlacement, syncHistoryFlags],
+    [modelUrl, clearPlacement, resetStickers],
   )
 
   return {

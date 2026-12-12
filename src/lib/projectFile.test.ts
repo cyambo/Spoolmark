@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   convertLegacyStickers,
   parseProject,
+  sanitizeFilaments,
   serializeProject,
   type SpoolmarkProject,
 } from './projectFile.js'
@@ -99,6 +100,55 @@ const sample: SpoolmarkProject = {
   assert.equal(s!.width, 40)
   assert.equal(s!.height, 20)
   assert.equal(s!.shellMm, 0.4)
+}
+
+{
+  // Malformed filaments used to reach the palette code and crash the app.
+  const parsed = parseProject(
+    JSON.stringify({
+      ...sample,
+      filaments: [{}, { color: 5 }, null, { id: 'x', color: 'abc', td: -1, source: 'bogus' }],
+    }),
+  )
+  assert.equal(parsed.filaments.length, 1)
+  const [f] = parsed.filaments
+  assert.equal(f!.color, '#AABBCC')
+  assert.equal(f!.td, undefined, 'non-positive TD dropped')
+  assert.equal(f!.source, 'manual')
+  assert.equal(f!.name, 'Filament 1')
+}
+
+{
+  // Valid filaments keep their fields; duplicate ids are made unique.
+  const out = sanitizeFilaments([
+    { id: 'f', name: 'A', color: '#112233', td: 1.5, tdApprox: true, source: 'filamentcolors', libraryId: 7 },
+    { id: 'f', name: 'B', color: '#445566', source: 'td1s' },
+  ])
+  assert.equal(out.length, 2)
+  assert.deepEqual(out[0], {
+    id: 'f',
+    name: 'A',
+    color: '#112233',
+    td: 1.5,
+    tdApprox: true,
+    source: 'filamentcolors',
+    libraryId: 7,
+  })
+  assert.notEqual(out[1]!.id, 'f')
+  assert.deepEqual(sanitizeFilaments('nope'), [])
+}
+
+{
+  // Stickers need three finite numbers for position and normal, and a size.
+  const bad = [
+    { ...sample.stickers[0]!, id: 'a', position: [1, 2] },
+    { ...sample.stickers[0]!, id: 'b', normal: [0, 'x', 1] },
+    { ...sample.stickers[0]!, id: 'c', width: 0 },
+    { ...sample.stickers[0]!, id: 'd', name: undefined },
+  ]
+  const parsed = parseProject(JSON.stringify({ ...sample, stickers: bad }))
+  assert.deepEqual(parsed.stickers.map((s) => s.id), ['d'])
+  assert.equal(parsed.stickers[0]!.name, 'Sticker 1')
 }
 
 console.log('projectFile.test.ts: ok')
