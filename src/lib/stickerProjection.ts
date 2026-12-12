@@ -1011,6 +1011,11 @@ export type PatchBuildOptions = {
   offsetMode?: 'projector' | 'normal'
   /** Extra outward offset per cell (gridW * gridH, mm): stack lift and wrap laps. */
   cellLift?: Float32Array
+  /**
+   * Per grid vertex ((gridW + 1) * (gridH + 1), mm): how far the top drops
+   * toward the model there — a raise sticker's chamfer (see chamferVertexDrops).
+   */
+  vertexDrop?: Float32Array
 }
 
 /** Textured surface that sits on the mesh: the top of the printed shell. */
@@ -1037,10 +1042,11 @@ export function buildProjectedPatch(
     const key = `${i}:${j}:${lift}`
     const existing = cache.get(key)
     if (existing !== undefined) return existing
-    const hit = field.hits[vertIndex(field.gridW, i, j)]
+    const v = vertIndex(field.gridW, i, j)
+    const hit = field.hits[v]
     if (!hit) return -1
     const idx = positions.length / 3
-    pushOffset(positions, uvs, hit, offset + lift, along)
+    pushOffset(positions, uvs, hit, offset + lift - (options?.vertexDrop?.[v] ?? 0), along)
     cache.set(key, idx)
     return idx
   }
@@ -1090,6 +1096,7 @@ export function buildProjectedShell(
   innerOffset: number,
   outerOffset: number,
   mask?: { alpha: number }[],
+  chamfer?: ShellChamfer | null,
 ): THREE.BufferGeometry | null {
   const { gridW, gridH } = field
   const positions: number[] = []
@@ -1139,9 +1146,18 @@ export function buildProjectedShell(
     const key = `${i}:${j}:${fanId(i, j, gx, gy)}:${which}`
     const existing = cache.get(key)
     if (existing !== undefined) return existing
-    const hit = field.hits[vertIndex(gridW, i, j)]!
+    const v = vertIndex(gridW, i, j)
+    const hit = field.hits[v]!
     const idx = positions.length / 3
-    pushOffset(positions, uvs, hit, which === 'out' ? outerOffset : innerOffset)
+    // A chamfer moves one face toward the other at this vertex: the top down
+    // (raise) or the floor up (inset). Drops are capped below the depth, so
+    // the two faces never meet and the solid stays closed.
+    const drop = chamfer?.drop[v] ?? 0
+    const offset =
+      which === 'out'
+        ? outerOffset - (chamfer?.side === 'outer' ? drop : 0)
+        : innerOffset + (chamfer?.side === 'inner' ? drop : 0)
+    pushOffset(positions, uvs, hit, offset)
     cache.set(key, idx)
     return idx
   }
@@ -1178,4 +1194,190 @@ export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellM
   // sees the part reach it (no skin of base left over the pocket).
   if (sticker.mode === 'inset') return { inner: -stickerInsetMm(sticker), outer: 0.02 }
   return { inner: 0.02, outer: 0.02 + Math.max(0.05, sticker.shellMm) }
+}
+
+/** Thinnest the chamfer leaves a sticker at its very edge (mm). */
+export const CHAMFER_MIN_EDGE_MM = 0.05
+
+/** Widest chamfer the UI offers (mm). */
+export const MAX_CHAMFER_MM = 3
+
+export type ChamferSpec = {
+  /** Width of the bevel band inward from the outline (mm). */
+  widthMm: number
+  /** Drop at the outline itself (mm): min(width, depth − CHAMFER_MIN_EDGE_MM). */
+  edgeDropMm: number
+  /** `outer`: the top slopes down (raise). `inner`: the floor slopes up (inset). */
+  side: 'outer' | 'inner'
+}
+
+/** Per-vertex drops for one sticker's shells, and the face they move. */
+export type ShellChamfer = {
+  /** (gridW + 1) * (gridH + 1), mm. */
+  drop: Float32Array
+  side: 'outer' | 'inner'
+}
+
+/** Chamfer width (mm), defaulted and clamped. */
+export function stickerChamferMm(sticker: { chamferMm?: number }): number {
+  const c = sticker.chamferMm
+  if (typeof c !== 'number' || !Number.isFinite(c) || c <= 0) return 0
+  return Math.min(MAX_CHAMFER_MM, c)
+}
+
+/**
+ * The chamfer a sticker asks for, or null for square edges. Only raise and
+ * inset have side walls worth beveling; a color shell is a skin.
+ */
+export function stickerChamfer(
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'chamferMm'>,
+): ChamferSpec | null {
+  const widthMm = stickerChamferMm(sticker)
+  if (widthMm <= 0) return null
+  let depth: number
+  let side: ChamferSpec['side']
+  if (sticker.mode === 'raise') {
+    depth = Math.max(0.05, sticker.raiseMm)
+    side = 'outer'
+  } else if (sticker.mode === 'inset') {
+    depth = stickerInsetMm(sticker)
+    side = 'inner'
+  } else {
+    return null
+  }
+  const edgeDropMm = Math.min(widthMm, depth - CHAMFER_MIN_EDGE_MM)
+  if (edgeDropMm <= 1e-4) return null
+  return { widthMm, edgeDropMm, side }
+}
+
+/**
+ * Drop (mm) at every grid vertex for a chamfer around the outline of `solid`
+ * (gridW * gridH cells, 1 = printed). The outline is every vertex a printed
+ * cell shares with an empty one (or the grid edge); the drop falls linearly
+ * from `edgeDropMm` there to 0 at `widthMm` in, measured across the sticker
+ * in millimetres. Vertices of no printed cell get 0.
+ *
+ * Distances are taken across the sticker grid (its own millimetres), so a
+ * wrapped sticker bevels along the surface the same as a flat one.
+ */
+export function chamferVertexDrops(
+  field: Pick<ProjectionField, 'gridW' | 'gridH' | 'cellW' | 'cellH'>,
+  solid: ArrayLike<number>,
+  spec: Pick<ChamferSpec, 'widthMm' | 'edgeDropMm'>,
+  /**
+   * Drop for vertices of no printed cell: `none` (0, the default — shells
+   * never use them) or `edge` (the outline's drop), for the viewer patch,
+   * whose transparent cells would otherwise stretch from the foot of the
+   * bevel up to full height and smear the image's soft edge.
+   */
+  outside: 'none' | 'edge' = 'none',
+): Float32Array {
+  const { gridW, gridH, cellW, cellH } = field
+  const cols = gridW + 1
+  const rows = gridH + 1
+  const drop = new Float32Array(cols * rows)
+  if (spec.widthMm <= 0 || spec.edgeDropMm <= 0) return drop
+
+  const cellOn = (gx: number, gy: number) =>
+    gx >= 0 && gy >= 0 && gx < gridW && gy < gridH && solid[gy * gridW + gx] === 1
+  // 0 = no printed cell here, 1 = interior, 2 = on the outline.
+  const kind = new Uint8Array(cols * rows)
+  const outline: number[] = []
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const a = cellOn(i - 1, j - 1)
+      const b = cellOn(i, j - 1)
+      const c = cellOn(i, j)
+      const d = cellOn(i - 1, j)
+      const any = a || b || c || d
+      if (!any) continue
+      const all = a && b && c && d
+      kind[j * cols + i] = all ? 1 : 2
+      if (!all) outline.push(i, j)
+    }
+  }
+
+  // Distance to the nearest outline vertex, only out to the chamfer width:
+  // everything further in keeps its full height.
+  const width = spec.widthMm
+  const dist = new Float32Array(cols * rows).fill(width)
+  const cw = Math.max(cellW, 1e-6)
+  const ch = Math.max(cellH, 1e-6)
+  const ri = Math.min(cols, Math.ceil(width / cw))
+  const rj = Math.min(rows, Math.ceil(width / ch))
+  for (let k = 0; k < outline.length; k += 2) {
+    const oi = outline[k]
+    const oj = outline[k + 1]
+    dist[oj * cols + oi] = 0
+    const j0 = Math.max(0, oj - rj)
+    const j1 = Math.min(rows - 1, oj + rj)
+    const i0 = Math.max(0, oi - ri)
+    const i1 = Math.min(cols - 1, oi + ri)
+    for (let j = j0; j <= j1; j++) {
+      const dy = (j - oj) * ch
+      const row = j * cols
+      for (let i = i0; i <= i1; i++) {
+        if (kind[row + i] !== 1) continue
+        const dx = (i - oi) * cw
+        const d = Math.sqrt(dx * dx + dy * dy)
+        if (d < dist[row + i]) dist[row + i] = d
+      }
+    }
+  }
+
+  for (let v = 0; v < drop.length; v++) {
+    if (kind[v] === 0) {
+      if (outside === 'edge') drop[v] = spec.edgeDropMm
+      continue
+    }
+    const t = 1 - dist[v] / width
+    if (t > 0) drop[v] = spec.edgeDropMm * t
+  }
+  return drop
+}
+
+/**
+ * A sticker's chamfer over the cells it prints, or null for square edges.
+ * Every shell of the sticker (one per colour) must use this same result, so
+ * the walls between colours meet and only the outline is beveled.
+ */
+export function shellChamferFor(
+  field: ProjectionField,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'chamferMm'>,
+  printed: (cell: number) => boolean,
+  outside: 'none' | 'edge' = 'none',
+): ShellChamfer | null {
+  const spec = stickerChamfer(sticker)
+  if (!spec) return null
+  const { gridW, gridH } = field
+  const solid = new Uint8Array(gridW * gridH)
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const i = gy * gridW + gx
+      if (printed(i) && cellSolid(field, gx, gy)) solid[i] = 1
+    }
+  }
+  return { drop: chamferVertexDrops(field, solid, spec, outside), side: spec.side }
+}
+
+/**
+ * Per cell (gridW * gridH, mm): how far the top of the cell's highest corner
+ * sits below the full raise height — what a sticker stacked on it must clear.
+ * Null when the chamfer does not lower the top (none, or inset).
+ */
+export function cellTopDrops(field: ProjectionField, chamfer: ShellChamfer | null): Float32Array | null {
+  if (!chamfer || chamfer.side !== 'outer') return null
+  const { gridW, gridH } = field
+  const out = new Float32Array(gridW * gridH)
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      out[gy * gridW + gx] = Math.min(
+        chamfer.drop[vertIndex(gridW, gx, gy)],
+        chamfer.drop[vertIndex(gridW, gx + 1, gy)],
+        chamfer.drop[vertIndex(gridW, gx + 1, gy + 1)],
+        chamfer.drop[vertIndex(gridW, gx, gy + 1)],
+      )
+    }
+  }
+  return out
 }

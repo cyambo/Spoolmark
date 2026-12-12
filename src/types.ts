@@ -70,6 +70,13 @@ export interface Sticker {
   raiseMm: number
   /** Depth below the surface for inset (mm). Missing = DEFAULT_INSET_MM. */
   insetMm?: number
+  /**
+   * Raise / inset: bevel width (mm) along the sticker's outline. Raise slopes
+   * its top down to the model at the edge; inset narrows its pocket toward the
+   * floor. 45° while the width is at most the depth, shallower past that.
+   * Missing or 0 = square edges.
+   */
+  chamferMm?: number
   /** Thin shell thickness for color-only (mm); also TD match thickness in color mode */
   shellMm: number
   /**

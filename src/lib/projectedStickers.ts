@@ -13,8 +13,11 @@ import {
   buildProjectedPatch,
   buildProjectedShell,
   projectStickerFieldCached,
+  shellChamferFor,
   shellOffsets,
+  stickerChamfer,
   type ProjectionField,
+  type ShellChamfer,
   type ProjectionTarget,
 } from './stickerProjection'
 
@@ -84,16 +87,35 @@ export async function buildProjectedPreviewPatch(
   )
   const { outer } = shellOffsets(sticker)
   const offset = outer + Math.max(0, options?.extraOffsetMm ?? 0)
+  // A raise chamfer slopes the top the viewer draws; an inset's is under the
+  // surface. The ghost is a coarse placement hint, so it skips it.
+  let vertexDrop: Float32Array | undefined
+  if (!ghost && stickerChamfer(sticker)?.side === 'outer') {
+    const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
+    vertexDrop = shellChamferFor(field, sticker, (i) => mask[i].alpha >= 24, 'edge')?.drop
+  }
   return buildProjectedPatch(field, offset, undefined, {
     offsetMode: 'normal',
     // Same per-cell lift as the export: over lower stickers and over its own laps.
     cellLift: cellLiftsFor(field, sticker, options?.lowerLayers ?? []),
+    vertexDrop,
   })
+}
+
+/** A sticker's chamfer over the cells a mix grid prints (mix ≥ 0). */
+export function chamferForCells(
+  field: ProjectionField,
+  sticker: Parameters<typeof shellChamferFor>[1],
+  mixOfCell: Int16Array,
+): ShellChamfer | null {
+  return shellChamferFor(field, sticker, (i) => mixOfCell[i] >= 0)
 }
 
 /**
  * Group cells by (mix, lift) and extrude each group into one closed shell.
  * Cells with mix < 0 are empty. Returns geometry per mix index.
+ * `chamfer` (from chamferForCells over the whole sticker) bevels the outline;
+ * every group shares it, so walls between colours still meet.
  */
 export function shellsByMix(
   field: ProjectionField,
@@ -101,6 +123,7 @@ export function shellsByMix(
   liftOfCell: Float32Array | null,
   inner: number,
   outer: number,
+  chamfer?: ShellChamfer | null,
 ): Map<number, THREE.BufferGeometry> {
   const groups = new Map<string, { mix: number; lift: number; cells: number[] }>()
   for (let i = 0; i < mixOfCell.length; i++) {
@@ -120,7 +143,7 @@ export function shellsByMix(
   for (const { mix, lift, cells } of groups.values()) {
     const mask: { alpha: number }[] = Array.from({ length: mixOfCell.length }, () => ({ alpha: 0 }))
     for (const i of cells) mask[i].alpha = 255
-    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask)
+    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask, chamfer)
     if (!shell) continue
     const list = perMix.get(mix) ?? []
     list.push(shell)
@@ -155,7 +178,8 @@ export async function buildProjectedTexturedShell(
     const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     const cells = Int16Array.from(mask, (m) => (m.alpha >= 24 ? 0 : -1))
-    return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer).get(0) ?? null
+    const chamfer = chamferForCells(field, sticker, cells)
+    return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer).get(0) ?? null
   }
 
   const layers = await resolveStandardStack({
@@ -167,7 +191,8 @@ export async function buildProjectedTexturedShell(
   if (index < 0) return null
   const layer = layers[index]
   const { indices, lifts } = assignmentsForLayer(layer)
-  return shellsByMix(layer.field, indices, lifts, inner, outer).get(0) ?? null
+  const chamfer = chamferForCells(layer.field, sticker, indices)
+  return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer).get(0) ?? null
 }
 
 /**
@@ -204,7 +229,8 @@ export function buildMixPartsFromResolvedLayer(
 ): Map<number, THREE.BufferGeometry> {
   const { indices, lifts } = assignmentsForLayer(layer)
   const { inner, outer } = shellOffsets(layer.sticker)
-  return shellsByMix(layer.field, indices, lifts, inner, outer)
+  const chamfer = chamferForCells(layer.field, layer.sticker, indices)
+  return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer)
 }
 
 /**
@@ -249,5 +275,6 @@ export async function buildProjectedMixParts(
     field.gridH,
     Math.min(sticker.maxColors, mixes.length),
   )
-  return shellsByMix(field, indices, cellLiftsFor(field, sticker, []), inner, outer)
+  const chamfer = chamferForCells(field, sticker, indices)
+  return shellsByMix(field, indices, cellLiftsFor(field, sticker, []), inner, outer, chamfer)
 }
