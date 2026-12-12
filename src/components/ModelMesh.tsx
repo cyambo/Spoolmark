@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
@@ -152,12 +152,13 @@ export function ModelMesh({
   const prepared = preparedModel?.geometry ?? null
 
   // Say what the load-time repair did (or couldn't do), once per model.
-  const noticeRef = useRef(onModelNotice)
-  noticeRef.current = onModelNotice
+  // useEffectEvent reads the latest onModelNotice without re-running the
+  // effect when the parent passes a new callback.
+  const notifyModel = useEffectEvent((message: string) => onModelNotice?.(message))
   useEffect(() => {
     if (!preparedModel) return
     const message = describeMeshRepair(preparedModel.repair)
-    if (message) noticeRef.current?.(message)
+    if (message) notifyModel(message)
   }, [preparedModel])
 
   const display = useMemo(
