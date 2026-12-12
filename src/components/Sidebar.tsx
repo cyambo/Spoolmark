@@ -6,7 +6,7 @@ import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { stickerMatchThicknessMm } from '../lib/stickerFrame'
+import { stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import { isSupportedModelFile } from '../lib/loadModelGeometry'
@@ -17,6 +17,7 @@ import * as THREE from 'three'
 const MODES: { id: StickerMode; label: string }[] = [
   { id: 'color', label: 'Color' },
   { id: 'raise', label: 'Raise' },
+  { id: 'inset', label: 'Inset' },
 ]
 
 const SIZE_MIN = 2
@@ -985,6 +986,29 @@ export function Sidebar({
                 {store.colorMode === 'filament' && (
                   <span className="meta">Also used as TD match thickness for raise stickers</span>
                 )}
+              </label>
+            )}
+            {store.selectedSticker.mode === 'inset' && (
+              <label>
+                Inset (mm)
+                <input
+                  type="range"
+                  min={0.2}
+                  max={2}
+                  step={0.05}
+                  value={stickerInsetMm(store.selectedSticker)}
+                  onPointerDown={() => store.checkpointHistory()}
+                  onChange={(e) =>
+                    store.updateSticker(store.selectedSticker!.id, {
+                      insetMm: Number(e.target.value),
+                    })
+                  }
+                />
+                <span className="meta">
+                  {store.colorMode === 'filament'
+                    ? 'Sunk flush into the model — the slicer cuts the pocket (3MF). Also the TD match thickness.'
+                    : 'Sunk flush into the model. A GLB is not cut; use Filament mode + 3MF to print it.'}
+                </span>
               </label>
             )}
             {store.selectedSticker.mode === 'color' && (

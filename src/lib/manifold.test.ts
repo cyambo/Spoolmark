@@ -26,7 +26,9 @@ async function testOpenMeshFails() {
 function testNormalizeModes() {
   assert.equal(normalizeStickerMode('color'), 'color')
   assert.equal(normalizeStickerMode('raise'), 'raise')
-  assert.equal(normalizeStickerMode('recess'), 'raise')
+  assert.equal(normalizeStickerMode('inset'), 'inset')
+  // The old recess mode was a shell sunk into the surface: that is inset now.
+  assert.equal(normalizeStickerMode('recess'), 'inset')
   assert.equal(normalizeStickerMode('combined'), 'raise')
 }
 

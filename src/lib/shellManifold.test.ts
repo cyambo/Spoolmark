@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { assertManifold, ensureManifoldGeometry } from './manifold'
 import { shellsByMix } from './projectedStickers'
-import { buildProjectedShell, projectStickerField } from './stickerProjection'
+import { buildProjectedShell, projectStickerField, shellOffsets } from './stickerProjection'
 
 /** Every undirected edge (by vertex index) is used by exactly two triangles. */
 function edgesUsedTwice(geometry: THREE.BufferGeometry): boolean {
@@ -87,7 +87,53 @@ async function testShellsByMixGivesOneSolidPerMix() {
   plate.dispose()
 }
 
+/**
+ * A deep inset on a tight curve (both mappings) is still one closed solid, and
+ * it stays inside the model: from the inset depth below the surface to a hair above.
+ */
+async function testInsetOnSphereIsSunkAndManifold() {
+  for (const mapping of ['wrap', 'project'] as const) {
+    for (const r of [8, 20]) {
+      const sphere = new THREE.SphereGeometry(r, 64, 48)
+      const sticker = {
+        position: [0, 0, r] as [number, number, number],
+        normal: [0, 0, 1] as [number, number, number],
+        rotation: 0,
+        width: r,
+        height: r * 0.6,
+        mapping,
+        wrapDeg: 110,
+        mode: 'inset' as const,
+        raiseMm: 0.4,
+        shellMm: 0.4,
+        insetMm: 1.5,
+      }
+      const field = projectStickerField(sphere, sticker, 24, 14)
+      const { inner, outer } = shellOffsets(sticker)
+      const shell = shellsByMix(field, new Int16Array(24 * 14).fill(0), null, inner, outer).get(0)
+      assert.ok(shell, `${mapping} r${r}: no shell`)
+      const { geometry } = await ensureManifoldGeometry(shell!, `inset ${mapping} r${r}`)
+      const p = geometry.getAttribute('position')
+      const v = new THREE.Vector3()
+      let lo = Infinity
+      let hi = -Infinity
+      for (let i = 0; i < p.count; i++) {
+        const d = v.fromBufferAttribute(p, i).length() - r
+        lo = Math.min(lo, d)
+        hi = Math.max(hi, d)
+      }
+      // Sphere facets sit up to ~0.03r inside the true radius; allow for that.
+      assert.ok(lo > -1.5 - 0.1 && lo < -1.4, `${mapping} r${r}: bottom ${lo}`)
+      assert.ok(hi < 0.05, `${mapping} r${r}: top pokes out ${hi}`)
+      geometry.dispose()
+      shell!.dispose()
+      sphere.dispose()
+    }
+  }
+}
+
 const tests: [string, () => Promise<void>][] = [
+  ['insetOnSphereIsSunkAndManifold', testInsetOnSphereIsSunkAndManifold],
   ['checkerMaskIsManifold', testCheckerMaskIsManifold],
   ['shellKeepsUvsAfterCheck', testShellKeepsUvsAfterCheck],
   ['shellsByMixGivesOneSolidPerMix', testShellsByMixGivesOneSolidPerMix],

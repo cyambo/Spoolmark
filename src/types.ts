@@ -1,8 +1,14 @@
 /** How a sticker is put on the model (see Sticker.mapping). */
 export type StickerMapping = 'wrap' | 'project'
 
-/** Color = thin textured/quantized shell; Raise = emboss shell (does not cut the base mesh). */
-export type StickerMode = 'color' | 'raise'
+/**
+ * Color = thin textured/quantized shell; Raise = emboss shell (does not cut the base mesh);
+ * Inset = shell sunk into the surface, its top flush with the model. Inset never
+ * cuts the base mesh here: it is exported as an ordinary part after the base, and
+ * PrusaSlicer, Orca and Bambu Studio all let the later (Bambu: smaller) part win
+ * where two parts overlap, so the slicer carves the pocket.
+ */
+export type StickerMode = 'color' | 'raise' | 'inset'
 
 /** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
 export type AppColorMode = 'standard' | 'filament'
@@ -57,6 +63,8 @@ export interface Sticker {
   mode: StickerMode
   /** Outward extrusion for raise emboss (mm) */
   raiseMm: number
+  /** Depth below the surface for inset (mm). Missing = DEFAULT_INSET_MM. */
+  insetMm?: number
   /** Thin shell thickness for color-only (mm); also TD match thickness in color mode */
   shellMm: number
   /**

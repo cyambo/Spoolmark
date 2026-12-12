@@ -42,6 +42,12 @@ export function serializeProject(project: SpoolmarkProject): string {
   return JSON.stringify(project, null, 2)
 }
 
+/** Depth an old recess-mode sticker stored as `recessMm`, if any. */
+function legacyRecessMm(s: object): number | undefined {
+  const d = (s as { recessMm?: unknown }).recessMm
+  return typeof d === 'number' ? d : undefined
+}
+
 export function parseProject(json: string): ParsedProject {
   const raw = JSON.parse(json) as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
@@ -56,6 +62,8 @@ export function parseProject(json: string): ParsedProject {
     rotation: typeof s.rotation === 'number' ? s.rotation : 0,
     raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
     shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
+    // Old recess projects stored their depth as recessMm.
+    insetMm: typeof s.insetMm === 'number' ? s.insetMm : legacyRecessMm(s),
     maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
     wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
     mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
