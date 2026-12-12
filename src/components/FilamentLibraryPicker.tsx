@@ -1,11 +1,16 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   FILAMENTCOLORS_ATTRIBUTION,
   FILAMENTCOLORS_LICENSE,
   FILAMENTCOLORS_SITE,
-  searchFilamentColors,
+  FILAMENTCOLORS_TD_MAX,
+  catalogFacets,
+  filterSnapshotSwatches,
+  loadFilamentColorsCatalog,
+  materialFamily,
   swatchToFilament,
   type FilamentColorsSwatch,
+  type MaterialFamily,
 } from '../lib/filamentColors'
 import type { Filament } from '../types'
 
@@ -15,52 +20,85 @@ type Props = {
   onStatus?: (message: string) => void
 }
 
+const PAGE = 40
+
+function tdLabel(td: number): string {
+  return td >= FILAMENTCOLORS_TD_MAX ? 'TD ≥100 mm (clear)' : `TD ≈${td} mm`
+}
+
+/** " (PLA)" after product lines like "Panchroma Starlight" that don't name the base material. */
+function familyHint(filamentType: string): string {
+  const fam = materialFamily(filamentType)
+  return fam === 'Other' || filamentType.toUpperCase().includes(fam.toUpperCase())
+    ? ''
+    : ` (${fam})`
+}
+
 export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
   const searchId = useId()
+  const brandId = useId()
+  const familyId = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<FilamentColorsSwatch[]>([])
-  const [loading, setLoading] = useState(false)
+  const [brand, setBrand] = useState('')
+  const [family, setFamily] = useState<MaterialFamily | ''>('')
+  const [withTd, setWithTd] = useState(false)
+  const [limit, setLimit] = useState(PAGE)
+  const [catalog, setCatalog] = useState<FilamentColorsSwatch[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  const trimmed = query.trim()
-  const canSearch = open && trimmed.length >= 2
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    if (!canSearch) return
+    if (!open || catalog) return
     let cancelled = false
-    const handle = window.setTimeout(() => {
-      void (async () => {
-        setLoading(true)
-        setError(null)
-        try {
-          const rows = await searchFilamentColors({ query: trimmed })
-          if (cancelled) return
-          setResults(rows)
-        } catch (err) {
-          if (cancelled) return
-          setResults([])
-          setError(err instanceof Error ? err.message : 'Search failed')
-        } finally {
-          if (!cancelled) setLoading(false)
-        }
-      })()
-    }, 320)
+    setError(null)
+    loadFilamentColorsCatalog()
+      .then((rows) => {
+        if (!cancelled) setCatalog(rows)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load library')
+      })
     return () => {
       cancelled = true
-      window.clearTimeout(handle)
     }
-  }, [canSearch, trimmed])
+  }, [open, catalog, reloadKey])
 
-  const visibleResults = canSearch ? results : []
-  const showHintShort = open && trimmed.length > 0 && trimmed.length < 2
-  const showEmpty =
-    canSearch && !loading && !error && visibleResults.length === 0
+  // New search or filter → start from the first page again.
+  useEffect(() => setLimit(PAGE), [query, brand, family, withTd])
+
+  const facets = useMemo(() => (catalog ? catalogFacets(catalog) : null), [catalog])
+
+  const trimmed = query.trim()
+  const filters = useMemo(
+    () => ({ brand: brand || undefined, family: family || undefined, withTd }),
+    [brand, family, withTd],
+  )
+  const browsing = trimmed.length >= 2 || !!brand || !!family || withTd
+
+  // One extra row tells us whether "Show more" has anything to show.
+  const matches = useMemo(
+    () =>
+      catalog && browsing
+        ? filterSnapshotSwatches(catalog, trimmed.length >= 2 ? trimmed : '', limit + 1, filters)
+        : [],
+    [catalog, browsing, trimmed, limit, filters],
+  )
+  const visible = matches.slice(0, limit)
+  const hasMore = matches.length > limit
+
+  const loading = open && !catalog && !error
+  const showHintShort = trimmed.length === 1 && !brand && !family && !withTd
+  const showIdle = catalog && !browsing && !showHintShort
+  const showEmpty = catalog && browsing && visible.length === 0
 
   const addSwatch = (swatch: FilamentColorsSwatch) => {
     onAdd(swatchToFilament(swatch))
+    const name = `${swatch.manufacturer} ${swatch.colorName}`
     onStatus?.(
-      `Added ${swatch.manufacturer} ${swatch.colorName} from FilamentColors (color only — set TD or scan TD-1)`,
+      swatch.td != null
+        ? `Added ${name} · ~TD ${swatch.td} from FilamentColors (approximate — a TD-1 scan or typed TD replaces it)`
+        : `Added ${name} from FilamentColors · no library TD, estimated from colour`,
     )
   }
 
@@ -78,6 +116,43 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
 
       {open && (
         <div className="filament-library-panel">
+          <div className="filament-library-filters">
+            <label htmlFor={brandId}>
+              Brand
+              <select
+                id={brandId}
+                className="select-input"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                disabled={disabled || !facets}
+              >
+                <option value="">All brands</option>
+                {facets?.brands.map((b) => (
+                  <option key={b.name} value={b.name}>
+                    {b.name} ({b.count})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label htmlFor={familyId}>
+              Material
+              <select
+                id={familyId}
+                className="select-input"
+                value={family}
+                onChange={(e) => setFamily(e.target.value as MaterialFamily | '')}
+                disabled={disabled || !facets}
+              >
+                <option value="">All materials</option>
+                {facets?.families.map((f) => (
+                  <option key={f.name} value={f.name}>
+                    {f.name} ({f.count})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <label htmlFor={searchId}>
             Search brand or color
             <input
@@ -91,14 +166,44 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
             />
           </label>
 
-          {loading && <p className="hint">Searching FilamentColors…</p>}
-          {error && <p className="hint warn">{error}</p>}
-          {showEmpty && <p className="hint">No swatches matched.</p>}
-          {showHintShort && <p className="hint">Type at least 2 characters.</p>}
+          <label className="inline-label filament-library-check">
+            <input
+              type="checkbox"
+              checked={withTd}
+              onChange={(e) => setWithTd(e.target.checked)}
+              disabled={disabled}
+            />
+            Only filaments with a TD value
+            {facets ? <span className="meta"> ({facets.withTd})</span> : null}
+          </label>
 
-          {visibleResults.length > 0 && (
+          {loading && <p className="hint">Loading FilamentColors library…</p>}
+          {error && (
+            <p className="hint warn">
+              {error}{' '}
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  setError(null)
+                  setReloadKey((k) => k + 1)
+                }}
+              >
+                Retry
+              </button>
+            </p>
+          )}
+          {showIdle && (
+            <p className="hint">
+              Pick a brand or material, or type to search {catalog.length} swatches.
+            </p>
+          )}
+          {showHintShort && <p className="hint">Type at least 2 characters.</p>}
+          {showEmpty && <p className="hint">No swatches matched.</p>}
+
+          {visible.length > 0 && (
             <ul className="filament-library-results">
-              {visibleResults.map((s) => (
+              {visible.map((s) => (
                 <li key={s.id}>
                   <span className="swatch" style={{ background: s.hex }} aria-hidden />
                   <div className="filament-info">
@@ -106,10 +211,11 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
                       {s.manufacturer} {s.colorName}
                     </span>
                     <span className="meta">
-                      {s.filamentType} · {s.hex}
-                      {s.tdIndex != null
-                        ? ` · FC TD index ${s.tdIndex} (not mm)`
-                        : ''}
+                      {s.filamentType}
+                      {familyHint(s.filamentType)}
+                      {' · '}
+                      {s.hex}
+                      {s.td != null ? ` · ${tdLabel(s.td)}` : ' · no TD'}
                     </span>
                   </div>
                   <a
@@ -133,6 +239,15 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
               ))}
             </ul>
           )}
+          {hasMore && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setLimit((n) => n + PAGE)}
+            >
+              Show more
+            </button>
+          )}
 
           <p className="filament-library-attribution">
             {FILAMENTCOLORS_ATTRIBUTION}{' '}
@@ -143,9 +258,9 @@ export function FilamentLibraryPicker({ disabled, onAdd, onStatus }: Props) {
             <a href={FILAMENTCOLORS_LICENSE} target="_blank" rel="noopener noreferrer">
               CC BY 4.0
             </a>
-            . Bundled snapshot + optional live API. Colors are measured swatches;
-            FilamentColors Transmission Distance is a 0–100 index and is not imported as
-            Spoolmark millimetre TD — enter TD or scan TD-1 for mix matching.
+            . Bundled snapshot. Colours are measured swatches. Where FilamentColors lists a
+            TD (mm, HueForge scale) it is imported as an approximate TD (shown as ~) —
+            your spool may differ, so a TD-1 scan or a typed value replaces it.
           </p>
         </div>
       )}

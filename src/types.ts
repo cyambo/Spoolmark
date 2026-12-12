@@ -25,6 +25,11 @@ export interface Filament {
   name: string
   color: string
   td?: number
+  /**
+   * TD came from a library (another person's spool), not a TD-1 reading or a
+   * value typed for this spool. Cleared when the user edits TD.
+   */
+  tdApprox?: boolean
   source: 'manual' | 'td1s' | 'filamentcolors'
   /** FilamentColors.xyz swatch id when source is filamentcolors (provenance). */
   libraryId?: number

@@ -287,6 +287,30 @@ input[type='color'] {
   background: #fffdf8;
 }
 
+.filament-library-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.filament-library-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.panel label.filament-library-check {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  text-align: left;
+}
+
+.filament-library-check input {
+  width: auto;
+  margin: 0;
+}
+
 .filament-library-results {
   list-style: none;
   margin: 0;
