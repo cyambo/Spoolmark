@@ -1186,9 +1186,10 @@ export function buildProjectedPatch(
       }
     }
   }
-  // The preview draws without depth writes, so triangle order decides what
-  // shows: lower lifts first, so a wrap's lap paints over the sheet under it,
-  // and within a lift the walls before the top that covers them.
+  // The hover ghost draws without depth writes (placed stickers get a depth
+  // pre-pass), so triangle order decides what it shows: lower lifts first, so
+  // a wrap's lap paints over the sheet under it, and within a lift the walls
+  // before the top that covers them.
   quads.sort((p, q) => p.lift - q.lift || Number(q.wall) - Number(p.wall))
   for (const { quad } of quads) indices.push(...quad)
   return finishGeometry(positions, uvs, indices)

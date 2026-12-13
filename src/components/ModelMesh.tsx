@@ -347,6 +347,9 @@ export function ModelMesh({
   )
 }
 
+/** Image alpha (0–255) from which a cell prints: the export's cutoff (alphaCellMask). */
+const STICKER_ALPHA_CUTOFF = 24
+
 /** Wait before re-resolving the stack under a sticker after a lower one changes. */
 const LIFT_SETTLE_MS = 60
 
@@ -481,31 +484,61 @@ function ProjectedSticker({
 
   if (!patch) return null
 
+  const renderOrder = Math.max(0, stackIndex) + 10
+  const offset = -8 - Math.max(0, stackIndex)
+
   return (
-    <mesh
-      geometry={patch}
-      frustumCulled={false}
-      // Locked stickers let clicks through to the model and stickers below.
-      raycast={placeMode || ghost || sticker.locked ? () => undefined : undefined}
-      onClick={(e) => {
-        e.stopPropagation()
-        if (!ghost) onSelect()
-      }}
-      renderOrder={Math.max(0, stackIndex) + 10}
-    >
-      <meshBasicMaterial
-        map={texture}
-        transparent
-        opacity={ghost ? 0.75 : 1}
-        depthWrite={false}
-        depthTest
-        toneMapped={false}
-        color={selected ? '#ffe8d8' : '#ffffff'}
-        polygonOffset
-        polygonOffsetFactor={-8 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-8 - Math.max(0, stackIndex)}
-        side={THREE.FrontSide}
-      />
-    </mesh>
+    <group>
+      {!ghost && (
+        // Depth pre-pass: records the sticker surface nearest the camera
+        // (cells under the export's alpha cutoff are cut out, as they don't
+        // print) without drawing colour. The colour pass below then shows only
+        // that nearest surface, still blended with the image's own alpha. A
+        // thick sticker made of separate tiles needs this: blended alone, with
+        // no depth, other tiles' tops painted over each tile's sides and the
+        // tiles looked like floating cards. Opaque materials draw before
+        // transparent ones, so every sticker's pre-pass runs first.
+        <mesh geometry={patch} frustumCulled={false} raycast={() => undefined} renderOrder={renderOrder}>
+          <meshBasicMaterial
+            map={texture}
+            colorWrite={false}
+            depthWrite
+            depthTest
+            alphaTest={STICKER_ALPHA_CUTOFF / 255}
+            polygonOffset
+            polygonOffsetFactor={offset}
+            polygonOffsetUnits={offset}
+            side={THREE.FrontSide}
+          />
+        </mesh>
+      )}
+      <mesh
+        geometry={patch}
+        frustumCulled={false}
+        // Locked stickers let clicks through to the model and stickers below.
+        raycast={placeMode || ghost || sticker.locked ? () => undefined : undefined}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!ghost) onSelect()
+        }}
+        renderOrder={renderOrder}
+      >
+        <meshBasicMaterial
+          map={texture}
+          transparent
+          opacity={ghost ? 0.75 : 1}
+          depthWrite={false}
+          // Equal depth passes, so the pre-pass's nearest surface draws.
+          depthFunc={THREE.LessEqualDepth}
+          depthTest
+          toneMapped={false}
+          color={selected ? '#ffe8d8' : '#ffffff'}
+          polygonOffset
+          polygonOffsetFactor={offset}
+          polygonOffsetUnits={offset}
+          side={THREE.FrontSide}
+        />
+      </mesh>
+    </group>
   )
 }
