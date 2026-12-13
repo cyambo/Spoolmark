@@ -1,13 +1,106 @@
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import type { DragEvent } from 'react'
+import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
 import { isSupportedModelFile } from './lib/loadModelGeometry'
 import './App.css'
+
+const SIDEBAR_MIN = 240
+const SIDEBAR_MAX = 640
+const VIEWER_MIN = 320
+const SIDEBAR_DEFAULTS = { left: 320, right: 380 }
+const SIDEBAR_STORAGE_KEY = 'spoolmark.sidebarWidths'
+
+type Side = 'left' | 'right'
+
+function clampSidebar(w: number): number {
+  return Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)))
+}
+
+function loadSidebarWidths(): Record<Side, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SIDEBAR_STORAGE_KEY) ?? 'null')
+    if (raw && Number.isFinite(raw.left) && Number.isFinite(raw.right)) {
+      return { left: clampSidebar(raw.left), right: clampSidebar(raw.right) }
+    }
+  } catch {
+    // Ignore unreadable storage; fall back to defaults.
+  }
+  return { ...SIDEBAR_DEFAULTS }
+}
+
+/** Sidebar widths, resizable by dragging (or arrow keys on) the handles. */
+function useSidebarWidths() {
+  const [widths, setWidths] = useState(loadSidebarWidths)
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(widths))
+    } catch {
+      // Storage may be unavailable (private mode); widths just won't persist.
+    }
+  }, [widths])
+
+  const setWidth = useCallback((side: Side, w: number) => {
+    setWidths((cur) => {
+      const other = side === 'left' ? cur.right : cur.left
+      // Leave the 3D view some room.
+      const room = window.innerWidth - other - VIEWER_MIN
+      const next = clampSidebar(Math.min(w, Math.max(SIDEBAR_MIN, room)))
+      return next === cur[side] ? cur : { ...cur, [side]: next }
+    })
+  }, [])
+
+  const startDrag = useCallback(
+    (side: Side) => (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      const handle = e.currentTarget
+      handle.setPointerCapture(e.pointerId)
+      const startX = e.clientX
+      const startW = widths[side]
+      document.body.classList.add('resizing-sidebar')
+      const onMove = (ev: PointerEvent) => {
+        const dx = ev.clientX - startX
+        setWidth(side, startW + (side === 'left' ? dx : -dx))
+      }
+      const onUp = () => {
+        document.body.classList.remove('resizing-sidebar')
+        handle.removeEventListener('pointermove', onMove)
+        handle.removeEventListener('pointerup', onUp)
+        handle.removeEventListener('pointercancel', onUp)
+      }
+      handle.addEventListener('pointermove', onMove)
+      handle.addEventListener('pointerup', onUp)
+      handle.addEventListener('pointercancel', onUp)
+    },
+    [widths, setWidth],
+  )
+
+  const onHandleKey = useCallback(
+    (side: Side) => (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      const step = e.shiftKey ? 48 : 16
+      // Arrows move the handle: on the right sidebar, left widens it.
+      const grow = side === 'left' ? 'ArrowRight' : 'ArrowLeft'
+      const shrink = side === 'left' ? 'ArrowLeft' : 'ArrowRight'
+      if (e.key === grow) setWidth(side, widths[side] + step)
+      else if (e.key === shrink) setWidth(side, widths[side] - step)
+      else if (e.key === 'Home') setWidth(side, SIDEBAR_MIN)
+      else if (e.key === 'End') setWidth(side, SIDEBAR_MAX)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    [widths, setWidth],
+  )
+
+  const reset = useCallback((side: Side) => setWidth(side, SIDEBAR_DEFAULTS[side]), [setWidth])
+
+  return { widths, startDrag, onHandleKey, reset }
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -27,6 +120,7 @@ export default function App() {
     setGeometry(g)
   }, [])
   const dropRef = useRef<HTMLDivElement>(null)
+  const sidebars = useSidebarWidths()
 
   // Dev-only helpers for automated placement tests.
   useEffect(() => {
@@ -160,6 +254,12 @@ export default function App() {
     <div
       className="app"
       ref={dropRef}
+      style={
+        {
+          '--sidebar-left-w': `${sidebars.widths.left}px`,
+          '--sidebar-right-w': `${sidebars.widths.right}px`,
+        } as CSSProperties
+      }
       onDragOver={(e) => {
         e.preventDefault()
         dropRef.current?.classList.add('dragover')
@@ -194,6 +294,23 @@ export default function App() {
         onModelNotice={store.setStatus}
       />
       <Sidebar store={store} geometry={geometry} />
+      {(['left', 'right'] as const).map((side) => (
+        <div
+          key={side}
+          className={`sidebar-resizer sidebar-resizer-${side}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Resize ${side} sidebar`}
+          aria-valuemin={SIDEBAR_MIN}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebars.widths[side]}
+          tabIndex={0}
+          title="Drag to resize · double-click to reset"
+          onPointerDown={sidebars.startDrag(side)}
+          onKeyDown={sidebars.onHandleKey(side)}
+          onDoubleClick={() => sidebars.reset(side)}
+        />
+      ))}
     </div>
   )
 }
