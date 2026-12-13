@@ -178,6 +178,13 @@ export default function App() {
       store.cancelPlaceMode()
       return
     }
+    // The merge offer after a stamp run: Enter merges, Esc keeps them separate.
+    if (store.mergeOffer && !store.placeMode && !mod && (e.key === 'Enter' || e.key === 'Escape')) {
+      if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return
+      e.preventDefault()
+      store.resolveMergeOffer(e.key === 'Enter')
+      return
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedStickerId) {
       e.preventDefault()
       store.removeSticker(store.selectedStickerId)
@@ -280,6 +287,11 @@ export default function App() {
         onMoveWheel={store.scaleMove}
         stampTemplate={store.stampTemplate}
         stampCount={store.stampCount}
+        mergeOffer={
+          store.mergeOffer
+            ? { count: store.mergeOffer.length, onAnswer: store.resolveMergeOffer }
+            : null
+        }
         brush={store.brush}
         onBrushWheel={(deltaY) =>
           store.setBrush({

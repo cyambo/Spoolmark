@@ -1,5 +1,5 @@
 import type { StickerBrush } from '../lib/stickerBrush'
-import { Component, Suspense, useRef } from 'react'
+import { Component, Suspense, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
@@ -34,6 +34,7 @@ export function Viewer({
   onSelectSticker,
   onGeometry,
   onModelNotice,
+  mergeOffer,
 }: {
   modelUrl: string | null
   modelKind: ModelKind | null
@@ -47,6 +48,8 @@ export function Viewer({
   moveScale?: number
   /** ⌘ / Ctrl / Alt + scroll while moving a sticker: resize it. */
   onMoveWheel?: (deltaY: number) => void
+  /** A finished stamp run waiting on "Merge into one" / "Keep separate". */
+  mergeOffer?: MergeOffer | null
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Stickers placed so far in this run of sticker mode. */
@@ -161,6 +164,44 @@ export function Viewer({
               : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish'}
         </div>
       )}
+      {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
+    </div>
+  )
+}
+
+export interface MergeOffer {
+  count: number
+  onAnswer: (merge: boolean, remember: boolean) => void
+}
+
+/** After a stamp run, in the banner's place: merge the copies into one group or keep them. */
+function MergeBanner({ offer }: { offer: MergeOffer }) {
+  const [remember, setRemember] = useState(false)
+  return (
+    <div className="viewer-banner merge-banner" role="group" aria-label="Group the stamped stickers">
+      <span>
+        {offer.count} stickers placed — merge them into one group?
+      </span>
+      <button
+        type="button"
+        className="btn primary"
+        onClick={() => offer.onAnswer(true, remember)}
+        title="Enter"
+      >
+        Merge into one
+      </button>
+      <button
+        type="button"
+        className="btn ghost"
+        onClick={() => offer.onAnswer(false, remember)}
+        title="Esc"
+      >
+        Keep separate
+      </button>
+      <label className="merge-remember" title="Change it later in Sticker mode">
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        Always
+      </label>
     </div>
   )
 }
