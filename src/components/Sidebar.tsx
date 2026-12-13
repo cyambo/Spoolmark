@@ -48,6 +48,20 @@ import {
 } from '../hooks/useStickerCheck'
 import { mixKey } from '../lib/colorPins'
 import {
+  BUILTIN_TEXT_FONTS,
+  COMMON_SYSTEM_FONTS,
+  FONT_FILE_ACCEPT,
+  POPULAR_GOOGLE_FONTS,
+  canListSystemFonts,
+  cleanFontFamily,
+  familyToCss,
+  isFontAvailable,
+  listSystemFonts,
+  loadFontFile,
+  loadGoogleFont,
+  type TextFontSource,
+} from '../lib/textFonts'
+import {
   describePrintCheck,
   FLAG_COLORS,
   FLAG_GAP,
@@ -226,6 +240,59 @@ export function Sidebar({
   const [textValue, setTextValue] = useState('')
   const [textColor, setTextColor] = useState('#1A1A1A')
   const [textBold, setTextBold] = useState(true)
+  const [textFontSource, setTextFontSource] = useState<TextFontSource>('builtin')
+  const [builtinFont, setBuiltinFont] = useState(BUILTIN_TEXT_FONTS[0]!.label)
+  const [systemFont, setSystemFont] = useState('Arial')
+  const [systemFontList, setSystemFontList] = useState<string[] | null>(null)
+  const [googleFont, setGoogleFont] = useState('')
+  /** Google family that has finished downloading and can be drawn. */
+  const [googleLoaded, setGoogleLoaded] = useState<string | null>(null)
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const [fontError, setFontError] = useState<string | null>(null)
+  /** Uploaded font: the file's name and the family it was registered as. */
+  const [uploadedFont, setUploadedFont] = useState<{ fileName: string; family: string } | null>(
+    null,
+  )
+  const fontFileInput = useRef<HTMLInputElement>(null)
+  const systemFontFamily = cleanFontFamily(systemFont)
+  const googleFontFamily = cleanFontFamily(googleFont)
+  const systemFontMissing = useMemo(
+    () => textFontSource === 'system' && !!systemFontFamily && !isFontAvailable(systemFontFamily),
+    [textFontSource, systemFontFamily],
+  )
+  const textFontCss =
+    textFontSource === 'builtin'
+      ? (BUILTIN_TEXT_FONTS.find((f) => f.label === builtinFont) ?? BUILTIN_TEXT_FONTS[0]!).css
+      : textFontSource === 'system'
+        ? systemFontFamily
+          ? familyToCss(systemFontFamily)
+          : null
+        : textFontSource === 'upload'
+          ? uploadedFont
+            ? familyToCss(uploadedFont.family)
+            : null
+          : googleLoaded && googleLoaded === googleFontFamily
+            ? familyToCss(googleLoaded)
+            : null
+  const fetchGoogleFont = async (): Promise<string | null> => {
+    if (!googleFontFamily) {
+      setFontError('Enter a Google Fonts family name')
+      return null
+    }
+    if (googleLoaded === googleFontFamily) return familyToCss(googleFontFamily)
+    setGoogleLoading(true)
+    setFontError(null)
+    try {
+      await loadGoogleFont(googleFontFamily)
+      setGoogleLoaded(googleFontFamily)
+      return familyToCss(googleFontFamily)
+    } catch (err) {
+      setFontError(err instanceof Error ? err.message : 'Font failed to load')
+      return null
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
   const [showTextPanel, setShowTextPanel] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
 
@@ -922,6 +989,159 @@ export function Sidebar({
                   onChange={(e) => setTextValue(e.target.value)}
                 />
               </label>
+              <label>
+                Font
+                <select
+                  className="select-input"
+                  value={textFontSource}
+                  onChange={(e) => {
+                    setTextFontSource(e.target.value as TextFontSource)
+                    setFontError(null)
+                  }}
+                >
+                  <option value="builtin">Built-in</option>
+                  <option value="system">Installed on this computer</option>
+                  <option value="google">Google Fonts</option>
+                  <option value="upload">Font file…</option>
+                </select>
+              </label>
+              {textFontSource === 'builtin' && (
+                <select
+                  className="select-input"
+                  aria-label="Built-in font"
+                  value={builtinFont}
+                  onChange={(e) => setBuiltinFont(e.target.value)}
+                >
+                  {BUILTIN_TEXT_FONTS.map((f) => (
+                    <option key={f.label} value={f.label}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {textFontSource === 'system' && (
+                <>
+                  <div className="font-name-row">
+                    <input
+                      className="select-input"
+                      aria-label="Installed font name"
+                      list="text-sticker-system-fonts"
+                      value={systemFont}
+                      placeholder="Font name, e.g. Futura"
+                      onChange={(e) => setSystemFont(e.target.value)}
+                    />
+                    {canListSystemFonts() && !systemFontList && (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        title="Ask the browser for the list of fonts installed on this computer"
+                        onClick={() => {
+                          setFontError(null)
+                          listSystemFonts()
+                            .then(setSystemFontList)
+                            .catch(() =>
+                              setFontError('Font list not available; type a font name instead'),
+                            )
+                        }}
+                      >
+                        List fonts
+                      </button>
+                    )}
+                  </div>
+                  <datalist id="text-sticker-system-fonts">
+                    {(systemFontList ?? COMMON_SYSTEM_FONTS).map((f) => (
+                      <option key={f} value={f} />
+                    ))}
+                  </datalist>
+                  {systemFontMissing && (
+                    <p className="hint warn">
+                      “{systemFontFamily}” isn't installed here; the text would use a fallback
+                      font.
+                    </p>
+                  )}
+                </>
+              )}
+              {textFontSource === 'google' && (
+                <>
+                  <div className="font-name-row">
+                    <input
+                      className="select-input"
+                      aria-label="Google Fonts family"
+                      list="text-sticker-google-fonts"
+                      value={googleFont}
+                      placeholder="Family name, e.g. Bebas Neue"
+                      onChange={(e) => {
+                        setGoogleFont(e.target.value)
+                        setFontError(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void fetchGoogleFont()
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      disabled={googleLoading || !googleFontFamily || googleLoaded === googleFontFamily}
+                      onClick={() => void fetchGoogleFont()}
+                    >
+                      {googleLoading ? 'Loading…' : 'Load'}
+                    </button>
+                  </div>
+                  <datalist id="text-sticker-google-fonts">
+                    {POPULAR_GOOGLE_FONTS.map((f) => (
+                      <option key={f} value={f} />
+                    ))}
+                  </datalist>
+                  <p className="hint">
+                    Any family from fonts.google.com. Loading one downloads it from Google's
+                    servers.
+                  </p>
+                </>
+              )}
+              {textFontSource === 'upload' && (
+                <div className="font-name-row">
+                  <input
+                    ref={fontFileInput}
+                    type="file"
+                    accept={FONT_FILE_ACCEPT}
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (!file) return
+                      setFontError(null)
+                      loadFontFile(file)
+                        .then((family) => setUploadedFont({ fileName: file.name, family }))
+                        .catch((err) =>
+                          setFontError(err instanceof Error ? err.message : 'Font failed to load'),
+                        )
+                    }}
+                  />
+                  <span className="font-file-name">
+                    {uploadedFont ? uploadedFont.fileName : 'TTF, OTF, WOFF or WOFF2'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => fontFileInput.current?.click()}
+                  >
+                    {uploadedFont ? 'Change…' : 'Choose file…'}
+                  </button>
+                </div>
+              )}
+              {fontError && <p className="hint warn">{fontError}</p>}
+              {textFontCss && (
+                <div
+                  className="text-sticker-preview"
+                  style={{
+                    fontFamily: textFontCss,
+                    fontWeight: textBold ? 700 : 400,
+                    color: textColor,
+                  }}
+                >
+                  {textValue.trim() || 'Spoolmark'}
+                </div>
+              )}
               <div className="row">
                 <label className="inline-label">
                   Color
@@ -941,13 +1161,23 @@ export function Sidebar({
                 <button
                   type="button"
                   className="btn"
-                  disabled={!store.modelUrl || !textValue.trim()}
-                  onClick={() => {
+                  disabled={
+                    !store.modelUrl ||
+                    !textValue.trim() ||
+                    googleLoading ||
+                    (textFontSource === 'system' && !systemFontFamily) ||
+                    (textFontSource === 'upload' && !uploadedFont)
+                  }
+                  onClick={async () => {
+                    const fontFamily =
+                      textFontSource === 'google' ? await fetchGoogleFont() : textFontCss
+                    if (!fontFamily) return
                     store
                       .beginPlaceTextSticker({
                         text: textValue,
                         color: textColor,
                         bold: textBold,
+                        fontFamily,
                       })
                       .catch((err) =>
                         store.setStatus(err instanceof Error ? err.message : 'Text failed'),

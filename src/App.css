@@ -674,6 +674,39 @@ input[type='color'] {
   min-height: 2.8rem;
 }
 
+.text-sticker-panel .font-name-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.text-sticker-panel .font-name-row .btn {
+  flex: none;
+}
+
+.text-sticker-panel .font-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.text-sticker-preview {
+  padding: 0.35rem 0.55rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: #fffaf2;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 6rem;
+  overflow: hidden;
+}
+
 .text-sticker-panel .row {
   grid-template-columns: auto auto 1fr;
 }
