@@ -200,6 +200,8 @@ export function ModelMesh({
   useEffect(() => () => prepared?.dispose(), [prepared])
 
   const hoverHit = placeMode ? hover : null
+  // A grouped sticker lights up its whole group: edits apply to every copy.
+  const selectedGroupId = stickers.find((s) => s.id === selectedStickerId)?.groupId ?? null
   const movingSticker = repositioning
     ? (stickers.find((s) => s.id === selectedStickerId) ?? null)
     : null
@@ -306,7 +308,10 @@ export function ModelMesh({
           source={prepared}
           sticker={sticker}
           stickers={stickers}
-          selected={sticker.id === selectedStickerId}
+          selected={
+            sticker.id === selectedStickerId ||
+            (!!sticker.groupId && sticker.groupId === selectedGroupId)
+          }
           placeMode={placeMode}
           colorMode={colorMode}
           filaments={filaments}

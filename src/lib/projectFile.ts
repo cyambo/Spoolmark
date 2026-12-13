@@ -144,6 +144,7 @@ export function parseProject(json: string): ParsedProject {
       colorPins: sanitizeColorPins(s.colorPins),
       hidden: s.hidden === true ? true : undefined,
       locked: s.locked === true ? true : undefined,
+      groupId: typeof s.groupId === 'string' && s.groupId ? s.groupId : undefined,
     }
   })
   return {

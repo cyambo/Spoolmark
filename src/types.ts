@@ -115,6 +115,11 @@ export interface Sticker {
   hidden?: boolean
   /** Can't be clicked in the view, moved, edited or deleted until unlocked. */
   locked?: boolean
+  /**
+   * Copies merged into one group share this id: one row in the sticker list,
+   * shared settings, one part per colour in the 3MF. Missing = on its own.
+   */
+  groupId?: string
 }
 
 export interface AppState {

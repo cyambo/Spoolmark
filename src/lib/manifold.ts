@@ -123,6 +123,39 @@ export async function ensureManifoldGeometry(
 }
 
 /**
+ * Union several solids into one (e.g. a sticker group's copies of one
+ * colour). Overlaps are fused, so the part prints as one clean volume.
+ * Inputs must already be manifold; they are not disposed.
+ */
+export async function unionManifoldGeometries(
+  geometries: THREE.BufferGeometry[],
+  label = 'mesh',
+): Promise<THREE.BufferGeometry> {
+  if (geometries.length === 0) throw new Error(`${label} has no parts to join`)
+  if (geometries.length === 1) return geometries[0]!.clone()
+  const { Mesh, Manifold } = await getManifold()
+  const solids = []
+  try {
+    for (const g of geometries) {
+      const mesh = geometryToManifoldMesh(Mesh, g)
+      mesh.merge()
+      solids.push(new Manifold(mesh))
+    }
+    const joined = Manifold.union(solids)
+    try {
+      if (joined.status() !== 'NoError') {
+        throw new Error(`${label} failed Manifold check after joining (${joined.status()})`)
+      }
+      return manifoldMeshToGeometry(joined.getMesh())
+    } finally {
+      joined.delete()
+    }
+  } finally {
+    for (const s of solids) s.delete()
+  }
+}
+
+/**
  * Check that a mesh is an oriented, watertight solid without replacing it.
  * Use for geometry that carries extra attributes (UVs) that a Manifold
  * round trip would drop. Throws with the same messages as ensureManifoldGeometry.
