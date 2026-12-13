@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { applyDragRotation, cancelViewTween, stepViewTween } from '../lib/viewOrientation'
 
 /**
  * Fixed camera: drag rotates the model group (trackball-ish).
  * Wheel scales the model. Does not move the camera.
  * `resetToken` bumps restore identity rotation + unit scale.
+ * Also drives the smooth turns the view cube starts.
  */
 export function ModelRotator({
   group,
@@ -22,9 +24,14 @@ export function ModelRotator({
   const last = useRef({ x: 0, y: 0 })
   const scale = useRef(1)
 
+  useFrame(() => {
+    if (group.current) stepViewTween(group.current)
+  })
+
   useEffect(() => {
     scale.current = 1
     if (group.current) {
+      cancelViewTween(group.current)
       group.current.quaternion.identity()
       group.current.scale.setScalar(1)
     }
@@ -38,6 +45,7 @@ export function ModelRotator({
       // Let sticker placement clicks pass without starting a drag spin
       if ((e.target as HTMLElement)?.closest?.('[data-sticker-ui]')) return
       dragging.current = true
+      if (group.current) cancelViewTween(group.current)
       last.current = { x: e.clientX, y: e.clientY }
       el.setPointerCapture(e.pointerId)
     }
@@ -48,15 +56,7 @@ export function ModelRotator({
       const dy = e.clientY - last.current.y
       last.current = { x: e.clientX, y: e.clientY }
 
-      const rotY = new THREE.Quaternion().setFromAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        dx * 0.008,
-      )
-      const rotX = new THREE.Quaternion().setFromAxisAngle(
-        new THREE.Vector3(1, 0, 0),
-        dy * 0.008,
-      )
-      group.current.quaternion.premultiply(rotY).premultiply(rotX)
+      applyDragRotation(group.current.quaternion, dx, dy)
     }
 
     const onPointerUp = (e: PointerEvent) => {

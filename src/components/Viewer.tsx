@@ -4,6 +4,8 @@ import { Canvas } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
+import { ViewCube } from './ViewCube'
+import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import type { ModelKind } from '../lib/loadModelGeometry'
@@ -51,7 +53,7 @@ export function Viewer({
     <div className="viewer">
       <ViewerErrorBoundary>
       <Canvas
-        camera={{ position: [0, 40, 140], fov: 35, near: 0.1, far: 2000 }}
+        camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 2000 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerMissed={() => {
           document.body.style.cursor = 'default'
@@ -107,6 +109,7 @@ export function Viewer({
           far={90}
         />
       </Canvas>
+        <ViewCube group={modelGroup} />
       </ViewerErrorBoundary>
 
       {!modelUrl && (
