@@ -487,7 +487,7 @@ export function Sidebar({
           </button>
         </div>
         <p className="hint">
-          Drag to rotate · scroll to scale · Esc cancels place · ⌘/Ctrl+Z undo · Del deletes
+          Drag to rotate · scroll to scale · view cube (bottom left) snaps to faces · Esc cancels place · ⌘/Ctrl+Z undo · Del deletes
         </p>
       </section>
 

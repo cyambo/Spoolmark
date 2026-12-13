@@ -56,6 +56,20 @@ body,
   cursor: grab;
 }
 
+.view-cube {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.9rem;
+  width: 124px;
+  height: 124px;
+  touch-action: none;
+  user-select: none;
+}
+
+.viewer .view-cube canvas {
+  cursor: inherit;
+}
+
 .viewer-empty {
   pointer-events: none;
   position: absolute;
