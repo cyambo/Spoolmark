@@ -3,7 +3,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { repairMesh, type MeshRepairReport } from './meshRepair'
-import { parse3mf } from './load3mf'
+import { parse3mf, type ThreeMfImportInfo } from './load3mf'
 
 export type ModelKind = 'stl' | 'obj' | '3mf'
 
@@ -34,7 +34,14 @@ export function geometryFrom3mf(bytes: Uint8Array): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3))
   geometry.computeVertexNormals()
-  geometry.userData.threeMf = { itemCount: mesh.itemCount, skippedVolumes: mesh.skippedVolumes }
+  geometry.userData.threeMf = {
+    itemCount: mesh.itemCount,
+    skippedVolumes: mesh.skippedVolumes,
+    paintedTriangles: mesh.paintedTriangles,
+    colourCount: mesh.colourCount,
+    textured: mesh.textured,
+    filamentCount: mesh.filamentCount,
+  } satisfies ThreeMfImportInfo
   return geometry
 }
 
