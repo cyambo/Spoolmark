@@ -1,5 +1,5 @@
 import type { AppColorMode, Filament, SlicerTarget, Sticker } from '../types'
-import { normalizeStickerMode } from './stickerFrame'
+import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
  * 2: stickers are stored in model file coordinates (mm).
@@ -119,25 +119,33 @@ export function parseProject(json: string): ParsedProject {
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
-  const stickers = raw.stickers.filter(isSticker).map((s, i) => ({
-    ...s,
-    name: typeof s.name === 'string' ? s.name : `Sticker ${i + 1}`,
-    mode: normalizeStickerMode(s.mode),
-    rotation: typeof s.rotation === 'number' && Number.isFinite(s.rotation) ? s.rotation : 0,
-    raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
-    shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
-    // Old recess projects stored their depth as recessMm.
-    insetMm: typeof s.insetMm === 'number' ? s.insetMm : legacyRecessMm(s),
-    maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
-    wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
-    mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
-    noWrapBack: s.noWrapBack === true ? true : undefined,
-    cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
-    chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
-    colorPins: sanitizeColorPins(s.colorPins),
-    hidden: s.hidden === true ? true : undefined,
-    locked: s.locked === true ? true : undefined,
-  }))
+  const stickers = raw.stickers.filter(isSticker).map((s, i) => {
+    const mode = normalizeStickerMode(s.mode)
+    // Colour and raise share one thickness now: keep the one this mode used.
+    const thickness = stickerThicknessMm({
+      mode,
+      raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
+      shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
+    })
+    return {
+      ...s,
+      name: typeof s.name === 'string' ? s.name : `Sticker ${i + 1}`,
+      mode,
+      rotation: typeof s.rotation === 'number' && Number.isFinite(s.rotation) ? s.rotation : 0,
+      ...thicknessPatch(thickness),
+      // Old recess projects stored their depth as recessMm.
+      insetMm: typeof s.insetMm === 'number' ? s.insetMm : legacyRecessMm(s),
+      maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
+      wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
+      mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
+      noWrapBack: s.noWrapBack === true ? true : undefined,
+      cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
+      chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
+      colorPins: sanitizeColorPins(s.colorPins),
+      hidden: s.hidden === true ? true : undefined,
+      locked: s.locked === true ? true : undefined,
+    }
+  })
   return {
     version: PROJECT_VERSION,
     legacyNormalized: version === 1,

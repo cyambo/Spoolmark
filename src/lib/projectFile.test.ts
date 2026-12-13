@@ -172,4 +172,18 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.stickers[1]!.locked, undefined)
 }
 
+// Colour and raise share one thickness: an old project with two different
+// values keeps the one its mode printed with.
+{
+  const stickers = [
+    { ...sample.stickers[0]!, id: 'c', mode: 'color', shellMm: 0.6, raiseMm: 2 },
+    { ...sample.stickers[0]!, id: 'r', mode: 'raise', shellMm: 0.6, raiseMm: 2 },
+  ]
+  const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  assert.equal(parsed.stickers[0]!.shellMm, 0.6)
+  assert.equal(parsed.stickers[0]!.raiseMm, 0.6)
+  assert.equal(parsed.stickers[1]!.shellMm, 2)
+  assert.equal(parsed.stickers[1]!.raiseMm, 2)
+}
+
 console.log('projectFile.test.ts: ok')

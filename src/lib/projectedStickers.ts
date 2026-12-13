@@ -13,6 +13,7 @@ import {
   buildProjectedPatch,
   buildProjectedShell,
   projectStickerFieldCached,
+  stickerProjectionRes,
   shellChamferFor,
   shellOffsets,
   stickerChamfer,
@@ -50,13 +51,18 @@ export type ProjectFieldOptions = {
   gridOverride?: number
 }
 
-/** Grid along the width used for the translucent hover ghost (speed over detail). */
-export const GHOST_GRID = 16
-
 /**
- * The single sticker → surface field. Preview, stack resolution and every
- * export read this same (cached) field, so what you see is what is printed.
+ * Most cells along the width the hover ghost samples. Up to this the ghost
+ * uses the placed sticker's own grid (same field, same look, and the click
+ * reuses the cached field); past it, a coarser grid keeps hovering fast.
  */
+export const GHOST_GRID = 64
+
+/** Grid override for the hover ghost: none when its own grid is fine enough. */
+export function ghostGridOverride(sticker: ProjectionTarget & { cellMm?: number }): number | undefined {
+  return stickerProjectionRes(sticker).gridW > GHOST_GRID ? GHOST_GRID : undefined
+}
+
 export function projectFieldForSticker(
   baseGeometry: THREE.BufferGeometry,
   sticker: ProjectionTarget & { cellMm?: number },
@@ -67,7 +73,9 @@ export function projectFieldForSticker(
 
 /**
  * Viewer sticker mesh: the export field's top surface (outer shell offset),
- * textured with the sticker image. Same samples as the printed shell.
+ * textured with the sticker image, with side walls down to the shell's inner
+ * face so it reads as the solid it prints as. Same samples as the printed shell.
+ * The hover ghost is built the same way, so it looks like the click's result.
  */
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
@@ -80,25 +88,32 @@ export async function buildProjectedPreviewPatch(
   },
 ): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
-  const field = projectFieldForSticker(
-    baseGeometry,
-    sticker,
-    ghost ? { gridOverride: GHOST_GRID } : undefined,
-  )
-  const { outer } = shellOffsets(sticker)
-  const offset = outer + Math.max(0, options?.extraOffsetMm ?? 0)
-  // A raise chamfer slopes the top the viewer draws; an inset's is under the
-  // surface. The ghost is a coarse placement hint, so it skips it.
-  let vertexDrop: Float32Array | undefined
-  if (!ghost && stickerChamfer(sticker)?.side === 'outer') {
-    const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
-    vertexDrop = shellChamferFor(field, sticker, (i) => mask[i].alpha >= 24, 'edge')?.drop
+  const gridOverride = ghost ? ghostGridOverride(sticker) : undefined
+  const field = projectFieldForSticker(baseGeometry, sticker, { gridOverride })
+  const extra = Math.max(0, options?.extraOffsetMm ?? 0)
+  const { inner, outer } = shellOffsets(sticker)
+  // The alpha mask outlines the walls (and the raise chamfer) as the print
+  // does. Without a canvas (tests), every cell counts.
+  let mask: { alpha: number }[] | undefined
+  try {
+    mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
+  } catch {
+    mask = undefined
   }
-  return buildProjectedPatch(field, offset, undefined, {
+  // A raise chamfer slopes the top the viewer draws; an inset's is under the
+  // surface.
+  let vertexDrop: Float32Array | undefined
+  if (mask && stickerChamfer(sticker)?.side === 'outer') {
+    vertexDrop = shellChamferFor(field, sticker, (i) => mask![i].alpha >= 24, 'edge')?.drop
+  }
+  return buildProjectedPatch(field, outer + extra, undefined, {
     offsetMode: 'normal',
     // Same per-cell lift as the export: over lower stickers and over its own laps.
     cellLift: cellLiftsFor(field, sticker, options?.lowerLayers ?? []),
     vertexDrop,
+    // An inset's walls are inside the model; only raise and color stand proud.
+    wallBaseOffset: Math.max(0, inner) + extra,
+    wallMask: mask,
   })
 }
 

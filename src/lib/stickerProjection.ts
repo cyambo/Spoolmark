@@ -1061,6 +1061,14 @@ export type PatchBuildOptions = {
    * toward the model there — a raise sticker's chamfer (see chamferVertexDrops).
    */
   vertexDrop?: Float32Array
+  /**
+   * Draw the shell's side walls from the top down to this offset (mm, the
+   * shell's inner face), so a thick sticker reads as a solid layer sitting on
+   * the model instead of a sheet floating above it. Each cell's lift is added.
+   */
+  wallBaseOffset?: number
+  /** Cells that count as solid for the walls (alpha mask); default all cells. */
+  wallMask?: { alpha: number }[]
 }
 
 /** Textured surface that sits on the mesh: the top of the printed shell. */
@@ -1099,22 +1107,62 @@ export function buildProjectedPatch(
   // Exactly the cells the printed shell uses (full quads only). Three-corner
   // edge cells used to get a single triangle here; on steep surfaces those
   // became long spikes and loose slivers that the export never printed.
-  const quads: { lift: number; quad: number[] }[] = []
+  const quads: { lift: number; wall: boolean; quad: number[] }[] = []
+  const liftOf = (gx: number, gy: number) =>
+    Math.round((options?.cellLift?.[gy * field.gridW + gx] ?? 0) * 1000) / 1000
+  const wallBase = options?.wallBaseOffset
+  const wallMask = options?.wallMask
+  const wallSolid = (gx: number, gy: number) =>
+    gx >= 0 &&
+    gy >= 0 &&
+    gx < field.gridW &&
+    gy < field.gridH &&
+    cellSolid(field, gx, gy, mask) &&
+    cellSolid(field, gx, gy, wallMask)
+  // Bottom edge of a wall: the shell's inner face under grid vertex (i, j).
+  const baseVert = (i: number, j: number, lift: number) => {
+    const key = `b${i}:${j}:${lift}`
+    const existing = cache.get(key)
+    if (existing !== undefined) return existing
+    const hit = field.hits[vertIndex(field.gridW, i, j)]
+    if (!hit) return -1
+    const idx = positions.length / 3
+    pushOffset(positions, uvs, hit, (wallBase ?? 0) + lift, along)
+    cache.set(key, idx)
+    return idx
+  }
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
       if (!cellSolid(field, gx, gy, mask)) continue
-      const lift = Math.round((options?.cellLift?.[gy * field.gridW + gx] ?? 0) * 1000) / 1000
+      const lift = liftOf(gx, gy)
       const a = vert(gx, gy, lift)
       const b = vert(gx + 1, gy, lift)
       const c = vert(gx + 1, gy + 1, lift)
       const d = vert(gx, gy + 1, lift)
       // CCW from outside so FrontSide faces outward along the normal.
-      quads.push({ lift, quad: [a, d, c, a, c, b] })
+      quads.push({ lift, wall: false, quad: [a, d, c, a, c, b] })
+      if (wallBase == null || !wallSolid(gx, gy)) continue
+      // Top edges in the top's winding (a→d→c→b), each with the neighbour
+      // across it. A wall goes where that neighbour is empty or lower.
+      const edges: [number, number, number, number, number, number, number, number][] = [
+        [a, gx, gy, d, gx, gy + 1, gx - 1, gy],
+        [d, gx, gy + 1, c, gx + 1, gy + 1, gx, gy + 1],
+        [c, gx + 1, gy + 1, b, gx + 1, gy, gx + 1, gy],
+        [b, gx + 1, gy, a, gx, gy, gx, gy - 1],
+      ]
+      for (const [p, pi, pj, q, qi, qj, nx, ny] of edges) {
+        if (wallSolid(nx, ny) && liftOf(nx, ny) >= lift) continue
+        const pb = baseVert(pi, pj, lift)
+        const qb = baseVert(qi, qj, lift)
+        if (pb < 0 || qb < 0) continue
+        quads.push({ lift, wall: true, quad: [q, p, pb, q, pb, qb] })
+      }
     }
   }
   // The preview draws without depth writes, so triangle order decides what
-  // shows: lower lifts first, so a wrap's lap paints over the sheet under it.
-  quads.sort((p, q) => p.lift - q.lift)
+  // shows: lower lifts first, so a wrap's lap paints over the sheet under it,
+  // and within a lift the walls before the top that covers them.
+  quads.sort((p, q) => p.lift - q.lift || Number(q.wall) - Number(p.wall))
   for (const { quad } of quads) indices.push(...quad)
   return finishGeometry(positions, uvs, indices)
 }

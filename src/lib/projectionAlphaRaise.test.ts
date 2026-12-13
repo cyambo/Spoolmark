@@ -145,15 +145,17 @@ function testRaiseShellIsThickerThanColor() {
   raiseShell!.dispose()
 }
 
-async function testRaisePreviewStaysFlush() {
-  // Viewer preview deliberately does not apply raiseMm — only export solids do.
+async function testPreviewShowsPrintedDepth() {
+  // The viewer draws each shell as a solid (top plus side walls) as deep as it
+  // prints: a 2 mm raise stands 2 mm proud, a color shell only its skin.
   const geometry = cube()
   const color = await buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'color', raiseMm: 2 }))
   const raise = await buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'raise', raiseMm: 2 }))
   assert.ok(color && raise)
   const c = extentAlong(color!, new THREE.Vector3(0, 0, 1))
   const r = extentAlong(raise!, new THREE.Vector3(0, 0, 1))
-  assert.ok(Math.abs(c.span - r.span) < 0.35, `preview raise should stay flush ${c.span} vs ${r.span}`)
+  assert.ok(Math.abs(r.span - 2) < 0.1, `raise preview span ${r.span}`)
+  assert.ok(c.span < 0.5, `color preview span ${c.span}`)
   geometry.dispose()
   color!.dispose()
   raise!.dispose()
@@ -193,7 +195,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['shellOffsetsRaiseVsColor', testShellOffsetsRaiseVsColor],
   ['alphaMaskDropsClearCells', testAlphaMaskDropsClearCells],
   ['raiseShellIsThickerThanColor', testRaiseShellIsThickerThanColor],
-  ['raisePreviewStaysFlush', testRaisePreviewStaysFlush],
+  ['previewShowsPrintedDepth', testPreviewShowsPrintedDepth],
   ['alphaMaskWithRaiseStillRespectsHole', testAlphaMaskWithRaiseStillRespectsHole],
 ]
 

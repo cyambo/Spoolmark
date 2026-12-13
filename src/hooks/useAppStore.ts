@@ -6,6 +6,8 @@ import {
   normalizeStickerMode,
   rotationAfterMove,
   sizeForAspect,
+  stickerThicknessMm,
+  thicknessPatch,
 } from '../lib/stickerFrame'
 import {
   convertLegacyStickers,
@@ -822,7 +824,17 @@ export function useAppStore() {
 
   const setStickerMode = useCallback(
     (id: string, mode: StickerMode) => {
-      updateSticker(id, { mode: normalizeStickerMode(mode) }, { record: true })
+      // Colour and raise share one thickness: carry it across the switch
+      // (older stickers may still hold two different values).
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      updateSticker(
+        id,
+        {
+          mode: normalizeStickerMode(mode),
+          ...(sticker ? thicknessPatch(stickerThicknessMm(sticker)) : {}),
+        },
+        { record: true },
+      )
     },
     [updateSticker],
   )

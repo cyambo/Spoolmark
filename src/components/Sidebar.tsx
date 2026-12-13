@@ -5,7 +5,15 @@ import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { modelUpAxis, stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
+import {
+  MAX_THICKNESS_MM,
+  MIN_THICKNESS_MM,
+  modelUpAxis,
+  stickerInsetMm,
+  stickerMatchThicknessMm,
+  stickerThicknessMm,
+  thicknessPatch,
+} from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import {
@@ -1325,28 +1333,30 @@ export function Sidebar({
                   +15°
                 </button>
               </div>
-              {store.selectedSticker.mode === 'raise' && (
+              {store.selectedSticker.mode !== 'inset' && (
                 <label>
-                  Raise (mm)
+                  Thickness ({stickerThicknessMm(store.selectedSticker).toFixed(2)} mm)
                   <input
                     type="range"
-                    min={0.1}
-                    max={3}
+                    min={MIN_THICKNESS_MM}
+                    max={MAX_THICKNESS_MM}
                     step={0.05}
-                    value={store.selectedSticker.raiseMm}
+                    value={stickerThicknessMm(store.selectedSticker)}
                     onPointerDown={() => store.checkpointHistory()}
                     onKeyDown={(e) => {
                       if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
                     }}
                     onChange={(e) =>
-                      store.updateSticker(store.selectedSticker!.id, {
-                        raiseMm: Number(e.target.value),
-                      })
+                      store.updateSticker(store.selectedSticker!.id, thicknessPatch(Number(e.target.value)))
                     }
                   />
-                  {store.colorMode === 'filament' && (
-                    <span className="meta">Also used as TD match thickness for raise stickers</span>
-                  )}
+                  <span className="meta">
+                    {store.selectedSticker.mode === 'raise'
+                      ? 'How far it stands off the model; it also sinks a hair in so it fuses.'
+                      : 'How thick the colour layer is on the surface.'}
+                    {store.colorMode === 'filament' &&
+                      ' Thicker → less of the object filament shows through (TD match thickness).'}
+                  </span>
                 </label>
               )}
               {store.selectedSticker.mode === 'inset' && (
@@ -1403,32 +1413,6 @@ export function Sidebar({
                         }. 45° up to the ${store.selectedSticker.mode === 'raise' ? 'raise' : 'inset'} depth, shallower past it.`
                       : 'Off — square edges.'}
                   </span>
-                </label>
-              )}
-              {store.selectedSticker.mode === 'color' && (
-                <label>
-                  Shell (mm)
-                  <input
-                    type="range"
-                    min={0.1}
-                    max={1.5}
-                    step={0.05}
-                    value={store.selectedSticker.shellMm}
-                    onPointerDown={() => store.checkpointHistory()}
-                    onKeyDown={(e) => {
-                      if (SLIDER_KEYS.has(e.key)) store.checkpointHistory()
-                    }}
-                    onChange={(e) =>
-                      store.updateSticker(store.selectedSticker!.id, {
-                        shellMm: Number(e.target.value),
-                      })
-                    }
-                  />
-                  {store.colorMode === 'filament' && (
-                    <span className="meta">
-                      Thicker → less object-filament bleed in posterize matching
-                    </span>
-                  )}
                 </label>
               )}
               {store.colorMode === 'filament' && (

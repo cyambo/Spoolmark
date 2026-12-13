@@ -66,7 +66,10 @@ export interface Sticker {
   width: number
   height: number
   mode: StickerMode
-  /** Outward extrusion for raise emboss (mm) */
+  /**
+   * Outward extrusion for raise emboss (mm). Colour and raise share one
+   * Thickness slider, which keeps this equal to shellMm.
+   */
   raiseMm: number
   /** Depth below the surface for inset (mm). Missing = DEFAULT_INSET_MM. */
   insetMm?: number
@@ -77,7 +80,7 @@ export interface Sticker {
    * Missing or 0 = square edges.
    */
   chamferMm?: number
-  /** Thin shell thickness for color-only (mm); also TD match thickness in color mode */
+  /** Shell thickness for color mode (mm), equal to raiseMm; also the TD match thickness */
   shellMm: number
   /**
    * Filament mode: how many mix/palette colors to use (N … 32).
