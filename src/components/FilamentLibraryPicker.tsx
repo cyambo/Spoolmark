@@ -46,7 +46,11 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: P
   const [brand, setBrand] = useState('')
   const [family, setFamily] = useState<MaterialFamily | ''>('')
   const [withTd, setWithTd] = useState(false)
-  const [limit, setLimit] = useState(PAGE)
+  // How many rows to show, for one search + filter combination: a new search
+  // or filter starts from the first page again (derived, not reset in an effect).
+  const searchSig = JSON.stringify([query, brand, family, withTd])
+  const [paging, setPaging] = useState({ sig: searchSig, limit: PAGE })
+  const limit = paging.sig === searchSig ? paging.limit : PAGE
   const [catalog, setCatalog] = useState<FilamentColorsSwatch[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -54,7 +58,6 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: P
   useEffect(() => {
     if (!open || catalog) return
     let cancelled = false
-    setError(null)
     loadFilamentColorsCatalog()
       .then((rows) => {
         if (!cancelled) setCatalog(rows)
@@ -66,9 +69,6 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: P
       cancelled = true
     }
   }, [open, catalog, reloadKey])
-
-  // New search or filter → start from the first page again.
-  useEffect(() => setLimit(PAGE), [query, brand, family, withTd])
 
   const trimmed = query.trim()
   const filters = useMemo(
@@ -124,7 +124,11 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: P
         type="button"
         className="btn secondary"
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // Opening again after a failed load retries it from a clean state.
+          setError(null)
+          setOpen((v) => !v)
+        }}
         aria-expanded={open}
       >
         {open ? 'Hide FilamentColors library' : 'Browse FilamentColors…'}
@@ -302,7 +306,7 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: P
             <button
               type="button"
               className="btn ghost"
-              onClick={() => setLimit((n) => n + PAGE)}
+              onClick={() => setPaging({ sig: searchSig, limit: limit + PAGE })}
             >
               Show more
             </button>

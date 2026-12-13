@@ -104,3 +104,24 @@ export function rotationAfterMove(
   const spin = sticker.rotation - uprightRotation(sticker.normal, up)
   return wrapRotation(uprightRotation(newNormal, up) + spin)
 }
+
+/**
+ * Name for a new sticker: one past the highest "Sticker N" in use, so a
+ * delete never leads to two stickers with the same name.
+ */
+export function nextStickerName(existing: readonly string[]): string {
+  let max = 0
+  for (const name of existing) {
+    const m = /^Sticker (\d+)$/.exec(name)
+    if (m) max = Math.max(max, Number(m[1]))
+  }
+  return `Sticker ${Math.max(max, existing.length) + 1}`
+}
+
+/** "Logo copy", then "Logo copy 2", "Logo copy 3"… whichever is free. */
+export function copyStickerName(name: string, existing: readonly string[]): string {
+  const taken = new Set(existing)
+  const base = `${name.replace(/ copy(?: \d+)?$/, '')} copy`
+  if (!taken.has(base)) return base
+  for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`
+}

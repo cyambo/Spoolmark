@@ -13,6 +13,7 @@ import {
   mixEffectiveTd,
   rgbToHex,
   selectMixesForImage,
+  type Rgb,
 } from './color'
 import {
   cellTopDrops,
@@ -317,6 +318,23 @@ export async function resolveFilamentStack(options: {
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
     const centers = fieldCellCenters(field)
 
+    // Cells mostly sit over a handful of undercolours and repeat pixel
+    // colours: work out each mix's printed look per undercolour once, and the
+    // best match per (undercolour, pixel) once. Same arithmetic as before.
+    const apparentByUnder = new Map<string, { hex: string; rgb: Rgb }[]>()
+    const apparentOver = (under: string) => {
+      let list = apparentByUnder.get(under)
+      if (!list) {
+        list = mixes.map((m, mi) => {
+          const hex = apparentOverBase(m.color, under, mixTds[mi], thicknessMm)
+          return { hex, rgb: hexToRgb(hex) }
+        })
+        apparentByUnder.set(under, list)
+      }
+      return list
+    }
+    const matchMemo = new Map<string, { best: number; hex: string }>()
+
     for (let gy = 0; gy < field.gridH; gy++) {
       for (let gx = 0; gx < field.gridW; gx++) {
         const u = (gx + 0.5) / field.gridW
@@ -335,24 +353,26 @@ export async function resolveFilamentStack(options: {
         // no partial coverage on the part. So match what the artist sees (the
         // pixel over the undercolour, by its alpha) against what the shell
         // really prints (the mix over the undercolour at full coverage).
-        const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
-        let best = 0
-        let bestDist = Infinity
-        let bestHex = under
-        for (let mi = 0; mi < mixes.length; mi++) {
-          const apparent = apparentOverBase(
-            mixes[mi].color,
-            under,
-            mixTds[mi],
-            thicknessMm,
-          )
-          const d = colorDistance(target, hexToRgb(apparent))
-          if (d < bestDist) {
-            bestDist = d
-            best = mi
-            bestHex = apparent
+        const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}`
+        let match = matchMemo.get(memoKey)
+        if (!match) {
+          const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
+          const options = apparentOver(under)
+          let best = 0
+          let bestDist = Infinity
+          let bestHex = under
+          for (let mi = 0; mi < options.length; mi++) {
+            const d = colorDistance(target, options[mi]!.rgb)
+            if (d < bestDist) {
+              bestDist = d
+              best = mi
+              bestHex = options[mi]!.hex
+            }
           }
+          match = { best, hex: bestHex }
+          matchMemo.set(memoKey, match)
         }
+        const { best, hex: bestHex } = match
 
         const mix = mixes[best]
         const td = mixTds[best]
@@ -402,32 +422,45 @@ export async function posterizeStickerInStack(options: {
   const layer = layers[layers.length - 1]
   const { field, cells } = layer
 
-  const img = await loadImage(layer.sticker.imageDataUrl)
-  const w = img.naturalWidth || img.width
-  const h = img.naturalHeight || img.height
+  // Start from the decoded pixels the resolve already cached (copied: the
+  // cache is shared), not a second decode of the data URL.
+  const source = await loadImageData(layer.sticker.imageDataUrl)
+  const w = source.width
+  const h = source.height
+  const imageData = new ImageData(new Uint8ClampedArray(source.data), w, h)
+  const { data } = imageData
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
-  ctx.drawImage(img, 0, 0)
-  const imageData = ctx.getImageData(0, 0, w, h)
-  const { data } = imageData
+
+  // Cell colours as packed RGB (−1 = no cell), and each column's / row's cell,
+  // so the per-pixel loop does no string parsing or division.
+  const cellRgb = new Int32Array(cells.length).fill(-1)
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i]
+    if (!cell) continue
+    const { r, g, b } = hexToRgb(cell.compositedHex)
+    cellRgb[i] = (r << 16) | (g << 8) | b
+  }
+  const colCell = new Int32Array(w)
+  for (let px = 0; px < w; px++) {
+    const u = w <= 1 ? 0 : px / (w - 1)
+    colCell[px] = Math.min(field.gridW - 1, Math.max(0, Math.floor(u * field.gridW)))
+  }
 
   for (let py = 0; py < h; py++) {
+    const v = h <= 1 ? 0 : py / (h - 1)
+    const rowBase = Math.min(field.gridH - 1, Math.max(0, Math.floor(v * field.gridH))) * field.gridW
     for (let px = 0; px < w; px++) {
       const o = (py * w + px) * 4
       if (data[o + 3] < 24) continue
-      const u = w <= 1 ? 0 : px / (w - 1)
-      const v = h <= 1 ? 0 : py / (h - 1)
-      const gx = Math.min(field.gridW - 1, Math.max(0, Math.floor(u * field.gridW)))
-      const gy = Math.min(field.gridH - 1, Math.max(0, Math.floor(v * field.gridH)))
-      const cell = cells[gy * field.gridW + gx]
-      if (!cell) continue
-      const rgb = hexToRgb(cell.compositedHex)
-      data[o] = rgb.r
-      data[o + 1] = rgb.g
-      data[o + 2] = rgb.b
+      const rgb = cellRgb[rowBase + colCell[px]!]!
+      if (rgb < 0) continue
+      data[o] = rgb >> 16
+      data[o + 1] = (rgb >> 8) & 255
+      data[o + 2] = rgb & 255
       // Keep original alpha so soft edges still fade in the viewer
     }
   }

@@ -5,11 +5,17 @@ import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
+import { modelUpAxis, stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import { isSupportedModelFile } from '../lib/loadModelGeometry'
-import { DEFAULT_CELL_MM, MAX_CHAMFER_MM, stickerChamferMm } from '../lib/stickerProjection'
+import {
+  DEFAULT_CELL_MM,
+  MAX_CHAMFER_MM,
+  MAX_GRID,
+  stickerChamferMm,
+  stickerProjectionRes,
+} from '../lib/stickerProjection'
 import {
   clampSize,
   linkedSize,
@@ -46,7 +52,7 @@ function SizeInput({
   onFocus: () => void
   onChange: (size: number) => void
 }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const draft = useNumericDraft(value)
   return (
     <input
       className="num-input"
@@ -54,19 +60,26 @@ function SizeInput({
       min={SIZE_MIN}
       max={SIZE_MAX}
       step={0.5}
-      value={draft ?? String(value)}
+      value={draft.text(String(value))}
       onFocus={onFocus}
       onChange={(e) => {
-        setDraft(e.target.value)
         const v = parseSizeInput(e.target.value)
-        if (v != null && v !== value) onChange(v)
+        if (v != null && v !== value) {
+          // The store may adjust it (aspect lock limits); if so the field
+          // shows what was applied.
+          onChange(v)
+          draft.set(e.target.value, v)
+        } else {
+          draft.set(e.target.value, value)
+        }
       }}
       onBlur={() => {
-        if (draft != null && draft.trim() !== '') {
-          const v = clampSize(Number(draft.replace(',', '.')))
+        const text = draft.pending
+        if (text != null && text.trim() !== '') {
+          const v = clampSize(Number(text.replace(',', '.')))
           if (v !== value) onChange(v)
         }
-        setDraft(null)
+        draft.clear()
       }}
     />
   )
@@ -76,6 +89,21 @@ function SizeInput({
 function parseTd(text: string): number | undefined {
   const v = Number(text.trim().replace(',', '.'))
   return text.trim() !== '' && Number.isFinite(v) && v > 0 ? v : undefined
+}
+
+/**
+ * Text being typed into a numeric field, tied to the value it produced. If
+ * the value changes from elsewhere while the field has focus (undo, a project
+ * filling in TD), the draft no longer matches and the field shows the value.
+ */
+function useNumericDraft<T>(value: T) {
+  const [draft, setDraft] = useState<{ text: string; value: T } | null>(null)
+  return {
+    text: (current: string) => (draft && Object.is(draft.value, value) ? draft.text : current),
+    set: (text: string, producedValue: T) => setDraft({ text, value: producedValue }),
+    clear: () => setDraft(null),
+    pending: draft && Object.is(draft.value, value) ? draft.text : null,
+  }
 }
 
 /**
@@ -89,22 +117,32 @@ function TdInput({
   value: number | undefined
   onChange: (td: number | undefined) => void
 }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const draft = useNumericDraft(value)
   return (
     <input
       className="td-input"
       inputMode="decimal"
       placeholder="TD"
-      value={draft ?? (value != null ? String(value) : '')}
+      value={draft.text(value != null ? String(value) : '')}
       onChange={(e) => {
-        setDraft(e.target.value)
         const td = parseTd(e.target.value)
-        if (td !== value && (td != null || e.target.value.trim() === '')) onChange(td)
+        if (td !== value && (td != null || e.target.value.trim() === '')) {
+          onChange(td)
+          draft.set(e.target.value, td)
+        } else {
+          draft.set(e.target.value, value)
+        }
       }}
-      onBlur={() => setDraft(null)}
+      onBlur={() => draft.clear()}
       title="Transmission distance (mm). Empty = estimated from colour."
     />
   )
+}
+
+/** Cell size the projection really uses: larger than asked once the grid hits MAX_GRID. */
+function effectiveCellMm(sticker: { width: number; height: number; cellMm?: number }): number {
+  const { gridW, gridH } = stickerProjectionRes(sticker)
+  return Math.max(sticker.width / gridW, sticker.height / gridH)
 }
 
 function snapRotation(rad: number): number {
@@ -139,6 +177,8 @@ export function Sidebar({
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+  // GLB export turns the model to glTF's +Y up from the file's own up axis.
+  const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
 
   const mixPaletteSize = useMemo(
     () =>
@@ -253,6 +293,7 @@ export function Sidebar({
           baseName: `${baseName}_base`,
           stickers: store.stickers,
           colorMode: 'standard',
+          modelUp,
           filename: `${baseName}-stickers.glb`,
         })
         store.setStatus(
@@ -667,15 +708,15 @@ export function Sidebar({
                 className="btn"
                 disabled={!store.modelUrl || !textValue.trim()}
                 onClick={() => {
-                  try {
-                    store.beginPlaceTextSticker({
+                  store
+                    .beginPlaceTextSticker({
                       text: textValue,
                       color: textColor,
                       bold: textBold,
                     })
-                  } catch (err) {
-                    store.setStatus(err instanceof Error ? err.message : 'Text failed')
-                  }
+                    .catch((err) =>
+                      store.setStatus(err instanceof Error ? err.message : 'Text failed'),
+                    )
                 }}
               >
                 Place text
@@ -1195,6 +1236,12 @@ export function Sidebar({
                   />
                   <span className="meta">
                     Size of one printed colour cell. 0.4 mm ≈ one nozzle line; larger is faster.
+                    {effectiveCellMm(store.selectedSticker) >
+                    (store.selectedSticker.cellMm ?? DEFAULT_CELL_MM) + 0.005
+                      ? ` This sticker is too large for that: its cells are ${effectiveCellMm(
+                          store.selectedSticker,
+                        ).toFixed(2)} mm (at most ${MAX_GRID} cells per side).`
+                      : ''}
                   </span>
                 </label>
               </>
@@ -1274,21 +1321,14 @@ export function Sidebar({
               setExporting(true)
               try {
                 const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
-                const thicknessMm = store.selectedSticker
-                  ? stickerMatchThicknessMm(store.selectedSticker)
-                  : 0.4
-                const palette = buildFilamentMixPalette(store.filaments, 32, {
-                  objectFilament,
-                  thicknessMm,
-                })
                 const glb = await exportPrintableGlb({
                   baseGeometry: geometry,
                   baseColor: objectFilament?.color ?? '#CCCCCC',
                   baseName: `${baseName}_base`,
                   stickers: store.stickers,
                   filaments: store.filaments,
-                  mixes: palette,
                   objectFilament,
+                  modelUp,
                   colorMode: 'filament',
                   filename: `${baseName}-stickers.glb`,
                 })

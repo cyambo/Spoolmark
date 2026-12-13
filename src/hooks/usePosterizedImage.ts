@@ -23,6 +23,39 @@ function geometryKey(geometry: BufferGeometry | null): number {
   return id
 }
 
+/**
+ * Posterize results by request key, least recently used first. The viewer,
+ * the sticker list and the preview panel all ask for the selected sticker
+ * with the same key: they now share one computation instead of three.
+ */
+const resultCache = new Map<string, Promise<string>>()
+const RESULT_CACHE_SIZE = 48
+
+function cachedResult(key: string): Promise<string> | undefined {
+  const hit = resultCache.get(key)
+  if (hit) {
+    resultCache.delete(key)
+    resultCache.set(key, hit)
+  }
+  return hit
+}
+
+function storeResult(key: string, pending: Promise<string>): Promise<string> {
+  pending.catch(() => {
+    if (resultCache.get(key) === pending) resultCache.delete(key)
+  })
+  resultCache.set(key, pending)
+  while (resultCache.size > RESULT_CACHE_SIZE) resultCache.delete(resultCache.keys().next().value!)
+  return pending
+}
+
+/**
+ * How long a new request waits for the inputs to settle before it starts.
+ * A posterize blocks the page for a few hundred ms, and a slider drag asks
+ * for a new one on every input event.
+ */
+export const POSTERIZE_SETTLE_MS = 150
+
 const imageIds = new Map<string, number>()
 let nextImageId = 1
 
@@ -77,7 +110,10 @@ export function usePosterizedImage(
     ? `${imageKey(imageDataUrl)}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}::${stackKey}`
     : `off::${imageKey(imageDataUrl)}`
 
-  const [result, setResult] = useState<{ key: string; url: string } | null>(null)
+  const imageId = imageKey(imageDataUrl)
+  const [result, setResult] = useState<{ key: string; imageId: number; url: string } | null>(
+    null,
+  )
 
   // The work reads the latest arguments, but only runs again when what it
   // depends on changes (requestKey). Callers pass fresh `stack` objects and
@@ -109,19 +145,37 @@ export function usePosterizedImage(
     if (!active) return
     let cancelled = false
     const key = requestKey
-    posterize()
-      .then((url) => {
-        if (!cancelled) setResult({ key, url })
-      })
-      .catch(() => {
-        // keep showing the original via the render fallback
-      })
+    const show = (pending: Promise<string>) =>
+      pending
+        .then((url) => {
+          if (!cancelled) setResult({ key, imageId, url })
+        })
+        .catch(() => {
+          // keep showing the original via the render fallback
+        })
+
+    const hit = cachedResult(key)
+    if (hit) {
+      void show(hit)
+      return () => {
+        cancelled = true
+      }
+    }
+    // Start only once the inputs hold still; a later key cancels this one.
+    const timer = setTimeout(() => {
+      if (cancelled) return
+      void show(cachedResult(key) ?? storeResult(key, posterize()))
+    }, POSTERIZE_SETTLE_MS)
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [active, requestKey])
+  }, [active, requestKey, imageId])
 
-  if (!enabled || filaments.length === 0) return imageDataUrl
+  if (!active) return imageDataUrl
   if (result?.key === requestKey) return result.url
+  // While a new result is on its way, keep the last one for this image rather
+  // than flashing back to the unposterized original (e.g. during a drag).
+  if (result?.imageId === imageId) return result.url
   return imageDataUrl
 }
