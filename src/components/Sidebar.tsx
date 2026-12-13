@@ -1958,6 +1958,22 @@ function StickerBrushPanel({
           />
         </div>
       </label>
+      <div className="inline-label">
+        <button
+          type="button"
+          className={`chip ${store.brush.wrapBack ? '' : 'on'}`}
+          aria-pressed={!store.brush.wrapBack}
+          onClick={() => store.setBrush({ wrapBack: !store.brush.wrapBack })}
+          title="New stamps stop where the surface turns away instead of wrapping round onto the back"
+        >
+          Don't wrap to back
+        </button>
+      </div>
+      <span className="meta">
+        {store.brush.wrapBack
+          ? 'Off — a stamp bigger than the part wraps round it and laps over itself, each lap a shell higher.'
+          : 'On — a stamp bigger than the part is trimmed where the surface turns away.'}
+      </span>
     </div>
   )
 }

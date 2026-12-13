@@ -4,14 +4,21 @@ import { sizeForAspect, uprightRotation } from './stickerFrame'
 /**
  * Sticker mode's brush: what the next click stamps. `size` is the long edge in
  * mm (null: the model's default size); `spinDeg` turns the sticker from
- * upright.
+ * upright. `wrapBack` lets a wrapped stamp carry on round the back of the
+ * part; off, it stops where the surface turns away ("Don't wrap to back").
  */
 export type StickerBrush = {
   size: number | null
   spinDeg: number
+  wrapBack: boolean
 }
 
-export const DEFAULT_BRUSH: StickerBrush = { size: null, spinDeg: 0 }
+/**
+ * Stamps start trimmed at the back, like paint: a brush bigger than the part
+ * (a nail, a fin) would otherwise wrap round it and lap over itself, each lap
+ * lifted a shell thickness off the one below.
+ */
+export const DEFAULT_BRUSH: StickerBrush = { size: null, spinDeg: 0, wrapBack: false }
 
 export const BRUSH_MIN_MM = 1
 export const BRUSH_MAX_MM = 200
@@ -48,11 +55,12 @@ export function stampPlacement(
   },
   /** Image width / height. */
   aspect: number | null | undefined,
-): Pick<Sticker, 'width' | 'height' | 'rotation'> {
+): Pick<Sticker, 'width' | 'height' | 'rotation' | 'noWrapBack'> {
   const size = clampBrushSize(brush.size ?? hit.size ?? 20)
   const upright = hit.up ? uprightRotation(hit.normal, hit.up) : 0
   return {
     ...sizeForAspect(size, aspect),
     rotation: upright + (wrapSpinDeg(brush.spinDeg) * Math.PI) / 180,
+    noWrapBack: brush.wrapBack ? undefined : true,
   }
 }
