@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { BufferGeometry } from 'three'
 import type { AppColorMode, Filament, FilamentMix, Sticker } from '../types'
 import { hexToRgb } from '../lib/color'
+import { afterInputSettles } from '../lib/inputSettle'
 import { mixKey } from '../lib/colorPins'
 import { alphaCellMask } from '../lib/projectedStickers'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from '../lib/printCheck'
@@ -201,7 +202,7 @@ export function useStickerCheck(options: {
     if (!key || !stickerId) return
     const id = stickerId
     let cancelled = false
-    const timer = setTimeout(() => {
+    const cancelTimer = afterInputSettles(() => {
       void run()
         .then((value) => {
           if (!cancelled && value) setResult({ key, id, value })
@@ -210,7 +211,7 @@ export function useStickerCheck(options: {
     }, POSTERIZE_SETTLE_MS)
     return () => {
       cancelled = true
-      clearTimeout(timer)
+      cancelTimer()
     }
   }, [key, stickerId])
 

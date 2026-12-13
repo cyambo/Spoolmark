@@ -276,6 +276,8 @@ export default function App() {
         placeMode={store.placeMode}
         pendingImage={store.pendingImage}
         repositioning={!!store.repositionId}
+        moveScale={store.moveScale}
+        onMoveWheel={store.scaleMove}
         stampTemplate={store.stampTemplate}
         stampCount={store.stampCount}
         brush={store.brush}

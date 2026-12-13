@@ -1,4 +1,4 @@
-import { DEFAULT_BRUSH, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
+import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
@@ -9,6 +9,7 @@ import {
   stickerMatchThicknessMm,
 } from '../lib/stickerFrame'
 import { loadImage } from '../lib/color'
+import { afterInputSettles } from '../lib/inputSettle'
 import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
 import {
   resolveStandardStack,
@@ -87,6 +88,7 @@ export function ModelMesh({
   placeMode,
   pendingImage,
   repositioning,
+  moveScale = 1,
   stampTemplate,
   brush,
   colorMode,
@@ -106,6 +108,8 @@ export function ModelMesh({
   pendingImage: string | null
   /** Placement is moving the selected sticker rather than adding a new one. */
   repositioning?: boolean
+  /** Moving: the sticker's size factor from ⌘/Ctrl/Alt+scroll. */
+  moveScale?: number
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Sticker mode's Size / Rotate. */
@@ -234,6 +238,7 @@ export function ModelMesh({
             position: hoverHit.position,
             normal: hoverHit.normal,
             rotation: rotationAfterMove(movingSticker, hoverHit.normal, up),
+            ...scaledSize(movingSticker, moveScale),
           }
         : stampBase
           ? {
@@ -342,6 +347,9 @@ export function ModelMesh({
   )
 }
 
+/** Wait before re-resolving the stack under a sticker after a lower one changes. */
+const LIFT_SETTLE_MS = 60
+
 function ProjectedSticker({
   source,
   sticker,
@@ -398,7 +406,9 @@ function ProjectedSticker({
     if (!stacked) return
     let cancelled = false
     const lowerStickers = stickers.slice(0, stackIndex)
-    ;(async () => {
+    // Resolving the stack below is slow: while a slider below is being
+    // dragged, this sticker keeps its last lift until the release.
+    const cancelTimer = afterInputSettles(async () => {
       try {
         const layers = await resolveStandardStack({
           baseGeometry: source,
@@ -417,9 +427,10 @@ function ProjectedSticker({
           })
         }
       }
-    })()
+    }, LIFT_SETTLE_MS)
     return () => {
       cancelled = true
+      cancelTimer()
     }
   }, [stacked, stackIndex, stickers, source, baseColor])
 

@@ -4,6 +4,7 @@ import { assertManifold } from './manifold'
 import { shellsByMix } from './projectedStickers'
 import { cellSolid, projectStickerField, shellOffsets, wrapSideAngles } from './stickerProjection'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
+import { wrapOverlapLayers } from './stickerWrap'
 
 type V3 = [number, number, number]
 
@@ -207,6 +208,41 @@ function testNoWrapBackStopsAtSides() {
   assert.ok(after.left <= 90.5 && after.right <= 90.5)
 }
 
+/**
+ * Where a wrap bunches up on a tight rim, cells a few apart land on the same
+ * spot facing the same way without going round anything. That is a crumple,
+ * not a lap: lifting it left blocks of the sticker standing off the model.
+ */
+function testCrumpleIsNotALap() {
+  // One row of 16 cells that runs out 8 cells and folds flat back on itself.
+  const gridW = 16
+  const gridH = 1
+  const cell = 0.5
+  const up = new THREE.Vector3(0, 0, 1)
+  const hits: { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number }[] = []
+  for (let j = 0; j <= gridH; j++) {
+    for (let i = 0; i <= gridW; i++) {
+      const x = (i <= 8 ? i : 16 - i) * cell
+      hits.push({ point: new THREE.Vector3(x, j * cell, 0), normal: up, u: i / gridW, v: j / gridH })
+    }
+  }
+  const layers = wrapOverlapLayers(hits, gridW, gridH, gridW * cell, gridH * cell)
+  assert.ok(layers.every((l) => l === 0), `crumple lifted: ${[...layers].join(',')}`)
+
+  // The same row bent once round a cylinder does lap (the normal turns 360°).
+  const ring = 12
+  const round: typeof hits = []
+  for (let j = 0; j <= gridH; j++) {
+    for (let i = 0; i <= gridW; i++) {
+      const a = (i / ring) * Math.PI * 2
+      const n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a))
+      round.push({ point: n.clone().multiplyScalar(2).setY(j * cell), normal: n, u: i / gridW, v: j / gridH })
+    }
+  }
+  const lapped = wrapOverlapLayers(round, gridW, gridH, gridW * cell, gridH * cell)
+  assert.ok(lapped.some((l) => l > 0), 'a real lap round a cylinder was not lifted')
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
@@ -217,6 +253,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['crossesDegeneratePole', testCrossesDegeneratePole],
   ['stopsAtThinRim', testStopsAtThinRim],
   ['noWrapBackStopsAtSides', testNoWrapBackStopsAtSides],
+  ['crumpleIsNotALap', testCrumpleIsNotALap],
 ]
 
 let failed = 0

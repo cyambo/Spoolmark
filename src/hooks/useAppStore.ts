@@ -42,6 +42,8 @@ import {
 import {
   clampBrushSize,
   DEFAULT_BRUSH,
+  moveScaleAfterWheel,
+  scaledSize,
   stampPlacement,
   wrapSpinDeg,
   type StickerBrush,
@@ -204,6 +206,9 @@ export function useAppStore() {
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
+  /** Moving a sticker: ⌘/Ctrl/Alt+scroll resizes it by this factor. */
+  const [moveScale, setMoveScaleState] = useState(1)
+  const moveScaleRef = useRef(1)
   /**
    * Stamp mode: placing a new sticker keeps placement on, and each further
    * click stamps another copy. The copy follows the last stamp (by id, so
@@ -308,6 +313,18 @@ export function useAppStore() {
     }
     brushRef.current = next
     setBrushState(next)
+  }, [])
+
+  /** ⌘/Ctrl/Alt+scroll while moving a sticker: resize it with the move. */
+  const scaleMove = useCallback((deltaY: number) => {
+    const id = repositionIdRef.current
+    const sticker = id ? stickersRef.current.find((s) => s.id === id) : null
+    if (!sticker) return
+    const next = moveScaleAfterWheel(sticker, moveScaleRef.current, deltaY)
+    moveScaleRef.current = next
+    setMoveScaleState(next)
+    const { width, height } = scaledSize(sticker, next)
+    setStatus(`Click the model to move the sticker · ${Math.round(Math.max(width, height) * 10) / 10} mm`)
   }, [])
 
   /** Drop a move in progress whose sticker no longer exists. */
@@ -449,6 +466,8 @@ export function useAppStore() {
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
     repositionIdRef.current = null
+    moveScaleRef.current = 1
+    setMoveScaleState(1)
     setPendingImage(null)
     setRepositionId(null)
     setPlaceMode(false)
@@ -565,6 +584,8 @@ export function useAppStore() {
     }
     pendingImageRef.current = sticker.imageDataUrl
     repositionIdRef.current = id
+    moveScaleRef.current = 1
+    setMoveScaleState(1)
     setPendingImage(sticker.imageDataUrl)
     setRepositionId(id)
     setPlaceMode(true)
@@ -594,6 +615,7 @@ export function useAppStore() {
                   position: hit.position,
                   normal: hit.normal,
                   rotation: hit.up ? rotationAfterMove(s, hit.normal, hit.up) : s.rotation,
+                  ...scaledSize(s, moveScaleRef.current),
                 }
               : s,
           ),
@@ -1092,6 +1114,8 @@ export function useAppStore() {
     placeMode,
     pendingImage,
     repositionId,
+    moveScale,
+    scaleMove,
     /** Stamp mode: what the next click will place, or null for a fresh sticker. */
     stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
     stampCount,
