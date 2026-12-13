@@ -6,7 +6,6 @@ import {
   normalizeStickerMode,
   rotationAfterMove,
   sizeForAspect,
-  uprightRotation,
 } from '../lib/stickerFrame'
 import {
   convertLegacyStickers,
@@ -38,6 +37,13 @@ import {
   loadFilamentColorsCatalog,
   needsLibraryTd,
 } from '../lib/filamentColors'
+import {
+  clampBrushSize,
+  DEFAULT_BRUSH,
+  stampPlacement,
+  wrapSpinDeg,
+  type StickerBrush,
+} from '../lib/stickerBrush'
 import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
 import { withColorPin } from '../lib/colorPins'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
@@ -145,6 +151,16 @@ function defaultStickerFields(imageDataUrl: string, name: string, filamentCount:
   }
 }
 
+/** The sticker the next stamp copies: the live last stamp, else its snapshot. */
+function stampTemplate(
+  stickers: Sticker[],
+  id: string | null,
+  snapshot: Sticker | null,
+): Sticker | null {
+  if (!id) return null
+  return stickers.find((s) => s.id === id) ?? snapshot
+}
+
 export function useAppStore() {
   const [colorMode, setColorModeState] = useState<AppColorMode>(() => loadMode())
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
@@ -160,6 +176,21 @@ export function useAppStore() {
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
+  /**
+   * Stamp mode: placing a new sticker keeps placement on, and each further
+   * click stamps another copy. The copy follows the last stamp (by id, so
+   * panel edits to it carry on to the next one); the snapshot covers that
+   * stamp being deleted or undone mid-run.
+   */
+  const [stampSourceId, setStampSourceId] = useState<string | null>(null)
+  const [stampSnapshot, setStampSnapshot] = useState<Sticker | null>(null)
+  const stampSourceIdRef = useRef<string | null>(null)
+  const stampSnapshotRef = useRef<Sticker | null>(null)
+  const [stampCount, setStampCount] = useState(0)
+  /** Sticker mode's Size / Rotate: applied to the preview and every stamp. */
+  const [brush, setBrushState] = useState<StickerBrush>(DEFAULT_BRUSH)
+  const brushRef = useRef<StickerBrush>(DEFAULT_BRUSH)
+  const stampCountRef = useRef(0)
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
@@ -223,6 +254,25 @@ export function useAppStore() {
     [setStickersNow, syncHistoryFlags],
   )
 
+  const setStampSource = useCallback((sticker: Sticker | null, count = 0) => {
+    stampSourceIdRef.current = sticker?.id ?? null
+    stampSnapshotRef.current = sticker
+    stampCountRef.current = count
+    setStampSourceId(sticker?.id ?? null)
+    setStampSnapshot(sticker)
+    setStampCount(count)
+  }, [])
+
+  const setBrush = useCallback((patch: Partial<StickerBrush>) => {
+    const cur = brushRef.current
+    const next: StickerBrush = {
+      size: patch.size === undefined ? cur.size : patch.size === null ? null : clampBrushSize(patch.size),
+      spinDeg: patch.spinDeg === undefined ? cur.spinDeg : wrapSpinDeg(patch.spinDeg),
+    }
+    brushRef.current = next
+    setBrushState(next)
+  }, [])
+
   /** Drop a move in progress whose sticker no longer exists. */
   const dropStalePlacement = useCallback((next: Sticker[]) => {
     const moving = repositionIdRef.current
@@ -232,8 +282,9 @@ export function useAppStore() {
       setPendingImage(null)
       setRepositionId(null)
       setPlaceMode(false)
+      setStampSource(null)
     }
-  }, [])
+  }, [setStampSource])
 
   const undo = useCallback(() => {
     const current = stickersRef.current
@@ -357,7 +408,8 @@ export function useAppStore() {
     setPendingImage(null)
     setRepositionId(null)
     setPlaceMode(false)
-  }, [])
+    setStampSource(null)
+  }, [setStampSource])
 
   const loadModel = useCallback(
     async (file: File) => {
@@ -451,9 +503,12 @@ export function useAppStore() {
     setPendingImage(imageDataUrl)
     setRepositionId(null)
     setPlaceMode(true)
+    setStampSource(null)
+    brushRef.current = DEFAULT_BRUSH
+    setBrushState(DEFAULT_BRUSH)
     setSelectedStickerId(null)
-    setStatus('Click the model to place the sticker')
-  }, [])
+    setStatus('Click the model to place the sticker — keep clicking to stamp more, Esc when done')
+  }, [setStampSource])
 
   const beginRepositionSticker = useCallback((id: string) => {
     const sticker = stickersRef.current.find((s) => s.id === id)
@@ -467,9 +522,10 @@ export function useAppStore() {
     setPendingImage(sticker.imageDataUrl)
     setRepositionId(id)
     setPlaceMode(true)
+    setStampSource(null)
     setSelectedStickerId(id)
     setStatus('Click the model to move the sticker')
-  }, [])
+  }, [setStampSource])
 
   const placeStickerAt = useCallback(
     (hit: {
@@ -503,23 +559,40 @@ export function useAppStore() {
       }
       const image = pendingImageRef.current
       if (!image) return
-      const sticker = {
-        ...defaultStickerFields(
-          image,
-          nextStickerName(stickersRef.current.map((s) => s.name)),
-          filaments.length,
-        ),
+      const names = stickersRef.current.map((s) => s.name)
+      // Later stamps copy the last one's settings (mode, mapping, colours,
+      // flips…); size and spin come from the brush.
+      const template = stampTemplate(
+        stickersRef.current,
+        stampSourceIdRef.current,
+        stampSnapshotRef.current,
+      )
+      const base: Sticker = template
+        ? { ...template, locked: undefined, hidden: undefined }
+        : defaultStickerFields(image, '', filaments.length)
+      const sticker: Sticker = {
+        ...base,
+        id: crypto.randomUUID(),
+        name: nextStickerName(names),
         position: hit.position,
         normal: hit.normal,
-        rotation: hit.up ? uprightRotation(hit.normal, hit.up) : 0,
-        ...(hit.size ? sizeForAspect(hit.size, hit.aspect) : {}),
+        ...stampPlacement(
+          brushRef.current,
+          hit,
+          template ? template.width / template.height : hit.aspect,
+        ),
       }
       commitStickers((prev) => [...prev, sticker])
       setSelectedStickerId(sticker.id)
-      clearPlacement()
-      setStatus('Sticker placed — adjust size and mode in the panel')
+      const count = stampCountRef.current + 1
+      setStampSource(sticker, count)
+      setStatus(
+        count === 1
+          ? 'Sticker placed — click again to stamp another, Esc or Done to finish'
+          : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
+      )
     },
-    [filaments.length, commitStickers, clearPlacement],
+    [filaments.length, commitStickers, clearPlacement, setStampSource],
   )
 
   /**
@@ -754,8 +827,13 @@ export function useAppStore() {
   )
 
   const cancelPlaceMode = useCallback(() => {
+    const stamped = stampCountRef.current
     clearPlacement()
-    setStatus('Placement cancelled')
+    setStatus(
+      stamped
+        ? `Done placing — ${stamped} sticker${stamped === 1 ? '' : 's'} placed`
+        : 'Placement cancelled',
+    )
   }, [clearPlacement])
 
   const resetView = useCallback(() => {
@@ -878,6 +956,11 @@ export function useAppStore() {
     placeMode,
     pendingImage,
     repositionId,
+    /** Stamp mode: what the next click will place, or null for a fresh sticker. */
+    stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
+    stampCount,
+    brush,
+    setBrush,
     baseFilamentId: resolvedBaseFilamentId,
     baseColor,
     setBaseColor,

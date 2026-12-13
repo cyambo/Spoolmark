@@ -1,3 +1,4 @@
+import { DEFAULT_BRUSH, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
@@ -5,9 +6,7 @@ import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import {
   modelUpAxis,
   rotationAfterMove,
-  sizeForAspect,
   stickerMatchThicknessMm,
-  uprightRotation,
 } from '../lib/stickerFrame'
 import { loadImage } from '../lib/color'
 import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
@@ -76,6 +75,9 @@ function localHit(e: {
   }
 }
 
+/** Pointer travel (px) past which a press is a drag, not a placement click. */
+const DRAG_PX = 5
+
 export function ModelMesh({
   url,
   kind,
@@ -85,6 +87,8 @@ export function ModelMesh({
   placeMode,
   pendingImage,
   repositioning,
+  stampTemplate,
+  brush,
   colorMode,
   filaments,
   objectFilament,
@@ -102,6 +106,10 @@ export function ModelMesh({
   pendingImage: string | null
   /** Placement is moving the selected sticker rather than adding a new one. */
   repositioning?: boolean
+  /** Stamp mode: the next click places a copy of this sticker. */
+  stampTemplate?: Sticker | null
+  /** Sticker mode's Size / Rotate. */
+  brush?: StickerBrush
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
@@ -191,6 +199,28 @@ export function ModelMesh({
   const movingSticker = repositioning
     ? (stickers.find((s) => s.id === selectedStickerId) ?? null)
     : null
+  // Sticker mode: later stamps copy the last one's settings.
+  const stampBase: Sticker | null =
+    !repositioning && pendingImage
+      ? stampTemplate
+        ? { ...stampTemplate, hidden: undefined }
+        : {
+            id: 'ghost',
+            name: 'ghost',
+            imageDataUrl: pendingImage,
+            position: [0, 0, 0],
+            normal: [0, 0, 1],
+            rotation: 0,
+            width: 1,
+            height: 1,
+            mode: 'color',
+            raiseMm: 0.4,
+            shellMm: 0.4,
+            maxColors: 8,
+            mapping: 'wrap',
+            wrapDeg: 110,
+          }
+      : null
   // The ghost shows exactly where and how the click will place the sticker.
   const ghostSticker: Sticker | null =
     placeMode && pendingImage && hoverHit
@@ -203,21 +233,19 @@ export function ModelMesh({
             normal: hoverHit.normal,
             rotation: rotationAfterMove(movingSticker, hoverHit.normal, up),
           }
-        : {
-            id: 'ghost',
-            name: 'ghost',
-            imageDataUrl: pendingImage,
-            position: hoverHit.position,
-            normal: hoverHit.normal,
-            rotation: uprightRotation(hoverHit.normal, up),
-            ...sizeForAspect(placeSize, pendingAspect),
-            mode: 'color',
-            raiseMm: 0.4,
-            shellMm: 0.4,
-            maxColors: 8,
-            mapping: 'wrap',
-            wrapDeg: 110,
-          }
+        : stampBase
+          ? {
+              ...stampBase,
+              id: 'ghost',
+              position: hoverHit.position,
+              normal: hoverHit.normal,
+              ...stampPlacement(
+                brush ?? DEFAULT_BRUSH,
+                { normal: hoverHit.normal, up, size: placeSize },
+                stampTemplate ? stampTemplate.width / stampTemplate.height : pendingAspect,
+              ),
+            }
+          : null
       : null
 
   if (loadError) {
@@ -241,6 +269,8 @@ export function ModelMesh({
         onClick={(e) => {
           e.stopPropagation()
           if (!placeMode || !e.face) return
+          // A drag turns the model (placement stays on); only a click places.
+          if (e.delta > DRAG_PX) return
           onPlace({
             ...localHit(e),
             up,

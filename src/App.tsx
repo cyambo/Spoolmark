@@ -1,3 +1,5 @@
+import { brushSizeAfterWheel } from './lib/stickerBrush'
+import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import * as THREE from 'three'
@@ -63,6 +65,20 @@ export default function App() {
       store.redo()
       return
     }
+    // Sticker mode: [ ] resize the brush, , . turn it 15°.
+    if (store.placeMode && !store.repositionId && !mod) {
+      if (e.key === '[' || e.key === ']') {
+        e.preventDefault()
+        const cur = store.brush.size ?? defaultStickerSize(geometryRef.current)
+        store.setBrush({ size: cur * (e.key === ']' ? 1.1 : 1 / 1.1) })
+        return
+      }
+      if (e.key === ',' || e.key === '.') {
+        e.preventDefault()
+        store.setBrush({ spinDeg: store.brush.spinDeg + (e.key === '.' ? 15 : -15) })
+        return
+      }
+    }
     if (e.key === 'Escape' && store.placeMode) {
       e.preventDefault()
       store.cancelPlaceMode()
@@ -88,7 +104,7 @@ export default function App() {
       store.setStickerLocked(store.selectedSticker.id, !store.selectedSticker.locked)
       return
     }
-    if (key === 'r' && !mod && store.selectedStickerId && store.modelUrl) {
+    if (key === 'r' && !mod && store.selectedStickerId && store.modelUrl && !store.placeMode) {
       e.preventDefault()
       store.beginRepositionSticker(store.selectedStickerId)
     }
@@ -160,6 +176,14 @@ export default function App() {
         placeMode={store.placeMode}
         pendingImage={store.pendingImage}
         repositioning={!!store.repositionId}
+        stampTemplate={store.stampTemplate}
+        stampCount={store.stampCount}
+        brush={store.brush}
+        onBrushWheel={(deltaY) =>
+          store.setBrush({
+            size: brushSizeAfterWheel(store.brush.size ?? defaultStickerSize(geometry), deltaY),
+          })
+        }
         colorMode={store.colorMode}
         filaments={store.filaments}
         objectFilament={objectFilament}

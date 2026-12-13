@@ -1,3 +1,4 @@
+import type { StickerBrush } from '../lib/stickerBrush'
 import { Component, Suspense, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -19,6 +20,10 @@ export function Viewer({
   placeMode,
   pendingImage,
   repositioning,
+  stampTemplate,
+  stampCount = 0,
+  brush,
+  onBrushWheel,
   colorMode,
   filaments,
   objectFilament,
@@ -36,6 +41,14 @@ export function Viewer({
   placeMode: boolean
   pendingImage: string | null
   repositioning: boolean
+  /** Stamp mode: the next click places a copy of this sticker. */
+  stampTemplate?: Sticker | null
+  /** Stickers placed so far in this run of sticker mode. */
+  stampCount?: number
+  /** Sticker mode's Size / Rotate. */
+  brush?: StickerBrush
+  /** ⌘ / Ctrl + scroll while in sticker mode: resize the brush. */
+  onBrushWheel?: (deltaY: number) => void
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
@@ -83,6 +96,8 @@ export function Viewer({
                 placeMode={placeMode}
                 pendingImage={pendingImage}
                 repositioning={repositioning}
+                stampTemplate={stampTemplate}
+                brush={brush}
                 colorMode={colorMode}
                 filaments={filaments}
                 objectFilament={objectFilament}
@@ -100,7 +115,17 @@ export function Viewer({
           )}
         </group>
 
-        <ModelRotator group={modelGroup} enabled={!placeMode} resetToken={viewResetToken} />
+        {/* Stays on while placing: drag to turn the model between stamps. */}
+        <ModelRotator
+          group={modelGroup}
+          enabled
+          resetToken={viewResetToken}
+          onModifierWheel={(deltaY) => {
+            if (!placeMode || repositioning || !onBrushWheel) return false
+            onBrushWheel(deltaY)
+            return true
+          }}
+        />
         <ContactShadows
           position={[0, -45, 0]}
           opacity={0.35}
@@ -121,7 +146,9 @@ export function Viewer({
         <div className="viewer-banner">
           {repositioning
             ? 'Click the model to move the sticker'
-            : 'Click the model to place your sticker'}
+            : stampCount > 0
+              ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · ⌘/Ctrl+scroll to resize · Esc to finish`
+              : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · ⌘/Ctrl+scroll to resize · Esc to finish'}
         </div>
       )}
     </div>

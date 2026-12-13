@@ -14,15 +14,25 @@ export function ModelRotator({
   group,
   enabled = true,
   resetToken = 0,
+  onModifierWheel,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
   resetToken?: number
+  /**
+   * ⌘ / Ctrl + scroll (and trackpad pinch). Return true to take the event
+   * instead of scaling the model (sticker mode resizes its brush).
+   */
+  onModifierWheel?: (deltaY: number) => boolean
 }) {
   const { gl, size } = useThree()
   const dragging = useRef(false)
   const last = useRef({ x: 0, y: 0 })
   const scale = useRef(1)
+  const modifierWheel = useRef(onModifierWheel)
+  useEffect(() => {
+    modifierWheel.current = onModifierWheel
+  }, [onModifierWheel])
 
   useFrame(() => {
     if (group.current) stepViewTween(group.current)
@@ -69,6 +79,10 @@ export function ModelRotator({
     }
 
     const onWheel = (e: WheelEvent) => {
+      if ((e.metaKey || e.ctrlKey) && modifierWheel.current?.(e.deltaY)) {
+        e.preventDefault()
+        return
+      }
       if (!group.current || !enabled) return
       e.preventDefault()
       const factor = Math.exp(-e.deltaY * 0.0012)

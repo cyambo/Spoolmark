@@ -1,0 +1,58 @@
+import type { Sticker } from '../types'
+import { sizeForAspect, uprightRotation } from './stickerFrame'
+
+/**
+ * Sticker mode's brush: what the next click stamps. `size` is the long edge in
+ * mm (null: the model's default size); `spinDeg` turns the sticker from
+ * upright.
+ */
+export type StickerBrush = {
+  size: number | null
+  spinDeg: number
+}
+
+export const DEFAULT_BRUSH: StickerBrush = { size: null, spinDeg: 0 }
+
+export const BRUSH_MIN_MM = 1
+export const BRUSH_MAX_MM = 200
+
+export function clampBrushSize(mm: number): number {
+  if (!Number.isFinite(mm)) return BRUSH_MIN_MM
+  return Math.min(BRUSH_MAX_MM, Math.max(BRUSH_MIN_MM, Math.round(mm * 10) / 10))
+}
+
+/** Wrap degrees into (-180, 180]. */
+export function wrapSpinDeg(deg: number): number {
+  if (!Number.isFinite(deg)) return 0
+  let d = ((deg % 360) + 360) % 360
+  if (d > 180) d -= 360
+  return Math.round(d * 10) / 10
+}
+
+/** Scale the brush by one scroll step (deltaY > 0 shrinks). */
+export function brushSizeAfterWheel(current: number, deltaY: number): number {
+  return clampBrushSize(current * Math.exp(-deltaY * 0.002))
+}
+
+/**
+ * Where and how big a stamp lands: the brush size on the image's aspect, and
+ * the brush spin from upright on the surface it lands on.
+ */
+export function stampPlacement(
+  brush: StickerBrush,
+  hit: {
+    normal: [number, number, number]
+    up?: [number, number, number]
+    /** The model's default edge (mm), used when the brush size is automatic. */
+    size?: number
+  },
+  /** Image width / height. */
+  aspect: number | null | undefined,
+): Pick<Sticker, 'width' | 'height' | 'rotation'> {
+  const size = clampBrushSize(brush.size ?? hit.size ?? 20)
+  const upright = hit.up ? uprightRotation(hit.normal, hit.up) : 0
+  return {
+    ...sizeForAspect(size, aspect),
+    rotation: upright + (wrapSpinDeg(brush.spinDeg) * Math.PI) / 180,
+  }
+}
