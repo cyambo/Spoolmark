@@ -2,12 +2,26 @@ import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { applyDragRotation, cancelViewTween, stepViewTween } from '../lib/viewOrientation'
+import {
+  applyDragRotation,
+  cancelViewTween,
+  orientationFacing,
+  startViewTween,
+  stepViewTween,
+} from '../lib/viewOrientation'
+
+const TOP = new THREE.Vector3(0, 1, 0)
+
+/** Models open in the top view; the empty-state floor disc keeps the plain, unrotated view. */
+function homeView(hasModel: boolean): THREE.Quaternion {
+  return hasModel ? orientationFacing(TOP) : new THREE.Quaternion()
+}
 
 /**
  * Fixed camera: drag rotates the model group (trackball-ish).
  * Wheel scales the model. Does not move the camera.
- * `resetToken` bumps restore identity rotation + unit scale.
+ * The model starts in the top view, and snaps back to it (unit scale) whenever a new
+ * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
  * Also drives the smooth turns the view cube starts.
  */
 export function ModelRotator({
@@ -15,6 +29,7 @@ export function ModelRotator({
   enabled = true,
   resetToken = 0,
   onModifierWheel,
+  modelKey = null,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
@@ -24,6 +39,8 @@ export function ModelRotator({
    * instead of scaling the model (sticker mode resizes its brush).
    */
   onModifierWheel?: (deltaY: number) => boolean
+  /** Changes when a different model loads. */
+  modelKey?: string | null
 }) {
   const { gl, size } = useThree()
   const dragging = useRef(false)
@@ -38,12 +55,26 @@ export function ModelRotator({
     if (group.current) stepViewTween(group.current)
   })
 
+  const hasModel = useRef(!!modelKey)
+
+  // New model (and first mount): jump straight to the home view.
   useEffect(() => {
     scale.current = 1
     if (group.current) {
       cancelViewTween(group.current)
-      group.current.quaternion.identity()
       group.current.scale.setScalar(1)
+      group.current.quaternion.copy(homeView(!!modelKey))
+    }
+    hasModel.current = !!modelKey
+  }, [modelKey, group])
+
+  // Reset view: turn smoothly to the home view.
+  useEffect(() => {
+    if (resetToken === 0) return
+    scale.current = 1
+    if (group.current) {
+      group.current.scale.setScalar(1)
+      startViewTween(group.current, homeView(hasModel.current))
     }
   }, [resetToken, group])
 
