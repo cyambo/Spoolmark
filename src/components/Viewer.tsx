@@ -125,6 +125,7 @@ export function Viewer({
             onBrushWheel(deltaY)
             return true
           }}
+          modelKey={modelUrl}
         />
         <ContactShadows
           position={[0, -45, 0]}
