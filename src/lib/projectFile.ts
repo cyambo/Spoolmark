@@ -131,6 +131,7 @@ export function parseProject(json: string): ParsedProject {
     maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
     wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
     mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
+    noWrapBack: s.noWrapBack === true ? true : undefined,
     cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
     chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
     colorPins: sanitizeColorPins(s.colorPins),

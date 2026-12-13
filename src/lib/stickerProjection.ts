@@ -60,6 +60,8 @@ export interface ProjectionTarget {
   height: number
   wrapDeg?: number
   mapping?: StickerMapping
+  /** Wrap only: stop where the surface turns past 90° from the placement normal. */
+  noWrapBack?: boolean
 }
 
 const _ray = new THREE.Ray()
@@ -587,7 +589,7 @@ function wrapStickerField(
   const bvh = ensureBoundsTree(geometry)
   const xs = Array.from({ length: gridW + 1 }, (_, i) => (i / gridW - 0.5) * frame.width)
   const ys = Array.from({ length: gridH + 1 }, (_, j) => (0.5 - j / gridH) * frame.height)
-  const samples = wrapGrid(bvh, frame.origin, frame, xs, ys)
+  const samples = wrapGrid(bvh, frame.origin, frame, xs, ys, { stopAtBack: !!target.noWrapBack })
   const hits: (ProjectedHit | null)[] = samples.map((sample, k) => {
     if (!sample) return null
     const i = k % (gridW + 1)
@@ -615,6 +617,31 @@ function wrapStickerField(
   }
 }
 
+export type WrapSideAngles = { left: number; right: number; top: number; bottom: number }
+
+/**
+ * How far round a field goes on each side of the sticker: the largest angle
+ * (degrees) between a sample's normal and the placement normal, per side
+ * (left / right / top / bottom of the image). 90 or more means that side runs
+ * round onto the back of the model.
+ */
+export function wrapSideAngles(field: ProjectionField): WrapSideAngles {
+  const z = new THREE.Vector3(...field.projectorZ).normalize()
+  const out: WrapSideAngles = { left: 0, right: 0, top: 0, bottom: 0 }
+  const cols = field.gridW + 1
+  field.hits.forEach((hit, k) => {
+    if (!hit) return
+    // Offsets from the centre in mm, so a long sticker's ends count as its ends.
+    const du = ((k % cols) / field.gridW - 0.5) * field.cellW * field.gridW
+    const dv = (0.5 - Math.floor(k / cols) / field.gridH) * field.cellH * field.gridH
+    const deg = (Math.acos(THREE.MathUtils.clamp(hit.normal.dot(z), -1, 1)) * 180) / Math.PI
+    const side: keyof WrapSideAngles =
+      Math.abs(du) >= Math.abs(dv) ? (du < 0 ? 'left' : 'right') : dv > 0 ? 'top' : 'bottom'
+    if (deg > out[side]) out[side] = deg
+  })
+  return out
+}
+
 type FieldCacheEntry = { key: string; field: ProjectionField }
 const fieldCache = new WeakMap<THREE.BufferGeometry, FieldCacheEntry[]>()
 const FIELD_CACHE_SIZE = 24
@@ -639,6 +666,7 @@ export function projectStickerFieldCached(
     sticker.height,
     stickerWrapDeg(sticker),
     stickerMapping(sticker),
+    stickerMapping(sticker) === 'wrap' && !!sticker.noWrapBack,
     gridW,
     gridH,
   ])
@@ -975,7 +1003,24 @@ function cellRenderable(
   const cellSpan = Math.hypot(field.cellW, field.cellH)
   if (maxSpan > cellSpan * 2.8) return false
   if (maxDepthDelta > Math.max(2.2, cellSpan * 1.1)) return false
+  // Wrap: a cell whose corners came out in mirror order has folded over (two
+  // columns or rows crossed where the surface pinches) — a crumple, not vinyl.
+  if (field.mapping === 'wrap' && a && b && c && d && cellFolded(a, b, c, d)) return false
   return true
+}
+
+const _diagA = new THREE.Vector3()
+const _diagB = new THREE.Vector3()
+const _cellN = new THREE.Vector3()
+
+/** Quad a-b-c-d (grid order) faces against its hits' normals. */
+function cellFolded(a: ProjectedHit, b: ProjectedHit, c: ProjectedHit, d: ProjectedHit): boolean {
+  _diagA.subVectors(c.point, a.point)
+  _diagB.subVectors(d.point, b.point)
+  _cellN.crossVectors(_diagA, _diagB)
+  const along =
+    _cellN.dot(a.normal) + _cellN.dot(b.normal) + _cellN.dot(c.normal) + _cellN.dot(d.normal)
+  return along > 0
 }
 
 function pushOffset(

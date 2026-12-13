@@ -22,7 +22,21 @@ type WalkState = {
   ty: THREE.Vector3
   /** Edge of `face` we entered through (skipped when looking for the exit). */
   entry: number
+  /** Distance walked so far (mm). */
+  travelled: number
+  /** Normals of the faces left behind recently, with where they were left. */
+  bends: { at: number; n: THREE.Vector3 }[]
 }
+
+/**
+ * A wrap stops where the surface folds back on itself within a short
+ * distance — round the rim of a thin part (a nail, a plate, a fin) — instead of
+ * crumpling over the edge onto the back. One box edge (90°) and cylinders
+ * thicker than a few millimetres still wrap.
+ */
+export const FOLD_BACK_DEG = 120
+export const FOLD_BACK_WINDOW_MM = 3
+const FOLD_BACK_DOT = Math.cos((FOLD_BACK_DEG * Math.PI) / 180)
 
 export type WrapSample = {
   point: THREE.Vector3
@@ -32,7 +46,15 @@ export type WrapSample = {
 }
 
 function cloneState(s: WalkState): WalkState {
-  return { face: s.face, p: s.p.clone(), tx: s.tx.clone(), ty: s.ty.clone(), entry: s.entry }
+  return {
+    face: s.face,
+    p: s.p.clone(),
+    tx: s.tx.clone(),
+    ty: s.ty.clone(),
+    entry: s.entry,
+    travelled: s.travelled,
+    bends: s.bends.slice(),
+  }
 }
 
 const _a = new THREE.Vector3()
@@ -80,7 +102,9 @@ function intoPlane(graph: SurfaceGraph, face: number, v: THREE.Vector3) {
 /**
  * Move `state` a distance `length` along its +x (axis 'x') or +y (axis 'y'),
  * times `sign`. Crossing an edge unfolds the frame about that edge, which is
- * exactly how a strip of tape bends over it. Returns false at an open edge.
+ * exactly how a strip of tape bends over it. Returns false at an open edge,
+ * where the surface folds back on itself (see FOLD_BACK_DEG), and — when
+ * `front` is given — onto a face turned more than 90° away from it.
  */
 function walk(
   graph: SurfaceGraph,
@@ -88,6 +112,7 @@ function walk(
   axis: 'x' | 'y',
   sign: 1 | -1,
   length: number,
+  front: THREE.Vector3 | null = null,
 ): boolean {
   let remaining = length
   const dir = new THREE.Vector3()
@@ -142,9 +167,11 @@ function walk(
     }
     if (bestT >= remaining) {
       state.p.addScaledVector(dir, remaining)
+      state.travelled += remaining
       return true
     }
     remaining -= bestT
+    state.travelled += bestT
     corner(graph, f, bestK, _a)
     corner(graph, f, bestK + 1, _b)
     state.p.copy(_a).lerp(_b, bestS)
@@ -161,6 +188,7 @@ function walk(
       g = h
     }
     if (g < 0 || gk < 0 || !inwardNormal(graph, g, gk, mg)) return false
+    const left = new THREE.Vector3().crossVectors(state.tx, state.ty).normalize()
     edge.subVectors(_b, _a).normalize()
     // Hinge: the along-edge part stays; "leaving f" becomes "entering g".
     for (const v of [state.tx, state.ty]) {
@@ -174,6 +202,15 @@ function walk(
     intoPlane(graph, g, state.ty)
     state.tx.normalize()
     state.ty.addScaledVector(state.tx, -state.ty.dot(state.tx)).normalize()
+    // Fold-back check: the new face against every face left in the last few mm.
+    const now = new THREE.Vector3().crossVectors(state.tx, state.ty)
+    const since = state.travelled - FOLD_BACK_WINDOW_MM
+    let drop = 0
+    while (drop < state.bends.length && state.bends[drop].at < since) drop++
+    if (drop) state.bends.splice(0, drop)
+    state.bends.push({ at: state.travelled, n: left })
+    for (const bend of state.bends) if (bend.n.dot(now) < FOLD_BACK_DOT) return false
+    if (front && now.dot(front) < -1e-6) return false
   }
   return remaining <= 1e-9
 }
@@ -231,6 +268,7 @@ export function wrapGrid(
   frame: { x: THREE.Vector3; y: THREE.Vector3; z: THREE.Vector3 },
   xs: number[],
   ys: number[],
+  options?: { stopAtBack?: boolean },
 ): (WrapSample | null)[] {
   const graph = surfaceGraph(bvh)
   const out: (WrapSample | null)[] = new Array(xs.length * ys.length).fill(null)
@@ -244,6 +282,8 @@ export function wrapGrid(
     tx: frame.x.clone(),
     ty: frame.y.clone(),
     entry: -1,
+    travelled: 0,
+    bends: [],
   }
   intoPlane(graph, start.face, start.tx)
   if (start.tx.lengthSq() < 1e-12) {
@@ -270,12 +310,14 @@ export function wrapGrid(
       .filter(({ v }) => (positive ? v >= 0 : v < 0))
       .sort((p, q) => Math.abs(p.v) - Math.abs(q.v))
 
+  // "Don't wrap to back": stop where the surface faces away from the placement.
+  const front = options?.stopAtBack ? frame.z.clone().normalize() : null
   const columns = new Array<WalkState | null>(xs.length).fill(null)
   for (const positive of [true, false]) {
     const state = cloneState(start)
     let at = 0
     for (const { v, i } of side(xs, positive)) {
-      if (!walk(graph, state, 'x', positive ? 1 : -1, Math.abs(v) - at)) break
+      if (!walk(graph, state, 'x', positive ? 1 : -1, Math.abs(v) - at, front)) break
       at = Math.abs(v)
       columns[i] = cloneState(state)
     }
@@ -288,9 +330,11 @@ export function wrapGrid(
       const state = cloneState(column)
       // A rib starts on the spine: the spine's entry edge means nothing here.
       state.entry = -1
+      state.travelled = 0
+      state.bends = []
       let at = 0
       for (const { v, i: j } of side(ys, positive)) {
-        if (!walk(graph, state, 'y', positive ? 1 : -1, Math.abs(v) - at)) break
+        if (!walk(graph, state, 'y', positive ? 1 : -1, Math.abs(v) - at, front)) break
         at = Math.abs(v)
         out[j * xs.length + i] = sampleOf(state)
       }

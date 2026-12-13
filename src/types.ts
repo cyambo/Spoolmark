@@ -90,6 +90,11 @@ export interface Sticker {
    * straight along the placement normal. Missing = project (older projects).
    */
   mapping?: StickerMapping
+  /**
+   * Wrap only: "Don't wrap to back" — stop where the surface turns more than
+   * 90° from the placement normal instead of carrying on round the back.
+   */
+  noWrapBack?: boolean
   /** Project only: max angle between hit normal and projector (degrees). Past this, samples drop. */
   wrapDeg?: number
   /**
