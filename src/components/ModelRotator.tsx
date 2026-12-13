@@ -12,21 +12,29 @@ import {
 
 const TOP = new THREE.Vector3(0, 1, 0)
 
+/** Models open in the top view; the empty-state floor disc keeps the plain, unrotated view. */
+function homeView(hasModel: boolean): THREE.Quaternion {
+  return hasModel ? orientationFacing(TOP) : new THREE.Quaternion()
+}
+
 /**
  * Fixed camera: drag rotates the model group (trackball-ish).
  * Wheel scales the model. Does not move the camera.
- * The model starts unrotated; each `resetToken` bump (Reset view) restores unit scale
- * and turns the model to the top view.
+ * The model starts in the top view, and snaps back to it (unit scale) whenever a new
+ * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
  * Also drives the smooth turns the view cube starts.
  */
 export function ModelRotator({
   group,
   enabled = true,
   resetToken = 0,
+  modelKey = null,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
   resetToken?: number
+  /** Changes when a different model loads. */
+  modelKey?: string | null
 }) {
   const { gl, size } = useThree()
   const dragging = useRef(false)
@@ -37,13 +45,26 @@ export function ModelRotator({
     if (group.current) stepViewTween(group.current)
   })
 
+  const hasModel = useRef(!!modelKey)
+
+  // New model (and first mount): jump straight to the home view.
   useEffect(() => {
     scale.current = 1
     if (group.current) {
       cancelViewTween(group.current)
       group.current.scale.setScalar(1)
-      if (resetToken > 0) startViewTween(group.current, orientationFacing(TOP))
-      else group.current.quaternion.identity()
+      group.current.quaternion.copy(homeView(!!modelKey))
+    }
+    hasModel.current = !!modelKey
+  }, [modelKey, group])
+
+  // Reset view: turn smoothly to the home view.
+  useEffect(() => {
+    if (resetToken === 0) return
+    scale.current = 1
+    if (group.current) {
+      group.current.scale.setScalar(1)
+      startViewTween(group.current, homeView(hasModel.current))
     }
   }, [resetToken, group])
 

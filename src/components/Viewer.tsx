@@ -100,7 +100,12 @@ export function Viewer({
           )}
         </group>
 
-        <ModelRotator group={modelGroup} enabled={!placeMode} resetToken={viewResetToken} />
+        <ModelRotator
+          group={modelGroup}
+          enabled={!placeMode}
+          resetToken={viewResetToken}
+          modelKey={modelUrl}
+        />
         <ContactShadows
           position={[0, -45, 0]}
           opacity={0.35}
