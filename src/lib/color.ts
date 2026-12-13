@@ -98,10 +98,17 @@ export async function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   })
 }
 
-/** sRGB channel 0–255 → linear light 0–1. */
-export function srgbToLinear(c: number): number {
+function srgbToLinearExact(c: number): number {
   const x = c / 255
   return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
+}
+
+/** srgbToLinear for whole channel values: posterizing calls it per pixel. */
+const SRGB_TO_LINEAR = Float64Array.from({ length: 256 }, (_, c) => srgbToLinearExact(c))
+
+/** sRGB channel 0–255 → linear light 0–1. */
+export function srgbToLinear(c: number): number {
+  return (c | 0) === c && c >= 0 && c <= 255 ? SRGB_TO_LINEAR[c]! : srgbToLinearExact(c)
 }
 
 /** Linear light 0–1 → sRGB channel 0–255. */
@@ -393,16 +400,45 @@ export async function selectMixesForImage(
   const pureIdx = palette.flatMap((m, i) => (m.isPure ? [i] : []))
   if (n <= pureIdx.length) return pureIdx.slice(0, n).map((i) => palette[i])
 
-  const img = await loadImage(imageDataUrl)
-  const canvas = document.createElement('canvas')
-  canvas.width = sampleSize
-  canvas.height = sampleSize
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return palette.slice(0, n)
-  ctx.drawImage(img, 0, 0, sampleSize, sampleSize)
-  const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize)
+  const data = await sampleImagePixels(imageDataUrl, sampleSize)
+  if (!data) return palette.slice(0, n)
   const picked = selectMixIndicesForPixels(data, palette, n)
   return picked.map((i) => palette[i])
+}
+
+/** Small RGBA samples of sticker images, least recently used first (16 KB each). */
+const sampleCache = new Map<string, Promise<Uint8ClampedArray | null>>()
+const SAMPLE_CACHE_SIZE = 32
+
+/**
+ * The image squeezed to size × size RGBA pixels. Cached: decoding a large
+ * data URL costs far more than the mix choice that reads the sample.
+ */
+function sampleImagePixels(imageDataUrl: string, size: number): Promise<Uint8ClampedArray | null> {
+  const key = `${size}:${imageDataUrl}`
+  let pending = sampleCache.get(key)
+  if (pending) {
+    sampleCache.delete(key)
+    sampleCache.set(key, pending)
+    return pending
+  }
+  pending = (async () => {
+    const img = await loadImage(imageDataUrl)
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0, size, size)
+    return ctx.getImageData(0, 0, size, size).data
+  })()
+  const entry = pending
+  entry.catch(() => {
+    if (sampleCache.get(key) === entry) sampleCache.delete(key)
+  })
+  sampleCache.set(key, entry)
+  while (sampleCache.size > SAMPLE_CACHE_SIZE) sampleCache.delete(sampleCache.keys().next().value!)
+  return entry
 }
 
 /**
@@ -433,7 +469,13 @@ export function selectMixIndicesForPixels(
   const binLab = bins.map((b) => rgbToLab(b.rgb))
   const palLab = palette.map((m) => rgbToLab(hexToRgb(matchColorHex(m))))
 
-  const dist = (bi: number, pi: number) => Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+  // Every greedy round reads the same bin → palette distances: work them out once.
+  const P = palette.length
+  const table = new Float64Array(bins.length * P)
+  for (let bi = 0; bi < bins.length; bi++) {
+    for (let pi = 0; pi < P; pi++) table[bi * P + pi] = Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+  }
+  const dist = (bi: number, pi: number) => table[bi * P + pi]!
   const best = bins.map((_, bi) => {
     let d = Infinity
     for (const pi of selected) d = Math.min(d, dist(bi, pi))
@@ -489,6 +531,7 @@ export async function quantizeStickerToPalette(
   const counts = new Array(palette.length).fill(0)
   const raw = new Int16Array(gridW * gridH)
 
+  const nearest = new Map<number, number>()
   for (let i = 0; i < raw.length; i++) {
     const o = i * 4
     const a = data[o + 3]
@@ -496,7 +539,12 @@ export async function quantizeStickerToPalette(
       raw[i] = -1
       continue
     }
-    const idx = nearestLabIndex(rgbToLab({ r: data[o], g: data[o + 1], b: data[o + 2] }), paletteLab)
+    const key = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2]
+    let idx = nearest.get(key)
+    if (idx == null) {
+      idx = nearestLabIndex(rgbToLab({ r: data[o], g: data[o + 1], b: data[o + 2] }), paletteLab)
+      nearest.set(key, idx)
+    }
     raw[i] = idx
     counts[idx]++
   }
@@ -548,10 +596,17 @@ export async function posterizeImageToMixes(
   const { data } = imageData
   const palette = mixes.map((m) => hexToRgb(matchColorHex(m)))
   const paletteLab = palette.map(rgbToLab)
+  // Images repeat colours a lot: match each distinct colour once.
+  const nearest = new Map<number, number>()
 
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 24) continue
-    const idx = nearestLabIndex(rgbToLab({ r: data[i], g: data[i + 1], b: data[i + 2] }), paletteLab)
+    const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
+    let idx = nearest.get(key)
+    if (idx == null) {
+      idx = nearestLabIndex(rgbToLab({ r: data[i], g: data[i + 1], b: data[i + 2] }), paletteLab)
+      nearest.set(key, idx)
+    }
     const c = palette[idx]
     data[i] = c.r
     data[i + 1] = c.g
