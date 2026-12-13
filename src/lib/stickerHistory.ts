@@ -7,6 +7,16 @@ function sameVec(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i])
 }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+/** Shallow equality of plain maps (colour pins). */
+function sameRecord(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const ka = Object.keys(a)
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k])
+}
+
 /** Field-by-field equality (image data URLs compare by string). */
 export function sameSticker(a: Sticker, b: Sticker): boolean {
   if (a === b) return true
@@ -16,6 +26,8 @@ export function sameSticker(a: Sticker, b: Sticker): boolean {
     const y = b[k]
     if (Array.isArray(x) && Array.isArray(y)) {
       if (!sameVec(x, y)) return false
+    } else if (isRecord(x) && isRecord(y)) {
+      if (!sameRecord(x, y)) return false
     } else if (x !== y) {
       return false
     }

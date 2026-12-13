@@ -3,14 +3,16 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { repairMesh, type MeshRepairReport } from './meshRepair'
+import { parse3mf } from './load3mf'
 
-export type ModelKind = 'stl' | 'obj'
+export type ModelKind = 'stl' | 'obj' | '3mf'
 
 export function detectModelKind(name: string | null | undefined): ModelKind | null {
   if (!name) return null
   const lower = name.toLowerCase()
   if (lower.endsWith('.stl')) return 'stl'
   if (lower.endsWith('.obj')) return 'obj'
+  if (lower.endsWith('.3mf')) return '3mf'
   return null
 }
 
@@ -18,14 +20,37 @@ export function isSupportedModelFile(file: File): boolean {
   return detectModelKind(file.name) != null
 }
 
+/** Model file extension, for building export / project file names. */
+export const MODEL_EXTENSION = /\.(stl|obj|3mf)$/i
+
+/** A model file name without its extension. */
+export function modelBaseName(name: string | null | undefined, fallback: string): string {
+  return (name ?? fallback).replace(MODEL_EXTENSION, '')
+}
+
+/** Non-indexed BufferGeometry from a 3MF archive (all printable items merged). */
+export function geometryFrom3mf(bytes: Uint8Array): THREE.BufferGeometry {
+  const mesh = parse3mf(bytes)
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3))
+  geometry.computeVertexNormals()
+  geometry.userData.threeMf = { itemCount: mesh.itemCount, skippedVolumes: mesh.skippedVolumes }
+  return geometry
+}
+
 /**
- * Load an STL or OBJ from a blob/object URL into a single BufferGeometry.
- * OBJ groups with multiple meshes are merged.
+ * Load an STL, OBJ or 3MF from a blob/object URL into a single BufferGeometry.
+ * OBJ groups with multiple meshes are merged, and so are 3MF build items.
  */
 export async function loadModelGeometry(
   url: string,
   kind: ModelKind,
 ): Promise<THREE.BufferGeometry> {
+  if (kind === '3mf') {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Could not read the 3MF file')
+    return geometryFrom3mf(new Uint8Array(await response.arrayBuffer()))
+  }
   if (kind === 'obj') {
     const loader = new OBJLoader()
     const group = await loader.loadAsync(url)
@@ -76,21 +101,21 @@ export function prepareModelGeometry(geometry: THREE.BufferGeometry): {
 export const VIEW_SIZE = 80
 
 export type ModelDisplayTransform = {
-  /** Rotation about X applied before centering (STL is Z-up, the viewer is Y-up). */
+  /** Rotation about X applied before centering (STL and 3MF are Z-up, the viewer is Y-up). */
   rotationX: number
   scale: number
   position: [number, number, number]
 }
 
 /**
- * View-only transform: turn Z-up STLs upright, center, and fit to VIEW_SIZE.
+ * View-only transform: turn Z-up STLs and 3MFs upright, center, and fit to VIEW_SIZE.
  * Never applied to the geometry itself.
  */
 export function modelDisplayTransform(
   geometry: THREE.BufferGeometry,
   kind: ModelKind,
 ): ModelDisplayTransform {
-  const rotationX = kind === 'stl' ? -Math.PI / 2 : 0
+  const rotationX = kind === 'obj' ? 0 : -Math.PI / 2
   if (!geometry.boundingBox) geometry.computeBoundingBox()
   const box = geometry.boundingBox!.clone()
   box.applyMatrix4(new THREE.Matrix4().makeRotationX(rotationX))

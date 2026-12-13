@@ -25,6 +25,22 @@ import {
 } from '../lib/loadModelGeometry'
 import { describeMeshRepair } from '../lib/meshRepair'
 
+/** What a 3MF import merged or left out, or null for a plain single-object file. */
+function describe3mfImport(geometry: THREE.BufferGeometry): string | null {
+  const info = geometry.userData.threeMf as
+    | { itemCount: number; skippedVolumes: number }
+    | undefined
+  if (!info) return null
+  const parts: string[] = []
+  if (info.itemCount > 1) parts.push(`merged ${info.itemCount} objects into one model`)
+  if (info.skippedVolumes > 0) {
+    parts.push(
+      `left out ${info.skippedVolumes} modifier / negative volume${info.skippedVolumes === 1 ? '' : 's'}`,
+    )
+  }
+  return parts.length ? `3MF: ${parts.join(', ')}` : null
+}
+
 export type PlaceHit = {
   position: [number, number, number]
   normal: [number, number, number]
@@ -159,10 +175,14 @@ export function ModelMesh({
   const prepared = preparedModel?.geometry ?? null
 
   useEffect(() => {
-    if (!preparedModel) return
-    const message = describeMeshRepair(preparedModel.repair)
-    if (message) notifyModel(message)
-  }, [preparedModel])
+    if (!preparedModel || !rawGeometry) return
+    const notes: string[] = []
+    const threeMf = describe3mfImport(rawGeometry)
+    if (threeMf) notes.push(threeMf)
+    const repair = describeMeshRepair(preparedModel.repair)
+    if (repair) notes.push(repair)
+    if (notes.length) notifyModel(notes.join(' · '))
+  }, [preparedModel, rawGeometry])
 
   const display = useMemo(
     () => (prepared ? modelDisplayTransform(prepared, kind) : null),
@@ -256,7 +276,9 @@ export function ModelMesh({
         <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
       </mesh>
 
-      {stickers.map((sticker) => (
+      {/* Hidden stickers aren't drawn, but still stack: the ones above them
+          keep the lift and colours they print with. */}
+      {stickers.filter((sticker) => !sticker.hidden).map((sticker) => (
         <ProjectedSticker
           key={sticker.id}
           source={prepared}
@@ -418,7 +440,8 @@ function ProjectedSticker({
     <mesh
       geometry={patch}
       frustumCulled={false}
-      raycast={placeMode || ghost ? () => undefined : undefined}
+      // Locked stickers let clicks through to the model and stickers below.
+      raycast={placeMode || ghost || sticker.locked ? () => undefined : undefined}
       onClick={(e) => {
         e.stopPropagation()
         if (!ghost) onSelect()

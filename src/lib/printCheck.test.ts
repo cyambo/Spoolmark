@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import {
+  checkPrintability,
+  describePrintCheck,
+  FLAG_GAP,
+  FLAG_SPECK,
+  FLAG_THIN,
+  FLAG_THIN_COLOR,
+  hasPrintIssues,
+  printCheckPixels,
+  thinCells,
+} from './printCheck.js'
+
+/** Grid from rows of characters: '.' empty, digits = colour region. */
+function grid(rows: string[], cell = 0.2) {
+  const gridH = rows.length
+  const gridW = rows[0]!.length
+  const regions = new Int16Array(gridW * gridH)
+  rows.forEach((row, y) => {
+    for (let x = 0; x < gridW; x++) {
+      const ch = row[x]!
+      regions[y * gridW + x] = ch === '.' ? -1 : Number(ch)
+    }
+  })
+  return { gridW, gridH, cellW: cell, cellH: cell, regions }
+}
+
+// thinCells: a 1-cell line is thin for a 2-cell box; a 2×2 block is not.
+{
+  const mask = new Uint8Array([
+    1, 0, 1, 1,
+    1, 0, 1, 1,
+    1, 0, 0, 0,
+  ])
+  const t = thinCells(mask, 4, 3, 2, 2)
+  assert.deepEqual([...t], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+  // Box of 1 cell: nothing is ever thin.
+  assert.ok(thinCells(mask, 4, 3, 1, 1).every((v) => v === 0))
+}
+
+// A one-cell (0.2 mm) stroke on a 0.4 mm nozzle is thin; the 0.4 mm-wide bar is fine.
+{
+  const g = grid([
+    '..........',
+    '.0..00....',
+    '.0..00....',
+    '.0..00....',
+    '..........',
+  ])
+  const check = checkPrintability(g, 0.4, { colors: false })
+  assert.equal(check.printedCells, 9)
+  assert.equal(check.thinCells, 3)
+  assert.equal(check.flags[1 * 10 + 1], FLAG_THIN)
+  assert.equal(check.flags[1 * 10 + 4], 0)
+  // A 0.2 mm nozzle prints both.
+  assert.equal(checkPrintability(g, 0.2, { colors: false }).thinCells, 0)
+  // Default 0.4 mm cells and a 0.4 mm nozzle: one cell is one line.
+  assert.equal(checkPrintability({ ...g, cellW: 0.4, cellH: 0.4 }, 0.4, { colors: false }).thinCells, 0)
+}
+
+// A one-cell slot through a solid block is a gap that closes up. The open
+// space round the sticker (and past the grid edge) is not.
+{
+  const g = grid([
+    '000.000',
+    '000.000',
+    '000.000',
+    '000.000',
+  ])
+  const check = checkPrintability(g, 0.4, { colors: false })
+  assert.equal(check.thinCells, 0)
+  assert.equal(check.gapCells, 4)
+  assert.equal(check.flags[3], FLAG_GAP)
+}
+
+// Colours: a one-cell stripe of colour 1 across colour 0 is a thin colour
+// area; a lone cell of colour 2 is a speck. Single-colour stickers have neither.
+{
+  const g = grid([
+    '00000000',
+    '00000000',
+    '11111111',
+    '00000000',
+    '00000000',
+    '00000200',
+    '00000000',
+    '00000000',
+  ])
+  const check = checkPrintability(g, 0.4, { colors: true })
+  assert.equal(check.thinCells, 0)
+  assert.equal(check.thinColorCells, 8)
+  assert.equal(check.flags[2 * 8 + 3], FLAG_THIN_COLOR)
+  assert.equal(check.specks, 1)
+  assert.equal(check.flags[5 * 8 + 5], FLAG_SPECK)
+  assert.ok(hasPrintIssues(check))
+  const lines = describePrintCheck(check)
+  assert.equal(lines.length, 2)
+  assert.match(lines[1]!, /1 colour speck smaller/)
+
+  const plain = checkPrintability(grid(['0000', '0000', '0000']), 0.4, { colors: true })
+  assert.ok(!hasPrintIssues(plain))
+  assert.deepEqual(describePrintCheck(plain), [])
+}
+
+// Specks at the default 0.4 mm cell: one cell (0.16 mm²) is a speck under a
+// 0.4 mm nozzle (limit 0.32 mm²); two cells are not.
+{
+  const g = grid(
+    [
+      '000000',
+      '010000',
+      '000220',
+      '000000',
+    ],
+    0.4,
+  )
+  const check = checkPrintability(g, 0.4, { colors: true })
+  assert.equal(check.specks, 1)
+  assert.equal(check.speckCells, 1)
+}
+
+// Check image: flagged cells take their mark colour, others fade, empty stays clear.
+{
+  const g = grid(['0.', '..'])
+  const check = checkPrintability(g, 0.4, { colors: false })
+  const px = printCheckPixels(check, 2, 2, (i) => (i === 0 ? [0, 0, 0] : null))
+  assert.equal(px[3], 255)
+  assert.deepEqual([...px.slice(0, 3)], [230, 40, 40], 'a lone 0.2 mm cell is thin')
+  assert.equal(px[7], 0)
+}
+
+console.log('printCheck.test.ts: ok')

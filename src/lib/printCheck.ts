@@ -1,0 +1,309 @@
+/**
+ * Printability check on a sticker's projection grid: the same cells the
+ * preview shows and the export extrudes.
+ *
+ * - Thin detail: parts of the sticker narrower than one extrusion line (the
+ *   nozzle width). A slicer drops or smears them.
+ * - Thin gaps: holes and slots in the sticker narrower than a line. They close up.
+ * - Thin colour areas (filament mode): a colour region narrower than a line,
+ *   inside the sticker. It prints in a neighbouring colour or not at all.
+ * - Specks (filament mode): islands of one colour smaller than about two line
+ *   widths squared. Too small to print as their colour; each one still costs
+ *   a tool change on that layer.
+ *
+ * "Narrower than w" is morphological opening with a w × w box: a cell is wide
+ * enough when some w × w box that holds it lies wholly inside its region.
+ */
+
+export const NOZZLE_OPTIONS_MM = [0.2, 0.4, 0.6, 0.8] as const
+export const DEFAULT_NOZZLE_MM = 0.4
+
+/** Cell flags in PrintCheck.flags. */
+export const FLAG_OK = 0
+export const FLAG_THIN = 1
+export const FLAG_GAP = 2
+export const FLAG_THIN_COLOR = 3
+export const FLAG_SPECK = 4
+
+export type PrintGrid = {
+  gridW: number
+  gridH: number
+  /** Cell size along the sticker's width and height (mm). */
+  cellW: number
+  cellH: number
+  /** Per cell: colour region id (≥ 0), or −1 where nothing prints. */
+  regions: ArrayLike<number>
+}
+
+export type PrintCheck = {
+  nozzleMm: number
+  printedCells: number
+  thinCells: number
+  gapCells: number
+  thinColorCells: number
+  specks: number
+  speckCells: number
+  /** Per cell, one of the FLAG_* values. */
+  flags: Uint8Array
+}
+
+/** Box size (in cells) along each axis that spans one line width. */
+function boxCells(nozzleMm: number, cellMm: number): number {
+  if (!(cellMm > 0)) return 1
+  return Math.max(1, Math.ceil(nozzleMm / cellMm - 1e-6))
+}
+
+/**
+ * Cells of `mask` not covered by any kx × ky box lying wholly in the mask.
+ * `outside` is what lies beyond the grid edge (1 = more of the mask), so a
+ * region running off the edge isn't called thin there.
+ */
+export function thinCells(
+  mask: Uint8Array,
+  w: number,
+  h: number,
+  kx: number,
+  ky: number,
+  outside: 0 | 1 = 0,
+): Uint8Array {
+  const out = new Uint8Array(w * h)
+  if (kx <= 1 && ky <= 1) return out
+  // Pad by the box size so boxes can start outside the grid.
+  const pw = w + 2 * kx
+  const ph = h + 2 * ky
+  const at = (x: number, y: number) => {
+    const gx = x - kx
+    const gy = y - ky
+    if (gx < 0 || gy < 0 || gx >= w || gy >= h) return outside
+    return mask[gy * w + gx]!
+  }
+  // Summed-area table of the padded mask.
+  const sat = new Int32Array((pw + 1) * (ph + 1))
+  for (let y = 0; y < ph; y++) {
+    let row = 0
+    for (let x = 0; x < pw; x++) {
+      row += at(x, y)
+      sat[(y + 1) * (pw + 1) + x + 1] = sat[y * (pw + 1) + x + 1]! + row
+    }
+  }
+  const sum = (s: Int32Array, sw: number, x0: number, y0: number, x1: number, y1: number) =>
+    s[y1 * sw + x1]! - s[y0 * sw + x1]! - s[y1 * sw + x0]! + s[y0 * sw + x0]!
+  // full[x, y]: the box with top-left (x, y) is all mask.
+  const fw = pw - kx + 1
+  const fh = ph - ky + 1
+  const fullSat = new Int32Array((fw + 1) * (fh + 1))
+  for (let y = 0; y < fh; y++) {
+    let row = 0
+    for (let x = 0; x < fw; x++) {
+      row += sum(sat, pw + 1, x, y, x + kx, y + ky) === kx * ky ? 1 : 0
+      fullSat[(y + 1) * (fw + 1) + x + 1] = fullSat[y * (fw + 1) + x + 1]! + row
+    }
+  }
+  for (let gy = 0; gy < h; gy++) {
+    for (let gx = 0; gx < w; gx++) {
+      const i = gy * w + gx
+      if (!mask[i]) continue
+      // Boxes holding padded cell (px, py) start in [px − kx + 1, px] × [py − ky + 1, py].
+      const px = gx + kx
+      const py = gy + ky
+      const x0 = Math.max(0, px - kx + 1)
+      const y0 = Math.max(0, py - ky + 1)
+      const x1 = Math.min(fw, px + 1)
+      const y1 = Math.min(fh, py + 1)
+      if (sum(fullSat, fw + 1, x0, y0, x1, y1) === 0) out[i] = 1
+    }
+  }
+  return out
+}
+
+export function checkPrintability(
+  grid: PrintGrid,
+  nozzleMm: number,
+  options: { colors: boolean },
+): PrintCheck {
+  const { gridW: w, gridH: h, regions } = grid
+  const n = w * h
+  const flags = new Uint8Array(n)
+  const kx = boxCells(nozzleMm, grid.cellW)
+  const ky = boxCells(nozzleMm, grid.cellH)
+
+  const printed = new Uint8Array(n)
+  let printedCells = 0
+  for (let i = 0; i < n; i++) {
+    if ((regions[i] ?? -1) >= 0) {
+      printed[i] = 1
+      printedCells++
+    }
+  }
+  const result: PrintCheck = {
+    nozzleMm,
+    printedCells,
+    thinCells: 0,
+    gapCells: 0,
+    thinColorCells: 0,
+    specks: 0,
+    speckCells: 0,
+    flags,
+  }
+  if (!printedCells) return result
+
+  const thin = thinCells(printed, w, h, kx, ky, 0)
+  const empty = new Uint8Array(n)
+  for (let i = 0; i < n; i++) empty[i] = printed[i] ? 0 : 1
+  const gaps = thinCells(empty, w, h, kx, ky, 1)
+  for (let i = 0; i < n; i++) {
+    if (thin[i]) {
+      flags[i] = FLAG_THIN
+      result.thinCells++
+    } else if (gaps[i]) {
+      flags[i] = FLAG_GAP
+      result.gapCells++
+    }
+  }
+
+  if (!options.colors) return result
+
+  // Colour regions, one opening each. A region that is only thin where the
+  // whole sticker is thin is already flagged.
+  const ids = new Set<number>()
+  for (let i = 0; i < n; i++) if (printed[i]) ids.add(regions[i]!)
+  if (ids.size > 1) {
+    const mask = new Uint8Array(n)
+    for (const id of ids) {
+      for (let i = 0; i < n; i++) mask[i] = regions[i] === id ? 1 : 0
+      const t = thinCells(mask, w, h, kx, ky, 0)
+      for (let i = 0; i < n; i++) {
+        if (t[i] && flags[i] === FLAG_OK) {
+          flags[i] = FLAG_THIN_COLOR
+          result.thinColorCells++
+        }
+      }
+    }
+  }
+
+  // Specks: 4-connected islands of one colour under 2 × nozzle² in area,
+  // inside a sticker that has more than one colour.
+  if (ids.size > 1) {
+    const speckArea = 2 * nozzleMm * nozzleMm
+    const cellArea = grid.cellW * grid.cellH
+    const maxCells = speckArea / cellArea
+    const seen = new Uint8Array(n)
+    const stack: number[] = []
+    const component: number[] = []
+    for (let start = 0; start < n; start++) {
+      if (!printed[start] || seen[start]) continue
+      const id = regions[start]!
+      component.length = 0
+      stack.push(start)
+      seen[start] = 1
+      while (stack.length) {
+        const i = stack.pop()!
+        component.push(i)
+        const x = i % w
+        const y = (i - x) / w
+        const visit = (j: number) => {
+          if (!seen[j] && regions[j] === id) {
+            seen[j] = 1
+            stack.push(j)
+          }
+        }
+        if (x > 0) visit(i - 1)
+        if (x < w - 1) visit(i + 1)
+        if (y > 0) visit(i - w)
+        if (y < h - 1) visit(i + w)
+      }
+      if (component.length < maxCells) {
+        result.specks++
+        for (const i of component) {
+          if (flags[i] === FLAG_OK || flags[i] === FLAG_THIN_COLOR) {
+            if (flags[i] === FLAG_THIN_COLOR) result.thinColorCells--
+            flags[i] = FLAG_SPECK
+            result.speckCells++
+          }
+        }
+      }
+    }
+  }
+
+  return result
+}
+
+/** True when the check found anything worth showing. */
+export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
+  return (
+    !!check &&
+    check.thinCells + check.gapCells + check.thinColorCells + check.speckCells > 0
+  )
+}
+
+function percent(cells: number, of: number): string {
+  const p = (100 * cells) / Math.max(1, of)
+  return p < 1 ? 'under 1%' : `${Math.round(p)}%`
+}
+
+/** One line per kind of problem, for the sticker panel. */
+export function describePrintCheck(check: PrintCheck): string[] {
+  const line = `${check.nozzleMm} mm`
+  const out: string[] = []
+  if (check.thinCells) {
+    out.push(
+      `Detail narrower than a ${line} line (${percent(check.thinCells, check.printedCells)} of the sticker) may not print.`,
+    )
+  }
+  if (check.gapCells) {
+    out.push(`Gaps narrower than a ${line} line will close up.`)
+  }
+  if (check.thinColorCells) {
+    out.push(
+      `Colour areas narrower than a ${line} line (${percent(check.thinColorCells, check.printedCells)}) may print in a neighbouring colour.`,
+    )
+  }
+  if (check.specks) {
+    const side = (Math.SQRT2 * check.nozzleMm).toFixed(1)
+    out.push(
+      `${check.specks} colour speck${check.specks === 1 ? '' : 's'} smaller than about ${side} × ${side} mm — too small to print as their colour.`,
+    )
+  }
+  return out
+}
+
+/** Colours used to mark flagged cells in the check image. */
+export const FLAG_COLORS: Record<number, [number, number, number]> = {
+  [FLAG_THIN]: [230, 40, 40],
+  [FLAG_GAP]: [40, 110, 230],
+  [FLAG_THIN_COLOR]: [240, 140, 20],
+  [FLAG_SPECK]: [200, 30, 200],
+}
+
+/**
+ * RGBA pixels (one per cell, top row first) for the check image: printed
+ * cells in their colour, faded, and flagged cells in their flag colour.
+ */
+export function printCheckPixels(
+  check: PrintCheck,
+  gridW: number,
+  gridH: number,
+  cellRgb: (i: number) => [number, number, number] | null,
+): Uint8ClampedArray<ArrayBuffer> {
+  const px = new Uint8ClampedArray(gridW * gridH * 4)
+  for (let i = 0; i < gridW * gridH; i++) {
+    const o = i * 4
+    const flag = check.flags[i]!
+    const mark = FLAG_COLORS[flag]
+    if (mark) {
+      px[o] = mark[0]
+      px[o + 1] = mark[1]
+      px[o + 2] = mark[2]
+      px[o + 3] = 255
+      continue
+    }
+    const rgb = cellRgb(i)
+    if (!rgb) continue
+    // Fade OK cells toward white so the marks stand out.
+    px[o] = Math.round(rgb[0] * 0.35 + 255 * 0.65)
+    px[o + 1] = Math.round(rgb[1] * 0.35 + 255 * 0.65)
+    px[o + 2] = Math.round(rgb[2] * 0.35 + 255 * 0.65)
+    px[o + 3] = 255
+  }
+  return px
+}

@@ -22,6 +22,7 @@ import {
   isSupportedModelFile,
   legacyNormalizedFrame,
   loadModelGeometry,
+  type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
   dropLightBackground,
@@ -38,12 +39,20 @@ import {
   needsLibraryTd,
 } from '../lib/filamentColors'
 import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
+import { withColorPin } from '../lib/colorPins'
+import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
+const NOZZLE_KEY = 'spoolmark-nozzle-mm'
+
+function loadNozzle(): number {
+  const v = Number(localStorage.getItem(NOZZLE_KEY))
+  return (NOZZLE_OPTIONS_MM as readonly number[]).includes(v) ? v : DEFAULT_NOZZLE_MM
+}
 
 function loadFilaments(): Filament[] {
   try {
@@ -141,7 +150,7 @@ export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
-  const [modelKind, setModelKind] = useState<'stl' | 'obj' | null>(null)
+  const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
@@ -161,6 +170,8 @@ export function useAppStore() {
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
   const [viewResetToken, setViewResetToken] = useState(0)
+  /** Nozzle (line width) the print check measures against. */
+  const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
@@ -274,6 +285,15 @@ export function useAppStore() {
     localStorage.setItem(BASE_COLOR_KEY, baseColor)
   }, [baseColor])
 
+  useEffect(() => {
+    localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
+  }, [nozzleMm])
+
+  const setNozzleMm = useCallback((mm: number) => {
+    setNozzleMmState(mm)
+    setStatus(`Print check: ${mm} mm nozzle`)
+  }, [])
+
   const resolvedBaseFilamentId =
     filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
 
@@ -342,7 +362,7 @@ export function useAppStore() {
   const loadModel = useCallback(
     async (file: File) => {
       if (!isSupportedModelFile(file)) {
-        setStatus('Please choose an .stl or .obj file')
+        setStatus('Please choose an .stl, .obj or .3mf file')
         return
       }
       const kind = detectModelKind(file.name)!
@@ -438,6 +458,10 @@ export function useAppStore() {
   const beginRepositionSticker = useCallback((id: string) => {
     const sticker = stickersRef.current.find((s) => s.id === id)
     if (!sticker) return
+    if (sticker.locked) {
+      setStatus(`${sticker.name} is locked — unlock it to move it`)
+      return
+    }
     pendingImageRef.current = sticker.imageDataUrl
     repositionIdRef.current = id
     setPendingImage(sticker.imageDataUrl)
@@ -527,6 +551,11 @@ export function useAppStore() {
 
   const removeSticker = useCallback(
     (id: string) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (sticker?.locked) {
+        setStatus(`${sticker.name} is locked — unlock it to delete it`)
+        return
+      }
       commitStickers((prev) => prev.filter((s) => s.id !== id))
       setSelectedStickerId((cur) => (cur === id ? null : cur))
       if (repositionIdRef.current === id) clearPlacement()
@@ -537,11 +566,65 @@ export function useAppStore() {
 
   const clearStickers = useCallback(() => {
     if (!stickersRef.current.length) return
-    commitStickers(() => [])
-    setSelectedStickerId(null)
+    // Locked stickers stay: that's what the lock is for.
+    const kept = stickersRef.current.filter((s) => s.locked)
+    commitStickers(() => kept)
+    setSelectedStickerId((cur) => (cur && kept.some((s) => s.id === cur) ? cur : null))
     clearPlacement()
-    setStatus('Cleared all stickers')
+    setStatus(
+      kept.length
+        ? `Cleared unlocked stickers · kept ${kept.length} locked`
+        : 'Cleared all stickers',
+    )
   }, [commitStickers, clearPlacement])
+
+  /** Show or hide a sticker in the 3D view (it is still exported). */
+  const setStickerHidden = useCallback(
+    (id: string, hidden: boolean) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      updateSticker(id, { hidden: hidden || undefined }, { record: true })
+      if (hidden && repositionIdRef.current === id) clearPlacement()
+      setStatus(
+        hidden ? `${sticker.name} hidden in the view — still exported` : `${sticker.name} shown`,
+      )
+    },
+    [updateSticker, clearPlacement],
+  )
+
+  /** Lock a sticker: no clicks in the view, no moves, edits or deletes. */
+  const setStickerLocked = useCallback(
+    (id: string, locked: boolean) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      updateSticker(id, { locked: locked || undefined }, { record: true })
+      if (locked && repositionIdRef.current === id) clearPlacement()
+      setStatus(locked ? `${sticker.name} locked` : `${sticker.name} unlocked`)
+    },
+    [updateSticker, clearPlacement],
+  )
+
+  /**
+   * Filament mode: print the cells the match gave colour `from` in colour `to`
+   * instead (recipe keys); `to` null goes back to the automatic match.
+   */
+  const setColorPin = useCallback(
+    (id: string, from: string, to: string | null) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      updateSticker(id, { colorPins: withColorPin(sticker.colorPins, from, to) }, { record: true })
+      setStatus(to && to !== from ? 'Colour pinned' : 'Colour back to automatic')
+    },
+    [updateSticker],
+  )
+
+  const clearColorPins = useCallback(
+    (id: string) => {
+      updateSticker(id, { colorPins: undefined }, { record: true })
+      setStatus('All colours back to automatic')
+    },
+    [updateSticker],
+  )
 
   const duplicateSticker = useCallback(
     (id: string) => {
@@ -556,6 +639,9 @@ export function useAppStore() {
         ),
         position: [...src.position] as [number, number, number],
         normal: [...src.normal] as [number, number, number],
+        // A copy is for editing: it starts unlocked and visible.
+        locked: undefined,
+        hidden: undefined,
       }
       commitStickers((prev) => {
         const i = prev.findIndex((s) => s.id === id)
@@ -706,7 +792,7 @@ export function useAppStore() {
       const project = parseProject(text)
 
       let nextUrl: string | null = null
-      let nextKind: 'stl' | 'obj' | null = null
+      let nextKind: ModelKind | null = null
       let stickers = project.stickers
       // Everything that can fail happens before the current model is touched:
       // a project that won't open leaves the open one as it was.
@@ -821,6 +907,12 @@ export function useAppStore() {
     dropBackgroundOnSelected,
     moveSticker,
     setStickerMode,
+    setStickerHidden,
+    setStickerLocked,
+    setColorPin,
+    clearColorPins,
+    nozzleMm,
+    setNozzleMm,
     undo,
     redo,
     canUndo,

@@ -26,6 +26,13 @@ const B = [sticker('a'), sticker('b')]
 assert.ok(sameStickers(A, [sticker('a')]), 'equal by value, not identity')
 assert.ok(!sameStickers(A, [sticker('a', { position: [0, 0, 1] })]))
 assert.ok(!sameStickers(A, [sticker('a', { cellMm: 0.6 })]), 'optional fields count')
+assert.ok(
+  sameStickers([sticker('a', { colorPins: { x: 'y' } })], [sticker('a', { colorPins: { x: 'y' } })]),
+  'colour pins compare by value',
+)
+assert.ok(
+  !sameStickers([sticker('a', { colorPins: { x: 'y' } })], [sticker('a', { colorPins: { x: 'z' } })]),
+)
 assert.ok(!sameStickers(A, B))
 
 // A repeated checkpoint doesn't add a step.

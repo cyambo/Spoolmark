@@ -97,6 +97,16 @@ export interface Sticker {
    * colour sample in the preview and in every export.
    */
   cellMm?: number
+  /**
+   * Filament mode: colour pins. Maps a colour the automatic match picked to the
+   * colour to print it in instead, both as filament-id recipe keys (see
+   * `mixKey`). Pins whose filaments are gone are ignored. Missing = all auto.
+   */
+  colorPins?: Record<string, string>
+  /** Not drawn in the 3D view. Hidden stickers are still exported and still stack. */
+  hidden?: boolean
+  /** Can't be clicked in the view, moved, edited or deleted until unlocked. */
+  locked?: boolean
 }
 
 export interface AppState {
