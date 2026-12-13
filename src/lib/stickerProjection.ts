@@ -1371,6 +1371,48 @@ export function stickerChamfer(
 }
 
 /**
+ * 1D squared Euclidean distance transform (Felzenszwalb & Huttenlocher) of
+ * `f[0..n)` sampled every `step` mm: out[q] = min over p of f[p] + ((q − p)·step)².
+ * `at` and `cut` are scratch space of at least n and n + 1.
+ */
+function squaredDistance1d(
+  f: Float64Array,
+  n: number,
+  step: number,
+  out: Float64Array,
+  at: Int32Array,
+  cut: Float64Array,
+) {
+  const s2 = step * step
+  let k = -1
+  for (let q = 0; q < n; q++) {
+    if (f[q] === Infinity) continue
+    // Where parabola q overtakes the last kept one (in sample units).
+    let x = -Infinity
+    while (k >= 0) {
+      const p = at[k]
+      x = (f[q] + q * q * s2 - (f[p] + p * p * s2)) / (2 * s2 * (q - p))
+      if (x > cut[k]) break
+      k--
+    }
+    k++
+    at[k] = q
+    cut[k] = k === 0 ? -Infinity : x
+  }
+  if (k < 0) {
+    out.fill(Infinity, 0, n)
+    return
+  }
+  cut[k + 1] = Infinity
+  let j = 0
+  for (let q = 0; q < n; q++) {
+    while (cut[j + 1] < q) j++
+    const d = q - at[j]
+    out[q] = d * d * s2 + f[at[j]]
+  }
+}
+
+/**
  * Drop (mm) at every grid vertex for a chamfer around the outline of `solid`
  * (gridW * gridH cells, 1 = printed). The outline is every vertex a printed
  * cell shares with an empty one (or the grid edge); the drop falls linearly
@@ -1417,33 +1459,33 @@ export function chamferVertexDrops(
     }
   }
 
-  // Distance to the nearest outline vertex, only out to the chamfer width:
-  // everything further in keeps its full height.
+  // Distance from each vertex to the nearest outline vertex, capped at the
+  // chamfer width: everything further in keeps its full height. An exact
+  // Euclidean distance transform: its cost does not grow with the width.
+  // (Searching a width-sized window round every outline vertex took ~100 ms
+  // per chamfer slider step on fine grids with detailed outlines.)
   const width = spec.widthMm
-  const dist = new Float32Array(cols * rows).fill(width)
   const cw = Math.max(cellW, 1e-6)
   const ch = Math.max(cellH, 1e-6)
-  const ri = Math.min(cols, Math.ceil(width / cw))
-  const rj = Math.min(rows, Math.ceil(width / ch))
-  for (let k = 0; k < outline.length; k += 2) {
-    const oi = outline[k]
-    const oj = outline[k + 1]
-    dist[oj * cols + oi] = 0
-    const j0 = Math.max(0, oj - rj)
-    const j1 = Math.min(rows - 1, oj + rj)
-    const i0 = Math.max(0, oi - ri)
-    const i1 = Math.min(cols - 1, oi + ri)
-    for (let j = j0; j <= j1; j++) {
-      const dy = (j - oj) * ch
-      const row = j * cols
-      for (let i = i0; i <= i1; i++) {
-        if (kind[row + i] !== 1) continue
-        const dx = (i - oi) * cw
-        const d = Math.sqrt(dx * dx + dy * dy)
-        if (d < dist[row + i]) dist[row + i] = d
-      }
-    }
+  const sq = new Float64Array(cols * rows).fill(Infinity)
+  for (let k = 0; k < outline.length; k += 2) sq[outline[k + 1] * cols + outline[k]] = 0
+  const line = new Float64Array(Math.max(cols, rows))
+  const out = new Float64Array(Math.max(cols, rows))
+  const at = new Int32Array(Math.max(cols, rows))
+  const cut = new Float64Array(Math.max(cols, rows) + 1)
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) line[j] = sq[j * cols + i]
+    squaredDistance1d(line, rows, ch, out, at, cut)
+    for (let j = 0; j < rows; j++) sq[j * cols + i] = out[j]
   }
+  for (let j = 0; j < rows; j++) {
+    const row = j * cols
+    for (let i = 0; i < cols; i++) line[i] = sq[row + i]
+    squaredDistance1d(line, cols, cw, out, at, cut)
+    for (let i = 0; i < cols; i++) sq[row + i] = out[i]
+  }
+  const dist = new Float32Array(cols * rows)
+  for (let v = 0; v < dist.length; v++) dist[v] = kind[v] === 1 ? Math.min(width, Math.sqrt(sq[v])) : 0
 
   for (let v = 0; v < drop.length; v++) {
     if (kind[v] === 0) {

@@ -325,9 +325,56 @@ function testProjectFileRoundTrip() {
   assert.equal(parsed.stickers[1].chamferMm, undefined)
 }
 
+/**
+ * The drops come from an exact distance transform: they match measuring
+ * every vertex against every outline vertex, on irregular outlines and
+ * non-square cells, at any chamfer width.
+ */
+function testDropsMatchBruteForce() {
+  let seed = 7
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+  for (let trial = 0; trial < 24; trial++) {
+    const gridW = 4 + Math.floor(rand() * 40)
+    const gridH = 4 + Math.floor(rand() * 40)
+    const cellW = 0.05 + rand()
+    const cellH = 0.05 + rand()
+    const widthMm = 0.1 + rand() * 3
+    const solid = Uint8Array.from({ length: gridW * gridH }, () => (trial % 4 === 0 || rand() < 0.7 ? 1 : 0))
+    const drop = chamferVertexDrops({ gridW, gridH, cellW, cellH }, solid, { widthMm, edgeDropMm: 0.6 }, 'edge')
+
+    const cols = gridW + 1
+    const rows = gridH + 1
+    const on = (x: number, y: number) => x >= 0 && y >= 0 && x < gridW && y < gridH && solid[y * gridW + x] === 1
+    const kind = new Uint8Array(cols * rows)
+    const outline: number[] = []
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const near = [on(i - 1, j - 1), on(i, j - 1), on(i, j), on(i - 1, j)]
+        if (!near.some(Boolean)) continue
+        kind[j * cols + i] = near.every(Boolean) ? 1 : 2
+        if (kind[j * cols + i] === 2) outline.push(i, j)
+      }
+    }
+    for (let v = 0; v < drop.length; v++) {
+      let expected = 0.6
+      if (kind[v]) {
+        let d = kind[v] === 2 ? 0 : widthMm
+        const i = v % cols
+        const j = Math.floor(v / cols)
+        for (let k = 0; k < outline.length; k += 2) {
+          d = Math.min(d, Math.hypot((outline[k] - i) * cellW, (outline[k + 1] - j) * cellH))
+        }
+        expected = Math.max(0, 1 - d / widthMm) * 0.6
+      }
+      assert.ok(Math.abs(drop[v] - expected) < 1e-5, `trial ${trial} vertex ${v}: ${drop[v]} vs ${expected}`)
+    }
+  }
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['spec', testSpec],
   ['vertexDrops', testVertexDrops],
+  ['dropsMatchBruteForce', testDropsMatchBruteForce],
   ['raiseShellBeveledAndManifold', testRaiseShellBeveledAndManifold],
   ['noChamferUnchanged', testNoChamferUnchanged],
   ['multiColourOnlyOutlineBeveled', testMultiColourOnlyOutlineBeveled],
