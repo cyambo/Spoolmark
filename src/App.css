@@ -878,3 +878,63 @@ input[type='color'] {
   border-radius: 4px;
   background: #fff;
 }
+
+.import-dialog {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  padding: 0;
+  width: min(320px, calc(100vw - 2rem));
+}
+
+.import-dialog::backdrop {
+  background: rgba(28, 25, 21, 0.35);
+}
+
+.import-dialog-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.import-dialog-body h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.import-dialog-swatch {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.35);
+}
+
+.import-dialog-name {
+  margin: 0;
+  font-weight: 500;
+}
+
+.import-dialog-stats {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+}
+
+.import-dialog-stats dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.import-dialog-stats dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}

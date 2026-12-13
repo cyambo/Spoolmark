@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../lib/td1s'
 import { exportPrintableGlb } from '../lib/exportGlb'
@@ -189,6 +189,19 @@ export function Sidebar({
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
   const [scanning, setScanning] = useState(false)
+  const [imported, setImported] = useState<{
+    name: string
+    color: string
+    td: number
+    hasColor: boolean
+  } | null>(null)
+  const importedDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = importedDialog.current
+    if (!d) return
+    if (imported && !d.open) d.showModal()
+    else if (!imported && d.open) d.close()
+  }, [imported])
   const scanAbort = useRef<AbortController | null>(null)
   const [exporting, setExporting] = useState(false)
   /** When on, width/height sliders stay proportional (equal when square). */
@@ -317,6 +330,7 @@ export function Sidebar({
       const name = manualName.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
       store.addFilament({ name, color, td: m.td, source: 'td1s' })
       setManualName('')
+      setImported({ name, color, td: m.td, hasColor: m.hasColor })
       store.setStatus(
         m.hasColor
           ? `Scanned ${m.color} · TD ${m.td}`
@@ -1536,6 +1550,39 @@ export function Sidebar({
         {store.status && <p className="status">{store.status}</p>}
 
       </aside>
+      <dialog
+        ref={importedDialog}
+        className="import-dialog"
+        aria-labelledby="import-dialog-title"
+        onClose={() => setImported(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setImported(null)
+        }}
+      >
+        {imported ? (
+          <form method="dialog" className="import-dialog-body">
+            <h2 id="import-dialog-title">Imported filament</h2>
+            <div className="import-dialog-swatch" style={{ background: imported.color }} />
+            <p className="import-dialog-name">{imported.name}</p>
+            <dl className="import-dialog-stats">
+              <div>
+                <dt>Color</dt>
+                <dd>{imported.color}</dd>
+              </div>
+              <div>
+                <dt>TD</dt>
+                <dd>{imported.td}</dd>
+              </div>
+            </dl>
+            {!imported.hasColor ? (
+              <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
+            ) : null}
+            <button type="submit" className="btn primary wide" autoFocus>
+              OK
+            </button>
+          </form>
+        ) : null}
+      </dialog>
     </>
   )
 }
