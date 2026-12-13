@@ -523,15 +523,18 @@ function ProjectedSticker({
         }}
         renderOrder={renderOrder}
       >
-        <meshBasicMaterial
+        {/* Lit like the model, so a thick sticker's sides shade apart from
+            its top and it reads as a solid, not a flat card. */}
+        <meshStandardMaterial
           map={texture}
+          roughness={0.6}
+          metalness={0}
           transparent
           opacity={ghost ? 0.75 : 1}
           depthWrite={false}
           // Equal depth passes, so the pre-pass's nearest surface draws.
           depthFunc={THREE.LessEqualDepth}
           depthTest
-          toneMapped={false}
           color={selected ? '#ffe8d8' : '#ffffff'}
           polygonOffset
           polygonOffsetFactor={offset}
