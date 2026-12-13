@@ -47,6 +47,27 @@ export function stickerDepthMm(
   return Math.max(0.05, shellMm)
 }
 
+/** Thinnest and thickest the Thickness slider (colour and raise) goes, mm. */
+export const MIN_THICKNESS_MM = 0.1
+export const MAX_THICKNESS_MM = 3
+
+/**
+ * Colour and raise share one thickness: the Thickness slider sets both
+ * stored fields. This is the value it shows (an inset has its own depth).
+ */
+export function stickerThicknessMm(sticker: {
+  mode: StickerMode | string
+  raiseMm: number
+  shellMm: number
+}): number {
+  return normalizeStickerMode(sticker.mode) === 'raise' ? sticker.raiseMm : sticker.shellMm
+}
+
+/** The fields to store for a thickness: colour and raise both carry it. */
+export function thicknessPatch(mm: number): { raiseMm: number; shellMm: number } {
+  return { raiseMm: mm, shellMm: mm }
+}
+
 /** TD-matching thickness: raise uses raiseMm, inset insetMm, color shellMm. */
 export function stickerMatchThicknessMm(sticker: {
   mode: StickerMode | string
