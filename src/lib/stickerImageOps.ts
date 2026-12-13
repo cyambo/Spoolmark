@@ -33,8 +33,9 @@ export async function flipImageDataUrl(
 }
 
 /**
- * Drop near-white (or near-corner) background to transparency.
- * Matches Filafy / Layerpaint "drop background" for logos on white.
+ * Make near-white pixels transparent (every channel ≥ `threshold`, default
+ * 240), for logos on a white background. Only near-white is removed, wherever
+ * it is in the image: other background colours stay.
  */
 export async function dropLightBackground(
   src: string,
@@ -75,13 +76,30 @@ export interface TextStickerOptions {
   padding?: number
 }
 
+const DEFAULT_TEXT_FONT = 'IBM Plex Sans, system-ui, sans-serif'
+
+/**
+ * Make sure the text sticker's font is loaded before it is drawn. A canvas
+ * never waits for web fonts: before the first use of a weight it silently
+ * draws with a fallback font.
+ */
+export async function ensureTextStickerFont(options: Pick<TextStickerOptions, 'bold' | 'fontFamily'>) {
+  if (typeof document === 'undefined' || !document.fonts?.load) return
+  const weight = (options.bold ?? true) ? '700' : '400'
+  try {
+    await document.fonts.load(`${weight} 128px ${options.fontFamily ?? DEFAULT_TEXT_FONT}`)
+  } catch {
+    // Draw with whatever is available.
+  }
+}
+
 /** Rasterize typed text to a transparent PNG data URL for sticker placement. */
 export function renderTextSticker(options: TextStickerOptions): string {
   const text = options.text.trim()
   if (!text) throw new Error('Enter some text')
   const color = options.color ?? '#1A1A1A'
   const bold = options.bold ?? true
-  const fontFamily = options.fontFamily ?? 'IBM Plex Sans, system-ui, sans-serif'
+  const fontFamily = options.fontFamily ?? DEFAULT_TEXT_FONT
   const padding = options.padding ?? 24
   const fontSize = 128
 

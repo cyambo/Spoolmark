@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import * as THREE from 'three'
 import { Sidebar } from './components/Sidebar'
@@ -45,45 +45,49 @@ export default function App() {
     }
   }, [store])
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableTarget(e.target)) return
-      const mod = e.metaKey || e.ctrlKey
-      const key = e.key.toLowerCase()
+  // Reads the latest store on each key press; the listener is added once.
+  // (useAppStore returns a new object every render, so with `store` as an
+  // effect dependency the listener was removed and re-added on every render.)
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (isEditableTarget(e.target)) return
+    const mod = e.metaKey || e.ctrlKey
+    const key = e.key.toLowerCase()
 
-      if (mod && key === 'z' && !e.shiftKey) {
-        e.preventDefault()
-        store.undo()
-        return
-      }
-      if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
-        e.preventDefault()
-        store.redo()
-        return
-      }
-      if (e.key === 'Escape' && store.placeMode) {
-        e.preventDefault()
-        store.cancelPlaceMode()
-        return
-      }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedStickerId) {
-        e.preventDefault()
-        store.removeSticker(store.selectedStickerId)
-        return
-      }
-      if (mod && key === 'd' && store.selectedStickerId) {
-        e.preventDefault()
-        store.duplicateSticker(store.selectedStickerId)
-        return
-      }
-      if (key === 'r' && !mod && store.selectedStickerId && store.modelUrl) {
-        e.preventDefault()
-        store.beginRepositionSticker(store.selectedStickerId)
-      }
+    if (mod && key === 'z' && !e.shiftKey) {
+      e.preventDefault()
+      store.undo()
+      return
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [store])
+    if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+      e.preventDefault()
+      store.redo()
+      return
+    }
+    if (e.key === 'Escape' && store.placeMode) {
+      e.preventDefault()
+      store.cancelPlaceMode()
+      return
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedStickerId) {
+      e.preventDefault()
+      store.removeSticker(store.selectedStickerId)
+      return
+    }
+    if (mod && key === 'd' && store.selectedStickerId) {
+      e.preventDefault()
+      store.duplicateSticker(store.selectedStickerId)
+      return
+    }
+    if (key === 'r' && !mod && store.selectedStickerId && store.modelUrl) {
+      e.preventDefault()
+      store.beginRepositionSticker(store.selectedStickerId)
+    }
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKeyDown(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null

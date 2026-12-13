@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {
+  copyStickerName,
   modelUpAxis,
+  nextStickerName,
   rotationAfterMove,
   sizeForAspect,
   uprightRotation,
@@ -104,4 +106,17 @@ console.log(`All ${tests.length} passed`)
   }
   assert.ok(wrapped > 0, 'test should include a case past ±180°')
   console.log('rotation wrap: ok')
+}
+
+// New sticker names never repeat one in use, even after a delete.
+{
+  assert.equal(nextStickerName([]), 'Sticker 1')
+  assert.equal(nextStickerName(['Sticker 1', 'Sticker 3']), 'Sticker 4', 'after deleting Sticker 2')
+  assert.equal(nextStickerName(['Logo', 'Sticker 2']), 'Sticker 3')
+  assert.equal(nextStickerName(['Logo', 'Text']), 'Sticker 3')
+  assert.equal(copyStickerName('Logo', ['Logo']), 'Logo copy')
+  assert.equal(copyStickerName('Logo', ['Logo', 'Logo copy']), 'Logo copy 2')
+  assert.equal(copyStickerName('Logo copy', ['Logo', 'Logo copy']), 'Logo copy 2', 'copy of a copy')
+  assert.equal(copyStickerName('Logo copy 2', ['Logo', 'Logo copy', 'Logo copy 2']), 'Logo copy 3')
+  console.log('sticker names: ok')
 }

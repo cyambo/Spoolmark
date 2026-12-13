@@ -21,7 +21,13 @@ export const FILAMENTCOLORS_LICENSE =
   'https://creativecommons.org/licenses/by/4.0/'
 export const FILAMENTCOLORS_ATTRIBUTION =
   'Swatch data from FilamentColors.xyz (Joe Kaufeld & contributors), licensed CC BY 4.0.'
-export const FILAMENTCOLORS_SNAPSHOT_URL = '/data/filamentcolors-swatches.json'
+/**
+ * The bundled snapshot, under the app's base path (Vite's BASE_URL; '/' on
+ * spoolmark.com) so it still loads if the app is served from a sub-path.
+ */
+export const FILAMENTCOLORS_SNAPSHOT_URL = `${
+  (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
+}data/filamentcolors-swatches.json`
 
 type SnapshotFile = {
   source?: string

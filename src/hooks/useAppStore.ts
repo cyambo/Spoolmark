@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 import {
+  copyStickerName,
+  nextStickerName,
   normalizeStickerMode,
   rotationAfterMove,
   sizeForAspect,
@@ -23,6 +25,7 @@ import {
 } from '../lib/loadModelGeometry'
 import {
   dropLightBackground,
+  ensureTextStickerFont,
   fileToStickerDataUrl,
   flipImageDataUrl,
   renderTextSticker,
@@ -113,11 +116,11 @@ function cloneStickers(stickers: Sticker[]): Sticker[] {
   }))
 }
 
-function defaultStickerFields(imageDataUrl: string, index: number, filamentCount: number): Sticker {
+function defaultStickerFields(imageDataUrl: string, name: string, filamentCount: number): Sticker {
   const n = Math.max(1, filamentCount)
   return {
     id: crypto.randomUUID(),
-    name: `Sticker ${index + 1}`,
+    name,
     imageDataUrl,
     position: [0, 0, 0],
     normal: [0, 0, 1],
@@ -477,7 +480,11 @@ export function useAppStore() {
       const image = pendingImageRef.current
       if (!image) return
       const sticker = {
-        ...defaultStickerFields(image, stickersRef.current.length, filaments.length),
+        ...defaultStickerFields(
+          image,
+          nextStickerName(stickersRef.current.map((s) => s.name)),
+          filaments.length,
+        ),
         position: hit.position,
         normal: hit.normal,
         rotation: hit.up ? uprightRotation(hit.normal, hit.up) : 0,
@@ -543,7 +550,10 @@ export function useAppStore() {
       const copy: Sticker = {
         ...src,
         id: crypto.randomUUID(),
-        name: `${src.name} copy`,
+        name: copyStickerName(
+          src.name,
+          stickersRef.current.map((s) => s.name),
+        ),
         position: [...src.position] as [number, number, number],
         normal: [...src.normal] as [number, number, number],
       }
@@ -615,7 +625,8 @@ export function useAppStore() {
   }, [selectedStickerId, commitStickers])
 
   const beginPlaceTextSticker = useCallback(
-    (options: TextStickerOptions) => {
+    async (options: TextStickerOptions) => {
+      await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
       beginPlaceSticker(dataUrl)
       setStatus('Click the model to place the text sticker')
