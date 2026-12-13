@@ -684,6 +684,16 @@ input[type='color'] {
   flex: none;
 }
 
+.text-sticker-panel .font-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .text-sticker-preview {
   padding: 0.35rem 0.55rem;
   border: 1px dashed var(--line);

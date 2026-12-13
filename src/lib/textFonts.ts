@@ -6,7 +6,7 @@
  * server, and only when the user asks to load one.
  */
 
-export type TextFontSource = 'builtin' | 'system' | 'google'
+export type TextFontSource = 'builtin' | 'system' | 'google' | 'upload'
 
 export interface BuiltinFont {
   label: string
@@ -198,4 +198,28 @@ export function loadGoogleFont(name: string): Promise<void> {
   googleLoads.set(family, load)
   load.catch(() => googleLoads.delete(family))
   return load
+}
+
+/** File types the font upload accepts. */
+export const FONT_FILE_ACCEPT = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2'
+
+let uploadCount = 0
+
+/**
+ * Register a font file the user picked, entirely in the browser, and return
+ * the family name to draw it with. Rejects if the file isn't a usable font.
+ */
+export async function loadFontFile(file: File): Promise<string> {
+  const base = file.name.replace(/\.[^.]+$/, '').replace(/["'\\;{}<>]/g, '').trim() || 'Font'
+  // A unique name, so two uploads (or an upload named like an installed
+  // font) never shadow each other.
+  const family = `${base.slice(0, 60)} (uploaded ${++uploadCount})`
+  const face = new FontFace(family, await file.arrayBuffer())
+  try {
+    await face.load()
+  } catch {
+    throw new Error(`“${file.name}” isn't a font file this browser can read`)
+  }
+  document.fonts.add(face)
+  return family
 }

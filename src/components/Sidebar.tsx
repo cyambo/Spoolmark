@@ -49,12 +49,14 @@ import { mixKey } from '../lib/colorPins'
 import {
   BUILTIN_TEXT_FONTS,
   COMMON_SYSTEM_FONTS,
+  FONT_FILE_ACCEPT,
   POPULAR_GOOGLE_FONTS,
   canListSystemFonts,
   cleanFontFamily,
   familyToCss,
   isFontAvailable,
   listSystemFonts,
+  loadFontFile,
   loadGoogleFont,
   type TextFontSource,
 } from '../lib/textFonts'
@@ -246,6 +248,11 @@ export function Sidebar({
   const [googleLoaded, setGoogleLoaded] = useState<string | null>(null)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [fontError, setFontError] = useState<string | null>(null)
+  /** Uploaded font: the file's name and the family it was registered as. */
+  const [uploadedFont, setUploadedFont] = useState<{ fileName: string; family: string } | null>(
+    null,
+  )
+  const fontFileInput = useRef<HTMLInputElement>(null)
   const systemFontFamily = cleanFontFamily(systemFont)
   const googleFontFamily = cleanFontFamily(googleFont)
   const systemFontMissing = useMemo(
@@ -259,9 +266,13 @@ export function Sidebar({
         ? systemFontFamily
           ? familyToCss(systemFontFamily)
           : null
-        : googleLoaded && googleLoaded === googleFontFamily
-          ? familyToCss(googleLoaded)
-          : null
+        : textFontSource === 'upload'
+          ? uploadedFont
+            ? familyToCss(uploadedFont.family)
+            : null
+          : googleLoaded && googleLoaded === googleFontFamily
+            ? familyToCss(googleLoaded)
+            : null
   const fetchGoogleFont = async (): Promise<string | null> => {
     if (!googleFontFamily) {
       setFontError('Enter a Google Fonts family name')
@@ -985,6 +996,7 @@ export function Sidebar({
                   <option value="builtin">Built-in</option>
                   <option value="system">Installed on this computer</option>
                   <option value="google">Google Fonts</option>
+                  <option value="upload">Font file…</option>
                 </select>
               </label>
               {textFontSource === 'builtin' && (
@@ -1080,6 +1092,37 @@ export function Sidebar({
                   </p>
                 </>
               )}
+              {textFontSource === 'upload' && (
+                <div className="font-name-row">
+                  <input
+                    ref={fontFileInput}
+                    type="file"
+                    accept={FONT_FILE_ACCEPT}
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (!file) return
+                      setFontError(null)
+                      loadFontFile(file)
+                        .then((family) => setUploadedFont({ fileName: file.name, family }))
+                        .catch((err) =>
+                          setFontError(err instanceof Error ? err.message : 'Font failed to load'),
+                        )
+                    }}
+                  />
+                  <span className="font-file-name">
+                    {uploadedFont ? uploadedFont.fileName : 'TTF, OTF, WOFF or WOFF2'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => fontFileInput.current?.click()}
+                  >
+                    {uploadedFont ? 'Change…' : 'Choose file…'}
+                  </button>
+                </div>
+              )}
               {fontError && <p className="hint warn">{fontError}</p>}
               {textFontCss && (
                 <div
@@ -1116,7 +1159,8 @@ export function Sidebar({
                     !store.modelUrl ||
                     !textValue.trim() ||
                     googleLoading ||
-                    (textFontSource === 'system' && !systemFontFamily)
+                    (textFontSource === 'system' && !systemFontFamily) ||
+                    (textFontSource === 'upload' && !uploadedFont)
                   }
                   onClick={async () => {
                     const fontFamily =
