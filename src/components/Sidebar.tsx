@@ -190,12 +190,20 @@ export function Sidebar({
   const [manualTd, setManualTd] = useState('')
   const [scanning, setScanning] = useState(false)
   const [imported, setImported] = useState<{
+    id: string
+    defaultName: string
     name: string
     color: string
     td: number
     hasColor: boolean
   } | null>(null)
   const importedDialog = useRef<HTMLDialogElement>(null)
+  const closeImported = () => {
+    if (imported && !imported.name.trim()) {
+      store.updateFilament(imported.id, { name: imported.defaultName })
+    }
+    setImported(null)
+  }
   useEffect(() => {
     const d = importedDialog.current
     if (!d) return
@@ -328,9 +336,9 @@ export function Sidebar({
       // TD-0 measures TD only: keep the colour picked in the Add row.
       const color = m.hasColor ? m.color : manualColor.toUpperCase()
       const name = manualName.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
-      store.addFilament({ name, color, td: m.td, source: 'td1s' })
+      const added = store.addFilament({ name, color, td: m.td, source: 'td1s' })
       setManualName('')
-      setImported({ name, color, td: m.td, hasColor: m.hasColor })
+      setImported({ id: added.id, defaultName: name, name, color, td: m.td, hasColor: m.hasColor })
       store.setStatus(
         m.hasColor
           ? `Scanned ${m.color} · TD ${m.td}`
@@ -1554,16 +1562,30 @@ export function Sidebar({
         ref={importedDialog}
         className="import-dialog"
         aria-labelledby="import-dialog-title"
-        onClose={() => setImported(null)}
+        onClose={() => closeImported()}
         onClick={(e) => {
-          if (e.target === e.currentTarget) setImported(null)
+          if (e.target === e.currentTarget) closeImported()
         }}
       >
         {imported ? (
           <form method="dialog" className="import-dialog-body">
             <h2 id="import-dialog-title">Imported filament</h2>
             <div className="import-dialog-swatch" style={{ background: imported.color }} />
-            <p className="import-dialog-name">{imported.name}</p>
+            <label className="import-dialog-name">
+              <span className="meta">Name</span>
+              <input
+                type="text"
+                value={imported.name}
+                placeholder={imported.defaultName}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  const name = e.target.value
+                  setImported({ ...imported, name })
+                  store.updateFilament(imported.id, { name: name.trim() || imported.defaultName })
+                }}
+              />
+            </label>
             <dl className="import-dialog-stats">
               <div>
                 <dt>Color</dt>
@@ -1577,7 +1599,7 @@ export function Sidebar({
             {!imported.hasColor ? (
               <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
             ) : null}
-            <button type="submit" className="btn primary wide" autoFocus>
+            <button type="submit" className="btn primary wide">
               OK
             </button>
           </form>

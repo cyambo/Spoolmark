@@ -916,8 +916,26 @@ input[type='color'] {
 }
 
 .import-dialog-name {
-  margin: 0;
-  font-weight: 500;
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  text-align: left;
+}
+
+.import-dialog-name input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.import-dialog-name input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 1px;
 }
 
 .import-dialog-stats {
