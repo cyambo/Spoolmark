@@ -2,12 +2,21 @@ import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { applyDragRotation, cancelViewTween, stepViewTween } from '../lib/viewOrientation'
+import {
+  applyDragRotation,
+  cancelViewTween,
+  orientationFacing,
+  startViewTween,
+  stepViewTween,
+} from '../lib/viewOrientation'
+
+const TOP = new THREE.Vector3(0, 1, 0)
 
 /**
  * Fixed camera: drag rotates the model group (trackball-ish).
  * Wheel scales the model. Does not move the camera.
- * `resetToken` bumps restore identity rotation + unit scale.
+ * The model starts unrotated; each `resetToken` bump (Reset view) restores unit scale
+ * and turns the model to the top view.
  * Also drives the smooth turns the view cube starts.
  */
 export function ModelRotator({
@@ -42,8 +51,9 @@ export function ModelRotator({
     scale.current = 1
     if (group.current) {
       cancelViewTween(group.current)
-      group.current.quaternion.identity()
       group.current.scale.setScalar(1)
+      if (resetToken > 0) startViewTween(group.current, orientationFacing(TOP))
+      else group.current.quaternion.identity()
     }
   }, [resetToken, group])
 
