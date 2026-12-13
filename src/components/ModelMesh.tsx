@@ -316,6 +316,13 @@ export function ModelMesh({
           source={prepared}
           sticker={ghostSticker}
           stickers={stickers}
+          // Where the click puts it: a moved sticker keeps its place in the
+          // stack, a new one goes on top. The ghost rides the same lift.
+          stackAt={
+            movingSticker
+              ? stickers.findIndex((s) => s.id === movingSticker.id)
+              : stickers.length
+          }
           selected={false}
           placeMode
           ghost
@@ -337,6 +344,7 @@ function ProjectedSticker({
   selected,
   placeMode,
   ghost,
+  stackAt,
   colorMode,
   filaments,
   objectFilament,
@@ -349,18 +357,22 @@ function ProjectedSticker({
   selected: boolean
   placeMode: boolean
   ghost?: boolean
+  /** Stack position for a sticker not in `stickers` (the hover ghost). */
+  stackAt?: number
   colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
   baseColor: string
   onSelect: () => void
 }) {
-  const stackIndex = stickers.findIndex((s) => s.id === sticker.id)
+  const stackIndex = ghost ? (stackAt ?? stickers.length) : stickers.findIndex((s) => s.id === sticker.id)
   const displayUrl = usePosterizedImage(
     sticker.imageDataUrl,
     filaments,
     sticker.maxColors,
-    colorMode === 'filament' && !ghost,
+    // The ghost matches over the object alone (its stack would re-resolve on
+    // every move), so its colours are close to, not exactly, the placed ones.
+    colorMode === 'filament',
     objectFilament,
     stickerMatchThicknessMm(sticker),
     !ghost && colorMode === 'filament'
@@ -375,7 +387,7 @@ function ProjectedSticker({
     layers: ResolvedStackLayer[] | null
     fallbackLift: number
   } | null>(null)
-  const stacked = !ghost && stackIndex > 0
+  const stacked = stackIndex > 0
 
   useEffect(() => {
     if (!stacked) return
@@ -468,7 +480,7 @@ function ProjectedSticker({
       <meshBasicMaterial
         map={texture}
         transparent
-        opacity={ghost ? 0.55 : 1}
+        opacity={ghost ? 0.75 : 1}
         depthWrite={false}
         depthTest
         toneMapped={false}

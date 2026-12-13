@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   buildProjectedPreviewPatch,
   GHOST_GRID,
+  ghostGridOverride,
   projectFieldForSticker,
 } from './projectedStickers'
 import type { Sticker } from '../types'
@@ -90,11 +91,58 @@ async function testPreviewAndExportShareField() {
   patch!.dispose()
 }
 
-function testGhostUsesCoarserGrid() {
+function testGhostMatchesPlacedGrid() {
+  // A normal-sized sticker: the ghost samples the exact field the click places.
+  assert.equal(ghostGridOverride(sampleSticker()), undefined)
+  // A huge one: the ghost caps its grid to stay fast.
+  const big = sampleSticker({ width: 200, height: 100 })
+  assert.equal(ghostGridOverride(big), GHOST_GRID)
   const geometry = cube()
-  const field = projectFieldForSticker(geometry, sampleSticker(), { gridOverride: GHOST_GRID })
+  const field = projectFieldForSticker(geometry, big, { gridOverride: ghostGridOverride(big) })
   assert.equal(field.gridW, GHOST_GRID)
   geometry.dispose()
+}
+
+async function testGhostLooksLikePlaced() {
+  const geometry = cube()
+  const sticker = sampleSticker({ shellMm: 1.2 })
+  const placed = await buildProjectedPreviewPatch(geometry, sticker)
+  const ghost = await buildProjectedPreviewPatch(geometry, sticker, { ghost: true })
+  assert.ok(placed && ghost)
+  assert.equal(ghost!.index!.count, placed!.index!.count)
+  geometry.dispose()
+  placed!.dispose()
+  ghost!.dispose()
+}
+
+/** A thick colour shell is drawn with walls reaching down to the model. */
+async function testPreviewShellHasWalls() {
+  const geometry = cube()
+  const sticker = sampleSticker({ shellMm: 1.5, wrapDeg: 0 })
+  const patch = await buildProjectedPreviewPatch(geometry, sticker)
+  assert.ok(patch)
+  patch!.computeBoundingBox()
+  const box = patch!.boundingBox!
+  // Cube face at z = 10: the top sits at 10.02 + 1.5, the walls reach 10.02.
+  assert.ok(box.max.z > 11.4, `top at ${box.max.z}`)
+  assert.ok(box.min.z < 10.1, `walls stop at ${box.min.z}, above the surface`)
+  // Every triangle faces away from the sticker's centre or up (outward).
+  const pos = patch!.getAttribute('position')
+  const idx = patch!.index!
+  const v = (k: number) => new THREE.Vector3().fromBufferAttribute(pos, idx.getX(k))
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = v(t)
+    const b = v(t + 1)
+    const c = v(t + 2)
+    const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a))
+    if (n.lengthSq() < 1e-12) continue
+    const centre = a.clone().add(b).add(c).divideScalar(3)
+    const out = new THREE.Vector3(centre.x, centre.y, 0)
+    if (Math.abs(n.z) > 1e-9 && Math.abs(n.x) + Math.abs(n.y) < 1e-9) assert.ok(n.z > 0, 'top faces up')
+    else assert.ok(n.dot(out) > 0, 'wall faces outward')
+  }
+  geometry.dispose()
+  patch!.dispose()
 }
 
 async function testPreviewFollowsDeepGrooves() {
@@ -184,7 +232,9 @@ async function testPreviewSkipsHollowInnerWall() {
 
 const tests: [string, () => void | Promise<void>][] = [
   ['previewAndExportShareField', testPreviewAndExportShareField],
-  ['ghostUsesCoarserGrid', testGhostUsesCoarserGrid],
+  ['ghostMatchesPlacedGrid', testGhostMatchesPlacedGrid],
+  ['ghostLooksLikePlaced', testGhostLooksLikePlaced],
+  ['previewShellHasWalls', testPreviewShellHasWalls],
   ['previewFollowsDeepGrooves', testPreviewFollowsDeepGrooves],
   ['previewSkipsRightAngleWalls', testPreviewSkipsRightAngleWalls],
   ['previewSkipsHollowInnerWall', testPreviewSkipsHollowInnerWall],
