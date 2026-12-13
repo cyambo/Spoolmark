@@ -22,6 +22,7 @@ import {
   modelBaseName,
 } from '../lib/loadModelGeometry'
 import { BRUSH_MAX_MM, BRUSH_MIN_MM } from '../lib/stickerBrush'
+import { stickerRows } from '../lib/stickerGroups'
 import {
   DEFAULT_CELL_MM,
   MAX_CHAMFER_MM,
@@ -240,6 +241,11 @@ export function Sidebar({
     nozzleMm: store.nozzleMm,
   })
   const selectedLocked = !!store.selectedSticker?.locked
+  const rows = useMemo(() => stickerRows(store.stickers), [store.stickers])
+  const selectedGroupId = store.selectedSticker?.groupId
+  const selectedCopies = selectedGroupId
+    ? store.stickers.filter((s) => s.groupId === selectedGroupId).length
+    : 1
   // Wrap: which sides of the selected sticker run 90° or more round the model
   // (measured without the back cut, on a coarse grid) — they get the
   // "Don't wrap to back" option.
@@ -966,26 +972,35 @@ export function Sidebar({
               {store.stampCount > 0 ? `Done placing (${store.stampCount})` : 'Cancel placement'}
             </button>
           )}
+          {store.mergeOffer && !store.placeMode && <MergeOfferPanel store={store} />}
 
           <p className="hint">
             List order is the print stack — bottom first, top last. Overlaps composite with TD +
             alpha; upper shells offset outward. PNG / JPEG / WebP / SVG.
           </p>
           <ul className="sticker-list">
-            {store.stickers.map((s, i) => (
+            {rows.map(({ lead: s, members }, i) => (
               <StickerListItem
-                key={s.id}
+                key={s.groupId ?? s.id}
                 sticker={s}
+                copies={members.length}
                 index={i}
-                total={store.stickers.length}
-                active={store.selectedStickerId === s.id}
+                total={rows.length}
+                active={members.some((m) => m.id === store.selectedStickerId)}
                 colorMode={store.colorMode}
                 filaments={store.filaments}
                 objectFilament={objectFilament}
                 stickers={store.stickers}
                 geometry={geometry}
                 nozzleMm={store.nozzleMm}
-                onSelect={() => store.setSelectedStickerId(s.id)}
+                onSelect={() =>
+                  // Clicking a group's row keeps whichever copy was picked in the view.
+                  store.setSelectedStickerId(
+                    members.some((m) => m.id === store.selectedStickerId)
+                      ? store.selectedStickerId
+                      : s.id,
+                  )
+                }
                 onMove={(delta) => store.moveSticker(s.id, delta)}
                 onToggleHidden={() => store.setStickerHidden(s.id, !s.hidden)}
                 onToggleLocked={() => store.setStickerLocked(s.id, !s.locked)}
@@ -1001,6 +1016,31 @@ export function Sidebar({
 
           {store.selectedSticker && (
             <div className="sticker-editor">
+              {selectedCopies > 1 && (
+                <div className="group-bar">
+                  <span className="meta">
+                    Group of {selectedCopies} — edits apply to every copy. Move (R) and delete
+                    (Del) act on the copy you picked in the view.
+                  </span>
+                  <div className="mode-row">
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => store.ungroupSticker(store.selectedSticker!.id)}
+                    >
+                      Ungroup
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost danger"
+                      disabled={selectedLocked}
+                      onClick={() => store.removeGroup(store.selectedSticker!.id)}
+                    >
+                      Delete all {selectedCopies}
+                    </button>
+                  </div>
+                </div>
+              )}
               <label>
                 Name
                 <input
@@ -1595,6 +1635,7 @@ export function Sidebar({
 
 function StickerListItem({
   sticker,
+  copies,
   index,
   total,
   active,
@@ -1610,6 +1651,8 @@ function StickerListItem({
   onToggleLocked,
 }: {
   sticker: AppStore['stickers'][number]
+  /** How many copies the row stands for (1 = a sticker on its own). */
+  copies: number
   index: number
   total: number
   active: boolean
@@ -1656,6 +1699,11 @@ function StickerListItem({
         <img src={thumb} alt="" />
         <span>
           {sticker.name}
+          {copies > 1 && (
+            <span className="group-count" title={`Group of ${copies} copies`}>
+              {' '}×{copies}
+            </span>
+          )}
           <span className="meta">
             {' '}
             · {index === 0 ? 'bottom' : index === total - 1 ? 'top' : `L${index + 1}`}
@@ -1937,6 +1985,45 @@ function ColorPinsPanel({
  * Sticker mode's brush: Size and Rotate change the preview under the cursor
  * and every stamp after it.
  */
+/** After a stamp run: keep the copies as separate stickers, or merge them into a group. */
+function MergeOfferPanel({ store }: { store: AppStore }) {
+  const [remember, setRemember] = useState(false)
+  const n = store.mergeOffer?.length ?? 0
+  return (
+    <div className="brush-panel merge-offer" role="group" aria-label="Group the stamped stickers">
+      <strong>{n} stickers placed</strong>
+      <p className="meta">
+        Keep them as separate stickers, or merge them into one group: one row in the list,
+        edited together, one part per colour in the 3MF.
+      </p>
+      <div className="mode-row">
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => store.resolveMergeOffer(true, remember)}
+        >
+          Merge into one
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => store.resolveMergeOffer(false, remember)}
+        >
+          Keep separate
+        </button>
+      </div>
+      <label className="remember-row">
+        <input
+          type="checkbox"
+          checked={remember}
+          onChange={(e) => setRemember(e.target.checked)}
+        />
+        Always do this (change it in Sticker mode)
+      </label>
+    </div>
+  )
+}
+
 function StickerBrushPanel({
   store,
   geometry,
@@ -2027,6 +2114,17 @@ function StickerBrushPanel({
           ? 'Off — a stamp bigger than the part wraps round it and laps over itself, each lap a shell higher.'
           : 'On — a stamp bigger than the part is trimmed where the surface turns away.'}
       </span>
+      <label>
+        When done stamping
+        <select
+          value={store.stampGrouping}
+          onChange={(e) => store.setStampGrouping(e.target.value as AppStore['stampGrouping'])}
+        >
+          <option value="ask">Ask: keep separate or merge</option>
+          <option value="merge">Merge into one group</option>
+          <option value="separate">Keep separate</option>
+        </select>
+      </label>
     </div>
   )
 }

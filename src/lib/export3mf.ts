@@ -4,7 +4,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
-import { ensureManifoldGeometry, prepareBasePart } from './manifold'
+import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer } from './projectedStickers'
 import { stickerMatchThicknessMm } from './stickerFrame'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
@@ -537,6 +537,9 @@ export async function exportPrintable3mf(options: {
   )
   parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry: baseGeo })
 
+  // A sticker group's copies print as one part per colour: collect each
+  // group's solids by colour, in stack order, and join them at the end.
+  const pending = new Map<string, { name: string; extruder: number; solids: THREE.BufferGeometry[] }>()
   for (let li = 0; li < resolvedStack.length; li++) {
     const layer = resolvedStack[li]
     const selected = layer.mixes
@@ -557,8 +560,20 @@ export async function exportPrintable3mf(options: {
       const partName = `${layer.sticker.name}_${mixSlotName(mix, filaments)}`
       const { geometry: solidGeo } = await ensureManifoldGeometry(geo, partName)
       geo.dispose()
-      parts.push({ name: partName, extruder: si + 1, geometry: solidGeo })
+      const key = `${layer.sticker.groupId ?? layer.sticker.id}|${mix.id}`
+      const entry = pending.get(key)
+      if (entry) entry.solids.push(solidGeo)
+      else pending.set(key, { name: partName, extruder: si + 1, solids: [solidGeo] })
     }
+  }
+  for (const { name, extruder, solids } of pending.values()) {
+    if (solids.length === 1) {
+      parts.push({ name, extruder, geometry: solids[0]! })
+      continue
+    }
+    const geometry = await unionManifoldGeometries(solids, name)
+    for (const g of solids) g.dispose()
+    parts.push({ name, extruder, geometry })
   }
 
   const warnedOver16 = exportSlots.length > 16

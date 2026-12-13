@@ -879,6 +879,33 @@ input[type='color'] {
   background: #fff;
 }
 
+/* Sticker groups */
+.group-count {
+  font-weight: 600;
+  color: var(--accent, inherit);
+}
+
+.group-bar {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.5rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.merge-offer p {
+  margin: 0;
+}
+
+.panel .merge-offer .remember-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .import-dialog {
   border: 1px solid var(--line);
   border-radius: var(--radius);

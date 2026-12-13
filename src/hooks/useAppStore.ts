@@ -48,6 +48,15 @@ import {
 } from '../lib/stickerBrush'
 import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
 import { withColorPin } from '../lib/colorPins'
+import {
+  applyStickerPatch,
+  dropSingletonGroups,
+  groupMemberIds,
+  lastInGroup,
+  mergeIntoGroup,
+  moveRow,
+  ungroup,
+} from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
@@ -56,6 +65,23 @@ const SLICER_KEY = 'spoolmark-slicer-target'
 const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
+const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
+
+/** After a stamp run of two or more: ask, always merge, or always keep separate. */
+export type StampGrouping = 'ask' | 'merge' | 'separate'
+
+function loadStampGrouping(): StampGrouping {
+  const v = localStorage.getItem(STAMP_GROUP_KEY)
+  return v === 'merge' || v === 'separate' ? v : 'ask'
+}
+
+/** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
+function splitCopyName(base: string, taken: string[]): string {
+  if (/^Sticker \d+$/.test(base)) return nextStickerName(taken)
+  const stem = base.replace(/ \d+$/, '')
+  const used = new Set(taken)
+  for (let i = 2; ; i++) if (!used.has(`${stem} ${i}`)) return `${stem} ${i}`
+}
 
 function loadNozzle(): number {
   const v = Number(localStorage.getItem(NOZZLE_KEY))
@@ -193,6 +219,13 @@ export function useAppStore() {
   const [brush, setBrushState] = useState<StickerBrush>(DEFAULT_BRUSH)
   const brushRef = useRef<StickerBrush>(DEFAULT_BRUSH)
   const stampCountRef = useRef(0)
+  /** Ids stamped in the current run, for the merge offer when it ends. */
+  const stampRunIdsRef = useRef<string[]>([])
+  /** A finished stamp run waiting on "Keep separate" / "Merge into one". */
+  const [mergeOffer, setMergeOffer] = useState<string[] | null>(null)
+  const [stampGrouping, setStampGroupingState] = useState<StampGrouping>(() =>
+    loadStampGrouping(),
+  )
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
@@ -257,6 +290,7 @@ export function useAppStore() {
   )
 
   const setStampSource = useCallback((sticker: Sticker | null, count = 0) => {
+    if (!sticker) stampRunIdsRef.current = []
     stampSourceIdRef.current = sticker?.id ?? null
     stampSnapshotRef.current = sticker
     stampCountRef.current = count
@@ -369,6 +403,13 @@ export function useAppStore() {
     }
   }, [filaments])
 
+  /** The merge offer, minus stamps since deleted or undone; null below two. */
+  const liveMergeOffer = useMemo(() => {
+    if (!mergeOffer) return null
+    const live = mergeOffer.filter((id) => stickers.some((s) => s.id === id))
+    return live.length >= 2 ? live : null
+  }, [mergeOffer, stickers])
+
   const selectedSticker = useMemo(
     () => stickers.find((s) => s.id === selectedStickerId) ?? null,
     [stickers, selectedStickerId],
@@ -444,6 +485,7 @@ export function useAppStore() {
         setSelectedStickerId(null)
       }
       clearPlacement()
+      setMergeOffer(null)
       setViewResetToken((t) => t + 1)
       setStatus(
         kept.length
@@ -507,6 +549,7 @@ export function useAppStore() {
     setRepositionId(null)
     setPlaceMode(true)
     setStampSource(null)
+    setMergeOffer(null)
     brushRef.current = DEFAULT_BRUSH
     setBrushState(DEFAULT_BRUSH)
     setSelectedStickerId(null)
@@ -571,7 +614,7 @@ export function useAppStore() {
         stampSnapshotRef.current,
       )
       const base: Sticker = template
-        ? { ...template, locked: undefined, hidden: undefined }
+        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
         : defaultStickerFields(image, '', filaments.length)
       const sticker: Sticker = {
         ...base,
@@ -588,7 +631,9 @@ export function useAppStore() {
       commitStickers((prev) => [...prev, sticker])
       setSelectedStickerId(sticker.id)
       const count = stampCountRef.current + 1
+      const runIds = [...stampRunIdsRef.current, sticker.id]
       setStampSource(sticker, count)
+      stampRunIdsRef.current = runIds
       setStatus(
         count === 1
           ? 'Sticker placed — click again to stamp another, Esc or Done to finish'
@@ -607,7 +652,7 @@ export function useAppStore() {
   const updateSticker = useCallback(
     (id: string, patch: Partial<Sticker>, opts?: { record?: boolean }) => {
       commitStickers(
-        (prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+        (prev) => applyStickerPatch(prev, id, patch),
         { record: opts?.record === true },
       )
     },
@@ -632,10 +677,31 @@ export function useAppStore() {
         setStatus(`${sticker.name} is locked — unlock it to delete it`)
         return
       }
-      commitStickers((prev) => prev.filter((s) => s.id !== id))
-      setSelectedStickerId((cur) => (cur === id ? null : cur))
+      const mates = groupMemberIds(stickersRef.current, id).filter((m) => m !== id)
+      const groupLeft = mates.length
+      commitStickers((prev) => dropSingletonGroups(prev.filter((s) => s.id !== id)))
+      // Deleting one copy of a group keeps the rest of the group selected.
+      setSelectedStickerId((cur) => (cur === id ? (mates[0] ?? null) : cur))
       if (repositionIdRef.current === id) clearPlacement()
-      setStatus('Sticker deleted')
+      setStatus(groupLeft > 0 ? `Copy deleted · ${groupLeft} left in the group` : 'Sticker deleted')
+    },
+    [commitStickers, clearPlacement],
+  )
+
+  /** Delete every copy in a sticker's group. */
+  const removeGroup = useCallback(
+    (id: string) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      if (sticker.locked) {
+        setStatus(`${sticker.name} is locked — unlock it to delete it`)
+        return
+      }
+      const ids = new Set(groupMemberIds(stickersRef.current, id))
+      commitStickers((prev) => prev.filter((s) => !ids.has(s.id)))
+      setSelectedStickerId((cur) => (cur && ids.has(cur) ? null : cur))
+      if (repositionIdRef.current && ids.has(repositionIdRef.current)) clearPlacement()
+      setStatus(`Deleted ${ids.size} sticker${ids.size === 1 ? '' : 's'}`)
     },
     [commitStickers, clearPlacement],
   )
@@ -644,7 +710,7 @@ export function useAppStore() {
     if (!stickersRef.current.length) return
     // Locked stickers stay: that's what the lock is for.
     const kept = stickersRef.current.filter((s) => s.locked)
-    commitStickers(() => kept)
+    commitStickers(() => dropSingletonGroups(kept))
     setSelectedStickerId((cur) => (cur && kept.some((s) => s.id === cur) ? cur : null))
     clearPlacement()
     setStatus(
@@ -709,10 +775,13 @@ export function useAppStore() {
       const copy: Sticker = {
         ...src,
         id: crypto.randomUUID(),
-        name: copyStickerName(
-          src.name,
-          stickersRef.current.map((s) => s.name),
-        ),
+        // A copy of a grouped sticker joins the group (and shares its name).
+        name: src.groupId
+          ? src.name
+          : copyStickerName(
+              src.name,
+              stickersRef.current.map((s) => s.name),
+            ),
         position: [...src.position] as [number, number, number],
         normal: [...src.normal] as [number, number, number],
         // A copy is for editing: it starts unlocked and visible.
@@ -720,14 +789,15 @@ export function useAppStore() {
         hidden: undefined,
       }
       commitStickers((prev) => {
-        const i = prev.findIndex((s) => s.id === id)
+        const last = lastInGroup(prev, id)
+        const i = prev.findIndex((s) => s.id === last)
         if (i < 0) return [...prev, copy]
         const next = [...prev]
         next.splice(i + 1, 0, copy)
         return next
       })
       setSelectedStickerId(copy.id)
-      setStatus('Sticker duplicated')
+      setStatus(src.groupId ? 'Copy added to the group' : 'Sticker duplicated')
     },
     [commitStickers],
   )
@@ -739,17 +809,18 @@ export function useAppStore() {
       const w = img.naturalWidth || img.width
       const h = img.naturalHeight || img.height
       // Keep the sticker's longer edge but take the new image's proportions.
-      commitStickers((prev) =>
-        prev.map((s) =>
-          s.id === id
+      commitStickers((prev) => {
+        const ids = new Set(groupMemberIds(prev, id))
+        return prev.map((s) =>
+          ids.has(s.id)
             ? {
                 ...s,
                 imageDataUrl: dataUrl,
                 ...(w > 0 && h > 0 ? sizeForAspect(Math.max(s.width, s.height), w / h) : {}),
               }
             : s,
-        ),
-      )
+        )
+      })
       setStatus('Sticker image replaced')
     },
     [commitStickers],
@@ -761,9 +832,7 @@ export function useAppStore() {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
       const next = await flipImageDataUrl(sticker.imageDataUrl, axes)
-      commitStickers((prev) =>
-        prev.map((s) => (s.id === sticker.id ? { ...s, imageDataUrl: next } : s)),
-      )
+      commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
       setStatus(
         axes.horizontal && axes.vertical
           ? 'Flipped both axes'
@@ -780,9 +849,7 @@ export function useAppStore() {
     const sticker = stickersRef.current.find((s) => s.id === id)
     if (!sticker) return
     const next = await dropLightBackground(sticker.imageDataUrl)
-    commitStickers((prev) =>
-      prev.map((s) => (s.id === sticker.id ? { ...s, imageDataUrl: next } : s)),
-    )
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
     setStatus('Dropped light background')
   }, [selectedStickerId, commitStickers])
 
@@ -807,16 +874,7 @@ export function useAppStore() {
   /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
   const moveSticker = useCallback(
     (id: string, delta: number) => {
-      commitStickers((prev) => {
-        const i = prev.findIndex((s) => s.id === id)
-        if (i < 0) return prev
-        const j = i + delta
-        if (j < 0 || j >= prev.length) return prev
-        const next = [...prev]
-        const [item] = next.splice(i, 1)
-        next.splice(j, 0, item!)
-        return next
-      })
+      commitStickers((prev) => moveRow(prev, id, delta))
       setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
     },
     [commitStickers],
@@ -839,15 +897,79 @@ export function useAppStore() {
     [updateSticker],
   )
 
+  /** Merge these stickers into one group; false when fewer than two are left. */
+  const mergeStickers = useCallback(
+    (ids: string[]) => {
+      const live = ids.filter((id) => stickersRef.current.some((s) => s.id === id))
+      setMergeOffer(null)
+      if (live.length < 2) return false
+      commitStickers((prev) => mergeIntoGroup(prev, live, crypto.randomUUID()))
+      setSelectedStickerId(live[0]!)
+      return true
+    },
+    [commitStickers],
+  )
+
+  /** Answer the merge offer from the last stamp run. */
+  const resolveMergeOffer = useCallback(
+    (merge: boolean, remember = false) => {
+      const ids = (mergeOffer ?? []).filter((id) => stickersRef.current.some((s) => s.id === id))
+      if (remember) {
+        const pref: StampGrouping = merge ? 'merge' : 'separate'
+        localStorage.setItem(STAMP_GROUP_KEY, pref)
+        setStampGroupingState(pref)
+      }
+      if (merge && mergeStickers(ids)) {
+        setStatus(`Merged ${ids.length} stickers into one group`)
+        return
+      }
+      setMergeOffer(null)
+      if (!merge) setStatus(`Kept ${ids.length} separate stickers`)
+    },
+    [mergeOffer, mergeStickers],
+  )
+
+  const setStampGrouping = useCallback((pref: StampGrouping) => {
+    localStorage.setItem(STAMP_GROUP_KEY, pref)
+    setStampGroupingState(pref)
+  }, [])
+
+  /** Split a sticker's group back into separate stickers. */
+  const ungroupSticker = useCallback(
+    (id: string) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker?.groupId) return
+      const n = groupMemberIds(stickersRef.current, id).length
+      commitStickers((prev) => ungroup(prev, sticker.groupId!, splitCopyName))
+      setStatus(`Ungrouped into ${n} separate stickers`)
+    },
+    [commitStickers],
+  )
+
   const cancelPlaceMode = useCallback(() => {
     const stamped = stampCountRef.current
+    const runIds = stampRunIdsRef.current.filter((id) =>
+      stickersRef.current.some((s) => s.id === id),
+    )
     clearPlacement()
+    if (runIds.length >= 2) {
+      if (stampGrouping === 'merge') {
+        mergeStickers(runIds)
+        setStatus(`Done placing — merged ${runIds.length} stickers into one group`)
+        return
+      }
+      if (stampGrouping === 'ask') {
+        setMergeOffer(runIds)
+        setStatus(`Done placing — ${runIds.length} stickers placed. Keep them separate or merge into one?`)
+        return
+      }
+    }
     setStatus(
       stamped
         ? `Done placing — ${stamped} sticker${stamped === 1 ? '' : 's'} placed`
         : 'Placement cancelled',
     )
-  }, [clearPlacement])
+  }, [clearPlacement, stampGrouping, mergeStickers])
 
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
@@ -936,7 +1058,8 @@ export function useAppStore() {
       setModelDataUrl(project.modelDataUrl)
       setModelUrl(nextUrl)
       setModelKind(nextKind)
-      resetStickers(cloneStickers(stickers))
+      resetStickers(dropSingletonGroups(cloneStickers(stickers)))
+      setMergeOffer(null)
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
       clearPlacement()
       setViewResetToken((t) => t + 1)
@@ -972,6 +1095,13 @@ export function useAppStore() {
     /** Stamp mode: what the next click will place, or null for a fresh sticker. */
     stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
     stampCount,
+    /** Ids of a finished stamp run the user is being asked to merge, else null. */
+    mergeOffer: liveMergeOffer,
+    resolveMergeOffer,
+    stampGrouping,
+    setStampGrouping,
+    mergeStickers,
+    ungroupSticker,
     brush,
     setBrush,
     baseFilamentId: resolvedBaseFilamentId,
@@ -996,6 +1126,7 @@ export function useAppStore() {
     updateSticker,
     checkpointHistory,
     removeSticker,
+    removeGroup,
     clearStickers,
     duplicateSticker,
     replaceStickerImage,
