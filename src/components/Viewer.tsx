@@ -20,10 +20,12 @@ export function Viewer({
   placeMode,
   pendingImage,
   repositioning,
+  moveScale,
   stampTemplate,
   stampCount = 0,
   brush,
   onBrushWheel,
+  onMoveWheel,
   colorMode,
   filaments,
   objectFilament,
@@ -41,6 +43,10 @@ export function Viewer({
   placeMode: boolean
   pendingImage: string | null
   repositioning: boolean
+  /** Moving: the sticker's size factor from ⌘/Ctrl/Alt+scroll. */
+  moveScale?: number
+  /** ⌘ / Ctrl / Alt + scroll while moving a sticker: resize it. */
+  onMoveWheel?: (deltaY: number) => void
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Stickers placed so far in this run of sticker mode. */
@@ -96,6 +102,7 @@ export function Viewer({
                 placeMode={placeMode}
                 pendingImage={pendingImage}
                 repositioning={repositioning}
+                moveScale={moveScale}
                 stampTemplate={stampTemplate}
                 brush={brush}
                 colorMode={colorMode}
@@ -121,8 +128,10 @@ export function Viewer({
           enabled
           resetToken={viewResetToken}
           onModifierWheel={(deltaY) => {
-            if (!placeMode || repositioning || !onBrushWheel) return false
-            onBrushWheel(deltaY)
+            if (!placeMode) return false
+            const onWheel = repositioning ? onMoveWheel : onBrushWheel
+            if (!onWheel) return false
+            onWheel(deltaY)
             return true
           }}
           modelKey={modelUrl}
@@ -146,7 +155,7 @@ export function Viewer({
       {placeMode && (
         <div className="viewer-banner">
           {repositioning
-            ? 'Click the model to move the sticker'
+            ? 'Click the model to move the sticker · ⌘/Ctrl/Alt+scroll to resize · Esc to cancel'
             : stampCount > 0
               ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish`
               : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish'}

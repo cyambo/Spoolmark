@@ -42,6 +42,30 @@ export function brushSizeAfterWheel(current: number, deltaY: number): number {
 }
 
 /**
+ * A sticker being moved, resized by the scroll so far (scale 1: as it was).
+ * The long edge stays within the brush limits and the aspect is kept.
+ */
+export function moveScaleAfterWheel(
+  sticker: Pick<Sticker, 'width' | 'height'>,
+  scale: number,
+  deltaY: number,
+): number {
+  const long = Math.max(sticker.width, sticker.height)
+  if (!(long > 0)) return 1
+  const next = brushSizeAfterWheel(long * scale, deltaY)
+  return next / long
+}
+
+/** The moved sticker's width and height at that scale. */
+export function scaledSize(
+  sticker: Pick<Sticker, 'width' | 'height'>,
+  scale: number,
+): Pick<Sticker, 'width' | 'height'> {
+  if (scale === 1) return { width: sticker.width, height: sticker.height }
+  return { width: sticker.width * scale, height: sticker.height * scale }
+}
+
+/**
  * Where and how big a stamp lands: the brush size on the image's aspect, and
  * the brush spin from upright on the surface it lands on.
  */
