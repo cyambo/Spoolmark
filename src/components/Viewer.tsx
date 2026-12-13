@@ -47,7 +47,7 @@ export function Viewer({
   stampCount?: number
   /** Sticker mode's Size / Rotate. */
   brush?: StickerBrush
-  /** ⌘ / Ctrl + scroll while in sticker mode: resize the brush. */
+  /** ⌘ / Ctrl / Alt + scroll while in sticker mode: resize the brush. */
   onBrushWheel?: (deltaY: number) => void
   colorMode: AppColorMode
   filaments: Filament[]
@@ -148,8 +148,8 @@ export function Viewer({
           {repositioning
             ? 'Click the model to move the sticker'
             : stampCount > 0
-              ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · ⌘/Ctrl+scroll to resize · Esc to finish`
-              : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · ⌘/Ctrl+scroll to resize · Esc to finish'}
+              ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish`
+              : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish'}
         </div>
       )}
     </div>
