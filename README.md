@@ -33,7 +33,7 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 - **Replace image**, **Flip H/V**, **Drop bg** (near-white → transparent)
 - **Text stickers** — type words, pick color / bold, place like an image
 - **Rotation snap** — ±15° and Snap 15°
-- **Wrap or Project** — Wrap (the default for new stickers) lays the sticker on the surface like vinyl: it follows curves and edges, goes all the way round a cylinder and laps over itself when it is wider than the way round. Project casts it straight along its normal, with a wrap-angle limit. Older projects open in Project mode.
+- **Wrap or Project** — Wrap (the default for new stickers) lays the sticker on the surface like vinyl: it follows curves and edges, goes all the way round a cylinder and laps over itself when it is wider than the way round. It stops at the rim of thin parts (nails, plates, fins) instead of crumpling round onto the back. When a side runs 90° or more round the model, **Don't wrap to back** appears: it cuts the sticker where the surface turns away. Project casts it straight along its normal, with a wrap-angle limit. Older projects open in Project mode.
 - **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, mode, and the model
 - **Hide** (H) — hide a sticker in the 3D view to see what's under it. Hidden stickers are still exported and still count in the stack.
 - **Lock** (L) — clicks in the view pass through a locked sticker to whatever is below; it can't be moved, edited or deleted (Clear all keeps it) until unlocked.

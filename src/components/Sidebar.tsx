@@ -13,8 +13,10 @@ import {
   DEFAULT_CELL_MM,
   MAX_CHAMFER_MM,
   MAX_GRID,
+  projectStickerFieldCached,
   stickerChamferMm,
   stickerProjectionRes,
+  wrapSideAngles,
 } from '../lib/stickerProjection'
 import {
   clampSize,
@@ -204,6 +206,34 @@ export function Sidebar({
     nozzleMm: store.nozzleMm,
   })
   const selectedLocked = !!store.selectedSticker?.locked
+  // Wrap: which sides of the selected sticker run 90° or more round the model
+  // (measured without the back cut, on a coarse grid) — they get the
+  // "Don't wrap to back" option.
+  const sel = store.selectedSticker
+  const selWrap = sel?.mapping === 'wrap'
+  const selPosition = sel?.position
+  const selNormal = sel?.normal
+  const selRotation = sel?.rotation ?? 0
+  const selWidth = sel?.width ?? 0
+  const selHeight = sel?.height ?? 0
+  const wrapBackSides = useMemo(() => {
+    if (!geometry || !selWrap || !selPosition || !selNormal) return []
+    const field = projectStickerFieldCached(
+      geometry,
+      {
+        position: selPosition,
+        normal: selNormal,
+        rotation: selRotation,
+        width: selWidth,
+        height: selHeight,
+        mapping: 'wrap',
+      },
+      48,
+    )
+    const angles = wrapSideAngles(field)
+    return (Object.keys(angles) as (keyof typeof angles)[]).filter((side) => angles[side] >= 90)
+  }, [geometry, selWrap, selPosition, selNormal, selRotation, selWidth, selHeight])
+
   // GLB export turns the model to glTF's +Y up from the file's own up axis.
   const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
 
@@ -986,6 +1016,29 @@ export function Sidebar({
                 </button>
               ))}
             </div>
+            {store.selectedSticker.mapping === 'wrap' &&
+              (wrapBackSides.length > 0 || store.selectedSticker.noWrapBack) && (
+                <div className="mode-row">
+                  <button
+                    type="button"
+                    className={`chip ${store.selectedSticker.noWrapBack ? 'on' : ''}`}
+                    aria-pressed={!!store.selectedSticker.noWrapBack}
+                    title="Stop the sticker where the surface turns more than 90° away, instead of wrapping round onto the back"
+                    onClick={() =>
+                      store.updateSticker(
+                        store.selectedSticker!.id,
+                        { noWrapBack: store.selectedSticker!.noWrapBack ? undefined : true },
+                        { record: true },
+                      )
+                    }
+                  >
+                    Don't wrap to back
+                  </button>
+                  {wrapBackSides.length > 0 && (
+                    <span className="meta">Wraps 90°+ on the {wrapBackSides.join(', ')}</span>
+                  )}
+                </div>
+              )}
 
             <div className="inline-label">
               <span>Size</span>

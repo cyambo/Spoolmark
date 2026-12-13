@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { assertManifold } from './manifold'
 import { shellsByMix } from './projectedStickers'
-import { cellSolid, projectStickerField, shellOffsets } from './stickerProjection'
+import { cellSolid, projectStickerField, shellOffsets, wrapSideAngles } from './stickerProjection'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
 
 type V3 = [number, number, number]
@@ -18,7 +18,9 @@ function asStl(geometry: THREE.BufferGeometry) {
 const R = 10
 const cylinder = () => asStl(new THREE.CylinderGeometry(R, R, 40, 96, 8))
 
-function wrapSticker(over: Partial<{ position: V3; normal: V3; rotation: number; width: number; height: number }>) {
+function wrapSticker(
+  over: Partial<{ position: V3; normal: V3; rotation: number; width: number; height: number; noWrapBack: boolean }>,
+) {
   return {
     position: [0, -R, 0] as V3,
     normal: [0, -1, 0] as V3,
@@ -159,6 +161,52 @@ function testCrossesDegeneratePole() {
   assert.equal(field.coverage, 1, `coverage ${field.coverage}`)
 }
 
+/**
+ * A thin plate (a press-on nail, a fin): the wrap goes over the rim's face but
+ * stops before folding round onto the back, where it used to crumple and lap.
+ */
+function testStopsAtThinRim() {
+  const plate = asStl(new THREE.BoxGeometry(20, 1, 20, 20, 2, 20))
+  // asStl turned the plate's 1 mm thickness to z: top face at z = 0.5.
+  const sticker = wrapSticker({ position: [0, 0, 0.5], normal: [0, 0, 1], rotation: 0, width: 30, height: 30 })
+  const field = projectStickerField(plate, sticker, 60, 60)
+  for (const hit of field.hits) {
+    if (hit) assert.ok(hit.normal.z > -0.5, `wrapped onto the back: n ${hit.normal.toArray()}`)
+  }
+  // The top is fully covered.
+  const cols = field.gridW + 1
+  assert.ok(field.hits[30 * cols + 30] && field.hits[11 * cols + 11] && field.hits[49 * cols + 49])
+  // Only where the rim's square corners meet can the sheet lap itself.
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      if (!field.overlapLayer![gy * field.gridW + gx]) continue
+      const hit = field.hits[gy * cols + gx]!
+      assert.ok(hit.normal.z < 0.5, `lap on the top face at ${gx},${gy}`)
+    }
+  }
+}
+
+/** "Don't wrap to back": a wide sticker stops at the cylinder's sides. */
+function testNoWrapBackStopsAtSides() {
+  const full = projectStickerField(cylinder(), wrapSticker({ width: 80 }), 160, 20)
+  const sides = wrapSideAngles(full)
+  assert.ok(sides.left >= 90 && sides.right >= 90, `sides ${JSON.stringify(sides)}`)
+  assert.ok(sides.top < 40 && sides.bottom < 40, `sides ${JSON.stringify(sides)}`)
+
+  const front = projectStickerField(cylinder(), wrapSticker({ width: 80, noWrapBack: true }), 160, 20)
+  let kept = 0
+  for (const hit of front.hits) {
+    if (!hit) continue
+    kept++
+    assert.ok(hit.normal.y < 1e-3, `on the back: n ${hit.normal.toArray()}`)
+  }
+  // Half the circumference (≈ 31.4 mm) of the 80 mm sticker stays.
+  const share = kept / front.hits.length
+  assert.ok(share > 0.33 && share < 0.42, `kept ${share}`)
+  const after = wrapSideAngles(front)
+  assert.ok(after.left <= 90.5 && after.right <= 90.5)
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
@@ -167,6 +215,8 @@ const tests: [string, () => void | Promise<void>][] = [
   ['stopsAtOpenEdge', testStopsAtOpenEdge],
   ['sphereStaysOnSurface', testSphereStaysOnSurface],
   ['crossesDegeneratePole', testCrossesDegeneratePole],
+  ['stopsAtThinRim', testStopsAtThinRim],
+  ['noWrapBackStopsAtSides', testNoWrapBackStopsAtSides],
 ]
 
 let failed = 0
