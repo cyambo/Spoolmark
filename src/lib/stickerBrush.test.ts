@@ -11,7 +11,7 @@ import { uprightRotation } from './stickerFrame'
 
 // Automatic size uses the model default; aspect keeps the long edge.
 {
-  const p = stampPlacement({ size: null, spinDeg: 0 }, { normal: [0, 0, 1], size: 12 }, 2)
+  const p = stampPlacement({ size: null, spinDeg: 0, wrapBack: false }, { normal: [0, 0, 1], size: 12 }, 2)
   assert.equal(p.width, 12)
   assert.equal(p.height, 6)
   assert.equal(p.rotation, 0)
@@ -19,7 +19,7 @@ import { uprightRotation } from './stickerFrame'
 
 // A set brush size wins over the model default; tall images keep height.
 {
-  const p = stampPlacement({ size: 30, spinDeg: 0 }, { normal: [0, 0, 1], size: 12 }, 0.5)
+  const p = stampPlacement({ size: 30, spinDeg: 0, wrapBack: false }, { normal: [0, 0, 1], size: 12 }, 0.5)
   assert.equal(p.width, 15)
   assert.equal(p.height, 30)
 }
@@ -28,8 +28,15 @@ import { uprightRotation } from './stickerFrame'
 {
   const normal: [number, number, number] = [1, 0, 0]
   const up: [number, number, number] = [0, 0, 1]
-  const p = stampPlacement({ size: 10, spinDeg: 90 }, { normal, up }, 1)
+  const p = stampPlacement({ size: 10, spinDeg: 90, wrapBack: false }, { normal, up }, 1)
   assert.ok(Math.abs(p.rotation - (uprightRotation(normal, up) + Math.PI / 2)) < 1e-9)
+}
+
+// Stamps stop at the back unless the brush wraps round.
+{
+  const hit = { normal: [0, 0, 1] as [number, number, number], size: 10 }
+  assert.equal(stampPlacement({ size: null, spinDeg: 0, wrapBack: false }, hit, 1).noWrapBack, true)
+  assert.equal(stampPlacement({ size: null, spinDeg: 0, wrapBack: true }, hit, 1).noWrapBack, undefined)
 }
 
 assert.equal(clampBrushSize(0), BRUSH_MIN_MM)

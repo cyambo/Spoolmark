@@ -268,6 +268,7 @@ export function useAppStore() {
     const next: StickerBrush = {
       size: patch.size === undefined ? cur.size : patch.size === null ? null : clampBrushSize(patch.size),
       spinDeg: patch.spinDeg === undefined ? cur.spinDeg : wrapSpinDeg(patch.spinDeg),
+      wrapBack: patch.wrapBack ?? cur.wrapBack,
     }
     brushRef.current = next
     setBrushState(next)
