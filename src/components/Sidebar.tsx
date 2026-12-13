@@ -5,7 +5,7 @@ import { exportPrintableGlb } from '../lib/exportGlb'
 import { exportPrintable3mf } from '../lib/export3mf'
 import { buildFilamentMixPalette } from '../lib/color'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
-import { stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
+import { modelUpAxis, stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
 import { isSupportedModelFile } from '../lib/loadModelGeometry'
@@ -139,6 +139,8 @@ export function Sidebar({
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+  // GLB export turns the model to glTF's +Y up from the file's own up axis.
+  const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
 
   const mixPaletteSize = useMemo(
     () =>
@@ -253,6 +255,7 @@ export function Sidebar({
           baseName: `${baseName}_base`,
           stickers: store.stickers,
           colorMode: 'standard',
+          modelUp,
           filename: `${baseName}-stickers.glb`,
         })
         store.setStatus(
@@ -1274,21 +1277,14 @@ export function Sidebar({
               setExporting(true)
               try {
                 const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
-                const thicknessMm = store.selectedSticker
-                  ? stickerMatchThicknessMm(store.selectedSticker)
-                  : 0.4
-                const palette = buildFilamentMixPalette(store.filaments, 32, {
-                  objectFilament,
-                  thicknessMm,
-                })
                 const glb = await exportPrintableGlb({
                   baseGeometry: geometry,
                   baseColor: objectFilament?.color ?? '#CCCCCC',
                   baseName: `${baseName}_base`,
                   stickers: store.stickers,
                   filaments: store.filaments,
-                  mixes: palette,
                   objectFilament,
+                  modelUp,
                   colorMode: 'filament',
                   filename: `${baseName}-stickers.glb`,
                 })
