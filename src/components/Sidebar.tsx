@@ -8,7 +8,12 @@ import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { modelUpAxis, stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
-import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
+import {
+  defaultStickerSize,
+  isSupportedModelFile,
+  modelBaseName,
+} from '../lib/loadModelGeometry'
+import { BRUSH_MAX_MM, BRUSH_MIN_MM } from '../lib/stickerBrush'
 import {
   DEFAULT_CELL_MM,
   MAX_CHAMFER_MM,
@@ -797,9 +802,17 @@ export function Sidebar({
             </div>
           </div>
         )}
+        {store.placeMode && !store.repositionId && store.pendingImage && (
+          <StickerBrushPanel store={store} geometry={geometry} />
+        )}
         {store.placeMode && (
-          <button type="button" className="btn ghost" onClick={() => store.cancelPlaceMode()}>
-            Cancel placement
+          <button
+            type="button"
+            className={store.stampCount > 0 ? 'btn' : 'btn ghost'}
+            onClick={() => store.cancelPlaceMode()}
+            title="Esc"
+          >
+            {store.stampCount > 0 ? `Done placing (${store.stampCount})` : 'Cancel placement'}
           </button>
         )}
 
@@ -1859,6 +1872,88 @@ function ColorPinsPanel({
         Pick what a colour prints as: merge near-duplicates into one, or force a filament the match
         didn&apos;t pick. Applies to the preview and the 3MF.
       </p>
+    </div>
+  )
+}
+
+/**
+ * Sticker mode's brush: Size and Rotate change the preview under the cursor
+ * and every stamp after it.
+ */
+function StickerBrushPanel({
+  store,
+  geometry,
+}: {
+  store: AppStore
+  geometry: THREE.BufferGeometry | null
+}) {
+  const autoSize = defaultStickerSize(geometry)
+  const size = store.brush.size ?? autoSize
+  const image = store.stampTemplate?.imageDataUrl ?? store.pendingImage
+  const sliderMax = Math.max(BRUSH_MIN_MM + 1, Math.min(BRUSH_MAX_MM, Math.ceil(autoSize * 5)))
+  return (
+    <div className="brush-panel">
+      <div className="brush-head">
+        {image && <img className="brush-preview" src={image} alt="" />}
+        <div>
+          <strong>Sticker mode</strong>
+          <p className="meta">
+            Click to stamp, as many times as you like. Drag to turn the model. Resize with
+            ⌘/Ctrl+scroll or <kbd>[</kbd> <kbd>]</kbd>; turn 15° with <kbd>,</kbd> <kbd>.</kbd>.
+            Esc when done.
+          </p>
+        </div>
+      </div>
+      <label>
+        Size (mm)
+        <div className="slider-with-num">
+          <input
+            type="range"
+            min={BRUSH_MIN_MM}
+            max={Math.max(sliderMax, size)}
+            step={0.5}
+            value={size}
+            onChange={(e) => store.setBrush({ size: Number(e.target.value) })}
+          />
+          <input
+            className="num-input"
+            type="number"
+            min={BRUSH_MIN_MM}
+            max={BRUSH_MAX_MM}
+            step={0.5}
+            value={size}
+            onChange={(e) => {
+              const v = Number(e.target.value)
+              if (e.target.value !== '' && Number.isFinite(v)) store.setBrush({ size: v })
+            }}
+          />
+        </div>
+      </label>
+      <label>
+        Rotate (°)
+        <div className="slider-with-num">
+          <input
+            type="range"
+            min={-180}
+            max={180}
+            step={1}
+            value={store.brush.spinDeg}
+            onChange={(e) => store.setBrush({ spinDeg: Number(e.target.value) })}
+          />
+          <input
+            className="num-input"
+            type="number"
+            min={-180}
+            max={180}
+            step={1}
+            value={store.brush.spinDeg}
+            onChange={(e) => {
+              const v = Number(e.target.value)
+              if (e.target.value !== '' && Number.isFinite(v)) store.setBrush({ spinDeg: v })
+            }}
+          />
+        </div>
+      </label>
     </div>
   )
 }

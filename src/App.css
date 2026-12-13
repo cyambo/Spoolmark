@@ -752,3 +752,43 @@ input[type='color'] {
   cursor: default;
   display: inline-block;
 }
+
+/* Sticker mode (stamp placement) brush controls */
+.brush-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.4rem;
+  background: #fffdf8;
+}
+
+.brush-head {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.brush-head p {
+  margin: 0.15rem 0 0;
+}
+
+.brush-preview {
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 10px 10px;
+  flex: none;
+}
+
+.brush-panel kbd {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 0.3em;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+}
