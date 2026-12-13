@@ -1119,17 +1119,40 @@ export function buildProjectedPatch(
     gy < field.gridH &&
     cellSolid(field, gx, gy, mask) &&
     cellSolid(field, gx, gy, wallMask)
-  // Bottom edge of a wall: the shell's inner face under grid vertex (i, j).
-  const baseVert = (i: number, j: number, lift: number) => {
-    const key = `b${i}:${j}:${lift}`
-    const existing = cache.get(key)
-    if (existing !== undefined) return existing
+  // Wall corners get their own vertices, textured with the colour at the
+  // centre of the cell they bound. Sampling the outline itself (the top's own
+  // UVs) read the image's edge, where pixels are often transparent black, and
+  // the walls came out as dark, streaky rims.
+  const copyVert = (from: number, u: number, v: number) => {
+    const idx = positions.length / 3
+    positions.push(positions[from * 3], positions[from * 3 + 1], positions[from * 3 + 2])
+    uvs.push(u, v)
+    return idx
+  }
+  // Bottom of a wall: the shell's inner face under grid vertex (i, j).
+  const baseVert = (i: number, j: number, lift: number, u: number, v: number) => {
     const hit = field.hits[vertIndex(field.gridW, i, j)]
     if (!hit) return -1
     const idx = positions.length / 3
     pushOffset(positions, uvs, hit, (wallBase ?? 0) + lift, along)
-    cache.set(key, idx)
+    uvs[idx * 2] = u
+    uvs[idx * 2 + 1] = v
     return idx
+  }
+  const cellUv = (gx: number, gy: number) => {
+    let u = 0
+    let v = 0
+    for (const [i, j] of [
+      [gx, gy],
+      [gx + 1, gy],
+      [gx, gy + 1],
+      [gx + 1, gy + 1],
+    ]) {
+      const hit = field.hits[vertIndex(field.gridW, i, j)]!
+      u += hit.u
+      v += hit.v
+    }
+    return { u: u / 4, v: v / 4 }
   }
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
@@ -1150,12 +1173,16 @@ export function buildProjectedPatch(
         [c, gx + 1, gy + 1, b, gx + 1, gy, gx + 1, gy],
         [b, gx + 1, gy, a, gx, gy, gx, gy - 1],
       ]
+      let uv: { u: number; v: number } | null = null
       for (const [p, pi, pj, q, qi, qj, nx, ny] of edges) {
         if (wallSolid(nx, ny) && liftOf(nx, ny) >= lift) continue
-        const pb = baseVert(pi, pj, lift)
-        const qb = baseVert(qi, qj, lift)
+        uv ??= cellUv(gx, gy)
+        const pb = baseVert(pi, pj, lift, uv.u, uv.v)
+        const qb = baseVert(qi, qj, lift, uv.u, uv.v)
         if (pb < 0 || qb < 0) continue
-        quads.push({ lift, wall: true, quad: [q, p, pb, q, pb, qb] })
+        const pt = copyVert(p, uv.u, uv.v)
+        const qt = copyVert(q, uv.u, uv.v)
+        quads.push({ lift, wall: true, quad: [qt, pt, pb, qt, pb, qb] })
       }
     }
   }
