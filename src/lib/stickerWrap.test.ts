@@ -243,6 +243,52 @@ function testCrumpleIsNotALap() {
   assert.ok(lapped.some((l) => l > 0), 'a real lap round a cylinder was not lifted')
 }
 
+/**
+ * A curved thin shell (a press-on nail): the sticker runs right to both side
+ * rims, even placed off-centre with "Don't wrap to back" on, where the far
+ * side turns past 90° from the placement normal just before its rim. It used
+ * to stop a grid cell short of every rim, and well short of the far one.
+ */
+function testReachesRimOfCurvedShell() {
+  const R = 8
+  const T = 0.8
+  const from = (15 * Math.PI) / 180
+  const to = (165 * Math.PI) / 180
+  const shape = new THREE.Shape()
+  shape.absarc(0, 0, R, from, to, false)
+  shape.absarc(0, 0, R - T, to, from, true)
+  shape.closePath()
+  const nail = new THREE.ExtrudeGeometry(shape, { depth: 16, bevelEnabled: false, curveSegments: 96 })
+  nail.computeVertexNormals()
+  const at = (60 * Math.PI) / 180
+  const normal: V3 = [Math.cos(at), Math.sin(at), 0]
+  const cell = 0.4
+  for (const noWrapBack of [true, false]) {
+    const sticker = wrapSticker({
+      position: [R * normal[0], R * normal[1], 8],
+      normal,
+      width: 30,
+      height: 12,
+      noWrapBack,
+    })
+    const field = projectStickerField(nail, sticker, 75, 30)
+    let lo = Infinity
+    let hi = -Infinity
+    for (const hit of field.hits) {
+      if (!hit) continue
+      const radial = new THREE.Vector3(hit.point.x, hit.point.y, 0).normalize()
+      assert.ok(hit.normal.dot(radial) > -0.5, `on the underside: ${hit.point.toArray()}`)
+      if (Math.hypot(hit.point.x, hit.point.y) < R - 0.05) continue
+      const angle = Math.atan2(hit.point.y, hit.point.x)
+      lo = Math.min(lo, angle)
+      hi = Math.max(hi, angle)
+    }
+    const shortOf = (a: number) => (a * R).toFixed(2)
+    assert.ok((lo - from) * R < cell / 2, `noWrapBack ${noWrapBack}: ${shortOf(lo - from)} mm short of the near rim`)
+    assert.ok((to - hi) * R < cell / 2, `noWrapBack ${noWrapBack}: ${shortOf(to - hi)} mm short of the far rim`)
+  }
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
@@ -254,6 +300,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['stopsAtThinRim', testStopsAtThinRim],
   ['noWrapBackStopsAtSides', testNoWrapBackStopsAtSides],
   ['crumpleIsNotALap', testCrumpleIsNotALap],
+  ['reachesRimOfCurvedShell', testReachesRimOfCurvedShell],
 ]
 
 let failed = 0
