@@ -1,4 +1,4 @@
-import { DEFAULT_BRUSH, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
+import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
@@ -88,6 +88,7 @@ export function ModelMesh({
   placeMode,
   pendingImage,
   repositioning,
+  moveScale = 1,
   stampTemplate,
   brush,
   colorMode,
@@ -107,6 +108,8 @@ export function ModelMesh({
   pendingImage: string | null
   /** Placement is moving the selected sticker rather than adding a new one. */
   repositioning?: boolean
+  /** Moving: the sticker's size factor from ⌘/Ctrl/Alt+scroll. */
+  moveScale?: number
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Sticker mode's Size / Rotate. */
@@ -233,6 +236,7 @@ export function ModelMesh({
             position: hoverHit.position,
             normal: hoverHit.normal,
             rotation: rotationAfterMove(movingSticker, hoverHit.normal, up),
+            ...scaledSize(movingSticker, moveScale),
           }
         : stampBase
           ? {

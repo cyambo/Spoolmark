@@ -35,7 +35,7 @@ export function ModelRotator({
   enabled?: boolean
   resetToken?: number
   /**
-   * ⌘ / Ctrl + scroll (and trackpad pinch). Return true to take the event
+   * ⌘ / Ctrl / Alt + scroll (and trackpad pinch). Return true to take the event
    * instead of scaling the model (sticker mode resizes its brush).
    */
   onModifierWheel?: (deltaY: number) => boolean
@@ -110,7 +110,7 @@ export function ModelRotator({
     }
 
     const onWheel = (e: WheelEvent) => {
-      if ((e.metaKey || e.ctrlKey) && modifierWheel.current?.(e.deltaY)) {
+      if ((e.metaKey || e.ctrlKey || e.altKey) && modifierWheel.current?.(e.deltaY)) {
         e.preventDefault()
         return
       }

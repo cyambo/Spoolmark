@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {
   brushSizeAfterWheel,
   clampBrushSize,
+  moveScaleAfterWheel,
+  scaledSize,
   stampPlacement,
   wrapSpinDeg,
   BRUSH_MAX_MM,
@@ -49,3 +51,24 @@ assert.ok(brushSizeAfterWheel(20, 100) < 20)
 assert.ok(brushSizeAfterWheel(20, -100) > 20)
 
 console.log('stickerBrush tests passed')
+
+// Moving: scroll scales the sticker from its size, keeping the aspect.
+{
+  const s = { width: 20, height: 10 }
+  const up = moveScaleAfterWheel(s, 1, -100)
+  assert.ok(up > 1)
+  assert.ok(moveScaleAfterWheel(s, 1, 100) < 1)
+  const sized = scaledSize(s, up)
+  assert.ok(Math.abs(sized.width / sized.height - 2) < 1e-9)
+  assert.deepEqual(scaledSize(s, 1), s)
+}
+
+// Moving: the long edge stays within the brush limits.
+{
+  const s = { width: 20, height: 10 }
+  let scale = 1
+  for (let i = 0; i < 200; i++) scale = moveScaleAfterWheel(s, scale, -500)
+  assert.ok(Math.abs(scaledSize(s, scale).width - BRUSH_MAX_MM) < 1e-6)
+  for (let i = 0; i < 200; i++) scale = moveScaleAfterWheel(s, scale, 500)
+  assert.ok(Math.abs(scaledSize(s, scale).width - BRUSH_MIN_MM) < 1e-6)
+}

@@ -1956,7 +1956,7 @@ function StickerBrushPanel({
           <strong>Sticker mode</strong>
           <p className="meta">
             Click to stamp, as many times as you like. Drag to turn the model. Resize with
-            ⌘/Ctrl+scroll or <kbd>[</kbd> <kbd>]</kbd>; turn 15° with <kbd>,</kbd> <kbd>.</kbd>.
+            ⌘/Ctrl/Alt+scroll or <kbd>[</kbd> <kbd>]</kbd>; turn 15° with <kbd>,</kbd> <kbd>.</kbd>.
             Esc when done.
           </p>
         </div>
