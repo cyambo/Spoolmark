@@ -1,0 +1,403 @@
+import { strFromU8, unzipSync } from 'fflate'
+
+/**
+ * Minimal 3MF reader: the printable mesh only. Spoolmark needs the shape, so
+ * colours, materials, textures and slicer settings are ignored.
+ *
+ * Handles what Printables / MakerWorld downloads and slicer projects contain:
+ * - the root model named by `_rels/.rels` (falls back to 3D/3dmodel.model)
+ * - objects with a <mesh>, and objects built from <component>s, including
+ *   components in other model files (production extension `p:path`, used by
+ *   Bambu Studio and OrcaSlicer)
+ * - build item and component transforms, and the model's unit
+ * - slicer volumes that are not part of the print: Bambu / Orca modifier,
+ *   negative and support parts (Metadata/model_settings.config) and the same in
+ *   PrusaSlicer projects (Metadata/Slic3r_PE_model.config)
+ *
+ * Every printable build item is merged into one mesh, in build coordinates.
+ */
+
+export type ThreeMfMesh = {
+  /** Non-indexed triangles, 9 floats each, in millimetres. */
+  positions: Float32Array
+  /** Build items merged into the mesh. */
+  itemCount: number
+  /** Volumes left out because the slicer treats them as non-printing. */
+  skippedVolumes: number
+}
+
+/** 3MF transforms: 4×3, row-vector order (m00 m01 m02 m10 … m30 m31 m32). */
+type Transform = Float64Array
+
+const IDENTITY: Transform = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+
+const UNIT_MM: Record<string, number> = {
+  micron: 0.001,
+  millimeter: 1,
+  centimeter: 10,
+  inch: 25.4,
+  foot: 304.8,
+  meter: 1000,
+}
+
+type Component = { objectId: string; path: string | null; transform: Transform }
+
+type ModelObject = {
+  id: string
+  type: string
+  vertices: number[] | null
+  triangles: number[] | null
+  components: Component[]
+}
+
+type ModelFile = {
+  unit: number
+  objects: Map<string, ModelObject>
+  build: (Component & { printable: boolean })[]
+}
+
+function parseTransform(text: string | undefined): Transform {
+  if (!text) return IDENTITY
+  const n = text.trim().split(/\s+/).map(Number)
+  if (n.length !== 12 || n.some((v) => !Number.isFinite(v))) return IDENTITY
+  return new Float64Array(n)
+}
+
+/** `a` applied first, then `b`. */
+function compose(a: Transform, b: Transform): Transform {
+  const out = new Float64Array(12)
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 3; c++) {
+      let v = r === 3 ? b[9 + c]! : 0
+      for (let k = 0; k < 3; k++) v += a[r * 3 + k]! * b[k * 3 + c]!
+      out[r * 3 + c] = v
+    }
+  }
+  return out
+}
+
+const ATTR = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+
+function attrs(text: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  ATTR.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = ATTR.exec(text))) out[m[1]!] = m[2] ?? m[3] ?? ''
+  return out
+}
+
+/** Value of an attribute whatever namespace prefix it carries (p:path, path). */
+function attrLocal(a: Record<string, string>, local: string): string | undefined {
+  if (a[local] != null) return a[local]
+  for (const key of Object.keys(a)) {
+    if (key.endsWith(`:${local}`)) return a[key]
+  }
+  return undefined
+}
+
+function localName(tag: string): string {
+  const i = tag.indexOf(':')
+  return (i < 0 ? tag : tag.slice(i + 1)).toLowerCase()
+}
+
+// Comments and CDATA could hide tags; neither appears in real models often.
+const STRIP = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g
+const TAG = /<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g
+const NUM_ATTR = /\b(x|y|z|v1|v2|v3)\s*=\s*["']([^"']*)["']/g
+
+function parseModelXml(xml: string): ModelFile {
+  const file: ModelFile = { unit: 1, objects: new Map(), build: [] }
+  let object: ModelObject | null = null
+  let inBuild = false
+  const text = xml.replace(STRIP, '')
+  TAG.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = TAG.exec(text))) {
+    const closing = m[1] === '/'
+    const name = localName(m[2]!)
+    const body = m[3] ?? ''
+    if (closing) {
+      if (name === 'object') object = null
+      else if (name === 'build') inBuild = false
+      continue
+    }
+    switch (name) {
+      case 'vertex': {
+        if (!object?.vertices) break
+        let x = 0
+        let y = 0
+        let z = 0
+        NUM_ATTR.lastIndex = 0
+        let a: RegExpExecArray | null
+        while ((a = NUM_ATTR.exec(body))) {
+          const v = Number(a[2])
+          if (a[1] === 'x') x = v
+          else if (a[1] === 'y') y = v
+          else if (a[1] === 'z') z = v
+        }
+        object.vertices.push(x, y, z)
+        break
+      }
+      case 'triangle': {
+        if (!object?.triangles) break
+        let v1 = -1
+        let v2 = -1
+        let v3 = -1
+        NUM_ATTR.lastIndex = 0
+        let a: RegExpExecArray | null
+        while ((a = NUM_ATTR.exec(body))) {
+          const v = Number(a[2])
+          if (a[1] === 'v1') v1 = v
+          else if (a[1] === 'v2') v2 = v
+          else if (a[1] === 'v3') v3 = v
+        }
+        object.triangles.push(v1, v2, v3)
+        break
+      }
+      case 'model': {
+        const unit = attrs(body).unit?.toLowerCase()
+        file.unit = (unit && UNIT_MM[unit]) || 1
+        break
+      }
+      case 'object': {
+        const a = attrs(body)
+        object = {
+          id: a.id ?? '',
+          type: (a.type ?? 'model').toLowerCase(),
+          vertices: null,
+          triangles: null,
+          components: [],
+        }
+        file.objects.set(object.id, object)
+        if (m[4] === '/') object = null
+        break
+      }
+      case 'mesh':
+        if (object) {
+          object.vertices = []
+          object.triangles = []
+        }
+        break
+      case 'component': {
+        if (!object) break
+        const a = attrs(body)
+        object.components.push({
+          objectId: a.objectid ?? '',
+          path: attrLocal(a, 'path') ?? null,
+          transform: parseTransform(a.transform),
+        })
+        break
+      }
+      case 'build':
+        inBuild = m[4] !== '/'
+        break
+      case 'item': {
+        if (!inBuild) break
+        const a = attrs(body)
+        file.build.push({
+          objectId: a.objectid ?? '',
+          path: attrLocal(a, 'path') ?? null,
+          transform: parseTransform(a.transform),
+          printable: a.printable !== '0' && a.printable?.toLowerCase() !== 'false',
+        })
+        break
+      }
+    }
+  }
+  return file
+}
+
+function normalizePath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()
+}
+
+function rootModelPath(files: Map<string, Uint8Array>): string | null {
+  const rels = files.get('_rels/.rels')
+  if (rels) {
+    const xml = strFromU8(rels)
+    const rel = /<Relationship\b([^>]*)>/gi
+    let m: RegExpExecArray | null
+    while ((m = rel.exec(xml))) {
+      const a = attrs(m[1]!)
+      if (a.Type?.toLowerCase().endsWith('/3dmodel') && a.Target) {
+        const target = normalizePath(a.Target)
+        if (files.has(target)) return target
+      }
+    }
+  }
+  if (files.has('3d/3dmodel.model')) return '3d/3dmodel.model'
+  for (const key of files.keys()) if (key.endsWith('.model')) return key
+  return null
+}
+
+/**
+ * Bambu Studio / OrcaSlicer: volumes of each object that do not print
+ * (modifiers, negative parts, support blockers / enforcers), as
+ * "objectId:partId" — partId is the component's object id.
+ */
+function bambuSkippedParts(files: Map<string, Uint8Array>): Set<string> {
+  const out = new Set<string>()
+  const config = files.get('metadata/model_settings.config')
+  if (!config) return out
+  const xml = strFromU8(config)
+  const tag = /<(\/?)(object|part)\b([^>]*?)(\/?)>/gi
+  let objectId: string | null = null
+  let m: RegExpExecArray | null
+  while ((m = tag.exec(xml))) {
+    const name = m[2]!.toLowerCase()
+    if (m[1] === '/') {
+      if (name === 'object') objectId = null
+      continue
+    }
+    const a = attrs(m[3]!)
+    if (name === 'object') {
+      objectId = m[4] === '/' ? null : (a.id ?? null)
+    } else if (objectId != null && a.id != null) {
+      const subtype = (a.subtype ?? 'normal_part').toLowerCase()
+      if (subtype !== 'normal_part') out.add(`${objectId}:${a.id}`)
+    }
+  }
+  return out
+}
+
+/**
+ * PrusaSlicer: each object is one mesh; its volumes are triangle ranges, and
+ * non-printing ones are flagged in Slic3r_PE_model.config. Returns, per object
+ * id, the triangle ranges to drop.
+ */
+function prusaSkippedRanges(files: Map<string, Uint8Array>): Map<string, [number, number][]> {
+  const out = new Map<string, [number, number][]>()
+  const config = files.get('metadata/slic3r_pe_model.config')
+  if (!config) return out
+  const xml = strFromU8(config)
+  const tag = /<(\/?)(object|volume|metadata)\b([^>]*?)(\/?)>/gi
+  let objectId: string | null = null
+  let volume: { first: number; last: number; skip: boolean } | null = null
+  let m: RegExpExecArray | null
+  while ((m = tag.exec(xml))) {
+    const name = m[2]!.toLowerCase()
+    const closing = m[1] === '/'
+    const a = closing ? {} : attrs(m[3]!)
+    if (name === 'object') {
+      objectId = closing || m[4] === '/' ? null : (a.id ?? null)
+    } else if (name === 'volume') {
+      if (closing) {
+        if (volume?.skip && objectId != null) {
+          const list = out.get(objectId) ?? []
+          list.push([volume.first, volume.last])
+          out.set(objectId, list)
+        }
+        volume = null
+      } else {
+        volume = { first: Number(a.firstid), last: Number(a.lastid), skip: false }
+        if (!Number.isFinite(volume.first) || !Number.isFinite(volume.last)) volume = null
+      }
+    } else if (volume && a.type === 'volume') {
+      const key = a.key?.toLowerCase()
+      const value = a.value ?? ''
+      if (key === 'modifier' && value === '1') volume.skip = true
+      if (key === 'volume_type' && value !== 'ModelPart') volume.skip = true
+    }
+  }
+  return out
+}
+
+export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
+  let entries: Record<string, Uint8Array>
+  try {
+    entries = unzipSync(bytes, {
+      // Only XML parts matter: skip thumbnails, textures and G-code.
+      filter: (f) => /\.(model|rels|config)$/i.test(f.name),
+    })
+  } catch {
+    throw new Error('Not a 3MF file (could not read the zip archive)')
+  }
+  const files = new Map<string, Uint8Array>()
+  for (const [name, data] of Object.entries(entries)) files.set(normalizePath(name), data)
+
+  const rootPath = rootModelPath(files)
+  if (!rootPath) throw new Error('3MF has no 3D model part')
+
+  const parsed = new Map<string, ModelFile | null>()
+  const modelFile = (path: string): ModelFile | null => {
+    if (parsed.has(path)) return parsed.get(path)!
+    const data = files.get(path)
+    const file = data ? parseModelXml(strFromU8(data)) : null
+    parsed.set(path, file)
+    return file
+  }
+
+  const root = modelFile(rootPath)!
+  const unit = root.unit
+  const skippedParts = bambuSkippedParts(files)
+  const skippedRanges = prusaSkippedRanges(files)
+
+  const out: number[] = []
+  let skippedVolumes = 0
+
+  const emit = (
+    path: string,
+    objectId: string,
+    transform: Transform,
+    depth: number,
+    rootObjectId: string,
+  ) => {
+    if (depth > 16) return
+    const file = modelFile(path)
+    const object = file?.objects.get(objectId)
+    if (!object) return
+    // Support geometry and "other" objects aren't part of the printed shape.
+    if (object.type === 'support' || object.type === 'solidsupport' || object.type === 'other') {
+      return
+    }
+    for (const c of object.components) {
+      const owner = depth === 0 ? objectId : rootObjectId
+      if (skippedParts.has(`${owner}:${c.objectId}`)) {
+        skippedVolumes++
+        continue
+      }
+      const childPath = c.path ? normalizePath(c.path) : path
+      emit(childPath, c.objectId, compose(c.transform, transform), depth + 1, owner)
+    }
+    const v = object.vertices
+    const t = object.triangles
+    if (!v || !t) return
+    const drop = depth === 0 ? skippedRanges.get(objectId) : undefined
+    if (drop) skippedVolumes += drop.length
+    const vertexCount = v.length / 3
+    const T = transform
+    for (let i = 0; i + 2 < t.length; i += 3) {
+      if (drop) {
+        const tri = i / 3
+        if (drop.some(([a, b]) => tri >= a && tri <= b)) continue
+      }
+      const a = t[i]!
+      const b = t[i + 1]!
+      const c = t[i + 2]!
+      if (!(a >= 0 && b >= 0 && c >= 0 && a < vertexCount && b < vertexCount && c < vertexCount)) {
+        continue
+      }
+      for (const vi of [a, b, c]) {
+        const x = v[vi * 3]!
+        const y = v[vi * 3 + 1]!
+        const z = v[vi * 3 + 2]!
+        out.push(
+          (x * T[0]! + y * T[3]! + z * T[6]! + T[9]!) * unit,
+          (x * T[1]! + y * T[4]! + z * T[7]! + T[10]!) * unit,
+          (x * T[2]! + y * T[5]! + z * T[8]! + T[11]!) * unit,
+        )
+      }
+    }
+  }
+
+  let itemCount = 0
+  for (const item of root.build) {
+    if (!item.printable) continue
+    const before = out.length
+    emit(item.path ? normalizePath(item.path) : rootPath, item.objectId, item.transform, 0, item.objectId)
+    if (out.length > before) itemCount++
+  }
+
+  if (out.length === 0) throw new Error('3MF has no printable mesh')
+  return { positions: new Float32Array(out), itemCount, skippedVolumes }
+}

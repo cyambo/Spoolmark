@@ -78,6 +78,16 @@ export default function App() {
       store.duplicateSticker(store.selectedStickerId)
       return
     }
+    if (key === 'h' && !mod && store.selectedSticker) {
+      e.preventDefault()
+      store.setStickerHidden(store.selectedSticker.id, !store.selectedSticker.hidden)
+      return
+    }
+    if (key === 'l' && !mod && store.selectedSticker) {
+      e.preventDefault()
+      store.setStickerLocked(store.selectedSticker.id, !store.selectedSticker.locked)
+      return
+    }
     if (key === 'r' && !mod && store.selectedStickerId && store.modelUrl) {
       e.preventDefault()
       store.beginRepositionSticker(store.selectedStickerId)

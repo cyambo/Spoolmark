@@ -101,6 +101,16 @@ function legacyRecessMm(s: object): number | undefined {
   return typeof d === 'number' ? d : undefined
 }
 
+/** String → string pins only; anything else (or an empty map) is dropped. */
+function sanitizeColorPins(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string' && k && v && k !== v) out[k] = v
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 export function parseProject(json: string): ParsedProject {
   const raw = JSON.parse(json) as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
@@ -123,6 +133,9 @@ export function parseProject(json: string): ParsedProject {
     mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
     cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
     chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
+    colorPins: sanitizeColorPins(s.colorPins),
+    hidden: s.hidden === true ? true : undefined,
+    locked: s.locked === true ? true : undefined,
   }))
   return {
     version: PROJECT_VERSION,

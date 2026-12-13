@@ -7,7 +7,11 @@ import {
   posterizeImageToMixes,
   selectMixesForImage,
 } from '../lib/color'
-import { posterizeStickerInStack } from '../lib/stickerStack'
+import {
+  resolveStickerLayerInStack,
+  stackLayerPreviewDataUrl,
+  type ResolvedStackLayer,
+} from '../lib/stickerStack'
 
 const geometryIds = new WeakMap<BufferGeometry, number>()
 let nextGeometryId = 1
@@ -70,6 +74,66 @@ function imageKey(dataUrl: string): number {
   return id
 }
 
+/** Everything a filament match reads from the filaments and the object filament. */
+export function filamentRequestKey(filaments: Filament[], objectFilament: Filament | null): string {
+  const filamentKey = filaments.map((f) => `${f.id}:${f.color}:${f.td ?? ''}`).join('|')
+  const objectKey = objectFilament
+    ? `${objectFilament.id}:${objectFilament.color}:${objectFilament.td ?? ''}`
+    : 'none'
+  return `${filamentKey}::${objectKey}`
+}
+
+/**
+ * Everything a stack resolve reads: placement (projection field), image and
+ * print settings of this sticker and every one below it. View-only fields
+ * (hidden, locked, name) are left out.
+ */
+export function stackRequestKey(
+  stickers: Sticker[],
+  stickerId: string,
+  baseGeometry: BufferGeometry | null,
+): string {
+  const index = stickers.findIndex((s) => s.id === stickerId)
+  return `${stickerId}::g${geometryKey(baseGeometry)}::${stickers
+    .slice(0, index + 1)
+    .map(
+      (s) =>
+        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}`,
+    )
+    .join('|')}`
+}
+
+/** Resolved stack layers by request key, least recently used first. */
+const layerCache = new Map<string, Promise<ResolvedStackLayer>>()
+const LAYER_CACHE_SIZE = 24
+
+/**
+ * One sticker's resolved filament layer, shared by the viewer texture, the
+ * sticker list, the preview panel and the print check.
+ */
+export function cachedStickerLayer(options: {
+  baseGeometry: BufferGeometry
+  stickers: Sticker[]
+  stickerId: string
+  filaments: Filament[]
+  objectFilament: Filament | null
+}): Promise<ResolvedStackLayer> {
+  const key = `${stackRequestKey(options.stickers, options.stickerId, options.baseGeometry)}::${filamentRequestKey(options.filaments, options.objectFilament)}`
+  const hit = layerCache.get(key)
+  if (hit) {
+    layerCache.delete(key)
+    layerCache.set(key, hit)
+    return hit
+  }
+  const pending = resolveStickerLayerInStack(options)
+  pending.catch(() => {
+    if (layerCache.get(key) === pending) layerCache.delete(key)
+  })
+  layerCache.set(key, pending)
+  while (layerCache.size > LAYER_CACHE_SIZE) layerCache.delete(layerCache.keys().next().value!)
+  return pending
+}
+
 /**
  * In filament mode, returns a posterized data URL for the sticker preview.
  * When `stack` + `baseGeometry` are set, matching composites TD/alpha over
@@ -90,24 +154,11 @@ export function usePosterizedImage(
     baseGeometry: BufferGeometry | null
   },
 ): string {
-  const filamentKey = filaments
-    .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)
-    .join('|')
-  const objectKey = objectFilament
-    ? `${objectFilament.id}:${objectFilament.color}:${objectFilament.td ?? ''}`
-    : 'none'
-  // Everything the stack resolve reads: placement (projection field), image and
-  // print settings of this sticker and every one below it.
   const stackKey = stack
-    ? `${stack.stickerId}::g${geometryKey(stack.baseGeometry)}::${stack.stickers
-        .map(
-          (s) =>
-            `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}`,
-        )
-        .join('|')}`
+    ? stackRequestKey(stack.stickers, stack.stickerId, stack.baseGeometry)
     : 'nostack'
   const requestKey = enabled
-    ? `${imageKey(imageDataUrl)}::${maxColors}::${filamentKey}::${objectKey}::${thicknessMm}::${stackKey}`
+    ? `${imageKey(imageDataUrl)}::${maxColors}::${filamentRequestKey(filaments, objectFilament)}::${thicknessMm}::${stackKey}`
     : `off::${imageKey(imageDataUrl)}`
 
   const imageId = imageKey(imageDataUrl)
@@ -123,13 +174,14 @@ export function usePosterizedImage(
   const posterize = useEffectEvent(async (): Promise<string> => {
     const baseGeometry = stack?.baseGeometry ?? null
     if (baseGeometry && stack && stack.stickers.length > 0) {
-      return posterizeStickerInStack({
+      const layer = await cachedStickerLayer({
         baseGeometry,
         stickers: stack.stickers,
         stickerId: stack.stickerId,
         filaments,
         objectFilament,
       })
+      return stackLayerPreviewDataUrl(layer)
     }
     const palette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
       objectFilament,

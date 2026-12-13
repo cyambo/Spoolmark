@@ -22,6 +22,7 @@ import {
   type ProjectionField,
 } from './stickerProjection'
 import { isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
+import { applyColorPins } from './colorPins'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -42,13 +43,25 @@ export type StackLayerCell = {
   td: number
   thicknessMm: number
   alpha: number
+  /** Index into the layer's mixes of the colour this cell prints in. */
   mixIndex: number
+  /**
+   * Filament mode: the mix the automatic match picked, before colour pins
+   * (same as mixIndex when unpinned).
+   */
+  autoMixIndex?: number
 }
 
 export type ResolvedStackLayer = {
   sticker: Sticker
   field: ProjectionField
+  /**
+   * Mixes cells can print in: the automatic choice first (`autoMixCount` of
+   * them), then colours only a pin uses.
+   */
   mixes: FilamentMix[]
+  /** How many of `mixes` the automatic match chose (filament mode). */
+  autoMixCount?: number
   /** gridW * gridH; null = transparent / no hit */
   cells: (StackLayerCell | null)[]
   /**
@@ -312,7 +325,16 @@ export async function resolveFilamentStack(options: {
       thicknessMm,
     })
     const k = Math.min(32, Math.max(filaments.length, sticker.maxColors))
-    const mixes = await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
+    const chosen = await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
+    // Colour pins: cells matched to a pinned colour print in its target.
+    // Matching still runs over the automatic choice only.
+    const { mixes, target: pinTarget } = applyColorPins(
+      chosen,
+      basePalette,
+      sticker.colorPins,
+      filaments,
+    )
+    const autoMixCount = chosen.length
 
     const mixTds = mixes.map((m) => mixTd(m, filaments))
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
@@ -333,7 +355,7 @@ export async function resolveFilamentStack(options: {
       }
       return list
     }
-    const matchMemo = new Map<string, { best: number; hex: string }>()
+    const matchMemo = new Map<string, { best: number; final: number; hex: string }>()
 
     for (let gy = 0; gy < field.gridH; gy++) {
       for (let gx = 0; gx < field.gridW; gx++) {
@@ -360,40 +382,66 @@ export async function resolveFilamentStack(options: {
           const options = apparentOver(under)
           let best = 0
           let bestDist = Infinity
-          let bestHex = under
-          for (let mi = 0; mi < options.length; mi++) {
+          for (let mi = 0; mi < autoMixCount; mi++) {
             const d = colorDistance(target, options[mi]!.rgb)
             if (d < bestDist) {
               bestDist = d
               best = mi
-              bestHex = options[mi]!.hex
             }
           }
-          match = { best, hex: bestHex }
+          const final = pinTarget[best] ?? best
+          match = { best, final, hex: options[final]?.hex ?? under }
           matchMemo.set(memoKey, match)
         }
-        const { best, hex: bestHex } = match
+        const { best, final, hex: compositedHex } = match
 
-        const mix = mixes[best]
-        const td = mixTds[best]
-        const compositedHex = bestHex
+        const mix = mixes[final]
+        const td = mixTds[final]
         cells[gy * field.gridW + gx] = {
           recipeHex: mix.color,
           compositedHex,
           td,
           thicknessMm,
           alpha: rgba.a,
-          mixIndex: best,
+          mixIndex: final,
+          autoMixIndex: best,
         }
       }
     }
 
     resolved.push(
-      finishLayer({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) }),
+      finishLayer({
+        sticker,
+        field,
+        mixes,
+        autoMixCount,
+        cells,
+        lifts: cellLiftsFor(field, sticker, resolved),
+      }),
     )
   }
 
   return resolved
+}
+
+/** One sticker's resolved layer, over the stickers below it in the stack. */
+export async function resolveStickerLayerInStack(options: {
+  baseGeometry: THREE.BufferGeometry
+  stickers: Sticker[]
+  stickerId: string
+  filaments: Filament[]
+  objectFilament: Filament | null
+}): Promise<ResolvedStackLayer> {
+  const { baseGeometry, stickers, stickerId, filaments, objectFilament } = options
+  const index = stickerIndex(stickers, stickerId)
+  if (index < 0) throw new Error('Sticker not in stack')
+  const layers = await resolveFilamentStack({
+    baseGeometry,
+    stickers: stickers.slice(0, index + 1),
+    filaments,
+    objectFilament,
+  })
+  return layers[layers.length - 1]!
 }
 
 /**
@@ -407,19 +455,11 @@ export async function posterizeStickerInStack(options: {
   filaments: Filament[]
   objectFilament: Filament | null
 }): Promise<string> {
-  const { baseGeometry, stickers, stickerId, filaments, objectFilament } = options
-  const index = stickerIndex(stickers, stickerId)
-  if (index < 0) throw new Error('Sticker not in stack')
+  return stackLayerPreviewDataUrl(await resolveStickerLayerInStack(options))
+}
 
-  // Resolve only up through this sticker
-  const slice = stickers.slice(0, index + 1)
-  const layers = await resolveFilamentStack({
-    baseGeometry,
-    stickers: slice,
-    filaments,
-    objectFilament,
-  })
-  const layer = layers[layers.length - 1]
+/** PNG data URL of a resolved layer's printed colours, at the image's resolution. */
+export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promise<string> {
   const { field, cells } = layer
 
   // Start from the decoded pixels the resolve already cached (copied: the

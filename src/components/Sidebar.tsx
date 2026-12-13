@@ -8,7 +8,7 @@ import { usePosterizedImage } from '../hooks/usePosterizedImage'
 import { modelUpAxis, stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import { downloadProjectJson } from '../lib/projectFile'
-import { isSupportedModelFile } from '../lib/loadModelGeometry'
+import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
 import {
   DEFAULT_CELL_MM,
   MAX_CHAMFER_MM,
@@ -24,7 +24,24 @@ import {
   SIZE_MIN,
   wrapRotation,
 } from '../lib/stickerSize'
-import type { StickerMode } from '../types'
+import type { FilamentMix, StickerMode } from '../types'
+import {
+  stickersWithPrintIssues,
+  useStickerCheck,
+  type StickerCheck,
+} from '../hooks/useStickerCheck'
+import { mixKey } from '../lib/colorPins'
+import {
+  describePrintCheck,
+  FLAG_COLORS,
+  FLAG_GAP,
+  FLAG_SPECK,
+  FLAG_THIN,
+  FLAG_THIN_COLOR,
+  hasPrintIssues,
+  NOZZLE_OPTIONS_MM,
+  printCheckPixels,
+} from '../lib/printCheck'
 import * as THREE from 'three'
 
 const MODES: { id: StickerMode; label: string }[] = [
@@ -177,6 +194,16 @@ export function Sidebar({
 
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+  const selectedCheck = useStickerCheck({
+    sticker: store.selectedSticker,
+    stickers: store.stickers,
+    geometry,
+    colorMode: store.colorMode,
+    filaments: store.filaments,
+    objectFilament,
+    nozzleMm: store.nozzleMm,
+  })
+  const selectedLocked = !!store.selectedSticker?.locked
   // GLB export turns the model to glTF's +Y up from the file's own up axis.
   const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
 
@@ -197,7 +224,7 @@ export function Sidebar({
   const onModel = (file: File | undefined) => {
     if (!file) return
     if (!isSupportedModelFile(file)) {
-      store.setStatus('Please choose an .stl or .obj file')
+      store.setStatus('Please choose an .stl, .obj or .3mf file')
       return
     }
     void store.loadModel(file)
@@ -276,13 +303,28 @@ export function Sidebar({
     }
   }
 
+  /** " · …" note naming stickers the print check flags, or "". */
+  const printIssueNote = async (g: THREE.BufferGeometry) => {
+    const names = await stickersWithPrintIssues({
+      stickers: store.stickers,
+      geometry: g,
+      colorMode: store.colorMode,
+      filaments: store.filaments,
+      objectFilament,
+      nozzleMm: store.nozzleMm,
+    })
+    if (!names.length) return ''
+    const list = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+    return ` · print check: detail too small for a ${store.nozzleMm} mm nozzle in ${list}`
+  }
+
   const doExport = async () => {
     if (!geometry) {
       store.setStatus('Load a model first')
       return
     }
     setExporting(true)
-    const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
+    const baseName = modelBaseName(store.modelName, 'model')
 
     try {
       if (store.colorMode === 'standard') {
@@ -298,7 +340,8 @@ export function Sidebar({
         })
         store.setStatus(
           'GLB downloaded — full-color textured stickers' +
-            (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
+            (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : '') +
+            (await printIssueNote(geometry)),
         )
       } else {
         if (store.filaments.length === 0) {
@@ -338,7 +381,7 @@ export function Sidebar({
           ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
           : ''
         store.setStatus(
-          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}`,
+          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
         )
       }
     } catch (err) {
@@ -350,7 +393,7 @@ export function Sidebar({
 
   const saveProject = () => {
     const project = store.buildProject()
-    const base = (store.modelName ?? 'project').replace(/\.(stl|obj)$/i, '')
+    const base = modelBaseName(store.modelName, 'project')
     downloadProjectJson(project, `${base}-stickers`)
     store.setStatus('Project saved (.spoolmark.json)')
   }
@@ -396,7 +439,7 @@ export function Sidebar({
         <input
           ref={modelInput}
           type="file"
-          accept=".stl,.obj,model/stl,model/obj,text/plain"
+          accept=".stl,.obj,.3mf,model/stl,model/obj,model/3mf,text/plain"
           hidden
           onChange={(e) => {
             onModel(e.target.files?.[0])
@@ -419,7 +462,7 @@ export function Sidebar({
           }}
         />
         <button type="button" className="btn primary" onClick={() => modelInput.current?.click()}>
-          Upload STL / OBJ
+          Upload STL / OBJ / 3MF
         </button>
         {store.modelName && <p className="meta">{store.modelName}</p>}
         {store.colorMode === 'standard' && (
@@ -747,8 +790,11 @@ export function Sidebar({
               objectFilament={objectFilament}
               stickers={store.stickers}
               geometry={geometry}
+              nozzleMm={store.nozzleMm}
               onSelect={() => store.setSelectedStickerId(s.id)}
               onMove={(delta) => store.moveSticker(s.id, delta)}
+              onToggleHidden={() => store.setStickerHidden(s.id, !s.hidden)}
+              onToggleLocked={() => store.setStickerLocked(s.id, !s.locked)}
             />
           ))}
         </ul>
@@ -772,6 +818,38 @@ export function Sidebar({
               />
             </label>
 
+            <div className="mode-row">
+              <button
+                type="button"
+                className={`chip ${store.selectedSticker.hidden ? 'on' : ''}`}
+                aria-pressed={!!store.selectedSticker.hidden}
+                onClick={() =>
+                  store.setStickerHidden(store.selectedSticker!.id, !store.selectedSticker!.hidden)
+                }
+                title="Hide in the 3D view (H). Hidden stickers are still exported."
+              >
+                {store.selectedSticker.hidden ? 'Hidden in view' : 'Hide in view'}
+              </button>
+              <button
+                type="button"
+                className={`chip ${selectedLocked ? 'on' : ''}`}
+                aria-pressed={selectedLocked}
+                onClick={() => store.setStickerLocked(store.selectedSticker!.id, !selectedLocked)}
+                title="Lock (L): clicks in the view pass through it; it can't be moved, edited or deleted"
+              >
+                {selectedLocked ? 'Sticker locked' : 'Lock sticker'}
+              </button>
+            </div>
+            {selectedLocked && (
+              <p className="hint">
+                Locked — clicks in the view go through it to whatever is below. Unlock to edit.
+              </p>
+            )}
+
+            <PrintCheckPanel result={selectedCheck} nozzleMm={store.nozzleMm} />
+
+            <fieldset className="plain-fieldset" disabled={selectedLocked}>
+
             {store.colorMode === 'filament' && (
               <PosterizePreview
                 imageDataUrl={store.selectedSticker.imageDataUrl}
@@ -782,6 +860,15 @@ export function Sidebar({
                 stickers={store.stickers}
                 stickerId={store.selectedSticker.id}
                 geometry={geometry}
+              />
+            )}
+            {store.colorMode === 'filament' && (
+              <ColorPinsPanel
+                result={selectedCheck}
+                sticker={store.selectedSticker}
+                filaments={store.filaments}
+                onPin={(from, to) => store.setColorPin(store.selectedSticker!.id, from, to)}
+                onClear={() => store.clearColorPins(store.selectedSticker!.id)}
               />
             )}
 
@@ -1254,12 +1341,27 @@ export function Sidebar({
             >
               Delete sticker
             </button>
+            </fieldset>
           </div>
         )}
       </section>
 
       <section className="panel export">
         <h2>Export</h2>
+        <p className="hint">Nozzle (print check)</p>
+        <div className="mode-row" role="group" aria-label="Nozzle for the print check">
+          {NOZZLE_OPTIONS_MM.map((mm) => (
+            <button
+              key={mm}
+              type="button"
+              className={`chip ${store.nozzleMm === mm ? 'on' : ''}`}
+              aria-pressed={store.nozzleMm === mm}
+              onClick={() => store.setNozzleMm(mm)}
+            >
+              {mm} mm
+            </button>
+          ))}
+        </div>
         {store.colorMode === 'filament' && (
           <>
             <p className="hint">Slicer target (tags the 3MF project for import)</p>
@@ -1320,7 +1422,7 @@ export function Sidebar({
               if (!geometry) return
               setExporting(true)
               try {
-                const baseName = (store.modelName ?? 'model').replace(/\.(stl|obj)$/i, '')
+                const baseName = modelBaseName(store.modelName, 'model')
                 const glb = await exportPrintableGlb({
                   baseGeometry: geometry,
                   baseColor: objectFilament?.color ?? '#CCCCCC',
@@ -1378,8 +1480,11 @@ function StickerListItem({
   objectFilament,
   stickers,
   geometry,
+  nozzleMm,
   onSelect,
   onMove,
+  onToggleHidden,
+  onToggleLocked,
 }: {
   sticker: AppStore['stickers'][number]
   index: number
@@ -1390,9 +1495,22 @@ function StickerListItem({
   objectFilament: AppStore['filaments'][number] | null
   stickers: AppStore['stickers']
   geometry: THREE.BufferGeometry | null
+  nozzleMm: number
   onSelect: () => void
   onMove: (delta: number) => void
+  onToggleHidden: () => void
+  onToggleLocked: () => void
 }) {
+  const check = useStickerCheck({
+    sticker,
+    stickers,
+    geometry,
+    colorMode,
+    filaments,
+    objectFilament,
+    nozzleMm,
+  })
+  const warn = hasPrintIssues(check?.check)
   const thumb = usePosterizedImage(
     sticker.imageDataUrl,
     filaments,
@@ -1409,7 +1527,7 @@ function StickerListItem({
     <li>
       <button
         type="button"
-        className={`sticker-item ${active ? 'active' : ''}`}
+        className={`sticker-item ${active ? 'active' : ''} ${sticker.hidden ? 'is-hidden' : ''}`}
         onClick={onSelect}
       >
         <img src={thumb} alt="" />
@@ -1418,10 +1536,38 @@ function StickerListItem({
           <span className="meta">
             {' '}
             · {index === 0 ? 'bottom' : index === total - 1 ? 'top' : `L${index + 1}`}
+            {sticker.hidden ? ' · hidden' : ''}
+            {sticker.locked ? ' · locked' : ''}
           </span>
+          {warn && (
+            <span
+              className="print-warn-badge"
+              title={describePrintCheck(check!.check).join('\n')}
+            >
+              ⚠ print check
+            </span>
+          )}
         </span>
       </button>
       <div className="mode-row">
+        <button
+          type="button"
+          className={`btn ghost ${sticker.hidden ? 'toggled' : ''}`}
+          aria-pressed={!!sticker.hidden}
+          onClick={onToggleHidden}
+          title={sticker.hidden ? 'Show in the view' : 'Hide in the view (still exported)'}
+        >
+          {sticker.hidden ? 'Show' : 'Hide'}
+        </button>
+        <button
+          type="button"
+          className={`btn ghost ${sticker.locked ? 'toggled' : ''}`}
+          aria-pressed={!!sticker.locked}
+          onClick={onToggleLocked}
+          title={sticker.locked ? 'Unlock' : 'Lock: no clicks, moves, edits or deletes'}
+        >
+          {sticker.locked ? 'Unlock' : 'Lock'}
+        </button>
         <button
           type="button"
           className="btn ghost"
@@ -1486,6 +1632,180 @@ function PosterizePreview({
           <figcaption>Stacked over underlayers</figcaption>
         </figure>
       </div>
+    </div>
+  )
+}
+
+/** Data URL of the print-check image (one pixel per cell, scaled up in CSS). */
+function useCheckImage(result: StickerCheck | null): string | null {
+  return useMemo(() => {
+    if (!result || !hasPrintIssues(result.check)) return null
+    const { gridW, gridH, cellRgb, check } = result
+    const canvas = document.createElement('canvas')
+    canvas.width = gridW
+    canvas.height = gridH
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    const pixels = printCheckPixels(check, gridW, gridH, (i) => {
+      const rgb = cellRgb[i]!
+      return rgb < 0 ? null : [rgb >> 16, (rgb >> 8) & 255, rgb & 255]
+    })
+    ctx.putImageData(new ImageData(pixels, gridW, gridH), 0, 0)
+    return canvas.toDataURL('image/png')
+  }, [result])
+}
+
+const CHECK_LEGEND: { flag: number; label: string }[] = [
+  { flag: FLAG_THIN, label: 'thin detail' },
+  { flag: FLAG_GAP, label: 'gap closes' },
+  { flag: FLAG_THIN_COLOR, label: 'thin colour' },
+  { flag: FLAG_SPECK, label: 'speck' },
+]
+
+function rgbCss(flag: number): string {
+  const [r, g, b] = FLAG_COLORS[flag]!
+  return `rgb(${r} ${g} ${b})`
+}
+
+/** Printability warnings for the selected sticker, with a marked-up image. */
+function PrintCheckPanel({
+  result,
+  nozzleMm,
+}: {
+  result: StickerCheck | null
+  nozzleMm: number
+}) {
+  const image = useCheckImage(result)
+  if (!result) {
+    return <p className="hint">Print check: working…</p>
+  }
+  const lines = describePrintCheck(result.check)
+  if (!lines.length) {
+    return <p className="hint print-ok">Print check: fine for a {nozzleMm} mm nozzle.</p>
+  }
+  const flagsUsed = new Set(result.check.flags)
+  return (
+    <div className="print-check" role="status">
+      <p className="print-check-title">Print check · {nozzleMm} mm nozzle</p>
+      <ul>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {image && (
+        <img
+          className="print-check-image"
+          src={image}
+          alt="Sticker cells, with the ones that won't print well marked"
+          style={{ aspectRatio: `${result.gridW} / ${result.gridH}` }}
+        />
+      )}
+      <div className="print-check-legend">
+        {CHECK_LEGEND.filter((l) => flagsUsed.has(l.flag)).map((l) => (
+          <span key={l.flag}>
+            <i style={{ background: rgbCss(l.flag) }} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+      <p className="hint">
+        Fixes: make the sticker larger, use fewer mix colors, a coarser detail cell, or pin small
+        colours into a neighbour below.
+      </p>
+    </div>
+  )
+}
+
+function mixLabel(mix: FilamentMix, filaments: AppStore['filaments']): string {
+  if (mix.isPure) return filaments[mix.components[0]!.filamentIndex]?.name ?? 'Filament'
+  return mix.components
+    .map((c) => `${filaments[c.filamentIndex]?.name ?? '?'} ${Math.round(c.ratio * 100)}%`)
+    .join(' + ')
+}
+
+/**
+ * Filament mode: the colours the match chose for this sticker, and a "prints
+ * as" choice for each — automatic, another colour it uses (merge), or any
+ * single filament.
+ */
+function ColorPinsPanel({
+  result,
+  sticker,
+  filaments,
+  onPin,
+  onClear,
+}: {
+  result: StickerCheck | null
+  sticker: AppStore['stickers'][number]
+  filaments: AppStore['filaments']
+  onPin: (from: string, to: string | null) => void
+  onClear: () => void
+}) {
+  if (!result || !result.colors.length) return null
+  const total = result.colors.reduce((s, c) => s + c.cells, 0) || 1
+  const pinned = Object.keys(sticker.colorPins ?? {}).length
+  // Targets: every colour the sticker uses (to merge), then each filament.
+  const targets = new Map<string, string>()
+  for (const c of result.colors) targets.set(c.key, mixLabel(c.mix, filaments))
+  const pures = buildFilamentMixPalette(filaments, filaments.length).filter((m) => m.isPure)
+  for (const m of pures) {
+    const key = mixKey(m, filaments)
+    if (key && !targets.has(key)) targets.set(key, mixLabel(m, filaments))
+  }
+  return (
+    <div className="color-pins">
+      <p className="print-check-title">
+        Colours ({result.colors.length})
+        {pinned > 0 && (
+          <button type="button" className="btn ghost icon" onClick={onClear}>
+            Reset {pinned} pin{pinned === 1 ? '' : 's'}
+          </button>
+        )}
+      </p>
+      <ul>
+        {result.colors.map((c) => {
+          const pinTo = sticker.colorPins?.[c.key]
+          return (
+            <li key={c.key}>
+              <span
+                className="swatch static"
+                style={{ background: c.apparentHex }}
+                title={c.apparentHex}
+              />
+              <span className="color-pin-name">
+                {mixLabel(c.mix, filaments)}
+                <span className="meta"> · {Math.max(1, Math.round((100 * c.cells) / total))}%</span>
+              </span>
+              <select
+                className="select-input"
+                aria-label={`Print ${mixLabel(c.mix, filaments)} as`}
+                value={pinTo && targets.has(pinTo) ? pinTo : ''}
+                onChange={(e) => onPin(c.key, e.target.value || null)}
+              >
+                <option value="">Auto</option>
+                {[...targets].map(([key, label]) =>
+                  key === c.key ? null : (
+                    <option key={key} value={key}>
+                      → {label}
+                    </option>
+                  ),
+                )}
+              </select>
+              {pinTo && (
+                <span
+                  className="swatch static"
+                  style={{ background: c.printsAs.apparentHex }}
+                  title={`Prints as ${c.printsAs.apparentHex}`}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="hint">
+        Pick what a colour prints as: merge near-duplicates into one, or force a filament the match
+        didn&apos;t pick. Applies to the preview and the 3MF.
+      </p>
     </div>
   )
 }

@@ -151,4 +151,25 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.stickers[0]!.name, 'Sticker 1')
 }
 
+{
+  // Colour pins, hidden and locked round-trip; junk values are dropped.
+  const stickers = [
+    {
+      ...sample.stickers[0]!,
+      id: 'p',
+      colorPins: { 'a:1.0000': 'b:1.0000', bad: 3, same: 'same' },
+      hidden: true,
+      locked: true,
+    },
+    { ...sample.stickers[0]!, id: 'q', colorPins: ['x'], hidden: 'yes', locked: 1 },
+  ]
+  const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  assert.deepEqual(parsed.stickers[0]!.colorPins, { 'a:1.0000': 'b:1.0000' })
+  assert.equal(parsed.stickers[0]!.hidden, true)
+  assert.equal(parsed.stickers[0]!.locked, true)
+  assert.equal(parsed.stickers[1]!.colorPins, undefined)
+  assert.equal(parsed.stickers[1]!.hidden, undefined)
+  assert.equal(parsed.stickers[1]!.locked, undefined)
+}
+
 console.log('projectFile.test.ts: ok')

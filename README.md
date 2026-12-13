@@ -11,7 +11,7 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 ## Modes
 
 ### Standard
-1. Upload an **STL** or **OBJ**
+1. Upload an **STL**, **OBJ** or **3MF**
 2. Place any image (PNG / JPEG / WebP / SVG) or typed **text** on the model
 3. Export a **textured GLB** with full-color stickers
 
@@ -24,6 +24,8 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 6. Choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target
 7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
 
+**Colours panel** (selected sticker): lists the colours the match chose, with their share of the sticker. Set any of them to print as another colour it uses (merge near-duplicates) or as any single filament (force one the match didn't pick). Pins are saved with the sticker and apply to the preview and the 3MF.
+
 ## Sticker editing (parity with Layerpaint / Filafy-style flows)
 
 - **Undo / redo** — ⌘/Ctrl+Z and ⌘/Ctrl+Y (or Shift+Z)
@@ -33,6 +35,9 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 - **Rotation snap** — ±15° and Snap 15°
 - **Wrap or Project** — Wrap (the default for new stickers) lays the sticker on the surface like vinyl: it follows curves and edges, goes all the way round a cylinder and laps over itself when it is wider than the way round. Project casts it straight along its normal, with a wrap-angle limit. Older projects open in Project mode.
 - **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, mode, and the model
+- **Hide** (H) — hide a sticker in the 3D view to see what's under it. Hidden stickers are still exported and still count in the stack.
+- **Lock** (L) — clicks in the view pass through a locked sticker to whatever is below; it can't be moved, edited or deleted (Clear all keeps it) until unlocked.
+- **Print check** — warns when a sticker has detail or gaps narrower than one nozzle line, and in Filament mode colour areas narrower than a line and colour specks too small to print. The panel marks the cells on a small map; the sticker list shows ⚠ and the export status names flagged stickers. Pick the nozzle (0.2 / 0.4 / 0.6 / 0.8 mm) under Export.
 - **Reset view** — identity rotation and scale
 - Esc cancels placement
 
@@ -43,7 +48,7 @@ npm install
 npm run dev
 ```
 
-Spoolmark is a fully client-side single-page app with no backend or API server: STL parsing, stickers, TD-1S reads and exports all run in the browser, so the built `dist/` folder can be hosted on any static host.
+Spoolmark is a fully client-side single-page app with no backend or API server: model parsing, stickers, TD-1S reads and exports all run in the browser, so the built `dist/` folder can be hosted on any static host.
 
 Production static build:
 
@@ -139,6 +144,8 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 - **Raise** embosses along those projected normals (no boolean cut). In filament mode, raise stickers quantize to the same mix palette as color mode and export one emboss shell per mix region.
 - **Inset** sinks the sticker into the model, its top flush with the surface. Spoolmark does not cut the model: the 3MF lists the model first and the sunk sticker parts after it as ordinary parts, and PrusaSlicer, OrcaSlicer and Bambu Studio all let the later part carve where two parts overlap (Bambu's order-independent carving option lets the smaller part win, which is also the sticker). A negative volume is deliberately not used: slicers that re-sort volumes by type would put it after the sticker and cut the sticker away too. Inset stickers never lift over other stickers; where two overlap, the one later in the list wins. A GLB export is not cut, so inset is for Filament mode + 3MF. Old projects in recess mode open as inset.
 - **Stacked stickers:** list order is bottom→top. Overlapping regions composite with TD + image alpha over whatever is underneath (lower sticker or object filament). Export uses an **offset stack** — upper shells are lifted by the thickness of covering lower layers so they print as real layers, not intersecting solids.
+- **3MF import** reads the mesh only (colours, materials and slicer settings are ignored). It follows the root model in `_rels/.rels`, components in other model files (Bambu Studio / OrcaSlicer projects), build and component transforms and the model unit. Every printable build item is merged into one model in build (plate) coordinates. Modifier, negative and support volumes are left out: Bambu / Orca mark them in `Metadata/model_settings.config`, PrusaSlicer in `Metadata/Slic3r_PE_model.config`. Like STL, 3MF is Z-up.
+- **Print check** works on the projection cells the preview and export use. "Narrower than a line" means no nozzle-width square fits over that cell inside its region (morphological opening). With the default 0.4 mm cells and a 0.4 mm nozzle one cell is one line, so thin-detail warnings appear at finer detail settings or larger nozzles; specks (single-colour islands under 2 × nozzle² in area) show at any cell size.
 - **Model repair on load:** the uploaded mesh gets a light repair before anything else sees it: near-touching vertices are welded, collapsed and duplicate triangles dropped, faces that point the wrong way flipped (an inside-out model is turned right way out; intentional hollows are kept), and small simple holes closed. The status bar says what was fixed. Self-intersections and edges shared by three or more faces are left alone.
 - Exports run each solid through [Manifold](https://github.com/elalish/manifold) (`manifold-3d`) so parts are oriented 2-manifold / watertight before download. Sticker parts must pass. In a 3MF, a model that still isn't watertight after the load-time repair is exported as-is with a warning, since Orca, Bambu Studio and PrusaSlicer repair meshes on import; GLB export still fails with a clear error.
 

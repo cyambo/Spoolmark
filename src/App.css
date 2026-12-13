@@ -611,3 +611,130 @@ input[type='color'] {
     max-height: 55dvh;
   }
 }
+
+/* A fieldset that only groups controls (to disable them all when locked). */
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.plain-fieldset:disabled {
+  opacity: 0.55;
+}
+
+.sticker-item.is-hidden img {
+  opacity: 0.35;
+}
+
+.btn.ghost.toggled {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f7f1e6;
+}
+
+.print-warn-badge {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--accent-deep);
+}
+
+.print-ok {
+  color: var(--ok);
+}
+
+.print-check,
+.color-pins {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem;
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+
+.print-check {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.print-check-title {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.print-check ul,
+.color-pins ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.print-check li {
+  color: var(--accent-deep);
+  line-height: 1.35;
+}
+
+.print-check-image {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.print-check-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.print-check-legend i {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 2px;
+  margin-right: 0.25rem;
+  vertical-align: -1px;
+}
+
+.color-pins li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr minmax(6.5rem, 8rem) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.color-pin-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.color-pins .select-input {
+  padding: 0.25rem 0.35rem;
+  font-size: 0.75rem;
+}
+
+.swatch.static {
+  cursor: default;
+  display: inline-block;
+}
