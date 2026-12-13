@@ -9,6 +9,7 @@ import {
   stickerMatchThicknessMm,
 } from '../lib/stickerFrame'
 import { loadImage } from '../lib/color'
+import { afterInputSettles } from '../lib/inputSettle'
 import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
 import {
   resolveStandardStack,
@@ -337,6 +338,9 @@ export function ModelMesh({
   )
 }
 
+/** Wait before re-resolving the stack under a sticker after a lower one changes. */
+const LIFT_SETTLE_MS = 60
+
 function ProjectedSticker({
   source,
   sticker,
@@ -393,7 +397,9 @@ function ProjectedSticker({
     if (!stacked) return
     let cancelled = false
     const lowerStickers = stickers.slice(0, stackIndex)
-    ;(async () => {
+    // Resolving the stack below is slow: while a slider below is being
+    // dragged, this sticker keeps its last lift until the release.
+    const cancelTimer = afterInputSettles(async () => {
       try {
         const layers = await resolveStandardStack({
           baseGeometry: source,
@@ -412,9 +418,10 @@ function ProjectedSticker({
           })
         }
       }
-    })()
+    }, LIFT_SETTLE_MS)
     return () => {
       cancelled = true
+      cancelTimer()
     }
   }, [stacked, stackIndex, stickers, source, baseColor])
 

@@ -343,6 +343,9 @@ export function wrapGrid(
   return out
 }
 
+/** How far a sheet's normal must turn between two cells for one to lap the other. */
+const MIN_LAP_TURN = 1.5 * Math.PI
+
 /**
  * Overlap layer per cell (0 = on the model, 1 = lapping over one layer of
  * itself, …). Cells are laid in order of how far the wrap travelled to reach
@@ -390,6 +393,29 @@ export function wrapOverlapLayers(
   }
   if (!cells.length) return layers
 
+  // A lap means the sheet went round the part between the two cells, so its
+  // normal turned all the way round on the way. Where a wrap bunches up on a
+  // tight rim, cells a few apart land on the same spot facing the same way
+  // without going round anything: those are a crumple, not a lap, and lifting
+  // them left blocks of the sticker standing off the model.
+  const normalAt: (THREE.Vector3 | undefined)[] = new Array(gridW * gridH)
+  for (const cell of cells) normalAt[cell.index] = cell.n
+  const turnsRound = (a: Cell, b: Cell) => {
+    const steps = Math.max(Math.abs(b.gx - a.gx), Math.abs(b.gy - a.gy))
+    let turned = 0
+    let prev = a.n
+    for (let s = 1; s <= steps; s++) {
+      const gx = Math.round(a.gx + ((b.gx - a.gx) * s) / steps)
+      const gy = Math.round(a.gy + ((b.gy - a.gy) * s) / steps)
+      const n = normalAt[gy * gridW + gx]
+      if (!n) continue
+      turned += Math.acos(Math.min(1, Math.max(-1, prev.dot(n))))
+      if (turned >= MIN_LAP_TURN) return true
+      prev = n
+    }
+    return false
+  }
+
   // Two sheets overlap when cell centres are within about half a cell.
   const radius = 0.6 * Math.hypot(cellW, cellH)
   const hashSize = radius
@@ -424,7 +450,9 @@ export function wrapOverlapLayers(
             }
             if (other.n.dot(cell.n) < 0.5) continue
             if (other.c.distanceToSquared(cell.c) > radius * radius) continue
-            layer = Math.max(layer, layers[other.index] + 1)
+            if (layers[other.index] + 1 <= layer) continue
+            if (!turnsRound(other, cell)) continue
+            layer = layers[other.index] + 1
           }
         }
       }

@@ -22,12 +22,51 @@ import {
   type ProjectionTarget,
 } from './stickerProjection'
 
-/** Sample sticker alpha into a grid matching the projection field cells. */
-export async function alphaCellMask(
+/**
+ * Alpha masks by (image, grid, threshold), least recently used first. The
+ * viewer rebuilds a sticker's preview on every thickness or chamfer slider
+ * step, and decoding the image and reading it back through a canvas each
+ * time was most of that rebuild. Masks are shared: callers must not mutate them.
+ */
+const maskCache = new Map<string, Promise<readonly { alpha: number }[]>>()
+const MASK_CACHE_SIZE = 32
+const maskImageIds = new Map<string, number>()
+let nextMaskImageId = 1
+
+/** Sample sticker alpha into a grid matching the projection field cells (shared; read only). */
+export function alphaCellMask(
   imageDataUrl: string,
   gridW: number,
   gridH: number,
   threshold = 24,
+): Promise<readonly { alpha: number }[]> {
+  let imageId = maskImageIds.get(imageDataUrl)
+  if (imageId == null) {
+    if (maskImageIds.size >= 256) maskImageIds.clear()
+    imageId = nextMaskImageId++
+    maskImageIds.set(imageDataUrl, imageId)
+  }
+  const key = `${imageId}:${gridW}x${gridH}:${threshold}`
+  const hit = maskCache.get(key)
+  if (hit) {
+    maskCache.delete(key)
+    maskCache.set(key, hit)
+    return hit
+  }
+  const pending = sampleAlphaCellMask(imageDataUrl, gridW, gridH, threshold)
+  pending.catch(() => {
+    if (maskCache.get(key) === pending) maskCache.delete(key)
+  })
+  maskCache.set(key, pending)
+  while (maskCache.size > MASK_CACHE_SIZE) maskCache.delete(maskCache.keys().next().value!)
+  return pending
+}
+
+async function sampleAlphaCellMask(
+  imageDataUrl: string,
+  gridW: number,
+  gridH: number,
+  threshold: number,
 ): Promise<{ alpha: number }[]> {
   const img = await loadImage(imageDataUrl)
   const canvas = document.createElement('canvas')
@@ -94,7 +133,7 @@ export async function buildProjectedPreviewPatch(
   const { inner, outer } = shellOffsets(sticker)
   // The alpha mask outlines the walls (and the raise chamfer) as the print
   // does. Without a canvas (tests), every cell counts.
-  let mask: { alpha: number }[] | undefined
+  let mask: readonly { alpha: number }[] | undefined
   try {
     mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
   } catch {

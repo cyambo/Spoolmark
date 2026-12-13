@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { BufferGeometry } from 'three'
 import type { Filament, Sticker } from '../types'
+import { afterInputSettles } from '../lib/inputSettle'
 import {
   buildFilamentMixPalette,
   MIX_CANDIDATE_LIMIT,
@@ -56,7 +57,8 @@ function storeResult(key: string, pending: Promise<string>): Promise<string> {
 /**
  * How long a new request waits for the inputs to settle before it starts.
  * A posterize blocks the page for a few hundred ms, and a slider drag asks
- * for a new one on every input event.
+ * for a new one on every input event; during a drag it also waits for the
+ * release (see afterInputSettles).
  */
 export const POSTERIZE_SETTLE_MS = 150
 
@@ -213,14 +215,15 @@ export function usePosterizedImage(
         cancelled = true
       }
     }
-    // Start only once the inputs hold still; a later key cancels this one.
-    const timer = setTimeout(() => {
+    // Start only once the inputs hold still (and any slider is let go); a
+    // later key cancels this one.
+    const cancelTimer = afterInputSettles(() => {
       if (cancelled) return
       void show(cachedResult(key) ?? storeResult(key, posterize()))
     }, POSTERIZE_SETTLE_MS)
     return () => {
       cancelled = true
-      clearTimeout(timer)
+      cancelTimer()
     }
   }, [active, requestKey, imageId])
 

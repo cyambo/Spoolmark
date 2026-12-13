@@ -945,7 +945,7 @@ function cellCorners(
   field: ProjectionField,
   gx: number,
   gy: number,
-  mask?: { alpha: number }[],
+  mask?: readonly { alpha: number }[],
 ) {
   if (mask && (mask[gy * field.gridW + gx]?.alpha ?? 0) < 24) {
     return { a: null, b: null, c: null, d: null, count: 0 }
@@ -962,7 +962,7 @@ function cellValid(
   field: ProjectionField,
   gx: number,
   gy: number,
-  mask?: { alpha: number }[],
+  mask?: readonly { alpha: number }[],
 ): boolean {
   // Shells and the preview patch both need a full quad.
   return cellCorners(field, gx, gy, mask).count === 4
@@ -976,7 +976,7 @@ export function cellSolid(
   field: ProjectionField,
   gx: number,
   gy: number,
-  mask?: { alpha: number }[],
+  mask?: readonly { alpha: number }[],
 ): boolean {
   return cellValid(field, gx, gy, mask) && cellRenderable(field, gx, gy, mask)
 }
@@ -985,7 +985,7 @@ function cellRenderable(
   field: ProjectionField,
   gx: number,
   gy: number,
-  mask?: { alpha: number }[],
+  mask?: readonly { alpha: number }[],
 ): boolean {
   const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
   if (count < 3) return false
@@ -1068,14 +1068,14 @@ export type PatchBuildOptions = {
    */
   wallBaseOffset?: number
   /** Cells that count as solid for the walls (alpha mask); default all cells. */
-  wallMask?: { alpha: number }[]
+  wallMask?: readonly { alpha: number }[]
 }
 
 /** Textured surface that sits on the mesh: the top of the printed shell. */
 export function buildProjectedPatch(
   field: ProjectionField,
   offset = 0.04,
-  mask?: { alpha: number }[],
+  mask?: readonly { alpha: number }[],
   options?: PatchBuildOptions,
 ): THREE.BufferGeometry | null {
   const positions: number[] = []
@@ -1188,7 +1188,7 @@ export function buildProjectedShell(
   field: ProjectionField,
   innerOffset: number,
   outerOffset: number,
-  mask?: { alpha: number }[],
+  mask?: readonly { alpha: number }[],
   chamfer?: ShellChamfer | null,
 ): THREE.BufferGeometry | null {
   const { gridW, gridH } = field
