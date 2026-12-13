@@ -972,7 +972,6 @@ export function Sidebar({
               {store.stampCount > 0 ? `Done placing (${store.stampCount})` : 'Cancel placement'}
             </button>
           )}
-          {store.mergeOffer && !store.placeMode && <MergeOfferPanel store={store} />}
 
           <p className="hint">
             List order is the print stack — bottom first, top last. Overlaps composite with TD +
@@ -1985,45 +1984,6 @@ function ColorPinsPanel({
  * Sticker mode's brush: Size and Rotate change the preview under the cursor
  * and every stamp after it.
  */
-/** After a stamp run: keep the copies as separate stickers, or merge them into a group. */
-function MergeOfferPanel({ store }: { store: AppStore }) {
-  const [remember, setRemember] = useState(false)
-  const n = store.mergeOffer?.length ?? 0
-  return (
-    <div className="brush-panel merge-offer" role="group" aria-label="Group the stamped stickers">
-      <strong>{n} stickers placed</strong>
-      <p className="meta">
-        Keep them as separate stickers, or merge them into one group: one row in the list,
-        edited together, one part per colour in the 3MF.
-      </p>
-      <div className="mode-row">
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => store.resolveMergeOffer(true, remember)}
-        >
-          Merge into one
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => store.resolveMergeOffer(false, remember)}
-        >
-          Keep separate
-        </button>
-      </div>
-      <label className="remember-row">
-        <input
-          type="checkbox"
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
-        Always do this (change it in Sticker mode)
-      </label>
-    </div>
-  )
-}
-
 function StickerBrushPanel({
   store,
   geometry,

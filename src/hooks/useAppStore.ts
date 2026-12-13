@@ -982,7 +982,7 @@ export function useAppStore() {
       }
       if (stampGrouping === 'ask') {
         setMergeOffer(runIds)
-        setStatus(`Done placing — ${runIds.length} stickers placed. Keep them separate or merge into one?`)
+        setStatus(`Done placing — ${runIds.length} stickers placed`)
         return
       }
     }
