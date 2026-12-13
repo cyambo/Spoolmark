@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { strToU8, zipSync } from 'fflate'
-import { parse3mf } from './load3mf.js'
+import { describe3mfImport, parse3mf } from './load3mf.js'
 
 const RELS = `<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -152,6 +152,174 @@ function bounds(p: Float32Array) {
   assert.equal(mesh.positions.length, 4 * 9)
   assert.equal(mesh.skippedVolumes, 1)
   assert.equal(bounds(mesh.positions).max[0], 1)
+}
+
+/** A unit tetrahedron whose four triangles carry `extra[i]` as attributes. */
+function tetraWith(id: number, extra: string[], objectAttrs = ''): string {
+  const tris = [
+    [0, 2, 1],
+    [0, 1, 3],
+    [0, 3, 2],
+    [1, 2, 3],
+  ]
+  return `<object id="${id}" type="model" ${objectAttrs}><mesh>
+    <vertices>
+      <vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/>
+      <vertex x="0" y="1" z="0"/><vertex x="0" y="0" z="1"/>
+    </vertices>
+    <triangles>${tris.map(([a, b, c], i) => `<triangle v1="${a}" v2="${b}" v3="${c}" ${extra[i] ?? ''}/>`).join('')}</triangles>
+  </mesh></object>`
+}
+
+// A plain model reports nothing lost.
+{
+  const mesh = parse3mf(
+    zip({
+      '3D/3dmodel.model': model(
+        `<resources>${tetra(1)}</resources><build><item objectid="1"/></build>`,
+      ),
+    }),
+  )
+  assert.equal(mesh.paintedTriangles, 0)
+  assert.equal(mesh.colourCount, 0)
+  assert.equal(mesh.textured, false)
+  assert.equal(mesh.filamentCount, 1)
+  assert.equal(describe3mfImport(mesh), null)
+}
+
+// Bambu Studio / OrcaSlicer paint: paint_color on triangles.
+{
+  const mesh = parse3mf(
+    zip({
+      '3D/3dmodel.model': model(
+        `<resources>${tetraWith(1, ['paint_color="4"', 'paint_color="8"', '', 'paint_color=""'])}</resources>
+         <build><item objectid="1"/></build>`,
+      ),
+    }),
+  )
+  assert.equal(mesh.positions.length, 4 * 9, 'painted model still loads every triangle')
+  assert.equal(mesh.paintedTriangles, 2)
+  assert.match(describe3mfImport(mesh)!, /painting not imported/)
+}
+
+// PrusaSlicer paint: slic3rpe:mmu_segmentation; seam / support painting is not colour.
+{
+  const mesh = parse3mf(
+    zip({
+      '3D/3dmodel.model': model(
+        `<resources>${tetraWith(1, [
+          'slic3rpe:mmu_segmentation="8"',
+          'slic3rpe:custom_seam="4"',
+          'slic3rpe:custom_supports="8"',
+          'slic3rpe:mmu_segmentation="1C2A3"',
+        ])}</resources>
+         <build><item objectid="1"/></build>`,
+      ),
+    }),
+  )
+  assert.equal(mesh.paintedTriangles, 2)
+}
+
+// Core-spec colours: a colour group on the object, overridden per triangle.
+{
+  const mesh = parse3mf(
+    zip({
+      '3D/3dmodel.model': model(
+        `<resources>
+          <m:colorgroup id="5" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">
+            <m:color color="#FF0000"/><m:color color="#00FF00"/><m:color color="#0000FF"/>
+          </m:colorgroup>
+          ${tetraWith(1, ['', 'p1="1"', 'p1="2"', 'pid="5" p1="1"'], 'pid="5" pindex="0"')}
+        </resources>
+        <build><item objectid="1"/></build>`,
+      ),
+    }),
+  )
+  assert.equal(mesh.colourCount, 3)
+  assert.match(describe3mfImport(mesh)!, /3 colours not imported/)
+}
+
+// One base material on everything is just the default: no warning.
+{
+  const mesh = parse3mf(
+    zip({
+      '3D/3dmodel.model': model(
+        `<resources>
+          <basematerials id="2"><base name="PLA" displaycolor="#FFFFFF"/></basematerials>
+          ${tetraWith(1, [], 'pid="2" pindex="0"')}
+        </resources>
+        <build><item objectid="1"/></build>`,
+      ),
+    }),
+  )
+  assert.equal(mesh.colourCount, 1)
+  assert.equal(describe3mfImport(mesh), null)
+}
+
+// Textured mesh.
+{
+  const mesh = parse3mf(
+    zip({
+      '3D/3dmodel.model': model(
+        `<resources>
+          <m:texture2dgroup id="7" texid="6" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02"/>
+          ${tetraWith(1, ['pid="7" p1="0" p2="1" p3="2"'])}
+        </resources>
+        <build><item objectid="1"/></build>`,
+      ),
+    }),
+  )
+  assert.equal(mesh.textured, true)
+}
+
+// Bambu / Orca: parts of one object on different filaments; the modifier's doesn't count.
+{
+  const bytes = zip({
+    '3D/3dmodel.model': model(
+      `<resources>${tetra(1)}${tetra(2)}${tetra(3)}
+        <object id="4" type="model"><components>
+          <component objectid="1"/><component objectid="2"/><component objectid="3"/>
+        </components></object></resources>
+       <build><item objectid="4"/></build>`,
+    ),
+    'Metadata/model_settings.config': `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="4">
+    <metadata key="name" value="Thing"/>
+    <metadata key="extruder" value="1"/>
+    <part id="1" subtype="normal_part"><metadata key="name" value="Body"/></part>
+    <part id="2" subtype="normal_part"><metadata key="extruder" value="3"/></part>
+    <part id="3" subtype="modifier_part"><metadata key="extruder" value="5"/></part>
+  </object>
+</config>`,
+  })
+  const mesh = parse3mf(bytes)
+  assert.equal(mesh.filamentCount, 2)
+  assert.equal(
+    describe3mfImport(mesh),
+    '3MF: parts on 2 filaments not imported, so the model is one colour and exports that way, left out 1 modifier / negative volume',
+  )
+}
+
+// PrusaSlicer: volumes on different extruders ("0" = the object's).
+{
+  const bytes = zip({
+    '3D/3dmodel.model': model(
+      `<resources>${tetraWith(1, ['slic3rpe:mmu_segmentation="4"'])}</resources>
+       <build><item objectid="1"/></build>`,
+    ),
+    'Metadata/Slic3r_PE_model.config': `<?xml version="1.0" encoding="utf-8"?>
+<config>
+ <object id="1" instances_count="1">
+  <metadata type="object" key="extruder" value="2"/>
+  <volume firstid="0" lastid="1"><metadata type="volume" key="extruder" value="0"/></volume>
+  <volume firstid="2" lastid="3"><metadata type="volume" key="extruder" value="4"/></volume>
+ </object>
+</config>`,
+  })
+  const mesh = parse3mf(bytes)
+  assert.equal(mesh.filamentCount, 2)
+  assert.match(describe3mfImport(mesh)!, /^3MF: painting and parts on 2 filaments not imported/)
 }
 
 assert.throws(() => parse3mf(new Uint8Array([1, 2, 3])), /Not a 3MF/)

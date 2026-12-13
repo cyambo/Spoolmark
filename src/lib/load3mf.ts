@@ -2,7 +2,9 @@ import { strFromU8, unzipSync } from 'fflate'
 
 /**
  * Minimal 3MF reader: the printable mesh only. Spoolmark needs the shape, so
- * colours, materials, textures and slicer settings are ignored.
+ * colours, materials, textures and slicer settings are ignored. What was
+ * ignored is counted (painted triangles, colour / texture data, filaments set
+ * per part) so the import can say the model lost its colours.
  *
  * Handles what Printables / MakerWorld downloads and slicer projects contain:
  * - the root model named by `_rels/.rels` (falls back to 3D/3dmodel.model)
@@ -24,6 +26,17 @@ export type ThreeMfMesh = {
   itemCount: number
   /** Volumes left out because the slicer treats them as non-printing. */
   skippedVolumes: number
+  /**
+   * Imported triangles that carried slicer colour painting (Bambu Studio /
+   * OrcaSlicer `paint_color`, PrusaSlicer `mmu_segmentation`). Not imported.
+   */
+  paintedTriangles: number
+  /** Distinct colours or materials (3MF colour groups / base materials) on the imported mesh. Not imported. */
+  colourCount: number
+  /** The imported mesh used a 3MF texture. Not imported. */
+  textured: boolean
+  /** Distinct filaments the slicer project assigned to the printable parts. Merged into one. */
+  filamentCount: number
 }
 
 /** 3MF transforms: 4×3, row-vector order (m00 m01 m02 m10 … m30 m31 m32). */
@@ -47,12 +60,20 @@ type ModelObject = {
   type: string
   vertices: number[] | null
   triangles: number[] | null
+  /** Per triangle: 1 when it carries slicer paint. Only filled once one does. */
+  painted: number[] | null
+  /** Per triangle: its colour property ("pid:index"), or null. Only filled once one has one. */
+  colours: (string | null)[] | null
+  /** Object-level colour property ("pid:index"), the default for its triangles. */
+  colour: string | null
   components: Component[]
 }
 
 type ModelFile = {
   unit: number
   objects: Map<string, ModelObject>
+  /** Property resources by id: colour (base materials, colour groups) or texture. */
+  properties: Map<string, 'colour' | 'texture'>
   build: (Component & { printable: boolean })[]
 }
 
@@ -104,9 +125,11 @@ function localName(tag: string): string {
 const STRIP = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g
 const TAG = /<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g
 const NUM_ATTR = /\b(x|y|z|v1|v2|v3)\s*=\s*["']([^"']*)["']/g
+/** A triangle with more than its corners: paint or a colour property. */
+const TRI_EXTRA = /paint_color|mmu_segmentation|\b(?:pid|p1)\s*=/
 
 function parseModelXml(xml: string): ModelFile {
-  const file: ModelFile = { unit: 1, objects: new Map(), build: [] }
+  const file: ModelFile = { unit: 1, objects: new Map(), properties: new Map(), build: [] }
   let object: ModelObject | null = null
   let inBuild = false
   const text = xml.replace(STRIP, '')
@@ -151,7 +174,28 @@ function parseModelXml(xml: string): ModelFile {
           else if (a[1] === 'v2') v2 = v
           else if (a[1] === 'v3') v3 = v
         }
+        const index = object.triangles.length / 3
         object.triangles.push(v1, v2, v3)
+        if (TRI_EXTRA.test(body)) {
+          const ta = attrs(body)
+          const paint = attrLocal(ta, 'paint_color') || attrLocal(ta, 'mmu_segmentation')
+          if (paint) {
+            object.painted ??= []
+            object.painted[index] = 1
+          }
+          if (ta.pid != null || ta.p1 != null) {
+            object.colours ??= []
+            object.colours[index] =
+              `${ta.pid ?? object.colour?.split(':')[0] ?? ''}:${ta.p1 ?? '0'}`
+          }
+        }
+        break
+      }
+      case 'basematerials':
+      case 'colorgroup':
+      case 'texture2dgroup': {
+        const id = attrs(body).id
+        if (id != null) file.properties.set(id, name === 'texture2dgroup' ? 'texture' : 'colour')
         break
       }
       case 'model': {
@@ -166,6 +210,9 @@ function parseModelXml(xml: string): ModelFile {
           type: (a.type ?? 'model').toLowerCase(),
           vertices: null,
           triangles: null,
+          painted: null,
+          colours: null,
+          colour: a.pid != null ? `${a.pid}:${a.pindex ?? '0'}` : null,
           components: [],
         }
         file.objects.set(object.id, object)
@@ -261,6 +308,79 @@ function bambuSkippedParts(files: Map<string, Uint8Array>): Set<string> {
 }
 
 /**
+ * Filament (extruder) each printable part of a slicer project is set to, by
+ * build object id. Bambu Studio / OrcaSlicer: Metadata/model_settings.config,
+ * a part without its own extruder (or "0") uses its object's. PrusaSlicer:
+ * Metadata/Slic3r_PE_model.config, the same for volumes.
+ */
+function partFilaments(files: Map<string, Uint8Array>): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>()
+  const read = (
+    file: string,
+    partTag: string,
+    isPrinting: (a: Record<string, string>, meta: Map<string, string>) => boolean,
+  ) => {
+    const config = files.get(file)
+    if (!config) return
+    const xml = strFromU8(config)
+    const tag = new RegExp(`<(\\/?)(object|${partTag}|metadata)\\b([^>]*?)(\\/?)>`, 'gi')
+    let object: {
+      id: string
+      extruder: string
+      parts: { a: Record<string, string>; meta: Map<string, string> }[]
+    } | null = null
+    let part: { a: Record<string, string>; meta: Map<string, string> } | null = null
+    let m: RegExpExecArray | null
+    while ((m = tag.exec(xml))) {
+      const name = m[2]!.toLowerCase()
+      const closing = m[1] === '/'
+      const a = closing ? {} : attrs(m[3]!)
+      if (name === 'object') {
+        if (!closing && m[4] !== '/' && a.id != null) {
+          object = { id: a.id, extruder: '1', parts: [] }
+          continue
+        }
+        if (object) {
+          const set = new Set<string>()
+          const printing = object.parts.filter((p) => isPrinting(p.a, p.meta))
+          for (const p of printing) {
+            const e = p.meta.get('extruder')
+            set.add(e && e !== '0' ? e : object.extruder)
+          }
+          if (object.parts.length === 0) set.add(object.extruder)
+          out.set(object.id, set)
+        }
+        object = null
+        part = null
+      } else if (name === partTag.toLowerCase()) {
+        if (closing) part = null
+        else if (object) {
+          part = { a, meta: new Map() }
+          object.parts.push(part)
+          if (m[4] === '/') part = null
+        }
+      } else if (!closing && object && a.key) {
+        const key = a.key.toLowerCase()
+        if (part) part.meta.set(key, a.value ?? '')
+        else if (key === 'extruder' && a.value && a.value !== '0') object.extruder = a.value
+      }
+    }
+  }
+  read(
+    'metadata/model_settings.config',
+    'part',
+    (a) => (a.subtype ?? 'normal_part').toLowerCase() === 'normal_part',
+  )
+  read(
+    'metadata/slic3r_pe_model.config',
+    'volume',
+    (_a, meta) =>
+      meta.get('modifier') !== '1' && (meta.get('volume_type') ?? 'ModelPart') === 'ModelPart',
+  )
+  return out
+}
+
+/**
  * PrusaSlicer: each object is one mesh; its volumes are triangle ranges, and
  * non-printing ones are flagged in Slic3r_PE_model.config. Returns, per object
  * id, the triangle ranges to drop.
@@ -331,9 +451,14 @@ export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
   const unit = root.unit
   const skippedParts = bambuSkippedParts(files)
   const skippedRanges = prusaSkippedRanges(files)
+  const filamentsByObject = partFilaments(files)
 
   const out: number[] = []
   let skippedVolumes = 0
+  let paintedTriangles = 0
+  let textured = false
+  const colours = new Set<string>()
+  const filaments = new Set<string>()
 
   const emit = (
     path: string,
@@ -377,6 +502,14 @@ export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
       if (!(a >= 0 && b >= 0 && c >= 0 && a < vertexCount && b < vertexCount && c < vertexCount)) {
         continue
       }
+      const tri = i / 3
+      if (object.painted?.[tri]) paintedTriangles++
+      const colour = object.colours?.[tri] ?? object.colour
+      if (colour) {
+        const kind = file!.properties.get(colour.split(':')[0]!)
+        if (kind === 'texture') textured = true
+        else if (kind === 'colour') colours.add(`${path}#${colour}`)
+      }
       for (const vi of [a, b, c]) {
         const x = v[vi * 3]!
         const y = v[vi * 3 + 1]!
@@ -395,9 +528,51 @@ export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
     if (!item.printable) continue
     const before = out.length
     emit(item.path ? normalizePath(item.path) : rootPath, item.objectId, item.transform, 0, item.objectId)
-    if (out.length > before) itemCount++
+    if (out.length > before) {
+      itemCount++
+      for (const f of filamentsByObject.get(item.objectId) ?? []) filaments.add(f)
+    }
   }
 
   if (out.length === 0) throw new Error('3MF has no printable mesh')
-  return { positions: new Float32Array(out), itemCount, skippedVolumes }
+  return {
+    positions: new Float32Array(out),
+    itemCount,
+    skippedVolumes,
+    paintedTriangles,
+    colourCount: colours.size,
+    textured,
+    filamentCount: Math.max(1, filaments.size),
+  }
+}
+
+export type ThreeMfImportInfo = Omit<ThreeMfMesh, 'positions'>
+
+/**
+ * One line on what a 3MF import merged or left out, or null for a plain
+ * single-object file. Lost colours come first: the model now shows (and
+ * exports) in one colour, which is easy to miss.
+ */
+export function describe3mfImport(info: ThreeMfImportInfo): string | null {
+  const lost: string[] = []
+  if (info.paintedTriangles > 0) lost.push('painting')
+  if (info.colourCount > 1) lost.push(`${info.colourCount} colours`)
+  if (info.textured) lost.push('texture')
+  if (info.filamentCount > 1) lost.push(`parts on ${info.filamentCount} filaments`)
+  const parts: string[] = []
+  if (lost.length) {
+    parts.push(`${joinList(lost)} not imported, so the model is one colour and exports that way`)
+  }
+  if (info.itemCount > 1) parts.push(`merged ${info.itemCount} objects into one model`)
+  if (info.skippedVolumes > 0) {
+    parts.push(
+      `left out ${info.skippedVolumes} modifier / negative volume${info.skippedVolumes === 1 ? '' : 's'}`,
+    )
+  }
+  return parts.length ? `3MF: ${parts.join(', ')}` : null
+}
+
+function joinList(items: string[]): string {
+  if (items.length < 2) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
