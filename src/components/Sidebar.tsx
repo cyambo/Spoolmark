@@ -79,6 +79,7 @@ import {
   FLAG_THIN,
   FLAG_THIN_COLOR,
   FLAG_THIN_WALL,
+  FLAG_FOLD,
   hasPrintIssues,
   NOZZLE_OPTIONS_MM,
   printCheckPixels,
@@ -2203,6 +2204,7 @@ const CHECK_LEGEND: { flag: number; label: string }[] = [
   { flag: FLAG_GAP, label: 'gap closes' },
   { flag: FLAG_THIN_COLOR, label: 'thin colour' },
   { flag: FLAG_SPECK, label: 'speck' },
+  { flag: FLAG_FOLD, label: 'smoothed over groove or ridge' },
 ]
 
 function rgbCss(flag: number): string {

@@ -4,10 +4,11 @@ import type { AppColorMode, Filament, FilamentMix, Sticker } from '../types'
 import { hexToRgb } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
 import { mixKey } from '../lib/colorPins'
-import { alphaCellMask } from '../lib/projectedStickers'
+import { alphaCellMask, foldedCellsFor } from '../lib/projectedStickers'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from '../lib/printCheck'
 import { projectStickerFieldCached } from '../lib/stickerProjection'
 import {
+  cellLiftsFor,
   cellWallThicknessMm,
   fieldCellCenters,
   type ResolvedStackLayer,
@@ -46,6 +47,11 @@ export type StickerCheck = {
 function packHex(hex: string): number {
   const { r, g, b } = hexToRgb(hex)
   return (r << 16) | (g << 8) | b
+}
+
+function foldKindOf(sticker: Sticker): 'raise' | 'inset' | undefined {
+  if (isInsetSticker(sticker)) return 'inset'
+  return sticker.mode === 'raise' ? 'raise' : undefined
 }
 
 /** Print check and colour use from a resolved filament layer. */
@@ -99,11 +105,20 @@ export function checkFilamentLayer(
   colors.sort((a, b) => b.cells - a.cells)
 
   const check = checkPrintability(
-    { gridW: field.gridW, gridH: field.gridH, cellW: field.cellW, cellH: field.cellH, regions, wallMm },
+    {
+      gridW: field.gridW,
+      gridH: field.gridH,
+      cellW: field.cellW,
+      cellH: field.cellH,
+      regions,
+      wallMm,
+      folded: foldedCellsFor(field, layer.sticker, layer.lifts),
+    },
     nozzleMm,
     {
       colors: true,
       flushDepthMm: wallMm && isInsetSticker(layer.sticker) ? stickerInsetMm(layer.sticker) : undefined,
+      foldKind: foldKindOf(layer.sticker),
     },
   )
   return { check, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
@@ -128,9 +143,16 @@ async function checkStandardSticker(
     }
   }
   const check = checkPrintability(
-    { gridW: field.gridW, gridH: field.gridH, cellW: field.cellW, cellH: field.cellH, regions },
+    {
+      gridW: field.gridW,
+      gridH: field.gridH,
+      cellW: field.cellW,
+      cellH: field.cellH,
+      regions,
+      folded: foldedCellsFor(field, sticker, cellLiftsFor(field, sticker, [])),
+    },
     nozzleMm,
-    { colors: false },
+    { colors: false, foldKind: foldKindOf(sticker) },
   )
   return { check, gridW: field.gridW, gridH: field.gridH, cellRgb, colors: [] }
 }
