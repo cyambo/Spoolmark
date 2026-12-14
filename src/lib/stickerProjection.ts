@@ -1218,6 +1218,16 @@ export function buildProjectedShell(
   outerOffset: number,
   mask?: readonly { alpha: number }[],
   chamfer?: ShellChamfer | null,
+  options?: {
+    /**
+     * Texture the side walls with the colour at the centre of the cell they
+     * bound (own vertices, same positions: the shell stays watertight once
+     * welded). For textured exports: the shared outline vertices sit on the
+     * image's edge, where pixels are often clear or black, and walls came
+     * out dark or see-through.
+     */
+    cellWallUv?: boolean
+  },
 ): THREE.BufferGeometry | null {
   const { gridW, gridH } = field
   const positions: number[] = []
@@ -1298,10 +1308,29 @@ export function buildProjectedShell(
       indices.push(oa, od, oc, oa, oc, ob)
       indices.push(ia, ib, ic, ia, ic, id)
 
-      if (!isValid(gx, gy - 1)) addWall(indices, oa, ob, ib, ia)
-      if (!isValid(gx + 1, gy)) addWall(indices, ob, oc, ic, ib)
-      if (!isValid(gx, gy + 1)) addWall(indices, oc, od, id, ic)
-      if (!isValid(gx - 1, gy)) addWall(indices, od, oa, ia, id)
+      const wall = (o0: number, o1: number, i1: number, i0: number) => {
+        if (!options?.cellWallUv) {
+          addWall(indices, o0, o1, i1, i0)
+          return
+        }
+        let u = 0
+        let v = 0
+        for (const k of [oa, ob, oc, od]) {
+          u += uvs[k * 2]!
+          v += uvs[k * 2 + 1]!
+        }
+        const copy = (from: number) => {
+          const idx = positions.length / 3
+          positions.push(positions[from * 3]!, positions[from * 3 + 1]!, positions[from * 3 + 2]!)
+          uvs.push(u / 4, v / 4)
+          return idx
+        }
+        addWall(indices, copy(o0), copy(o1), copy(i1), copy(i0))
+      }
+      if (!isValid(gx, gy - 1)) wall(oa, ob, ib, ia)
+      if (!isValid(gx + 1, gy)) wall(ob, oc, ic, ib)
+      if (!isValid(gx, gy + 1)) wall(oc, od, id, ic)
+      if (!isValid(gx - 1, gy)) wall(od, oa, ia, id)
     }
   }
 

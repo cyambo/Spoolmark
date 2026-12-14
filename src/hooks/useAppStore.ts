@@ -27,6 +27,7 @@ import {
 } from '../lib/loadModelGeometry'
 import {
   dropLightBackground,
+  flattenImageColors,
   ensureTextStickerFont,
   fileToStickerDataUrl,
   flipImageDataUrl,
@@ -875,6 +876,15 @@ export function useAppStore() {
     setStatus('Dropped light background')
   }, [selectedStickerId, commitStickers])
 
+  const flattenColorsOnSelected = useCallback(async () => {
+    const id = selectedStickerId
+    const sticker = stickersRef.current.find((s) => s.id === id)
+    if (!sticker) return
+    const next = await flattenImageColors(sticker.imageDataUrl)
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
+    setStatus('Flattened to solid colours with hard edges')
+  }, [selectedStickerId, commitStickers])
+
   const beginPlaceTextSticker = useCallback(
     async (options: TextStickerOptions) => {
       await ensureTextStickerFont(options)
@@ -1156,6 +1166,7 @@ export function useAppStore() {
     replaceStickerImage,
     flipSelectedSticker,
     dropBackgroundOnSelected,
+    flattenColorsOnSelected,
     moveSticker,
     setStickerMode,
     setStickerHidden,

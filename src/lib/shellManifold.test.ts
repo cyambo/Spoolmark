@@ -132,9 +132,42 @@ async function testInsetOnSphereIsSunkAndManifold() {
   }
 }
 
+/**
+ * Textured exports give walls their own vertices, coloured from the centre
+ * of the cell they bound: still one watertight solid (welded), and no wall
+ * samples the image on the outline itself.
+ */
+async function testCellWallUvsStayManifold() {
+  const { field } = plateField()
+  const mask = Array.from({ length: field.gridW * field.gridH }, (_, i) => {
+    const gx = i % field.gridW
+    const gy = Math.floor(i / field.gridW)
+    return { alpha: (gx + gy) % 2 === 0 ? 255 : 0 }
+  })
+  const shell = buildProjectedShell(field, 0.02, 1, mask, null, { cellWallUv: true })!
+  await assertManifold(shell, 'checker shell with cell wall UVs')
+  const plain = buildProjectedShell(field, 0.02, 1, mask, null)!
+  assert.ok(shell.getAttribute('position').count > plain.getAttribute('position').count, 'walls got own vertices')
+  // Top and floor vertices sit on grid corners; wall vertices at cell
+  // centres, half a cell in from every grid line, never on the outline.
+  const uv = shell.getAttribute('uv')
+  const extra = shell.getAttribute('position').count - plain.getAttribute('position').count
+  let centred = 0
+  for (let i = 0; i < uv.count; i++) {
+    const fu = (uv.getX(i) * field.gridW + 1e-4) % 1
+    const fv = (uv.getY(i) * field.gridH + 1e-4) % 1
+    const corner = fu < 0.01 && fv < 0.01
+    const centre = Math.abs(fu - 0.5) < 0.01 && Math.abs(fv - 0.5) < 0.01
+    assert.ok(corner || centre, `uv ${uv.getX(i)},${uv.getY(i)} is neither a corner nor a cell centre`)
+    if (centre) centred++
+  }
+  assert.equal(centred, extra, 'every wall vertex samples a cell centre')
+}
+
 const tests: [string, () => Promise<void>][] = [
   ['insetOnSphereIsSunkAndManifold', testInsetOnSphereIsSunkAndManifold],
   ['checkerMaskIsManifold', testCheckerMaskIsManifold],
+  ['cellWallUvsStayManifold', testCellWallUvsStayManifold],
   ['shellKeepsUvsAfterCheck', testShellKeepsUvsAfterCheck],
   ['shellsByMixGivesOneSolidPerMix', testShellsByMixGivesOneSolidPerMix],
 ]

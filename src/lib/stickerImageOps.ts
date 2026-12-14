@@ -1,4 +1,6 @@
-/** Image helpers for sticker parity features (flip, bg drop, text, SVG). */
+/** Image helpers for sticker parity features (flip, bg drop, flatten, text, SVG). */
+
+import { flattenPixels } from './flattenImage'
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -63,6 +65,27 @@ export async function dropLightBackground(
       d[i + 3] = 0
     }
   }
+  ctx.putImageData(imageData, 0, 0)
+  return canvasToPngDataUrl(canvas)
+}
+
+/**
+ * Flat colours with hard edges (see flattenPixels): every pixel fully clear
+ * or opaque in one of the image's main colours, so anti-aliased edges don't
+ * print as a third colour or a see-through fringe.
+ */
+export async function flattenImageColors(src: string): Promise<string> {
+  const img = await loadImage(src)
+  const w = img.naturalWidth || img.width
+  const h = img.naturalHeight || img.height
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  ctx.drawImage(img, 0, 0)
+  const imageData = ctx.getImageData(0, 0, w, h)
+  flattenPixels(imageData.data)
   ctx.putImageData(imageData, 0, 0)
   return canvasToPngDataUrl(canvas)
 }
