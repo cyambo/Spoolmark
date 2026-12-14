@@ -3,6 +3,7 @@ import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
+import { HelpDialog } from './components/HelpDialog'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
@@ -121,6 +122,9 @@ export default function App() {
   }, [])
   const dropRef = useRef<HTMLDivElement>(null)
   const sidebars = useSidebarWidths()
+  const [helpOpen, setHelpOpen] = useState(false)
+  const openHelp = useCallback(() => setHelpOpen(true), [])
+  const closeHelp = useCallback(() => setHelpOpen(false), [])
 
   // Dev-only helpers for automated placement tests.
   useEffect(() => {
@@ -146,7 +150,14 @@ export default function App() {
   // effect dependency the listener was removed and re-added on every render.)
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (isEditableTarget(e.target)) return
+    // A modal (help, imported filament) owns the keyboard while it is open.
+    if (document.querySelector('dialog[open]')) return
     const mod = e.metaKey || e.ctrlKey
+    if (e.key === '?' && !mod) {
+      e.preventDefault()
+      setHelpOpen(true)
+      return
+    }
     const key = e.key.toLowerCase()
 
     if (mod && key === 'z' && !e.shiftKey) {
@@ -307,7 +318,8 @@ export default function App() {
         onGeometry={onGeometry}
         onModelNotice={store.setStatus}
       />
-      <Sidebar store={store} geometry={geometry} />
+      <Sidebar store={store} geometry={geometry} onOpenHelp={openHelp} />
+      <HelpDialog open={helpOpen} onClose={closeHelp} />
       {(['left', 'right'] as const).map((side) => (
         <div
           key={side}
