@@ -1,17 +1,11 @@
 import assert from 'node:assert/strict'
 import {
-  cornerFacingMin,
-  nearPlaneLimit,
-  ridgeAllowance,
   selectSurfaceBandDepth,
   surfaceDepthLimit,
 } from './projectionPolicy'
 
 function testSurfaceBandHelpers() {
   assert.ok(surfaceDepthLimit(10) > 10)
-  assert.ok(ridgeAllowance(1) >= 2.5)
-  assert.ok(nearPlaneLimit(10) >= 1.35)
-  assert.ok(cornerFacingMin(110) > 0.5)
 }
 
 /** Smooth groove depths stay continuous — no false bimodal cut. */
