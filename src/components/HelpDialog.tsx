@@ -104,6 +104,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
             the view.
           </p>
+          <p className="hint">
+            Spoolmark is made for a desktop or laptop browser. It isn't optimized for phones and
+            tablets: the layout may not fit and some features may not work.
+          </p>
         </>
       )
     case 'view':

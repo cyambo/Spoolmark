@@ -54,6 +54,7 @@ The selected sticker's settings are in five foldable sections, in the order you 
 - Esc cancels placement
 - **Theme** — Auto, Light or Dark, at the bottom of the left column
 - **Help** — the Help button at the top of the left column (or `?`) opens a help screen: getting started, the 3D view, stickers and each of their sections, filaments, printer, export, keyboard shortcuts and privacy. The **?** on a panel or section opens it at that topic.
+- **Phones and tablets** — Spoolmark is made for desktop browsers. On a small screen or a touch-only device it warns once that it isn't optimized for phones and tablets and that some features may not work.
 
 ## Run
 

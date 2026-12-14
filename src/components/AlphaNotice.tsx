@@ -2,20 +2,42 @@ import { useEffect, useRef, useState } from 'react'
 import { ISSUES_NEW_URL } from '../lib/bugReport'
 
 const SEEN_KEY = 'spoolmark.alphaNoticeSeen'
+const MOBILE_SEEN_KEY = 'spoolmark.mobileNoticeSeen'
 
-function alreadySeen(): boolean {
+/** A small screen, or a touch-only device (phones and tablets). */
+const MOBILE_QUERY = '(max-width: 900px), (hover: none) and (pointer: coarse)'
+
+function seen(key: string): boolean {
   try {
-    return localStorage.getItem(SEEN_KEY) === '1'
+    return localStorage.getItem(key) === '1'
   } catch {
     return false
   }
 }
 
-/** Shown on a first visit: Spoolmark is alpha software; report bugs on GitHub. */
+function markSeen(key: string) {
+  try {
+    localStorage.setItem(key, '1')
+  } catch {
+    // Storage may be unavailable (private mode); the notice shows again next visit.
+  }
+}
+
+function isMobileDevice(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.(MOBILE_QUERY).matches
+}
+
+/**
+ * Shown on a first visit: Spoolmark is alpha software; report bugs on GitHub.
+ * On a phone or tablet it also warns that Spoolmark isn't made for them, once
+ * per browser, even if the alpha notice was already seen.
+ */
 export function AlphaNotice() {
   const ref = useRef<HTMLDialogElement>(null)
   const okRef = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(() => !alreadySeen())
+  const [showAlpha] = useState(() => !seen(SEEN_KEY))
+  const [showMobile] = useState(() => isMobileDevice() && !seen(MOBILE_SEEN_KEY))
+  const [open, setOpen] = useState(showAlpha || showMobile)
 
   useEffect(() => {
     const d = ref.current
@@ -26,11 +48,8 @@ export function AlphaNotice() {
   }, [open])
 
   const dismiss = () => {
-    try {
-      localStorage.setItem(SEEN_KEY, '1')
-    } catch {
-      // Storage may be unavailable (private mode); the notice shows again next visit.
-    }
+    if (showAlpha) markSeen(SEEN_KEY)
+    if (showMobile) markSeen(MOBILE_SEEN_KEY)
     ref.current?.close()
     setOpen(false)
   }
@@ -45,22 +64,35 @@ export function AlphaNotice() {
       onClose={dismiss}
     >
       <div className="alpha-notice-body">
-        <h2 id="alpha-notice-title">Welcome to Spoolmark</h2>
-        <p>
-          Spoolmark is <strong>alpha software</strong>. Things may break, change or behave
-          unexpectedly, so keep a copy of your models and save your project often.
-        </p>
-        <p>
-          If something goes wrong, please{' '}
-          <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
-            submit a bug report
-          </a>{' '}
-          on GitHub. You can also use <strong>Report a bug</strong> at the bottom of the left
-          column, which fills in details about your setup for you.
-        </p>
+        <h2 id="alpha-notice-title">
+          {showAlpha ? 'Welcome to Spoolmark' : 'Spoolmark on a phone or tablet'}
+        </h2>
+        {showMobile && (
+          <p className="alpha-notice-warn">
+            <strong>Spoolmark isn't optimized for phones and tablets.</strong> The layout may not fit
+            your screen and some features may not work. For the best results, use a desktop or
+            laptop browser.
+          </p>
+        )}
+        {showAlpha && (
+          <>
+            <p>
+              Spoolmark is <strong>alpha software</strong>. Things may break, change or behave
+              unexpectedly, so keep a copy of your models and save your project often.
+            </p>
+            <p>
+              If something goes wrong, please{' '}
+              <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
+                submit a bug report
+              </a>{' '}
+              on GitHub. You can also use <strong>Report a bug</strong> at the bottom of the left
+              column, which fills in details about your setup for you.
+            </p>
+          </>
+        )}
         <div className="alpha-notice-actions">
           <button type="button" ref={okRef} className="btn primary" onClick={dismiss}>
-            Got it
+            {showMobile ? 'Continue anyway' : 'Got it'}
           </button>
         </div>
       </div>
