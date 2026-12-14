@@ -479,7 +479,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> at the bottom of the left column.
+            problem? Use <strong>Report a bug</strong> at the bottom of the left column. The
+            version you are running is shown at the end of that line, and the bug report includes
+            it.
           </li>
         </ul>
       )

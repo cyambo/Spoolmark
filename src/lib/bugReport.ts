@@ -7,6 +7,7 @@
 export const ISSUES_NEW_URL = 'https://github.com/cyambo/Spoolmark/issues/new'
 
 export interface BugReportInfo {
+  version: string
   commit: string
   slicerTarget: string
   modelKind: string | null
@@ -19,6 +20,7 @@ export interface BugReportInfo {
 
 export function bugReportDiagnostics(info: BugReportInfo): string {
   const lines = [
+    `App version: ${info.version}`,
     `App build: ${info.commit}`,
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,

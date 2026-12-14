@@ -2,7 +2,7 @@
 
 All notable changes to Spoolmark are listed here. Numbers in brackets link to the pull request that made the change.
 
-## [Unreleased] — first public release
+## [Unreleased] — first public release (0.1.0)
 
 Spoolmark is an alpha. It puts image and text stickers on 3D models and exports them as real geometry, with colours matched to the filaments you actually have. Everything runs in your browser.
 
@@ -57,7 +57,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Help** screen (Help button or `?`), with a **?** on every panel and section ([#83]).
 - A skippable first-visit tour, which you can replay from Help ([#99]).
 - Dark mode: **Auto**, **Light** or **Dark** ([#88]).
-- **Report a bug** opens a prefilled GitHub issue ([#78]).
+- **Report a bug** opens a prefilled GitHub issue ([#78]). The app version is shown next to it and included in the report.
 - First-visit notices: an alpha-software notice, and a warning on phones and tablets ([#86], [#96]).
 
 ### Privacy and licensing
