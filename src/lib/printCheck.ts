@@ -312,7 +312,7 @@ export function describePrintCheck(check: PrintCheck): string[] {
   const out: string[] = []
   if (check.thinWallCells) {
     out.push(
-      `The model behind the flush sticker is less than a ${line} line thick (${percent(check.thinWallCells, check.printedCells)} of the sticker): it may cut through the part. Use a shallower flush depth.`,
+      `The model behind the flush sticker is less than a ${line} line thick (${percent(check.thinWallCells, check.printedCells)} of the sticker): it may cut through the part. Use a shallower flush depth, here or on the Flush stickers stacked over it.`,
     )
   }
   if (check.thinCells) {
