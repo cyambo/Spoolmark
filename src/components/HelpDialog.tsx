@@ -356,6 +356,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
             (one colour cell per nozzle line). Stickers whose Detail you haven't changed follow it.
           </dd>
+          <dt>Saved printers</dt>
+          <dd>
+            Keeps your printers for next time, at the top of the Printer panel. Type a name and
+            press <strong>Save current</strong> to save the slicer, Printer, Nozzle and your
+            filaments (with the object filament) as they are now. <strong>Load</strong> puts them
+            all back; <strong>×</strong> deletes a saved printer. Saving under a name already in
+            the list shows <strong>Update</strong> and replaces it. Saved printers are kept in this
+            browser.
+          </dd>
         </dl>
       )
     case 'export':

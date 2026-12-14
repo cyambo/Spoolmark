@@ -62,6 +62,12 @@ import {
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
+import {
+  loadSavedPrinters,
+  SAVED_PRINTERS_KEY,
+  upsertSavedPrinter,
+  type SavedPrinter,
+} from '../lib/savedPrinters'
 import { clampSize } from '../lib/stickerSize'
 import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 
@@ -277,6 +283,7 @@ export function useAppStore() {
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
   const printer: PrinterProfile | null = findPrinter(printerChoice[slicerTarget], slicerTarget)
+  const [savedPrinters, setSavedPrinters] = useState<SavedPrinter[]>(() => loadSavedPrinters())
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
@@ -434,6 +441,10 @@ export function useAppStore() {
     [slicerTarget],
   )
 
+  useEffect(() => {
+    localStorage.setItem(SAVED_PRINTERS_KEY, JSON.stringify(savedPrinters))
+  }, [savedPrinters])
+
   const setNozzleMm = useCallback(
     (mm: number) => {
       const old = nozzleMm
@@ -511,6 +522,55 @@ export function useAppStore() {
       { record: false },
     )
   }, [commitStickers])
+
+  /**
+   * Save the current slicer, printer, nozzle and filaments under a name. A
+   * printer already saved under that name is updated.
+   */
+  const saveCurrentPrinter = useCallback(
+    (name: string) => {
+      const trimmed = name.trim()
+      if (!trimmed) return
+      const baseIndex = Math.max(0, filaments.findIndex((f) => f.id === resolvedBaseFilamentId))
+      const entry: SavedPrinter = {
+        id: crypto.randomUUID(),
+        name: trimmed,
+        slicerTarget,
+        printerId: printerChoice[slicerTarget] ?? NO_PRINTER,
+        nozzleMm,
+        filaments: filaments.map((f) => ({ ...f })),
+        baseFilamentIndex: baseIndex,
+      }
+      const existed = savedPrinters.some((p) => p.name.trim().toLowerCase() === trimmed.toLowerCase())
+      setSavedPrinters((prev) => upsertSavedPrinter(prev, entry))
+      setStatus(existed ? `Updated saved printer: ${trimmed}` : `Saved printer: ${trimmed}`)
+    },
+    [filaments, resolvedBaseFilamentId, slicerTarget, printerChoice, nozzleMm, savedPrinters],
+  )
+
+  /** Load a saved printer: slicer, printer preset, nozzle and filaments. */
+  const applySavedPrinter = useCallback(
+    (id: string) => {
+      const saved = savedPrinters.find((p) => p.id === id)
+      if (!saved) return
+      const next = saved.filaments.map((f) => ({ ...f }))
+      setSlicerTargetState(saved.slicerTarget)
+      setPrinterChoice((prev) => ({ ...prev, [saved.slicerTarget]: saved.printerId }))
+      setNozzleMm(saved.nozzleMm)
+      setFilaments(next)
+      setBaseFilamentIdState(next[saved.baseFilamentIndex]?.id ?? next[0]?.id ?? null)
+      commitStickers(
+        (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, next.length) })),
+        { record: false },
+      )
+      setStatus(`Printer: ${saved.name} · ${next.length} filaments`)
+    },
+    [savedPrinters, commitStickers, setNozzleMm],
+  )
+
+  const deleteSavedPrinter = useCallback((id: string) => {
+    setSavedPrinters((prev) => prev.filter((p) => p.id !== id))
+  }, [])
 
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
@@ -1283,6 +1343,10 @@ export function useAppStore() {
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,
+    savedPrinters,
+    saveCurrentPrinter,
+    applySavedPrinter,
+    deleteSavedPrinter,
     undo,
     redo,
     canUndo,

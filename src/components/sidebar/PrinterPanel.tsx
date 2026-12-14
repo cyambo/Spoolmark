@@ -12,6 +12,7 @@ import {
   type PrinterProfile,
 } from '../../lib/printerProfiles'
 import type { SlicerTarget } from '../../types'
+import { SavedPrinters } from './SavedPrinters'
 import { Panel, type OpenHelp } from './ui'
 
 const SLICERS: { id: SlicerTarget; label: string }[] = [
@@ -55,6 +56,7 @@ export function PrinterPanel({
 
   return (
     <Panel title="Printer" help="printer" onHelp={onHelp}>
+      <SavedPrinters store={store} />
       <p className="hint">Slicer (the 3MF opens as a project there)</p>
       <div className="mode-row" role="group" aria-label="Slicer">
         {SLICERS.map((s) => (
