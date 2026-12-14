@@ -201,10 +201,13 @@ function snapRotation(rad: number): number {
 export function Sidebar({
   store,
   geometry,
+  onOpenHelp,
 }: {
   store: AppStore
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
+  /** Opens the help screen. */
+  onOpenHelp: () => void
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
@@ -542,12 +545,24 @@ export function Sidebar({
     <>
       <aside className="sidebar sidebar-left" aria-label="Project">
         <header className="brand">
-          <div className="brand-mark">Spoolmark</div>
-          <div className="brand-sub">
-            {store.colorMode === 'standard'
-              ? 'Model → full-color stickers → GLB'
-              : 'Model → filament mixes → 3MF'}
+          <div className="brand-text">
+            <div className="brand-mark">Spoolmark</div>
+            <div className="brand-sub">
+              {store.colorMode === 'standard'
+                ? 'Model → full-color stickers → GLB'
+                : 'Model → filament mixes → 3MF'}
+            </div>
           </div>
+          <button
+            type="button"
+            className="btn ghost help-button"
+            onClick={onOpenHelp}
+            aria-haspopup="dialog"
+            title="Help (?)"
+          >
+            <span className="help-button-icon" aria-hidden="true">?</span>
+            Help
+          </button>
         </header>
 
         <section className="panel">

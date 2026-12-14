@@ -41,6 +41,7 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 - **Print check** — warns when a sticker has detail or gaps narrower than one nozzle line, and in Filament mode colour areas narrower than a line, colour specks too small to print, and flush stickers sunk so deep that less than a line of the model is left behind them (they could cut through a thin part). The panel marks the cells on a small map; the sticker list shows ⚠ and the export status names flagged stickers. Pick the nozzle (0.2 / 0.4 / 0.6 / 0.8 mm) under Export.
 - **Reset view** — identity rotation and scale
 - Esc cancels placement
+- **Help** — the Help button at the top of the left column (or `?`) opens a help screen: getting started, the 3D view, stickers, Filament mode, export, keyboard shortcuts and privacy
 
 ## Run
 
