@@ -25,3 +25,7 @@ dist-ssr
 
 # Local manual-test assets
 testdata/
+
+# Playwright
+test-results/
+playwright-report/

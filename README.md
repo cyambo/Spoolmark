@@ -62,6 +62,16 @@ npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
 
+### Tests
+
+```bash
+npm test                 # licence check + every src/**/*.test.ts, in parallel
+npm test -- wrap stack   # only test files whose path contains "wrap" or "stack"
+npm run test:e2e         # Playwright smoke tests in e2e/ against the dev server
+```
+
+A unit test is any `*.test.ts` under `src/`: a plain script run with `tsx` that throws or exits non-zero on failure, picked up without being listed anywhere. The end-to-end tests drive the real app in Chromium (load Benchy, place a sticker, edit and undo, export 3MF and GLB, save and reopen the project); run `npx playwright install chromium` once first. CI runs both.
+
 ### Deploy (spoolmark.com)
 
 Pushes to `main` build and publish via GitHub Actions (`.github/workflows/pages.yml`). `public/CNAME` pins the custom domain.
