@@ -26,6 +26,8 @@ type WalkState = {
   travelled: number
   /** Normals of the faces left behind recently, with where they were left. */
   bends: { at: number; n: THREE.Vector3 }[]
+  /** "Don't wrap to back" let this walk past 90°: a thin rim is just ahead. */
+  pastFront?: boolean
 }
 
 /**
@@ -37,6 +39,21 @@ type WalkState = {
 export const FOLD_BACK_DEG = 120
 export const FOLD_BACK_WINDOW_MM = 3
 const FOLD_BACK_DOT = Math.cos((FOLD_BACK_DEG * Math.PI) / 180)
+
+/** A stopped walk rests this far short of the edge it could not cross (mm). */
+const EDGE_BACKOFF_MM = 1e-3
+/**
+ * A walk that stops part way to the next grid vertex puts that vertex where it
+ * stopped, so the sticker reaches the rim instead of ending up to a cell short
+ * of it, unless it got less than this share of the way (a sliver cell).
+ */
+const MIN_CLAMP_STEP = 0.2
+
+/**
+ * "Don't wrap to back" still runs on past 90° to a rim this close ahead (mm),
+ * so stickers on thin curved parts reach the edge however they are placed.
+ */
+export const FRONT_RIM_MM = 4
 
 export type WrapSample = {
   point: THREE.Vector3
@@ -54,6 +71,7 @@ function cloneState(s: WalkState): WalkState {
     entry: s.entry,
     travelled: s.travelled,
     bends: s.bends.slice(),
+    pastFront: s.pastFront,
   }
 }
 
@@ -104,7 +122,10 @@ function intoPlane(graph: SurfaceGraph, face: number, v: THREE.Vector3) {
  * times `sign`. Crossing an edge unfolds the frame about that edge, which is
  * exactly how a strip of tape bends over it. Returns false at an open edge,
  * where the surface folds back on itself (see FOLD_BACK_DEG), and — when
- * `front` is given — onto a face turned more than 90° away from it.
+ * `front` is given — onto a face turned more than 90° away from it, unless a
+ * rim lies within FRONT_RIM_MM ahead. A walk
+ * that stops at such an edge leaves `state` just short of it, on the last face
+ * it could walk on, so the caller can end the sticker there.
  */
 function walk(
   graph: SurfaceGraph,
@@ -174,20 +195,32 @@ function walk(
     state.travelled += bestT
     corner(graph, f, bestK, _a)
     corner(graph, f, bestK + 1, _b)
+    // Where the walk stops at this edge: just short of it, still on `f`, so a
+    // grid vertex clamped here (see wrapGrid) carries f's frame and normal.
+    const stopAt = state.p.clone().addScaledVector(dir, Math.max(0, bestT - EDGE_BACKOFF_MM))
+    const stopTx = state.tx.clone()
+    const stopTy = state.ty.clone()
+    const stop = () => {
+      state.face = f
+      state.p.copy(stopAt)
+      state.tx.copy(stopTx)
+      state.ty.copy(stopTy)
+      return false
+    }
     state.p.copy(_a).lerp(_b, bestS)
-    if (!inwardNormal(graph, f, bestK, mf)) return false
+    if (!inwardNormal(graph, f, bestK, mf)) return stop()
     let g = graph.neighbor[f * 3 + bestK]
     let gk = sharedEdge(graph, f, bestK, g)
     // Zero-area slivers (common in STLs) lie along one line: step straight
     // through them onto the next real triangle, hinging about that line.
     for (let hop = 0; gk >= 0 && !inwardNormal(graph, g, gk, mg) && hop < 16; hop++) {
       const k2 = exitThroughSliver(graph, g, gk, state.p)
-      if (k2 < 0) return false
+      if (k2 < 0) return stop()
       const h = graph.neighbor[g * 3 + k2]
       gk = sharedEdge(graph, g, k2, h)
       g = h
     }
-    if (g < 0 || gk < 0 || !inwardNormal(graph, g, gk, mg)) return false
+    if (g < 0 || gk < 0 || !inwardNormal(graph, g, gk, mg)) return stop()
     const left = new THREE.Vector3().crossVectors(state.tx, state.ty).normalize()
     edge.subVectors(_b, _a).normalize()
     // Hinge: the along-edge part stays; "leaving f" becomes "entering g".
@@ -209,8 +242,16 @@ function walk(
     while (drop < state.bends.length && state.bends[drop].at < since) drop++
     if (drop) state.bends.splice(0, drop)
     state.bends.push({ at: state.travelled, n: left })
-    for (const bend of state.bends) if (bend.n.dot(now) < FOLD_BACK_DOT) return false
-    if (front && now.dot(front) < -1e-6) return false
+    for (const bend of state.bends) if (bend.n.dot(now) < FOLD_BACK_DOT) return stop()
+    if (front && !state.pastFront && now.dot(front) < -1e-6) {
+      // Turning away from the front. On a thin part (a nail, a plate) that
+      // happens just before the rim, where the fold-back check ends the walk
+      // anyway: go on to the rim instead of cutting a strip off the edge.
+      // Anything else (the side of a cylinder or a box) is cut here.
+      const probe = cloneState(state)
+      if (walk(graph, probe, axis, sign, FRONT_RIM_MM)) return stop()
+      state.pastFront = true
+    }
   }
   return remaining <= 1e-9
 }
@@ -271,9 +312,8 @@ export function wrapGrid(
   options?: { stopAtBack?: boolean },
 ): (WrapSample | null)[] {
   const graph = surfaceGraph(bvh)
-  const out: (WrapSample | null)[] = new Array(xs.length * ys.length).fill(null)
   const near = bvh.closestPointToPoint(origin)
-  if (!near) return out
+  if (!near) return new Array(xs.length * ys.length).fill(null)
 
   // Start frame: the sticker axes laid into the clicked face, normal outward.
   const start: WalkState = {
@@ -303,41 +343,92 @@ export function wrapGrid(
   if (_n.dot(frame.z) < 0) _n.negate()
   if (_t.crossVectors(start.tx, start.ty).dot(_n) < 0) start.ty.negate()
 
-  /** Visit offsets in walking order from 0 outward, on one side. */
-  const side = (values: number[], positive: boolean) =>
-    values
-      .map((v, i) => ({ v, i }))
-      .filter(({ v }) => (positive ? v >= 0 : v < 0))
-      .sort((p, q) => Math.abs(p.v) - Math.abs(q.v))
-
   // "Don't wrap to back": stop where the surface faces away from the placement.
   const front = options?.stopAtBack ? frame.z.clone().normalize() : null
-  const columns = new Array<WalkState | null>(xs.length).fill(null)
-  for (const positive of [true, false]) {
-    const state = cloneState(start)
+  const out = walkGrid(graph, start, xs, ys, 'x', front)
+  // Ribs run along y, so where a rim crosses the grid at a slant they end a
+  // column at a time and leave a staircase of missing corners along it. The
+  // same walk with the axes swapped (spine along y, ribs along x) ends rows
+  // there instead: it fills those corners, and nothing the first walk reached.
+  if (out.every(Boolean)) return out
+  const across = walkGrid(graph, start, xs, ys, 'y', front)
+  for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
+  return out
+}
+
+/** Visit offsets in walking order from 0 outward, on one side. */
+function outward(values: number[], positive: boolean) {
+  return values
+    .map((v, i) => ({ v, i }))
+    .filter(({ v }) => (positive ? v >= 0 : v < 0))
+    .sort((p, q) => Math.abs(p.v) - Math.abs(q.v))
+}
+
+/**
+ * One wrap of the grid: a spine through the centre along `spineAxis`, and a
+ * rib off every spine point along the other axis. Samples in row-major order
+ * (j * xs.length + i).
+ */
+function walkGrid(
+  graph: SurfaceGraph,
+  start: WalkState,
+  xs: number[],
+  ys: number[],
+  spineAxis: 'x' | 'y',
+  front: THREE.Vector3 | null,
+): (WrapSample | null)[] {
+  const out: (WrapSample | null)[] = new Array(xs.length * ys.length).fill(null)
+  const ribAxis = spineAxis === 'x' ? 'y' : 'x'
+  const along = spineAxis === 'x' ? xs : ys
+  const across = spineAxis === 'x' ? ys : xs
+  const index = (a: number, b: number) => (spineAxis === 'x' ? b * xs.length + a : a * xs.length + b)
+
+  /**
+   * Walk from `from` through `offsets` (one side, nearest first), calling
+   * `visit` at each. A walk that stops part way to an offset (a rim, an open
+   * edge, the back) ends there instead of a whole cell short of it.
+   */
+  const run = (
+    from: WalkState,
+    axis: 'x' | 'y',
+    positive: boolean,
+    offsets: { v: number; i: number }[],
+    visit: (i: number, state: WalkState) => void,
+  ) => {
+    const state = cloneState(from)
     let at = 0
-    for (const { v, i } of side(xs, positive)) {
-      if (!walk(graph, state, 'x', positive ? 1 : -1, Math.abs(v) - at, front)) break
+    for (const { v, i } of offsets) {
+      const was = state.p.clone()
+      const step = Math.abs(v) - at
+      if (!walk(graph, state, axis, positive ? 1 : -1, step, front)) {
+        if (state.p.distanceTo(was) > MIN_CLAMP_STEP * step) visit(i, cloneState(state))
+        return
+      }
       at = Math.abs(v)
-      columns[i] = cloneState(state)
+      visit(i, cloneState(state))
     }
   }
 
-  for (let i = 0; i < xs.length; i++) {
-    const column = columns[i]
-    if (!column) continue
+  const spine = new Array<WalkState | null>(along.length).fill(null)
+  for (const positive of [true, false]) {
+    run(start, spineAxis, positive, outward(along, positive), (a, state) => {
+      spine[a] = state
+    })
+  }
+  for (let a = 0; a < along.length; a++) {
+    const point = spine[a]
+    if (!point) continue
+    const rib = cloneState(point)
+    // A rib starts on the spine: the spine's entry edge means nothing here.
+    // pastFront carries over: a spine point taken on to a rim is beside that
+    // rim, and its rib runs along it.
+    rib.entry = -1
+    rib.travelled = 0
+    rib.bends = []
     for (const positive of [true, false]) {
-      const state = cloneState(column)
-      // A rib starts on the spine: the spine's entry edge means nothing here.
-      state.entry = -1
-      state.travelled = 0
-      state.bends = []
-      let at = 0
-      for (const { v, i: j } of side(ys, positive)) {
-        if (!walk(graph, state, 'y', positive ? 1 : -1, Math.abs(v) - at, front)) break
-        at = Math.abs(v)
-        out[j * xs.length + i] = sampleOf(state)
-      }
+      run(rib, ribAxis, positive, outward(across, positive), (b, state) => {
+        out[index(a, b)] = sampleOf(state)
+      })
     }
   }
   return out

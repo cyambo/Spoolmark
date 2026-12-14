@@ -4,7 +4,7 @@ I've been seeing creators releasing their 3d printing utilities that serve a rea
 
 The code is licensed with the [AGPL3](LICENSE). Plus anything created with Spoolmark is free to use commercially and non-commercially without attribution.
 
-Everything runs in your browser: your models and images are never uploaded anywhere, the app makes no calls to third-party services (fonts and filament data are bundled), and there's no account or sign-up.
+Everything runs in your browser: your models and images are never uploaded anywhere, the app makes no calls to third-party services (fonts and filament data are bundled; the one exception is a Google Font you choose to load for a text sticker), and there's no account or sign-up.
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
@@ -29,12 +29,12 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 ## Sticker editing (parity with Layerpaint / Filafy-style flows)
 
 - **Undo / redo** — ⌘/Ctrl+Z and ⌘/Ctrl+Y (or Shift+Z)
-- **Sticker mode** — adding an image or text sticker stays in placement: the sticker follows the cursor and every click stamps another copy, no duplicating needed. Drag turns the model between stamps. The brush panel sets **Size** and **Rotate** for the preview and the next stamps (also ⌘/Ctrl/Alt+scroll or `[` `]` to resize, `,` `.` to turn 15°). Stamps start with **Don't wrap to back** on, like paint: a brush bigger than the part is trimmed where the surface turns away instead of wrapping round and lapping over itself (each lap sits a shell higher, so it floats). Turn it off in the brush panel to wrap stamps all the way round. Each stamp is its own sticker and copies the last one's other settings (mode, mapping, colours, flips), so edits to the newest stamp carry on to the next. Esc or **Done placing** ends it.
+- **Sticker mode** — adding an image or text sticker stays in placement: the sticker follows the cursor and every click stamps another copy, no duplicating needed. Drag turns the model between stamps. The brush panel sets **Size** and **Rotate** for the preview and the next stamps (also ⌘/Ctrl/Alt+scroll or `[` `]` to resize, `,` `.` to turn 15°). Stamps start with **Don't wrap to back** on, like paint: a brush bigger than the part is trimmed where the surface turns away instead of wrapping round and lapping over itself (each lap sits a shell higher, so it floats). On thin parts (nails, plates) it still runs right to the rim, wherever on the part you stamp. Turn it off in the brush panel to wrap stamps all the way round. Each stamp is its own sticker and copies the last one's other settings (mode, mapping, colours, flips), so edits to the newest stamp carry on to the next. Esc or **Done placing** ends it.
 - **Move** a placed sticker (R; ⌘/Ctrl/Alt+scroll resizes it as you move) · **Duplicate** (⌘/Ctrl+D) · **Delete** (Del / Backspace)
 - **Replace image**, **Flip H/V**, **Drop bg** (near-white → transparent)
-- **Text stickers** — type words, pick color / bold, place like an image
+- **Text stickers** — type words, pick color / bold and a font (built-in, any font installed on your computer, a font file you pick, or a Google Font loaded on request), place like an image
 - **Rotation snap** — ±15° and Snap 15°
-- **Wrap or Project** — Wrap (the default for new stickers) lays the sticker on the surface like vinyl: it follows curves and edges, goes all the way round a cylinder and laps over itself when it is wider than the way round. It stops at the rim of thin parts (nails, plates, fins) instead of crumpling round onto the back. When a side runs 90° or more round the model, **Don't wrap to back** appears: it cuts the sticker where the surface turns away. Project casts it straight along its normal, with a wrap-angle limit. Older projects open in Project mode.
+- **Wrap or Project** — Wrap (the default for new stickers) lays the sticker on the surface like vinyl: it follows curves and edges, goes all the way round a cylinder and laps over itself when it is wider than the way round. It runs right to the rim of thin parts (nails, plates, fins) and stops there instead of crumpling round onto the back. When a side runs 90° or more round the model, **Don't wrap to back** appears: it cuts the sticker where the surface turns away. Project casts it straight along its normal, with a wrap-angle limit. Older projects open in Project mode.
 - **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, mode, and the model
 - **Hide** (H) — hide a sticker in the 3D view to see what's under it. Hidden stickers are still exported and still count in the stack.
 - **Lock** (L) — clicks in the view pass through a locked sticker to whatever is below; it can't be moved, edited or deleted (Clear all keeps it) until unlocked.

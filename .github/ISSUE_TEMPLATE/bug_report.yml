@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in Spoolmark doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. If you came from **Report a bug** in the app, the diagnostics below are already filled in: check them before you submit. Nothing is sent until you press **Create**.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The steps that lead to the bug, as exactly as you can.
+      placeholder: |
+        1. Load a model…
+        2. Place a sticker…
+        3. Export…
+  - type: textarea
+    id: files
+    attributes:
+      label: Files (optional)
+      description: |
+        Drag in screenshots, the model, or your project (**Save project** in the app downloads a `.spoolmark.json`). Only attach files you're happy to make public.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Filled in by the app. Edit or remove anything you'd rather not share.
+      render: text
