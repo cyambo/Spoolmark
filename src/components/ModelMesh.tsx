@@ -2,7 +2,12 @@ import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '..
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
-import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import {
+  cachedStickerLayer,
+  filamentRequestKey,
+  stackRequestKey,
+  usePosterizedImage,
+} from '../hooks/usePosterizedImage'
 import {
   modelUpAxis,
   rotationAfterMove,
@@ -452,6 +457,37 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
+  // Filament mode: the cells the export prints, from the same resolved
+  // layer (it can leave out cells the image alone would print, such as ones
+  // matched to the object filament). Until it arrives, or while a slider is
+  // dragged, the image's own mask stands in.
+  const useLayerCells = colorMode === 'filament' && !ghost && filaments.length > 0
+  const layerKey = useLayerCells
+    ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}`
+    : null
+  const [printed, setPrinted] = useState<{ key: string; mask: { alpha: number }[] } | null>(null)
+  const resolveLayer = useEffectEvent(() =>
+    cachedStickerLayer({ baseGeometry: source, stickers, stickerId: sticker.id, filaments, objectFilament }),
+  )
+  useEffect(() => {
+    if (!layerKey) return
+    let cancelled = false
+    const cancelTimer = afterInputSettles(() => {
+      void resolveLayer()
+        .then((layer) => {
+          if (cancelled) return
+          const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= 24 ? 255 : 0 }))
+          setPrinted({ key: layerKey, mask })
+        })
+        .catch(() => undefined)
+    }, LIFT_SETTLE_MS)
+    return () => {
+      cancelled = true
+      cancelTimer()
+    }
+  }, [layerKey])
+  const cellMask = useLayerCells ? printed?.mask : undefined
+
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
 
   useEffect(() => {
@@ -463,6 +499,7 @@ function ProjectedSticker({
           ghost: !!ghost,
           extraOffsetMm: extraOffset,
           lowerLayers,
+          cellMask,
         })
         if (cancelled) {
           next?.dispose()
@@ -478,7 +515,7 @@ function ProjectedSticker({
       cancelled = true
       built?.dispose()
     }
-  }, [source, sticker, ghost, extraOffset, lowerLayers])
+  }, [source, sticker, ghost, extraOffset, lowerLayers, cellMask])
 
   useEffect(() => () => patch?.dispose(), [patch])
 

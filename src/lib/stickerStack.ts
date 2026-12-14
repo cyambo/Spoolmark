@@ -338,6 +338,17 @@ export async function resolveFilamentStack(options: {
       filaments,
     )
     const autoMixCount = chosen.length
+    // Mixes that are just the object filament: printed straight on the model
+    // they add a raised step in the model's own colour and no colour at all,
+    // so those cells print nothing (see the cell loop).
+    const objectIndex = objectFilament ? filaments.findIndex((f) => f.id === objectFilament.id) : -1
+    const objectOnly = mixes.map(
+      (m) =>
+        objectIndex >= 0 &&
+        m.isPure &&
+        m.components.length === 1 &&
+        m.components[0]!.filamentIndex === objectIndex,
+    )
 
     const mixTds = mixes.map((m) => mixTd(m, filaments))
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
@@ -397,6 +408,12 @@ export async function resolveFilamentStack(options: {
           matchMemo.set(memoKey, match)
         }
         const { best, final, hex: compositedHex } = match
+        // The object filament straight on the model leaves the model as it
+        // is: leave the cell empty. Over a lower sticker it still prints, as
+        // there it covers that sticker's colour.
+        if (objectOnly[final] && !resolved.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) {
+          continue
+        }
 
         const mix = mixes[final]
         const td = mixTds[final]

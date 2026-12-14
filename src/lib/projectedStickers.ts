@@ -127,6 +127,11 @@ export async function buildProjectedPreviewPatch(
     extraOffsetMm?: number
     /** Lower stack layers: each sample rides the same lift the export gives it. */
     lowerLayers?: ResolvedStackLayer[]
+    /**
+     * The cells that print (gridW * gridH), from the resolved layer; used in
+     * place of the image's alpha mask when it matches this field's grid.
+     */
+    cellMask?: readonly { alpha: number }[]
   },
 ): Promise<THREE.BufferGeometry | null> {
   const ghost = !!options?.ghost
@@ -138,10 +143,14 @@ export async function buildProjectedPreviewPatch(
   // and so the tops, walls and raise chamfer. Without a canvas (tests),
   // every cell counts.
   let mask: readonly { alpha: number }[] | undefined
-  try {
-    mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
-  } catch {
-    mask = undefined
+  if (options?.cellMask?.length === field.gridW * field.gridH) {
+    mask = options.cellMask
+  } else {
+    try {
+      mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
+    } catch {
+      mask = undefined
+    }
   }
   // A raise chamfer slopes the top the viewer draws; an inset's is under the
   // surface.
