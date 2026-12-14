@@ -46,7 +46,14 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
   { keys: [',', '.'], what: 'Turn the brush in Sticker mode, or the selected sticker, 15°' },
-  { keys: [`${MOD}/Alt+scroll`], what: 'Resize the brush, or a sticker while moving it' },
+  { keys: ['Scroll', 'Ctrl+Middle-drag'], what: 'Zoom the 3D view' },
+  { keys: ['Drag', 'Middle-drag'], what: 'Turn the model' },
+  { keys: ['Right-drag', 'Shift+Middle-drag'], what: 'Pan (move the model across the view)' },
+  { keys: [`${MOD}+scroll`], what: 'Pan left / right' },
+  { keys: ['Shift+scroll'], what: 'Pan up / down' },
+  { keys: [`${MOD}+Alt+scroll`], what: 'Turn the model left / right' },
+  { keys: ['Shift+Alt+scroll'], what: 'Tilt the model up / down' },
+  { keys: ['Alt+scroll'], what: 'Resize the brush, or a sticker while moving it' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
   { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help' },
   { keys: ['?'], what: 'Open this help' },
@@ -85,7 +92,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
-              3D view.
+              3D view. Opening another model removes the stickers on this one, so if there are any
+              Spoolmark asks first (<strong>Replace model?</strong>).
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
@@ -104,13 +112,30 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
             the view.
           </p>
+          <p className="hint">
+            Spoolmark is made for a desktop or laptop browser. It isn't optimized for phones and
+            tablets: the layout may not fit and some features may not work.
+          </p>
         </>
       )
     case 'view':
       return (
         <ul>
           <li>
-            <strong>Drag</strong> to turn the model. <strong>Scroll</strong> to zoom.
+            The view moves like Blender's. <strong>Drag</strong> (or middle-drag) to turn the
+            model. <strong>Scroll</strong> (or <kbd>Ctrl</kbd>+middle-drag, or pinch on a trackpad)
+            to zoom. <strong>Right-drag</strong> (or <kbd>Shift</kbd>+middle-drag) to pan.
+          </li>
+          <li>
+            With the scroll wheel: <kbd>{MOD}</kbd>+scroll pans left / right,{' '}
+            <kbd>Shift</kbd>+scroll pans up / down, <kbd>{MOD}</kbd>+<kbd>Alt</kbd>+scroll turns
+            the model left / right and <kbd>Shift</kbd>+<kbd>Alt</kbd>+scroll tilts it up / down.{' '}
+            <kbd>Alt</kbd>+scroll resizes the brush in Sticker mode.
+          </li>
+          <li>
+            The <strong>Controls</strong> box at the bottom right of the view sums these up. Click
+            its <strong>Controls</strong> header to collapse it; click again to open it. It
+            remembers which you chose.
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to
@@ -118,7 +143,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Reset view</strong> (Model panel) turns the model back to the top view at its
-            normal size.
+            normal size, centred.
           </li>
           <li>Click a sticker on the model to select it.</li>
           <li>
@@ -181,7 +206,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <ul>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
-            <kbd>{MOD}</kbd>/<kbd>Alt</kbd>+scroll resizes it while you move it.
+            <kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
           <li>
             <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy on top of the stack.
@@ -230,6 +255,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Flush</strong> sinks the sticker into the model so its top is level with the
             surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
             deep.
+          </li>
+          <li>
+            Flush stickers that overlap stack down: the one highest in the stack stays level with
+            the surface, and each one under it sinks below the ones above, so every top you see is
+            flush. Where they overlap, the pocket is as deep as all of them together, and a Flush
+            sticker's colours are matched over the Flush sticker under it. Use{' '}
+            <strong>Stack down</strong> and <strong>Stack up</strong> to choose which one is on top.
           </li>
           <li>
             <strong>Chamfer</strong> (under More) bevels the outline: an On top sticker's top
@@ -283,7 +315,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
             gaps and colour specks narrower than a nozzle line, flush stickers sunk so deep that
-            too little model is left behind them, and tops or floors smoothed over a groove or
+            too little model is left behind them (counting the Flush stickers stacked over them),
+            and tops or floors smoothed over a groove or
             ridge.
           </li>
         </ul>
@@ -344,9 +377,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Printer</dt>
           <dd>
-            Orca and Bambu Studio open the 3MF with that printer's preset selected, for the nozzle
-            chosen below (or 0.4 mm if the printer has no preset for it), and the model is centred
-            on its bed. PrusaSlicer only gets the model centred on the bed; pick the printer there.{' '}
+            Lists every printer Orca or Bambu Studio ships a preset for (several hundred, grouped by
+            maker; type a name to jump to it). Orca and Bambu Studio open the 3MF with that
+            printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
+            preset for it), and the model is centred on its bed. Each slicer lists only the printers
+            it has presets for. PrusaSlicer only gets the model centred on the bed; pick the printer
+            there.{' '}
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
             bigger than the printer you pick, a warning says by how much; press OK and export as
             usual.

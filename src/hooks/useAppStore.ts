@@ -237,6 +237,8 @@ export function useAppStore() {
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
+  /** A model chosen while stickers are placed, waiting on "Replace model?". */
+  const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
@@ -247,7 +249,7 @@ export function useAppStore() {
   /** Text and font of the text sticker being placed, or null for an image. */
   const pendingTextRef = useRef<StickerText | null>(null)
   const repositionIdRef = useRef<string | null>(null)
-  /** Moving a sticker: ⌘/Ctrl/Alt+scroll resizes it by this factor. */
+  /** Moving a sticker: Alt+scroll resizes it by this factor. */
   const [moveScale, setMoveScaleState] = useState(1)
   const moveScaleRef = useRef(1)
   /**
@@ -356,7 +358,7 @@ export function useAppStore() {
     setBrushState(next)
   }, [])
 
-  /** ⌘/Ctrl/Alt+scroll while moving a sticker: resize it with the move. */
+  /** Alt+scroll while moving a sticker: resize it with the move. */
   const scaleMove = useCallback((deltaY: number) => {
     const id = repositionIdRef.current
     const sticker = id ? stickersRef.current.find((s) => s.id === id) : null
@@ -583,12 +585,8 @@ export function useAppStore() {
     setStampSource(null)
   }, [setStampSource])
 
-  const loadModel = useCallback(
+  const replaceModel = useCallback(
     async (file: File) => {
-      if (!isSupportedModelFile(file)) {
-        setStatus('Please choose an .stl, .obj or .3mf file')
-        return
-      }
       const kind = detectModelKind(file.name)!
       if (modelUrl) URL.revokeObjectURL(modelUrl)
       const url = URL.createObjectURL(file)
@@ -623,6 +621,37 @@ export function useAppStore() {
     },
     [modelUrl, clearPlacement, syncHistoryFlags, resetStickers],
   )
+
+  /**
+   * Load a model. Swapping a loaded model for another deletes its stickers
+   * (they can't be undone: they belong to the old model), so when there are
+   * any it waits on "Replace model?" (confirmModelReplace / cancelModelReplace).
+   */
+  const loadModel = useCallback(
+    async (file: File) => {
+      if (!isSupportedModelFile(file)) {
+        setStatus('Please choose an .stl, .obj or .3mf file')
+        return
+      }
+      if (modelUrl && stickersRef.current.length) {
+        setPendingModelFile(file)
+        return
+      }
+      await replaceModel(file)
+    },
+    [modelUrl, replaceModel],
+  )
+
+  const confirmModelReplace = useCallback(() => {
+    const file = pendingModelFile
+    setPendingModelFile(null)
+    if (file) void replaceModel(file)
+  }, [pendingModelFile, replaceModel])
+
+  const cancelModelReplace = useCallback(() => {
+    if (pendingModelFile) setStatus(`Kept ${modelName ?? 'the current model'} and its stickers`)
+    setPendingModelFile(null)
+  }, [pendingModelFile, modelName])
 
   /** @deprecated use loadModel — kept for existing call sites */
   const loadStl = useCallback(
@@ -1312,6 +1341,10 @@ export function useAppStore() {
     cancelPlaceMode,
     loadStl,
     loadModel,
+    /** Name of a model waiting on "Replace model?", else null. */
+    pendingModelName: pendingModelFile?.name ?? null,
+    confirmModelReplace,
+    cancelModelReplace,
     addFilament,
     updateFilament,
     removeFilament,

@@ -5,6 +5,8 @@ import { buildRiserShell, RISER_FLOOR_MM, shellsByMix } from './projectedSticker
 import { stickerMatchThicknessMm } from './stickerFrame'
 import {
   STACK_GAP_MM,
+  applyFlushStackDown,
+  stackResolveEnd,
   cellLiftsFor,
   riserCells,
   stickerLifts,
@@ -176,10 +178,68 @@ function testLevelTopRiser() {
   assert.ok(flush.lifts.every((l) => l === 0))
 }
 
+/**
+ * Flush stack-down: overlapping Flush stickers keep the top one level with the
+ * surface and sink each one below under the floors above it. On top stickers
+ * in between neither sink nor are sunk.
+ */
+function testFlushStackDown() {
+  const bottom = slabLayer(sampleSticker({ id: 'bottom', mode: 'inset', insetMm: 0.6 }), 4, () => true)
+  const raised = slabLayer(sampleSticker({ id: 'raised', mode: 'raise' }), 4, () => true)
+  // The middle one covers only the image's top half (+y), the top one all of it.
+  const middle = slabLayer(
+    sampleSticker({ id: 'middle', mode: 'inset', insetMm: 0.4 }),
+    4,
+    (_, gy) => gy < 2,
+  )
+  const top = slabLayer(sampleSticker({ id: 'top', mode: 'inset', insetMm: 0.5 }), 4, () => true)
+  const out = applyFlushStackDown([bottom, raised, middle, top])
+
+  assert.ok(out[3]!.lifts.every((l) => l === 0), 'top stays flush')
+  assert.ok(out[1]!.lifts.every((l) => l === 0), 'On top untouched')
+  for (let i = 0; i < 16; i++) {
+    const gy = Math.floor(i / 4)
+    assert.ok(Math.abs(out[2]!.lifts[i]! + (gy < 2 ? 0.5 : 0)) < 1e-6, `middle ${i}: ${out[2]!.lifts[i]}`)
+    // Under both: below the middle's floor (0.5 + 0.4); under the top alone: 0.5.
+    const want = gy < 2 ? 0.9 : 0.5
+    assert.ok(Math.abs(out[0]!.lifts[i]! + want) < 1e-6, `bottom ${i}: ${out[0]!.lifts[i]}`)
+  }
+  // The input layers are left as they were.
+  assert.ok(bottom.lifts.every((l) => l === 0))
+
+  // Its shell: from the stack's floor up to a hair into the floor above.
+  const { inner, outer } = shellOffsets(bottom.sticker)
+  const shell = shellsByMix(bottom.field, new Int16Array(16).fill(0), out[0]!.lifts, inner, outer).get(0)!
+  shell.computeBoundingBox()
+  const box = shell.boundingBox!
+  assert.ok(Math.abs(box.min.z + 0.9 + 0.6) < 1e-3, `bottom floor ${box.min.z}`)
+  assert.ok(box.max.z < -0.5 + 0.05, `bottom top ${box.max.z}`)
+
+  // Not overlapping: nothing sinks.
+  const apart = slabLayer(
+    sampleSticker({ id: 'apart', mode: 'inset', position: [40, 40, 0] }),
+    4,
+    () => true,
+  )
+  assert.ok(applyFlushStackDown([apart, top])[0]!.lifts.every((l) => l === 0))
+}
+
+/** A Flush sticker resolves with the Flush stickers above it; others don't. */
+function testStackResolveEnd() {
+  const s = (mode: 'inset' | 'raise') => ({ mode })
+  const stack = [s('inset'), s('raise'), s('inset'), s('raise')]
+  assert.equal(stackResolveEnd(stack, 0), 2)
+  assert.equal(stackResolveEnd(stack, 1), 1)
+  assert.equal(stackResolveEnd(stack, 2), 2)
+  assert.equal(stackResolveEnd(stack, 3), 3)
+}
+
 const tests: [string, () => void][] = [
   ['levelTopRiser', testLevelTopRiser],
   ['insetNeverLifts', testInsetNeverLifts],
   ['insetShellIsSunk', testInsetShellIsSunk],
+  ['flushStackDown', testFlushStackDown],
+  ['stackResolveEnd', testStackResolveEnd],
   ['undercolorAndLift', testUndercolorAndLift],
   ['liftFollowsLowerStickerTopHalf', testLiftFollowsLowerStickerTopHalf],
   ['liftClearsOutermostLayer', testLiftClearsOutermostLayer],
