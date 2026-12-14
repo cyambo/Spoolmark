@@ -61,13 +61,25 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
-import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
+import {
+  CUSTOM_SETUP,
+  defaultSetup,
+  findPrinter,
+  findSetup,
+  MAX_FILAMENTS,
+  MIN_FILAMENTS,
+  NO_PRINTER,
+  setupCapacity,
+  type FilamentSetup,
+  type PrinterProfile,
+} from '../lib/printerProfiles'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
 const PRINTER_KEY = 'spoolmark-printer'
+const SETUP_KEY = 'spoolmark-printer-setup'
 const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
 
 /** After a stamp run of two or more: ask, always merge, or always keep separate. */
@@ -97,6 +109,23 @@ function loadPrinterChoice(): PrinterChoice {
     for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
       const id = (raw as Record<string, unknown>)[slicer]
       if (typeof id === 'string') out[slicer] = id
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+/** Chosen filament setup (AMS, MMU3, …) id per printer id. */
+type SetupChoice = Record<string, string>
+
+function loadSetupChoice(): SetupChoice {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as unknown
+    if (!raw || typeof raw !== 'object') return {}
+    const out: SetupChoice = {}
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof v === 'string') out[k] = v
     }
     return out
   } catch {
@@ -260,6 +289,25 @@ export function useAppStore() {
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
   const printer: PrinterProfile | null = findPrinter(printerChoice[slicerTarget], slicerTarget)
+  const [setupChoice, setSetupChoice] = useState<SetupChoice>(() => {
+    // A printer chosen before setups existed starts on the smallest setup
+    // that holds the filaments loaded now.
+    const choice = loadSetupChoice()
+    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+      const p = findPrinter(printerChoice[slicer], slicer)
+      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p, filaments.length).id
+    }
+    return choice
+  })
+  /** The printer's setup; null for Custom or no printer. */
+  const filamentSetup: FilamentSetup | null = printer
+    ? setupChoice[printer.id] === CUSTOM_SETUP
+      ? null
+      : (findSetup(printer, setupChoice[printer.id]) ?? defaultSetup(printer, filaments.length))
+    : null
+  const filamentSetupId = printer ? (filamentSetup?.id ?? CUSTOM_SETUP) : CUSTOM_SETUP
+  /** Most filaments the printer setup holds; MAX_FILAMENTS without one. */
+  const filamentCapacity = setupCapacity(filamentSetup)
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
@@ -407,14 +455,48 @@ export function useAppStore() {
     localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
   }, [printerChoice])
 
-  /** Pick the printer for the current slicer target; NO_PRINTER keeps the slicer's own. */
+  useEffect(() => {
+    localStorage.setItem(SETUP_KEY, JSON.stringify(setupChoice))
+  }, [setupChoice])
+
+  /**
+   * Pick the printer for the current slicer target; NO_PRINTER keeps the
+   * slicer's own. `setupId` picks its filament setup; without one, a printer
+   * keeps the setup last chosen for it, or starts on the smallest that holds
+   * the filaments loaded now.
+   */
   const setPrinterId = useCallback(
-    (id: string) => {
+    (id: string, setupId?: string) => {
       setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
       const p = findPrinter(id, slicerTarget)
-      setStatus(p ? `Printer: ${p.label}` : "Printer: keep the slicer's printer")
+      if (!p) {
+        setStatus("Printer: keep the slicer's printer")
+        return
+      }
+      const saved = setupChoice[p.id]
+      const sid =
+        setupId ??
+        (saved === CUSTOM_SETUP || (saved && findSetup(p, saved))
+          ? saved
+          : defaultSetup(p, filaments.length).id)
+      setSetupChoice((prev) => ({ ...prev, [p.id]: sid }))
+      const setup = findSetup(p, sid)
+      setStatus(`Printer: ${p.label} · ${setup ? setup.label : 'custom filament count'}`)
     },
-    [slicerTarget],
+    [slicerTarget, setupChoice, filaments.length, setSetupChoice],
+  )
+
+  /** Pick the filament setup (AMS, MMU3, …) of the chosen printer. */
+  const setFilamentSetupId = useCallback(
+    (setupId: string) => {
+      if (!printer) return
+      setSetupChoice((prev) => ({ ...prev, [printer.id]: setupId }))
+      const setup = findSetup(printer, setupId)
+      setStatus(
+        `${printer.label}: ${setup ? setup.label : `custom filament count (up to ${MAX_FILAMENTS})`}`,
+      )
+    },
+    [printer, setSetupChoice],
   )
 
   const setNozzleMm = useCallback((mm: number) => {
@@ -467,7 +549,7 @@ export function useAppStore() {
   }, [])
 
   const setFilamentSlotCount = useCallback((count: number) => {
-    const n = Math.min(16, Math.max(2, Math.round(count)))
+    const n = Math.min(filamentCapacity, Math.max(MIN_FILAMENTS, Math.round(count)))
     setFilaments((prev) => resizeFilaments(prev, n))
     // Filaments aren't in the undo history, so neither is this follow-on edit:
     // a slider drag used to push one undo step per notch.
@@ -475,7 +557,28 @@ export function useAppStore() {
       (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
       { record: false },
     )
-  }, [commitStickers])
+  }, [commitStickers, filamentCapacity])
+
+  /**
+   * Keep only these filaments (in their current order) and remove the rest:
+   * for a printer setup that holds fewer than are loaded.
+   */
+  const keepFilaments = useCallback(
+    (ids: string[]) => {
+      const keep = new Set(ids)
+      const kept = filaments.filter((f) => keep.has(f.id))
+      if (kept.length < MIN_FILAMENTS || kept.length === filaments.length) return
+      const removed = filaments.length - kept.length
+      setFilaments(kept)
+      commitStickers(
+        (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, kept.length) })),
+        { record: false },
+      )
+      setBaseFilamentIdState((cur) => (cur && keep.has(cur) ? cur : null))
+      setStatus(`Removed ${removed} ${removed === 1 ? 'filament' : 'filaments'} · ${kept.length} left`)
+    },
+    [filaments, commitStickers],
+  )
 
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
@@ -540,19 +643,19 @@ export function useAppStore() {
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
-      if (prev.length >= 16) return prev
+      if (prev.length >= filamentCapacity) return prev
       return [...prev, next]
     })
     commitStickers(
       (prev) =>
         prev.map((s) => ({
           ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
+          maxColors: clampMaxColors(s.maxColors, Math.min(filamentCapacity, filamentSlotCount + 1)),
         })),
       { record: false },
     )
     return next
-  }, [filamentSlotCount, commitStickers])
+  }, [filamentSlotCount, filamentCapacity, commitStickers])
 
   const updateFilament = useCallback((id: string, patch: Partial<Filament>) => {
     setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
@@ -1206,6 +1309,11 @@ export function useAppStore() {
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,
+    filamentSetup,
+    filamentSetupId,
+    setFilamentSetupId,
+    filamentCapacity,
+    keepFilaments,
     undo,
     redo,
     canUndo,

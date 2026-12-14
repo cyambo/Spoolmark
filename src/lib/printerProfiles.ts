@@ -23,7 +23,28 @@ export type PrinterProfile = {
   height: number
   /** Nozzle sizes (mm) that have a system preset. */
   nozzles: number[]
+  /**
+   * How the printer can be fed: the printer alone first, then with each
+   * multi-material unit (AMS, MMU3, …) or toolhead option it takes.
+   */
+  setups: FilamentSetup[]
 }
+
+/** One way a printer can be fed, and how many filaments that holds. */
+export type FilamentSetup = {
+  id: string
+  /** Shown in the Filament setup menu. */
+  label: string
+  /** Filaments loaded at once (external spools plus unit slots). */
+  slots: number
+}
+
+/** Most filaments a project can have. */
+export const MAX_FILAMENTS = 16
+/** Fewest: the object plus one sticker colour. */
+export const MIN_FILAMENTS = 2
+/** Setup id for "any number of filaments, set with the slider". */
+export const CUSTOM_SETUP = 'custom'
 
 /** Id for "leave the printer the slicer already has selected". */
 export const NO_PRINTER = 'none'
@@ -31,7 +52,47 @@ export const NO_PRINTER = 'none'
 const BBS: SlicerTarget[] = ['bambu', 'orca']
 const ALL_BAMBU_NOZZLES = [0.2, 0.4, 0.6, 0.8]
 
-function bambu(model: string, bed: [number, number], height: number): PrinterProfile {
+function plural(n: number, word: string) {
+  return n === 1 ? word : `${word}s`
+}
+
+/** The printer on its own: one external spool per nozzle. */
+function alone(spools: number): FilamentSetup {
+  return {
+    id: 'none',
+    label: `No multi-material unit (${spools} ${plural(spools, 'filament')})`,
+    slots: spools,
+  }
+}
+
+/**
+ * One to `maxUnits` units of `perUnit` slots each, on top of nothing: the
+ * unit takes over the nozzle's spool. Capped at MAX_FILAMENTS.
+ */
+function units(id: string, name: string, perUnit: number, maxUnits: number): FilamentSetup[] {
+  return Array.from({ length: maxUnits }, (_, i) => {
+    const n = i + 1
+    const slots = Math.min(MAX_FILAMENTS, n * perUnit)
+    return {
+      id: n === 1 ? id : `${id}-${n}`,
+      label: `${n === 1 ? '' : `${n} × `}${name} (${slots} filaments)`,
+      slots,
+    }
+  })
+}
+
+const AMS_LITE = units('ams-lite', 'AMS lite', 4, 1)
+/** AMS / AMS 2 Pro: up to four on X1, P1, P2, H2 and X2 printers. */
+const AMS = units('ams', 'AMS', 4, 4)
+const MMU3 = units('mmu3', 'MMU3', 5, 1)
+const CFS = units('cfs', 'CFS', 4, 4)
+
+function bambu(
+  model: string,
+  bed: [number, number],
+  height: number,
+  setups: FilamentSetup[],
+): PrinterProfile {
   return {
     id: model.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     label: model.replace(/^Bambu Lab /, 'Bambu '),
@@ -40,24 +101,29 @@ function bambu(model: string, bed: [number, number], height: number): PrinterPro
     bed,
     height,
     nozzles: ALL_BAMBU_NOZZLES,
+    setups,
   }
 }
 
+const SINGLE_AMS = [alone(1), ...AMS]
+/** H2D, H2C and X2D: two nozzles, so two spools without an AMS. */
+const DUAL_AMS = [alone(2), ...AMS]
+
 export const PRINTER_PROFILES: PrinterProfile[] = [
-  bambu('Bambu Lab A1 mini', [180, 180], 180),
-  bambu('Bambu Lab A1', [256, 256], 256),
-  bambu('Bambu Lab A2L', [330, 320], 325),
-  bambu('Bambu Lab P1P', [256, 256], 250),
-  bambu('Bambu Lab P1S', [256, 256], 250),
-  bambu('Bambu Lab P2S', [256, 256], 256),
-  bambu('Bambu Lab X1', [256, 256], 250),
-  bambu('Bambu Lab X1 Carbon', [256, 256], 250),
-  bambu('Bambu Lab X1E', [256, 256], 250),
-  bambu('Bambu Lab X2D', [256, 256], 261),
-  bambu('Bambu Lab H2S', [340, 320], 340),
-  bambu('Bambu Lab H2D', [350, 320], 325),
-  bambu('Bambu Lab H2D Pro', [350, 320], 325),
-  bambu('Bambu Lab H2C', [330, 320], 325),
+  bambu('Bambu Lab A1 mini', [180, 180], 180, [alone(1), ...AMS_LITE]),
+  bambu('Bambu Lab A1', [256, 256], 256, [alone(1), ...AMS_LITE]),
+  bambu('Bambu Lab A2L', [330, 320], 325, [alone(1), ...AMS_LITE, ...AMS]),
+  bambu('Bambu Lab P1P', [256, 256], 250, SINGLE_AMS),
+  bambu('Bambu Lab P1S', [256, 256], 250, SINGLE_AMS),
+  bambu('Bambu Lab P2S', [256, 256], 256, SINGLE_AMS),
+  bambu('Bambu Lab X1', [256, 256], 250, SINGLE_AMS),
+  bambu('Bambu Lab X1 Carbon', [256, 256], 250, SINGLE_AMS),
+  bambu('Bambu Lab X1E', [256, 256], 250, SINGLE_AMS),
+  bambu('Bambu Lab X2D', [256, 256], 261, DUAL_AMS),
+  bambu('Bambu Lab H2S', [340, 320], 340, SINGLE_AMS),
+  bambu('Bambu Lab H2D', [350, 320], 325, DUAL_AMS),
+  bambu('Bambu Lab H2D Pro', [350, 320], 325, DUAL_AMS),
+  bambu('Bambu Lab H2C', [330, 320], 325, DUAL_AMS),
   // Orca's own presets for other makes (Bambu Studio has none of these).
   {
     id: 'prusa-mk4s',
@@ -67,6 +133,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [250, 210],
     height: 220,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [alone(1), ...MMU3],
   },
   {
     id: 'prusa-mk3s',
@@ -76,6 +143,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [250, 210],
     height: 210,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [alone(1), ...MMU3],
   },
   {
     id: 'prusa-core-one',
@@ -85,6 +153,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [250, 220],
     height: 270,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [alone(1), ...MMU3],
   },
   {
     id: 'prusa-xl',
@@ -94,6 +163,11 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [360, 360],
     height: 360,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [
+      { id: 'xl-1', label: '1 toolhead (1 filament)', slots: 1 },
+      { id: 'xl-2', label: '2 toolheads (2 filaments)', slots: 2 },
+      { id: 'xl-5', label: '5 toolheads (5 filaments)', slots: 5 },
+    ],
   },
   {
     id: 'prusa-mini',
@@ -103,6 +177,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [180, 180],
     height: 180,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [alone(1)],
   },
   {
     id: 'creality-k1c',
@@ -112,6 +187,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [220, 220],
     height: 250,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [alone(1)],
   },
   {
     id: 'creality-k2-plus',
@@ -121,6 +197,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [350, 350],
     height: 350,
     nozzles: [0.2, 0.4, 0.6, 0.8],
+    setups: [alone(1), ...CFS],
   },
   {
     id: 'creality-ender-3-v3',
@@ -130,6 +207,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [220, 220],
     height: 250,
     nozzles: [0.4, 0.6, 0.8],
+    setups: [alone(1)],
   },
   {
     id: 'elegoo-centauri-carbon',
@@ -139,6 +217,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     bed: [256, 256],
     height: 256,
     nozzles: [0.2, 0.4, 0.6, 0.8],
+    setups: [alone(1)],
   },
 ]
 
@@ -150,6 +229,27 @@ export function printersFor(slicer: SlicerTarget): PrinterProfile[] {
 export function findPrinter(id: string | null | undefined, slicer: SlicerTarget): PrinterProfile | null {
   if (!id || id === NO_PRINTER) return null
   return printersFor(slicer).find((p) => p.id === id) ?? null
+}
+
+/** The setup with this id; null means Custom (the slider sets the count). */
+export function findSetup(printer: PrinterProfile, id: string | null | undefined): FilamentSetup | null {
+  if (id === CUSTOM_SETUP) return null
+  return printer.setups.find((s) => s.id === id) ?? null
+}
+
+/**
+ * Setup to start a newly picked printer on: the smallest that holds
+ * `filamentCount`, else the biggest it has.
+ */
+export function defaultSetup(printer: PrinterProfile, filamentCount: number): FilamentSetup {
+  const bySize = [...printer.setups].sort((a, b) => a.slots - b.slots)
+  return bySize.find((s) => s.slots >= filamentCount) ?? bySize[bySize.length - 1]!
+}
+
+/** Most filaments the setup allows (never below MIN_FILAMENTS); null = Custom. */
+export function setupCapacity(setup: FilamentSetup | null): number {
+  if (!setup) return MAX_FILAMENTS
+  return Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, setup.slots))
 }
 
 /** Bed centre (mm) when no printer is chosen: a 256 mm Bambu plate, or a Prusa MK4. */

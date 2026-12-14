@@ -49,7 +49,10 @@ import {
 } from '../hooks/useStickerCheck'
 import { mixKey } from '../lib/colorPins'
 import {
+  CUSTOM_SETUP,
   findPrinter,
+  MAX_FILAMENTS,
+  MIN_FILAMENTS,
   NO_PRINTER,
   presetNozzle,
   printerOverflow,
@@ -272,7 +275,73 @@ export function Sidebar({
     if (tooBig && !d.open) d.showModal()
     else if (!tooBig && d.open) d.close()
   }, [tooBig])
+  /**
+   * Undoes the last printer, setup or slicer change, for Cancel when that
+   * change left more filaments than the setup holds.
+   */
+  const revertPrinter = useRef<(() => void) | null>(null)
+  const rememberPrinter = () => {
+    const { printerId, filamentSetupId, setPrinterId } = store
+    revertPrinter.current = () => setPrinterId(printerId, filamentSetupId)
+  }
+  /**
+   * Filaments ticked to keep when the printer setup holds fewer than are
+   * loaded; null until one is ticked or unticked.
+   */
+  const [trimChoice, setTrimChoice] = useState<string[] | null>(null)
+  const trimDialog = useRef<HTMLDialogElement>(null)
+  const overCapacity = store.filaments.length > store.filamentCapacity
+  // Starts with the object filament, then the list in order, up to the limit.
+  const trimKeep = overCapacity
+    ? (trimChoice?.filter((id) => store.filaments.some((f) => f.id === id)) ??
+      [...store.filaments]
+        .sort(
+          (a, b) =>
+            Number(b.id === store.baseFilamentId) - Number(a.id === store.baseFilamentId),
+        )
+        .slice(0, store.filamentCapacity)
+        .map((f) => f.id))
+    : null
+  const setTrimKeep = (update: (cur: string[]) => string[]) => {
+    if (trimKeep) setTrimChoice(update(trimKeep))
+  }
+  useEffect(() => {
+    const d = trimDialog.current
+    if (!d) return
+    if (overCapacity && !d.open) d.showModal()
+    else if (!overCapacity && d.open) d.close()
+  }, [overCapacity])
+  const cancelTrim = () => {
+    const revert = revertPrinter.current
+    revertPrinter.current = null
+    setTrimChoice(null)
+    if (revert) revert()
+    else store.setPrinterId(NO_PRINTER)
+  }
+  const confirmTrim = () => {
+    if (!trimKeep) return
+    revertPrinter.current = null
+    setTrimChoice(null)
+    store.keepFilaments(trimKeep)
+  }
+  /** Why no more filaments can be added, for buttons and status. */
+  const filamentsFullMessage = store.filamentSetup
+    ? `The ${store.printer?.label ?? 'printer'} with ${store.filamentSetup.label.replace(/ \(.*\)$/, '')} holds ${store.filamentCapacity} filaments`
+    : `Maximum ${MAX_FILAMENTS} filaments`
+  const filamentsFull = store.filaments.length >= store.filamentCapacity
+  const chooseSlicer = (target: typeof store.slicerTarget) => {
+    const prev = store.slicerTarget
+    if (prev === target) return
+    revertPrinter.current = () => store.setSlicerTarget(prev)
+    store.setSlicerTarget(target)
+  }
+  const chooseSetup = (setupId: string) => {
+    const { filamentSetupId, setFilamentSetupId } = store
+    revertPrinter.current = () => setFilamentSetupId(filamentSetupId)
+    setFilamentSetupId(setupId)
+  }
   const choosePrinter = (id: string) => {
+    rememberPrinter()
     store.setPrinterId(id)
     const p = findPrinter(id, store.slicerTarget)
     if (!p || !geometry) return
@@ -422,8 +491,8 @@ export function Sidebar({
   }
 
   const addManual = () => {
-    if (store.filaments.length >= 16) {
-      store.setStatus('Maximum 16 filaments')
+    if (filamentsFull) {
+      store.setStatus(filamentsFullMessage)
       return
     }
     const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
@@ -448,8 +517,8 @@ export function Sidebar({
       store.setStatus(`${filament.name} is already in your filaments`)
       return existing
     }
-    if (store.filaments.length >= 16) {
-      store.setStatus('Maximum 16 filaments')
+    if (filamentsFull) {
+      store.setStatus(filamentsFullMessage)
       return null
     }
     return store.addFilament(filament)
@@ -711,14 +780,28 @@ export function Sidebar({
             Printer filament count
             <input
               type="range"
-              min={2}
-              max={16}
+              min={MIN_FILAMENTS}
+              max={store.filamentCapacity}
               step={1}
-              value={store.filamentSlotCount}
+              value={Math.min(store.filamentSlotCount, store.filamentCapacity)}
+              disabled={store.filamentCapacity <= MIN_FILAMENTS}
               onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
             />
-            <span className="meta">{store.filamentSlotCount} slots</span>
+            <span className="meta">
+              {store.filamentSetup
+                ? `${store.filamentSlotCount} of ${store.filamentCapacity} slots`
+                : `${store.filamentSlotCount} slots`}
+            </span>
           </label>
+          {store.filamentSetup && (
+            <p className="hint">
+              Up to {store.filamentCapacity} for the {store.printer?.label} with{' '}
+              {store.filamentSetup.label.replace(/ \(.*\)$/, '').replace(/^No /, 'no ')}. Change it
+              under <strong>Filament setup</strong> in the Export panel.
+              {store.filamentSetup.slots < MIN_FILAMENTS &&
+                ' Stickers need a second filament: without a multi-material unit, swap it by hand.'}
+            </p>
+          )}
 
           <label>
             Object filament
@@ -789,7 +872,7 @@ export function Sidebar({
             ))}
           </ul>
 
-          {store.filaments.length < 16 && (
+          {!filamentsFull && (
             <div className="row">
               <input
                 placeholder="Name"
@@ -814,7 +897,7 @@ export function Sidebar({
           )}
 
           <FilamentLibraryPicker
-            disabled={scanning || store.filaments.length >= 16}
+            disabled={scanning || filamentsFull}
             addedIds={store.filaments.map((f) => f.libraryId)}
             onAdd={(filament) => void addLibraryFilament(filament)}
             onStatus={(message) => store.setStatus(message)}
@@ -824,7 +907,7 @@ export function Sidebar({
             type="button"
             className="btn secondary"
             onClick={() => void scanTd1s(false)}
-            disabled={scanning || store.filaments.length >= 16}
+            disabled={scanning || filamentsFull}
           >
             {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
           </button>
@@ -837,7 +920,7 @@ export function Sidebar({
               type="button"
               className="btn ghost"
               onClick={() => void scanTd1s(true)}
-              disabled={store.filaments.length >= 16}
+              disabled={filamentsFull}
             >
               Pick USB port…
             </button>
@@ -875,21 +958,21 @@ export function Sidebar({
             <button
               type="button"
               className={`chip ${store.slicerTarget === 'orca' ? 'on' : ''}`}
-              onClick={() => store.setSlicerTarget('orca')}
+              onClick={() => chooseSlicer('orca')}
             >
               Orca
             </button>
             <button
               type="button"
               className={`chip ${store.slicerTarget === 'bambu' ? 'on' : ''}`}
-              onClick={() => store.setSlicerTarget('bambu')}
+              onClick={() => chooseSlicer('bambu')}
             >
               Bambu
             </button>
             <button
               type="button"
               className={`chip ${store.slicerTarget === 'prusa' ? 'on' : ''}`}
-              onClick={() => store.setSlicerTarget('prusa')}
+              onClick={() => chooseSlicer('prusa')}
             >
               Prusa
             </button>
@@ -910,6 +993,26 @@ export function Sidebar({
               </option>
             ))}
           </select>
+          {store.printer && (
+            <>
+              <label className="hint" htmlFor="export-filament-setup">
+                Filament setup
+              </label>
+              <select
+                id="export-filament-setup"
+                className="select-input"
+                value={store.filamentSetupId}
+                onChange={(e) => chooseSetup(e.target.value)}
+              >
+                {store.printer.setups.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+                <option value={CUSTOM_SETUP}>Custom (2–{MAX_FILAMENTS} filaments)</option>
+              </select>
+            </>
+          )}
           {store.printer && (
             <p className="hint">
               {store.slicerTarget === 'prusa'
@@ -1400,6 +1503,7 @@ export function Sidebar({
                 result={selectedCheck}
                 sticker={store.selectedSticker}
                 filaments={store.filaments}
+                filamentsFullMessage={filamentsFull ? filamentsFullMessage : null}
                 baseFilamentId={store.baseFilamentId}
                 scanning={scanning}
                 onPick={(filamentId) =>
@@ -1980,6 +2084,72 @@ export function Sidebar({
         ) : null}
       </dialog>
       <dialog
+        ref={trimDialog}
+        className="import-dialog"
+        aria-labelledby="trim-dialog-title"
+        onCancel={(e) => {
+          e.preventDefault()
+          cancelTrim()
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) cancelTrim()
+        }}
+      >
+        {trimKeep ? (
+          <div className="import-dialog-body">
+            <h2 id="trim-dialog-title">Too many filaments</h2>
+            <p>
+              {store.printer && store.filamentSetup
+                ? `The ${store.printer.label} with ${store.filamentSetup.label.replace(/ \(.*\)$/, '').replace(/^No /, 'no ')} holds ${store.filamentCapacity} filaments`
+                : `This setup holds ${store.filamentCapacity} filaments`}
+              ; you have {store.filaments.length}. Choose the ones to keep.
+            </p>
+            <ul className="trim-list">
+              {store.filaments.map((f, i) => {
+                const kept = trimKeep.includes(f.id)
+                return (
+                  <li key={f.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={kept}
+                        disabled={!kept && trimKeep.length >= store.filamentCapacity}
+                        onChange={() =>
+                          setTrimKeep((cur) =>
+                            kept ? cur.filter((id) => id !== f.id) : [...cur, f.id],
+                          )
+                        }
+                      />
+                      <span className="swatch static mini" style={{ background: f.color }} aria-hidden />
+                      <span>
+                        #{i + 1} {f.name}
+                        {f.id === store.baseFilamentId && <span className="meta"> · object</span>}
+                      </span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="meta">
+              Keeping {trimKeep.length} of {store.filamentCapacity}
+              {trimKeep.length < MIN_FILAMENTS ? ` · keep at least ${MIN_FILAMENTS}` : ''}
+            </p>
+            <button
+              type="button"
+              className="btn primary wide"
+              disabled={trimKeep.length < MIN_FILAMENTS || trimKeep.length > store.filamentCapacity}
+              onClick={confirmTrim}
+            >
+              Remove {store.filaments.length - trimKeep.length}{' '}
+              {store.filaments.length - trimKeep.length === 1 ? 'filament' : 'filaments'}
+            </button>
+            <button type="button" className="btn ghost wide" onClick={cancelTrim}>
+              Cancel
+            </button>
+          </div>
+        ) : null}
+      </dialog>
+      <dialog
         ref={tooBigDialog}
         className="import-dialog"
         aria-labelledby="too-big-dialog-title"
@@ -2368,6 +2538,7 @@ function StickerColorPanel({
   result,
   sticker,
   filaments,
+  filamentsFullMessage,
   baseFilamentId,
   scanning,
   onPick,
@@ -2379,6 +2550,8 @@ function StickerColorPanel({
   result: StickerCheck | null
   sticker: AppStore['stickers'][number]
   filaments: AppStore['filaments']
+  /** Set when no more filaments fit: says why. */
+  filamentsFullMessage: string | null
   baseFilamentId: string | null
   scanning: boolean
   onPick: (filamentId: string | null) => void
@@ -2394,7 +2567,7 @@ function StickerColorPanel({
   const autoColor = result?.colors[0]
   const currentName = solid ? solid.name : autoColor ? mixLabel(autoColor.mix, filaments) : '…'
   const currentHex = solid ? solid.color : (autoColor?.printsAs.apparentHex ?? 'transparent')
-  const full = filaments.length >= 16
+  const full = filamentsFullMessage != null
   return (
     <div className="color-pins sticker-color">
       <p className="print-check-title">
@@ -2455,7 +2628,7 @@ function StickerColorPanel({
                   !isWebSerialSupported()
                     ? 'Web Serial needs Chrome or Edge on desktop'
                     : full
-                      ? 'Maximum 16 filaments'
+                      ? filamentsFullMessage
                       : 'Scan a spool and print the sticker in it'
                 }
               >

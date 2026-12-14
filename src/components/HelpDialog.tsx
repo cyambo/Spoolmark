@@ -154,8 +154,10 @@ function Topic({ id }: { id: TopicId }): ReactNode {
       return (
         <ul>
           <li>
-            Set how many filaments your printer has (2–16). New projects start with three: White,
-            Black and Red.
+            Set how many filaments your printer has (2–16) with{' '}
+            <strong>Printer filament count</strong>. New projects start with three: White, Black and
+            Red. When you pick a printer and <strong>Filament setup</strong> in the Export panel, the
+            slider only goes up to what that setup holds.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
@@ -213,6 +215,20 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
             bigger than the printer you pick, a warning says by how much; press OK and export as
             usual.
+          </dd>
+          <dt>Filament setup</dt>
+          <dd>
+            After picking a printer, choose how it is fed under <strong>Filament setup</strong>:
+            the printer alone, or with its multi-material units, such as one to four AMS on a Bambu
+            X1, P1, P2, H2 or X2, an AMS lite on an A1, an MMU3 on a Prusa MK4S, MK3S or CORE One,
+            1, 2 or 5 toolheads on a Prusa XL, or CFS units on a Creality K2 Plus. The setup sets
+            how many filaments you can load. A newly picked printer starts on the smallest setup that
+            holds your filaments, and keeps the setup you last chose for it. If you have more
+            filaments than the setup holds, <strong>Too many filaments</strong> asks which to keep:
+            tick them and press <strong>Remove</strong>, or <strong>Cancel</strong> to go back to
+            the printer or setup you had. <strong>Custom</strong> allows up to 16, for setups not
+            listed (an AMS HT, for example). Spoolmark needs at least two filaments, so a printer on
+            its own still gets two: you swap the second by hand.
           </dd>
         </dl>
       )
