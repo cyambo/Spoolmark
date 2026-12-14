@@ -1,0 +1,353 @@
+/**
+ * The red-on-clear checkerboard that broke stickers on a curved model:
+ * many sharp edges, anti-aliased fringes and squares meeting at one corner,
+ * all at once. Guards the fixes it drove:
+ * - the preview prints exactly the cells the export prints (centre samples);
+ * - a cell that would print the object filament straight on the model is
+ *   left empty, so fringes don't turn into stray tiles;
+ * - export shells stay watertight where squares meet at a corner;
+ * - textured (Standard) walls take a printed cell's colour, not a clear pixel;
+ * - Flatten leaves one solid colour and hard edges.
+ *
+ * Node has no canvas: a small stand-in decodes registered images.
+ */
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { flattenPixels } from './flattenImage'
+import { assertManifold } from './manifold'
+import {
+  alphaCellMask,
+  buildMixPartsFromResolvedLayer,
+  buildProjectedPreviewPatch,
+  buildProjectedTexturedShell,
+} from './projectedStickers'
+import {
+  assignmentsForLayer,
+  loadImageData,
+  PRINT_ALPHA_MIN,
+  resolveFilamentStack,
+  sampleImageData,
+} from './stickerStack'
+import type { Filament, Sticker } from '../types'
+
+type Pixels = { width: number; height: number; data: Uint8ClampedArray }
+
+// --- Minimal canvas stand-in: images are registered by data URL. ---
+const registry = new Map<string, Pixels>()
+let nextImage = 1
+
+function registerImage(px: Pixels): string {
+  const url = `data:image/x-test;${nextImage++}`
+  registry.set(url, px)
+  return url
+}
+
+class FakeImage {
+  onload: (() => void) | null = null
+  onerror: (() => void) | null = null
+  px: Pixels | null = null
+  get width() {
+    return this.px?.width ?? 0
+  }
+  get height() {
+    return this.px?.height ?? 0
+  }
+  get naturalWidth() {
+    return this.width
+  }
+  get naturalHeight() {
+    return this.height
+  }
+  set src(url: string) {
+    this.px = registry.get(url) ?? null
+    queueMicrotask(() => (this.px ? this.onload?.() : this.onerror?.()))
+  }
+}
+
+function fakeCanvas() {
+  const canvas = {
+    width: 0,
+    height: 0,
+    buf: null as Uint8ClampedArray | null,
+    getContext() {
+      const pixels = () => (canvas.buf ??= new Uint8ClampedArray(canvas.width * canvas.height * 4))
+      return {
+        // Nearest-neighbour scale: enough for the samplers under test.
+        drawImage(img: FakeImage, dx: number, dy: number, dw = img.width, dh = img.height) {
+          const src = img.px!
+          const out = pixels()
+          for (let y = 0; y < dh; y++) {
+            for (let x = 0; x < dw; x++) {
+              const sx = Math.min(src.width - 1, Math.floor(((x + 0.5) * src.width) / dw))
+              const sy = Math.min(src.height - 1, Math.floor(((y + 0.5) * src.height) / dh))
+              const tx = x + dx
+              const ty = y + dy
+              if (tx < 0 || ty < 0 || tx >= canvas.width || ty >= canvas.height) continue
+              const s = (sy * src.width + sx) * 4
+              out.set(src.data.subarray(s, s + 4), (ty * canvas.width + tx) * 4)
+            }
+          }
+        },
+        getImageData(x: number, y: number, w: number, h: number) {
+          const src = pixels()
+          const data = new Uint8ClampedArray(w * h * 4)
+          for (let r = 0; r < h; r++) {
+            const s = ((y + r) * canvas.width + x) * 4
+            data.set(src.subarray(s, s + w * 4), r * w * 4)
+          }
+          return { width: w, height: h, data }
+        },
+      }
+    },
+  }
+  return canvas
+}
+
+const g = globalThis as Record<string, unknown>
+g.Image ??= FakeImage
+g.document ??= {
+  createElement: (tag: string) => {
+    if (tag !== 'canvas') throw new Error(`no ${tag} in tests`)
+    return fakeCanvas()
+  },
+}
+
+// --- The checker: red squares on clear, edges anti-aliased. ---
+const SIZE = 120
+const SQUARES = 5
+const RED: [number, number, number] = [230, 18, 24]
+
+function antiAliasedChecker(): Pixels {
+  const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+  const sq = SIZE / SQUARES
+  // 4×4 supersampling, edges off the pixel grid: fringes of every alpha.
+  const covered = (x: number, y: number) => {
+    const cx = Math.floor((x + 0.37) / sq)
+    const cy = Math.floor((y + 0.37) / sq)
+    return (cx + cy) % 2 === 0
+  }
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      let hit = 0
+      for (let sy = 0; sy < 4; sy++) {
+        for (let sx = 0; sx < 4; sx++) {
+          if (covered(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) hit++
+        }
+      }
+      // A soft 3 px fringe, as an exporter's anti-aliasing leaves it.
+      const o = (y * SIZE + x) * 4
+      data[o] = RED[0]
+      data[o + 1] = RED[1]
+      data[o + 2] = RED[2]
+      data[o + 3] = Math.round((hit / 16) * 255)
+    }
+  }
+  // Box blur the alpha so the fringe is a few pixels wide.
+  const alpha = new Float32Array(SIZE * SIZE)
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      let sum = 0
+      let n = 0
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx
+          const yy = y + dy
+          if (xx < 0 || yy < 0 || xx >= SIZE || yy >= SIZE) continue
+          sum += data[(yy * SIZE + xx) * 4 + 3]!
+          n++
+        }
+      }
+      alpha[y * SIZE + x] = sum / n
+    }
+  }
+  for (let i = 0; i < alpha.length; i++) data[i * 4 + 3] = Math.round(alpha[i]!)
+  return { width: SIZE, height: SIZE, data }
+}
+
+function cylinder() {
+  // A curved part: walls face many ways and the sticker wraps.
+  const geometry = new THREE.CylinderGeometry(12, 12, 40, 96, 8)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function checkerSticker(imageDataUrl: string): Sticker {
+  return {
+    id: 'checker',
+    name: 'checker',
+    imageDataUrl,
+    position: [0, 0, 12],
+    normal: [0, 0, 1],
+    rotation: 0,
+    width: 16,
+    height: 16,
+    mode: 'color',
+    raiseMm: 0.6,
+    shellMm: 0.2,
+    maxColors: 4,
+    wrapDeg: 95,
+  }
+}
+
+const filaments: Filament[] = [
+  { id: 'white', name: 'White', color: '#F2F2F0', td: 3, source: 'manual' },
+  { id: 'red', name: 'Red', color: '#E01218', td: 2, source: 'manual' },
+  { id: 'black', name: 'Black', color: '#111111', td: 0.5, source: 'manual' },
+]
+const objectFilament = filaments[0]!
+
+const checker = antiAliasedChecker()
+const checkerUrl = registerImage(checker)
+
+async function testCheckerReallyStresses() {
+  const geometry = cylinder()
+  const [layer] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [checkerSticker(checkerUrl)],
+    filaments,
+    objectFilament,
+  })
+  const { gridW, gridH } = layer!.field
+  const mask = await alphaCellMask(checkerUrl, gridW, gridH)
+  // Cells whose centre lands in a fringe: the ones that went wrong.
+  const fringe = mask.filter((m) => m.alpha >= PRINT_ALPHA_MIN && m.alpha < 250).length
+  assert.ok(fringe > 0, 'no cell centre lands on an anti-aliased fringe')
+  // Printed cells that meet a printed neighbour only at a corner.
+  const on = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < gridW && y < gridH && mask[y * gridW + x]!.alpha >= PRINT_ALPHA_MIN
+  let cornerOnly = 0
+  for (let y = 0; y < gridH; y++) {
+    for (let x = 0; x < gridW; x++) {
+      if (on(x, y) && on(x + 1, y + 1) && !on(x + 1, y) && !on(x, y + 1)) cornerOnly++
+    }
+  }
+  assert.ok(cornerOnly > 0, 'no squares meet at a single corner')
+}
+
+async function testPreviewMatchesExportCells() {
+  const geometry = cylinder()
+  const sticker = checkerSticker(checkerUrl)
+  const [layer] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [sticker],
+    filaments,
+    objectFilament,
+  })
+  const { gridW, gridH } = layer!.field
+  const mask = await alphaCellMask(checkerUrl, gridW, gridH)
+  const { indices } = assignmentsForLayer(layer!)
+  let printed = 0
+  let skipped = 0
+  for (let i = 0; i < gridW * gridH; i++) {
+    const cell = layer!.cells[i]
+    // The export prints exactly the resolved cells...
+    assert.equal(indices[i]! >= 0, !!cell, `cell ${i}: export and resolve disagree`)
+    if (!cell) {
+      if (mask[i]!.alpha >= PRINT_ALPHA_MIN) skipped++
+      continue
+    }
+    printed++
+    // ...and each of them is one the centre-sampled preview mask prints.
+    assert.ok(mask[i]!.alpha >= PRINT_ALPHA_MIN, `cell ${i} prints but the preview mask leaves it clear`)
+    // Never the object filament straight on the model.
+    const mix = layer!.mixes[cell.mixIndex]!
+    const objectOnly = mix.isPure && mix.components.length === 1 && filaments[mix.components[0]!.filamentIndex]!.id === objectFilament.id
+    assert.ok(!objectOnly, `cell ${i} prints the object filament on the model`)
+  }
+  assert.ok(printed > 0, 'nothing printed')
+  // Pale fringe cells match the white object filament: they are left out.
+  assert.ok(skipped > 0, 'no fringe cell was left out')
+
+  // The Filament preview is built from those same cells.
+  const preview = await buildProjectedPreviewPatch(geometry, sticker, {
+    cellMask: layer!.cells.map((c) => ({ alpha: c ? 255 : 0 })),
+  })
+  assert.ok(preview && preview.getAttribute('position').count > 0, 'no preview geometry')
+  const pos = preview!.getAttribute('position').array
+  for (let i = 0; i < pos.length; i++) assert.ok(Number.isFinite(pos[i]), 'preview has a NaN vertex')
+}
+
+async function testExportShellsWatertight() {
+  const geometry = cylinder()
+  const [layer] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [checkerSticker(checkerUrl)],
+    filaments,
+    objectFilament,
+  })
+  const parts = buildMixPartsFromResolvedLayer(layer!)
+  assert.ok(parts.size > 0, 'no filament parts')
+  for (const [mix, part] of parts) await assertManifold(part, `checker mix ${mix}`)
+}
+
+async function testStandardWallsTakeCellColour() {
+  const geometry = cylinder()
+  const sticker = checkerSticker(checkerUrl)
+  const shell = await buildProjectedTexturedShell(geometry, sticker)
+  assert.ok(shell, 'no textured shell')
+  await assertManifold(shell!, 'checker textured shell')
+  // Every UV the shell samples lands on colour: walls used to sample the
+  // clear pixels at a cell's edge and showed pale or see-through.
+  const image = await loadImageData(checkerUrl)
+  const uv = shell!.getAttribute('uv')
+  const field = (await import('./projectedStickers')).projectFieldForSticker(geometry, sticker)
+  let walls = 0
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i)
+    const v = uv.getY(i)
+    const fu = (u * field.gridW + 1e-4) % 1
+    const fv = (v * field.gridH + 1e-4) % 1
+    if (Math.abs(fu - 0.5) > 0.01 || Math.abs(fv - 0.5) > 0.01) continue
+    walls++
+    const { a } = sampleImageData(image, u, v)
+    assert.ok(a >= PRINT_ALPHA_MIN, `wall vertex ${i} samples a clear pixel (alpha ${a})`)
+  }
+  assert.ok(walls > 0, 'walls take corner UVs (edge pixels), not their cell centre')
+}
+
+async function testFlattenLeavesOneHardColour() {
+  const data = new Uint8ClampedArray(checker.data)
+  flattenPixels(data)
+  const seen = new Set<string>()
+  for (let o = 0; o < data.length; o += 4) seen.add(`${data[o]},${data[o + 1]},${data[o + 2]},${data[o + 3]}`)
+  assert.deepEqual([...seen].sort(), ['0,0,0,0', `${RED.join(',')},255`].sort(), 'flatten left blends')
+
+  // Flattened, every printed cell is the red mix and none is skipped.
+  const url = registerImage({ width: SIZE, height: SIZE, data })
+  const geometry = cylinder()
+  const [layer] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [checkerSticker(url)],
+    filaments,
+    objectFilament,
+  })
+  const mask = await alphaCellMask(url, layer!.field.gridW, layer!.field.gridH)
+  const mixes = new Set<number>()
+  layer!.cells.forEach((c, i) => {
+    assert.equal(!!c, mask[i]!.alpha >= PRINT_ALPHA_MIN, `flattened cell ${i}: preview and export disagree`)
+    if (c) mixes.add(c.mixIndex)
+  })
+  assert.equal(mixes.size, 1, 'flattened checker prints more than one colour')
+}
+
+const tests: [string, () => Promise<void>][] = [
+  ['checkerReallyStresses', testCheckerReallyStresses],
+  ['previewMatchesExportCells', testPreviewMatchesExportCells],
+  ['exportShellsWatertight', testExportShellsWatertight],
+  ['standardWallsTakeCellColour', testStandardWallsTakeCellColour],
+  ['flattenLeavesOneHardColour', testFlattenLeavesOneHardColour],
+]
+
+let failed = 0
+for (const [name, fn] of tests) {
+  try {
+    await fn()
+    console.log(`ok - ${name}`)
+  } catch (err) {
+    failed++
+    console.error(`fail - ${name}`)
+    console.error(err)
+  }
+}
+if (failed) process.exit(1)
+console.log(`All ${tests.length} passed`)
