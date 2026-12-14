@@ -5,7 +5,7 @@ import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
-import { buildMixPartsFromResolvedLayer } from './projectedStickers'
+import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { stickerMatchThicknessMm } from './stickerFrame'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
@@ -541,6 +541,27 @@ export async function exportPrintable3mf(options: {
     baseLabel,
   )
   parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry: baseGeo })
+
+  // Level top: each sticker's riser, in the object filament. Before every
+  // sticker part, so where a riser reaches over the edge of a sticker below
+  // it, the sticker is the part the slicer keeps. A group's risers are one part.
+  const risers = new Map<string, { name: string; solids: THREE.BufferGeometry[] }>()
+  for (const layer of resolvedStack) {
+    const geo = buildRiserFromResolvedLayer(layer)
+    if (!geo) continue
+    const name = `${layer.sticker.name}_riser`
+    const { geometry: solid } = await ensureManifoldGeometry(geo, name)
+    geo.dispose()
+    const key = layer.sticker.groupId ?? layer.sticker.id
+    const entry = risers.get(key)
+    if (entry) entry.solids.push(solid)
+    else risers.set(key, { name, solids: [solid] })
+  }
+  for (const { name, solids } of risers.values()) {
+    const geometry = solids.length === 1 ? solids[0]! : await unionManifoldGeometries(solids, name)
+    if (solids.length > 1) for (const g of solids) g.dispose()
+    parts.push({ name, extruder: objectFilamentIndex + 1, geometry })
+  }
 
   // A sticker group's copies print as one part per colour: collect each
   // group's solids by colour, in stack order, and join them at the end.

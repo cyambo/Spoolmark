@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { apparentOverBaseWithAlpha, hexToRgb } from './color'
-import { shellsByMix } from './projectedStickers'
+import { buildRiserShell, RISER_FLOOR_MM, shellsByMix } from './projectedStickers'
 import { stickerMatchThicknessMm } from './stickerFrame'
 import {
   STACK_GAP_MM,
   cellLiftsFor,
+  riserCells,
+  stickerLifts,
   cellWallThicknessMm,
   sampleResolvedLayerAt,
   stackLiftAtPoint,
@@ -128,7 +130,54 @@ function testInsetShellIsSunk() {
   assert.ok(box.max.z > 0 && box.max.z < 0.05, `top ${box.max.z}`)
 }
 
+/**
+ * Level top: a sticker half over a lower one rides the lower one's height
+ * everywhere, on a riser from inside the model up to its floor where nothing
+ * is under it. Off, it steps up over the lower half only.
+ */
+function testLevelTopRiser() {
+  const lower = slabLayer(sampleSticker({ id: 'bottom' }), 4, (_, gy) => gy < 2)
+  const upper = sampleSticker({ id: 'upper' })
+  const field = lower.field
+  const all = () => true
+
+  const stepped = stickerLifts(field, upper, [lower], all)
+  assert.equal(stepped.riser, null)
+  const high = Math.max(...stepped.lifts)
+  assert.ok(high > 0.4, `high ${high}`)
+  assert.ok(stepped.lifts.some((l) => l === 0))
+
+  const levelled = stickerLifts(field, { ...upper, levelTop: true }, [lower], all)
+  assert.ok(levelled.lifts.every((l) => Math.abs(l - high) < 1e-6), `lifts ${[...levelled.lifts]}`)
+  const riser = levelled.riser!
+  assert.ok(Math.abs(riser.level - high) < 1e-6)
+  const cells = riserCells(riser, all)
+  for (let i = 0; i < cells.length; i++) {
+    assert.equal(cells[i], stepped.lifts[i] === 0 ? 1 : 0, `cell ${i}`)
+  }
+
+  const { inner } = shellOffsets(upper)
+  const geo = buildRiserShell(field, upper, levelled.lifts, riser, all)!
+  geo.computeBoundingBox()
+  const box = geo.boundingBox!
+  assert.ok(Math.abs(box.min.z - RISER_FLOOR_MM) < 1e-3, `bottom ${box.min.z}`)
+  assert.ok(Math.abs(box.max.z - (inner + high)) < 1e-3, `top ${box.max.z}`)
+  // Only under the cells with nothing below them (the bottom half: −y).
+  assert.ok(box.max.y <= 0.01, `riser reaches y ${box.max.y}`)
+
+  // Only printed cells set the level: over the lower half nothing prints.
+  const bottomOnly = (i: number) => Math.floor(i / 4) >= 2
+  assert.equal(stickerLifts(field, { ...upper, levelTop: true }, [lower], bottomOnly).riser, null)
+
+  // Nothing below, or a flush sticker: no riser.
+  assert.equal(stickerLifts(field, { ...upper, levelTop: true }, [], all).riser, null)
+  const flush = stickerLifts(field, { ...upper, mode: 'inset', levelTop: true }, [lower], all)
+  assert.equal(flush.riser, null)
+  assert.ok(flush.lifts.every((l) => l === 0))
+}
+
 const tests: [string, () => void][] = [
+  ['levelTopRiser', testLevelTopRiser],
   ['insetNeverLifts', testInsetNeverLifts],
   ['insetShellIsSunk', testInsetShellIsSunk],
   ['undercolorAndLift', testUndercolorAndLift],

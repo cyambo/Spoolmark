@@ -1724,6 +1724,30 @@ export function Sidebar({
                   </span>
                 </label>
               )}
+              {store.selectedSticker.mode !== 'inset' && (
+                <div className="mode-row">
+                  <button
+                    type="button"
+                    className={`chip ${store.selectedSticker.levelTop ? 'on' : ''}`}
+                    aria-pressed={!!store.selectedSticker.levelTop}
+                    title="Where this sticker lies over stickers below it, build the rest up in the object filament so its top is level instead of stepping up over them"
+                    onClick={() =>
+                      store.updateSticker(
+                        store.selectedSticker!.id,
+                        { levelTop: store.selectedSticker!.levelTop ? undefined : true },
+                        { record: true },
+                      )
+                    }
+                  >
+                    Level top
+                  </button>
+                  <span className="meta">
+                    {store.selectedSticker.levelTop
+                      ? 'Raised on a riser in the object filament wherever it is not over a lower sticker.'
+                      : 'Off: it steps up where it lies over a lower sticker.'}
+                  </span>
+                </div>
+              )}
               {store.selectedSticker.mode === 'inset' && (
                 <label>
                   Flush depth (mm)

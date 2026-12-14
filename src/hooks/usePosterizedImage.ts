@@ -100,7 +100,7 @@ export function stackRequestKey(
     .slice(0, index + 1)
     .map(
       (s) =>
-        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}`,
+        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.levelTop ? 'lt' : ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}`,
     )
     .join('|')}`
 }

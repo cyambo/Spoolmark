@@ -78,18 +78,26 @@ export type ResolvedStackLayer = {
    * its full thickness, or absent for square edges.
    */
   topDrops?: Float32Array | null
+  /** Level top: the object-filament riser under the sticker, or null. */
+  riser?: StickerRiser | null
 }
 
 /**
- * Finish a resolved layer: its chamfer (over exactly the cells it prints) and
+ * Finish a resolved layer: its lifts over the layers below (and level-top
+ * riser), its chamfer (over exactly the cells it prints) and
  * how much that lowers each cell's top for stickers stacked above.
  */
-function finishLayer(layer: Omit<ResolvedStackLayer, 'topDrops'>): ResolvedStackLayer {
-  const chamfer = shellChamferFor(layer.field, layer.sticker, (i) => {
+function finishLayer(
+  layer: Omit<ResolvedStackLayer, 'topDrops' | 'lifts' | 'riser'>,
+  lowerLayers: ResolvedStackLayer[],
+): ResolvedStackLayer {
+  const printed = (i: number) => {
     const cell = layer.cells[i]
-    return !!cell && cell.alpha >= 24
-  })
-  return { ...layer, topDrops: cellTopDrops(layer.field, chamfer) }
+    return !!cell && cell.alpha >= PRINT_ALPHA_MIN
+  }
+  const { lifts, riser } = stickerLifts(layer.field, layer.sticker, lowerLayers, printed)
+  const chamfer = shellChamferFor(layer.field, layer.sticker, printed)
+  return { ...layer, lifts, riser, topDrops: cellTopDrops(layer.field, chamfer) }
 }
 
 /**
@@ -313,26 +321,88 @@ export function stackLiftAtPoint(
 }
 
 /**
- * Per-cell lift (mm) for a sticker: clear the lower stickers under each cell,
- * then one more layer per lap of itself (wrap overlap). Inset stickers stay
- * in their pocket (all zero): where they overlap another sticker, the part
+ * Level top: the riser a sticker sits on, built in the object filament, so
+ * its top is level instead of stepping up over the stickers below it.
+ * `level` is the lift every printed cell gets (the most any of them needs to
+ * clear the stickers below); `under` is what each cell needs on its own.
+ * Cells where `level − under` is more than RISER_MIN_MM get a riser from the
+ * model up to the sticker's floor.
+ */
+export type StickerRiser = {
+  level: number
+  under: Float32Array
+}
+
+/** Thinnest riser printed under a level-top cell (mm): below this the sticker just sits there. */
+export const RISER_MIN_MM = 0.05
+
+/** A sticker that sinks into the model has no top to level. */
+export function stickerLevelsTop(sticker: Pick<Sticker, 'mode' | 'levelTop'>): boolean {
+  return !!sticker.levelTop && !isInsetSticker(sticker)
+}
+
+/** Lift (mm) each cell needs to clear the lower stickers alone (laps not counted). */
+function cellUnderLifts(field: ProjectionField, lowerLayers: ResolvedStackLayer[]): Float32Array {
+  const under = new Float32Array(field.gridW * field.gridH)
+  if (!lowerLayers.length) return under
+  const centers = fieldCellCenters(field)
+  for (let i = 0; i < under.length; i++) {
+    const center = centers[i]
+    if (center) under[i] = stackLiftAtPoint(lowerLayers, center.c, center.n)
+  }
+  return under
+}
+
+/**
+ * Per-cell lift (mm) for a sticker, and its level-top riser (if any): clear
+ * the lower stickers under each cell, then one more layer per lap of itself
+ * (wrap overlap). With Level top, every printed cell (`printed`; all cells
+ * when not given) rides the highest of those lifts. Inset stickers stay in
+ * their pocket (all zero): where they overlap another sticker, the part
  * exported later is the one the slicer keeps.
  */
+export function stickerLifts(
+  field: ProjectionField,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'levelTop'>,
+  lowerLayers: ResolvedStackLayer[],
+  printed?: (i: number) => boolean,
+): { lifts: Float32Array; riser: StickerRiser | null } {
+  const lifts = new Float32Array(field.gridW * field.gridH)
+  if (isInsetSticker(sticker)) return { lifts, riser: null }
+  const lap = stickerMatchThicknessMm(sticker) + STACK_GAP_MM
+  const under = cellUnderLifts(field, lowerLayers)
+  let level = 0
+  if (stickerLevelsTop(sticker)) {
+    for (let i = 0; i < under.length; i++) {
+      if ((!printed || printed(i)) && under[i]! > level) level = under[i]!
+    }
+  }
+  for (let i = 0; i < lifts.length; i++) {
+    lifts[i] = Math.max(under[i]!, level) + (field.overlapLayer?.[i] ?? 0) * lap
+  }
+  return { lifts, riser: level > 0 ? { level, under } : null }
+}
+
+/** Per-cell lift (mm) for a sticker (see stickerLifts). */
 export function cellLiftsFor(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'levelTop'>,
   lowerLayers: ResolvedStackLayer[],
+  printed?: (i: number) => boolean,
 ): Float32Array {
-  const lifts = new Float32Array(field.gridW * field.gridH)
-  if (isInsetSticker(sticker)) return lifts
-  const lap = stickerMatchThicknessMm(sticker) + STACK_GAP_MM
-  const centers = lowerLayers.length ? fieldCellCenters(field) : null
-  for (let i = 0; i < lifts.length; i++) {
-    const center = centers?.[i]
-    const under = center ? stackLiftAtPoint(lowerLayers, center.c, center.n) : 0
-    lifts[i] = under + (field.overlapLayer?.[i] ?? 0) * lap
+  return stickerLifts(field, sticker, lowerLayers, printed).lifts
+}
+
+/** Cells that get a level-top riser (printed, and lifted clear of what is under them). */
+export function riserCells(
+  riser: StickerRiser,
+  printed: (i: number) => boolean,
+): Uint8Array {
+  const out = new Uint8Array(riser.under.length)
+  for (let i = 0; i < out.length; i++) {
+    if (printed(i) && riser.level - riser.under[i]! > RISER_MIN_MM) out[i] = 1
   }
-  return lifts
+  return out
 }
 
 function mixTd(mix: FilamentMix, filaments: Filament[]): number {
@@ -472,8 +542,7 @@ export async function resolveFilamentStack(options: {
         mixes,
         autoMixCount,
         cells,
-        lifts: cellLiftsFor(field, sticker, resolved),
-      }),
+      }, resolved),
     )
   }
 
@@ -640,7 +709,7 @@ export async function resolveStandardStack(options: {
     }
 
     resolved.push(
-      finishLayer({ sticker, field, mixes, cells, lifts: cellLiftsFor(field, sticker, resolved) }),
+      finishLayer({ sticker, field, mixes, cells }, resolved),
     )
   }
 

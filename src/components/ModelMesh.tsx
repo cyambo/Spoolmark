@@ -15,7 +15,7 @@ import {
 } from '../lib/stickerFrame'
 import { loadImage } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
-import { buildProjectedPreviewPatch } from '../lib/projectedStickers'
+import { buildProjectedPreviewParts } from '../lib/projectedStickers'
 import {
   resolveStandardStack,
   STACK_GAP_MM,
@@ -481,35 +481,43 @@ function ProjectedSticker({
   const cellMask = useLayerCells ? printed?.mask : undefined
 
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
+  // Level top: the riser the sticker sits on, drawn in the model's colour.
+  const [riser, setRiser] = useState<THREE.BufferGeometry | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    let built: THREE.BufferGeometry | null = null
+    let built: THREE.BufferGeometry[] = []
     ;(async () => {
       try {
-        const next = await buildProjectedPreviewPatch(source, sticker, {
+        const next = await buildProjectedPreviewParts(source, sticker, {
           ghost: !!ghost,
           extraOffsetMm: extraOffset,
           lowerLayers,
           cellMask,
         })
         if (cancelled) {
-          next?.dispose()
+          next.patch?.dispose()
+          next.riser?.dispose()
           return
         }
-        built = next
-        setPatch(next)
+        built = [next.patch, next.riser].filter((g): g is THREE.BufferGeometry => !!g)
+        setPatch(next.patch)
+        setRiser(next.riser)
       } catch {
-        if (!cancelled) setPatch(null)
+        if (!cancelled) {
+          setPatch(null)
+          setRiser(null)
+        }
       }
     })()
     return () => {
       cancelled = true
-      built?.dispose()
+      for (const g of built) g.dispose()
     }
   }, [source, sticker, ghost, extraOffset, lowerLayers, cellMask])
 
   useEffect(() => () => patch?.dispose(), [patch])
+  useEffect(() => () => riser?.dispose(), [riser])
 
   if (!patch) return null
 
@@ -523,6 +531,17 @@ function ProjectedSticker({
 
   return (
     <group>
+      {riser && (
+        <mesh geometry={riser} frustumCulled={false} raycast={() => undefined}>
+          <meshStandardMaterial
+            color={baseColor}
+            roughness={0.45}
+            metalness={0.08}
+            transparent={!!ghost}
+            opacity={ghost ? 0.75 : 1}
+          />
+        </mesh>
+      )}
       {!ghost && (
         // Depth pre-pass: records the sticker surface nearest the camera
         // (cells under the export's alpha cutoff are cut out, as they don't
