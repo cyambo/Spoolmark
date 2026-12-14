@@ -1,23 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
-import {
-  copyStickerName,
-  nextStickerName,
-  normalizeStickerMode,
-  rotationAfterMove,
-  sizeForAspect,
-  stickerThicknessMm,
-  thicknessPatch,
-} from '../lib/stickerFrame'
-import {
-  convertLegacyStickers,
-  dataUrlToObjectUrl,
-  fileToDataUrl,
-  parseProject,
-  PROJECT_VERSION,
-  sanitizeFilaments,
-  type SpoolmarkProject,
-} from '../lib/projectFile'
+import { useCallback, useMemo, useState } from 'react'
+import { defaultFilaments, resizeFilaments } from '../lib/appSettings'
+import { backfillLibraryTd, loadFilamentColorsCatalog, needsLibraryTd } from '../lib/filamentColors'
 import {
   detectModelKind,
   isSupportedModelFile,
@@ -26,502 +9,81 @@ import {
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
-  dropLightBackground,
-  flattenImageColors,
-  ensureTextStickerFont,
-  fileToStickerDataUrl,
-  flipImageDataUrl,
-  renderTextSticker,
-  type TextStickerOptions,
-} from '../lib/stickerImageOps'
-import { loadImage } from '../lib/color'
-import {
-  backfillLibraryTd,
-  loadFilamentColorsCatalog,
-  needsLibraryTd,
-} from '../lib/filamentColors'
-import {
-  clampBrushSize,
-  DEFAULT_BRUSH,
-  moveScaleAfterWheel,
-  scaledSize,
-  stampPlacement,
-  wrapSpinDeg,
-  type StickerBrush,
-} from '../lib/stickerBrush'
-import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
-import { withColorPin } from '../lib/colorPins'
-import {
-  applyStickerPatch,
-  dropSingletonGroups,
-  groupMemberIds,
-  lastInGroup,
-  mergeIntoGroup,
-  moveRow,
-  ungroup,
-} from '../lib/stickerGroups'
-import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
-import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
-import { clampSize } from '../lib/stickerSize'
-import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
+  convertLegacyStickers,
+  dataUrlToObjectUrl,
+  fileToDataUrl,
+  parseProject,
+  PROJECT_VERSION,
+  type SpoolmarkProject,
+} from '../lib/projectFile'
+import { cloneStickers } from '../lib/stickerDefaults'
+import { dropSingletonGroups } from '../lib/stickerGroups'
+import { usePlacement } from './usePlacement'
+import { usePrinterSettings } from './usePrinterSettings'
+import { useStickerEdits } from './useStickerEdits'
+import { useStickerHistory } from './useStickerHistory'
 
-const FILAMENT_KEY = 'spoolmark-filaments'
-const SLICER_KEY = 'spoolmark-slicer-target'
-const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
-const NOZZLE_KEY = 'spoolmark-nozzle-mm'
-const PRINTER_KEY = 'spoolmark-printer'
-const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
+export type { StampGrouping } from '../lib/appSettings'
 
-/** After a stamp run of two or more: ask, always merge, or always keep separate. */
-export type StampGrouping = 'ask' | 'merge' | 'separate'
-
-function loadStampGrouping(): StampGrouping {
-  const v = localStorage.getItem(STAMP_GROUP_KEY)
-  return v === 'merge' || v === 'separate' ? v : 'ask'
-}
-
-/** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
-function splitCopyName(base: string, taken: string[]): string {
-  if (/^Sticker \d+$/.test(base)) return nextStickerName(taken)
-  const stem = base.replace(/ \d+$/, '')
-  const used = new Set(taken)
-  for (let i = 2; ; i++) if (!used.has(`${stem} ${i}`)) return `${stem} ${i}`
-}
-
-/** Chosen printer id per slicer target (the slicers offer different printers). */
-type PrinterChoice = Partial<Record<SlicerTarget, string>>
-
-function loadPrinterChoice(): PrinterChoice {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PRINTER_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: PrinterChoice = {}
-    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
-      const id = (raw as Record<string, unknown>)[slicer]
-      if (typeof id === 'string') out[slicer] = id
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-function loadNozzle(): number {
-  const v = Number(localStorage.getItem(NOZZLE_KEY))
-  return (NOZZLE_OPTIONS_MM as readonly number[]).includes(v) ? v : DEFAULT_NOZZLE_MM
-}
-
-function loadFilaments(): Filament[] {
-  try {
-    const raw = localStorage.getItem(FILAMENT_KEY)
-    if (!raw) return defaultFilaments()
-    const parsed = sanitizeFilaments(JSON.parse(raw))
-    if (parsed.length < 2) return defaultFilaments()
-    return resizeFilaments(parsed, Math.min(16, Math.max(2, parsed.length)))
-  } catch {
-    return defaultFilaments()
-  }
-}
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
- * First-run filaments: white for the object, black for outlines and text,
- * red for a bold accent. Between them the mixes give greys, pinks and dark
- * reds, enough to try most logos before loading real spools. The first is
- * the object filament.
+ * All app state, in one object for the components. Built from:
+ * - useStickerHistory: the stickers and undo / redo
+ * - usePrinterSettings: slicer, printer, nozzle and filaments (saved between visits)
+ * - usePlacement: placing, stamping and moving stickers
+ * - useStickerEdits: changing stickers that are already placed
+ * This file adds the model, the selection, the status line and projects.
  */
-function defaultFilaments(): Filament[] {
-  return [
-    { id: crypto.randomUUID(), name: 'White', color: '#F2F2F0', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Red', color: '#C0392B', source: 'manual' },
-  ]
-}
-
-function loadSlicerTarget(): SlicerTarget {
-  const v = localStorage.getItem(SLICER_KEY)
-  if (v === 'bambu' || v === 'prusa' || v === 'orca') return v
-  return 'orca'
-}
-
-function resizeFilaments(prev: Filament[], n: number): Filament[] {
-  const target = Math.min(16, Math.max(2, Math.round(n)))
-  if (prev.length === target) return prev
-  if (prev.length > target) return prev.slice(0, target)
-  const next = [...prev]
-  const defaults = [
-    '#F2F2F0',
-    '#1A1A1A',
-    '#C0392B',
-    '#2471A3',
-    '#27AE60',
-    '#F1C40F',
-    '#8E44AD',
-    '#E67E22',
-  ]
-  while (next.length < target) {
-    const i = next.length
-    next.push({
-      id: crypto.randomUUID(),
-      name: `Filament ${i + 1}`,
-      color: defaults[i % defaults.length],
-      source: 'manual',
-    })
-  }
-  return next
-}
-
-function clampMaxColors(maxColors: number, filamentCount: number) {
-  return Math.min(32, Math.max(filamentCount, maxColors))
-}
-
-function cloneStickers(stickers: Sticker[]): Sticker[] {
-  return stickers.map((s) => ({
-    ...s,
-    position: [...s.position] as [number, number, number],
-    normal: [...s.normal] as [number, number, number],
-  }))
-}
-
-function defaultStickerFields(
-  imageDataUrl: string,
-  name: string,
-  filamentCount: number,
-  /** Detail (cell size) for new stickers: one nozzle line. */
-  cellMm: number,
-): Sticker {
-  const n = Math.max(1, filamentCount)
-  return {
-    id: crypto.randomUUID(),
-    name,
-    imageDataUrl,
-    position: [0, 0, 0],
-    normal: [0, 0, 1],
-    rotation: 0,
-    width: 20,
-    height: 20,
-    mode: 'raise',
-    raiseMm: 0.4,
-    shellMm: 0.4,
-    maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
-    mapping: 'wrap',
-    wrapDeg: 90,
-    cellMm,
-  }
-}
-
-/** A size with this aspect (width / height) and, within the size limits, this height. */
-function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
-  const width = clampSize(height * aspect)
-  return { width, height: clampSize(width / aspect) }
-}
-
-/** The sticker the next stamp copies: the live last stamp, else its snapshot. */
-function stampTemplate(
-  stickers: Sticker[],
-  id: string | null,
-  snapshot: Sticker | null,
-): Sticker | null {
-  if (!id) return null
-  return stickers.find((s) => s.id === id) ?? snapshot
-}
-
 export function useAppStore() {
-  const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
-  const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
-  const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
-  const [placeMode, setPlaceMode] = useState(false)
-  const [pendingImage, setPendingImage] = useState<string | null>(null)
-  const [repositionId, setRepositionId] = useState<string | null>(null)
-  const pendingImageRef = useRef<string | null>(null)
-  /** Text and font of the text sticker being placed, or null for an image. */
-  const pendingTextRef = useRef<StickerText | null>(null)
-  const repositionIdRef = useRef<string | null>(null)
-  /** Moving a sticker: ⌘/Ctrl/Alt+scroll resizes it by this factor. */
-  const [moveScale, setMoveScaleState] = useState(1)
-  const moveScaleRef = useRef(1)
-  /**
-   * Stamp mode: placing a new sticker keeps placement on, and each further
-   * click stamps another copy. The copy follows the last stamp (by id, so
-   * panel edits to it carry on to the next one); the snapshot covers that
-   * stamp being deleted or undone mid-run.
-   */
-  const [stampSourceId, setStampSourceId] = useState<string | null>(null)
-  const [stampSnapshot, setStampSnapshot] = useState<Sticker | null>(null)
-  const stampSourceIdRef = useRef<string | null>(null)
-  const stampSnapshotRef = useRef<Sticker | null>(null)
-  const [stampCount, setStampCount] = useState(0)
-  /** Sticker mode's Size / Rotate: applied to the preview and every stamp. */
-  const [brush, setBrushState] = useState<StickerBrush>(DEFAULT_BRUSH)
-  const brushRef = useRef<StickerBrush>(DEFAULT_BRUSH)
-  const stampCountRef = useRef(0)
-  /** Ids stamped in the current run, for the merge offer when it ends. */
-  const stampRunIdsRef = useRef<string[]>([])
-  /** A finished stamp run waiting on "Keep separate" / "Merge into one". */
-  const [mergeOffer, setMergeOffer] = useState<string[] | null>(null)
-  const [stampGrouping, setStampGroupingState] = useState<StampGrouping>(() =>
-    loadStampGrouping(),
-  )
-  const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
-    () => localStorage.getItem(OBJECT_FILAMENT_KEY),
-  )
   const [status, setStatus] = useState<string | null>(null)
-  const [canUndo, setCanUndo] = useState(false)
-  const [canRedo, setCanRedo] = useState(false)
   const [viewResetToken, setViewResetToken] = useState(0)
-  /** Nozzle (line width) the print check measures against. */
-  const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
-  const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
-  const printer: PrinterProfile | null = findPrinter(printerChoice[slicerTarget], slicerTarget)
 
-  const pastRef = useRef<Sticker[][]>([])
-  const futureRef = useRef<Sticker[][]>([])
-  /**
-   * The current stickers, updated in the same call as every change. Edits and
-   * history read this rather than React's pending state, so the history is
-   * never written from inside a state updater (React may run those twice).
-   */
-  const stickersRef = useRef<Sticker[]>(stickers)
-
-  const filamentSlotCount = filaments.length
-
-  const syncHistoryFlags = useCallback(() => {
-    setCanUndo(hasDistinct(pastRef.current, stickersRef.current))
-    setCanRedo(hasDistinct(futureRef.current, stickersRef.current))
-  }, [])
-
-  const setStickersNow = useCallback((next: Sticker[]) => {
-    stickersRef.current = next
-    setStickers(next)
-  }, [])
-
-  /** Replace all stickers and forget the history (new model / project). */
-  const resetStickers = useCallback(
-    (next: Sticker[]) => {
-      pastRef.current = []
-      futureRef.current = []
-      setStickersNow(next)
-      syncHistoryFlags()
-    },
-    [setStickersNow, syncHistoryFlags],
-  )
-
-  /**
-   * Change the stickers. `record` (default) saves the state before the change
-   * as an undo step; live slider edits pass `record: false` after one
-   * `checkpointHistory()`. Any real change clears redo.
-   */
-  const commitStickers = useCallback(
-    (updater: (prev: Sticker[]) => Sticker[], opts?: { record?: boolean }) => {
-      const prev = stickersRef.current
-      const next = updater(prev)
-      if (next === prev || sameStickers(prev, next)) return
-      if (opts?.record !== false) pastRef.current = pushSnapshot(pastRef.current, cloneStickers(prev))
-      futureRef.current = []
-      setStickersNow(next)
-      syncHistoryFlags()
-    },
-    [setStickersNow, syncHistoryFlags],
-  )
-
-  const setStampSource = useCallback((sticker: Sticker | null, count = 0) => {
-    if (!sticker) stampRunIdsRef.current = []
-    stampSourceIdRef.current = sticker?.id ?? null
-    stampSnapshotRef.current = sticker
-    stampCountRef.current = count
-    setStampSourceId(sticker?.id ?? null)
-    setStampSnapshot(sticker)
-    setStampCount(count)
-  }, [])
-
-  const setBrush = useCallback((patch: Partial<StickerBrush>) => {
-    const cur = brushRef.current
-    const next: StickerBrush = {
-      size: patch.size === undefined ? cur.size : patch.size === null ? null : clampBrushSize(patch.size),
-      spinDeg: patch.spinDeg === undefined ? cur.spinDeg : wrapSpinDeg(patch.spinDeg),
-      wrapBack: patch.wrapBack ?? cur.wrapBack,
-    }
-    brushRef.current = next
-    setBrushState(next)
-  }, [])
-
-  /** ⌘/Ctrl/Alt+scroll while moving a sticker: resize it with the move. */
-  const scaleMove = useCallback((deltaY: number) => {
-    const id = repositionIdRef.current
-    const sticker = id ? stickersRef.current.find((s) => s.id === id) : null
-    if (!sticker) return
-    const next = moveScaleAfterWheel(sticker, moveScaleRef.current, deltaY)
-    moveScaleRef.current = next
-    setMoveScaleState(next)
-    const { width, height } = scaledSize(sticker, next)
-    setStatus(`Click the model to move the sticker · ${Math.round(Math.max(width, height) * 10) / 10} mm`)
-  }, [])
-
-  /** Drop a move in progress whose sticker no longer exists. */
-  const dropStalePlacement = useCallback((next: Sticker[]) => {
-    const moving = repositionIdRef.current
-    if (moving && !next.some((s) => s.id === moving)) {
-      pendingImageRef.current = null
-      repositionIdRef.current = null
-      setPendingImage(null)
-      setRepositionId(null)
-      setPlaceMode(false)
-      setStampSource(null)
-    }
-  }, [setStampSource])
-
-  const undo = useCallback(() => {
-    const current = stickersRef.current
-    const { snapshot, rest } = popDistinct(pastRef.current, current)
-    pastRef.current = rest
-    if (!snapshot) {
-      syncHistoryFlags()
-      return
-    }
-    futureRef.current = pushSnapshot(futureRef.current, cloneStickers(current))
-    const restored = cloneStickers(snapshot)
-    setStickersNow(restored)
-    setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
-    dropStalePlacement(restored)
-    syncHistoryFlags()
-    setStatus('Undo')
-  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
-
-  const redo = useCallback(() => {
-    const current = stickersRef.current
-    const { snapshot, rest } = popDistinct(futureRef.current, current)
-    futureRef.current = rest
-    if (!snapshot) {
-      syncHistoryFlags()
-      return
-    }
-    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(current))
-    const restored = cloneStickers(snapshot)
-    setStickersNow(restored)
-    setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
-    dropStalePlacement(restored)
-    syncHistoryFlags()
-    setStatus('Redo')
-  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
-
-  useEffect(() => {
-    localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
-  }, [filaments])
-
-  useEffect(() => {
-    localStorage.setItem(SLICER_KEY, slicerTarget)
-  }, [slicerTarget])
-
-  useEffect(() => {
-    localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
-  }, [nozzleMm])
-
-  useEffect(() => {
-    localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
-  }, [printerChoice])
-
-  /** Pick the printer for the current slicer target; NO_PRINTER keeps the slicer's own. */
-  const setPrinterId = useCallback(
-    (id: string) => {
-      setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
-      const p = findPrinter(id, slicerTarget)
-      setStatus(p ? `Printer: ${p.label}` : "Printer: keep the slicer's printer")
-    },
-    [slicerTarget],
-  )
-
-  const setNozzleMm = useCallback(
-    (mm: number) => {
-      const old = nozzleMm
-      setNozzleMmState(mm)
-      // Detail follows the nozzle: stickers still at one line of the old
-      // nozzle move to one line of the new one. Ones set by hand stay.
-      let followed = 0
-      commitStickers(
-        (prev) =>
-          prev.map((s) => {
-            if (Math.abs((s.cellMm ?? DEFAULT_CELL_MM) - old) > 1e-6 || old === mm) return s
-            followed++
-            return { ...s, cellMm: mm }
-          }),
-        { record: false },
-      )
-      setStatus(
-        `Nozzle ${mm} mm${followed ? ` · Detail set to ${mm} mm on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
-      )
-    },
-    [nozzleMm, commitStickers],
-  )
-
-  const resolvedBaseFilamentId =
-    filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
-
-  useEffect(() => {
-    if (resolvedBaseFilamentId) {
-      localStorage.setItem(OBJECT_FILAMENT_KEY, resolvedBaseFilamentId)
-    }
-  }, [resolvedBaseFilamentId])
-
-  const setBaseFilamentId = useCallback((id: string | null) => {
-    setBaseFilamentIdState(id)
-    if (id) {
-      const f = filaments.find((x) => x.id === id)
-      setStatus(
-        f
-          ? `Object filament: ${f.name}${f.td != null ? ` · TD ${f.td}` : ''}`
-          : 'Object filament updated',
-      )
-    }
-  }, [filaments])
-
-  /** The merge offer, minus stamps since deleted or undone; null below two. */
-  const liveMergeOffer = useMemo(() => {
-    if (!mergeOffer) return null
-    const live = mergeOffer.filter((id) => stickers.some((s) => s.id === id))
-    return live.length >= 2 ? live : null
-  }, [mergeOffer, stickers])
+  const history = useStickerHistory()
+  const { stickers, stickersRef, commitStickers, resetStickers, syncHistoryFlags, step } = history
+  const settings = usePrinterSettings(commitStickers, setStatus)
+  const placement = usePlacement({
+    stickers,
+    stickersRef,
+    commitStickers,
+    setSelectedStickerId,
+    setStatus,
+    filamentCount: settings.filaments.length,
+    nozzleMm: settings.nozzleMm,
+  })
+  const { clearPlacement, dropStalePlacement, resetPlacement } = placement
+  const edits = useStickerEdits({
+    stickersRef,
+    commitStickers,
+    selectedStickerId,
+    setSelectedStickerId,
+    setStatus,
+    stopMoving: placement.stopMoving,
+    clearPlacement,
+  })
 
   const selectedSticker = useMemo(
     () => stickers.find((s) => s.id === selectedStickerId) ?? null,
     [stickers, selectedStickerId],
   )
 
-  const setSlicerTarget = useCallback((target: SlicerTarget) => {
-    setSlicerTargetState(target)
-    setStatus(
-      target === 'orca'
-        ? '3MF target: Orca Slicer'
-        : target === 'bambu'
-          ? '3MF target: Bambu Studio'
-          : '3MF target: PrusaSlicer (solid mix slots)',
-    )
-  }, [])
-
-  const setFilamentSlotCount = useCallback((count: number) => {
-    const n = Math.min(16, Math.max(2, Math.round(count)))
-    setFilaments((prev) => resizeFilaments(prev, n))
-    // Filaments aren't in the undo history, so neither is this follow-on edit:
-    // a slider drag used to push one undo step per notch.
-    commitStickers(
-      (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
-      { record: false },
-    )
-  }, [commitStickers])
-
-  const clearPlacement = useCallback(() => {
-    pendingImageRef.current = null
-    repositionIdRef.current = null
-    moveScaleRef.current = 1
-    setMoveScaleState(1)
-    setPendingImage(null)
-    setRepositionId(null)
-    setPlaceMode(false)
-    setStampSource(null)
-  }, [setStampSource])
+  const stepHistory = useCallback(
+    (direction: 'undo' | 'redo') => {
+      const restored = step(direction)
+      if (!restored) return
+      setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
+      dropStalePlacement(restored)
+      setStatus(direction === 'undo' ? 'Undo' : 'Redo')
+    },
+    [step, dropStalePlacement],
+  )
+  const undo = useCallback(() => stepHistory('undo'), [stepHistory])
+  const redo = useCallback(() => stepHistory('redo'), [stepHistory])
 
   const loadModel = useCallback(
     async (file: File) => {
@@ -552,602 +114,46 @@ export function useAppStore() {
         resetStickers([])
         setSelectedStickerId(null)
       }
-      clearPlacement()
-      setMergeOffer(null)
+      resetPlacement()
       setViewResetToken((t) => t + 1)
       setStatus(
         kept.length
-          ? `Loaded ${file.name} · kept ${kept.length} sticker${kept.length === 1 ? '' : 's'} from the project`
+          ? `Loaded ${file.name} · kept ${plural(kept.length, 'sticker')} from the project`
           : `Loaded ${file.name}`,
       )
     },
-    [modelUrl, clearPlacement, syncHistoryFlags, resetStickers],
+    [modelUrl, stickersRef, resetPlacement, syncHistoryFlags, resetStickers],
   )
 
   /** @deprecated use loadModel — kept for existing call sites */
-  const loadStl = useCallback(
-    (file: File) => {
-      void loadModel(file)
-    },
-    [loadModel],
-  )
-
-  const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
-    const next: Filament = { ...filament, id: crypto.randomUUID() }
-    setFilaments((prev) => {
-      if (prev.length >= 16) return prev
-      return [...prev, next]
-    })
-    commitStickers(
-      (prev) =>
-        prev.map((s) => ({
-          ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
-        })),
-      { record: false },
-    )
-    return next
-  }, [filamentSlotCount, commitStickers])
-
-  const updateFilament = useCallback((id: string, patch: Partial<Filament>) => {
-    setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
-  }, [])
-
-  const removeFilament = useCallback((id: string) => {
-    if (filamentSlotCount <= 2) return
-    setFilaments((prev) => {
-      if (prev.length <= 2) return prev
-      return prev.filter((f) => f.id !== id)
-    })
-    commitStickers(
-      (prev) =>
-        prev.map((s) => ({
-          ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.max(2, filamentSlotCount - 1)),
-        })),
-      { record: false },
-    )
-    setBaseFilamentIdState((cur) => (cur === id ? null : cur))
-  }, [filamentSlotCount, commitStickers])
-
-  const beginPlaceSticker = useCallback((imageDataUrl: string) => {
-    pendingImageRef.current = imageDataUrl
-    pendingTextRef.current = null
-    repositionIdRef.current = null
-    setPendingImage(imageDataUrl)
-    setRepositionId(null)
-    setPlaceMode(true)
-    setStampSource(null)
-    setMergeOffer(null)
-    brushRef.current = DEFAULT_BRUSH
-    setBrushState(DEFAULT_BRUSH)
-    setSelectedStickerId(null)
-    setStatus('Click the model to place the sticker — keep clicking to stamp more, Esc when done')
-  }, [setStampSource])
-
-  const beginRepositionSticker = useCallback((id: string) => {
-    const sticker = stickersRef.current.find((s) => s.id === id)
-    if (!sticker) return
-    if (sticker.locked) {
-      setStatus(`${sticker.name} is locked — unlock it to move it`)
-      return
-    }
-    pendingImageRef.current = sticker.imageDataUrl
-    repositionIdRef.current = id
-    moveScaleRef.current = 1
-    setMoveScaleState(1)
-    setPendingImage(sticker.imageDataUrl)
-    setRepositionId(id)
-    setPlaceMode(true)
-    setStampSource(null)
-    setSelectedStickerId(id)
-    setStatus('Click the model to move the sticker')
-  }, [setStampSource])
-
-  const placeStickerAt = useCallback(
-    (hit: {
-      position: [number, number, number]
-      normal: [number, number, number]
-      /** Model up axis: new stickers stand upright on it, moves keep their spin. */
-      up?: [number, number, number]
-      /** Default edge (mm) for new stickers on this model. */
-      size?: number
-      /** Image width / height for new stickers. */
-      aspect?: number
-    }) => {
-      const movingId = repositionIdRef.current
-      if (movingId) {
-        commitStickers((prev) =>
-          prev.map((s) =>
-            s.id === movingId
-              ? {
-                  ...s,
-                  position: hit.position,
-                  normal: hit.normal,
-                  rotation: hit.up ? rotationAfterMove(s, hit.normal, hit.up) : s.rotation,
-                  ...scaledSize(s, moveScaleRef.current),
-                }
-              : s,
-          ),
-        )
-        setSelectedStickerId(movingId)
-        clearPlacement()
-        setStatus('Sticker moved')
-        return
-      }
-      const image = pendingImageRef.current
-      if (!image) return
-      const names = stickersRef.current.map((s) => s.name)
-      // Later stamps copy the last one's settings (mode, mapping, colours,
-      // flips…); size and spin come from the brush.
-      const template = stampTemplate(
-        stickersRef.current,
-        stampSourceIdRef.current,
-        stampSnapshotRef.current,
-      )
-      const base: Sticker = template
-        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
-        : {
-            ...defaultStickerFields(image, '', filaments.length, nozzleMm),
-            text: pendingTextRef.current ?? undefined,
-          }
-      const sticker: Sticker = {
-        ...base,
-        id: crypto.randomUUID(),
-        name: nextStickerName(names),
-        position: hit.position,
-        normal: hit.normal,
-        ...stampPlacement(
-          brushRef.current,
-          hit,
-          template ? template.width / template.height : hit.aspect,
-        ),
-      }
-      commitStickers((prev) => [...prev, sticker])
-      setSelectedStickerId(sticker.id)
-      const count = stampCountRef.current + 1
-      const runIds = [...stampRunIdsRef.current, sticker.id]
-      setStampSource(sticker, count)
-      stampRunIdsRef.current = runIds
-      setStatus(
-        count === 1
-          ? 'Sticker placed — click again to stamp another, Esc or Done to finish'
-          : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
-      )
-    },
-    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource],
-  )
-
-  /**
-   * Live sticker edits. Pass `{ record: true }` for discrete actions
-   * (mode change, wrap, etc.). Sliders should call `checkpointHistory`
-   * once on pointer-down, then update with the default (no record) so
-   * undo restores the pre-drag state in one step.
-   */
-  const updateSticker = useCallback(
-    (id: string, patch: Partial<Sticker>, opts?: { record?: boolean }) => {
-      commitStickers(
-        (prev) => applyStickerPatch(prev, id, patch),
-        { record: opts?.record === true },
-      )
-    },
-    [commitStickers],
-  )
-
-  /**
-   * Save the current state as an undo step before a live edit (slider drag,
-   * typing). Repeats of the newest step are skipped, and undo skips steps
-   * that match the current state, so a checkpoint with no edit after it
-   * costs nothing. Redo is kept until something actually changes.
-   */
-  const checkpointHistory = useCallback(() => {
-    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(stickersRef.current))
-    syncHistoryFlags()
-  }, [syncHistoryFlags])
-
-  const removeSticker = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (sticker?.locked) {
-        setStatus(`${sticker.name} is locked — unlock it to delete it`)
-        return
-      }
-      const mates = groupMemberIds(stickersRef.current, id).filter((m) => m !== id)
-      const groupLeft = mates.length
-      commitStickers((prev) => dropSingletonGroups(prev.filter((s) => s.id !== id)))
-      // Deleting one copy of a group keeps the rest of the group selected.
-      setSelectedStickerId((cur) => (cur === id ? (mates[0] ?? null) : cur))
-      if (repositionIdRef.current === id) clearPlacement()
-      setStatus(groupLeft > 0 ? `Copy deleted · ${groupLeft} left in the group` : 'Sticker deleted')
-    },
-    [commitStickers, clearPlacement],
-  )
-
-  /** Delete every copy in a sticker's group. */
-  const removeGroup = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      if (sticker.locked) {
-        setStatus(`${sticker.name} is locked — unlock it to delete it`)
-        return
-      }
-      const ids = new Set(groupMemberIds(stickersRef.current, id))
-      commitStickers((prev) => prev.filter((s) => !ids.has(s.id)))
-      setSelectedStickerId((cur) => (cur && ids.has(cur) ? null : cur))
-      if (repositionIdRef.current && ids.has(repositionIdRef.current)) clearPlacement()
-      setStatus(`Deleted ${ids.size} sticker${ids.size === 1 ? '' : 's'}`)
-    },
-    [commitStickers, clearPlacement],
-  )
-
-  const clearStickers = useCallback(() => {
-    if (!stickersRef.current.length) return
-    // Locked stickers stay: that's what the lock is for.
-    const kept = stickersRef.current.filter((s) => s.locked)
-    commitStickers(() => dropSingletonGroups(kept))
-    setSelectedStickerId((cur) => (cur && kept.some((s) => s.id === cur) ? cur : null))
-    clearPlacement()
-    setStatus(
-      kept.length
-        ? `Cleared unlocked stickers · kept ${kept.length} locked`
-        : 'Cleared all stickers',
-    )
-  }, [commitStickers, clearPlacement])
-
-  /** Show or hide a sticker in the 3D view (it is still exported). */
-  const setStickerHidden = useCallback(
-    (id: string, hidden: boolean) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      updateSticker(id, { hidden: hidden || undefined }, { record: true })
-      if (hidden && repositionIdRef.current === id) clearPlacement()
-      setStatus(
-        hidden ? `${sticker.name} hidden in the view — still exported` : `${sticker.name} shown`,
-      )
-    },
-    [updateSticker, clearPlacement],
-  )
-
-  /** Lock a sticker: no clicks in the view, no moves, edits or deletes. */
-  const setStickerLocked = useCallback(
-    (id: string, locked: boolean) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      updateSticker(id, { locked: locked || undefined }, { record: true })
-      if (locked && repositionIdRef.current === id) clearPlacement()
-      setStatus(locked ? `${sticker.name} locked` : `${sticker.name} unlocked`)
-    },
-    [updateSticker, clearPlacement],
-  )
-
-  /**
-   * Print the cells the match gave colour `from` in colour `to`
-   * instead (recipe keys); `to` null goes back to the automatic match.
-   */
-  const setColorPin = useCallback(
-    (id: string, from: string, to: string | null) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      updateSticker(id, { colorPins: withColorPin(sticker.colorPins, from, to) }, { record: true })
-      setStatus(to && to !== from ? 'Colour pinned' : 'Colour back to automatic')
-    },
-    [updateSticker],
-  )
-
-  const clearColorPins = useCallback(
-    (id: string) => {
-      updateSticker(id, { colorPins: undefined }, { record: true })
-      setStatus('All colours back to automatic')
-    },
-    [updateSticker],
-  )
-
-  /**
-   * Print a whole single-colour sticker in one filament (null: back to the
-   * automatic match). Its colour pins are cleared: they no longer apply.
-   */
-  const setStickerSolidFilament = useCallback(
-    (id: string, filamentId: string | null) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      if (sticker.locked) {
-        setStatus(`${sticker.name} is locked — unlock it to change its colour`)
-        return
-      }
-      updateSticker(
-        id,
-        {
-          solidFilamentId: filamentId ?? undefined,
-          colorPins: filamentId ? undefined : sticker.colorPins,
-        },
-        { record: true },
-      )
-    },
-    [updateSticker],
-  )
-
-  const duplicateSticker = useCallback(
-    (id: string) => {
-      const src = stickersRef.current.find((s) => s.id === id)
-      if (!src) return
-      const copy: Sticker = {
-        ...src,
-        id: crypto.randomUUID(),
-        // A copy of a grouped sticker joins the group (and shares its name).
-        name: src.groupId
-          ? src.name
-          : copyStickerName(
-              src.name,
-              stickersRef.current.map((s) => s.name),
-            ),
-        position: [...src.position] as [number, number, number],
-        normal: [...src.normal] as [number, number, number],
-        // A copy is for editing: it starts unlocked and visible.
-        locked: undefined,
-        hidden: undefined,
-      }
-      commitStickers((prev) => {
-        const last = lastInGroup(prev, id)
-        const i = prev.findIndex((s) => s.id === last)
-        if (i < 0) return [...prev, copy]
-        const next = [...prev]
-        next.splice(i + 1, 0, copy)
-        return next
-      })
-      setSelectedStickerId(copy.id)
-      setStatus(src.groupId ? 'Copy added to the group' : 'Sticker duplicated')
-    },
-    [commitStickers],
-  )
-
-  const replaceStickerImage = useCallback(
-    async (id: string, file: File) => {
-      const dataUrl = await fileToStickerDataUrl(file)
-      const img = await loadImage(dataUrl)
-      const w = img.naturalWidth || img.width
-      const h = img.naturalHeight || img.height
-      // Keep the sticker's longer edge but take the new image's proportions.
-      commitStickers((prev) => {
-        const ids = new Set(groupMemberIds(prev, id))
-        return prev.map((s) =>
-          ids.has(s.id)
-            ? {
-                ...s,
-                imageDataUrl: dataUrl,
-                // A new image: it is no longer drawn from text.
-                text: undefined,
-                ...(w > 0 && h > 0 ? sizeForAspect(Math.max(s.width, s.height), w / h) : {}),
-              }
-            : s,
-        )
-      })
-      setStatus('Sticker image replaced')
-    },
-    [commitStickers],
-  )
-
-  /** Redraw a text sticker (and its group) from new text, font or colour. */
-  const updateStickerText = useCallback(
-    async (id: string, text: StickerText, fontFamily: string) => {
-      const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
-      await ensureTextStickerFont(options)
-      const dataUrl = renderTextSticker(options)
-      const img = await loadImage(dataUrl)
-      const w = img.naturalWidth || img.width
-      const h = img.naturalHeight || img.height
-      // Keep the letters the same height: the width follows the new text.
-      commitStickers((prev) => {
-        const ids = new Set(groupMemberIds(prev, id))
-        return prev.map((s) =>
-          ids.has(s.id)
-            ? {
-                ...s,
-                imageDataUrl: dataUrl,
-                text,
-                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
-              }
-            : s,
-        )
-      })
-      setStatus('Text sticker redrawn')
-    },
-    [commitStickers],
-  )
-
-  const flipSelectedSticker = useCallback(
-    async (axes: { horizontal?: boolean; vertical?: boolean }) => {
-      const id = selectedStickerId
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      const next = await flipImageDataUrl(sticker.imageDataUrl, axes)
-      commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
-      setStatus(
-        axes.horizontal && axes.vertical
-          ? 'Flipped both axes'
-          : axes.horizontal
-            ? 'Flipped horizontal'
-            : 'Flipped vertical',
-      )
-    },
-    [selectedStickerId, commitStickers],
-  )
-
-  const dropBackgroundOnSelected = useCallback(async () => {
-    const id = selectedStickerId
-    const sticker = stickersRef.current.find((s) => s.id === id)
-    if (!sticker) return
-    const next = await dropLightBackground(sticker.imageDataUrl)
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
-    setStatus('Dropped light background')
-  }, [selectedStickerId, commitStickers])
-
-  const flattenColorsOnSelected = useCallback(async () => {
-    const id = selectedStickerId
-    const sticker = stickersRef.current.find((s) => s.id === id)
-    if (!sticker) return
-    const next = await flattenImageColors(sticker.imageDataUrl)
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
-    setStatus('Flattened to solid colours with hard edges')
-  }, [selectedStickerId, commitStickers])
-
-  const beginPlaceTextSticker = useCallback(
-    async (text: StickerText, fontFamily: string) => {
-      const options: TextStickerOptions = {
-        text: text.text,
-        color: text.color,
-        bold: text.bold,
-        fontFamily,
-      }
-      await ensureTextStickerFont(options)
-      const dataUrl = renderTextSticker(options)
-      beginPlaceSticker(dataUrl)
-      pendingTextRef.current = text
-      setStatus('Click the model to place the text sticker')
-    },
-    [beginPlaceSticker],
-  )
-
-  const beginPlaceImageFile = useCallback(
-    async (file: File) => {
-      const dataUrl = await fileToStickerDataUrl(file)
-      beginPlaceSticker(dataUrl)
-    },
-    [beginPlaceSticker],
-  )
-
-  /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
-  const moveSticker = useCallback(
-    (id: string, delta: number) => {
-      commitStickers((prev) => moveRow(prev, id, delta))
-      setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
-    },
-    [commitStickers],
-  )
-
-  const setStickerMode = useCallback(
-    (id: string, mode: StickerMode) => {
-      // Colour and raise share one thickness: carry it across the switch
-      // (older stickers may still hold two different values).
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      updateSticker(
-        id,
-        {
-          mode: normalizeStickerMode(mode),
-          ...(sticker ? thicknessPatch(stickerThicknessMm(sticker)) : {}),
-        },
-        { record: true },
-      )
-    },
-    [updateSticker],
-  )
-
-  /** Merge these stickers into one group; false when fewer than two are left. */
-  const mergeStickers = useCallback(
-    (ids: string[]) => {
-      const live = ids.filter((id) => stickersRef.current.some((s) => s.id === id))
-      setMergeOffer(null)
-      if (live.length < 2) return false
-      commitStickers((prev) => mergeIntoGroup(prev, live, crypto.randomUUID()))
-      setSelectedStickerId(live[0]!)
-      return true
-    },
-    [commitStickers],
-  )
-
-  /** Answer the merge offer from the last stamp run. */
-  const resolveMergeOffer = useCallback(
-    (merge: boolean, remember = false) => {
-      const ids = (mergeOffer ?? []).filter((id) => stickersRef.current.some((s) => s.id === id))
-      if (remember) {
-        const pref: StampGrouping = merge ? 'merge' : 'separate'
-        localStorage.setItem(STAMP_GROUP_KEY, pref)
-        setStampGroupingState(pref)
-      }
-      if (merge && mergeStickers(ids)) {
-        setStatus(`Merged ${ids.length} stickers into one group`)
-        return
-      }
-      setMergeOffer(null)
-      if (!merge) setStatus(`Kept ${ids.length} separate stickers`)
-    },
-    [mergeOffer, mergeStickers],
-  )
-
-  const setStampGrouping = useCallback((pref: StampGrouping) => {
-    localStorage.setItem(STAMP_GROUP_KEY, pref)
-    setStampGroupingState(pref)
-  }, [])
-
-  /** Split a sticker's group back into separate stickers. */
-  const ungroupSticker = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker?.groupId) return
-      const n = groupMemberIds(stickersRef.current, id).length
-      commitStickers((prev) => ungroup(prev, sticker.groupId!, splitCopyName))
-      setStatus(`Ungrouped into ${n} separate stickers`)
-    },
-    [commitStickers],
-  )
-
-  const cancelPlaceMode = useCallback(() => {
-    const stamped = stampCountRef.current
-    const runIds = stampRunIdsRef.current.filter((id) =>
-      stickersRef.current.some((s) => s.id === id),
-    )
-    clearPlacement()
-    if (runIds.length >= 2) {
-      if (stampGrouping === 'merge') {
-        mergeStickers(runIds)
-        setStatus(`Done placing — merged ${runIds.length} stickers into one group`)
-        return
-      }
-      if (stampGrouping === 'ask') {
-        setMergeOffer(runIds)
-        setStatus(`Done placing — ${runIds.length} stickers placed`)
-        return
-      }
-    }
-    setStatus(
-      stamped
-        ? `Done placing — ${stamped} sticker${stamped === 1 ? '' : 's'} placed`
-        : 'Placement cancelled',
-    )
-  }, [clearPlacement, stampGrouping, mergeStickers])
+  const loadStl = useCallback((file: File) => void loadModel(file), [loadModel])
 
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
     setStatus('View reset')
   }, [])
 
-  const buildProject = useCallback((): SpoolmarkProject => {
-    return {
+  const buildProject = useCallback(
+    (): SpoolmarkProject => ({
       version: PROJECT_VERSION,
-      slicerTarget,
-      baseFilamentId: resolvedBaseFilamentId,
-      filaments,
+      slicerTarget: settings.slicerTarget,
+      baseFilamentId: settings.baseFilamentId,
+      filaments: settings.filaments,
       stickers: cloneStickers(stickers),
       modelName,
       modelDataUrl,
-    }
-  }, [
-    slicerTarget,
-    resolvedBaseFilamentId,
-    filaments,
-    stickers,
-    modelName,
-    modelDataUrl,
-  ])
+    }),
+    [settings.slicerTarget, settings.baseFilamentId, settings.filaments, stickers, modelName, modelDataUrl],
+  )
 
+  const { restoreSettings } = settings
   const loadProject = useCallback(
     async (file: File) => {
-      const text = await file.text()
-      const project = parseProject(text)
+      const project = parseProject(await file.text())
 
       let nextUrl: string | null = null
       let nextKind: ModelKind | null = null
-      let stickers = project.stickers
+      let loaded = project.stickers
       // Everything that can fail happens before the current model is touched:
       // a project that won't open leaves the open one as it was.
       try {
@@ -1155,14 +161,12 @@ export function useAppStore() {
           nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
           nextKind = detectModelKind(project.modelName) ?? 'stl'
         }
-        if (project.legacyNormalized && stickers.length > 0) {
+        if (project.legacyNormalized && loaded.length > 0) {
           if (!nextUrl || !nextKind) {
-            throw new Error(
-              'This older project has no embedded model, so its stickers cannot be placed',
-            )
+            throw new Error('This older project has no embedded model, so its stickers cannot be placed')
           }
           const geometry = await loadModelGeometry(nextUrl, nextKind)
-          stickers = convertLegacyStickers(stickers, legacyNormalizedFrame(geometry))
+          loaded = convertLegacyStickers(loaded, legacyNormalizedFrame(geometry))
           geometry.dispose()
         }
       } catch (err) {
@@ -1172,12 +176,12 @@ export function useAppStore() {
 
       // Library filaments saved before FilamentColors TD was imported: fill it
       // in from the bundled catalog. Never block opening the project on this.
-      let loadedFilaments = project.filaments
+      let filaments = project.filaments
       let tdFilled = 0
-      if (loadedFilaments.some(needsLibraryTd)) {
+      if (filaments.some(needsLibraryTd)) {
         try {
-          const result = backfillLibraryTd(loadedFilaments, await loadFilamentColorsCatalog())
-          loadedFilaments = result.filaments
+          const result = backfillLibraryTd(filaments, await loadFilamentColorsCatalog())
+          filaments = result.filaments
           tdFilled = result.filled
         } catch {
           // Catalog unavailable (offline build without public/data) — keep estimates.
@@ -1185,112 +189,89 @@ export function useAppStore() {
       }
 
       if (modelUrl) URL.revokeObjectURL(modelUrl)
-      setSlicerTargetState(project.slicerTarget)
-      setFilaments(
-        resizeFilaments(
-          loadedFilaments.length ? loadedFilaments : defaultFilaments(),
-          Math.min(16, Math.max(2, loadedFilaments.length || 3)),
-        ),
-      )
-      setBaseFilamentIdState(project.baseFilamentId)
+      restoreSettings({
+        slicerTarget: project.slicerTarget,
+        filaments: resizeFilaments(filaments.length ? filaments : defaultFilaments(), filaments.length || 3),
+        baseFilamentId: project.baseFilamentId,
+      })
       setModelName(project.modelName)
       setModelDataUrl(project.modelDataUrl)
       setModelUrl(nextUrl)
       setModelKind(nextKind)
-      resetStickers(dropSingletonGroups(cloneStickers(stickers)))
-      setMergeOffer(null)
-      setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
-      clearPlacement()
+      resetStickers(dropSingletonGroups(cloneStickers(loaded)))
+      setSelectedStickerId(loaded[loaded.length - 1]?.id ?? null)
+      resetPlacement()
       setViewResetToken((t) => t + 1)
-      const tdNote = tdFilled
-        ? ` · library TD added to ${tdFilled} filament${tdFilled === 1 ? '' : 's'}`
-        : ''
-      setStatus(
-        (nextUrl
-          ? `Loaded project · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`
-          : `Loaded project (re-upload model) · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`) + tdNote,
-      )
+      const count = plural(project.stickers.length, 'sticker')
+      const tdNote = tdFilled ? ` · library TD added to ${plural(tdFilled, 'filament')}` : ''
+      setStatus((nextUrl ? `Loaded project · ${count}` : `Loaded project (re-upload model) · ${count}`) + tdNote)
     },
-    [modelUrl, clearPlacement, resetStickers],
+    [modelUrl, restoreSettings, resetPlacement, resetStickers],
   )
 
   return {
-    slicerTarget,
-    setSlicerTarget,
+    // Printer and filaments
+    slicerTarget: settings.slicerTarget,
+    setSlicerTarget: settings.setSlicerTarget,
+    filamentSlotCount: settings.filamentSlotCount,
+    setFilamentSlotCount: settings.setFilamentSlotCount,
+    filaments: settings.filaments,
+    baseFilamentId: settings.baseFilamentId,
+    setBaseFilamentId: settings.setBaseFilamentId,
+    addFilament: settings.addFilament,
+    updateFilament: settings.updateFilament,
+    removeFilament: settings.removeFilament,
+    nozzleMm: settings.nozzleMm,
+    setNozzleMm: settings.setNozzleMm,
+    printer: settings.printer,
+    printerId: settings.printerId,
+    setPrinterId: settings.setPrinterId,
+    // Model and project
     modelUrl,
     modelName,
     modelKind,
-    filamentSlotCount,
-    setFilamentSlotCount,
-    filaments,
+    loadStl,
+    loadModel,
+    buildProject,
+    loadProject,
+    resetView,
+    viewResetToken,
+    // Stickers, selection and history
     stickers,
     selectedStickerId,
     selectedSticker,
-    placeMode,
-    pendingImage,
-    repositionId,
-    moveScale,
-    scaleMove,
-    /** Stamp mode: what the next click will place, or null for a fresh sticker. */
-    stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
-    stampCount,
-    /** Ids of a finished stamp run the user is being asked to merge, else null. */
-    mergeOffer: liveMergeOffer,
-    resolveMergeOffer,
-    stampGrouping,
-    setStampGrouping,
-    mergeStickers,
-    ungroupSticker,
-    brush,
-    setBrush,
-    baseFilamentId: resolvedBaseFilamentId,
-    status,
-    setStatus,
     setSelectedStickerId,
-    setBaseFilamentId,
-    setPlaceMode,
-    cancelPlaceMode,
-    loadStl,
-    loadModel,
-    addFilament,
-    updateFilament,
-    removeFilament,
-    beginPlaceSticker,
-    beginPlaceImageFile,
-    beginPlaceTextSticker,
-    beginRepositionSticker,
-    placeStickerAt,
-    updateSticker,
-    checkpointHistory,
-    removeSticker,
-    removeGroup,
-    clearStickers,
-    duplicateSticker,
-    replaceStickerImage,
-    updateStickerText,
-    flipSelectedSticker,
-    dropBackgroundOnSelected,
-    flattenColorsOnSelected,
-    moveSticker,
-    setStickerMode,
-    setStickerHidden,
-    setStickerLocked,
-    setColorPin,
-    clearColorPins,
-    setStickerSolidFilament,
-    nozzleMm,
-    setNozzleMm,
-    printer,
-    printerId: printer?.id ?? NO_PRINTER,
-    setPrinterId,
+    checkpointHistory: history.checkpointHistory,
     undo,
     redo,
-    canUndo,
-    canRedo,
-    resetView,
-    viewResetToken,
-    buildProject,
-    loadProject,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    status,
+    setStatus,
+    // Placing
+    placeMode: placement.placeMode,
+    setPlaceMode: placement.setPlaceMode,
+    pendingImage: placement.pendingImage,
+    repositionId: placement.repositionId,
+    moveScale: placement.moveScale,
+    scaleMove: placement.scaleMove,
+    stampTemplate: placement.stampTemplate,
+    stampCount: placement.stampCount,
+    mergeOffer: placement.mergeOffer,
+    resolveMergeOffer: placement.resolveMergeOffer,
+    stampGrouping: placement.stampGrouping,
+    setStampGrouping: placement.setStampGrouping,
+    mergeStickers: placement.mergeStickers,
+    brush: placement.brush,
+    setBrush: placement.setBrush,
+    cancelPlaceMode: placement.cancelPlaceMode,
+    beginPlaceSticker: placement.beginPlaceSticker,
+    beginPlaceImageFile: placement.beginPlaceImageFile,
+    beginPlaceTextSticker: placement.beginPlaceTextSticker,
+    beginRepositionSticker: placement.beginRepositionSticker,
+    placeStickerAt: placement.placeStickerAt,
+    // Editing placed stickers
+    ...edits,
   }
 }
 
