@@ -601,7 +601,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             last chose for it. When you have more filaments than the setup holds,{' '}
             <strong>More filaments than the printer holds</strong> pops up: tick the ones to keep
             and press <strong>Remove</strong>, press <strong>Keep all</strong> to keep them and swap
-            spools by hand during the print (it won't ask again for that setup), or, when a slicer,
+            spools by hand during the print (it won't ask again for that setup, even after a reload,
+            until you pick another printer or setup), or, when a slicer,
             printer or setup change caused it, <strong>Cancel</strong> to go back to the one you
             had. <strong>Custom</strong> is for setups not listed (an AMS HT, for example).
             Spoolmark needs at least two filaments, so a printer on its own still gets two: you
