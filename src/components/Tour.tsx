@@ -25,7 +25,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
-        <strong>Save project</strong> and <strong>Open…</strong> keep your work for later.
+        <strong>Save project</strong> and <strong>Open…</strong> keep your work for later.{' '}
+        <strong>Examples…</strong> opens real prints to compare with their 3D preview.
       </p>
     ),
   },
