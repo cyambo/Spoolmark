@@ -6,6 +6,9 @@ import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
+import { ExampleGallery } from './components/ExampleGallery'
+import { PrintPhotoPanel } from './components/PrintPhotoPanel'
+import { useExampleSession } from './hooks/useExampleSession'
 import { tourSeen } from './lib/tourSeen'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
@@ -141,6 +144,10 @@ export default function App() {
     setTourOpen(true)
   }, [])
   const closeTour = useCallback(() => setTourOpen(false), [])
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const openGallery = useCallback(() => setGalleryOpen(true), [])
+  const closeGallery = useCallback(() => setGalleryOpen(false), [])
+  const exampleSession = useExampleSession(store)
   // First visit: the tour follows the welcome notice.
   const onNoticeDone = useCallback(() => {
     if (!tourSeen()) setTourOpen(true)
@@ -363,8 +370,25 @@ export default function App() {
         store={store}
         geometry={geometry}
         onOpenHelp={openHelp}
+        onOpenExamples={openGallery}
         themePreference={theme.preference}
         onThemePreference={theme.setPreference}
+      />
+      {exampleSession.example ? (
+        <PrintPhotoPanel
+          key={exampleSession.example.id}
+          example={exampleSession.example}
+          onClose={exampleSession.close} />
+      ) : null}
+      <ExampleGallery
+        open={galleryOpen}
+        onClose={closeGallery}
+        onOpenExample={exampleSession.open}
+        replacing={
+          store.modelUrl || store.stickers.length
+            ? { modelName: store.modelName, stickers: store.stickers.length }
+            : null
+        }
       />
       <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} onStartTour={startTour} />
       <AlphaNotice onDone={onNoticeDone} />

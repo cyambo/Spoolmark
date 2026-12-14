@@ -119,6 +119,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             the view.
           </p>
           <p className="hint">
+            <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}
+            <strong>Open in 3D</strong> loads one with its model, stickers and filaments, and pins
+            photos of the print to the top right of the 3D view, so you can turn the preview to
+            match and compare. <strong>Larger</strong> / <strong>Smaller</strong> resize the photo,
+            clicking it shows it full size, the arrows step through the photos and{' '}
+            <strong>Hide</strong> folds it into a small button. <strong>Close example</strong> puts
+            your own filaments, object filament and slicer back (the example's model stays open).
+            Opening an example replaces the open model, so if it has stickers Spoolmark asks first.
+          </p>
+          <p className="hint">
             Spoolmark is made for a desktop or laptop browser. It isn't optimized for phones and
             tablets: the layout may not fit and some features may not work.
           </p>
@@ -468,7 +478,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Everything runs in your browser. Models and images are never uploaded, and there is no
             account.
           </li>
-          <li>The one network request is a Google Font you choose to load for a text sticker.</li>
+          <li>
+            Besides the app itself and the examples you open (both from Spoolmark's own site), the
+            one network request is a Google Font you choose to load for a text sticker.
+          </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).
             Small mesh problems are repaired on load.

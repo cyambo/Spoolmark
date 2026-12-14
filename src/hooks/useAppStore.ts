@@ -1371,8 +1371,9 @@ export function useAppStore() {
     modelDataUrl,
   ])
 
+  /** Opens a project; resolves with the object URL of its model (null when it has none). */
   const loadProject = useCallback(
-    async (file: File) => {
+    async (file: File): Promise<string | null> => {
       const text = await file.text()
       const project = parseProject(text)
 
@@ -1441,8 +1442,22 @@ export function useAppStore() {
           ? `Loaded project · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`
           : `Loaded project (re-upload model) · ${project.stickers.length} sticker${project.stickers.length === 1 ? '' : 's'}`) + tdNote,
       )
+      return nextUrl
     },
     [modelUrl, clearPlacement, resetStickers],
+  )
+
+  /**
+   * Put back filaments, object filament and slicer saved before an example
+   * project replaced them (opening an example must not cost the user their spools).
+   */
+  const restoreFilamentSetup = useCallback(
+    (saved: { filaments: Filament[]; baseFilamentId: string | null; slicerTarget: SlicerTarget }) => {
+      setFilaments(saved.filaments)
+      setBaseFilamentIdState(saved.baseFilamentId)
+      setSlicerTargetState(saved.slicerTarget)
+    },
+    [],
   )
 
   return {
@@ -1537,6 +1552,7 @@ export function useAppStore() {
     viewResetToken,
     buildProject,
     loadProject,
+    restoreFilamentSetup,
   }
 }
 

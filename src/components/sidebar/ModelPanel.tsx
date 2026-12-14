@@ -4,7 +4,15 @@ import { downloadProjectJson } from '../../lib/projectFile'
 import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
 import { Panel, type OpenHelp } from './ui'
 
-export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHelp }) {
+export function ModelPanel({
+  store,
+  onHelp,
+  onOpenExamples,
+}: {
+  store: AppStore
+  onHelp: OpenHelp
+  onOpenExamples: () => void
+}) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const replaceDialog = useRef<HTMLDialogElement>(null)
@@ -62,6 +70,9 @@ export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHel
       />
       <button type="button" className="btn primary" onClick={() => modelInput.current?.click()}>
         Upload STL / OBJ / 3MF
+      </button>
+      <button type="button" className="btn ghost" onClick={onOpenExamples} aria-haspopup="dialog">
+        Examples…
       </button>
       {store.modelName && <p className="meta">{store.modelName}</p>}
       <div className="mode-row">
