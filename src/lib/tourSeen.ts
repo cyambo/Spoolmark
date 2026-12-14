@@ -1,0 +1,18 @@
+const SEEN_KEY = 'spoolmark.tourSeen'
+
+/** Whether the guided tour has been finished or skipped on this browser. */
+export function tourSeen(): boolean {
+  try {
+    return localStorage.getItem(SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markTourSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, '1')
+  } catch {
+    // Storage may be unavailable (private mode); the tour shows again next visit.
+  }
+}
