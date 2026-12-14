@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { bugReportDiagnostics, bugReportUrl, ISSUES_NEW_URL, type BugReportInfo } from './bugReport'
 
 const info: BugReportInfo = {
+  version: '0.1.0+abc1234',
   commit: 'abc1234',
   slicerTarget: 'orca',
   modelKind: 'stl',
@@ -17,6 +18,7 @@ assert.equal(`${url.origin}${url.pathname}`, ISSUES_NEW_URL)
 assert.equal(url.searchParams.get('template'), 'bug_report.yml')
 const diag = url.searchParams.get('diagnostics') ?? ''
 assert.equal(diag, bugReportDiagnostics(info))
+assert.match(diag, /App version: 0\.1\.0\+abc1234/)
 assert.match(diag, /App build: abc1234/)
 assert.match(diag, /Browser: TestBrowser\/1\.0 & co/)
 assert.match(diag, /Slicer target: orca/)

@@ -106,6 +106,7 @@ export function Sidebar({
             {' · '}
             <a
               href={bugReportUrl({
+                version: __APP_VERSION__,
                 commit: __APP_COMMIT__,
                 slicerTarget: store.slicerTarget,
                 modelKind: store.modelKind,
@@ -129,6 +130,10 @@ export function Sidebar({
             >
               Notices
             </a>
+            {' · '}
+            <span className="app-version" title={`Build ${__APP_COMMIT__}`}>
+              v{__APP_VERSION__}
+            </span>
           </p>
         </footer>
       </aside>
