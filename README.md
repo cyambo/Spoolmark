@@ -184,3 +184,5 @@ npm run licenses
 ```
 
 Filament library swatches come from [FilamentColors.xyz](https://filamentcolors.xyz) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — attribution and snapshot notes live in [`public/data/README.md`](public/data/README.md) (separate from the generated npm notices file). Refresh the bundled snapshot with `npm run data:filamentcolors` (add `-- --dry-run` to preview).
+
+The Printer list (`src/lib/printerCatalog.generated.ts`) is generated from the printer system presets that ship with [Orca Slicer](https://github.com/SoftFever/OrcaSlicer) and [Bambu Studio](https://github.com/bambulab/BambuStudio) (both AGPL-3.0): preset names, bed outlines and heights. Regenerate it with `npm run data:printers` (add `-- --dry-run` to preview); it needs git and access to github.com.
