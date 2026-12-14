@@ -237,6 +237,8 @@ export function useAppStore() {
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
+  /** A model chosen while stickers are placed, waiting on "Replace model?". */
+  const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
@@ -583,12 +585,8 @@ export function useAppStore() {
     setStampSource(null)
   }, [setStampSource])
 
-  const loadModel = useCallback(
+  const replaceModel = useCallback(
     async (file: File) => {
-      if (!isSupportedModelFile(file)) {
-        setStatus('Please choose an .stl, .obj or .3mf file')
-        return
-      }
       const kind = detectModelKind(file.name)!
       if (modelUrl) URL.revokeObjectURL(modelUrl)
       const url = URL.createObjectURL(file)
@@ -623,6 +621,37 @@ export function useAppStore() {
     },
     [modelUrl, clearPlacement, syncHistoryFlags, resetStickers],
   )
+
+  /**
+   * Load a model. Swapping a loaded model for another deletes its stickers
+   * (they can't be undone: they belong to the old model), so when there are
+   * any it waits on "Replace model?" (confirmModelReplace / cancelModelReplace).
+   */
+  const loadModel = useCallback(
+    async (file: File) => {
+      if (!isSupportedModelFile(file)) {
+        setStatus('Please choose an .stl, .obj or .3mf file')
+        return
+      }
+      if (modelUrl && stickersRef.current.length) {
+        setPendingModelFile(file)
+        return
+      }
+      await replaceModel(file)
+    },
+    [modelUrl, replaceModel],
+  )
+
+  const confirmModelReplace = useCallback(() => {
+    const file = pendingModelFile
+    setPendingModelFile(null)
+    if (file) void replaceModel(file)
+  }, [pendingModelFile, replaceModel])
+
+  const cancelModelReplace = useCallback(() => {
+    if (pendingModelFile) setStatus(`Kept ${modelName ?? 'the current model'} and its stickers`)
+    setPendingModelFile(null)
+  }, [pendingModelFile, modelName])
 
   /** @deprecated use loadModel — kept for existing call sites */
   const loadStl = useCallback(
@@ -1312,6 +1341,10 @@ export function useAppStore() {
     cancelPlaceMode,
     loadStl,
     loadModel,
+    /** Name of a model waiting on "Replace model?", else null. */
+    pendingModelName: pendingModelFile?.name ?? null,
+    confirmModelReplace,
+    cancelModelReplace,
     addFilament,
     updateFilament,
     removeFilament,

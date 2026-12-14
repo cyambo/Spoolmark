@@ -85,7 +85,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
-              3D view.
+              3D view. Opening another model removes the stickers on this one, so if there are any
+              Spoolmark asks first (<strong>Replace model?</strong>).
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
@@ -103,6 +104,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
             the view.
+          </p>
+          <p className="hint">
+            Spoolmark is made for a desktop or laptop browser. It isn't optimized for phones and
+            tablets: the layout may not fit and some features may not work.
           </p>
         </>
       )

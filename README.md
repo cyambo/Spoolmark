@@ -47,6 +47,7 @@ The selected sticker's settings are in five foldable sections, in the order you 
 - **Image** — **Flip H/V**, **Replace image**, and under More **Drop bg** (near-white → transparent) and **Flatten**
 - **Text stickers** — type words, pick color / bold and a font (built-in, any font installed on your computer, a font file you pick, or a Google Font loaded on request), place like an image. The text and font are kept with the sticker: its **Text** section edits them and **Update text** redraws it (undoing flips, Drop bg and Flatten). Font files aren't saved in the project; choose the file again to redraw after reopening.
 - **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, slicer target and the model
+- **Replace model** — opening another model removes the stickers on the current one (they can't be undone), so when there are any Spoolmark asks first. Cancel keeps the model and its stickers.
 - **Hide** (H) — hide a sticker in the 3D view to see what's under it. Hidden stickers are still exported and still count in the stack.
 - **Lock** (L) — clicks in the view pass through a locked sticker to whatever is below; it can't be moved, edited or deleted (Clear all keeps it) until unlocked.
 - **Print check** — warns when a sticker has detail or gaps narrower than one nozzle line, colour areas narrower than a line, colour specks too small to print, and flush stickers sunk so deep that less than a line of the model is left behind them (they could cut through a thin part). The panel marks the cells on a small map; the sticker list shows ⚠ and the export status names flagged stickers. Pick the nozzle (0.2 / 0.4 / 0.6 / 0.8 mm) under Printer.
@@ -54,6 +55,7 @@ The selected sticker's settings are in five foldable sections, in the order you 
 - Esc cancels placement
 - **Theme** — Auto, Light or Dark, at the bottom of the left column
 - **Help** — the Help button at the top of the left column (or `?`) opens a help screen: getting started, the 3D view, stickers and each of their sections, filaments, printer, export, keyboard shortcuts and privacy. The **?** on a panel or section opens it at that topic.
+- **Phones and tablets** — Spoolmark is made for desktop browsers. On a small screen or a touch-only device it warns once that it isn't optimized for phones and tablets and that some features may not work.
 
 ## Run
 
