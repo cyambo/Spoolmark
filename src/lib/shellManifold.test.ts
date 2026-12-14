@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { assertManifold, ensureManifoldGeometry } from './manifold'
 import { shellsByMix } from './projectedStickers'
-import { buildProjectedShell, projectStickerField, shellOffsets } from './stickerProjection'
+import { projectStickerField } from './stickerProjection'
+import { buildProjectedShell, shellOffsets } from './stickerShell'
 
 /** Every undirected edge (by vertex index) is used by exactly two triangles. */
 function edgesUsedTwice(geometry: THREE.BufferGeometry): boolean {

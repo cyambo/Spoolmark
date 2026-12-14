@@ -10,13 +10,8 @@ import { foldGuide, foldTouchedCells, guidedOffset, type FoldGuide } from './fol
 import { assertManifold } from './manifold'
 import { checkPrintability, describePrintCheck, FLAG_FOLD, hasPrintIssues } from './printCheck'
 import { foldedCellsFor, shellsByMix } from './projectedStickers'
-import {
-  buildProjectedShell,
-  projectStickerField,
-  shellOffsets,
-  stickerFoldGuide,
-  type ProjectionField,
-} from './stickerProjection'
+import { type ProjectionField, projectStickerField } from './stickerProjection'
+import { buildProjectedShell, shellOffsets, stickerFoldGuide } from './stickerShell'
 
 function sticker(overrides: Partial<Sticker> = {}): Sticker {
   return {

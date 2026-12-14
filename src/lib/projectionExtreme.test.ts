@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
-import { buildProjectedPatch, projectStickerField } from './stickerProjection'
+import { projectStickerField } from './stickerProjection'
+import { buildProjectedPatch } from './stickerShell'
 import type { Sticker } from '../types'
 
 function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {

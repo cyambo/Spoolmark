@@ -15,19 +15,19 @@ import {
   resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
+import { type ShellChamfer, shellChamferFor, stickerChamfer } from './stickerChamferGeometry'
+import {
+  type ProjectionField,
+  type ProjectionTarget,
+  projectStickerFieldCached,
+  stickerProjectionRes,
+} from './stickerProjection'
 import {
   buildProjectedPatch,
   buildProjectedShell,
-  projectStickerFieldCached,
-  stickerProjectionRes,
-  shellChamferFor,
   shellOffsets,
-  stickerChamfer,
   stickerFoldGuide,
-  type ProjectionField,
-  type ShellChamfer,
-  type ProjectionTarget,
-} from './stickerProjection'
+} from './stickerShell'
 
 /**
  * Alpha masks by (image, grid, threshold), least recently used first. The

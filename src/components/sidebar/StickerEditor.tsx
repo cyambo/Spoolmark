@@ -11,12 +11,11 @@ import {
   stickerThicknessMm,
   thicknessPatch,
 } from '../../lib/stickerFrame'
+import { MAX_CHAMFER_MM, stickerChamferMm } from '../../lib/stickerChamferGeometry'
 import {
   DEFAULT_CELL_MM,
-  MAX_CHAMFER_MM,
   MAX_GRID,
   projectStickerFieldCached,
-  stickerChamferMm,
   stickerProjectionRes,
   stickerWrapDeg,
   wrapSideAngles,

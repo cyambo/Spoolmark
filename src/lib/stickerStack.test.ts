@@ -15,7 +15,8 @@ import {
   type ResolvedStackLayer,
   type StackLayerCell,
 } from './stickerStack'
-import { projectStickerField, shellOffsets } from './stickerProjection'
+import { projectStickerField } from './stickerProjection'
+import { shellOffsets } from './stickerShell'
 import type { Sticker } from '../types'
 
 function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {

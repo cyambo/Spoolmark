@@ -15,12 +15,11 @@ import {
   selectMixesForImage,
   type Rgb,
 } from './color'
+import { cellTopDrops, shellChamferFor } from './stickerChamferGeometry'
 import {
-  cellTopDrops,
   ensureBoundsTree,
-  projectStickerFieldCached,
-  shellChamferFor,
   type ProjectionField,
+  projectStickerFieldCached,
 } from './stickerProjection'
 import { RAISE_OVERSHOOT_MM, isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'

@@ -3,11 +3,8 @@
  */
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {
-  buildProjectedShell,
-  projectStickerField,
-  shellOffsets,
-} from './stickerProjection'
+import { projectStickerField } from './stickerProjection'
+import { buildProjectedShell, shellOffsets } from './stickerShell'
 import { buildProjectedPreviewPatch } from './projectedStickers'
 import { stickerDepthMm } from './stickerFrame'
 import type { Sticker } from '../types'

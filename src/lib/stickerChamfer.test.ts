@@ -10,16 +10,14 @@ import { assertManifold } from './manifold'
 import { chamferForCells, shellsByMix } from './projectedStickers'
 import { parseProject, serializeProject, type SpoolmarkProject } from './projectFile'
 import {
-  buildProjectedPatch,
-  buildProjectedShell,
-  CHAMFER_MIN_EDGE_MM,
   cellTopDrops,
+  CHAMFER_MIN_EDGE_MM,
   chamferVertexDrops,
-  projectStickerField,
   shellChamferFor,
-  shellOffsets,
   stickerChamfer,
-} from './stickerProjection'
+} from './stickerChamferGeometry'
+import { projectStickerField } from './stickerProjection'
+import { buildProjectedPatch, buildProjectedShell, shellOffsets } from './stickerShell'
 import { STACK_GAP_MM, stackLiftAtPoint, type ResolvedStackLayer } from './stickerStack'
 
 function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
