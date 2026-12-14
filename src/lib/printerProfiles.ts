@@ -31,12 +31,17 @@ export const NO_PRINTER = 'none'
 const BBS: SlicerTarget[] = ['bambu', 'orca']
 const ALL_BAMBU_NOZZLES = [0.2, 0.4, 0.6, 0.8]
 
-function bambu(model: string, bed: [number, number], height: number): PrinterProfile {
+function bambu(
+  model: string,
+  bed: [number, number],
+  height: number,
+  slicers: SlicerTarget[] = BBS,
+): PrinterProfile {
   return {
     id: model.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     label: model.replace(/^Bambu Lab /, 'Bambu '),
     model,
-    slicers: BBS,
+    slicers,
     bed,
     height,
     nozzles: ALL_BAMBU_NOZZLES,
@@ -50,6 +55,8 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
   bambu('Bambu Lab P1P', [256, 256], 250),
   bambu('Bambu Lab P1S', [256, 256], 250),
   bambu('Bambu Lab P2S', [256, 256], 256),
+  // Bambu Studio only so far: Orca Slicer has no preset for it yet.
+  bambu('Bambu Lab P3C', [256, 256], 260, ['bambu']),
   bambu('Bambu Lab X1', [256, 256], 250),
   bambu('Bambu Lab X1 Carbon', [256, 256], 250),
   bambu('Bambu Lab X1E', [256, 256], 250),
@@ -58,7 +65,10 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
   bambu('Bambu Lab H2D', [350, 320], 325),
   bambu('Bambu Lab H2D Pro', [350, 320], 325),
   bambu('Bambu Lab H2C', [330, 320], 325),
-  // Orca's own presets for other makes (Bambu Studio has none of these).
+  // Bambu Studio only so far: Orca Slicer has no preset for it yet.
+  bambu('Bambu Lab H3C', [330, 320], 325, ['bambu']),
+  // Other makes. `slicers` lists Bambu Studio only where its preset covers
+  // every nozzle below (it ships some of these, but often only 0.4 mm).
   {
     id: 'prusa-mk4s',
     label: 'Prusa MK4S',
@@ -108,7 +118,7 @@ export const PRINTER_PROFILES: PrinterProfile[] = [
     id: 'creality-k1c',
     label: 'Creality K1C',
     model: 'Creality K1C',
-    slicers: ['orca'],
+    slicers: ['orca', 'bambu'],
     bed: [220, 220],
     height: 250,
     nozzles: [0.4, 0.6, 0.8],

@@ -121,7 +121,10 @@ function testBbsPrinterPreset() {
   // No 0.2 preset for the MK4S in Orca: falls back to 0.4.
   assert.equal(printerPresetName(findPrinter('prusa-mk4s', 'orca')!, 0.2), 'Prusa MK4S 0.4 nozzle')
   // Printers only listed where that slicer has a preset.
-  assert.equal(findPrinter('creality-k1c', 'bambu'), null)
+  assert.equal(findPrinter('creality-k2-plus', 'bambu'), null)
+  assert.equal(findPrinter('bambu-lab-p3c', 'orca'), null)
+  assert.equal(findPrinter('bambu-lab-p3c', 'bambu')?.model, 'Bambu Lab P3C')
+  assert.equal(findPrinter('creality-k1c', 'bambu')?.model, 'Creality K1C')
   assert.equal(new Set(PRINTER_PROFILES.map((p) => p.id)).size, PRINTER_PROFILES.length)
 }
 
