@@ -328,6 +328,18 @@ export default function App() {
             ? { count: store.mergeOffer.length, onAnswer: store.resolveMergeOffer }
             : null
         }
+        restoredSession={
+          autosave.restored && autosave.restored.modelName === store.modelName
+            ? {
+                ...autosave.restored,
+                onDismiss: autosave.dismissRestored,
+                onStartFresh: () => {
+                  autosave.dismissRestored()
+                  store.requestNewProject()
+                },
+              }
+            : null
+        }
         brush={store.brush}
         onBrushWheel={(deltaY) =>
           store.setBrush({
@@ -351,7 +363,7 @@ export default function App() {
       />
       <Sidebar
         store={store}
-        autosave={autosave}
+        autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
         themePreference={theme.preference}

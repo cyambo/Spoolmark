@@ -101,7 +101,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </ol>
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
-            Your work is saved in this browser as you go and reopens next time.{' '}
+            Your work is saved in this browser as you go and reopens next time: a banner at the
+            top of the view says what came back, with <strong>Start fresh</strong> to clear it.{' '}
+            <strong>New project</strong> in the Model panel also starts over (no model, no
+            stickers; your filaments and printer setup stay). Both ask first.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
             the view.
@@ -425,7 +428,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in
             this browser's storage as you work, and opens again next time. The Model panel shows{' '}
             <strong>Saved in this browser</strong> when it is up to date. Closing the tab only warns
-            if the latest changes aren't saved yet. Autosave stays on this computer and browser:
+            if the latest changes aren't saved yet. <strong>New project</strong> (or{' '}
+            <strong>Start fresh</strong> on the welcome-back banner) clears it. Autosave stays on
+            this computer and browser:
             use <strong>Save project</strong> for a file you can move or share.
           </li>
           <li>

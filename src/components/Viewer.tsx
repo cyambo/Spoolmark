@@ -38,6 +38,7 @@ export function Viewer({
   onGeometry,
   onModelNotice,
   mergeOffer,
+  restoredSession,
   theme = 'light',
   history,
 }: {
@@ -55,6 +56,8 @@ export function Viewer({
   onMoveWheel?: (deltaY: number) => void
   /** A finished stamp run waiting on "Merge into one" / "Keep separate". */
   mergeOffer?: MergeOffer | null
+  /** The last session was just reopened: say so, with a way to start fresh. */
+  restoredSession?: RestoredOffer | null
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Stickers placed so far in this run of sticker mode. */
@@ -172,6 +175,7 @@ export function Viewer({
         </div>
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
+      {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       {history && (
         <div className="viewer-toolbar" role="toolbar" aria-label="History">
           <button
@@ -234,6 +238,34 @@ function MergeBanner({ offer }: { offer: MergeOffer }) {
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
         Do this every time
       </label>
+    </div>
+  )
+}
+
+export interface RestoredOffer {
+  modelName: string | null
+  stickers: number
+  onDismiss: () => void
+  onStartFresh: () => void
+}
+
+/** After reopening the last session: say what came back, or start fresh. Stays until answered. */
+function RestoredBanner({ offer }: { offer: RestoredOffer }) {
+  const stickers = `${offer.stickers} sticker${offer.stickers === 1 ? '' : 's'}`
+  const what = offer.modelName
+    ? offer.stickers
+      ? <><strong>{offer.modelName}</strong> with {stickers}</>
+      : <strong>{offer.modelName}</strong>
+    : stickers
+  return (
+    <div className="viewer-banner merge-banner restored-banner" role="status" aria-live="polite">
+      <span>Welcome back — reopened {what} from your last session.</span>
+      <button type="button" className="btn primary" onClick={offer.onDismiss}>
+        Got it
+      </button>
+      <button type="button" className="btn ghost" onClick={offer.onStartFresh}>
+        Start fresh
+      </button>
     </div>
   )
 }

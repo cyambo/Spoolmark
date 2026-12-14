@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { clearAutosave, readAutosave, writeAutosave } from '../lib/autosave'
 import { serializeProject } from '../lib/projectFile'
 import type { AppStore } from './useAppStore'
@@ -8,6 +8,19 @@ const SAVE_DELAY_MS = 600
 
 export type AutosaveState = 'restoring' | 'saved' | 'pending' | 'failed'
 
+/** What was reopened from the last session, for the "Restored" banner. */
+export interface RestoredSession {
+  modelName: string | null
+  stickers: number
+}
+
+export interface Autosave {
+  state: AutosaveState
+  /** The session just reopened, until the banner is dismissed; else null. */
+  restored: RestoredSession | null
+  dismissRestored: () => void
+}
+
 /** Only one restore per page load (React runs mount effects twice in development). */
 let restoreStarted = false
 
@@ -16,8 +29,10 @@ let restoreStarted = false
  * saves it shortly after every change, and warns before the tab closes only
  * if the latest changes couldn't be saved.
  */
-export function useAutosave(store: AppStore): AutosaveState {
+export function useAutosave(store: AppStore): Autosave {
   const [restoring, setRestoring] = useState(true)
+  const [restored, setRestored] = useState<RestoredSession | null>(null)
+  const dismissRestored = useCallback(() => setRestored(null), [])
   /** The last save: which project state it was for (buildProject is new for each), and whether it worked. */
   const [last, setLast] = useState<{ of: unknown; ok: boolean } | null>(null)
   const ready = !restoring
@@ -43,6 +58,7 @@ export function useAutosave(store: AppStore): AutosaveState {
       await store.loadProject(new File([json], 'autosave.spoolmark.json'))
       savedModel.current = model?.dataUrl ?? null
       const n = project.stickers?.length ?? 0
+      setRestored({ modelName: project.modelName ?? null, stickers: n })
       store.setStatus(
         `Restored your last session${project.modelName ? ` (${project.modelName})` : ''} · ${n} sticker${n === 1 ? '' : 's'}`,
       )
@@ -111,5 +127,5 @@ export function useAutosave(store: AppStore): AutosaveState {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [unsaved])
 
-  return state
+  return { state, restored, dismissRestored }
 }

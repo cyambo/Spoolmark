@@ -1062,6 +1062,11 @@ input[type='color'] {
   z-index: 5;
 }
 
+/* Below Undo / Redo, so they stay usable while it is up. */
+.restored-banner {
+  top: 4.25rem;
+}
+
 .merge-banner .btn {
   padding: 0.3rem 0.8rem;
   font-size: 0.82rem;

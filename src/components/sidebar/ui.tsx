@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
 import { SLIDER_KEYS, useNumericDraft, useRememberedOpen, type OpenHelp } from './uiState'
 
@@ -284,4 +284,68 @@ export function RotationControl({
 /** A control that can't be used right now, shown greyed out with the reason. */
 export function Reason({ children }: { children: ReactNode }) {
   return <span className="meta reason">{children}</span>
+}
+
+/**
+ * A modal yes / no question. Cancel (focused first), Esc and a click outside
+ * all answer no.
+ */
+export function ConfirmDialog({
+  open,
+  title,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  children,
+}: {
+  open: boolean
+  title: string
+  confirmLabel: string
+  onConfirm: () => void
+  onCancel: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    else if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog
+      ref={ref}
+      className="import-dialog"
+      aria-labelledby={titleId}
+      onClose={() => {
+        if (open) onCancel()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel()
+      }}
+    >
+      {open ? (
+        <form
+          method="dialog"
+          className="import-dialog-body"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onConfirm()
+          }}
+        >
+          <h2 id={titleId}>{title}</h2>
+          {children}
+          <div className="dialog-actions">
+            <button type="button" className="btn ghost" autoFocus onClick={onCancel}>
+              Cancel
+            </button>
+            <button type="submit" className="btn primary">
+              {confirmLabel}
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </dialog>
+  )
 }
