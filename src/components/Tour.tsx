@@ -46,8 +46,8 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        Pick your slicer, printer and nozzle. <strong>Saved printers</strong> keeps them for next
-        time.
+        Pick your slicer, printer and nozzle, and under <strong>Filament setup</strong> how it's
+        fed (an AMS, MMU3 and so on). <strong>Saved printers</strong> keeps them for next time.
       </p>
     ),
   },

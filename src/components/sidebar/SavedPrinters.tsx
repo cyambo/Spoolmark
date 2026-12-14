@@ -88,8 +88,8 @@ export function SavedPrinters({ store }: { store: AppStore }) {
         </button>
       </form>
       <p className="hint">
-        Saves the slicer target, printer, nozzle and filaments as they are now. Load puts them all
-        back.
+        Saves the slicer target, printer, filament setup, nozzle and filaments as they are now. Load
+        puts them all back.
       </p>
     </div>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { isWebSerialSupported } from '../../lib/td1s'
+import { MIN_FILAMENTS, setupShortName } from '../../lib/printerSetups'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { stickerMatchThicknessMm } from '../../lib/stickerFrame'
 import type { Filament } from '../../types'
@@ -125,8 +126,23 @@ export function FilamentsPanel({
           value={store.filamentSlotCount}
           onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
         />
-        <span className="meta">{store.filamentSlotCount} slots</span>
+        <span className="meta">
+          {store.filamentSetup
+            ? `${store.filamentSlotCount} of ${store.filamentCapacity} slots`
+            : `${store.filamentSlotCount} slots`}
+        </span>
       </label>
+      {store.printer && store.filamentSetup && (
+        <p className={`hint${store.filaments.length > store.filamentCapacity ? ' warn' : ''}`}>
+          {store.filaments.length > store.filamentCapacity
+            ? `More than the ${store.filamentCapacity} the ${store.printer.label} with ${setupShortName(store.filamentSetup)} holds: swap the rest by hand during the print.`
+            : `The ${store.printer.label} with ${setupShortName(store.filamentSetup)} holds ${store.filamentCapacity}.`}{' '}
+          Change it under <strong>Filament setup</strong> in the Printer panel.
+          {store.filaments.length <= store.filamentCapacity &&
+            store.filamentSetup.slots < MIN_FILAMENTS &&
+            ' Stickers need a second filament: without a multi-material unit, swap it by hand.'}
+        </p>
+      )}
 
       <label>
         Object filament

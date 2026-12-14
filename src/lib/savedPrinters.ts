@@ -13,6 +13,8 @@ export type SavedPrinter = {
   slicerTarget: SlicerTarget
   /** Printer preset id, or NO_PRINTER for "keep the slicer's printer". */
   printerId: string
+  /** The printer's filament setup (AMS, MMU3, …, or "custom"); missing = as last chosen. */
+  filamentSetupId?: string
   nozzleMm: number
   filaments: Filament[]
   /** Index into `filaments` of the object filament. */
@@ -43,6 +45,9 @@ function sanitizeOne(raw: unknown): SavedPrinter | null {
     name,
     slicerTarget,
     printerId: typeof r.printerId === 'string' && r.printerId ? r.printerId : NO_PRINTER,
+    ...(typeof r.filamentSetupId === 'string' && r.filamentSetupId
+      ? { filamentSetupId: r.filamentSetupId }
+      : {}),
     nozzleMm,
     filaments,
     baseFilamentIndex:

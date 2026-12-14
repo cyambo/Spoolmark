@@ -11,6 +11,7 @@ import {
   printersByBrand,
   type PrinterProfile,
 } from '../../lib/printerProfiles'
+import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import type { SlicerTarget } from '../../types'
 import { SavedPrinters } from './SavedPrinters'
 import { Panel, type OpenHelp } from './ui'
@@ -91,6 +92,26 @@ export function PrinterPanel({
           </optgroup>
         ))}
       </select>
+      {store.printer && (
+        <>
+          <label className="hint" htmlFor="printer-filament-setup">
+            Filament setup
+          </label>
+          <select
+            id="printer-filament-setup"
+            className="select-input"
+            value={store.filamentSetupId}
+            onChange={(e) => store.setFilamentSetupId(e.target.value)}
+          >
+            {setupsFor(store.printer.id).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+            <option value={CUSTOM_SETUP}>Custom (2–{MAX_FILAMENTS} filaments)</option>
+          </select>
+        </>
+      )}
       {store.printer && (
         <p className="hint">
           {store.slicerTarget === 'prusa'

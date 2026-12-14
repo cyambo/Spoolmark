@@ -357,8 +357,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            Set how many filaments your printer has (2–16). New projects start with three: White,
-            Black and Red.
+            Set how many filaments your printer has (2–16) with{' '}
+            <strong>Printer filament count</strong>. New projects start with three: White, Black and
+            Red. When you pick a printer and <strong>Filament setup</strong> in the Printer panel,
+            the panel shows how many that setup holds; you can still load more and swap them by
+            hand.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
@@ -393,6 +396,23 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             bigger than the printer you pick, a warning says by how much; press OK and export as
             usual.
           </dd>
+          <dt>Filament setup</dt>
+          <dd>
+            After picking a printer, choose how it is fed under <strong>Filament setup</strong>:
+            the printer alone, or with its multi-material units, such as one to four AMS on a Bambu
+            X1, P1, P2, H2 or X2, an AMS lite on an A1, or CFS units on a Creality K2. Printers whose
+            unit has its own preset (Prusa MK4S MMU3, Prusa XL 5T, Creality K1C CFS-C and so on) are
+            listed with it. The setup sets how many filaments it holds at once. A newly picked
+            printer starts on the smallest setup that holds your filaments, and keeps the setup you
+            last chose for it. When you have more filaments than the setup holds,{' '}
+            <strong>More filaments than the printer holds</strong> pops up: tick the ones to keep
+            and press <strong>Remove</strong>, press <strong>Keep all</strong> to keep them and swap
+            spools by hand during the print (it won't ask again for that setup), or, when a slicer,
+            printer or setup change caused it, <strong>Cancel</strong> to go back to the one you
+            had. <strong>Custom</strong> is for setups not listed (an AMS HT, for example).
+            Spoolmark needs at least two filaments, so a printer on its own still gets two: you
+            swap the second by hand.
+          </dd>
           <dt>Nozzle</dt>
           <dd>
             0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
@@ -401,8 +421,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Saved printers</dt>
           <dd>
             Keeps your printers for next time, at the top of the Printer panel. Type a name and
-            press <strong>Save current</strong> to save the slicer, Printer, Nozzle and your
-            filaments (with the object filament) as they are now. <strong>Load</strong> puts them
+            press <strong>Save current</strong> to save the slicer, Printer, Filament setup, Nozzle
+            and your filaments (with the object filament) as they are now. <strong>Load</strong> puts them
             all back; <strong>×</strong> deletes a saved printer. Saving under a name already in
             the list shows <strong>Update</strong> and replaces it. Saved printers are kept in this
             browser.
