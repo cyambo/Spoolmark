@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Sticker } from '../types'
 import { assertManifold, prepareBasePart } from './manifold'
-import { buildProjectedTexturedShell } from './projectedStickers'
+import { buildProjectedTexturedShell, buildRiserFromResolvedLayer } from './projectedStickers'
+import { resolveStandardStack, stickerLevelsTop } from './stickerStack'
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -123,6 +124,19 @@ export async function exportPrintableGlb(options: {
   const stack = { stickers, objectColorHex: baseColor }
   for (const sticker of stickers) {
     await buildTexturedSticker(baseGeometry, sticker, root, stack)
+  }
+
+  // Level top: the risers stickers sit on, in the model's colour.
+  if (stickers.some(stickerLevelsTop)) {
+    const layers = await resolveStandardStack({ baseGeometry, stickers, objectColorHex: baseColor })
+    for (const layer of layers) {
+      const geo = buildRiserFromResolvedLayer(layer)
+      if (!geo) continue
+      const name = `${layer.sticker.name} riser`
+      const mesh = new THREE.Mesh(geo, solidMaterial(baseColor, name))
+      mesh.name = name
+      root.add(mesh)
+    }
   }
 
   // Watertight-check every sticker solid Spoolmark built. Shells are only

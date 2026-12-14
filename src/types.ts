@@ -77,6 +77,12 @@ export interface Sticker {
    * Missing or 0 = square edges.
    */
   chamferMm?: number
+  /**
+   * Level top (colour / raise): where part of the sticker lies over stickers
+   * below it, build the rest up on a riser in the object filament so the
+   * whole top is level instead of stepping up over them. Missing = off.
+   */
+  levelTop?: boolean
   /** Shell thickness for color mode (mm), equal to raiseMm; also the TD match thickness */
   shellMm: number
   /**
