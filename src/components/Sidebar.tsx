@@ -1433,6 +1433,18 @@ export function Sidebar({
                 >
                   Drop bg
                 </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() =>
+                    void store.flattenColorsOnSelected().catch((err) =>
+                      store.setStatus(err instanceof Error ? err.message : 'Flatten failed'),
+                    )
+                  }
+                  title="Solid colours with hard edges: removes anti-aliasing, so soft edges don't print as an extra colour or a see-through fringe. Best for logos and flat art, not photos."
+                >
+                  Flatten
+                </button>
               </div>
 
               <div className="mode-row">

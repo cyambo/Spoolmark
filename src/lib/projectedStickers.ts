@@ -194,6 +194,7 @@ export function shellsByMix(
   inner: number,
   outer: number,
   chamfer?: ShellChamfer | null,
+  shellOptions?: Parameters<typeof buildProjectedShell>[5],
 ): Map<number, THREE.BufferGeometry> {
   const groups = new Map<string, { mix: number; lift: number; cells: number[] }>()
   for (let i = 0; i < mixOfCell.length; i++) {
@@ -213,7 +214,7 @@ export function shellsByMix(
   for (const { mix, lift, cells } of groups.values()) {
     const mask: { alpha: number }[] = Array.from({ length: mixOfCell.length }, () => ({ alpha: 0 }))
     for (const i of cells) mask[i].alpha = 255
-    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask, chamfer)
+    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask, chamfer, shellOptions)
     if (!shell) continue
     const list = perMix.get(mix) ?? []
     list.push(shell)
@@ -249,7 +250,7 @@ export async function buildProjectedTexturedShell(
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     const cells = Int16Array.from(mask, (m) => (m.alpha >= 24 ? 0 : -1))
     const chamfer = chamferForCells(field, sticker, cells)
-    return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer).get(0) ?? null
+    return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
   }
 
   const layers = await resolveStandardStack({
@@ -262,7 +263,7 @@ export async function buildProjectedTexturedShell(
   const layer = layers[index]
   const { indices, lifts } = assignmentsForLayer(layer)
   const chamfer = chamferForCells(layer.field, sticker, indices)
-  return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer).get(0) ?? null
+  return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
 }
 
 /**
