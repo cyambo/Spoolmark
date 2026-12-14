@@ -46,7 +46,14 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
   { keys: [',', '.'], what: 'Turn the brush in Sticker mode, or the selected sticker, 15°' },
-  { keys: [`${MOD}/Alt+scroll`], what: 'Resize the brush, or a sticker while moving it' },
+  { keys: ['Scroll', 'Ctrl+Middle-drag'], what: 'Zoom the 3D view' },
+  { keys: ['Drag', 'Middle-drag'], what: 'Turn the model' },
+  { keys: ['Right-drag', 'Shift+Middle-drag'], what: 'Pan (move the model across the view)' },
+  { keys: [`${MOD}+scroll`], what: 'Pan left / right' },
+  { keys: ['Shift+scroll'], what: 'Pan up / down' },
+  { keys: [`${MOD}+Alt+scroll`], what: 'Turn the model left / right' },
+  { keys: ['Shift+Alt+scroll'], what: 'Tilt the model up / down' },
+  { keys: ['Alt+scroll'], what: 'Resize the brush, or a sticker while moving it' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
   { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help' },
   { keys: ['?'], what: 'Open this help' },
@@ -115,7 +122,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>Drag</strong> to turn the model. <strong>Scroll</strong> to zoom.
+            The view moves like Blender's. <strong>Drag</strong> (or middle-drag) to turn the
+            model. <strong>Scroll</strong> (or <kbd>Ctrl</kbd>+middle-drag, or pinch on a trackpad)
+            to zoom. <strong>Right-drag</strong> (or <kbd>Shift</kbd>+middle-drag) to pan.
+          </li>
+          <li>
+            With the scroll wheel: <kbd>{MOD}</kbd>+scroll pans left / right,{' '}
+            <kbd>Shift</kbd>+scroll pans up / down, <kbd>{MOD}</kbd>+<kbd>Alt</kbd>+scroll turns
+            the model left / right and <kbd>Shift</kbd>+<kbd>Alt</kbd>+scroll tilts it up / down.{' '}
+            <kbd>Alt</kbd>+scroll resizes the brush in Sticker mode.
+          </li>
+          <li>
+            The <strong>Controls</strong> box at the bottom right of the view sums these up. Click
+            its <strong>Controls</strong> header to collapse it; click again to open it. It
+            remembers which you chose.
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to
@@ -123,7 +143,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Reset view</strong> (Model panel) turns the model back to the top view at its
-            normal size.
+            normal size, centred.
           </li>
           <li>Click a sticker on the model to select it.</li>
           <li>
@@ -186,7 +206,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <ul>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
-            <kbd>{MOD}</kbd>/<kbd>Alt</kbd>+scroll resizes it while you move it.
+            <kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
           <li>
             <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy on top of the stack.
