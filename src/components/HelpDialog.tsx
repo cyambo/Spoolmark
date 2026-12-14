@@ -101,6 +101,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </ol>
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
+            Your work is saved in this browser as you go and reopens next time.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
             the view.
@@ -331,8 +332,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            Set how many filaments your printer has (2–16). New projects start with three: White,
-            Black and Red.
+            List one filament per slot on your printer, 2 to 16 (the count is shown above the
+            list). New projects start with three: White, Black and Red. Remove one with ×.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
@@ -420,6 +421,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             account.
           </li>
           <li>The one network request is a Google Font you choose to load for a text sticker.</li>
+          <li>
+            <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in
+            this browser's storage as you work, and opens again next time. The Model panel shows{' '}
+            <strong>Saved in this browser</strong> when it is up to date. Closing the tab only warns
+            if the latest changes aren't saved yet. Autosave stays on this computer and browser:
+            use <strong>Save project</strong> for a file you can move or share.
+          </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).
             Small mesh problems are repaired on load.

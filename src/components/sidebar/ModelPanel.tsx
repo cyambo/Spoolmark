@@ -1,10 +1,26 @@
 import { useEffect, useRef } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
+import type { AutosaveState } from '../../hooks/useAutosave'
 import { downloadProjectJson } from '../../lib/projectFile'
 import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
 import { Panel, type OpenHelp } from './ui'
 
-export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHelp }) {
+const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
+  restoring: 'Restoring your last session…',
+  pending: 'Saving in this browser…',
+  saved: 'Saved in this browser',
+  failed: "Autosave failed — use Save project to keep your work",
+}
+
+export function ModelPanel({
+  store,
+  autosave,
+  onHelp,
+}: {
+  store: AppStore
+  autosave: AutosaveState
+  onHelp: OpenHelp
+}) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const replaceDialog = useRef<HTMLDialogElement>(null)
@@ -80,6 +96,15 @@ export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHel
           Open…
         </button>
       </div>
+      {(store.modelUrl || store.stickers.length > 0) && (
+        <p
+          className={`meta autosave-state${autosave === 'failed' ? ' warn' : ''}`}
+          role="status"
+          title="Spoolmark keeps the open project in this browser and reopens it next time. Use Save project for a file you can move or share."
+        >
+          {AUTOSAVE_LABEL[autosave]}
+        </p>
+      )}
       <p className="hint">
         Drag to turn the model, scroll to zoom. Press <kbd>?</kbd> for help and keyboard shortcuts.
       </p>

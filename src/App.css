@@ -265,7 +265,8 @@ body.resizing-sidebar {
   line-height: 1.4;
 }
 
-.hint.warn {
+.hint.warn,
+.autosave-state.warn {
   color: var(--accent-deep);
 }
 

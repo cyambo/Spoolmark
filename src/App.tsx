@@ -9,6 +9,7 @@ import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
+import { useAutosave } from './hooks/useAutosave'
 import { isSupportedModelFile } from './lib/loadModelGeometry'
 import { clampSize, wrapRotation } from './lib/stickerSize'
 import './App.css'
@@ -115,6 +116,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export default function App() {
   const store = useAppStore()
+  const autosave = useAutosave(store)
   const geometryRef = useRef<THREE.BufferGeometry | null>(null)
   // State (not only a ref) so the sidebar re-renders once the model's
   // geometry is ready: its previews and exports work on it.
@@ -349,6 +351,7 @@ export default function App() {
       />
       <Sidebar
         store={store}
+        autosave={autosave}
         geometry={geometry}
         onOpenHelp={openHelp}
         themePreference={theme.preference}

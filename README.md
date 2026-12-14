@@ -20,7 +20,7 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 ## How it works
 
 1. Upload an **STL**, **OBJ** or **3MF**
-2. Set how many filaments your printer has (2–16). New projects start with three: **White** (the object filament), **Black** and **Red**
+2. List the filaments your printer has, one per slot (2–16): add them below the list and remove them with ×. New projects start with three: **White** (the object filament), **Black** and **Red**
 2. Load filaments: manual colors, **TD-1S** via Web Serial, or **Browse FilamentColors…** — no TD-1 needed. Browse by brand or material (or search), optionally only swatches with a TD value. Measured brand colors are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see [public/data/README.md](public/data/README.md)). Where FilamentColors lists a TD (mm, HueForge scale) it is imported as an approximate TD, shown as `~` — a TD-1 scan or a typed TD replaces it; swatches without one fall back to the color-based estimate.
 3. Choose the **object filament** (what the model itself prints in) — sticker matching uses TD + color as they appear over that base
 4. Place any image (PNG / JPEG / WebP / SVG) or typed **text** — the preview **posterizes** to mixes of those filaments
@@ -47,6 +47,7 @@ The selected sticker's settings are in five foldable sections, in the order you 
 - **Image** — **Flip H/V**, **Replace image**, and under More **Drop bg** (near-white → transparent) and **Flatten**
 - **Text stickers** — type words, pick color / bold and a font (built-in, any font installed on your computer, a font file you pick, or a Google Font loaded on request), place like an image. The text and font are kept with the sticker: its **Text** section edits them and **Update text** redraws it (undoing flips, Drop bg and Flatten). Font files aren't saved in the project; choose the file again to redraw after reopening.
 - **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, slicer target and the model
+- **Autosave** — the open project (model, stickers, filaments) is kept in the browser's IndexedDB as you work and reopens on the next visit; the Model panel shows **Saved in this browser**. Closing the tab only warns if the latest changes aren't saved yet. It never leaves the browser; use **Save project** for a file.
 - **Replace model** — opening another model removes the stickers on the current one (they can't be undone), so when there are any Spoolmark asks first. Cancel keeps the model and its stickers.
 - **Hide** (H) — hide a sticker in the 3D view to see what's under it. Hidden stickers are still exported and still count in the stack.
 - **Lock** (L) — clicks in the view pass through a locked sticker to whatever is below; it can't be moved, edited or deleted (Clear all keeps it) until unlocked.

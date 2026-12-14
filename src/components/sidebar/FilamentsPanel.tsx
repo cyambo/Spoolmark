@@ -116,19 +116,6 @@ export function FilamentsPanel({
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
       <label>
-        Printer filament count
-        <input
-          type="range"
-          min={2}
-          max={16}
-          step={1}
-          value={store.filamentSlotCount}
-          onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
-        />
-        <span className="meta">{store.filamentSlotCount} slots</span>
-      </label>
-
-      <label>
         Object filament
         <select
           className="select-input"
@@ -146,6 +133,10 @@ export function FilamentsPanel({
       <p className="hint">
         The model prints in this filament. Sticker mixes are matched using TD + color as they
         appear over it ({mixPaletteSize} mix colors available).
+      </p>
+      <p className="hint">
+        {store.filaments.length} of 16 filaments: one per slot on your printer. Add them below; ×
+        removes one (at least 2).
       </p>
       <ul className="filament-list">
         {store.filaments.map((f, i) => (

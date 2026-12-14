@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
+import type { AutosaveState } from '../hooks/useAutosave'
 import { useStickerCheck } from '../hooks/useStickerCheck'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
@@ -25,12 +26,15 @@ const THEME_OPTIONS: [ThemePreference, string, string][] = [
 
 export function Sidebar({
   store,
+  autosave,
   geometry,
   onOpenHelp,
   themePreference,
   onThemePreference,
 }: {
   store: AppStore
+  /** Whether the open project is saved in this browser. */
+  autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
@@ -65,7 +69,7 @@ export function Sidebar({
           </button>
         </header>
 
-        <ModelPanel store={store} onHelp={onOpenHelp} />
+        <ModelPanel store={store} autosave={autosave} onHelp={onOpenHelp} />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <ExportPanel
