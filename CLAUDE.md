@@ -30,3 +30,22 @@ When a new version is released (the `version` in `package.json` goes up and the 
 - List the main changes since their last version in plain words, taken from that release's `CHANGELOG.md` section. Keep it short and link to the full changelog for the rest.
 - Ask if they want to see the tour again, with a **Take the tour** button that starts `Tour.tsx` and a button to close the message.
 - Every release must update the message's text in the same change as the version bump, and the tour and help screen must already match the release (see above), so the tour they are offered shows what changed.
+
+## Bug report diagnostics
+
+The footer's **Report a bug** link opens a GitHub issue with a Diagnostics
+section built by `bugReportDiagnostics` in `src/lib/bugReport.ts` (called from
+`src/components/Sidebar.tsx`).
+
+When you add a new option, mode, setting, export target, input type or
+feature that could change how the app behaves, add it to the diagnostics
+when it would help someone reproduce a bug:
+
+- Add a field to `BugReportInfo`, a line in `bugReportDiagnostics`, and pass
+  the value from `Sidebar.tsx`.
+- Show settings that apply to one mode only when that mode is on, as
+  the slicer target is.
+- Report settings and counts, never user content: no file names, image data,
+  text sticker contents or model data.
+- Update `src/lib/bugReport.test.ts` to cover the new line.
+- Keep it short: the whole issue link should stay well under about 8 KB.
