@@ -13,6 +13,7 @@ notices generator (`scripts/generate-third-party-notices.mjs`) as well.
 | `drip bracvelet.stl` | Drip bracelet | Made for Spoolmark by the project's author | Same as Spoolmark |
 | `horror vertical.stl` | Horror relief, vertical | Made for Spoolmark by the project's author | Same as Spoolmark |
 | `shapes/*.stl` | Generated test models: `grooved-sphere`, `fluted-vase`, `mug`, `holed-plate`, `terraces`, `wave-tile`, `saddle`, `torus`, `pen`, `gem`. Built in code by `src/lib/testShapes.ts` (which says what each one tests); rebuild with `npm run fixtures:shapes` | Made for Spoolmark | Same as Spoolmark |
+| `models/*.stl` | Procedural test models for the end-to-end and slicer tests: `thin_plate`, `nail`, `gear`, `noisy_sphere`, `open_bowl`, `tiny_cube`, `huge_block`, `ribbed_block`. Built in code by `src/lib/testModels.ts` (which says what each one tests); rebuild with `npm run fixtures:models` | Made for Spoolmark | Same as Spoolmark |
 | `stickers/*.png` | Small generated test images (solids, stripes, crosses, a checker, a gradient) | Made for Spoolmark | Same as Spoolmark |
 
 `BrainV3.stl` stays under CC BY-SA 4.0 on its own. That licence covers this model only,

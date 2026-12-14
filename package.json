@@ -17,7 +17,9 @@
     "data:printers": "tsx scripts/update-printer-profiles.ts",
     "fixtures:shapes": "tsx scripts/generate-test-shapes.ts",
     "test:unit": "node scripts/run-tests.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:slicer": "playwright test e2e/slicer.spec.ts",
+    "fixtures:models": "tsx scripts/make-test-models.ts"
   },
   "dependencies": {
     "@fontsource-variable/sora": "^5.3.1",

@@ -3,67 +3,10 @@
  * sticker on it, change it, undo, export 3MF and GLB, save the project and
  * open it again. Fails on any console error along the way.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
-
-const BENCHY = 'public/fixtures/benchy.stl'
-const CHECKER = 'public/fixtures/stickers/checker.png'
-
-function watchErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(String(e)))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  return errors
-}
-
-async function openApp(page: Page) {
-  // Skip the first-visit notices and the tour.
-  await page.addInitScript(() => {
-    for (const key of ['spoolmark.alphaNoticeSeen', 'spoolmark.mobileNoticeSeen', 'spoolmark.tourSeen']) {
-      localStorage.setItem(key, '1')
-    }
-  })
-  await page.goto('/')
-  // The keyboard shortcuts are live once the app has drawn.
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
-}
-
-async function loadModel(page: Page) {
-  await page.locator('input[type=file][accept^=".stl"]').setInputFiles(BENCHY)
-  await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add sticker image' })).toBeEnabled()
-}
-
-/** Pick an image and click the middle of the model with it. */
-async function placeSticker(page: Page) {
-  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
-  // Choose colours shows the image at a few Mix colors settings first.
-  await page.getByRole('button', { name: 'Place sticker' }).click()
-  await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
-  const canvas = page.locator('canvas').first()
-  const box = (await canvas.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  // Hover first: placement follows the hover point, as with a real mouse.
-  await page.mouse.move(x - 10, y)
-  await page.mouse.move(x, y)
-  await page.mouse.click(x, y)
-  await expect(page.getByRole('button', { name: /Done placing \(1\)/ })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.sticker-list > li')).toHaveCount(1)
-}
-
-async function download(page: Page, button: string | RegExp) {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: button }).click(),
-  ])
-  const path = await file.path()
-  return { name: file.suggestedFilename(), bytes: new Uint8Array(fs.readFileSync(path)) }
-}
+import { download, loadModel, openApp, placeSticker, stickerCount, watchErrors } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
   const errors = watchErrors(page)
@@ -133,6 +76,31 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
 
+  expect(errors).toEqual([])
+})
+
+test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page, 2)
+  expect(await stickerCount(page)).toBe(2)
+
+  // Two stamps: the app offers to merge them into one group.
+  await page.getByRole('button', { name: 'Merge into one' }).click()
+  await expect(page.locator('.group-bar')).toContainText('Group of 2')
+  await page.getByRole('button', { name: 'Ungroup', exact: true }).click()
+  await expect(page.locator('.group-bar')).toHaveCount(0)
+  expect(await stickerCount(page)).toBe(2)
+
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  await expect.poll(() => stickerCount(page)).toBe(3)
+  await page.getByRole('button', { name: 'Delete sticker' }).click()
+  await expect.poll(() => stickerCount(page)).toBe(2)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(() => stickerCount(page)).toBe(3)
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await expect.poll(() => stickerCount(page)).toBe(2)
   expect(errors).toEqual([])
 })
 

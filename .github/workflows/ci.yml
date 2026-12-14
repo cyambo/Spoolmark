@@ -42,11 +42,37 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: End-to-end smoke tests
-        run: npm run test:e2e
+        run: npx playwright test e2e/smoke.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  slicer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium and PrusaSlicer
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends prusa-slicer
+          prusa-slicer --help | head -1
+      - name: Slice exported 3MFs
+        run: npm run test:slicer
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: slicer-report
           path: |
             playwright-report/
             test-results/
