@@ -128,7 +128,15 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             it from edits.
           </li>
           <li>
-            Stickers stack in list order, bottom to top. Overlapping stickers print as real layers.
+            Stickers stack in list order, bottom to top. Overlapping stickers print as real layers:
+            where a sticker lies over one below it, that part stands higher by the lower sticker's
+            thickness.
+          </li>
+          <li>
+            <strong>Level top</strong> (colour and raise) keeps a sticker's top level instead: the
+            parts not over a lower sticker are built up on a riser in the object filament, so the
+            whole sticker sits at the height of its highest part. It has no effect on a sticker with
+            nothing under it, or on a <strong>Flush</strong> sticker.
           </li>
           <li>
             <strong>Raise</strong> embosses a sticker. <strong>Flush</strong> sinks it into the model

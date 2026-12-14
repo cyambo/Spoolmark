@@ -6,6 +6,9 @@ import { matchColorHex, quantizeStickerToPalette } from './color'
 import {
   assignmentsForLayer,
   cellLiftsFor,
+  riserCells,
+  stickerLifts,
+  type StickerRiser,
   loadImageData,
   sampleImageData,
   resolveFilamentStack,
@@ -115,6 +118,18 @@ export function projectFieldForSticker(
   return projectStickerFieldCached(baseGeometry, sticker, options?.gridOverride)
 }
 
+export type PreviewPatchOptions = {
+  ghost?: boolean
+  extraOffsetMm?: number
+  /** Lower stack layers: each sample rides the same lift the export gives it. */
+  lowerLayers?: ResolvedStackLayer[]
+  /**
+   * The cells that print (gridW * gridH), from the resolved layer; used in
+   * place of the image's alpha mask when it matches this field's grid.
+   */
+  cellMask?: readonly { alpha: number }[]
+}
+
 /**
  * Viewer sticker mesh: the export field's top surface (outer shell offset),
  * textured with the sticker image, with side walls down to the shell's inner
@@ -124,18 +139,22 @@ export function projectFieldForSticker(
 export async function buildProjectedPreviewPatch(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
-  options?: {
-    ghost?: boolean
-    extraOffsetMm?: number
-    /** Lower stack layers: each sample rides the same lift the export gives it. */
-    lowerLayers?: ResolvedStackLayer[]
-    /**
-     * The cells that print (gridW * gridH), from the resolved layer; used in
-     * place of the image's alpha mask when it matches this field's grid.
-     */
-    cellMask?: readonly { alpha: number }[]
-  },
+  options?: PreviewPatchOptions,
 ): Promise<THREE.BufferGeometry | null> {
+  const { patch, riser } = await buildProjectedPreviewParts(baseGeometry, sticker, options)
+  riser?.dispose()
+  return patch
+}
+
+/**
+ * The viewer's sticker mesh (see buildProjectedPreviewPatch) and, with Level
+ * top, the riser it sits on (drawn in the object's colour), or null.
+ */
+export async function buildProjectedPreviewParts(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Sticker,
+  options?: PreviewPatchOptions,
+): Promise<{ patch: THREE.BufferGeometry | null; riser: THREE.BufferGeometry | null }> {
   const ghost = !!options?.ghost
   const gridOverride = ghost ? ghostGridOverride(sticker) : undefined
   const field = projectFieldForSticker(baseGeometry, sticker, { gridOverride })
@@ -154,27 +173,70 @@ export async function buildProjectedPreviewPatch(
       mask = undefined
     }
   }
+  const printed = (i: number) => !mask || mask[i].alpha >= 24
   // A raise chamfer slopes the top the viewer draws; an inset's is under the
   // surface.
   let vertexDrop: Float32Array | undefined
   if (mask && stickerChamfer(sticker)?.side === 'outer') {
-    vertexDrop = shellChamferFor(field, sticker, (i) => mask![i].alpha >= 24, 'edge')?.drop
+    vertexDrop = shellChamferFor(field, sticker, printed, 'edge')?.drop
   }
   // Only the cells that print get a top, as in the export: a clear cell drawn
   // as an invisible top beside a printed one hid nothing, but let the
   // viewer's walls disagree with the print's.
-  // Same per-cell lift as the export: over lower stickers and over its own laps.
-  const cellLift = cellLiftsFor(field, sticker, options?.lowerLayers ?? [])
-  return buildProjectedPatch(field, outer + extra, mask, {
+  // Same per-cell lift as the export: over lower stickers and over its own laps
+  // (and, with Level top, up to one level).
+  const { lifts: cellLift, riser } = stickerLifts(field, sticker, options?.lowerLayers ?? [], printed)
+  // The export's guide (without the preview's small extra offset), so the
+  // top drawn over a groove is the top that prints.
+  const foldGuide = stickerFoldGuide(field, inner, outer, cellLift)
+  const patch = buildProjectedPatch(field, outer + extra, mask, {
     offsetMode: 'normal',
     cellLift,
-    // The export's guide (without the preview's small extra offset), so the
-    // top drawn over a groove is the top that prints.
-    foldGuide: stickerFoldGuide(field, inner, outer, cellLift),
+    foldGuide,
     vertexDrop,
     // An inset's walls are inside the model; only raise and color stand proud.
     wallBaseOffset: Math.max(0, inner) + extra,
     wallMask: mask,
+  })
+  return {
+    patch,
+    riser: riser ? buildRiserShell(field, sticker, cellLift, riser, printed) : null,
+  }
+}
+
+/** How far into the model a level-top riser starts (mm), so it fuses like a raise. */
+export const RISER_FLOOR_MM = -0.08
+
+/**
+ * Level top: the riser a sticker sits on, one closed solid for the object
+ * filament from just inside the model up to the sticker's floor, under every
+ * printed cell lifted clear of what is below it. Where it reaches over the
+ * edge of a sticker below (a chamfer), it overlaps that sticker: the 3MF puts
+ * risers before every sticker, so the sticker is the part the slicer keeps.
+ * Shares the sticker's fold guide, so its top meets the sticker's floor.
+ */
+export function buildRiserShell(
+  field: ProjectionField,
+  sticker: Parameters<typeof shellOffsets>[0],
+  lifts: ArrayLike<number>,
+  riser: StickerRiser,
+  printed: (i: number) => boolean,
+): THREE.BufferGeometry | null {
+  const cells = riserCells(riser, printed)
+  if (!cells.includes(1)) return null
+  const { inner, outer } = shellOffsets(sticker)
+  const mask = Array.from(cells, (c) => ({ alpha: c ? 255 : 0 }))
+  return buildProjectedShell(field, RISER_FLOOR_MM, inner + riser.level, mask, null, {
+    foldGuide: stickerFoldGuide(field, inner, outer, lifts),
+  })
+}
+
+/** A resolved layer's level-top riser, or null (Level top off, or nothing under it). */
+export function buildRiserFromResolvedLayer(layer: ResolvedStackLayer): THREE.BufferGeometry | null {
+  if (!layer.riser) return null
+  return buildRiserShell(layer.field, layer.sticker, layer.lifts, layer.riser, (i) => {
+    const cell = layer.cells[i]
+    return !!cell && cell.alpha >= 24
   })
 }
 

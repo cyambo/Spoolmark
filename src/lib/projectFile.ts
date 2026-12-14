@@ -138,6 +138,7 @@ export function parseProject(json: string): ParsedProject {
       mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
       noWrapBack: s.noWrapBack === true ? true : undefined,
       cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
+      levelTop: s.levelTop === true ? true : undefined,
       chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
       colorPins: sanitizeColorPins(s.colorPins),
       solidFilamentId:
