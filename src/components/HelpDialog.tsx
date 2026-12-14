@@ -7,7 +7,7 @@ const TOPICS: { id: TopicId; label: string }[] = [
   { id: 'start', label: 'Getting started' },
   { id: 'view', label: '3D view' },
   { id: 'stickers', label: 'Stickers' },
-  { id: 'filament', label: 'Filament mode' },
+  { id: 'filament', label: 'Filaments' },
   { id: 'export', label: 'Export' },
   { id: 'keys', label: 'Shortcuts' },
   { id: 'privacy', label: 'Privacy & files' },
@@ -50,19 +50,15 @@ function Topic({ id }: { id: TopicId }): ReactNode {
       return (
         <>
           <p>
-            Spoolmark puts image and text stickers on 3D models for printing. Pick a mode in the{' '}
-            <strong>Mode</strong> panel on the right:
+            Spoolmark puts image and text stickers on 3D models for printing. Sticker colours are
+            matched to the filaments your printer has, and the export is a 3MF for Orca, Bambu
+            Studio or PrusaSlicer.
           </p>
-          <dl className="help-defs">
-            <dt>Standard</dt>
-            <dd>Full-colour stickers, exported as a textured GLB.</dd>
-            <dt>Filament</dt>
-            <dd>
-              Stickers matched to the filaments your printer has, exported as a 3MF for Orca, Bambu
-              Studio or PrusaSlicer.
-            </dd>
-          </dl>
           <ol>
+            <li>
+              Set up your filaments in the <strong>Filaments</strong> panel. The first time, it
+              has White (the object filament), Black and Red; change them to the spools you have.
+            </li>
             <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
               3D view.
@@ -131,7 +127,7 @@ function Topic({ id }: { id: TopicId }): ReactNode {
           </li>
           <li>
             <strong>Raise</strong> embosses a sticker. <strong>Flush</strong> sinks it into the model
-            so its top is level with the surface (Filament mode + 3MF).
+            so its top is level with the surface (3MF only; the full-color GLB is not cut).
           </li>
           <li>
             Where a raised sticker is thicker than a groove under it is wide, its top is smoothed
@@ -144,7 +140,10 @@ function Topic({ id }: { id: TopicId }): ReactNode {
     case 'filament':
       return (
         <ul>
-          <li>Set how many filaments your printer has (2–16).</li>
+          <li>
+            Set how many filaments your printer has (2–16). New projects start with three: White,
+            Black and Red.
+          </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
@@ -171,14 +170,18 @@ function Topic({ id }: { id: TopicId }): ReactNode {
     case 'export':
       return (
         <dl className="help-defs">
-          <dt>GLB (Standard)</dt>
-          <dd>A textured model with full-colour stickers.</dd>
           <dt>3MF for Orca / Bambu Studio</dt>
           <dd>Physical filaments plus mixed-filament slots.</dd>
           <dt>3MF for PrusaSlicer</dt>
           <dd>
             Each colour becomes a solid extruder slot. Open it as a project; if asked about multiple
             parts, load them as separate objects.
+          </dd>
+          <dt>Download full-color GLB</dt>
+          <dd>
+            A textured model whose stickers keep the image's own colours instead of filament mixes,
+            for full-colour printers, print services and renders. The model is in the object
+            filament's colour. Flush stickers are not cut into the model.
           </dd>
           <dt>Printer</dt>
           <dd>

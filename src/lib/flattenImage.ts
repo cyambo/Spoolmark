@@ -3,9 +3,9 @@
  * either fully clear or fully opaque in one of the image's main colours.
  *
  * Anti-aliased edges are half-transparent, or a blend of the two colours
- * either side. Matched pixel by pixel they print as a muddy third colour (in
- * filament mode often the object filament itself), and in standard mode they
- * leave a see-through fringe. Flattening snaps them to one side.
+ * either side. Matched pixel by pixel they print as a muddy third colour
+ * (often the object filament itself), and in the full-color GLB they leave a
+ * see-through fringe. Flattening snaps them to one side.
  */
 
 type Rgb = [number, number, number]

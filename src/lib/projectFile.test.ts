@@ -9,9 +9,7 @@ import {
 
 const sample: SpoolmarkProject = {
   version: 2,
-  colorMode: 'filament',
   slicerTarget: 'prusa',
-  baseColor: '#AABBCC',
   baseFilamentId: 'f1',
   filaments: [
     { id: 'f1', name: 'White', color: '#FFFFFF', source: 'manual' },
@@ -43,7 +41,7 @@ const sample: SpoolmarkProject = {
   const parsed = parseProject(json)
   assert.equal(parsed.version, 2)
   assert.equal(parsed.legacyNormalized, false)
-  assert.equal(parsed.colorMode, 'filament')
+  assert.equal('colorMode' in parsed, false)
   assert.equal(parsed.slicerTarget, 'prusa')
   assert.equal(parsed.stickers.length, 1)
   assert.equal(parsed.stickers[0]!.name, 'Logo')
@@ -86,6 +84,9 @@ const sample: SpoolmarkProject = {
   }
   const parsed = parseProject(JSON.stringify(legacy))
   assert.equal(parsed.legacyNormalized, true)
+  // Projects saved with the old Standard mode still open; the mode and base colour are dropped.
+  assert.equal('colorMode' in parsed, false)
+  assert.equal('baseColor' in parsed, false)
   assert.equal(parsed.stickers[0]!.shellMm, 0.4)
   assert.equal(parsed.stickers[0]!.cellMm, undefined)
 }

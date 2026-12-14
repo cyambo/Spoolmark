@@ -3,7 +3,6 @@ import { bugReportDiagnostics, bugReportUrl, ISSUES_NEW_URL, type BugReportInfo 
 
 const info: BugReportInfo = {
   commit: 'abc1234',
-  colorMode: 'filament',
   slicerTarget: 'orca',
   modelKind: 'stl',
   stickerCount: 3,
@@ -24,8 +23,7 @@ assert.match(diag, /Slicer target: orca/)
 assert.match(diag, /Filaments: 4/)
 assert.match(diag, /Stickers: 3/)
 
-const standard = bugReportDiagnostics({ ...info, colorMode: 'standard', modelKind: null })
-assert.doesNotMatch(standard, /Slicer target/)
-assert.match(standard, /Model: none loaded/)
+const noModel = bugReportDiagnostics({ ...info, modelKind: null })
+assert.match(noModel, /Model: none loaded/)
 
 console.log('bugReport tests passed')

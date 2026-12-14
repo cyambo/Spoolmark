@@ -311,9 +311,7 @@ function testStackClearsChamferedTop() {
 function testProjectFileRoundTrip() {
   const project: SpoolmarkProject = {
     version: 2,
-    colorMode: 'filament',
     slicerTarget: 'orca',
-    baseColor: '#AABBCC',
     baseFilamentId: null,
     filaments: [],
     stickers: [sampleSticker({ chamferMm: 0.6 }), sampleSticker({ id: 'b' })],

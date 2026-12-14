@@ -5,9 +5,9 @@
  * - Thin detail: parts of the sticker narrower than one extrusion line (the
  *   nozzle width). A slicer drops or smears them.
  * - Thin gaps: holes and slots in the sticker narrower than a line. They close up.
- * - Thin colour areas (filament mode): a colour region narrower than a line,
+ * - Thin colour areas: a colour region narrower than a line,
  *   inside the sticker. It prints in a neighbouring colour or not at all.
- * - Specks (filament mode): islands of one colour smaller than about two line
+ * - Specks: islands of one colour smaller than about two line
  *   widths squared. Too small to print as their colour; each one still costs
  *   a tool change on that layer.
  *

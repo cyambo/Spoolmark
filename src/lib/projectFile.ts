@@ -1,4 +1,4 @@
-import type { AppColorMode, Filament, SlicerTarget, Sticker } from '../types'
+import type { Filament, SlicerTarget, Sticker } from '../types'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
@@ -10,9 +10,7 @@ export const PROJECT_MIME = 'application/x-spoolmark-project+json'
 
 export interface SpoolmarkProject {
   version: typeof PROJECT_VERSION
-  colorMode: AppColorMode
   slicerTarget: SlicerTarget
-  baseColor: string
   baseFilamentId: string | null
   filaments: Filament[]
   stickers: Sticker[]
@@ -150,10 +148,8 @@ export function parseProject(json: string): ParsedProject {
   return {
     version: PROJECT_VERSION,
     legacyNormalized: version === 1,
-    colorMode: raw.colorMode === 'filament' ? 'filament' : 'standard',
     slicerTarget:
       raw.slicerTarget === 'bambu' || raw.slicerTarget === 'prusa' ? raw.slicerTarget : 'orca',
-    baseColor: typeof raw.baseColor === 'string' ? raw.baseColor : '#D8D2C8',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
     filaments: sanitizeFilaments(raw.filaments),
     stickers,

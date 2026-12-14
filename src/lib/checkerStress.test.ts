@@ -6,7 +6,7 @@
  * - a cell that would print the object filament straight on the model is
  *   left empty, so fringes don't turn into stray tiles;
  * - export shells stay watertight where squares meet at a corner;
- * - textured (Standard) walls take a printed cell's colour, not a clear pixel;
+ * - textured (full-color GLB) walls take a printed cell's colour, not a clear pixel;
  * - Flatten leaves one solid colour and hard edges.
  *
  * Node has no canvas: a small stand-in decodes registered images.

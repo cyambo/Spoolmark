@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import type { Filament, Sticker } from '../types'
+import type { Sticker } from '../types'
 import { assertManifold, prepareBasePart } from './manifold'
-import { buildMixPartsFromResolvedLayer, buildProjectedTexturedShell } from './projectedStickers'
-import { resolveFilamentStack } from './stickerStack'
+import { buildProjectedTexturedShell } from './projectedStickers'
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -76,21 +75,22 @@ export function gltfExportMatrix(up: 'y' | 'z'): THREE.Matrix4 {
   return m
 }
 
+/**
+ * Full-colour GLB: the model in one solid colour (the object filament's) with
+ * each sticker as a textured shell that keeps the image's own colours, for
+ * full-colour printers, print services and renders.
+ */
 export async function exportPrintableGlb(options: {
   baseGeometry: THREE.BufferGeometry
   baseColor: string
   baseName: string
   stickers: Sticker[]
-  filaments?: Filament[]
-  objectFilament?: Filament | null
   /**
    * The model file's up axis: STL is Z-up, OBJ Y-up. The GLB is written the
    * way glTF defines it (metres, +Y up), so viewers and Blender show the
    * model upright and at its real size. Default 'z'.
    */
   modelUp?: 'y' | 'z'
-  /** standard = textured full color; filament = quantized meshes */
-  colorMode?: 'standard' | 'filament'
   filename?: string
 }): Promise<{
   /** Why the uploaded model failed the watertight check; it was exported as-is. */
@@ -101,10 +101,7 @@ export async function exportPrintableGlb(options: {
     baseColor,
     baseName,
     stickers,
-    filaments = [],
-    objectFilament = null,
     modelUp = 'z',
-    colorMode = 'standard',
     filename = 'spoolmark.glb',
   } = options
 
@@ -123,41 +120,9 @@ export async function exportPrintableGlb(options: {
   base.name = baseLabel
   root.add(base)
 
-  if (colorMode === 'standard') {
-    const stack = { stickers, objectColorHex: baseColor }
-    for (const sticker of stickers) {
-      await buildTexturedSticker(baseGeometry, sticker, root, stack)
-    }
-  } else if (filaments.length > 0) {
-    const resolved = await resolveFilamentStack({
-      baseGeometry,
-      stickers,
-      filaments,
-      objectFilament: objectFilament ?? filaments[0] ?? null,
-    })
-    for (let i = 0; i < resolved.length; i++) {
-      const layer = resolved[i]
-      const byMix = buildMixPartsFromResolvedLayer(layer)
-      if (byMix.size === 0) {
-        throw new Error(`Sticker "${layer.sticker.name}" produced no printable mesh`)
-      }
-      const group = new THREE.Group()
-      group.name = layer.sticker.name
-      for (const [mi, geo] of byMix) {
-        const mix = layer.mixes[mi]
-        if (!mix) {
-          geo.dispose()
-          continue
-        }
-        const name = mix.isPure
-          ? `filament_${mix.components[0].filamentIndex + 1}`
-          : `mix_${mix.id}`
-        const mesh = new THREE.Mesh(geo, solidMaterial(mix.color, name))
-        mesh.name = `${layer.sticker.name}_${name}`
-        group.add(mesh)
-      }
-      root.add(group)
-    }
+  const stack = { stickers, objectColorHex: baseColor }
+  for (const sticker of stickers) {
+    await buildTexturedSticker(baseGeometry, sticker, root, stack)
   }
 
   // Watertight-check every sticker solid Spoolmark built. Shells are only

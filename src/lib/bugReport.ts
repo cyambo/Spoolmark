@@ -8,7 +8,6 @@ export const ISSUES_NEW_URL = 'https://github.com/cyambo/Spoolmark/issues/new'
 
 export interface BugReportInfo {
   commit: string
-  colorMode: string
   slicerTarget: string
   modelKind: string | null
   stickerCount: number
@@ -24,12 +23,11 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
-    `Mode: ${info.colorMode}`,
+    `Slicer target: ${info.slicerTarget}`,
+    `Filaments: ${info.filamentCount}`,
+    `Model: ${info.modelKind ?? 'none loaded'}`,
+    `Stickers: ${info.stickerCount}`,
   ]
-  if (info.colorMode === 'filament') {
-    lines.push(`Slicer target: ${info.slicerTarget}`, `Filaments: ${info.filamentCount}`)
-  }
-  lines.push(`Model: ${info.modelKind ?? 'none loaded'}`, `Stickers: ${info.stickerCount}`)
   return lines.join('\n')
 }
 

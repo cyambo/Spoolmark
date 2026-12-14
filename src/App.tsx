@@ -134,7 +134,6 @@ export default function App() {
       beginPlaceSticker: store.beginPlaceSticker,
       placeStickerAt: store.placeStickerAt,
       updateSticker: store.updateSticker,
-      setBaseColor: store.setBaseColor,
       getStickers: () => store.stickers,
       getGeometry: () => geometryRef.current,
       undo: store.undo,
@@ -231,10 +230,7 @@ export default function App() {
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
 
-  const baseColor =
-    store.colorMode === 'standard'
-      ? store.baseColor
-      : (objectFilament?.color ?? '#D8D2C8')
+  const baseColor = objectFilament?.color ?? '#D8D2C8'
 
   const onDrop = useCallback(
     (e: DragEvent) => {
@@ -310,7 +306,6 @@ export default function App() {
             size: brushSizeAfterWheel(store.brush.size ?? defaultStickerSize(geometry), deltaY),
           })
         }
-        colorMode={store.colorMode}
         filaments={store.filaments}
         objectFilament={objectFilament}
         viewResetToken={store.viewResetToken}
