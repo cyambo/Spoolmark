@@ -2,10 +2,8 @@ import type * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
 
 /**
- * Triangle adjacency over welded vertices, cached per geometry. Lets the
- * connectivity pass ask "are these two hits joined by a short walk over the
- * surface?" — the difference between a groove floor (joined via its wall) and
- * another part of the model that merely sits behind the sticker.
+ * Triangle adjacency over welded vertices, cached per geometry: what the wrap
+ * mapping walks over (see stickerWrap.ts).
  */
 export type SurfaceGraph = {
   faceCount: number
@@ -15,11 +13,6 @@ export type SurfaceGraph = {
   corner: Int32Array
   /** Corner positions (faceCount * 9). */
   cornerPos: Float32Array
-  centroid: Float32Array
-  /** Max centroid → vertex distance per face (so big faces aren't pruned). */
-  radius: Float32Array
-  visited: Int32Array
-  stamp: number
 }
 
 const surfaceGraphs = new WeakMap<THREE.BufferGeometry, SurfaceGraph>()
@@ -77,8 +70,6 @@ export function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
   const eLo = new Int32Array(eSize)
   const eHi = new Int32Array(eSize)
   const eSlot = new Int32Array(eSize).fill(-1)
-  const centroid = new Float32Array(faceCount * 3)
-  const radius = new Float32Array(faceCount)
   const corner = new Int32Array(faceCount * 3)
   const cornerPos = new Float32Array(faceCount * 9)
   const ids = [0, 0, 0]
@@ -126,15 +117,6 @@ export function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
         h = (h + 1) & eMask
       }
     }
-    const cx = (px[0] + px[1] + px[2]) / 3
-    const cy = (py[0] + py[1] + py[2]) / 3
-    const cz = (pz[0] + pz[1] + pz[2]) / 3
-    centroid[f * 3] = cx
-    centroid[f * 3 + 1] = cy
-    centroid[f * 3 + 2] = cz
-    let rad = 0
-    for (let k = 0; k < 3; k++) rad = Math.max(rad, Math.hypot(px[k] - cx, py[k] - cy, pz[k] - cz))
-    radius[f] = rad
   }
 
   const graph: SurfaceGraph = {
@@ -142,10 +124,6 @@ export function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
     neighbor,
     corner,
     cornerPos,
-    centroid,
-    radius,
-    visited: new Int32Array(faceCount),
-    stamp: 0,
   }
   surfaceGraphs.set(geometry, graph)
   return graph

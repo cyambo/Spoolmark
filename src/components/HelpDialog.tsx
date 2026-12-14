@@ -211,9 +211,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             than 90° away. It is greyed out on stickers that don't run that far round the model.
           </li>
           <li>
-            <strong>Project</strong> casts the sticker straight along its direction, best on rough,
-            bumpy models. <strong>Edge cut-off</strong> (Project) sets how far the surface may turn
-            from the sticker's direction before it stops.
+            <strong>Project</strong> casts the sticker straight along its direction, like a slide
+            projector, best on rough, bumpy models. It covers the surface you click and whatever
+            joins it smoothly (bumps, sloped grooves), and stops at steep walls and edges that drop
+            away, so it never paints a surface below a ledge, seen through a hole or hidden behind
+            another part. <strong>Edge cut-off</strong> (Project) sets how far the surface may turn
+            from the sticker's direction before it stops; at 90° it keeps every surface that faces
+            the sticker.
           </li>
           <li>Older projects open in Project.</li>
         </ul>

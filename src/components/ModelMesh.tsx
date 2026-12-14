@@ -227,7 +227,7 @@ export function ModelMesh({
             shellMm: 0.4,
             maxColors: 8,
             mapping: 'wrap',
-            wrapDeg: 110,
+            wrapDeg: 90,
           }
       : null
   // The ghost shows exactly where and how the click will place the sticker.

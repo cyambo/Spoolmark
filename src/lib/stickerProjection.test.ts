@@ -92,7 +92,8 @@ function testWrapDegRejectsGrazingHits() {
   assert.ok(tight.coverage > 0.25, `tight still covers facing band ${tight.coverage}`)
   assert.ok(tight.coverage < 0.92, `tight must drop grazing flanks ${tight.coverage}`)
   assert.equal(tight.wrapDeg, 30)
-  assert.equal(loose.wrapDeg, 110)
+  // Past 90° means the same as 90°: rays only meet surfaces facing the sticker.
+  assert.equal(loose.wrapDeg, 90)
   geometry.dispose()
 }
 

@@ -153,7 +153,7 @@ export function parseProject(json: string): ParsedProject {
       // Old recess projects stored their depth as recessMm.
       insetMm: typeof s.insetMm === 'number' ? s.insetMm : legacyRecessMm(s),
       maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
-      wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
+      wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 90,
       mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
       noWrapBack: s.noWrapBack === true ? true : undefined,
       cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,

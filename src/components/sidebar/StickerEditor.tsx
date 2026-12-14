@@ -18,6 +18,7 @@ import {
   projectStickerFieldCached,
   stickerChamferMm,
   stickerProjectionRes,
+  stickerWrapDeg,
   wrapSideAngles,
 } from '../../lib/stickerProjection'
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../../lib/stickerSize'
@@ -330,10 +331,10 @@ function SurfaceSection({
         </>
       ) : (
         <SliderField
-          label={`Edge cut-off (${sticker.wrapDeg ?? 110}°)`}
-          value={sticker.wrapDeg ?? 110}
-          min={45}
-          max={180}
+          label={`Edge cut-off (${stickerWrapDeg(sticker)}°)`}
+          value={stickerWrapDeg(sticker)}
+          min={30}
+          max={90}
           step={1}
           onStart={() => store.checkpointHistory()}
           onChange={(v) => store.updateSticker(sticker.id, { wrapDeg: v })}

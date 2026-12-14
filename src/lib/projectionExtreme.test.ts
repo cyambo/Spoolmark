@@ -7,14 +7,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
-import {
-  buildProjectedPatch,
-  measureProjectorHalfDepth,
-  projectStickerField,
-  projectionFrame,
-  stickerWrapDeg,
-  ensureBoundsTree,
-} from './stickerProjection'
+import { buildProjectedPatch, projectStickerField } from './stickerProjection'
 import type { Sticker } from '../types'
 
 function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
@@ -34,6 +27,21 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     wrapDeg: 90,
     ...overrides,
   }
+}
+
+/** Deepest sample below the placement point, along the placement normal (mm). */
+function fieldDepth(
+  field: { hits: ({ point: THREE.Vector3 } | null)[] },
+  position: readonly number[],
+  normal: readonly number[],
+): number {
+  const o = new THREE.Vector3(...position)
+  const n = new THREE.Vector3(...normal).normalize()
+  let deepest = 0
+  for (const hit of field.hits) {
+    if (hit) deepest = Math.max(deepest, o.clone().sub(hit.point).dot(n))
+  }
+  return deepest
 }
 
 function openTray(size = 40, wall = 12, thick = 2) {
@@ -178,26 +186,25 @@ async function testHollowTubePreviewMatchesField() {
   preview!.dispose()
 }
 
-function testBimodalMeasureOnDoubleWall() {
+function testDoubleWallStaysOnNearPlate() {
   // Two parallel plates: near at z=10, far at z=-10. Sticker on near must not
-  // measure through to the far plate.
+  // reach through to the far plate (nor past the near plate's edges onto it).
   const near = new THREE.BoxGeometry(30, 30, 2).translate(0, 0, 10)
   const far = new THREE.BoxGeometry(30, 30, 2).translate(0, 0, -10)
   const merged = mergeGeometries([near, far], false)!
   near.dispose()
   far.dispose()
   merged.computeVertexNormals()
-  const frame = projectionFrame({
-    position: [0, 0, 11],
-    normal: [0, 0, 1],
-    rotation: 0,
-    width: 16,
-    height: 16,
-  })
-  const bvh = ensureBoundsTree(merged)
-  const measured = measureProjectorHalfDepth(bvh, frame, 90)
-  assert.ok(measured.maxSurfaceDepth < 6, `maxSurfaceDepth ${measured.maxSurfaceDepth}`)
-  assert.ok(measured.bimodal === true || measured.maxSurfaceDepth < 4)
+  for (const width of [16, 40]) {
+    const field = projectStickerField(
+      merged,
+      { position: [0, 0, 11], normal: [0, 0, 1], rotation: 0, width, height: width, wrapDeg: 90 },
+      20,
+      20,
+    )
+    assert.ok(field.coverage > 0.2, `near plate covered ${field.coverage}`)
+    for (const hit of field.hits) if (hit) assert.ok(hit.point.z > 10.9, `reached far plate z=${hit.point.z}`)
+  }
   merged.dispose()
 }
 
@@ -275,7 +282,6 @@ function testDoesNotMembraneSparseHole() {
   }
   geometry.dispose()
   void perforatedPlate
-  void stickerWrapDeg
 }
 
 /** A sticker larger than the model must not Decal-paint through the whole mesh. */
@@ -289,16 +295,9 @@ async function testOversizedStickerDoesNotEngulfCube() {
     height: 96,
     wrapDeg: 110,
   })
-  const bvh = ensureBoundsTree(geometry)
-  const depth = measureProjectorHalfDepth(
-    bvh,
-    projectionFrame(sticker),
-    stickerWrapDeg(sticker),
-  )
-  assert.ok(
-    depth.maxSurfaceDepth < 8,
-    `oversized maxSurfaceDepth ${depth.maxSurfaceDepth}`,
-  )
+  const field = projectFieldForSticker(geometry, sticker)
+  const deepest = fieldDepth(field, sticker.position, sticker.normal)
+  assert.ok(deepest < 8, `oversized field reached ${deepest} deep`)
   const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const pos = preview!.getAttribute('position')!
@@ -320,7 +319,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['trayFloorRot90SameBand', testTrayFloorRot90SameBand],
   ['undersidePlacement', testUndersidePlacement],
   ['hollowTubePreviewMatchesField', testHollowTubePreviewMatchesField],
-  ['bimodalMeasureOnDoubleWall', testBimodalMeasureOnDoubleWall],
+  ['doubleWallStaysOnNearPlate', testDoubleWallStaysOnNearPlate],
   ['previewExportAgreeOnCube', testPreviewExportAgreeOnCube],
   ['sphereAllCardinals', testSphereAllCardinals],
   ['doesNotMembraneSparseHole', testDoesNotMembraneSparseHole],
