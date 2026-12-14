@@ -12,6 +12,7 @@ import {
   modelUpAxis,
   rotationAfterMove,
   stickerMatchThicknessMm,
+  defaultStickerMode,
 } from '../lib/stickerFrame'
 import { loadImage } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
@@ -224,7 +225,7 @@ export function ModelMesh({
             rotation: 0,
             width: 1,
             height: 1,
-            mode: 'color',
+            mode: defaultStickerMode(colorMode),
             raiseMm: 0.4,
             shellMm: 0.4,
             maxColors: 8,

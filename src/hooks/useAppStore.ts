@@ -8,6 +8,7 @@ import {
   sizeForAspect,
   stickerThicknessMm,
   thicknessPatch,
+  defaultStickerMode,
 } from '../lib/stickerFrame'
 import {
   convertLegacyStickers,
@@ -162,7 +163,12 @@ function cloneStickers(stickers: Sticker[]): Sticker[] {
   }))
 }
 
-function defaultStickerFields(imageDataUrl: string, name: string, filamentCount: number): Sticker {
+function defaultStickerFields(
+  imageDataUrl: string,
+  name: string,
+  filamentCount: number,
+  colorMode: AppColorMode,
+): Sticker {
   const n = Math.max(1, filamentCount)
   return {
     id: crypto.randomUUID(),
@@ -173,7 +179,7 @@ function defaultStickerFields(imageDataUrl: string, name: string, filamentCount:
     rotation: 0,
     width: 20,
     height: 20,
-    mode: 'color',
+    mode: defaultStickerMode(colorMode),
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
@@ -638,7 +644,7 @@ export function useAppStore() {
       )
       const base: Sticker = template
         ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
-        : defaultStickerFields(image, '', filaments.length)
+        : defaultStickerFields(image, '', filaments.length, colorMode)
       const sticker: Sticker = {
         ...base,
         id: crypto.randomUUID(),
@@ -663,7 +669,7 @@ export function useAppStore() {
           : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
       )
     },
-    [filaments.length, commitStickers, clearPlacement, setStampSource],
+    [filaments.length, colorMode, commitStickers, clearPlacement, setStampSource],
   )
 
   /**

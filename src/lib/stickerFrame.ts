@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { StickerMode } from '../types'
+import type { AppColorMode, StickerMode } from '../types'
 import { wrapRotation } from './stickerSize'
 
 /** Build a basis where +Z aligns with the surface normal. */
@@ -13,6 +13,15 @@ export function stickerBasis(normal: THREE.Vector3): {
   const x = new THREE.Vector3().crossVectors(up, z).normalize()
   const y = new THREE.Vector3().crossVectors(z, x).normalize()
   return { x, y, z }
+}
+
+/**
+ * Mode for a new sticker. Filament mode starts flush: the colour is set into
+ * the model, so the print keeps the model's shape. Standard mode starts as a
+ * colour shell, since a GLB is never cut for a flush sticker.
+ */
+export function defaultStickerMode(colorMode: AppColorMode): StickerMode {
+  return colorMode === 'filament' ? 'inset' : 'color'
 }
 
 /** Default inset depth (mm) when a sticker has none stored. */
