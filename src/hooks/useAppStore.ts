@@ -306,7 +306,10 @@ export function useAppStore() {
       : (findSetup(printer, setupChoice[printer.id]) ?? defaultSetup(printer, filaments.length))
     : null
   const filamentSetupId = printer ? (filamentSetup?.id ?? CUSTOM_SETUP) : CUSTOM_SETUP
-  /** Most filaments the printer setup holds; MAX_FILAMENTS without one. */
+  /**
+   * Filaments the printer setup holds; MAX_FILAMENTS without one. More can
+   * be loaded (swapped by hand): the sidebar warns.
+   */
   const filamentCapacity = setupCapacity(filamentSetup)
 
   const pastRef = useRef<Sticker[][]>([])
@@ -549,7 +552,7 @@ export function useAppStore() {
   }, [])
 
   const setFilamentSlotCount = useCallback((count: number) => {
-    const n = Math.min(filamentCapacity, Math.max(MIN_FILAMENTS, Math.round(count)))
+    const n = Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, Math.round(count)))
     setFilaments((prev) => resizeFilaments(prev, n))
     // Filaments aren't in the undo history, so neither is this follow-on edit:
     // a slider drag used to push one undo step per notch.
@@ -557,7 +560,7 @@ export function useAppStore() {
       (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
       { record: false },
     )
-  }, [commitStickers, filamentCapacity])
+  }, [commitStickers])
 
   /**
    * Keep only these filaments (in their current order) and remove the rest:
@@ -643,19 +646,19 @@ export function useAppStore() {
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
-      if (prev.length >= filamentCapacity) return prev
+      if (prev.length >= MAX_FILAMENTS) return prev
       return [...prev, next]
     })
     commitStickers(
       (prev) =>
         prev.map((s) => ({
           ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(filamentCapacity, filamentSlotCount + 1)),
+          maxColors: clampMaxColors(s.maxColors, Math.min(MAX_FILAMENTS, filamentSlotCount + 1)),
         })),
       { record: false },
     )
     return next
-  }, [filamentSlotCount, filamentCapacity, commitStickers])
+  }, [filamentSlotCount, commitStickers])
 
   const updateFilament = useCallback((id: string, patch: Partial<Filament>) => {
     setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))

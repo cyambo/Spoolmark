@@ -277,13 +277,21 @@ export function Sidebar({
   }, [tooBig])
   /**
    * Undoes the last printer, setup or slicer change, for Cancel when that
-   * change left more filaments than the setup holds.
+   * change left more filaments than the setup holds. Only offered while the
+   * filaments are the ones it was made with: going over by adding filaments
+   * has nothing to cancel.
    */
-  const revertPrinter = useRef<(() => void) | null>(null)
+  const [revertPrinter, setRevertPrinter] = useState<{
+    undo: () => void
+    filaments: AppStore['filaments']
+  } | null>(null)
+  const rememberRevert = (undo: () => void) =>
+    setRevertPrinter({ undo, filaments: store.filaments })
   const rememberPrinter = () => {
     const { printerId, filamentSetupId, setPrinterId } = store
-    revertPrinter.current = () => setPrinterId(printerId, filamentSetupId)
+    rememberRevert(() => setPrinterId(printerId, filamentSetupId))
   }
+  const canRevert = revertPrinter != null && revertPrinter.filaments === store.filaments
   /**
    * Filaments ticked to keep when the printer setup holds fewer than are
    * loaded; null until one is ticked or unticked.
@@ -291,8 +299,15 @@ export function Sidebar({
   const [trimChoice, setTrimChoice] = useState<string[] | null>(null)
   const trimDialog = useRef<HTMLDialogElement>(null)
   const overCapacity = store.filaments.length > store.filamentCapacity
+  /**
+   * Printer + setup whose capacity the user chose to go over ("Keep all"):
+   * no more pop-ups for it until another printer or setup is picked.
+   */
+  const [overAccepted, setOverAccepted] = useState<string | null>(null)
+  const setupKey = `${store.printerId}|${store.filamentSetupId}`
+  const showTrim = overCapacity && overAccepted !== setupKey
   // Starts with the object filament, then the list in order, up to the limit.
-  const trimKeep = overCapacity
+  const trimKeep = showTrim
     ? (trimChoice?.filter((id) => store.filaments.some((f) => f.id === id)) ??
       [...store.filaments]
         .sort(
@@ -308,36 +323,50 @@ export function Sidebar({
   useEffect(() => {
     const d = trimDialog.current
     if (!d) return
-    if (overCapacity && !d.open) d.showModal()
-    else if (!overCapacity && d.open) d.close()
-  }, [overCapacity])
-  const cancelTrim = () => {
-    const revert = revertPrinter.current
-    revertPrinter.current = null
+    if (showTrim && !d.open) d.showModal()
+    else if (!showTrim && d.open) d.close()
+  }, [showTrim])
+  const keepAllFilaments = () => {
+    setRevertPrinter(null)
     setTrimChoice(null)
-    if (revert) revert()
-    else store.setPrinterId(NO_PRINTER)
+    setOverAccepted(setupKey)
+    store.setStatus(
+      `Keeping all ${store.filaments.length} filaments · more than the ${store.filamentCapacity} the setup holds`,
+    )
+  }
+  /** Cancel (or Esc): undo the printer change if one caused this, else keep all. */
+  const cancelTrim = () => {
+    if (!canRevert) {
+      keepAllFilaments()
+      return
+    }
+    revertPrinter.undo()
+    setRevertPrinter(null)
+    setTrimChoice(null)
   }
   const confirmTrim = () => {
     if (!trimKeep) return
-    revertPrinter.current = null
+    setRevertPrinter(null)
     setTrimChoice(null)
     store.keepFilaments(trimKeep)
   }
   /** Why no more filaments can be added, for buttons and status. */
-  const filamentsFullMessage = store.filamentSetup
-    ? `The ${store.printer?.label ?? 'printer'} with ${store.filamentSetup.label.replace(/ \(.*\)$/, '')} holds ${store.filamentCapacity} filaments`
-    : `Maximum ${MAX_FILAMENTS} filaments`
-  const filamentsFull = store.filaments.length >= store.filamentCapacity
+  const filamentsFullMessage = `Maximum ${MAX_FILAMENTS} filaments`
+  const filamentsFull = store.filaments.length >= MAX_FILAMENTS
+  /** "Bambu A1 mini with AMS lite", for the capacity messages. */
+  const setupName =
+    store.printer && store.filamentSetup
+      ? `${store.printer.label} with ${store.filamentSetup.label.replace(/ \(.*\)$/, '').replace(/^No /, 'no ')}`
+      : null
   const chooseSlicer = (target: typeof store.slicerTarget) => {
     const prev = store.slicerTarget
     if (prev === target) return
-    revertPrinter.current = () => store.setSlicerTarget(prev)
+    rememberRevert(() => store.setSlicerTarget(prev))
     store.setSlicerTarget(target)
   }
   const chooseSetup = (setupId: string) => {
     const { filamentSetupId, setFilamentSetupId } = store
-    revertPrinter.current = () => setFilamentSetupId(filamentSetupId)
+    rememberRevert(() => setFilamentSetupId(filamentSetupId))
     setFilamentSetupId(setupId)
   }
   const choosePrinter = (id: string) => {
@@ -781,10 +810,9 @@ export function Sidebar({
             <input
               type="range"
               min={MIN_FILAMENTS}
-              max={store.filamentCapacity}
+              max={MAX_FILAMENTS}
               step={1}
-              value={Math.min(store.filamentSlotCount, store.filamentCapacity)}
-              disabled={store.filamentCapacity <= MIN_FILAMENTS}
+              value={store.filamentSlotCount}
               onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
             />
             <span className="meta">
@@ -793,12 +821,14 @@ export function Sidebar({
                 : `${store.filamentSlotCount} slots`}
             </span>
           </label>
-          {store.filamentSetup && (
-            <p className="hint">
-              Up to {store.filamentCapacity} for the {store.printer?.label} with{' '}
-              {store.filamentSetup.label.replace(/ \(.*\)$/, '').replace(/^No /, 'no ')}. Change it
-              under <strong>Filament setup</strong> in the Export panel.
-              {store.filamentSetup.slots < MIN_FILAMENTS &&
+          {setupName && (
+            <p className={`hint${overCapacity ? ' warn' : ''}`}>
+              {overCapacity
+                ? `More than the ${store.filamentCapacity} the ${setupName} holds: swap the rest by hand during the print.`
+                : `The ${setupName} holds ${store.filamentCapacity}.`}{' '}
+              Change it under <strong>Filament setup</strong> in the Export panel.
+              {!overCapacity &&
+                store.filamentSetup!.slots < MIN_FILAMENTS &&
                 ' Stickers need a second filament: without a multi-material unit, swap it by hand.'}
             </p>
           )}
@@ -2097,12 +2127,13 @@ export function Sidebar({
       >
         {trimKeep ? (
           <div className="import-dialog-body">
-            <h2 id="trim-dialog-title">Too many filaments</h2>
+            <h2 id="trim-dialog-title">More filaments than the printer holds</h2>
             <p>
-              {store.printer && store.filamentSetup
-                ? `The ${store.printer.label} with ${store.filamentSetup.label.replace(/ \(.*\)$/, '').replace(/^No /, 'no ')} holds ${store.filamentCapacity} filaments`
+              {setupName
+                ? `The ${setupName} holds ${store.filamentCapacity} filaments`
                 : `This setup holds ${store.filamentCapacity} filaments`}
-              ; you have {store.filaments.length}. Choose the ones to keep.
+              ; you have {store.filaments.length}. Keep them all and swap spools by hand during the
+              print, or choose the ones to keep.
             </p>
             <ul className="trim-list">
               {store.filaments.map((f, i) => {
@@ -2143,9 +2174,14 @@ export function Sidebar({
               Remove {store.filaments.length - trimKeep.length}{' '}
               {store.filaments.length - trimKeep.length === 1 ? 'filament' : 'filaments'}
             </button>
-            <button type="button" className="btn ghost wide" onClick={cancelTrim}>
-              Cancel
+            <button type="button" className="btn secondary wide" onClick={keepAllFilaments}>
+              Keep all {store.filaments.length}
             </button>
+            {canRevert && (
+              <button type="button" className="btn ghost wide" onClick={cancelTrim}>
+                Cancel
+              </button>
+            )}
           </div>
         ) : null}
       </dialog>

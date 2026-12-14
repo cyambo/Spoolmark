@@ -157,7 +157,7 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             Set how many filaments your printer has (2–16) with{' '}
             <strong>Printer filament count</strong>. New projects start with three: White, Black and
             Red. When you pick a printer and <strong>Filament setup</strong> in the Export panel, the
-            slider only goes up to what that setup holds.
+            panel shows how many that setup holds; you can still load more and swap them by hand.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
@@ -222,12 +222,14 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             the printer alone, or with its multi-material units, such as one to four AMS on a Bambu
             X1, P1, P2, H2 or X2, an AMS lite on an A1, an MMU3 on a Prusa MK4S, MK3S or CORE One,
             1, 2 or 5 toolheads on a Prusa XL, or CFS units on a Creality K2 Plus. The setup sets
-            how many filaments you can load. A newly picked printer starts on the smallest setup that
-            holds your filaments, and keeps the setup you last chose for it. If you have more
-            filaments than the setup holds, <strong>Too many filaments</strong> asks which to keep:
-            tick them and press <strong>Remove</strong>, or <strong>Cancel</strong> to go back to
-            the printer or setup you had. <strong>Custom</strong> allows up to 16, for setups not
-            listed (an AMS HT, for example). Spoolmark needs at least two filaments, so a printer on
+            how many filaments it holds at once. A newly picked printer starts on the smallest setup
+            that holds your filaments, and keeps the setup you last chose for it. When you have more
+            filaments than the setup holds, <strong>More filaments than the printer holds</strong>{' '}
+            pops up: tick the ones to keep and press <strong>Remove</strong>, press{' '}
+            <strong>Keep all</strong> to keep them and swap spools by hand during the print (it
+            won't ask again for that setup), or, when a printer or setup change caused it,{' '}
+            <strong>Cancel</strong> to go back to the one you had. <strong>Custom</strong> is for
+            setups not listed (an AMS HT, for example). Spoolmark needs at least two filaments, so a printer on
             its own still gets two: you swap the second by hand.
           </dd>
         </dl>
