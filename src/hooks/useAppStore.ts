@@ -804,6 +804,30 @@ export function useAppStore() {
     [updateSticker],
   )
 
+  /**
+   * Print a whole single-colour sticker in one filament (null: back to the
+   * automatic match). Its colour pins are cleared: they no longer apply.
+   */
+  const setStickerSolidFilament = useCallback(
+    (id: string, filamentId: string | null) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      if (sticker.locked) {
+        setStatus(`${sticker.name} is locked — unlock it to change its colour`)
+        return
+      }
+      updateSticker(
+        id,
+        {
+          solidFilamentId: filamentId ?? undefined,
+          colorPins: filamentId ? undefined : sticker.colorPins,
+        },
+        { record: true },
+      )
+    },
+    [updateSticker],
+  )
+
   const duplicateSticker = useCallback(
     (id: string) => {
       const src = stickersRef.current.find((s) => s.id === id)
@@ -1176,6 +1200,7 @@ export function useAppStore() {
     setStickerLocked,
     setColorPin,
     clearColorPins,
+    setStickerSolidFilament,
     nozzleMm,
     setNozzleMm,
     printer,

@@ -174,6 +174,14 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             print as another colour, or as a single filament.
           </li>
           <li>
+            A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
+            <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
+            <strong>Scan with TD-1 (USB)</strong> to scan a spool, or <strong>Use</strong> one from
+            the FilamentColors library; scanned and library filaments are added to your list. The
+            whole sticker then prints in that filament. <strong>Back to auto</strong> returns it to
+            the automatic match.
+          </li>
+          <li>
             <strong>Print check</strong> warns about detail, gaps and colour specks narrower than a
             nozzle line, and marks where a raised top or flush floor was smoothed over a groove or
             ridge. Pick the nozzle size in the Export panel.

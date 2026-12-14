@@ -23,6 +23,7 @@ export const GROUP_SHARED_KEYS = [
   'wrapDeg',
   'cellMm',
   'colorPins',
+  'solidFilamentId',
   'hidden',
   'locked',
 ] as const satisfies readonly (keyof Sticker)[]
