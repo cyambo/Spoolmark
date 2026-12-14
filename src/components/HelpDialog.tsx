@@ -204,7 +204,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Wrap</strong> (the default) lays the sticker on the surface like vinyl: it
             follows curves and edges, goes all the way round a cylinder and laps over itself when it
-            is wider than the way round. It runs right to the rim of thin parts and stops there.
+            is wider than the way round. It runs right to the rim of thin parts and stops there,
+            and goes down into grooves and between ribs and back up.
           </li>
           <li>
             <strong>Don't wrap to back</strong> (Wrap) cuts the sticker where the surface turns more

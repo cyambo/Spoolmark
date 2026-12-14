@@ -24,8 +24,8 @@ type WalkState = {
   entry: number
   /** Distance walked so far (mm). */
   travelled: number
-  /** Normals of the faces left behind recently, with where they were left. */
-  bends: { at: number; n: THREE.Vector3 }[]
+  /** Normals of the faces left behind recently, with where (and how far along) they were left. */
+  bends: { at: number; n: THREE.Vector3; p: THREE.Vector3 }[]
   /** "Don't wrap to back" let this walk past 90°: a thin rim is just ahead. */
   pastFront?: boolean
 }
@@ -34,11 +34,15 @@ type WalkState = {
  * A wrap stops where the surface folds back on itself within a short
  * distance — round the rim of a thin part (a nail, a plate, a fin) — instead of
  * crumpling over the edge onto the back. One box edge (90°) and cylinders
- * thicker than a few millimetres still wrap.
+ * thicker than a few millimetres still wrap. Only a convex fold counts (the
+ * face left behind lies behind the new one): the walls of a groove or between
+ * ribs face each other, and the wrap goes on down and up them.
  */
 export const FOLD_BACK_DEG = 120
 export const FOLD_BACK_WINDOW_MM = 3
 const FOLD_BACK_DOT = Math.cos((FOLD_BACK_DEG * Math.PI) / 180)
+/** A face left this far in front of the new one (mm) makes a concave fold: a groove. */
+const FOLD_CONCAVE_MM = 0.05
 
 /** A stopped walk rests this far short of the edge it could not cross (mm). */
 const EDGE_BACKOFF_MM = 1e-3
@@ -241,8 +245,12 @@ function walk(
     let drop = 0
     while (drop < state.bends.length && state.bends[drop].at < since) drop++
     if (drop) state.bends.splice(0, drop)
-    state.bends.push({ at: state.travelled, n: left })
-    for (const bend of state.bends) if (bend.n.dot(now) < FOLD_BACK_DOT) return stop()
+    state.bends.push({ at: state.travelled, n: left, p: state.p.clone() })
+    for (const bend of state.bends) {
+      if (bend.n.dot(now) >= FOLD_BACK_DOT) continue
+      // Convex (round a rim): where that face was left is behind this one.
+      if (_m.subVectors(bend.p, state.p).dot(now) < FOLD_CONCAVE_MM) return stop()
+    }
     if (front && !state.pastFront && now.dot(front) < -1e-6) {
       // Turning away from the front. On a thin part (a nail, a plate) that
       // happens just before the rim, where the fold-back check ends the walk
@@ -312,7 +320,7 @@ export function wrapGrid(
   options?: { stopAtBack?: boolean },
 ): (WrapSample | null)[] {
   const graph = surfaceGraph(bvh)
-  const near = bvh.closestPointToPoint(origin)
+  const near = startFace(bvh, origin, frame.z)
   if (!near) return new Array(xs.length * ys.length).fill(null)
 
   // Start frame: the sticker axes laid into the clicked face, normal outward.
@@ -354,6 +362,24 @@ export function wrapGrid(
   const across = walkGrid(graph, start, xs, ys, 'y', front)
   for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
   return out
+}
+
+/**
+ * Where the wrap starts: the face the click came down on. A click on an edge
+ * is as close to the faces either side; the one facing the placement normal
+ * is the one clicked (closest point alone can pick the wall below a rim, and
+ * then the walk sets off down the wall).
+ */
+function startFace(bvh: MeshBVH, origin: THREE.Vector3, normal: THREE.Vector3) {
+  const near = bvh.closestPointToPoint(origin)
+  if (!near) return null
+  const lift = Math.max(1e-3, near.distance * 2)
+  const ray = new THREE.Ray(origin.clone().addScaledVector(normal, lift), normal.clone().negate())
+  const hit = bvh.raycastFirst(ray, THREE.DoubleSide)
+  if (hit?.faceIndex != null && hit.point.distanceTo(near.point) < lift * 2) {
+    return { faceIndex: hit.faceIndex, point: hit.point }
+  }
+  return near
 }
 
 /** Visit offsets in walking order from 0 outward, on one side. */

@@ -7,6 +7,7 @@ import { shellOffsets } from './stickerShell'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
 import { RAISE_OVERSHOOT_MM } from './stickerFrame'
 import { wrapOverlapLayers } from './stickerWrap'
+import { TEST_MODELS } from './testModels'
 
 type V3 = [number, number, number]
 
@@ -291,7 +292,28 @@ function testReachesRimOfCurvedShell() {
   }
 }
 
+/**
+ * Over ribs the wrap goes down one rib wall, across the gap and up the next
+ * (a concave fold, not a rim), clicked mid-rib or right on a rib's edge.
+ */
+function testFollowsRibs() {
+  const ribbed = TEST_MODELS.find((m) => m.name === 'ribbed_block')!.build()
+  // Rib tops at z = 7.5, 0.8 mm wide every 1.6 mm (x = 0 is a rib's edge).
+  for (const x of [0.4, 0]) {
+    const field = projectStickerField(
+      ribbed,
+      wrapSticker({ position: [x, 0, 7.5], normal: [0, 0, 1], rotation: 0, width: 12, height: 12 }),
+      30,
+      30,
+    )
+    assert.ok(field.coverage > 0.8, `clicked at x = ${x}: coverage ${field.coverage.toFixed(2)}`)
+    const zs = field.hits.filter(Boolean).map((h) => h!.point.z)
+    assert.ok(Math.min(...zs) < 6.1, 'reaches down into the gaps')
+  }
+}
+
 const tests: [string, () => void | Promise<void>][] = [
+  ['followsRibs', testFollowsRibs],
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
   ['lappedShellsAreManifoldAndClear', testLappedShellsAreManifoldAndClear],
