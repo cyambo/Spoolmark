@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
+import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { Filament, Sticker } from '../types'
 import type { ModelKind } from '../lib/loadModelGeometry'
@@ -49,9 +50,9 @@ export function Viewer({
   placeMode: boolean
   pendingImage: string | null
   repositioning: boolean
-  /** Moving: the sticker's size factor from ⌘/Ctrl/Alt+scroll. */
+  /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
-  /** ⌘ / Ctrl / Alt + scroll while moving a sticker: resize it. */
+  /** Alt + scroll while moving a sticker: resize it. */
   onMoveWheel?: (deltaY: number) => void
   /** A finished stamp run waiting on "Merge into one" / "Keep separate". */
   mergeOffer?: MergeOffer | null
@@ -61,7 +62,7 @@ export function Viewer({
   stampCount?: number
   /** Sticker mode's Size / Rotate. */
   brush?: StickerBrush
-  /** ⌘ / Ctrl / Alt + scroll while in sticker mode: resize the brush. */
+  /** Alt + scroll while in sticker mode: resize the brush. */
   onBrushWheel?: (deltaY: number) => void
   filaments: Filament[]
   objectFilament: Filament | null
@@ -165,13 +166,14 @@ export function Viewer({
       {placeMode && (
         <div className="viewer-banner">
           {repositioning
-            ? 'Click the model to move the sticker · ⌘/Ctrl/Alt+scroll to resize · Esc to cancel'
+            ? 'Click the model to move the sticker · Alt+scroll to resize · Esc to cancel'
             : stampCount > 0
-              ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish`
-              : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · ⌘/Ctrl/Alt+scroll to resize · Esc to finish'}
+              ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · Alt+scroll to resize · Esc to finish`
+              : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · Alt+scroll to resize · Esc to finish'}
         </div>
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
+      <ViewControlsHint stickerMode={placeMode} />
       {history && (
         <div className="viewer-toolbar" role="toolbar" aria-label="History">
           <button
@@ -193,6 +195,66 @@ export function Viewer({
             Redo
           </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+/** The mouse and scroll controls, at the bottom right of the view. */
+const VIEW_CONTROLS: { keys: string; what: string }[] = [
+  { keys: 'Drag / Middle-drag', what: 'Turn' },
+  { keys: 'Right-drag / Shift+Middle-drag', what: 'Pan' },
+  { keys: 'Scroll / Ctrl+Middle-drag', what: 'Zoom' },
+  { keys: `${PAN_MOD}+Scroll`, what: 'Pan left / right' },
+  { keys: 'Shift+Scroll', what: 'Pan up / down' },
+  { keys: `${PAN_MOD}+Alt+Scroll`, what: 'Turn left / right' },
+  { keys: 'Shift+Alt+Scroll', what: 'Tilt up / down' },
+  { keys: 'Alt+Scroll', what: 'Resize brush / sticker (Sticker mode)' },
+]
+
+const HINT_KEY = 'spoolmark.viewControlsHidden'
+
+function ViewControlsHint({ stickerMode }: { stickerMode: boolean }) {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () => {
+    setHidden((h) => {
+      try {
+        localStorage.setItem(HINT_KEY, h ? '0' : '1')
+      } catch {
+        /* ignore */
+      }
+      return !h
+    })
+  }
+  return (
+    <div className={`view-controls${hidden ? ' collapsed' : ''}`} aria-label="View controls">
+      <button
+        type="button"
+        className="view-controls-toggle"
+        onClick={toggle}
+        aria-expanded={!hidden}
+        title={hidden ? 'Show the view controls' : 'Hide the view controls'}
+      >
+        {hidden ? 'Controls' : 'Hide'}
+      </button>
+      {!hidden && (
+        <dl>
+          {VIEW_CONTROLS.map((c) => (
+            <div
+              key={c.keys}
+              className={c.keys === 'Alt+Scroll' && !stickerMode ? 'dim' : undefined}
+            >
+              <dt>{c.keys}</dt>
+              <dd>{c.what}</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </div>
   )

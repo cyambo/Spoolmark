@@ -72,7 +72,7 @@ export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHel
         </button>
       </div>
       <p className="hint">
-        Drag to turn the model, scroll to zoom. Press <kbd>?</kbd> for help and keyboard shortcuts.
+        Drag to turn the model, scroll to zoom, right-drag to pan. Press <kbd>?</kbd> for help and keyboard shortcuts.
       </p>
     </Panel>
   )

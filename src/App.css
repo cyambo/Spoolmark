@@ -1555,3 +1555,67 @@ details.trouble[open] summary {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Mouse / scroll controls, bottom right of the 3D view */
+.view-controls {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.9rem;
+  max-width: calc(100% - 160px);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 0.45rem 0.65rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+
+.view-controls.collapsed {
+  padding: 0;
+}
+
+.view-controls-toggle {
+  display: block;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0.1rem 0.2rem;
+}
+
+.view-controls.collapsed .view-controls-toggle {
+  padding: 0.35rem 0.65rem;
+  color: var(--ink);
+}
+
+.view-controls dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 0.8rem;
+  row-gap: 0.1rem;
+}
+
+.view-controls dl > div {
+  display: contents;
+}
+
+.view-controls dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.view-controls dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.view-controls .dim dt,
+.view-controls .dim dd {
+  opacity: 0.55;
+}
