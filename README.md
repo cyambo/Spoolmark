@@ -104,6 +104,27 @@ Remove any Spaceship parking / “launch” A or CNAME records that conflict. Pr
 
 You do **not** need Spaceship Shared Hosting — this app is a static `dist/` site.
 
+### Versions and releases
+
+Spoolmark uses [Semantic Versioning](https://semver.org/). The version in `package.json` is the one source of truth; it is shown at the bottom of the left column and included in bug reports.
+
+While Spoolmark is an alpha it stays on `0.x`:
+
+- **Minor** (`0.2.0`): new features, or anything that changes how existing projects or exports behave.
+- **Patch** (`0.2.1`): fixes only.
+- **`1.0.0`**: when the alpha label goes, and saved projects are no longer broken without a migration.
+
+Every push to `main` still deploys. A build from the commit tagged `v<version>` shows the plain version (`0.2.0`); any other build adds its commit (`0.2.0+a1b2c3d`), so it can't be mistaken for the release.
+
+The project file format has its own number, `PROJECT_VERSION` in `src/lib/projectFile.ts`. Change it only when the saved-project schema changes (with a migration in `parseProject`), never just because the app version changed.
+
+**Cutting a release**
+
+1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [0.2.0] — YYYY-MM-DD` and start a new empty `## [Unreleased]` above it.
+2. `npm version minor` (or `patch`). This bumps `package.json` and `package-lock.json`, commits, and tags `v0.2.0`.
+3. `git push --follow-tags`. The deploy then shows `0.2.0`.
+4. Optionally, make a GitHub Release from the tag with that changelog section as its notes.
+
 ### Apple Container (macOS, Apple silicon)
 
 Run Spoolmark in [Apple’s `container` CLI](https://github.com/apple/container) so it **auto-pulls from GitHub** when `main` moves and keeps the Vite npm server up.
