@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AppColorMode, Filament, SlicerTarget, Sticker, StickerMode } from '../types'
+import type { Filament, SlicerTarget, Sticker, StickerMode } from '../types'
 import {
   copyStickerName,
   nextStickerName,
@@ -64,9 +64,7 @@ import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
-const MODE_KEY = 'spoolmark-color-mode'
 const SLICER_KEY = 'spoolmark-slicer-target'
-const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
 const PRINTER_KEY = 'spoolmark-printer'
@@ -123,18 +121,18 @@ function loadFilaments(): Filament[] {
   }
 }
 
+/**
+ * First-run filaments: white for the object, black for outlines and text,
+ * red for a bold accent. Between them the mixes give greys, pinks and dark
+ * reds, enough to try most logos before loading real spools. The first is
+ * the object filament.
+ */
 function defaultFilaments(): Filament[] {
   return [
-    { id: crypto.randomUUID(), name: 'Base White', color: '#F2F2F0', source: 'manual' },
+    { id: crypto.randomUUID(), name: 'White', color: '#F2F2F0', source: 'manual' },
     { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Signal Red', color: '#C0392B', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Ocean Blue', color: '#2471A3', source: 'manual' },
+    { id: crypto.randomUUID(), name: 'Red', color: '#C0392B', source: 'manual' },
   ]
-}
-
-function loadMode(): AppColorMode {
-  const v = localStorage.getItem(MODE_KEY)
-  return v === 'filament' ? 'filament' : 'standard'
 }
 
 function loadSlicerTarget(): SlicerTarget {
@@ -213,7 +211,6 @@ function stampTemplate(
 }
 
 export function useAppStore() {
-  const [colorMode, setColorModeState] = useState<AppColorMode>(() => loadMode())
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
@@ -254,9 +251,6 @@ export function useAppStore() {
   )
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
-  )
-  const [baseColor, setBaseColor] = useState(
-    () => localStorage.getItem(BASE_COLOR_KEY) || '#D8D2C8',
   )
   const [status, setStatus] = useState<string | null>(null)
   const [canUndo, setCanUndo] = useState(false)
@@ -402,16 +396,8 @@ export function useAppStore() {
   }, [filaments])
 
   useEffect(() => {
-    localStorage.setItem(MODE_KEY, colorMode)
-  }, [colorMode])
-
-  useEffect(() => {
     localStorage.setItem(SLICER_KEY, slicerTarget)
   }, [slicerTarget])
-
-  useEffect(() => {
-    localStorage.setItem(BASE_COLOR_KEY, baseColor)
-  }, [baseColor])
 
   useEffect(() => {
     localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
@@ -468,15 +454,6 @@ export function useAppStore() {
     () => stickers.find((s) => s.id === selectedStickerId) ?? null,
     [stickers, selectedStickerId],
   )
-
-  const setColorMode = useCallback((mode: AppColorMode) => {
-    setColorModeState(mode)
-    setStatus(
-      mode === 'standard'
-        ? 'Standard mode — full-color stickers, GLB export'
-        : 'Filament mode — posterize to filament mixes, 3MF for Orca / Bambu / Prusa',
-    )
-  }, [])
 
   const setSlicerTarget = useCallback((target: SlicerTarget) => {
     setSlicerTargetState(target)
@@ -806,7 +783,7 @@ export function useAppStore() {
   )
 
   /**
-   * Filament mode: print the cells the match gave colour `from` in colour `to`
+   * Print the cells the match gave colour `from` in colour `to`
    * instead (recipe keys); `to` null goes back to the automatic match.
    */
   const setColorPin = useCallback(
@@ -1047,9 +1024,7 @@ export function useAppStore() {
   const buildProject = useCallback((): SpoolmarkProject => {
     return {
       version: PROJECT_VERSION,
-      colorMode,
       slicerTarget,
-      baseColor,
       baseFilamentId: resolvedBaseFilamentId,
       filaments,
       stickers: cloneStickers(stickers),
@@ -1057,9 +1032,7 @@ export function useAppStore() {
       modelDataUrl,
     }
   }, [
-    colorMode,
     slicerTarget,
-    baseColor,
     resolvedBaseFilamentId,
     filaments,
     stickers,
@@ -1112,13 +1085,11 @@ export function useAppStore() {
       }
 
       if (modelUrl) URL.revokeObjectURL(modelUrl)
-      setColorModeState(project.colorMode)
       setSlicerTargetState(project.slicerTarget)
-      setBaseColor(project.baseColor)
       setFilaments(
         resizeFilaments(
           loadedFilaments.length ? loadedFilaments : defaultFilaments(),
-          Math.min(16, Math.max(2, loadedFilaments.length || 4)),
+          Math.min(16, Math.max(2, loadedFilaments.length || 3)),
         ),
       )
       setBaseFilamentIdState(project.baseFilamentId)
@@ -1144,8 +1115,6 @@ export function useAppStore() {
   )
 
   return {
-    colorMode,
-    setColorMode,
     slicerTarget,
     setSlicerTarget,
     modelUrl,
@@ -1175,8 +1144,6 @@ export function useAppStore() {
     brush,
     setBrush,
     baseFilamentId: resolvedBaseFilamentId,
-    baseColor,
-    setBaseColor,
     status,
     setStatus,
     setSelectedStickerId,

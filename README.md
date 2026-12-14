@@ -8,21 +8,20 @@ Everything runs in your browser: your models and images are never uploaded anywh
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
-## Modes
+## How it works
 
-### Standard
 1. Upload an **STL**, **OBJ** or **3MF**
-2. Place any image (PNG / JPEG / WebP / SVG) or typed **text** on the model
-3. Export a **textured GLB** with full-color stickers
-
-### Filament
-1. Set how many filaments your printer has (2–16)
+2. Set how many filaments your printer has (2–16). New projects start with three: **White** (the object filament), **Black** and **Red**
 2. Load filaments: manual colors, **TD-1S** via Web Serial, or **Browse FilamentColors…** — no TD-1 needed. Browse by brand or material (or search), optionally only swatches with a TD value. Measured brand colors are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see [public/data/README.md](public/data/README.md)). Where FilamentColors lists a TD (mm, HueForge scale) it is imported as an approximate TD, shown as `~` — a TD-1 scan or a typed TD replaces it; swatches without one fall back to the color-based estimate.
 3. Choose the **object filament** (what the model itself prints in) — sticker matching uses TD + color as they appear over that base
-4. Place a sticker — the preview **posterizes** to mixes of those filaments
+4. Place any image (PNG / JPEG / WebP / SVG) or typed **text** — the preview **posterizes** to mixes of those filaments
 5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
 6. Choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target
 7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
+
+**Download full-color GLB** (under Export) writes a textured GLB whose stickers keep the image's own colors instead of filament mixes — for full-color printers, print services and renders. The model is in the object filament's color; flush stickers are not cut into it.
+
+Spoolmark used to have a separate Standard mode for full-color GLB stickers. It was folded into the GLB export above; projects saved in Standard mode still open, with their stickers matched to filaments.
 
 **Colours panel** (selected sticker): lists the colours the match chose, with their share of the sticker. Set any of them to print as another colour it uses (merge near-duplicates) or as any single filament (force one the match didn't pick). Pins are saved with the sticker and apply to the preview and the 3MF.
 
@@ -35,13 +34,13 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 - **Text stickers** — type words, pick color / bold and a font (built-in, any font installed on your computer, a font file you pick, or a Google Font loaded on request), place like an image
 - **Rotation snap** — ±15° and Snap 15°
 - **Wrap or Project** — Wrap (the default for new stickers) lays the sticker on the surface like vinyl: it follows curves and edges, goes all the way round a cylinder and laps over itself when it is wider than the way round. It runs right to the rim of thin parts (nails, plates, fins) and stops there instead of crumpling round onto the back. When a side runs 90° or more round the model, **Don't wrap to back** appears: it cuts the sticker where the surface turns away. Project casts it straight along its normal, with a wrap-angle limit. Older projects open in Project mode.
-- **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, mode, and the model
+- **Save / Open project** — `.spoolmark.json` keeps stickers, filaments, slicer target and the model
 - **Hide** (H) — hide a sticker in the 3D view to see what's under it. Hidden stickers are still exported and still count in the stack.
 - **Lock** (L) — clicks in the view pass through a locked sticker to whatever is below; it can't be moved, edited or deleted (Clear all keeps it) until unlocked.
-- **Print check** — warns when a sticker has detail or gaps narrower than one nozzle line, and in Filament mode colour areas narrower than a line, colour specks too small to print, and flush stickers sunk so deep that less than a line of the model is left behind them (they could cut through a thin part). The panel marks the cells on a small map; the sticker list shows ⚠ and the export status names flagged stickers. Pick the nozzle (0.2 / 0.4 / 0.6 / 0.8 mm) under Export.
+- **Print check** — warns when a sticker has detail or gaps narrower than one nozzle line, colour areas narrower than a line, colour specks too small to print, and flush stickers sunk so deep that less than a line of the model is left behind them (they could cut through a thin part). The panel marks the cells on a small map; the sticker list shows ⚠ and the export status names flagged stickers. Pick the nozzle (0.2 / 0.4 / 0.6 / 0.8 mm) under Export.
 - **Reset view** — identity rotation and scale
 - Esc cancels placement
-- **Help** — the Help button at the top of the left column (or `?`) opens a help screen: getting started, the 3D view, stickers, Filament mode, export, keyboard shortcuts and privacy
+- **Help** — the Help button at the top of the left column (or `?`) opens a help screen: getting started, the 3D view, stickers, filaments, export, keyboard shortcuts and privacy
 
 ## Run
 
@@ -143,8 +142,8 @@ TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** �
 - **Wrap mapping** walks straightest paths (geodesics) over the triangle mesh: a spine along the sticker's x axis from where you click, then a rib along y from each point of it, so distances along the surface match the image's millimetres. On developable shapes (cylinders, cones, folded boxes) the result is distortion-free; on doubly curved ones (spheres) the sticker stretches toward its corners, as real vinyl would have to. A wrap stops at open mesh edges. Where the sticker reaches its own start again, the +x end is laid on top: those cells print one sticker thickness (plus the stack gap) higher, so the lap is a real layer in the export.
 - **Preview and export share one projection field.** Each sticker is projected orthographically from its plane onto the mesh (`three-mesh-bvh` rays, one sample per `cellMm` cell, default 0.4 mm). A measured depth band plus the `wrapDeg` facing gate keep samples on the near surface, so hollow far walls are never painted. The viewer shows the top of the printed shell; GLB / 3MF exports extrude shells from the same samples. Transparent pixels are omitted; openings are not capped.
 - **Placement** stands new stickers upright on the model's up axis (Z for STL, Y for OBJ) and keeps the image's aspect ratio. Moving a sticker keeps its spin relative to upright.
-- **Raise** embosses along those projected normals (no boolean cut). In filament mode, raise stickers quantize to the same mix palette as color mode and export one emboss shell per mix region.
-- **Flush** sinks the sticker into the model, its top level with the surface, so the print keeps the model's shape and the colour reads as painted on (in the code and project files this mode is still `inset`). Spoolmark does not cut the model: the 3MF lists the model first and the sunk sticker parts after it as ordinary parts, and PrusaSlicer, OrcaSlicer and Bambu Studio all let the later part carve where two parts overlap (Bambu's order-independent carving option lets the smaller part win, which is also the sticker). A negative volume is deliberately not used: slicers that re-sort volumes by type would put it after the sticker and cut the sticker away too. Flush stickers never lift over other stickers; where two overlap, the one later in the list wins. A GLB export is not cut, so flush is for Filament mode + 3MF. Old projects in recess mode open as flush.
+- **Raise** embosses along those projected normals (no boolean cut). Raise stickers quantize to the same mix palette as color stickers and export one emboss shell per mix region.
+- **Flush** sinks the sticker into the model, its top level with the surface, so the print keeps the model's shape and the colour reads as painted on (in the code and project files this mode is still `inset`). Spoolmark does not cut the model: the 3MF lists the model first and the sunk sticker parts after it as ordinary parts, and PrusaSlicer, OrcaSlicer and Bambu Studio all let the later part carve where two parts overlap (Bambu's order-independent carving option lets the smaller part win, which is also the sticker). A negative volume is deliberately not used: slicers that re-sort volumes by type would put it after the sticker and cut the sticker away too. Flush stickers never lift over other stickers; where two overlap, the one later in the list wins. The full-color GLB export is not cut, so flush is for the 3MF. Old projects in recess mode open as flush.
 - **Stacked stickers:** list order is bottom→top. Overlapping regions composite with TD + image alpha over whatever is underneath (lower sticker or object filament). Export uses an **offset stack** — upper shells are lifted by the thickness of covering lower layers so they print as real layers, not intersecting solids.
 - **3MF import** reads the mesh only (colours, materials and slicer settings are ignored). It follows the root model in `_rels/.rels`, components in other model files (Bambu Studio / OrcaSlicer projects), build and component transforms and the model unit. Every printable build item is merged into one model in build (plate) coordinates. Modifier, negative and support volumes are left out: Bambu / Orca mark them in `Metadata/model_settings.config`, PrusaSlicer in `Metadata/Slic3r_PE_model.config`. When the file had colour painting (Bambu / Orca `paint_color`, PrusaSlicer `mmu_segmentation`), more than one 3MF colour or material, a texture, or parts set to different filaments, the import message says it was not imported: the model loads, and exports, in one colour. Like STL, 3MF is Z-up.
 - **Print check** works on the projection cells the preview and export use. "Narrower than a line" means no nozzle-width square fits over that cell inside its region (morphological opening). With the default 0.4 mm cells and a 0.4 mm nozzle one cell is one line, so thin-detail warnings appear at finer detail settings or larger nozzles; specks (single-colour islands under 2 × nozzle² in area) show at any cell size. The flush wall check casts a ray straight in from each cell's centre to the model's far side and flags cells where that thickness minus the flush depth is under one line.

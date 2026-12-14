@@ -50,7 +50,7 @@ export type StackLayerCell = {
   /** Index into the layer's mixes of the colour this cell prints in. */
   mixIndex: number
   /**
-   * Filament mode: the mix the automatic match picked, before colour pins
+   * The mix the automatic match picked, before colour pins
    * (same as mixIndex when unpinned).
    */
   autoMixIndex?: number
@@ -64,7 +64,7 @@ export type ResolvedStackLayer = {
    * them), then colours only a pin uses.
    */
   mixes: FilamentMix[]
-  /** How many of `mixes` the automatic match chose (filament mode). */
+  /** How many of `mixes` the automatic match chose. */
   autoMixCount?: number
   /** gridW * gridH; null = transparent / no hit */
   cells: (StackLayerCell | null)[]
@@ -588,7 +588,7 @@ export function assignmentsForLayer(layer: ResolvedStackLayer): {
 }
 
 /**
- * Resolve stack for standard (full-color) mode — samples image colors, composites
+ * Resolve the stack in full color (the GLB export) — samples image colors, composites
  * with estimated TD, for offset-stack textured export / preview lift.
  */
 export async function resolveStandardStack(options: {

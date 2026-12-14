@@ -137,7 +137,7 @@ export function cachedStickerLayer(options: {
 }
 
 /**
- * In filament mode, returns a posterized data URL for the sticker preview.
+ * Returns a posterized data URL for the sticker preview.
  * When `stack` + `baseGeometry` are set, matching composites TD/alpha over
  * lower stickers (offset-stack undercolors). Otherwise matches over the object
  * filament only.

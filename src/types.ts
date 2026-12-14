@@ -10,9 +10,6 @@ export type StickerMapping = 'wrap' | 'project'
  */
 export type StickerMode = 'color' | 'raise' | 'inset'
 
-/** Standard = full-color texture; Filament = posterize to filament mixes + 3MF. */
-export type AppColorMode = 'standard' | 'filament'
-
 /**
  * 3MF project target.
  * Orca/Bambu share bbs mixed-filament slots; Prusa uses solid slots
@@ -83,8 +80,8 @@ export interface Sticker {
   /** Shell thickness for color mode (mm), equal to raiseMm; also the TD match thickness */
   shellMm: number
   /**
-   * Filament mode: how many mix/palette colors to use (N … 32).
-   * Ignored in standard (full-color) mode.
+   * How many mix/palette colors to use (N … 32).
+   * Ignored by the full-color GLB export.
    */
   maxColors: number
   /**
@@ -106,7 +103,7 @@ export interface Sticker {
    */
   cellMm?: number
   /**
-   * Filament mode: colour pins. Maps a colour the automatic match picked to the
+   * Colour pins. Maps a colour the automatic match picked to the
    * colour to print it in instead, both as filament-id recipe keys (see
    * `mixKey`). Pins whose filaments are gone are ignored. Missing = all auto.
    */
@@ -123,10 +120,9 @@ export interface Sticker {
 }
 
 export interface AppState {
-  colorMode: AppColorMode
   modelUrl: string | null
   modelName: string | null
-  /** How many physical filament slots the printer has (filament mode). */
+  /** How many physical filament slots the printer has. */
   filamentSlotCount: number
   filaments: Filament[]
   stickers: Sticker[]
@@ -134,6 +130,4 @@ export interface AppState {
   placeMode: boolean
   pendingImage: string | null
   baseFilamentId: string | null
-  /** Standard-mode base model color when not using filaments. */
-  baseColor: string
 }

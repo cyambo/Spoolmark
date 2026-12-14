@@ -8,7 +8,7 @@ import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
-import type { AppColorMode, Filament, Sticker } from '../types'
+import type { Filament, Sticker } from '../types'
 import type { ModelKind } from '../lib/loadModelGeometry'
 
 export function Viewer({
@@ -26,7 +26,6 @@ export function Viewer({
   brush,
   onBrushWheel,
   onMoveWheel,
-  colorMode,
   filaments,
   objectFilament,
   viewResetToken,
@@ -58,7 +57,6 @@ export function Viewer({
   brush?: StickerBrush
   /** ⌘ / Ctrl / Alt + scroll while in sticker mode: resize the brush. */
   onBrushWheel?: (deltaY: number) => void
-  colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
   viewResetToken: number
@@ -108,7 +106,6 @@ export function Viewer({
                 moveScale={moveScale}
                 stampTemplate={stampTemplate}
                 brush={brush}
-                colorMode={colorMode}
                 filaments={filaments}
                 objectFilament={objectFilament}
                 onPlace={onPlace}

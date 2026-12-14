@@ -1,7 +1,7 @@
 import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import type { AppColorMode, Filament, Sticker } from '../types'
+import type { Filament, Sticker } from '../types'
 import {
   cachedStickerLayer,
   filamentRequestKey,
@@ -96,7 +96,6 @@ export function ModelMesh({
   moveScale = 1,
   stampTemplate,
   brush,
-  colorMode,
   filaments,
   objectFilament,
   onPlace,
@@ -119,7 +118,6 @@ export function ModelMesh({
   stampTemplate?: Sticker | null
   /** Sticker mode's Size / Rotate. */
   brush?: StickerBrush
-  colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
   onPlace: (hit: PlaceHit) => void
@@ -318,7 +316,6 @@ export function ModelMesh({
             (!!sticker.groupId && sticker.groupId === selectedGroupId)
           }
           placeMode={placeMode}
-          colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
           baseColor={color}
@@ -341,7 +338,6 @@ export function ModelMesh({
           selected={false}
           placeMode
           ghost
-          colorMode={colorMode}
           filaments={filaments}
           objectFilament={objectFilament}
           baseColor={color}
@@ -366,7 +362,6 @@ function ProjectedSticker({
   placeMode,
   ghost,
   stackAt,
-  colorMode,
   filaments,
   objectFilament,
   baseColor,
@@ -380,7 +375,6 @@ function ProjectedSticker({
   ghost?: boolean
   /** Stack position for a sticker not in `stickers` (the hover ghost). */
   stackAt?: number
-  colorMode: AppColorMode
   filaments: Filament[]
   objectFilament: Filament | null
   baseColor: string
@@ -393,17 +387,15 @@ function ProjectedSticker({
     sticker.maxColors,
     // The ghost matches over the object alone (its stack would re-resolve on
     // every move), so its colours are close to, not exactly, the placed ones.
-    colorMode === 'filament',
+    true,
     objectFilament,
     stickerMatchThicknessMm(sticker),
-    !ghost && colorMode === 'filament'
-      ? { stickers, stickerId: sticker.id, baseGeometry: source }
-      : undefined,
+    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source } : undefined,
   )
 
   // Lower stack layers: the preview lifts each sample exactly as the export
   // lifts that cell. Lift only depends on which lower cells are opaque and how
-  // thick they print, so the full-color resolver serves both modes.
+  // thick they print, so the full-color resolver serves here too.
   const [lower, setLower] = useState<{
     layers: ResolvedStackLayer[] | null
     fallbackLift: number
@@ -457,11 +449,11 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
-  // Filament mode: the cells the export prints, from the same resolved
+  // The cells the export prints, from the same resolved
   // layer (it can leave out cells the image alone would print, such as ones
   // matched to the object filament). Until it arrives, or while a slider is
   // dragged, the image's own mask stands in.
-  const useLayerCells = colorMode === 'filament' && !ghost && filaments.length > 0
+  const useLayerCells = !ghost && filaments.length > 0
   const layerKey = useLayerCells
     ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}`
     : null
