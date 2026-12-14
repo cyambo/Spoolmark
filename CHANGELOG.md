@@ -1,0 +1,149 @@
+# Changelog
+
+All notable changes to Spoolmark are listed here. Numbers in brackets link to the pull request that made the change.
+
+## [Unreleased] — first public release
+
+Spoolmark is an alpha. It puts image and text stickers on 3D models and exports them as real geometry, with colours matched to the filaments you actually have. Everything runs in your browser.
+
+### Models
+
+- Open **STL**, **OBJ** and **3MF** models ([#1], [#60]). A warning appears when a 3MF import drops painting or colours ([#61]).
+- Models are repaired on load: tiny cracks are closed, flipped faces are turned round, and small holes are filled. A model that still isn't watertight exports anyway and the slicer repairs it ([#53]).
+- Opening another model asks first when there are stickers on the current one ([#58]).
+
+### Stickers
+
+- Image stickers from **PNG**, **JPEG**, **WebP** and **SVG**. SVGs are rasterized at high resolution ([#51]).
+- **Text stickers** with a font picker: built-in fonts, fonts installed on your computer, a font file, or a Google Font loaded on request ([#75]).
+- **Surface: Wrap or Project.** **Wrap** lays a sticker on like vinyl: round cylinders and right to the rim of thin parts, without folding onto the back. **Project** casts it straight on. **Don't wrap to back** trims it where the surface turns away ([#5], [#11], [#63], [#76], [#85]).
+- **Height: On top or Flush.** **On top** stands the sticker on the surface. **Flush** sinks it in so its top is level with the surface, and overlapping Flush stickers stack down ([#52], [#81], [#94]).
+- **Chamfer** bevels sticker edges ([#57], [#74]). **Level top** builds an On top sticker up on a riser, so its top stays level over lower stickers ([#90]).
+- **Sticker mode:** after adding a sticker, every click stamps another copy that inherits the last one's settings. Stamps don't wrap to the back by default. After a run of stamps, the viewer banner offers **Merge into one** or **Keep separate** ([#64], [#65], [#72], [#73]).
+- **Place** controls: move, duplicate, delete, width and height with an aspect lock, and rotate in 15° steps. Alt/⌘/Ctrl+scroll resizes while placing or moving ([#13], [#43], [#71]).
+- **Hide** (H) and **Lock** (L) stickers ([#60]).
+- **Image** options: **Flip H/V**, **Replace image**, **Drop bg** and **Flatten** ([#43], [#79]).
+- **Undo / redo** for sticker changes ([#43], [#58]).
+- Transparent images stack: stickers can overlap, with show-through worked out from each filament's TD ([#7], [#27]).
+- A solid sticker preview, with a hover ghost that matches what gets placed ([#68], [#70], [#77]).
+
+### Colour and filaments
+
+- Stickers are posterized to mixes of your loaded filaments, matched using HueForge-style TD (transmission distance) over the object filament underneath ([#2], [#3], [#26], [#47]).
+- The **Mix colors** slider goes from pure filaments up to 32 blends.
+- **TD-1S** support over Web Serial. An **Imported filament** dialog appears after each scan ([#4], [#12], [#14], [#42], [#48], [#69]).
+- **Browse FilamentColors…**: a bundled library of measured filament colours you can browse by brand and material or search, with approximate TD where it is listed. It is licensed CC BY 4.0 ([#30], [#54], [#55], [#95]).
+- The **Colours** panel lists the colours the match chose. Pin any of them to another colour or force a single filament ([#60]).
+- **Sticker colour** / **Change colour…** prints a one-colour sticker in any filament, a TD-1 scan or a library colour ([#89]).
+- Colour **Detail** follows the chosen nozzle.
+- Previews are faster: posterize results are shared between views and recompute only once the sliders settle ([#59]).
+
+### Printer and export
+
+- **3MF export** for **Orca Slicer**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects. Orca and Bambu get mixed-filament slots; Prusa gets solid extruder slots ([#3], [#6], [#28]).
+- Printer profiles: the 3MF opens with your printer's preset and nozzle selected and the model centred on its bed ([#84]). The printer list is generated from the Orca and Bambu Studio presets: 452 printers from 69 brands ([#98]).
+- **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).
+- **Saved printers:** save the slicer, printer, nozzle and filaments under a name, and load them back later ([#92]).
+- **Print check** flags detail, gaps and colour specks narrower than one nozzle line, and Flush stickers sunk too deep for a thin part ([#60], [#82]).
+- **Download full-color GLB** writes a textured GLB in glTF units and orientation, for full-colour printers, print services and renders ([#1], [#59], [#87]).
+- Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).
+- **Save / Open project** as `.spoolmark.json`.
+
+### Interface
+
+- The sidebar is split into resizable left and right columns ([#66]).
+- A **view cube** for turning the model and snapping to faces, edges and corners. Models open in the top view, and **Reset view** returns to it ([#62], [#67]).
+- Blender-style navigation with a collapsible controls legend ([#97]).
+- **Help** screen (Help button or `?`), with a **?** on every panel and section ([#83]).
+- A skippable first-visit tour, which you can replay from Help ([#99]).
+- Dark mode: **Auto**, **Light** or **Dark** ([#88]).
+- **Report a bug** opens a prefilled GitHub issue ([#78]).
+- First-visit notices: an alpha-software notice, and a warning on phones and tablets ([#86], [#96]).
+
+### Privacy and licensing
+
+- No uploads, no account and no third-party calls: fonts and filament data are bundled. The only exception is a Google Font you choose to load ([#50], [#55]).
+- Licensed under **AGPL-3.0-or-later** ([#49]). Third-party licences are followed in the browser build ([#29]). Anything you make with Spoolmark is yours to use.
+- Hosted at [spoolmark.com](https://spoolmark.com) on GitHub Pages ([#23]).
+
+### Changed during development
+
+These only matter if you used a pre-release build:
+
+- **Standard mode was removed**. Its full-colour output is now **Download full-color GLB**. Projects saved in Standard mode still open, with their stickers matched to filaments ([#87]).
+- The **Inset** mode was renamed **Flush** ([#81]).
+- The **Color** and **Raise** modes were merged into **On top**. Older projects open as On top.
+- The licence changed from MIT to AGPL-3.0-or-later ([#8], [#49]).
+- The FilamentColors live API was replaced by a bundled snapshot. TD is backfilled in older projects ([#55]).
+
+[#1]: https://github.com/cyambo/spoolmark/pull/1
+[#2]: https://github.com/cyambo/spoolmark/pull/2
+[#3]: https://github.com/cyambo/spoolmark/pull/3
+[#4]: https://github.com/cyambo/spoolmark/pull/4
+[#5]: https://github.com/cyambo/spoolmark/pull/5
+[#6]: https://github.com/cyambo/spoolmark/pull/6
+[#7]: https://github.com/cyambo/spoolmark/pull/7
+[#8]: https://github.com/cyambo/spoolmark/pull/8
+[#10]: https://github.com/cyambo/spoolmark/pull/10
+[#11]: https://github.com/cyambo/spoolmark/pull/11
+[#12]: https://github.com/cyambo/spoolmark/pull/12
+[#13]: https://github.com/cyambo/spoolmark/pull/13
+[#14]: https://github.com/cyambo/spoolmark/pull/14
+[#23]: https://github.com/cyambo/spoolmark/pull/23
+[#26]: https://github.com/cyambo/spoolmark/pull/26
+[#27]: https://github.com/cyambo/spoolmark/pull/27
+[#28]: https://github.com/cyambo/spoolmark/pull/28
+[#29]: https://github.com/cyambo/spoolmark/pull/29
+[#30]: https://github.com/cyambo/spoolmark/pull/30
+[#42]: https://github.com/cyambo/spoolmark/pull/42
+[#43]: https://github.com/cyambo/spoolmark/pull/43
+[#47]: https://github.com/cyambo/spoolmark/pull/47
+[#48]: https://github.com/cyambo/spoolmark/pull/48
+[#49]: https://github.com/cyambo/spoolmark/pull/49
+[#50]: https://github.com/cyambo/spoolmark/pull/50
+[#51]: https://github.com/cyambo/spoolmark/pull/51
+[#52]: https://github.com/cyambo/spoolmark/pull/52
+[#53]: https://github.com/cyambo/spoolmark/pull/53
+[#54]: https://github.com/cyambo/spoolmark/pull/54
+[#55]: https://github.com/cyambo/spoolmark/pull/55
+[#57]: https://github.com/cyambo/spoolmark/pull/57
+[#58]: https://github.com/cyambo/spoolmark/pull/58
+[#59]: https://github.com/cyambo/spoolmark/pull/59
+[#60]: https://github.com/cyambo/spoolmark/pull/60
+[#61]: https://github.com/cyambo/spoolmark/pull/61
+[#62]: https://github.com/cyambo/spoolmark/pull/62
+[#63]: https://github.com/cyambo/spoolmark/pull/63
+[#64]: https://github.com/cyambo/spoolmark/pull/64
+[#65]: https://github.com/cyambo/spoolmark/pull/65
+[#66]: https://github.com/cyambo/spoolmark/pull/66
+[#67]: https://github.com/cyambo/spoolmark/pull/67
+[#68]: https://github.com/cyambo/spoolmark/pull/68
+[#69]: https://github.com/cyambo/spoolmark/pull/69
+[#70]: https://github.com/cyambo/spoolmark/pull/70
+[#71]: https://github.com/cyambo/spoolmark/pull/71
+[#72]: https://github.com/cyambo/spoolmark/pull/72
+[#73]: https://github.com/cyambo/spoolmark/pull/73
+[#74]: https://github.com/cyambo/spoolmark/pull/74
+[#75]: https://github.com/cyambo/spoolmark/pull/75
+[#76]: https://github.com/cyambo/spoolmark/pull/76
+[#77]: https://github.com/cyambo/spoolmark/pull/77
+[#78]: https://github.com/cyambo/spoolmark/pull/78
+[#79]: https://github.com/cyambo/spoolmark/pull/79
+[#81]: https://github.com/cyambo/spoolmark/pull/81
+[#82]: https://github.com/cyambo/spoolmark/pull/82
+[#83]: https://github.com/cyambo/spoolmark/pull/83
+[#84]: https://github.com/cyambo/spoolmark/pull/84
+[#85]: https://github.com/cyambo/spoolmark/pull/85
+[#86]: https://github.com/cyambo/spoolmark/pull/86
+[#87]: https://github.com/cyambo/spoolmark/pull/87
+[#88]: https://github.com/cyambo/spoolmark/pull/88
+[#89]: https://github.com/cyambo/spoolmark/pull/89
+[#90]: https://github.com/cyambo/spoolmark/pull/90
+[#92]: https://github.com/cyambo/spoolmark/pull/92
+[#94]: https://github.com/cyambo/spoolmark/pull/94
+[#95]: https://github.com/cyambo/spoolmark/pull/95
+[#96]: https://github.com/cyambo/spoolmark/pull/96
+[#97]: https://github.com/cyambo/spoolmark/pull/97
+[#98]: https://github.com/cyambo/spoolmark/pull/98
+[#99]: https://github.com/cyambo/spoolmark/pull/99
+[#101]: https://github.com/cyambo/spoolmark/pull/101
