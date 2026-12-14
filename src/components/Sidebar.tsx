@@ -23,6 +23,7 @@ import {
 } from '../lib/loadModelGeometry'
 import { BRUSH_MAX_MM, BRUSH_MIN_MM } from '../lib/stickerBrush'
 import { stickerRows } from '../lib/stickerGroups'
+import { bugReportUrl } from '../lib/bugReport'
 import {
   DEFAULT_CELL_MM,
   MAX_CHAMFER_MM,
@@ -881,6 +882,25 @@ export function Sidebar({
           {' · '}
           <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
             Source code
+          </a>
+          {' · '}
+          <a
+            href={bugReportUrl({
+              commit: __APP_COMMIT__,
+              colorMode: store.colorMode,
+              slicerTarget: store.slicerTarget,
+              modelKind: store.modelKind,
+              stickerCount: store.stickers.length,
+              filamentCount: store.filaments.length,
+              userAgent: navigator.userAgent,
+              webSerial: isWebSerialSupported(),
+              location: window.location.origin + window.location.pathname,
+            })}
+            target="_blank"
+            rel="noreferrer"
+            title="Opens a new GitHub issue with diagnostics filled in. Nothing is sent until you submit it."
+          >
+            Report a bug
           </a>
           {' · '}
           <a href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`} target="_blank" rel="noreferrer">
