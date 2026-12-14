@@ -108,6 +108,12 @@ export interface Sticker {
    * `mixKey`). Pins whose filaments are gone are ignored. Missing = all auto.
    */
   colorPins?: Record<string, string>
+  /**
+   * Single-colour stickers: print every cell in this one filament (by id)
+   * instead of the automatic match. Ignored once that filament is removed.
+   * Missing = automatic.
+   */
+  solidFilamentId?: string
   /** Not drawn in the 3D view. Hidden stickers are still exported and still stack. */
   hidden?: boolean
   /** Can't be clicked in the view, moved, edited or deleted until unlocked. */

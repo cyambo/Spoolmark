@@ -1,4 +1,4 @@
-import type { Filament, FilamentMix } from '../types'
+import type { Filament, FilamentMix, Sticker } from '../types'
 
 /**
  * A mix recipe keyed by filament ids (not slot indices), so a pin keeps
@@ -71,4 +71,23 @@ export function withColorPin(
   if (!to || to === from) delete next[from]
   else next[from] = to
   return Object.keys(next).length ? next : undefined
+}
+
+/**
+ * The pure mix of a sticker's chosen single filament (`solidFilamentId`), from
+ * `palette`, or null when it has none or that filament is gone.
+ */
+export function solidFilamentMix(
+  sticker: Pick<Sticker, 'solidFilamentId'>,
+  palette: FilamentMix[],
+  filaments: Filament[],
+): FilamentMix | null {
+  if (!sticker.solidFilamentId) return null
+  const index = filaments.findIndex((f) => f.id === sticker.solidFilamentId)
+  if (index < 0) return null
+  return (
+    palette.find(
+      (m) => m.isPure && m.components.length === 1 && m.components[0]!.filamentIndex === index,
+    ) ?? null
+  )
 }

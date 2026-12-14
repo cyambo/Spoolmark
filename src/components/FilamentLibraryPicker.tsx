@@ -21,6 +21,8 @@ type Props = {
   addedIds?: ReadonlyArray<number | undefined>
   onAdd: (filament: Omit<Filament, 'id'>) => void
   onStatus?: (message: string) => void
+  /** Label of each row's button (default Add). */
+  addLabel?: string
 }
 
 const PAGE = 40
@@ -37,7 +39,7 @@ function familyHint(filamentType: string): string {
     : ` (${fam})`
 }
 
-export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: Props) {
+export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, addLabel = 'Add' }: Props) {
   const searchId = useId()
   const brandId = useId()
   const familyId = useId()
@@ -295,7 +297,7 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus }: P
                       disabled={disabled}
                       onClick={() => addSwatch(s)}
                     >
-                      Add
+                      {addLabel}
                     </button>
                   )}
                 </li>

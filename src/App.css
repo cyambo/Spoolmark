@@ -1310,3 +1310,28 @@ input[type='color'] {
     border-bottom: 1px solid var(--line);
   }
 }
+
+/* Single-colour sticker: Change colour… */
+.swatch.mini {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  margin-right: 0.3rem;
+  vertical-align: -1px;
+}
+
+.sticker-color-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.sticker-color-chips .chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sticker-color-chips .chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

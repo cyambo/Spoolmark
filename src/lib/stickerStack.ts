@@ -23,7 +23,7 @@ import {
   type ProjectionField,
 } from './stickerProjection'
 import { isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
-import { applyColorPins } from './colorPins'
+import { applyColorPins, solidFilamentMix } from './colorPins'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -364,13 +364,17 @@ export async function resolveFilamentStack(options: {
       thicknessMm,
     })
     const k = Math.min(32, Math.max(filaments.length, sticker.maxColors))
-    const chosen = await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
+    // A single filament chosen for the whole sticker replaces the match.
+    const solid = solidFilamentMix(sticker, basePalette, filaments)
+    const chosen = solid
+      ? [solid]
+      : await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
     // Colour pins: cells matched to a pinned colour print in its target.
     // Matching still runs over the automatic choice only.
     const { mixes, target: pinTarget } = applyColorPins(
       chosen,
       basePalette,
-      sticker.colorPins,
+      solid ? undefined : sticker.colorPins,
       filaments,
     )
     const autoMixCount = chosen.length
