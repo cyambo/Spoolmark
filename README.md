@@ -8,6 +8,15 @@ Everything runs in your browser: your models and images are never uploaded anywh
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
+## Why Spoolmark
+
+- **Colour matching that knows your filaments** — stickers are posterized to mixes of the filaments you actually have loaded, matched using each one's TD (transmission distance) as it looks over the object filament underneath. TD comes from a TD-1S scan, a typed value, or the bundled FilamentColors library, so no TD-1 is needed. **Mix colors** goes from pure filaments up to 32 blends, and the **Colours** panel lets you pin or merge what the match chose.
+- **Built for what prints** — **Print check** flags detail, gaps and colour specks narrower than one nozzle line, and flush stickers sunk too deep for a thin part. Colour **Detail** follows the nozzle. Stickers are real solid geometry (manifold-safe), not just paint.
+- **Surface-aware placement** — **Wrap** lays stickers on like vinyl, all the way round a cylinder and right to the rim of thin parts; **Project** casts them straight on. **On top** or **Flush**, with chamfer and **Level top** options.
+- **Stamp like a brush** — every click stamps another copy that inherits the last one's settings; merge them into one group or keep them separate.
+- **One project, several slicers** — 3MF for **Orca**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects, plus a full-colour **GLB** for full-colour printers, print services and renders.
+- **Private and free** — runs entirely in your browser with no account and no uploads. The code is AGPL-3.0, and anything you make with it is yours to use commercially or not, with no attribution.
+
 ## How it works
 
 1. Upload an **STL**, **OBJ** or **3MF**
