@@ -164,3 +164,35 @@ console.log(`All ${tests.length} passed`)
   for (const w of walls) assert.ok(Math.abs(w - 4) < 1e-3, `wall ${w}`)
   console.log('flush wall thickness ok')
 }
+
+// Flush wall check on a concave valley (10 mm thick at the bottom): cell
+// centres sit just outside the model there, and must still see the far side.
+{
+  const R = 15
+  const shape = new THREE.Shape()
+  shape.moveTo(-20, 0)
+  shape.lineTo(20, 0)
+  for (let i = 0; i <= 200; i++) {
+    const x = 20 - i * 0.2
+    shape.lineTo(x, 10 + Math.min((x * x) / (2 * R), 8))
+  }
+  shape.lineTo(-20, 0)
+  const valley = new THREE.ExtrudeGeometry(shape, { depth: 40, bevelEnabled: false })
+  valley.rotateX(Math.PI / 2)
+  valley.translate(0, 20, 0)
+  const sticker = sampleSticker({ mode: 'inset', position: [0, 0, 12], width: 16, height: 16 })
+  const field = projectStickerField(valley, sticker, 40, 40)
+  const walls = Array.from(cellWallThicknessMm(valley, field)).filter(Number.isFinite)
+  assert.ok(walls.length > 1000, `cells ${walls.length}`)
+  for (const w of walls) assert.ok(w > 9.99, `concave wall ${w}`)
+  console.log('flush wall thickness on a concave surface ok')
+}
+
+// A genuinely thin part still reads thin.
+{
+  const plate = new THREE.BoxGeometry(60, 60, 0.8, 30, 30, 1)
+  plate.translate(0, 0, -0.4)
+  const field = projectStickerField(plate, sampleSticker({ mode: 'inset' }), 8, 8)
+  for (const w of cellWallThicknessMm(plate, field)) assert.ok(Math.abs(w - 0.8) < 1e-3, `wall ${w}`)
+  console.log('thin flush wall ok')
+}

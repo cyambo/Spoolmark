@@ -183,7 +183,7 @@ const wallCache = new WeakMap<ProjectionField, Float32Array>()
 
 /**
  * How thick the model is (mm) straight in from each cell's centre: the
- * distance along the inward normal to the next surface of the model. NaN
+ * distance along the inward normal to where it leaves the model. NaN
  * where the cell has no centre or the ray leaves without a hit (open mesh).
  * Used to warn when a flush sticker's pocket would reach the far side.
  */
@@ -203,7 +203,10 @@ export function cellWallThicknessMm(
     if (!cell) return
     ray.direction.copy(cell.n).negate()
     ray.origin.copy(cell.c).addScaledVector(ray.direction, start)
-    const hit = bvh.raycastFirst(ray, THREE.DoubleSide)
+    // Only faces the ray leaves the model through. A cell centre is the mean
+    // of its corner hits, so on a concave surface it sits just outside the
+    // model and a double-sided ray would stop at the near surface (~0 mm).
+    const hit = bvh.raycastFirst(ray, THREE.BackSide)
     if (hit) out[i] = hit.distance + start
   })
   wallCache.set(field, out)
