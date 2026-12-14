@@ -5,6 +5,7 @@ import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, Poi
 import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog } from './components/HelpDialog'
+import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
@@ -123,6 +124,7 @@ export default function App() {
   }, [])
   const dropRef = useRef<HTMLDivElement>(null)
   const sidebars = useSidebarWidths()
+  const theme = useTheme()
   const [helpOpen, setHelpOpen] = useState(false)
   const openHelp = useCallback(() => setHelpOpen(true), [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
@@ -318,8 +320,15 @@ export default function App() {
         onSelectSticker={store.setSelectedStickerId}
         onGeometry={onGeometry}
         onModelNotice={store.setStatus}
+        theme={theme.theme}
       />
-      <Sidebar store={store} geometry={geometry} onOpenHelp={openHelp} />
+      <Sidebar
+        store={store}
+        geometry={geometry}
+        onOpenHelp={openHelp}
+        themePreference={theme.preference}
+        onThemePreference={theme.setPreference}
+      />
       <HelpDialog open={helpOpen} onClose={closeHelp} />
       <AlphaNotice />
       {(['left', 'right'] as const).map((side) => (

@@ -10,6 +10,7 @@ import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { AppColorMode, Filament, Sticker } from '../types'
 import type { ModelKind } from '../lib/loadModelGeometry'
+import type { ResolvedTheme } from '../hooks/useTheme'
 
 export function Viewer({
   modelUrl,
@@ -35,6 +36,7 @@ export function Viewer({
   onGeometry,
   onModelNotice,
   mergeOffer,
+  theme = 'light',
 }: {
   modelUrl: string | null
   modelKind: ModelKind | null
@@ -67,6 +69,8 @@ export function Viewer({
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   onModelNotice?: (message: string) => void
+  /** Light or dark app theme: sets the 3D background and empty-stage disc. */
+  theme?: ResolvedTheme
 }) {
   const modelGroup = useRef<THREE.Group>(null)
   const kind = modelKind ?? 'stl'
@@ -81,7 +85,7 @@ export function Viewer({
           document.body.style.cursor = 'default'
         }}
       >
-        <color attach="background" args={['#e8e2d6']} />
+        <color attach="background" args={[theme === 'dark' ? '#1b1916' : '#e8e2d6']} />
         <ambientLight intensity={0.55} />
         <directionalLight
           position={[60, 80, 40]}
@@ -120,7 +124,7 @@ export function Viewer({
           ) : (
             <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <circleGeometry args={[40, 64]} />
-              <meshStandardMaterial color="#d5cfc3" roughness={0.9} />
+              <meshStandardMaterial color={theme === 'dark' ? '#3a352f' : '#d5cfc3'} roughness={0.9} />
             </mesh>
           )}
         </group>

@@ -85,6 +85,7 @@ import {
   printCheckPixels,
 } from '../lib/printCheck'
 import * as THREE from 'three'
+import type { ThemePreference } from '../hooks/useTheme'
 
 const MODES: { id: StickerMode; label: string }[] = [
   { id: 'color', label: 'Color' },
@@ -208,16 +209,27 @@ function snapRotation(rad: number): number {
   return wrapRotation(Math.round(rad / SNAP_RAD) * SNAP_RAD)
 }
 
+const THEME_OPTIONS: [ThemePreference, string, string][] = [
+  ['system', 'Auto', 'Follow your browser / system light or dark setting'],
+  ['light', 'Light', 'Always use the light theme'],
+  ['dark', 'Dark', 'Always use the dark theme'],
+]
+
 export function Sidebar({
   store,
   geometry,
   onOpenHelp,
+  themePreference,
+  onThemePreference,
 }: {
   store: AppStore
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen. */
   onOpenHelp: () => void
+  /** Appearance: follow the system, or force light / dark. */
+  themePreference: ThemePreference
+  onThemePreference: (next: ThemePreference) => void
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
@@ -602,6 +614,23 @@ export function Sidebar({
             Help
           </button>
         </header>
+
+        <div className="theme-toggle" role="radiogroup" aria-label="Theme">
+          <span className="theme-toggle-label">Theme</span>
+          {THEME_OPTIONS.map(([value, label, hint]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={themePreference === value}
+              className={`chip${themePreference === value ? ' on' : ''}`}
+              title={hint}
+              onClick={() => onThemePreference(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         <section className="panel">
           <h2>Model</h2>
