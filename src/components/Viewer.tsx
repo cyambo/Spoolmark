@@ -239,9 +239,12 @@ function ViewControlsHint({ stickerMode }: { stickerMode: boolean }) {
         className="view-controls-toggle"
         onClick={toggle}
         aria-expanded={!hidden}
-        title={hidden ? 'Show the view controls' : 'Hide the view controls'}
+        title={hidden ? 'Show the view controls' : 'Collapse the view controls'}
       >
-        {hidden ? 'Controls' : 'Hide'}
+        <span>Controls</span>
+        <span className="view-controls-chevron" aria-hidden="true">
+          {hidden ? '▴' : '▾'}
+        </span>
       </button>
       {!hidden && (
         <dl>

@@ -1577,20 +1577,27 @@ details.trouble[open] summary {
 }
 
 .view-controls-toggle {
-  display: block;
-  margin-left: auto;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--ink);
   font: inherit;
-  font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
-  padding: 0.1rem 0.2rem;
+  padding: 0.1rem 0 0.3rem;
+}
+
+.view-controls-chevron {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .view-controls.collapsed .view-controls-toggle {
-  padding: 0.35rem 0.65rem;
-  color: var(--ink);
+  padding: 0.4rem 0.7rem;
 }
 
 .view-controls dl {

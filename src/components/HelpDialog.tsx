@@ -128,8 +128,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <kbd>Alt</kbd>+scroll resizes the brush in Sticker mode.
           </li>
           <li>
-            The <strong>controls</strong> list at the bottom right of the view sums these up.{' '}
-            <strong>Hide</strong> folds it away; <strong>Controls</strong> brings it back.
+            The <strong>Controls</strong> box at the bottom right of the view sums these up. Click
+            its <strong>Controls</strong> header to collapse it; click again to open it. It
+            remembers which you chose.
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to
