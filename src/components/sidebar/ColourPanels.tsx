@@ -1,0 +1,377 @@
+import { useMemo, useState } from 'react'
+import * as THREE from 'three'
+import type { AppStore } from '../../hooks/useAppStore'
+import { usePosterizedImage } from '../../hooks/usePosterizedImage'
+import type { StickerCheck } from '../../hooks/useStickerCheck'
+import { buildFilamentMixPalette } from '../../lib/color'
+import { mixKey } from '../../lib/colorPins'
+import {
+  describePrintCheck,
+  FLAG_COLORS,
+  FLAG_FOLD,
+  FLAG_GAP,
+  FLAG_SPECK,
+  FLAG_THIN,
+  FLAG_THIN_COLOR,
+  FLAG_THIN_WALL,
+  hasPrintIssues,
+  printCheckPixels,
+} from '../../lib/printCheck'
+import type { Filament, FilamentMix } from '../../types'
+import { isWebSerialSupported } from '../../lib/td1s'
+import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
+
+export function PosterizePreview({
+  imageDataUrl,
+  filaments,
+  maxColors,
+  objectFilament,
+  thicknessMm,
+  stickers,
+  stickerId,
+  geometry,
+}: {
+  imageDataUrl: string
+  filaments: AppStore['filaments']
+  maxColors: number
+  objectFilament: AppStore['filaments'][number] | null
+  thicknessMm: number
+  stickers: AppStore['stickers']
+  stickerId: string
+  geometry: THREE.BufferGeometry | null
+}) {
+  const poster = usePosterizedImage(
+    imageDataUrl,
+    filaments,
+    maxColors,
+    true,
+    objectFilament,
+    thicknessMm,
+    { stickers, stickerId, baseGeometry: geometry },
+  )
+
+  return (
+    <div className="posterize-preview">
+      <div className="posterize-pair">
+        <figure>
+          <img src={imageDataUrl} alt="Original" />
+          <figcaption>Original</figcaption>
+        </figure>
+        <figure>
+          <img src={poster} alt="Posterized" />
+          <figcaption>Stacked over underlayers</figcaption>
+        </figure>
+      </div>
+    </div>
+  )
+}
+
+/** Data URL of the print-check image (one pixel per cell, scaled up in CSS). */
+function useCheckImage(result: StickerCheck | null): string | null {
+  return useMemo(() => {
+    if (!result || !hasPrintIssues(result.check)) return null
+    const { gridW, gridH, cellRgb, check } = result
+    const canvas = document.createElement('canvas')
+    canvas.width = gridW
+    canvas.height = gridH
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    const pixels = printCheckPixels(check, gridW, gridH, (i) => {
+      const rgb = cellRgb[i]!
+      return rgb < 0 ? null : [rgb >> 16, (rgb >> 8) & 255, rgb & 255]
+    })
+    ctx.putImageData(new ImageData(pixels, gridW, gridH), 0, 0)
+    return canvas.toDataURL('image/png')
+  }, [result])
+}
+
+const CHECK_LEGEND: { flag: number; label: string }[] = [
+  { flag: FLAG_THIN_WALL, label: 'wall too thin' },
+  { flag: FLAG_THIN, label: 'thin detail' },
+  { flag: FLAG_GAP, label: 'gap closes' },
+  { flag: FLAG_THIN_COLOR, label: 'thin colour' },
+  { flag: FLAG_SPECK, label: 'speck' },
+  { flag: FLAG_FOLD, label: 'smoothed over groove or ridge' },
+]
+
+function rgbCss(flag: number): string {
+  const [r, g, b] = FLAG_COLORS[flag]!
+  return `rgb(${r} ${g} ${b})`
+}
+
+/** Printability warnings for the selected sticker, with a marked-up image. */
+export function PrintCheckPanel({
+  result,
+  nozzleMm,
+}: {
+  result: StickerCheck | null
+  nozzleMm: number
+}) {
+  const image = useCheckImage(result)
+  if (!result) {
+    return <p className="hint">Print check: working…</p>
+  }
+  const lines = describePrintCheck(result.check)
+  if (!lines.length) {
+    return <p className="hint print-ok">Print check: fine for a {nozzleMm} mm nozzle.</p>
+  }
+  const flagsUsed = new Set(result.check.flags)
+  return (
+    <div className="print-check" role="status">
+      <p className="print-check-title">Print check · {nozzleMm} mm nozzle</p>
+      <ul>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {image && (
+        <img
+          className="print-check-image"
+          src={image}
+          alt="Sticker cells, with the ones that won't print well marked"
+          style={{ aspectRatio: `${result.gridW} / ${result.gridH}` }}
+        />
+      )}
+      <div className="print-check-legend">
+        {CHECK_LEGEND.filter((l) => flagsUsed.has(l.flag)).map((l) => (
+          <span key={l.flag}>
+            <i style={{ background: rgbCss(l.flag) }} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+      <p className="hint">
+        Fixes: make the sticker larger, use fewer Mix colors, a larger Detail (Colour › More), or
+        pin small colours into a neighbour in Colours.
+      </p>
+    </div>
+  )
+}
+
+function mixLabel(mix: FilamentMix, filaments: AppStore['filaments']): string {
+  if (mix.isPure) return filaments[mix.components[0]!.filamentIndex]?.name ?? 'Filament'
+  return mix.components
+    .map((c) => `${filaments[c.filamentIndex]?.name ?? '?'} ${Math.round(c.ratio * 100)}%`)
+    .join(' + ')
+}
+
+/**
+ * The colours the match chose for this sticker, and a "prints
+ * as" choice for each — automatic, another colour it uses (merge), or any
+ * single filament.
+ */
+export function ColorPinsPanel({
+  result,
+  sticker,
+  filaments,
+  onPin,
+  onClear,
+}: {
+  result: StickerCheck | null
+  sticker: AppStore['stickers'][number]
+  filaments: AppStore['filaments']
+  onPin: (from: string, to: string | null) => void
+  onClear: () => void
+}) {
+  if (!result || !result.colors.length) return null
+  // A filament picked for the whole sticker overrides pins (Sticker colour panel).
+  if (sticker.solidFilamentId && filaments.some((f) => f.id === sticker.solidFilamentId)) return null
+  const total = result.colors.reduce((s, c) => s + c.cells, 0) || 1
+  const pinned = Object.keys(sticker.colorPins ?? {}).length
+  // Targets: every colour the sticker uses (to merge), then each filament.
+  const targets = new Map<string, string>()
+  for (const c of result.colors) targets.set(c.key, mixLabel(c.mix, filaments))
+  const pures = buildFilamentMixPalette(filaments, filaments.length).filter((m) => m.isPure)
+  for (const m of pures) {
+    const key = mixKey(m, filaments)
+    if (key && !targets.has(key)) targets.set(key, mixLabel(m, filaments))
+  }
+  return (
+    <div className="color-pins">
+      <p className="print-check-title">
+        Colours ({result.colors.length})
+        {pinned > 0 && (
+          <button type="button" className="btn ghost icon" onClick={onClear}>
+            Reset {pinned} pin{pinned === 1 ? '' : 's'}
+          </button>
+        )}
+      </p>
+      <ul>
+        {result.colors.map((c) => {
+          const pinTo = sticker.colorPins?.[c.key]
+          return (
+            <li key={c.key}>
+              <span
+                className="swatch static"
+                style={{ background: c.apparentHex }}
+                title={c.apparentHex}
+              />
+              <span className="color-pin-name">
+                {mixLabel(c.mix, filaments)}
+                <span className="meta"> · {Math.max(1, Math.round((100 * c.cells) / total))}%</span>
+              </span>
+              <select
+                className="select-input"
+                aria-label={`Print ${mixLabel(c.mix, filaments)} as`}
+                value={pinTo && targets.has(pinTo) ? pinTo : ''}
+                onChange={(e) => onPin(c.key, e.target.value || null)}
+              >
+                <option value="">Auto</option>
+                {[...targets].map(([key, label]) =>
+                  key === c.key ? null : (
+                    <option key={key} value={key}>
+                      → {label}
+                    </option>
+                  ),
+                )}
+              </select>
+              {pinTo && (
+                <span
+                  className="swatch static"
+                  style={{ background: c.printsAs.apparentHex }}
+                  title={`Prints as ${c.printsAs.apparentHex}`}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="hint">
+        Pick what a colour prints as: merge near-duplicates into one, or force a filament the match
+        didn&apos;t pick. Applies to the preview and the 3MF.
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Single-colour stickers: Change colour… prints the whole sticker in one
+ * filament, picked from the list, the FilamentColors library or a TD-1 scan.
+ */
+export function StickerColorPanel({
+  result,
+  sticker,
+  filaments,
+  baseFilamentId,
+  scanning,
+  onPick,
+  onScan,
+  onCancelScan,
+  onAddLibrary,
+  onStatus,
+}: {
+  result: StickerCheck | null
+  sticker: AppStore['stickers'][number]
+  filaments: AppStore['filaments']
+  baseFilamentId: string | null
+  scanning: boolean
+  onPick: (filamentId: string | null) => void
+  onScan: () => void
+  onCancelScan: () => void
+  onAddLibrary: (filament: Omit<Filament, 'id'>) => void
+  onStatus: (message: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const solid = filaments.find((f) => f.id === sticker.solidFilamentId) ?? null
+  const single = !!solid || result?.colors.length === 1
+  if (!single) return null
+  const autoColor = result?.colors[0]
+  const currentName = solid ? solid.name : autoColor ? mixLabel(autoColor.mix, filaments) : '…'
+  const currentHex = solid ? solid.color : (autoColor?.printsAs.apparentHex ?? 'transparent')
+  const full = filaments.length >= 16
+  return (
+    <div className="color-pins sticker-color">
+      <p className="print-check-title">
+        <span>
+          <span className="swatch static mini" style={{ background: currentHex }} aria-hidden />
+          Sticker colour: {currentName}
+          {!solid && <span className="meta"> (auto)</span>}
+        </span>
+        <button
+          type="button"
+          className="btn ghost icon"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? 'Done' : 'Change colour…'}
+        </button>
+      </p>
+      {open && (
+        <>
+          <div className="sticker-color-chips" role="group" aria-label="Print the sticker in">
+            {filaments.map((f) => {
+              const isBase = f.id === baseFilamentId
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`chip ${solid?.id === f.id ? 'on' : ''}`}
+                  aria-pressed={solid?.id === f.id}
+                  disabled={isBase}
+                  title={
+                    isBase
+                      ? "The model's own filament: the sticker would print nothing"
+                      : `Print the whole sticker in ${f.name}`
+                  }
+                  onClick={() => {
+                    onPick(f.id)
+                    onStatus(`${sticker.name} prints in ${f.name}`)
+                  }}
+                >
+                  <span className="swatch static mini" style={{ background: f.color }} aria-hidden />
+                  {f.name}
+                </button>
+              )
+            })}
+          </div>
+          <div className="mode-row">
+            {scanning ? (
+              <button type="button" className="btn ghost" onClick={onCancelScan}>
+                Cancel scan
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={onScan}
+                disabled={full || !isWebSerialSupported()}
+                title={
+                  !isWebSerialSupported()
+                    ? 'Web Serial needs Chrome or Edge on desktop'
+                    : full
+                      ? 'Maximum 16 filaments'
+                      : 'Scan a spool and print the sticker in it'
+                }
+              >
+                Scan with TD-1 (USB)
+              </button>
+            )}
+            {solid && (
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  onPick(null)
+                  onStatus(`${sticker.name} back to the automatic colour`)
+                }}
+              >
+                Back to auto
+              </button>
+            )}
+          </div>
+          <FilamentLibraryPicker
+            disabled={scanning}
+            addedIds={[]}
+            addLabel="Use"
+            onAdd={onAddLibrary}
+            onStatus={onStatus}
+          />
+          <p className="hint">
+            Pick a filament to print the whole sticker in, scan a spool with the TD-1 or use one
+            from the FilamentColors library (both are added to Filaments).
+          </p>
+        </>
+      )}
+    </div>
+  )
+}

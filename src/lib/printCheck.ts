@@ -339,7 +339,7 @@ export function describePrintCheck(check: PrintCheck): string[] {
     out.push(
       check.foldKind === 'inset'
         ? `The flush depth is deeper than a ridge under the sticker is wide (${share} of the sticker): the pocket floor is smoothed under the ridge there, so it is shallower than set. Use a smaller Flush depth.`
-        : `The raised sticker is thicker than a groove under it is wide (${share} of the sticker): the top is smoothed across the groove there, so it is thinner than set. Use a smaller Thickness.`,
+        : `The sticker is thicker than a groove under it is wide (${share} of the sticker): the top is smoothed across the groove there, so it is thinner than set. Use a smaller Thickness.`,
     )
   }
   return out

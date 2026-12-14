@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Filament, SlicerTarget, Sticker, StickerMode } from '../types'
+import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
 import {
   copyStickerName,
   nextStickerName,
@@ -68,6 +68,8 @@ import {
   upsertSavedPrinter,
   type SavedPrinter,
 } from '../lib/savedPrinters'
+import { clampSize } from '../lib/stickerSize'
+import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const SLICER_KEY = 'spoolmark-slicer-target'
@@ -186,7 +188,13 @@ function cloneStickers(stickers: Sticker[]): Sticker[] {
   }))
 }
 
-function defaultStickerFields(imageDataUrl: string, name: string, filamentCount: number): Sticker {
+function defaultStickerFields(
+  imageDataUrl: string,
+  name: string,
+  filamentCount: number,
+  /** Detail (cell size) for new stickers: one nozzle line. */
+  cellMm: number,
+): Sticker {
   const n = Math.max(1, filamentCount)
   return {
     id: crypto.randomUUID(),
@@ -197,13 +205,20 @@ function defaultStickerFields(imageDataUrl: string, name: string, filamentCount:
     rotation: 0,
     width: 20,
     height: 20,
-    mode: 'color',
+    mode: 'raise',
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,
+    cellMm,
   }
+}
+
+/** A size with this aspect (width / height) and, within the size limits, this height. */
+function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
+  const width = clampSize(height * aspect)
+  return { width, height: clampSize(width / aspect) }
 }
 
 /** The sticker the next stamp copies: the live last stamp, else its snapshot. */
@@ -229,6 +244,8 @@ export function useAppStore() {
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
+  /** Text and font of the text sticker being placed, or null for an image. */
+  const pendingTextRef = useRef<StickerText | null>(null)
   const repositionIdRef = useRef<string | null>(null)
   /** Moving a sticker: ⌘/Ctrl/Alt+scroll resizes it by this factor. */
   const [moveScale, setMoveScaleState] = useState(1)
@@ -428,10 +445,28 @@ export function useAppStore() {
     localStorage.setItem(SAVED_PRINTERS_KEY, JSON.stringify(savedPrinters))
   }, [savedPrinters])
 
-  const setNozzleMm = useCallback((mm: number) => {
-    setNozzleMmState(mm)
-    setStatus(`Print check: ${mm} mm nozzle`)
-  }, [])
+  const setNozzleMm = useCallback(
+    (mm: number) => {
+      const old = nozzleMm
+      setNozzleMmState(mm)
+      // Detail follows the nozzle: stickers still at one line of the old
+      // nozzle move to one line of the new one. Ones set by hand stay.
+      let followed = 0
+      commitStickers(
+        (prev) =>
+          prev.map((s) => {
+            if (Math.abs((s.cellMm ?? DEFAULT_CELL_MM) - old) > 1e-6 || old === mm) return s
+            followed++
+            return { ...s, cellMm: mm }
+          }),
+        { record: false },
+      )
+      setStatus(
+        `Nozzle ${mm} mm${followed ? ` · Detail set to ${mm} mm on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
+      )
+    },
+    [nozzleMm, commitStickers],
+  )
 
   const resolvedBaseFilamentId =
     filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
@@ -521,7 +556,7 @@ export function useAppStore() {
       const next = saved.filaments.map((f) => ({ ...f }))
       setSlicerTargetState(saved.slicerTarget)
       setPrinterChoice((prev) => ({ ...prev, [saved.slicerTarget]: saved.printerId }))
-      setNozzleMmState(saved.nozzleMm)
+      setNozzleMm(saved.nozzleMm)
       setFilaments(next)
       setBaseFilamentIdState(next[saved.baseFilamentIndex]?.id ?? next[0]?.id ?? null)
       commitStickers(
@@ -530,7 +565,7 @@ export function useAppStore() {
       )
       setStatus(`Printer: ${saved.name} · ${next.length} filaments`)
     },
-    [savedPrinters, commitStickers],
+    [savedPrinters, commitStickers, setNozzleMm],
   )
 
   const deleteSavedPrinter = useCallback((id: string) => {
@@ -637,6 +672,7 @@ export function useAppStore() {
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     pendingImageRef.current = imageDataUrl
+    pendingTextRef.current = null
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -711,7 +747,10 @@ export function useAppStore() {
       )
       const base: Sticker = template
         ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
-        : defaultStickerFields(image, '', filaments.length)
+        : {
+            ...defaultStickerFields(image, '', filaments.length, nozzleMm),
+            text: pendingTextRef.current ?? undefined,
+          }
       const sticker: Sticker = {
         ...base,
         id: crypto.randomUUID(),
@@ -736,7 +775,7 @@ export function useAppStore() {
           : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
       )
     },
-    [filaments.length, commitStickers, clearPlacement, setStampSource],
+    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource],
   )
 
   /**
@@ -936,12 +975,42 @@ export function useAppStore() {
             ? {
                 ...s,
                 imageDataUrl: dataUrl,
+                // A new image: it is no longer drawn from text.
+                text: undefined,
                 ...(w > 0 && h > 0 ? sizeForAspect(Math.max(s.width, s.height), w / h) : {}),
               }
             : s,
         )
       })
       setStatus('Sticker image replaced')
+    },
+    [commitStickers],
+  )
+
+  /** Redraw a text sticker (and its group) from new text, font or colour. */
+  const updateStickerText = useCallback(
+    async (id: string, text: StickerText, fontFamily: string) => {
+      const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
+      await ensureTextStickerFont(options)
+      const dataUrl = renderTextSticker(options)
+      const img = await loadImage(dataUrl)
+      const w = img.naturalWidth || img.width
+      const h = img.naturalHeight || img.height
+      // Keep the letters the same height: the width follows the new text.
+      commitStickers((prev) => {
+        const ids = new Set(groupMemberIds(prev, id))
+        return prev.map((s) =>
+          ids.has(s.id)
+            ? {
+                ...s,
+                imageDataUrl: dataUrl,
+                text,
+                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
+              }
+            : s,
+        )
+      })
+      setStatus('Text sticker redrawn')
     },
     [commitStickers],
   )
@@ -983,10 +1052,17 @@ export function useAppStore() {
   }, [selectedStickerId, commitStickers])
 
   const beginPlaceTextSticker = useCallback(
-    async (options: TextStickerOptions) => {
+    async (text: StickerText, fontFamily: string) => {
+      const options: TextStickerOptions = {
+        text: text.text,
+        color: text.color,
+        bold: text.bold,
+        fontFamily,
+      }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
       beginPlaceSticker(dataUrl)
+      pendingTextRef.current = text
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],
@@ -1251,6 +1327,7 @@ export function useAppStore() {
     clearStickers,
     duplicateSticker,
     replaceStickerImage,
+    updateStickerText,
     flipSelectedSticker,
     dropBackgroundOnSelected,
     flattenColorsOnSelected,

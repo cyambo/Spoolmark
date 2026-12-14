@@ -1,0 +1,111 @@
+import { useRef, useState } from 'react'
+import type { AppStore } from '../../hooks/useAppStore'
+import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../../lib/td1s'
+import type { Filament } from '../../types'
+
+/** A filament just added from a TD-1 scan, shown in the Imported filament dialog. */
+export type ImportedFilament = {
+  id: string
+  defaultName: string
+  name: string
+  color: string
+  td: number
+  hasColor: boolean
+}
+
+/** Add a FilamentColors swatch (or find it if already added). Null when full. */
+export function addLibraryFilament(store: AppStore, filament: Omit<Filament, 'id'>): Filament | null {
+  const existing =
+    filament.libraryId != null
+      ? store.filaments.find((f) => f.libraryId === filament.libraryId)
+      : undefined
+  if (existing) {
+    store.setStatus(`${filament.name} is already in your filaments`)
+    return existing
+  }
+  if (store.filaments.length >= 16) {
+    store.setStatus('Maximum 16 filaments')
+    return null
+  }
+  return store.addFilament(filament)
+}
+
+/**
+ * One TD-1 scanner for the whole app: the Filaments panel and a sticker's
+ * Change colour… both scan through it, so only one scan runs at a time.
+ */
+export function useTd1Scan(store: AppStore) {
+  const [scanning, setScanning] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
+  const [imported, setImported] = useState<ImportedFilament | null>(null)
+
+  const scan = async (options: {
+    forcePrompt?: boolean
+    /** Name for the new filament; a default from the reading when empty. */
+    name?: string
+    /** Colour to use when the unit has no colour sensor (TD-0). */
+    fallbackColor?: string
+    /** Gets the new filament. */
+    onAdded?: (f: Filament) => void
+  } = {}) => {
+    const { forcePrompt = false } = options
+    if (!isWebSerialSupported()) {
+      store.setStatus('Web Serial needs Chrome or Edge on desktop')
+      return
+    }
+    const abort = new AbortController()
+    abortRef.current = abort
+    setScanning(true)
+    store.setStatus(
+      forcePrompt
+        ? 'Pick the TD-1 USB serial port (cu.usbmodem… on Mac)…'
+        : 'Connecting to TD-1 over USB…',
+    )
+    try {
+      const port = await acquireTd1sPort({
+        forcePrompt,
+        onStatus: (message) => store.setStatus(message),
+      })
+      const m = await readTd1sOnce(port, {
+        timeoutMs: 60000,
+        signal: abort.signal,
+        onStatus: (message) => store.setStatus(message),
+      })
+      // TD-0 measures TD only: keep the fallback colour.
+      const color = m.hasColor ? m.color : (options.fallbackColor ?? '#C45C26').toUpperCase()
+      const name =
+        options.name?.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
+      const added = store.addFilament({ name, color, td: m.td, source: 'td1s' })
+      options.onAdded?.(added)
+      setImported({ id: added.id, defaultName: name, name, color, td: m.td, hasColor: m.hasColor })
+      store.setStatus(
+        m.hasColor
+          ? `Scanned ${m.color} · TD ${m.td}`
+          : `Scanned TD ${m.td} (no colour sensor — set the colour by hand)`,
+      )
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        store.setStatus('TD-1 scan cancelled')
+      } else if (err instanceof DOMException && err.name === 'NotFoundError') {
+        store.setStatus(
+          'No serial port selected. If TD-1 showed as Paired with Connect disabled, Cancel and click Scan with TD-1 (USB) instead.',
+        )
+      } else {
+        store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
+      }
+    } finally {
+      if (abortRef.current === abort) abortRef.current = null
+      setScanning(false)
+    }
+  }
+
+  return {
+    scanning,
+    scan,
+    cancel: () => abortRef.current?.abort(),
+    imported,
+    setImported,
+  }
+}
+
+export type Td1Scan = ReturnType<typeof useTd1Scan>

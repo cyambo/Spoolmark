@@ -20,7 +20,7 @@ function sticker(id: string, patch: Partial<Sticker> = {}): Sticker {
     rotation: 0,
     width: 20,
     height: 20,
-    mode: 'color',
+    mode: 'raise',
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: 8,
@@ -35,7 +35,7 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   const list = [
     sticker('a', { mode: 'raise', position: [1, 0, 0] }),
     sticker('x'),
-    sticker('b', { mode: 'color', width: 10, position: [2, 0, 0] }),
+    sticker('b', { mode: 'inset', width: 10, position: [2, 0, 0] }),
     sticker('c'),
   ]
   const merged = mergeIntoGroup(list, ['a', 'b'], 'g')
@@ -57,11 +57,14 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
     ['a', 'b'],
     'g',
   )
-  const next = applyStickerPatch(list, 'a', { mode: 'inset', width: 40, rotation: 0.3, position: [9, 9, 9] })
+  const text = { text: 'Hi', color: '#000000', bold: true, fontSource: 'builtin' as const, fontName: 'Fraunces' }
+  const next = applyStickerPatch(list, 'a', { mode: 'inset', width: 40, rotation: 0.3, position: [9, 9, 9], text })
   const [a, b, c] = next
+  assert.deepEqual(b!.text, text, 'text is shared by the group')
+  assert.equal(c!.text, undefined)
   assert.equal(a!.mode, 'inset')
   assert.equal(b!.mode, 'inset')
-  assert.equal(c!.mode, 'color', 'stickers outside the group are untouched')
+  assert.equal(c!.mode, 'raise', 'stickers outside the group are untouched')
   assert.equal(a!.width, 40)
   assert.equal(b!.width, 20, 'scaled ×2 like the edited copy')
   assert.equal(b!.height, 5, 'height not edited, not scaled')
@@ -69,8 +72,8 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   assert.deepEqual(a!.position, [9, 9, 9])
   assert.deepEqual(b!.position, [0, 0, 0], 'position is per copy')
   // Ungrouped stickers edit alone.
-  const solo = applyStickerPatch([sticker('p'), sticker('q')], 'p', { mode: 'raise' })
-  assert.equal(solo[1]!.mode, 'color')
+  const solo = applyStickerPatch([sticker('p'), sticker('q')], 'p', { mode: 'inset' })
+  assert.equal(solo[1]!.mode, 'raise')
 }
 
 // Rows and moves: a group is one row and moves as a block.

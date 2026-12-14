@@ -25,8 +25,8 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     rotation: 0,
     width: 8,
     height: 8,
-    mode: 'color',
-    raiseMm: 0.4,
+    mode: 'raise',
+    raiseMm: 0.2,
     shellMm: 0.2,
     maxColors: 8,
     wrapDeg: 80,
@@ -105,7 +105,7 @@ function testGhostMatchesPlacedGrid() {
 
 async function testGhostLooksLikePlaced() {
   const geometry = cube()
-  const sticker = sampleSticker({ shellMm: 1.2 })
+  const sticker = sampleSticker({ raiseMm: 1.2, shellMm: 1.2 })
   const placed = await buildProjectedPreviewPatch(geometry, sticker)
   const ghost = await buildProjectedPreviewPatch(geometry, sticker, { ghost: true })
   assert.ok(placed && ghost)
@@ -115,17 +115,17 @@ async function testGhostLooksLikePlaced() {
   ghost!.dispose()
 }
 
-/** A thick colour shell is drawn with walls reaching down to the model. */
+/** A thick On top shell is drawn with walls reaching down to the model. */
 async function testPreviewShellHasWalls() {
   const geometry = cube()
-  const sticker = sampleSticker({ shellMm: 1.5, wrapDeg: 0 })
+  const sticker = sampleSticker({ raiseMm: 1.5, shellMm: 1.5, wrapDeg: 0 })
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   patch!.computeBoundingBox()
   const box = patch!.boundingBox!
-  // Cube face at z = 10: the top sits at 10.02 + 1.5, the walls reach 10.02.
+  // Cube face at z = 10: the top sits at 10 + 1.5, the walls reach just into it.
   assert.ok(box.max.z > 11.4, `top at ${box.max.z}`)
-  assert.ok(box.min.z < 10.1, `walls stop at ${box.min.z}, above the surface`)
+  assert.ok(box.min.z < 10.1, `walls stop at ${box.min.z}`)
   // Every triangle faces away from the sticker's centre or up (outward).
   const pos = patch!.getAttribute('position')
   const idx = patch!.index!

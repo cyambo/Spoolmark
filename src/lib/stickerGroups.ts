@@ -26,6 +26,7 @@ export const GROUP_SHARED_KEYS = [
   'solidFilamentId',
   'hidden',
   'locked',
+  'text',
 ] as const satisfies readonly (keyof Sticker)[]
 
 const SHARED = new Set<string>(GROUP_SHARED_KEYS)

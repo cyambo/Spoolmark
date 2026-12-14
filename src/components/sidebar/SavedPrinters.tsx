@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import type { AppStore } from '../hooks/useAppStore'
-import { findPrinter } from '../lib/printerProfiles'
-import type { SavedPrinter } from '../lib/savedPrinters'
+import type { AppStore } from '../../hooks/useAppStore'
+import { findPrinter } from '../../lib/printerProfiles'
+import type { SavedPrinter } from '../../lib/savedPrinters'
 
 const SLICER_LABEL = { orca: 'Orca', bambu: 'Bambu', prusa: 'Prusa' } as const
 
@@ -19,7 +19,7 @@ function summary(p: SavedPrinter): string {
  * Printers saved for later: each keeps the slicer, printer preset, nozzle and
  * filaments, so switching machines is one click.
  */
-export function SavedPrintersPanel({ store }: { store: AppStore }) {
+export function SavedPrinters({ store }: { store: AppStore }) {
   const [name, setName] = useState('')
   const trimmed = name.trim()
   const replaces = store.savedPrinters.some(
@@ -32,8 +32,8 @@ export function SavedPrintersPanel({ store }: { store: AppStore }) {
   }
 
   return (
-    <section className="panel saved-printers">
-      <h2>Saved printers</h2>
+    <div className="saved-printers">
+      <p className="hint">Saved printers</p>
       {store.savedPrinters.length ? (
         <ul className="saved-printer-list">
           {store.savedPrinters.map((p) => (
@@ -91,6 +91,6 @@ export function SavedPrintersPanel({ store }: { store: AppStore }) {
         Saves the slicer target, printer, nozzle and filaments as they are now. Load puts them all
         back.
       </p>
-    </section>
+    </div>
   )
 }
