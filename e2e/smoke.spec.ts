@@ -3,70 +3,10 @@
  * sticker on it, change it, undo, export 3MF and GLB, save the project and
  * open it again. Fails on any console error along the way.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
-
-const BENCHY = 'public/fixtures/benchy.stl'
-const CHECKER = 'public/fixtures/stickers/checker.png'
-
-function watchErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(String(e)))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  return errors
-}
-
-async function openApp(page: Page) {
-  // Skip the first-visit alpha notice.
-  await page.addInitScript(() => localStorage.setItem('spoolmark.alphaNoticeSeen', '1'))
-  await page.goto('/')
-  // The app is up (and its keyboard shortcuts listening) once the model panel shows.
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
-}
-
-async function loadModel(page: Page) {
-  await page.locator('input[type=file][accept^=".stl"]').setInputFiles(BENCHY)
-  await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add sticker image' })).toBeEnabled()
-}
-
-/** Click the model at (fx, fy), fractions of the view. */
-async function clickModel(page: Page, fx = 0.5, fy = 0.5) {
-  const box = (await page.locator('canvas').first().boundingBox())!
-  const x = box.x + box.width * fx
-  const y = box.y + box.height * fy
-  // Hover first: placement follows the hover point, as with a real mouse.
-  await page.mouse.move(x - 10, y)
-  await page.mouse.move(x, y)
-  await page.mouse.click(x, y)
-}
-
-/** Pick an image and click the model with it `stamps` times. */
-async function placeSticker(page: Page, stamps = 1) {
-  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
-  await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
-  for (let i = 0; i < stamps; i++) {
-    await clickModel(page, 0.45 + i * 0.1, 0.5)
-    await expect(page.getByRole('button', { name: `Done placing (${i + 1})` })).toBeVisible()
-  }
-  await page.keyboard.press('Escape')
-}
-
-/** How many stickers there are (the dev build's test hook). */
-const stickerCount = (page: Page) =>
-  page.evaluate(() => (globalThis as unknown as { __spoolmark: { getStickers(): unknown[] } }).__spoolmark.getStickers().length)
-
-async function download(page: Page, button: string | RegExp) {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: button }).click(),
-  ])
-  const path = await file.path()
-  return { name: file.suggestedFilename(), bytes: new Uint8Array(fs.readFileSync(path)) }
-}
+import { download, loadModel, openApp, placeSticker, stickerCount, watchErrors } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
   const errors = watchErrors(page)
