@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, Sticker } from '../types'
-import { loadImage, matchColorHex, quantizeStickerToPalette } from './color'
+import { matchColorHex, quantizeStickerToPalette } from './color'
 import {
   assignmentsForLayer,
   cellLiftsFor,
+  loadImageData,
+  sampleImageData,
   resolveFilamentStack,
   resolveStandardStack,
   type ResolvedStackLayer,
@@ -62,25 +64,26 @@ export function alphaCellMask(
   return pending
 }
 
+/**
+ * Each cell's alpha at its centre pixel: exactly how the stack resolve (and
+ * so the 3MF) decides which cells print. Shrinking the image to the grid
+ * averaged each cell instead; on sharp edges (a checker's squares) a cell
+ * could average over the cutoff with a clear centre, or under it with a solid
+ * one, and the viewer left out walls the print has.
+ */
 async function sampleAlphaCellMask(
   imageDataUrl: string,
   gridW: number,
   gridH: number,
   threshold: number,
 ): Promise<{ alpha: number }[]> {
-  const img = await loadImage(imageDataUrl)
-  const canvas = document.createElement('canvas')
-  canvas.width = gridW
-  canvas.height = gridH
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return Array.from({ length: gridW * gridH }, () => ({ alpha: 255 }))
-  ctx.clearRect(0, 0, gridW, gridH)
-  ctx.drawImage(img, 0, 0, gridW, gridH)
-  const { data } = ctx.getImageData(0, 0, gridW, gridH)
+  const image = await loadImageData(imageDataUrl)
   const mask: { alpha: number }[] = new Array(gridW * gridH)
-  for (let i = 0; i < mask.length; i++) {
-    const a = data[i * 4 + 3]
-    mask[i] = { alpha: a < threshold ? 0 : a }
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const { a } = sampleImageData(image, (gx + 0.5) / gridW, (gy + 0.5) / gridH)
+      mask[gy * gridW + gx] = { alpha: a < threshold ? 0 : a }
+    }
   }
   return mask
 }
@@ -131,8 +134,9 @@ export async function buildProjectedPreviewPatch(
   const field = projectFieldForSticker(baseGeometry, sticker, { gridOverride })
   const extra = Math.max(0, options?.extraOffsetMm ?? 0)
   const { inner, outer } = shellOffsets(sticker)
-  // The alpha mask outlines the walls (and the raise chamfer) as the print
-  // does. Without a canvas (tests), every cell counts.
+  // The alpha mask picks the cells that print (centre samples, as the export)
+  // and so the tops, walls and raise chamfer. Without a canvas (tests),
+  // every cell counts.
   let mask: readonly { alpha: number }[] | undefined
   try {
     mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
@@ -145,7 +149,10 @@ export async function buildProjectedPreviewPatch(
   if (mask && stickerChamfer(sticker)?.side === 'outer') {
     vertexDrop = shellChamferFor(field, sticker, (i) => mask![i].alpha >= 24, 'edge')?.drop
   }
-  return buildProjectedPatch(field, outer + extra, undefined, {
+  // Only the cells that print get a top, as in the export: a clear cell drawn
+  // as an invisible top beside a printed one hid nothing, but let the
+  // viewer's walls disagree with the print's.
+  return buildProjectedPatch(field, outer + extra, mask, {
     offsetMode: 'normal',
     // Same per-cell lift as the export: over lower stickers and over its own laps.
     cellLift: cellLiftsFor(field, sticker, options?.lowerLayers ?? []),
