@@ -17,6 +17,7 @@ import {
 } from './color'
 import {
   cellTopDrops,
+  ensureBoundsTree,
   projectStickerFieldCached,
   shellChamferFor,
   type ProjectionField,
@@ -174,6 +175,38 @@ export function fieldCellCenters(field: ProjectionField): ({ c: THREE.Vector3; n
       out[gy * field.gridW + gx] = { c: c.multiplyScalar(1 / corners.length), n: n.normalize() }
     }
   }
+  return out
+}
+
+// Fields are cached and rebuilt on any change, so caching by field is safe.
+const wallCache = new WeakMap<ProjectionField, Float32Array>()
+
+/**
+ * How thick the model is (mm) straight in from each cell's centre: the
+ * distance along the inward normal to the next surface of the model. NaN
+ * where the cell has no centre or the ray leaves without a hit (open mesh).
+ * Used to warn when a flush sticker's pocket would reach the far side.
+ */
+export function cellWallThicknessMm(
+  baseGeometry: THREE.BufferGeometry,
+  field: ProjectionField,
+): Float32Array {
+  const cached = wallCache.get(field)
+  if (cached) return cached
+  const bvh = ensureBoundsTree(baseGeometry)
+  const centers = fieldCellCenters(field)
+  const out = new Float32Array(centers.length).fill(NaN)
+  // Start a hair inside so the ray doesn't hit the face it starts on.
+  const start = 1e-3
+  const ray = new THREE.Ray()
+  centers.forEach((cell, i) => {
+    if (!cell) return
+    ray.direction.copy(cell.n).negate()
+    ray.origin.copy(cell.c).addScaledVector(ray.direction, start)
+    const hit = bvh.raycastFirst(ray, THREE.DoubleSide)
+    if (hit) out[i] = hit.distance + start
+  })
+  wallCache.set(field, out)
   return out
 }
 

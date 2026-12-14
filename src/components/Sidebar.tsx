@@ -69,6 +69,7 @@ import {
   FLAG_SPECK,
   FLAG_THIN,
   FLAG_THIN_COLOR,
+  FLAG_THIN_WALL,
   hasPrintIssues,
   NOZZLE_OPTIONS_MM,
   printCheckPixels,
@@ -78,7 +79,7 @@ import * as THREE from 'three'
 const MODES: { id: StickerMode; label: string }[] = [
   { id: 'color', label: 'Color' },
   { id: 'raise', label: 'Raise' },
-  { id: 'inset', label: 'Inset' },
+  { id: 'inset', label: 'Flush' },
 ]
 
 const SNAP_RAD = Math.PI / 12 // 15°
@@ -1684,7 +1685,7 @@ export function Sidebar({
               )}
               {store.selectedSticker.mode === 'inset' && (
                 <label>
-                  Inset (mm)
+                  Flush depth (mm)
                   <input
                     type="range"
                     min={0.2}
@@ -1733,7 +1734,7 @@ export function Sidebar({
                           store.selectedSticker.mode === 'raise'
                             ? 'the top slopes down to the model'
                             : 'the pocket narrows toward its floor (the surface stays flush)'
-                        }. 45° up to the ${store.selectedSticker.mode === 'raise' ? 'raise' : 'inset'} depth, shallower past it.`
+                        }. 45° up to the ${store.selectedSticker.mode === 'raise' ? 'raise' : 'flush'} depth, shallower past it.`
                       : 'Off — square edges.'}
                   </span>
                 </label>
@@ -2088,6 +2089,7 @@ function useCheckImage(result: StickerCheck | null): string | null {
 }
 
 const CHECK_LEGEND: { flag: number; label: string }[] = [
+  { flag: FLAG_THIN_WALL, label: 'wall too thin' },
   { flag: FLAG_THIN, label: 'thin detail' },
   { flag: FLAG_GAP, label: 'gap closes' },
   { flag: FLAG_THIN_COLOR, label: 'thin colour' },

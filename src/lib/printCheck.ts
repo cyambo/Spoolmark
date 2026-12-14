@@ -11,6 +11,10 @@
  *   widths squared. Too small to print as their colour; each one still costs
  *   a tool change on that layer.
  *
+ * - Thin wall behind a flush sticker: where the model behind the sunk sticker
+ *   is thinner than one line, the pocket cuts through the part or leaves a
+ *   skin too thin to print.
+ *
  * "Narrower than w" is morphological opening with a w × w box: a cell is wide
  * enough when some w × w box that holds it lies wholly inside its region.
  */
@@ -24,6 +28,7 @@ export const FLAG_THIN = 1
 export const FLAG_GAP = 2
 export const FLAG_THIN_COLOR = 3
 export const FLAG_SPECK = 4
+export const FLAG_THIN_WALL = 5
 
 export type PrintGrid = {
   gridW: number
@@ -33,6 +38,11 @@ export type PrintGrid = {
   cellH: number
   /** Per cell: colour region id (≥ 0), or −1 where nothing prints. */
   regions: ArrayLike<number>
+  /**
+   * Flush stickers: per cell, how thick the model is (mm) straight in from
+   * the surface; NaN where it isn't known. With `flushDepthMm` in the options.
+   */
+  wallMm?: ArrayLike<number>
 }
 
 export type PrintCheck = {
@@ -43,6 +53,8 @@ export type PrintCheck = {
   thinColorCells: number
   specks: number
   speckCells: number
+  /** Flush: printed cells that leave less than a line of model behind them. */
+  thinWallCells: number
   /** Per cell, one of the FLAG_* values. */
   flags: Uint8Array
 }
@@ -119,7 +131,7 @@ export function thinCells(
 export function checkPrintability(
   grid: PrintGrid,
   nozzleMm: number,
-  options: { colors: boolean },
+  options: { colors: boolean; flushDepthMm?: number },
 ): PrintCheck {
   const { gridW: w, gridH: h, regions } = grid
   const n = w * h
@@ -143,15 +155,30 @@ export function checkPrintability(
     thinColorCells: 0,
     specks: 0,
     speckCells: 0,
+    thinWallCells: 0,
     flags,
   }
   if (!printedCells) return result
+
+  // Flush: less than one line of model left behind the pocket. It outranks
+  // the other flags: the part itself may not hold together there.
+  const depth = options.flushDepthMm
+  if (depth != null && grid.wallMm) {
+    for (let i = 0; i < n; i++) {
+      const wall = grid.wallMm[i] ?? NaN
+      if (printed[i] && Number.isFinite(wall) && wall - depth < nozzleMm) {
+        flags[i] = FLAG_THIN_WALL
+        result.thinWallCells++
+      }
+    }
+  }
 
   const thin = thinCells(printed, w, h, kx, ky, 0)
   const empty = new Uint8Array(n)
   for (let i = 0; i < n; i++) empty[i] = printed[i] ? 0 : 1
   const gaps = thinCells(empty, w, h, kx, ky, 1)
   for (let i = 0; i < n; i++) {
+    if (flags[i] !== FLAG_OK) continue
     if (thin[i]) {
       flags[i] = FLAG_THIN
       result.thinCells++
@@ -232,7 +259,12 @@ export function checkPrintability(
 export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
   return (
     !!check &&
-    check.thinCells + check.gapCells + check.thinColorCells + check.speckCells > 0
+    check.thinCells +
+      check.gapCells +
+      check.thinColorCells +
+      check.speckCells +
+      (check.thinWallCells ?? 0) >
+      0
   )
 }
 
@@ -245,6 +277,11 @@ function percent(cells: number, of: number): string {
 export function describePrintCheck(check: PrintCheck): string[] {
   const line = `${check.nozzleMm} mm`
   const out: string[] = []
+  if (check.thinWallCells) {
+    out.push(
+      `The model behind the flush sticker is less than a ${line} line thick (${percent(check.thinWallCells, check.printedCells)} of the sticker): it may cut through the part. Use a shallower flush depth.`,
+    )
+  }
   if (check.thinCells) {
     out.push(
       `Detail narrower than a ${line} line (${percent(check.thinCells, check.printedCells)} of the sticker) may not print.`,
@@ -273,6 +310,7 @@ export const FLAG_COLORS: Record<number, [number, number, number]> = {
   [FLAG_GAP]: [40, 110, 230],
   [FLAG_THIN_COLOR]: [240, 140, 20],
   [FLAG_SPECK]: [200, 30, 200],
+  [FLAG_THIN_WALL]: [0, 180, 160],
 }
 
 /**
