@@ -367,6 +367,81 @@ async function testSolidFilamentRecolours() {
   assert.ok(!used.has('#111111'), 'stale solid filament still applied')
 }
 
+/**
+ * Flush stack-down on a curved part: a Flush sticker under another sinks
+ * below its floor where they overlap (and only there), its shells stay
+ * watertight, and the one on top is matched over the one under it.
+ */
+async function testFlushStackDown() {
+  const geometry = cylinder()
+  const solid = (rgb: [number, number, number]) => {
+    const data = new Uint8ClampedArray(16 * 16 * 4)
+    for (let i = 0; i < 256; i++) data.set([...rgb, 255], i * 4)
+    return registerImage({ width: 16, height: 16, data })
+  }
+  const bottom: Sticker = {
+    ...checkerSticker(solid([17, 17, 17])),
+    id: 'bottom',
+    name: 'bottom',
+    mode: 'inset',
+    insetMm: 0.6,
+  }
+  // Half as wide, so the bottom one shows around it.
+  const top: Sticker = {
+    ...checkerSticker(solid([230, 18, 24])),
+    id: 'top',
+    name: 'top',
+    mode: 'inset',
+    insetMm: 0.4,
+    width: 8,
+    height: 8,
+    wrapDeg: undefined,
+  }
+  const [low, high] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [bottom, top],
+    filaments,
+    objectFilament,
+  })
+  assert.ok(high!.lifts.every((l) => l === 0), 'top stays flush')
+  let sunk = 0
+  let flush = 0
+  low!.lifts.forEach((l, i) => {
+    const c = low!.cells[i]
+    if (!c || c.alpha < PRINT_ALPHA_MIN) return
+    if (l === 0) flush++
+    else {
+      assert.ok(Math.abs(l + 0.4) < 1e-6, `sunk by ${l}`)
+      sunk++
+    }
+  })
+  assert.ok(sunk > 0 && flush > 0, `sunk ${sunk}, flush ${flush}`)
+  for (const layer of [low!, high!]) {
+    for (const [mi, geo] of buildMixPartsFromResolvedLayer(layer)) {
+      await assertManifold(geo, `${layer.sticker.name} ${mi}`)
+    }
+  }
+
+  // The top one alone is matched over the object filament (white); stacked,
+  // over the near-black one under it, so it comes out darker.
+  const [alone] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [top],
+    filaments,
+    objectFilament,
+  })
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16)
+    return ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255)
+  }
+  const centre = high!.cells.findIndex((c) => c && c.alpha >= PRINT_ALPHA_MIN)
+  assert.ok(centre >= 0)
+  assert.ok(
+    lum(high!.cells[centre]!.compositedHex) < lum(alone!.cells[centre]!.compositedHex),
+    `${high!.cells[centre]!.compositedHex} over black vs ${alone!.cells[centre]!.compositedHex}`,
+  )
+}
+
 const tests: [string, () => Promise<void>][] = [
   ['checkerReallyStresses', testCheckerReallyStresses],
   ['previewMatchesExportCells', testPreviewMatchesExportCells],
@@ -374,6 +449,7 @@ const tests: [string, () => Promise<void>][] = [
   ['standardWallsTakeCellColour', testStandardWallsTakeCellColour],
   ['flattenLeavesOneHardColour', testFlattenLeavesOneHardColour],
   ['solidFilamentRecolours', testSolidFilamentRecolours],
+  ['flushStackDown', testFlushStackDown],
 ]
 
 let failed = 0

@@ -22,7 +22,12 @@ import {
   shellChamferFor,
   type ProjectionField,
 } from './stickerProjection'
-import { RAISE_OVERSHOOT_MM, isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
+import {
+  RAISE_OVERSHOOT_MM,
+  isInsetSticker,
+  stickerInsetMm,
+  stickerMatchThicknessMm,
+} from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'
 
 async function projectField(
@@ -303,6 +308,88 @@ export function undercolorAtPoint(
   return best ? best.cell.compositedHex : objectColorHex
 }
 
+/**
+ * How deep (mm below the surface) a flush layer's pocket floor reaches at a
+ * surface point: the deepest covering cell's sink plus the Flush depth, or 0
+ * where the layer doesn't cover the point.
+ */
+export function flushFloorDepthAt(
+  layer: ResolvedStackLayer,
+  point: THREE.Vector3,
+  normal?: THREE.Vector3,
+): number {
+  const lookup = cellLookup(layer)
+  const depth = stickerInsetMm(layer.sticker)
+  const hx = Math.floor(point.x / lookup.size)
+  const hy = Math.floor(point.y / lookup.size)
+  const hz = Math.floor(point.z / lookup.size)
+  let deepest = 0
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const list = lookup.buckets.get(`${hx + dx},${hy + dy},${hz + dz}`)
+        if (!list) continue
+        for (const i of list) {
+          const center = lookup.centers[i]!
+          if (center.c.distanceToSquared(point) > lookup.radiusSq) continue
+          if (normal && center.n.dot(normal) < 0.3) continue
+          deepest = Math.max(deepest, depth - (layer.lifts[i] ?? 0))
+        }
+      }
+    }
+  }
+  return deepest
+}
+
+/**
+ * Flush stack-down: where Flush stickers overlap, the one highest in the
+ * stack stays level with the surface and each one under it sinks below the
+ * floor of the ones above (a negative lift), so every visible top is flush.
+ * Worked from the top of the stack down; other stickers are left as they are.
+ * A sunk sticker's top reaches a hair into the floor above it (its `outer`
+ * offset), the overlap the slicer gives to the later part: the one above.
+ */
+export function applyFlushStackDown(layers: ResolvedStackLayer[]): ResolvedStackLayer[] {
+  const out = layers.slice()
+  const above: ResolvedStackLayer[] = []
+  for (let li = out.length - 1; li >= 0; li--) {
+    const layer = out[li]!
+    if (!isInsetSticker(layer.sticker)) continue
+    if (above.length) {
+      const centers = fieldCellCenters(layer.field)
+      const lifts = Float32Array.from(layer.lifts)
+      let sunk = false
+      for (let i = 0; i < lifts.length; i++) {
+        const cell = layer.cells[i]
+        const center = centers[i]
+        if (!cell || cell.alpha < PRINT_ALPHA_MIN || !center) continue
+        let sink = 0
+        for (const upper of above) sink = Math.max(sink, flushFloorDepthAt(upper, center.c, center.n))
+        if (sink > 0) {
+          lifts[i] = Math.min(lifts[i]!, -sink)
+          sunk = true
+        }
+      }
+      if (sunk) out[li] = { ...layer, lifts }
+    }
+    above.push(out[li]!)
+  }
+  return out
+}
+
+/**
+ * The resolved layers to stand under one sticker: those below it, and for a
+ * Flush sticker the Flush stickers above it too (they decide how deep it
+ * sinks). Index of the last sticker to resolve.
+ */
+export function stackResolveEnd(stickers: Pick<Sticker, 'mode'>[], index: number): number {
+  const sticker = stickers[index]
+  if (!sticker || !isInsetSticker(sticker)) return index
+  let end = index
+  for (let j = index + 1; j < stickers.length; j++) if (isInsetSticker(stickers[j]!)) end = j
+  return end
+}
+
 /** How far (mm) a shell at this point must lift to clear every lower sticker. */
 export function stackLiftAtPoint(
   lowerLayers: ResolvedStackLayer[],
@@ -360,7 +447,9 @@ function cellUnderLifts(field: ProjectionField, lowerLayers: ResolvedStackLayer[
  * the lower stickers under each cell, then one more layer per lap of itself
  * (wrap overlap). With Level top, every printed cell (`printed`; all cells
  * when not given) rides the highest of those lifts. Inset stickers stay in
- * their pocket (all zero): where they overlap another sticker, the part
+ * their pocket (all zero) here: how far they sink under the Flush stickers
+ * above them is worked out once the whole stack is resolved
+ * (applyFlushStackDown). Where they overlap an On top sticker, the part
  * exported later is the one the slicer keeps.
  */
 export function stickerLifts(
@@ -466,6 +555,7 @@ export async function resolveFilamentStack(options: {
     const mixTds = mixes.map((m) => mixTd(m, filaments))
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
     const centers = fieldCellCenters(field)
+    const below = layersUnder(sticker, resolved)
 
     // Cells mostly sit over a handful of undercolours and repeat pixel
     // colours: work out each mix's printed look per undercolour once, and the
@@ -493,10 +583,9 @@ export async function resolveFilamentStack(options: {
 
         const center = centers[gy * field.gridW + gx]
         if (!center) continue
-        // Inset sits in a pocket of the model: the object filament is under it.
-        const under = isInsetSticker(sticker)
-          ? objectColor
-          : undercolorAtPoint(resolved, center.c, objectColor, center.n)
+        // Inset sits in a pocket of the model: the object filament is under
+        // it, or a Flush sticker lower in the stack sunk beneath it.
+        const under = undercolorAtPoint(below, center.c, objectColor, center.n)
 
         // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
         // no partial coverage on the part. So match what the artist sees (the
@@ -524,7 +613,7 @@ export async function resolveFilamentStack(options: {
         // The object filament straight on the model leaves the model as it
         // is: leave the cell empty. Over a lower sticker it still prints, as
         // there it covers that sticker's colour.
-        if (objectOnly[final] && !resolved.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) {
+        if (objectOnly[final] && !below.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) {
           continue
         }
 
@@ -553,7 +642,16 @@ export async function resolveFilamentStack(options: {
     )
   }
 
-  return resolved
+  return applyFlushStackDown(resolved)
+}
+
+/**
+ * What a sticker is printed over: every lower sticker for On top; for Flush,
+ * only the Flush stickers below, which sink under it (an On top sticker
+ * stands outside the pocket).
+ */
+function layersUnder(sticker: Sticker, resolved: ResolvedStackLayer[]): ResolvedStackLayer[] {
+  return isInsetSticker(sticker) ? resolved.filter((L) => isInsetSticker(L.sticker)) : resolved
 }
 
 /** One sticker's resolved layer, over the stickers below it in the stack. */
@@ -569,11 +667,11 @@ export async function resolveStickerLayerInStack(options: {
   if (index < 0) throw new Error('Sticker not in stack')
   const layers = await resolveFilamentStack({
     baseGeometry,
-    stickers: stickers.slice(0, index + 1),
+    stickers: stickers.slice(0, stackResolveEnd(stickers, index) + 1),
     filaments,
     objectFilament,
   })
-  return layers[layers.length - 1]!
+  return layers[index]!
 }
 
 /**
@@ -682,6 +780,7 @@ export async function resolveStandardStack(options: {
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
     const centers = fieldCellCenters(field)
     const mixes: FilamentMix[] = []
+    const below = layersUnder(sticker, resolved)
 
     for (let gy = 0; gy < field.gridH; gy++) {
       for (let gx = 0; gx < field.gridW; gx++) {
@@ -694,9 +793,7 @@ export async function resolveStandardStack(options: {
         if (!center) continue
         const recipeHex = rgbToHex({ r: rgba.r, g: rgba.g, b: rgba.b })
         const td = estimateTdFromHex(recipeHex)
-        const under = isInsetSticker(sticker)
-          ? objectColorHex
-          : undercolorAtPoint(resolved, center.c, objectColorHex, center.n)
+        const under = undercolorAtPoint(below, center.c, objectColorHex, center.n)
         const compositedHex = apparentOverBaseWithAlpha(
           recipeHex,
           under,
@@ -720,7 +817,7 @@ export async function resolveStandardStack(options: {
     )
   }
 
-  return resolved
+  return applyFlushStackDown(resolved)
 }
 
 function estimateTdFromHex(hex: string): number {

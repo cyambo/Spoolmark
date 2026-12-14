@@ -232,6 +232,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             deep.
           </li>
           <li>
+            Flush stickers that overlap stack down: the one highest in the stack stays level with
+            the surface, and each one under it sinks below the ones above, so every top you see is
+            flush. Where they overlap, the pocket is as deep as all of them together, and a Flush
+            sticker's colours are matched over the Flush sticker under it. Use{' '}
+            <strong>Stack down</strong> and <strong>Stack up</strong> to choose which one is on top.
+          </li>
+          <li>
             <strong>Chamfer</strong> (under More) bevels the outline: an On top sticker's top
             slopes down to the model, a Flush sticker's pocket narrows toward its floor.
           </li>
@@ -283,7 +290,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
             gaps and colour specks narrower than a nozzle line, flush stickers sunk so deep that
-            too little model is left behind them, and tops or floors smoothed over a groove or
+            too little model is left behind them (counting the Flush stickers stacked over them),
+            and tops or floors smoothed over a groove or
             ridge.
           </li>
         </ul>

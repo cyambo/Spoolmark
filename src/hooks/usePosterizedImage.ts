@@ -10,6 +10,7 @@ import {
 } from '../lib/color'
 import {
   resolveStickerLayerInStack,
+  stackResolveEnd,
   stackLayerPreviewDataUrl,
   type ResolvedStackLayer,
 } from '../lib/stickerStack'
@@ -96,8 +97,10 @@ export function stackRequestKey(
   baseGeometry: BufferGeometry | null,
 ): string {
   const index = stickers.findIndex((s) => s.id === stickerId)
+  // A Flush sticker also depends on the Flush stickers above it (how deep it sinks).
+  const end = index < 0 ? index : stackResolveEnd(stickers, index)
   return `${stickerId}::g${geometryKey(baseGeometry)}::${stickers
-    .slice(0, index + 1)
+    .slice(0, end + 1)
     .map(
       (s) =>
         `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.levelTop ? 'lt' : ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}:${s.solidFilamentId ?? ''}`,
