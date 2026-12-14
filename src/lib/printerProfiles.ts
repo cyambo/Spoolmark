@@ -1,149 +1,94 @@
 import type { SlicerTarget } from '../types'
+import { PRINTER_CATALOG } from './printerCatalog.generated'
+import type { CatalogPrinter, CatalogSlicerPresets } from './printerCatalogTypes'
 
 /**
  * Printers the 3MF can name, so the slicer opens it with that printer
  * selected and the model centred on that printer's bed.
  *
- * Names, bed sizes and heights are copied from the system presets shipped
- * with Bambu Studio and Orca Slicer (resources/profiles/<vendor>/machine).
+ * The list is generated from the system presets shipped with Orca Slicer and
+ * Bambu Studio (npm run data:printers, see scripts/update-printer-profiles.ts).
  * Preset names must match exactly: the slicer looks the printer up by
- * `printer_settings_id`, which is `${model} ${nozzle} nozzle`.
+ * `printer_settings_id`, which for most printers is `${model} ${nozzle} nozzle`
+ * and for some is spelled differently (e.g. "Snapmaker U1 (0.4 nozzle)").
  */
 export type PrinterProfile = {
   id: string
+  /** Maker, for grouping the Printer menu. */
+  brand: string
   /** Shown in the Printer menu. */
   label: string
   /** The slicer's `printer_model`. */
   model: string
-  /** Slicers that ship a system preset for this printer. */
-  slicers: SlicerTarget[]
-  /** Build plate width × depth (mm), origin at the front-left corner. */
+  /** Build plate width × depth (mm). */
   bed: [number, number]
-  /** `printable_height` (mm), exactly as the system preset has it. */
+  /** Front-left corner of the build plate (mm); usually 0,0. */
+  origin: [number, number]
+  /** `printable_height` (mm), as the 0.4 mm system preset has it. */
   height: number
-  /** Nozzle sizes (mm) that have a system preset. */
+  /** Nozzle sizes (mm) that have a system preset in this slicer (empty for PrusaSlicer). */
   nozzles: number[]
+  /** This slicer's presets; null for PrusaSlicer, which only gets the bed centre. */
+  presets: CatalogSlicerPresets | null
 }
 
 /** Id for "leave the printer the slicer already has selected". */
 export const NO_PRINTER = 'none'
 
-const BBS: SlicerTarget[] = ['bambu', 'orca']
-const ALL_BAMBU_NOZZLES = [0.2, 0.4, 0.6, 0.8]
+export { PRINTER_CATALOG }
 
-function bambu(model: string, bed: [number, number], height: number): PrinterProfile {
+/** Bounding box of a `printable_area` outline ("XxY" corners). */
+function areaBox(area: string[]): { origin: [number, number]; bed: [number, number] } {
+  const pts = area.map((c) => c.split('x').map(Number))
+  const xs = pts.map((p) => p[0])
+  const ys = pts.map((p) => p[1])
+  const round = (v: number) => Math.round(v * 1000) / 1000
+  const x0 = Math.min(...xs)
+  const y0 = Math.min(...ys)
   return {
-    id: model.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-    label: model.replace(/^Bambu Lab /, 'Bambu '),
-    model,
-    slicers: BBS,
-    bed,
-    height,
-    nozzles: ALL_BAMBU_NOZZLES,
+    origin: [round(x0), round(y0)],
+    bed: [round(Math.max(...xs) - x0), round(Math.max(...ys) - y0)],
   }
 }
 
-export const PRINTER_PROFILES: PrinterProfile[] = [
-  bambu('Bambu Lab A1 mini', [180, 180], 180),
-  bambu('Bambu Lab A1', [256, 256], 256),
-  bambu('Bambu Lab A2L', [330, 320], 325),
-  bambu('Bambu Lab P1P', [256, 256], 250),
-  bambu('Bambu Lab P1S', [256, 256], 250),
-  bambu('Bambu Lab P2S', [256, 256], 256),
-  bambu('Bambu Lab X1', [256, 256], 250),
-  bambu('Bambu Lab X1 Carbon', [256, 256], 250),
-  bambu('Bambu Lab X1E', [256, 256], 250),
-  bambu('Bambu Lab X2D', [256, 256], 261),
-  bambu('Bambu Lab H2S', [340, 320], 340),
-  bambu('Bambu Lab H2D', [350, 320], 325),
-  bambu('Bambu Lab H2D Pro', [350, 320], 325),
-  bambu('Bambu Lab H2C', [330, 320], 325),
-  // Orca's own presets for other makes (Bambu Studio has none of these).
-  {
-    id: 'prusa-mk4s',
-    label: 'Prusa MK4S',
-    model: 'Prusa MK4S',
-    slicers: ['orca', 'prusa'],
-    bed: [250, 210],
-    height: 220,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'prusa-mk3s',
-    label: 'Prusa MK3S',
-    model: 'Prusa MK3S',
-    slicers: ['orca', 'prusa'],
-    bed: [250, 210],
-    height: 210,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'prusa-core-one',
-    label: 'Prusa CORE One',
-    model: 'Prusa CORE One',
-    slicers: ['orca', 'prusa'],
-    bed: [250, 220],
-    height: 270,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'prusa-xl',
-    label: 'Prusa XL',
-    model: 'Prusa XL',
-    slicers: ['orca', 'prusa'],
-    bed: [360, 360],
-    height: 360,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'prusa-mini',
-    label: 'Prusa MINI',
-    model: 'Prusa MINI',
-    slicers: ['orca', 'prusa'],
-    bed: [180, 180],
-    height: 180,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'creality-k1c',
-    label: 'Creality K1C',
-    model: 'Creality K1C',
-    slicers: ['orca'],
-    bed: [220, 220],
-    height: 250,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'creality-k2-plus',
-    label: 'Creality K2 Plus',
-    model: 'Creality K2 Plus',
-    slicers: ['orca'],
-    bed: [350, 350],
-    height: 350,
-    nozzles: [0.2, 0.4, 0.6, 0.8],
-  },
-  {
-    id: 'creality-ender-3-v3',
-    label: 'Creality Ender-3 V3',
-    model: 'Creality Ender-3 V3',
-    slicers: ['orca'],
-    bed: [220, 220],
-    height: 250,
-    nozzles: [0.4, 0.6, 0.8],
-  },
-  {
-    id: 'elegoo-centauri-carbon',
-    label: 'Elegoo Centauri Carbon',
-    model: 'Elegoo Centauri Carbon',
-    slicers: ['orca'],
-    bed: [256, 256],
-    height: 256,
-    nozzles: [0.2, 0.4, 0.6, 0.8],
-  },
-]
+/** The catalog printer as one slicer sees it; null if that slicer has no preset for it. */
+function profileFor(p: CatalogPrinter, slicer: SlicerTarget): PrinterProfile | null {
+  // PrusaSlicer only gets the model centred: any printer with a known bed will do.
+  const presets = slicer === 'prusa' ? null : (p.presets[slicer] ?? null)
+  const geometry = presets ?? p.presets.orca ?? p.presets.bambu
+  if (!geometry || (slicer !== 'prusa' && !presets)) return null
+  return {
+    id: p.id,
+    brand: p.brand,
+    label: p.label,
+    model: p.model,
+    ...areaBox(geometry.area),
+    height: geometry.height,
+    nozzles: presets ? Object.keys(presets.nozzles).map(Number) : [],
+    presets,
+  }
+}
+
+const cache = new Map<SlicerTarget, PrinterProfile[]>()
 
 export function printersFor(slicer: SlicerTarget): PrinterProfile[] {
-  return PRINTER_PROFILES.filter((p) => p.slicers.includes(slicer))
+  let list = cache.get(slicer)
+  if (!list) {
+    list = PRINTER_CATALOG.map((p) => profileFor(p, slicer)).filter((p): p is PrinterProfile => p != null)
+    cache.set(slicer, list)
+  }
+  return list
+}
+
+/** Printers for the slicer grouped by brand, in catalog order. */
+export function printersByBrand(slicer: SlicerTarget): { brand: string; printers: PrinterProfile[] }[] {
+  const groups: { brand: string; printers: PrinterProfile[] }[] = []
+  for (const p of printersFor(slicer)) {
+    const last = groups[groups.length - 1]
+    if (last?.brand === p.brand) last.printers.push(p)
+    else groups.push({ brand: p.brand, printers: [p] })
+  }
+  return groups
 }
 
 /** The printer with this id, if the slicer has a preset for it. */
@@ -161,17 +106,37 @@ const DEFAULT_BED_CENTER: Record<SlicerTarget, [number, number]> = {
 
 export function bedCenter(printer: PrinterProfile | null, slicer: SlicerTarget): [number, number] {
   if (!printer) return DEFAULT_BED_CENTER[slicer]
-  return [printer.bed[0] / 2, printer.bed[1] / 2]
+  return [printer.origin[0] + printer.bed[0] / 2, printer.origin[1] + printer.bed[1] / 2]
 }
 
-/** The nozzle the preset is for: the one asked for, else 0.4 mm. */
+/** The nozzle the preset is for: the one asked for, else 0.4 mm, else the first there is. */
 export function presetNozzle(printer: PrinterProfile, nozzleMm: number): number {
-  return printer.nozzles.includes(nozzleMm) ? nozzleMm : 0.4
+  if (printer.nozzles.includes(nozzleMm)) return nozzleMm
+  if (printer.nozzles.includes(0.4) || !printer.nozzles.length) return 0.4
+  return printer.nozzles[0]
+}
+
+/** The system preset used for this nozzle: its name, bed outline and height. */
+export function printerPreset(
+  printer: PrinterProfile,
+  nozzleMm: number,
+): { nozzle: number; name: string; area: string[]; height: number } {
+  const nozzle = presetNozzle(printer, nozzleMm)
+  const own = printer.presets?.nozzles[String(nozzle)]
+  const [w, d] = printer.bed
+  const [x, y] = printer.origin
+  return {
+    nozzle,
+    name: own?.name ?? `${printer.model} ${nozzle} nozzle`,
+    area: own?.area ??
+      printer.presets?.area ?? [`${x}x${y}`, `${x + w}x${y}`, `${x + w}x${y + d}`, `${x}x${y + d}`],
+    height: own?.height ?? printer.height,
+  }
 }
 
 /** `printer_settings_id` of the system preset, e.g. "Bambu Lab X1 Carbon 0.4 nozzle". */
 export function printerPresetName(printer: PrinterProfile, nozzleMm: number): string {
-  return `${printer.model} ${presetNozzle(printer, nozzleMm)} nozzle`
+  return printerPreset(printer, nozzleMm).name
 }
 
 /**
@@ -188,16 +153,15 @@ export function bbsPrinterSettings(
   nozzleMm: number,
   filamentCount: number,
 ): Record<string, unknown> {
-  const nozzle = presetNozzle(printer, nozzleMm)
-  const [w, d] = printer.bed
+  const preset = printerPreset(printer, nozzleMm)
   const different = Array.from({ length: filamentCount + 2 }, () => '')
   different[filamentCount + 1] = 'printable_height'
   return {
-    printer_settings_id: printerPresetName(printer, nozzle),
+    printer_settings_id: preset.name,
     printer_model: printer.model,
-    printer_variant: String(nozzle),
-    printable_area: ['0x0', `${w}x0`, `${w}x${d}`, `0x${d}`],
-    printable_height: String(printer.height),
+    printer_variant: String(preset.nozzle),
+    printable_area: preset.area,
+    printable_height: String(preset.height),
     different_settings_to_system: different,
   }
 }

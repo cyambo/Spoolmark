@@ -249,7 +249,7 @@ export function useAppStore() {
   /** Text and font of the text sticker being placed, or null for an image. */
   const pendingTextRef = useRef<StickerText | null>(null)
   const repositionIdRef = useRef<string | null>(null)
-  /** Moving a sticker: ⌘/Ctrl/Alt+scroll resizes it by this factor. */
+  /** Moving a sticker: Alt+scroll resizes it by this factor. */
   const [moveScale, setMoveScaleState] = useState(1)
   const moveScaleRef = useRef(1)
   /**
@@ -358,7 +358,7 @@ export function useAppStore() {
     setBrushState(next)
   }, [])
 
-  /** ⌘/Ctrl/Alt+scroll while moving a sticker: resize it with the move. */
+  /** Alt+scroll while moving a sticker: resize it with the move. */
   const scaleMove = useCallback((deltaY: number) => {
     const id = repositionIdRef.current
     const sticker = id ? stickersRef.current.find((s) => s.id === id) : null

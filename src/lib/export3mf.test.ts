@@ -9,7 +9,15 @@ import {
   package3mf,
 } from './export3mf'
 import type { FilamentMix } from '../types'
-import { findPrinter, PRINTER_PROFILES, printerOverflow, printerPresetName } from './printerProfiles'
+import {
+  bbsPrinterSettings,
+  bedCenter,
+  findPrinter,
+  PRINTER_CATALOG,
+  printerOverflow,
+  printerPresetName,
+  printersFor,
+} from './printerProfiles'
 
 function sampleMix(overrides: Partial<FilamentMix> & Pick<FilamentMix, 'id' | 'color'>): FilamentMix {
   return {
@@ -121,8 +129,53 @@ function testBbsPrinterPreset() {
   // No 0.2 preset for the MK4S in Orca: falls back to 0.4.
   assert.equal(printerPresetName(findPrinter('prusa-mk4s', 'orca')!, 0.2), 'Prusa MK4S 0.4 nozzle')
   // Printers only listed where that slicer has a preset.
-  assert.equal(findPrinter('creality-k1c', 'bambu'), null)
-  assert.equal(new Set(PRINTER_PROFILES.map((p) => p.id)).size, PRINTER_PROFILES.length)
+  assert.equal(findPrinter('creality-k2-plus', 'bambu'), null)
+  assert.ok(findPrinter('creality-k2-plus', 'orca'))
+  assert.equal(new Set(PRINTER_CATALOG.map((p) => p.id)).size, PRINTER_CATALOG.length)
+}
+
+/** Printers people may have saved before the list was generated keep their ids. */
+function testPrinterCatalogKeepsIds() {
+  const older = [
+    'bambu-lab-a1-mini', 'bambu-lab-a1', 'bambu-lab-a2l', 'bambu-lab-p1p', 'bambu-lab-p1s',
+    'bambu-lab-p2s', 'bambu-lab-x1', 'bambu-lab-x1-carbon', 'bambu-lab-x1e', 'bambu-lab-x2d',
+    'bambu-lab-h2s', 'bambu-lab-h2d', 'bambu-lab-h2d-pro', 'bambu-lab-h2c',
+  ]
+  for (const id of older) {
+    assert.ok(findPrinter(id, 'bambu'), `${id} in Bambu Studio`)
+    assert.ok(findPrinter(id, 'orca'), `${id} in Orca`)
+  }
+  for (const id of ['prusa-mk4s', 'prusa-mk3s', 'prusa-core-one', 'prusa-xl', 'prusa-mini']) {
+    assert.ok(findPrinter(id, 'orca'), `${id} in Orca`)
+    assert.ok(findPrinter(id, 'prusa'), `${id} in PrusaSlicer`)
+  }
+  for (const id of ['creality-k1c', 'creality-k2-plus', 'creality-ender-3-v3', 'elegoo-centauri-carbon']) {
+    assert.ok(findPrinter(id, 'orca'), `${id} in Orca`)
+  }
+  // Every slicer printer has a 0.4 mm (or at least one) preset and a real bed.
+  for (const slicer of ['orca', 'bambu'] as const) {
+    for (const p of printersFor(slicer)) {
+      assert.ok(p.nozzles.length, `${p.id} has presets`)
+      assert.ok(p.bed[0] > 0 && p.bed[1] > 0 && p.height > 0, `${p.id} has a bed`)
+    }
+  }
+}
+
+/** Presets named their own way, and beds that don't start at 0,0 (Snapmaker U1). */
+function testSnapmakerU1Preset() {
+  const u1 = findPrinter('snapmaker-u1', 'orca')!
+  assert.ok(u1)
+  assert.equal(u1.brand, 'Snapmaker')
+  assert.equal(printerPresetName(u1, 0.4), 'Snapmaker U1 (0.4 nozzle)')
+  assert.equal(printerPresetName(u1, 0.6), 'Snapmaker U1 (0.6 nozzle)')
+  const s = bbsPrinterSettings(u1, 0.4, 4)
+  assert.equal(s.printer_settings_id, 'Snapmaker U1 (0.4 nozzle)')
+  assert.equal(s.printer_model, 'Snapmaker U1')
+  assert.deepEqual(s.printable_area, ['0.5x1', '270.5x1', '270.5x271', '0.5x271'])
+  assert.equal(s.printable_height, '270.05')
+  assert.deepEqual(u1.origin, [0.5, 1])
+  assert.deepEqual(u1.bed, [270, 270])
+  assert.deepEqual(bedCenter(u1, 'orca'), [135.5, 136])
 }
 
 function testPlacementOnPrinterBed() {
@@ -149,6 +202,8 @@ function testPrinterOverflow() {
 const tests: [string, () => void][] = [
   ['printerOverflow', testPrinterOverflow],
   ['bbsPrinterPreset', testBbsPrinterPreset],
+  ['printerCatalogKeepsIds', testPrinterCatalogKeepsIds],
+  ['snapmakerU1Preset', testSnapmakerU1Preset],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],
   ['insetPartFollowsBase', testInsetPartFollowsBase],
   ['filamentColorHex', testFilamentColorHex],

@@ -34,9 +34,10 @@ const STEPS: Step[] = [
     title: 'The 3D view',
     body: (
       <p>
-        Drag to turn the model and scroll to zoom. The view cube (bottom left) jumps to a view, and{' '}
-        <strong>Undo</strong> / <strong>Redo</strong> sit at the top left. Click a sticker on the
-        model to select it.
+        Drag to turn the model, scroll to zoom and right-drag to pan. The{' '}
+        <strong>Controls</strong> box (bottom right) lists every mouse and scroll control, the view
+        cube (bottom left) jumps to a view, and <strong>Undo</strong> / <strong>Redo</strong> sit at
+        the top left. Click a sticker on the model to select it.
       </p>
     ),
   },
