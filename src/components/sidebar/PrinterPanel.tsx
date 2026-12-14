@@ -8,7 +8,7 @@ import {
   presetNozzle,
   printerOverflow,
   printerPresetName,
-  printersFor,
+  printersByBrand,
   type PrinterProfile,
 } from '../../lib/printerProfiles'
 import type { SlicerTarget } from '../../types'
@@ -81,10 +81,14 @@ export function PrinterPanel({
         onChange={(e) => choosePrinter(e.target.value)}
       >
         <option value={NO_PRINTER}>Keep the slicer's printer</option>
-        {printersFor(store.slicerTarget).map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.label}
-          </option>
+        {printersByBrand(store.slicerTarget).map((g) => (
+          <optgroup key={g.brand} label={g.brand}>
+            {g.printers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
       {store.printer && (

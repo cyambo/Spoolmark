@@ -377,9 +377,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Printer</dt>
           <dd>
-            Orca and Bambu Studio open the 3MF with that printer's preset selected, for the nozzle
-            chosen below (or 0.4 mm if the printer has no preset for it), and the model is centred
-            on its bed. PrusaSlicer only gets the model centred on the bed; pick the printer there.{' '}
+            Lists every printer Orca or Bambu Studio ships a preset for (several hundred, grouped by
+            maker; type a name to jump to it). Orca and Bambu Studio open the 3MF with that
+            printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
+            preset for it), and the model is centred on its bed. Each slicer lists only the printers
+            it has presets for. PrusaSlicer only gets the model centred on the bed; pick the printer
+            there.{' '}
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
             bigger than the printer you pick, a warning says by how much; press OK and export as
             usual.
