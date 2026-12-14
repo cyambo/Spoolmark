@@ -3,6 +3,7 @@ import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
+import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog } from './components/HelpDialog'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
@@ -320,6 +321,7 @@ export default function App() {
       />
       <Sidebar store={store} geometry={geometry} onOpenHelp={openHelp} />
       <HelpDialog open={helpOpen} onClose={closeHelp} />
+      <AlphaNotice />
       {(['left', 'right'] as const).map((side) => (
         <div
           key={side}

@@ -226,7 +226,8 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             has the port open.
           </li>
           <li>
-            Found a problem? Use <strong>Report a bug</strong> at the bottom of this column.
+            Spoolmark is alpha software, as the welcome message on your first visit says. Found a
+            problem? Use <strong>Report a bug</strong> at the bottom of this column.
           </li>
         </ul>
       )
