@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { downloadProjectJson } from '../../lib/projectFile'
 import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
@@ -7,6 +7,15 @@ import { Panel, type OpenHelp } from './ui'
 export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHelp }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
+  const replaceDialog = useRef<HTMLDialogElement>(null)
+  const pending = store.pendingModelName
+  useEffect(() => {
+    const d = replaceDialog.current
+    if (!d) return
+    if (pending && !d.open) d.showModal()
+    else if (!pending && d.open) d.close()
+  }, [pending])
+  const count = store.stickers.length
 
   const onModel = (file: File | undefined) => {
     if (!file) return
@@ -74,6 +83,48 @@ export function ModelPanel({ store, onHelp }: { store: AppStore; onHelp: OpenHel
       <p className="hint">
         Drag to turn the model, scroll to zoom. Press <kbd>?</kbd> for help and keyboard shortcuts.
       </p>
+
+      <dialog
+        ref={replaceDialog}
+        className="import-dialog"
+        aria-labelledby="replace-model-title"
+        onClose={() => store.cancelModelReplace()}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) store.cancelModelReplace()
+        }}
+      >
+        {pending ? (
+          <form
+            method="dialog"
+            className="import-dialog-body"
+            onSubmit={(e) => {
+              e.preventDefault()
+              store.confirmModelReplace()
+            }}
+          >
+            <h2 id="replace-model-title">Replace model?</h2>
+            <p>
+              Opening <strong>{pending}</strong> removes the {count} sticker
+              {count === 1 ? '' : 's'} on {store.modelName ?? 'the current model'}, locked ones
+              included. This can't be undone.
+            </p>
+            <p className="meta">To keep them, cancel and use Save project first.</p>
+            <div className="dialog-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                autoFocus
+                onClick={() => store.cancelModelReplace()}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn primary">
+                Replace model
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </dialog>
     </Panel>
   )
 }

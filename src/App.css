@@ -1229,6 +1229,14 @@ input[type='color'] {
   border-radius: 4px;
 }
 
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
 .alpha-notice-actions {
   display: flex;
   justify-content: flex-end;
