@@ -15,17 +15,20 @@ export function stickerBasis(normal: THREE.Vector3): {
   return { x, y, z }
 }
 
+/** How far an On top (raise) shell sinks into what it sits on, so it fuses (mm). */
+export const RAISE_OVERSHOOT_MM = 0.08
+
 /** Default inset depth (mm) when a sticker has none stored. */
 export const DEFAULT_INSET_MM = 0.6
 
 /**
  * Coerce legacy modes: the old recess (a shell sunk into the surface) becomes
- * inset; combined (raise + recess) stays raise.
+ * inset. Everything else is raise ("On top" in the UI): the old colour mode was
+ * a raise without a chamfer, 0.1 mm off the surface, so it opens as a raise.
  */
 export function normalizeStickerMode(mode: string): StickerMode {
   if (mode === 'inset' || mode === 'recess') return 'inset'
-  if (mode === 'raise' || mode === 'combined') return 'raise'
-  return 'color'
+  return 'raise'
 }
 
 /** Inset depth (mm), defaulted and clamped like the other depths. */
@@ -42,9 +45,9 @@ export function stickerDepthMm(
   insetMm: number = DEFAULT_INSET_MM,
 ) {
   const m = normalizeStickerMode(mode)
-  if (m === 'raise') return Math.max(0.05, raiseMm)
   if (m === 'inset') return Math.max(0.05, insetMm)
-  return Math.max(0.05, shellMm)
+  // Legacy colour stickers kept their thickness in shellMm.
+  return Math.max(0.05, mode === 'color' ? shellMm : raiseMm)
 }
 
 /** Thinnest and thickest the Thickness slider (colour and raise) goes, mm. */
@@ -60,7 +63,8 @@ export function stickerThicknessMm(sticker: {
   raiseMm: number
   shellMm: number
 }): number {
-  return normalizeStickerMode(sticker.mode) === 'raise' ? sticker.raiseMm : sticker.shellMm
+  // Legacy colour stickers kept their thickness in shellMm.
+  return sticker.mode === 'color' ? sticker.shellMm : sticker.raiseMm
 }
 
 /** The fields to store for a thickness: colour and raise both carry it. */

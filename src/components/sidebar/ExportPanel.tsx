@@ -1,0 +1,159 @@
+import { useState } from 'react'
+import * as THREE from 'three'
+import type { AppStore } from '../../hooks/useAppStore'
+import { stickersWithPrintIssues } from '../../hooks/useStickerCheck'
+import { exportPrintable3mf } from '../../lib/export3mf'
+import { exportPrintableGlb } from '../../lib/exportGlb'
+import { modelBaseName } from '../../lib/loadModelGeometry'
+import { printerPresetName } from '../../lib/printerProfiles'
+import { modelUpAxis } from '../../lib/stickerFrame'
+import type { Filament } from '../../types'
+import { Panel, type OpenHelp } from './ui'
+
+const SLICER_LABEL = { orca: 'Orca Slicer', bambu: 'Bambu Studio', prusa: 'PrusaSlicer' } as const
+const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', prusa: 'Prusa' } as const
+
+export function ExportPanel({
+  store,
+  geometry,
+  objectFilament,
+  onHelp,
+}: {
+  store: AppStore
+  geometry: THREE.BufferGeometry | null
+  objectFilament: Filament | null
+  onHelp: OpenHelp
+}) {
+  const [exporting, setExporting] = useState(false)
+  // GLB export turns the model to glTF's +Y up from the file's own up axis.
+  const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
+
+  /** " · …" note naming stickers the print check flags, or "". */
+  const printIssueNote = async (g: THREE.BufferGeometry) => {
+    const names = await stickersWithPrintIssues({
+      stickers: store.stickers,
+      geometry: g,
+      filaments: store.filaments,
+      objectFilament,
+      nozzleMm: store.nozzleMm,
+    })
+    if (!names.length) return ''
+    const list =
+      names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+    return ` · print check: detail too small for a ${store.nozzleMm} mm nozzle in ${list}`
+  }
+
+  const doExport = async () => {
+    if (!geometry) {
+      store.setStatus('Load a model first')
+      return
+    }
+    setExporting(true)
+    const baseName = modelBaseName(store.modelName, 'model')
+    try {
+      if (store.filaments.length === 0) {
+        store.setStatus('Add at least one filament')
+        return
+      }
+      const slicerLabel = SLICER_LABEL[store.slicerTarget]
+      store.setStatus(`Building 3MF for ${slicerLabel}…`)
+      const result = await exportPrintable3mf({
+        baseGeometry: geometry,
+        baseName: `${baseName}_base`,
+        stickers: store.stickers,
+        filaments: store.filaments,
+        objectFilamentId: store.baseFilamentId,
+        slicer: store.slicerTarget,
+        printer: store.printer,
+        nozzleMm: store.nozzleMm,
+        filename: `${baseName}-stickers.3mf`,
+      })
+      const warn =
+        store.slicerTarget === 'prusa'
+          ? result.slotCount > 5
+            ? ` · note: ${result.slotCount} solid slots (MMU often has 5; XL has 5 tools)`
+            : ' · open as project'
+          : result.warnedOver16
+            ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
+            : ''
+      const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
+      const mixLabel =
+        store.slicerTarget === 'prusa' ? `${result.mixCount} solid mix slots` : `${result.mixCount} mixes`
+      const meshWarn = result.baseNotWatertight
+        ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
+        : ''
+      const printerNote = store.printer
+        ? store.slicerTarget === 'prusa'
+          ? ` · centred on a ${store.printer.label} bed`
+          : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
+        : ''
+      store.setStatus(
+        `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
+      )
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  /** Full-colour textured GLB: the image's own colours, for full-colour printers and renders. */
+  const doExportGlb = async () => {
+    if (!geometry) {
+      store.setStatus('Load a model first')
+      return
+    }
+    setExporting(true)
+    try {
+      store.setStatus('Building full-color GLB…')
+      const baseName = modelBaseName(store.modelName, 'model')
+      const glb = await exportPrintableGlb({
+        baseGeometry: geometry,
+        baseColor: objectFilament?.color ?? '#D8D2C8',
+        baseName: `${baseName}_base`,
+        stickers: store.stickers,
+        modelUp,
+        filename: `${baseName}-stickers.glb`,
+      })
+      store.setStatus(
+        'Full-color GLB downloaded — textured stickers, model in the object filament color' +
+          (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
+      )
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'GLB export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <Panel title="Export" help="export" onHelp={onHelp} className="export">
+      <button
+        type="button"
+        className="btn primary wide"
+        disabled={!store.modelUrl || exporting}
+        onClick={doExport}
+      >
+        {exporting ? 'Exporting…' : `Download 3MF for ${SLICER_SHORT[store.slicerTarget]}`}
+      </button>
+      <p className="hint">
+        {store.slicerTarget === 'prusa'
+          ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
+          : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
+        Change the slicer under Printer.
+      </p>
+      <button
+        type="button"
+        className="btn ghost wide"
+        disabled={!store.modelUrl || exporting}
+        onClick={doExportGlb}
+      >
+        Download full-color GLB
+      </button>
+      <p className="hint">
+        Textured GLB that keeps each image's own colors, not filament mixes — for full-color
+        printers, print services and renders. Flush stickers aren't cut into the model.
+      </p>
+    </Panel>
+  )
+}

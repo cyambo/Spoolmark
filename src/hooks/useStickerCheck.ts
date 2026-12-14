@@ -30,6 +30,8 @@ export type StickerColorUse = {
 
 export type StickerCheck = {
   check: PrintCheck
+  /** The sticker lies over a lower sticker somewhere (Level top has an effect). */
+  overLower: boolean
   gridW: number
   gridH: number
   /** Per cell: printed colour as packed RGB, or −1. For the check image. */
@@ -45,7 +47,7 @@ function packHex(hex: string): number {
 
 function foldKindOf(sticker: Sticker): 'raise' | 'inset' | undefined {
   if (isInsetSticker(sticker)) return 'inset'
-  return sticker.mode === 'raise' ? 'raise' : undefined
+  return 'raise'
 }
 
 /** Print check and colour use from a resolved filament layer. */
@@ -115,7 +117,7 @@ export function checkFilamentLayer(
       foldKind: foldKindOf(layer.sticker),
     },
   )
-  return { check, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
+  return { check, overLower: !!layer.overLower, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
 }
 
 type CheckOptions = {

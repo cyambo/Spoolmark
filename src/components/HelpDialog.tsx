@@ -1,13 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-type TopicId = 'start' | 'view' | 'stickers' | 'filament' | 'export' | 'keys' | 'privacy'
+export type HelpTopicId =
+  | 'start'
+  | 'view'
+  | 'stickers'
+  | 'place'
+  | 'surface'
+  | 'height'
+  | 'colour'
+  | 'image'
+  | 'filament'
+  | 'printer'
+  | 'export'
+  | 'keys'
+  | 'privacy'
 
-const TOPICS: { id: TopicId; label: string }[] = [
+/** Topics in the help screen; `sub` ones are the selected sticker's sections. */
+const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
   { id: 'start', label: 'Getting started' },
   { id: 'view', label: '3D view' },
   { id: 'stickers', label: 'Stickers' },
+  { id: 'place', label: 'Place', sub: true },
+  { id: 'surface', label: 'Surface', sub: true },
+  { id: 'height', label: 'Height', sub: true },
+  { id: 'colour', label: 'Colour', sub: true },
+  { id: 'image', label: 'Image / Text', sub: true },
   { id: 'filament', label: 'Filaments' },
+  { id: 'printer', label: 'Printer' },
   { id: 'export', label: 'Export' },
   { id: 'keys', label: 'Shortcuts' },
   { id: 'privacy', label: 'Privacy & files' },
@@ -17,17 +37,18 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 const MOD = isMac ? '⌘' : 'Ctrl'
 
 const SHORTCUTS: { keys: string[]; what: string }[] = [
-  { keys: [`${MOD}+Z`], what: 'Undo' },
+  { keys: [`${MOD}+Z`], what: 'Undo (sticker changes)' },
   { keys: [`${MOD}+Y`, `${MOD}+Shift+Z`], what: 'Redo' },
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
-  { keys: ['[', ']'], what: 'Sticker mode: shrink / grow the brush' },
-  { keys: [',', '.'], what: 'Sticker mode: turn the brush 15°' },
+  { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
+  { keys: [',', '.'], what: 'Turn the brush in Sticker mode, or the selected sticker, 15°' },
   { keys: [`${MOD}/Alt+scroll`], what: 'Resize the brush, or a sticker while moving it' },
-  { keys: ['Esc'], what: 'Stop placing / moving; close this help' },
+  { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
+  { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help' },
   { keys: ['?'], what: 'Open this help' },
 ]
 
@@ -44,7 +65,7 @@ function Keys({ keys }: { keys: string[] }) {
   )
 }
 
-function Topic({ id }: { id: TopicId }): ReactNode {
+function Topic({ id }: { id: HelpTopicId }): ReactNode {
   switch (id) {
     case 'start':
       return (
@@ -60,6 +81,9 @@ function Topic({ id }: { id: TopicId }): ReactNode {
               has White (the object filament), Black and Red; change them to the spools you have.
             </li>
             <li>
+              Pick your slicer, printer and nozzle in the <strong>Printer</strong> panel.
+            </li>
+            <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
               3D view.
             </li>
@@ -67,13 +91,18 @@ function Topic({ id }: { id: TopicId }): ReactNode {
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
               model to stamp it.
             </li>
-            <li>Adjust size, rotation, mapping and depth of the selected sticker.</li>
+            <li>
+              Select a sticker to change it. Its settings are in sections, in the order you work:{' '}
+              <strong>Place</strong>, <strong>Surface</strong>, <strong>Height</strong>,{' '}
+              <strong>Colour</strong> and <strong>Image</strong> (or <strong>Text</strong>).
+            </li>
             <li>Export from the Export panel.</li>
           </ol>
           <p className="hint">
+            The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
-            stickers and filaments. Open it again with <strong>Open…</strong> or by dropping
-            it on the view.
+            stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
+            the view.
           </p>
         </>
       )
@@ -88,15 +117,21 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             that view.
           </li>
           <li>
-            <strong>Reset view</strong> turns the model back to the top view at its normal size.
+            <strong>Reset view</strong> (Model panel) turns the model back to the top view at its
+            normal size.
           </li>
           <li>Click a sticker on the model to select it.</li>
+          <li>
+            <strong>Undo</strong> and <strong>Redo</strong> are at the top left of the 3D view. They
+            undo sticker changes (placing, moving, settings, deleting), not filament or printer
+            changes.
+          </li>
           <li>
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
           </li>
           <li>
-            <strong>Theme</strong> (under the Spoolmark title on the left) switches between light
-            and dark. <strong>Auto</strong> follows your browser or system setting;{' '}
+            <strong>Theme</strong> (at the bottom of the left column) switches between light and
+            dark. <strong>Auto</strong> follows your browser or system setting;{' '}
             <strong>Light</strong> and <strong>Dark</strong> keep that look on this browser.
           </li>
         </ul>
@@ -114,13 +149,16 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             stamps. <strong>Don't wrap to back</strong> trims a stamp where the surface turns away.
           </li>
           <li>
-            <strong>Wrap</strong> lays the sticker on the surface like vinyl and follows curves.{' '}
-            <strong>Project</strong> casts it straight along its normal, with a wrap-angle limit.
+            After two or more stamps, the view asks whether to <strong>Merge into one</strong> group
+            or <strong>Keep separate</strong>. Tick <strong>Do this every time</strong> to stop
+            asking; <strong>Ask each time</strong> in the brush panel turns the question back on. A
+            group is one row in the list: edits apply to every copy. <strong>Ungroup</strong> splits
+            it again.
           </li>
           <li>
-            <strong>Move</strong> (<kbd>R</kbd>), <strong>Duplicate</strong>,{' '}
-            <strong>Replace image</strong>, <strong>Flip H/V</strong> and <strong>Drop bg</strong>{' '}
-            (near-white to transparent) work on the selected sticker.
+            Stickers stack in list order, bottom to top; the ↓ ↑ buttons on a row move it. Where a
+            sticker lies over one below it, that part stands higher by the lower sticker's
+            thickness.
           </li>
           <li>
             <strong>Hide</strong> (<kbd>H</kbd>) hides a sticker in the view only; it is still
@@ -128,25 +166,151 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             it from edits.
           </li>
           <li>
-            Stickers stack in list order, bottom to top. Overlapping stickers print as real layers:
-            where a sticker lies over one below it, that part stands higher by the lower sticker's
-            thickness.
+            Select a sticker to change it. Its settings are in five sections that fold shut: Place,
+            Surface, Height, Colour and Image (or Text). Rarer settings are under{' '}
+            <strong>More</strong>, which names what it holds. Spoolmark remembers which sections you
+            leave open.
           </li>
           <li>
-            <strong>Level top</strong> (colour and raise) keeps a sticker's top level instead: the
-            parts not over a lower sticker are built up on a riser in the object filament, so the
-            whole sticker sits at the height of its highest part. It has no effect on a sticker with
-            nothing under it, or on a <strong>Flush</strong> sticker.
+            A setting that does nothing for this sticker is greyed out, with the reason below it.
+          </li>
+        </ul>
+      )
+    case 'place':
+      return (
+        <ul>
+          <li>
+            <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
+            <kbd>{MOD}</kbd>/<kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
           <li>
-            <strong>Raise</strong> embosses a sticker. <strong>Flush</strong> sinks it into the model
-            so its top is level with the surface (3MF only; the full-color GLB is not cut).
+            <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy on top of the stack.
           </li>
           <li>
-            Where a raised sticker is thicker than a groove under it is wide, its top is smoothed
-            straight across the groove instead of folding through itself. The same goes for a{' '}
-            <strong>Flush</strong> sticker's floor under a sharp ridge. It is thinner (or shallower)
-            than set there, and <strong>Print check</strong> marks it.
+            <strong>Width</strong> and <strong>Height</strong> are in mm, measured before the
+            sticker bends round curves. <strong>Aspect locked</strong> keeps their proportions.{' '}
+            <kbd>[</kbd> <kbd>]</kbd> shrink and grow the selected sticker.
+          </li>
+          <li>
+            <strong>Rotate</strong>, with <strong>−15°</strong>, <strong>Snap 15°</strong> and{' '}
+            <strong>+15°</strong>; <kbd>,</kbd> <kbd>.</kbd> turn the selected sticker 15°. The
+            brush in Sticker mode has the same controls.
+          </li>
+        </ul>
+      )
+    case 'surface':
+      return (
+        <ul>
+          <li>
+            <strong>Wrap</strong> (the default) lays the sticker on the surface like vinyl: it
+            follows curves and edges, goes all the way round a cylinder and laps over itself when it
+            is wider than the way round. It runs right to the rim of thin parts and stops there.
+          </li>
+          <li>
+            <strong>Don't wrap to back</strong> (Wrap) cuts the sticker where the surface turns more
+            than 90° away. It is greyed out on stickers that don't run that far round the model.
+          </li>
+          <li>
+            <strong>Project</strong> casts the sticker straight along its direction, best on rough,
+            bumpy models. <strong>Edge cut-off</strong> (Project) sets how far the surface may turn
+            from the sticker's direction before it stops.
+          </li>
+          <li>Older projects open in Project.</li>
+        </ul>
+      )
+    case 'height':
+      return (
+        <ul>
+          <li>
+            <strong>On top</strong> stands the sticker on the surface. <strong>Thickness</strong> is
+            how far it stands off the model; it sinks a hair in so it fuses. Thicker means less of
+            the object filament shows through.
+          </li>
+          <li>
+            <strong>Flush</strong> sinks the sticker into the model so its top is level with the
+            surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
+            deep.
+          </li>
+          <li>
+            <strong>Chamfer</strong> (under More) bevels the outline: an On top sticker's top
+            slopes down to the model, a Flush sticker's pocket narrows toward its floor.
+          </li>
+          <li>
+            <strong>Level top</strong> (under More, On top only) keeps a sticker's top level where
+            it lies over lower stickers: the parts not over one are built up on a riser in the
+            object filament, so the whole sticker sits at the height of its highest part. It is
+            greyed out when nothing is under the sticker.
+          </li>
+          <li>
+            Where a sticker is thicker than a groove under it is wide, its top is smoothed straight
+            across the groove instead of folding through itself. The same goes for a Flush
+            sticker's floor under a sharp ridge. It is thinner (or shallower) than set there, and{' '}
+            <strong>Print check</strong> marks it.
+          </li>
+          <li>
+            Projects from before On top had separate Color and Raise modes; both open as On top.
+          </li>
+        </ul>
+      )
+    case 'colour':
+      return (
+        <ul>
+          <li>
+            The preview shows the sticker's own image next to how it prints over the object
+            filament and the stickers below it.
+          </li>
+          <li>
+            <strong>Mix colors</strong> goes from pure filaments up to blended mixes.
+          </li>
+          <li>
+            <strong>Colours</strong> lists the colours the match chose, with their share of the
+            sticker. Set any of them to print as another colour it uses (merge near-duplicates) or
+            as any single filament.
+          </li>
+          <li>
+            A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
+            <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
+            <strong>Scan with TD-1 (USB)</strong> to scan a spool, or <strong>Use</strong> one from
+            the FilamentColors library; scanned and library filaments are added to your list. The
+            whole sticker then prints in that filament, and the Colours list is hidden.{' '}
+            <strong>Back to auto</strong> returns it to the automatic match.
+          </li>
+          <li>
+            <strong>Detail</strong> (under More) is the size of one printed colour cell. New
+            stickers start at one line of the nozzle set under Printer, and follow the nozzle when
+            you change it unless you've set Detail yourself.
+          </li>
+          <li>
+            <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
+            gaps and colour specks narrower than a nozzle line, flush stickers sunk so deep that
+            too little model is left behind them, and tops or floors smoothed over a groove or
+            ridge.
+          </li>
+        </ul>
+      )
+    case 'image':
+      return (
+        <ul>
+          <li>
+            <strong>Flip H</strong> and <strong>Flip V</strong> mirror the image.{' '}
+            <strong>Replace image</strong> swaps in another image and keeps the sticker's place and
+            settings.
+          </li>
+          <li>
+            <strong>Drop bg</strong> (under More) turns near-white pixels transparent.{' '}
+            <strong>Flatten</strong> makes solid colours with hard edges, so soft edges don't print
+            as an extra colour or a see-through fringe. Best for logos and flat art.
+          </li>
+          <li>
+            Text stickers have a <strong>Text</strong> section instead: change the words, font,
+            colour or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
+            flips, Drop bg and Flatten. A font file isn't saved with the project, so after opening a
+            project, choose the file again to redraw. <strong>Replace with image</strong> turns it
+            into an image sticker.
+          </li>
+          <li>
+            Fonts for new text stickers: built-in, any font installed on your computer, a font file
+            you pick, or a Google Font loaded on request.
           </li>
         </ul>
       )
@@ -160,59 +324,54 @@ function Topic({ id }: { id: TopicId }): ReactNode {
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
-            <code>~</code> are approximate.
+            <code>~</code> are approximate. <strong>Trouble connecting?</strong> under the TD-1
+            buttons has tips for the scanner.
           </li>
           <li>
             Choose the <strong>object filament</strong>: the colour the model itself prints in.
             Sticker colours are matched as they look over it.
           </li>
-          <li>
-            The <strong>Mix colors</strong> slider goes from pure filaments up to blended mixes.
-          </li>
-          <li>
-            The <strong>Colours</strong> panel lists the colours a sticker uses. Set any of them to
-            print as another colour, or as a single filament.
-          </li>
-          <li>
-            A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
-            <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
-            <strong>Scan with TD-1 (USB)</strong> to scan a spool, or <strong>Use</strong> one from
-            the FilamentColors library; scanned and library filaments are added to your list. The
-            whole sticker then prints in that filament. <strong>Back to auto</strong> returns it to
-            the automatic match.
-          </li>
-          <li>
-            <strong>Print check</strong> warns about detail, gaps and colour specks narrower than a
-            nozzle line, and marks where a raised top or flush floor was smoothed over a groove or
-            ridge. Pick the nozzle size in the Export panel.
-          </li>
         </ul>
+      )
+    case 'printer':
+      return (
+        <dl className="help-defs">
+          <dt>Slicer</dt>
+          <dd>
+            Orca, Bambu or Prusa: the slicer the 3MF is made for. Orca and Bambu Studio get
+            physical filaments plus mixed-filament slots; PrusaSlicer gets a solid extruder slot
+            per colour.
+          </dd>
+          <dt>Printer</dt>
+          <dd>
+            Orca and Bambu Studio open the 3MF with that printer's preset selected, for the nozzle
+            chosen below (or 0.4 mm if the printer has no preset for it), and the model is centred
+            on its bed. PrusaSlicer only gets the model centred on the bed; pick the printer there.{' '}
+            <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
+            bigger than the printer you pick, a warning says by how much; press OK and export as
+            usual.
+          </dd>
+          <dt>Nozzle</dt>
+          <dd>
+            0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
+            (one colour cell per nozzle line). Stickers whose Detail you haven't changed follow it.
+          </dd>
+        </dl>
       )
     case 'export':
       return (
         <dl className="help-defs">
-          <dt>3MF for Orca / Bambu Studio</dt>
-          <dd>Physical filaments plus mixed-filament slots.</dd>
-          <dt>3MF for PrusaSlicer</dt>
+          <dt>Download 3MF</dt>
           <dd>
-            Each colour becomes a solid extruder slot. Open it as a project; if asked about multiple
-            parts, load them as separate objects.
+            For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
+            asked about multiple parts, load them as separate objects. The status line names any
+            sticker Print check flags.
           </dd>
           <dt>Download full-color GLB</dt>
           <dd>
             A textured model whose stickers keep the image's own colours instead of filament mixes,
             for full-colour printers, print services and renders. The model is in the object
             filament's colour. Flush stickers are not cut into the model.
-          </dd>
-          <dt>Printer</dt>
-          <dd>
-            Pick your printer under <strong>Printer</strong> in the Export panel. Orca and Bambu
-            Studio open the 3MF with that printer's preset selected, for the nozzle size chosen under
-            Nozzle (or 0.4 mm if the printer has no preset for it), and the model is centred on its
-            bed. PrusaSlicer only gets the model centred on the bed; pick the printer there.{' '}
-            <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
-            bigger than the printer you pick, a warning says by how much; press OK and export as
-            usual.
           </dd>
         </dl>
       )
@@ -238,9 +397,7 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             Everything runs in your browser. Models and images are never uploaded, and there is no
             account.
           </li>
-          <li>
-            The one network request is a Google Font you choose to load for a text sticker.
-          </li>
+          <li>The one network request is a Google Font you choose to load for a text sticker.</li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).
             Small mesh problems are repaired on load.
@@ -251,16 +408,31 @@ function Topic({ id }: { id: TopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> at the bottom of this column.
+            problem? Use <strong>Report a bug</strong> at the bottom of the left column.
           </li>
         </ul>
       )
   }
 }
 
-export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HelpDialog({
+  open,
+  topic: openAt,
+  onClose,
+}: {
+  open: boolean
+  /** The topic to show when it opens (Getting started if not given). */
+  topic?: HelpTopicId
+  onClose: () => void
+}) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [topic, setTopic] = useState<TopicId>('start')
+  const [topic, setTopic] = useState<HelpTopicId>(openAt ?? 'start')
+  const [shownFor, setShownFor] = useState<{ open: boolean; at?: HelpTopicId }>({ open, at: openAt })
+  // Each time it opens, start at the topic asked for.
+  if (shownFor.open !== open || shownFor.at !== openAt) {
+    setShownFor({ open, at: openAt })
+    if (open) setTopic(openAt ?? 'start')
+  }
 
   useEffect(() => {
     const d = ref.current
@@ -296,7 +468,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 id={`help-tab-${t.id}`}
                 aria-selected={topic === t.id}
                 aria-controls="help-panel"
-                className={`help-tab${topic === t.id ? ' active' : ''}`}
+                className={`help-tab${t.sub ? ' sub' : ''}${topic === t.id ? ' active' : ''}`}
                 onClick={() => setTopic(t.id)}
               >
                 {t.label}
@@ -309,7 +481,11 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             role="tabpanel"
             aria-labelledby={`help-tab-${topic}`}
           >
-            <h3>{TOPICS.find((t) => t.id === topic)!.label}</h3>
+            <h3>
+              {TOPICS.find((t) => t.sub && t.id === topic)
+                ? `Stickers › ${TOPICS.find((t) => t.id === topic)!.label}`
+                : TOPICS.find((t) => t.id === topic)!.label}
+            </h3>
             <Topic id={topic} />
           </section>
         </div>

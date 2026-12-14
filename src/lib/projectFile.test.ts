@@ -25,7 +25,7 @@ const sample: SpoolmarkProject = {
       rotation: 0.5,
       width: 12,
       height: 10,
-      mode: 'color',
+      mode: 'raise',
       raiseMm: 0.4,
       shellMm: 0.4,
       maxColors: 8,
@@ -173,18 +173,33 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.stickers[1]!.locked, undefined)
 }
 
-// Colour and raise share one thickness: an old project with two different
-// values keeps the one its mode printed with.
+// Old colour stickers open as On top (raise). An old project with two
+// different thicknesses keeps the one its mode printed with.
 {
   const stickers = [
-    { ...sample.stickers[0]!, id: 'c', mode: 'color', shellMm: 0.6, raiseMm: 2 },
+    { ...sample.stickers[0]!, id: 'c', mode: 'color' as never, shellMm: 0.6, raiseMm: 2 },
     { ...sample.stickers[0]!, id: 'r', mode: 'raise', shellMm: 0.6, raiseMm: 2 },
   ]
   const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  assert.equal(parsed.stickers[0]!.mode, 'raise')
   assert.equal(parsed.stickers[0]!.shellMm, 0.6)
   assert.equal(parsed.stickers[0]!.raiseMm, 0.6)
   assert.equal(parsed.stickers[1]!.shellMm, 2)
   assert.equal(parsed.stickers[1]!.raiseMm, 2)
+}
+
+// Text stickers keep their text and font so they can be redrawn; junk is dropped.
+{
+  const text = { text: 'Hi\nthere', color: '#ff0000', bold: false, fontSource: 'google', fontName: 'Bebas Neue' }
+  const stickers = [
+    { ...sample.stickers[0]!, id: 't', text },
+    { ...sample.stickers[0]!, id: 'bad', text: { text: '', fontSource: 'builtin', fontName: 'x' } },
+    { ...sample.stickers[0]!, id: 'odd', text: { text: 'x', fontSource: 'nope', fontName: 'x' } },
+  ]
+  const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  assert.deepEqual(parsed.stickers[0]!.text, { ...text, color: '#FF0000' })
+  assert.equal(parsed.stickers[1]!.text, undefined)
+  assert.equal(parsed.stickers[2]!.text, undefined)
 }
 
 console.log('projectFile.test.ts: ok')

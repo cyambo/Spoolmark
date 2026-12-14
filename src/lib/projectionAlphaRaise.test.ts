@@ -28,7 +28,7 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     rotation: 0,
     width: 10,
     height: 10,
-    mode: 'color',
+    mode: 'raise',
     raiseMm: 0.4,
     shellMm: 0.2,
     maxColors: 8,
@@ -63,13 +63,15 @@ function extentAlong(geometry: THREE.BufferGeometry, axis: THREE.Vector3) {
 }
 
 function testShellOffsetsRaiseVsColor() {
-  const color = shellOffsets({ mode: 'color', raiseMm: 1.2, shellMm: 0.25 })
-  const raise = shellOffsets({ mode: 'raise', raiseMm: 1.2, shellMm: 0.25 })
-  assert.ok(color.outer - color.inner < 0.4, `color thin ${color.outer - color.inner}`)
+  const thin = shellOffsets({ mode: 'raise', raiseMm: 0.25, shellMm: 0.25 })
+  const raise = shellOffsets({ mode: 'raise', raiseMm: 1.2, shellMm: 1.2 })
+  assert.ok(thin.outer - thin.inner < 0.4, `thin ${thin.outer - thin.inner}`)
   assert.ok(raise.outer - raise.inner > 1.0, `raise thick ${raise.outer - raise.inner}`)
   assert.equal(raise.outer, 1.2)
-  assert.ok(raise.inner < 0, 'raise overshoots into the mesh')
+  assert.ok(raise.inner < 0, 'On top overshoots into the mesh so it fuses')
+  assert.equal(thin.inner, raise.inner)
   assert.equal(stickerDepthMm('raise', 1.2, 0.25), 1.2)
+  // Old colour stickers kept their thickness in shellMm.
   assert.equal(stickerDepthMm('color', 1.2, 0.25), 0.25)
 }
 
@@ -127,8 +129,8 @@ function testRaiseShellIsThickerThanColor() {
     12,
     12,
   )
-  const colorOff = shellOffsets({ mode: 'color', raiseMm: 1.5, shellMm: 0.2 })
-  const raiseOff = shellOffsets({ mode: 'raise', raiseMm: 1.5, shellMm: 0.2 })
+  const colorOff = shellOffsets({ mode: 'raise', raiseMm: 0.2, shellMm: 0.2 })
+  const raiseOff = shellOffsets({ mode: 'raise', raiseMm: 1.5, shellMm: 1.5 })
   const colorShell = buildProjectedShell(field, colorOff.inner, colorOff.outer)
   const raiseShell = buildProjectedShell(field, raiseOff.inner, raiseOff.outer)
   assert.ok(colorShell && raiseShell)
@@ -147,10 +149,10 @@ function testRaiseShellIsThickerThanColor() {
 
 async function testPreviewShowsPrintedDepth() {
   // The viewer draws each shell as a solid (top plus side walls) as deep as it
-  // prints: a 2 mm raise stands 2 mm proud, a color shell only its skin.
+  // prints: a 2 mm sticker stands 2 mm proud, a 0.2 mm one only its skin.
   const geometry = cube()
-  const color = await buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'color', raiseMm: 2 }))
-  const raise = await buildProjectedPreviewPatch(geometry, sampleSticker({ mode: 'raise', raiseMm: 2 }))
+  const color = await buildProjectedPreviewPatch(geometry, sampleSticker({ raiseMm: 0.2, shellMm: 0.2 }))
+  const raise = await buildProjectedPreviewPatch(geometry, sampleSticker({ raiseMm: 2, shellMm: 2 }))
   assert.ok(color && raise)
   const c = extentAlong(color!, new THREE.Vector3(0, 0, 1))
   const r = extentAlong(raise!, new THREE.Vector3(0, 0, 1))
