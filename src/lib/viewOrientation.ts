@@ -18,6 +18,13 @@ function screenUp(view: THREE.Vector3): THREE.Vector3 {
   return WORLD_UP.clone().addScaledVector(view, -WORLD_UP.dot(view)).normalize()
 }
 
+/** Screen right and up as world vectors, for panning the model across the view. */
+export function screenAxes(): { right: THREE.Vector3; up: THREE.Vector3 } {
+  const view = viewDirection()
+  const up = screenUp(view)
+  return { right: new THREE.Vector3().crossVectors(up, view), up }
+}
+
 /**
  * Trackball-ish drag: horizontal motion spins about world Y, vertical about world X.
  * Mutates and returns `q`.

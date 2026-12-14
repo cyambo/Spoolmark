@@ -30,6 +30,8 @@ export type StickerColorUse = {
 
 export type StickerCheck = {
   check: PrintCheck
+  /** The sticker lies over a lower sticker somewhere (Level top has an effect). */
+  overLower: boolean
   gridW: number
   gridH: number
   /** Per cell: printed colour as packed RGB, or −1. For the check image. */
@@ -45,7 +47,18 @@ function packHex(hex: string): number {
 
 function foldKindOf(sticker: Sticker): 'raise' | 'inset' | undefined {
   if (isInsetSticker(sticker)) return 'inset'
-  return sticker.mode === 'raise' ? 'raise' : undefined
+  return 'raise'
+}
+
+/**
+ * Model thickness per cell measured from the sticker's own pocket top: a
+ * Flush sticker sunk under the ones above it (negative lift) starts that much
+ * deeper, so its Flush depth leaves that much less behind it.
+ */
+function flushWallLeft(wallMm: ArrayLike<number>, lifts: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(wallMm.length)
+  for (let i = 0; i < out.length; i++) out[i] = wallMm[i]! + Math.min(0, lifts[i] ?? 0)
+  return out
 }
 
 /** Print check and colour use from a resolved filament layer. */
@@ -105,7 +118,7 @@ export function checkFilamentLayer(
       cellW: field.cellW,
       cellH: field.cellH,
       regions,
-      wallMm,
+      wallMm: wallMm && flushWallLeft(wallMm, layer.lifts),
       folded: foldedCellsFor(field, layer.sticker, layer.lifts),
     },
     nozzleMm,
@@ -115,7 +128,7 @@ export function checkFilamentLayer(
       foldKind: foldKindOf(layer.sticker),
     },
   )
-  return { check, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
+  return { check, overLower: !!layer.overLower, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
 }
 
 type CheckOptions = {

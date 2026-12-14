@@ -54,7 +54,8 @@ async function testUnionJoinsSolids() {
 }
 
 function testNormalizeModes() {
-  assert.equal(normalizeStickerMode('color'), 'color')
+  // Old colour stickers open as On top (raise).
+  assert.equal(normalizeStickerMode('color'), 'raise')
   assert.equal(normalizeStickerMode('raise'), 'raise')
   assert.equal(normalizeStickerMode('inset'), 'inset')
   // The old recess mode was a shell sunk into the surface: that is inset now.

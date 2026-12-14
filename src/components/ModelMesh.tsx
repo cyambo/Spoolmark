@@ -112,7 +112,7 @@ export function ModelMesh({
   pendingImage: string | null
   /** Placement is moving the selected sticker rather than adding a new one. */
   repositioning?: boolean
-  /** Moving: the sticker's size factor from ⌘/Ctrl/Alt+scroll. */
+  /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
@@ -222,7 +222,7 @@ export function ModelMesh({
             rotation: 0,
             width: 1,
             height: 1,
-            mode: 'color',
+            mode: 'raise',
             raiseMm: 0.4,
             shellMm: 0.4,
             maxColors: 8,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Filament, SlicerTarget, Sticker, StickerMode } from '../types'
+import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
 import {
   copyStickerName,
   nextStickerName,
@@ -61,18 +61,25 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
+import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
   defaultSetup,
-  findPrinter,
   findSetup,
   MAX_FILAMENTS,
   MIN_FILAMENTS,
-  NO_PRINTER,
   setupCapacity,
+  setupShortName,
   type FilamentSetup,
-  type PrinterProfile,
-} from '../lib/printerProfiles'
+} from '../lib/printerSetups'
+import {
+  loadSavedPrinters,
+  SAVED_PRINTERS_KEY,
+  upsertSavedPrinter,
+  type SavedPrinter,
+} from '../lib/savedPrinters'
+import { clampSize } from '../lib/stickerSize'
+import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const SLICER_KEY = 'spoolmark-slicer-target'
@@ -131,6 +138,13 @@ function loadSetupChoice(): SetupChoice {
   } catch {
     return {}
   }
+}
+
+/** The printer's setup: the one chosen, else the smallest that holds `count`. Null = Custom. */
+function resolveSetup(printerId: string, choice: SetupChoice, count: number): FilamentSetup | null {
+  const id = choice[printerId]
+  if (id === CUSTOM_SETUP) return null
+  return findSetup(printerId, id) ?? defaultSetup(printerId, count)
 }
 
 function loadNozzle(): number {
@@ -209,7 +223,13 @@ function cloneStickers(stickers: Sticker[]): Sticker[] {
   }))
 }
 
-function defaultStickerFields(imageDataUrl: string, name: string, filamentCount: number): Sticker {
+function defaultStickerFields(
+  imageDataUrl: string,
+  name: string,
+  filamentCount: number,
+  /** Detail (cell size) for new stickers: one nozzle line. */
+  cellMm: number,
+): Sticker {
   const n = Math.max(1, filamentCount)
   return {
     id: crypto.randomUUID(),
@@ -220,13 +240,20 @@ function defaultStickerFields(imageDataUrl: string, name: string, filamentCount:
     rotation: 0,
     width: 20,
     height: 20,
-    mode: 'color',
+    mode: 'raise',
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,
+    cellMm,
   }
+}
+
+/** A size with this aspect (width / height) and, within the size limits, this height. */
+function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
+  const width = clampSize(height * aspect)
+  return { width, height: clampSize(width / aspect) }
 }
 
 /** The sticker the next stamp copies: the live last stamp, else its snapshot. */
@@ -245,6 +272,8 @@ export function useAppStore() {
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
+  /** A model chosen while stickers are placed, waiting on "Replace model?". */
+  const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
@@ -252,8 +281,10 @@ export function useAppStore() {
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
+  /** Text and font of the text sticker being placed, or null for an image. */
+  const pendingTextRef = useRef<StickerText | null>(null)
   const repositionIdRef = useRef<string | null>(null)
-  /** Moving a sticker: ⌘/Ctrl/Alt+scroll resizes it by this factor. */
+  /** Moving a sticker: Alt+scroll resizes it by this factor. */
   const [moveScale, setMoveScaleState] = useState(1)
   const moveScaleRef = useRef(1)
   /**
@@ -295,15 +326,13 @@ export function useAppStore() {
     const choice = loadSetupChoice()
     for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
       const p = findPrinter(printerChoice[slicer], slicer)
-      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p, filaments.length).id
+      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p.id, filaments.length).id
     }
     return choice
   })
   /** The printer's setup; null for Custom or no printer. */
   const filamentSetup: FilamentSetup | null = printer
-    ? setupChoice[printer.id] === CUSTOM_SETUP
-      ? null
-      : (findSetup(printer, setupChoice[printer.id]) ?? defaultSetup(printer, filaments.length))
+    ? resolveSetup(printer.id, setupChoice, filaments.length)
     : null
   const filamentSetupId = printer ? (filamentSetup?.id ?? CUSTOM_SETUP) : CUSTOM_SETUP
   /**
@@ -311,6 +340,20 @@ export function useAppStore() {
    * be loaded (swapped by hand): the sidebar warns.
    */
   const filamentCapacity = setupCapacity(filamentSetup)
+  /**
+   * The slicer, printer and setup before the last change to them, and the
+   * filaments then: Cancel in the too-many-filaments pop-up puts them back,
+   * while the filaments are still the same ones.
+   */
+  const [printerUndo, setPrinterUndo] = useState<{
+    slicerTarget: SlicerTarget
+    printerChoice: PrinterChoice
+    setupChoice: SetupChoice
+    filaments: Filament[]
+  } | null>(null)
+  const rememberPrinterUndo = () =>
+    setPrinterUndo({ slicerTarget, printerChoice, setupChoice, filaments })
+  const [savedPrinters, setSavedPrinters] = useState<SavedPrinter[]>(() => loadSavedPrinters())
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
@@ -383,7 +426,7 @@ export function useAppStore() {
     setBrushState(next)
   }, [])
 
-  /** ⌘/Ctrl/Alt+scroll while moving a sticker: resize it with the move. */
+  /** Alt+scroll while moving a sticker: resize it with the move. */
   const scaleMove = useCallback((deltaY: number) => {
     const id = repositionIdRef.current
     const sticker = id ? stickersRef.current.find((s) => s.id === id) : null
@@ -464,48 +507,76 @@ export function useAppStore() {
 
   /**
    * Pick the printer for the current slicer target; NO_PRINTER keeps the
-   * slicer's own. `setupId` picks its filament setup; without one, a printer
-   * keeps the setup last chosen for it, or starts on the smallest that holds
-   * the filaments loaded now.
+   * slicer's own. A printer keeps the setup last chosen for it, or starts on
+   * the smallest that holds the filaments loaded now.
    */
-  const setPrinterId = useCallback(
-    (id: string, setupId?: string) => {
-      setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
-      const p = findPrinter(id, slicerTarget)
-      if (!p) {
-        setStatus("Printer: keep the slicer's printer")
-        return
-      }
-      const saved = setupChoice[p.id]
-      const sid =
-        setupId ??
-        (saved === CUSTOM_SETUP || (saved && findSetup(p, saved))
-          ? saved
-          : defaultSetup(p, filaments.length).id)
-      setSetupChoice((prev) => ({ ...prev, [p.id]: sid }))
-      const setup = findSetup(p, sid)
-      setStatus(`Printer: ${p.label} · ${setup ? setup.label : 'custom filament count'}`)
-    },
-    [slicerTarget, setupChoice, filaments.length, setSetupChoice],
-  )
+  const setPrinterId = (id: string) => {
+    rememberPrinterUndo()
+    setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
+    const p = findPrinter(id, slicerTarget)
+    if (!p) {
+      setStatus("Printer: keep the slicer's printer")
+      return
+    }
+    const setup = resolveSetup(p.id, setupChoice, filaments.length)
+    setSetupChoice((prev) => ({ ...prev, [p.id]: setup?.id ?? CUSTOM_SETUP }))
+    setStatus(`Printer: ${p.label} · ${setup ? setup.label : 'custom filament count'}`)
+  }
 
   /** Pick the filament setup (AMS, MMU3, …) of the chosen printer. */
-  const setFilamentSetupId = useCallback(
-    (setupId: string) => {
-      if (!printer) return
-      setSetupChoice((prev) => ({ ...prev, [printer.id]: setupId }))
-      const setup = findSetup(printer, setupId)
+  const setFilamentSetupId = (setupId: string) => {
+    if (!printer) return
+    rememberPrinterUndo()
+    setSetupChoice((prev) => ({ ...prev, [printer.id]: setupId }))
+    const setup = findSetup(printer.id, setupId)
+    setStatus(
+      `${printer.label}: ${setup ? setup.label : `custom filament count (up to ${MAX_FILAMENTS})`}`,
+    )
+  }
+
+  /** Whether Cancel can put back the printer change that left too many filaments. */
+  const canUndoPrinterChange = printerUndo != null && printerUndo.filaments === filaments
+  const undoPrinterChange = () => {
+    if (!printerUndo || !canUndoPrinterChange) return
+    setSlicerTargetState(printerUndo.slicerTarget)
+    setPrinterChoice(printerUndo.printerChoice)
+    setSetupChoice(printerUndo.setupChoice)
+    setPrinterUndo(null)
+    const p = findPrinter(printerUndo.printerChoice[printerUndo.slicerTarget], printerUndo.slicerTarget)
+    const setup = p ? resolveSetup(p.id, printerUndo.setupChoice, filaments.length) : null
+    setStatus(
+      p
+        ? `Printer: back to the ${p.label}${setup ? ` with ${setupShortName(setup)}` : ''}`
+        : "Printer: back to keeping the slicer's printer",
+    )
+  }
+
+  useEffect(() => {
+    localStorage.setItem(SAVED_PRINTERS_KEY, JSON.stringify(savedPrinters))
+  }, [savedPrinters])
+
+  const setNozzleMm = useCallback(
+    (mm: number) => {
+      const old = nozzleMm
+      setNozzleMmState(mm)
+      // Detail follows the nozzle: stickers still at one line of the old
+      // nozzle move to one line of the new one. Ones set by hand stay.
+      let followed = 0
+      commitStickers(
+        (prev) =>
+          prev.map((s) => {
+            if (Math.abs((s.cellMm ?? DEFAULT_CELL_MM) - old) > 1e-6 || old === mm) return s
+            followed++
+            return { ...s, cellMm: mm }
+          }),
+        { record: false },
+      )
       setStatus(
-        `${printer.label}: ${setup ? setup.label : `custom filament count (up to ${MAX_FILAMENTS})`}`,
+        `Nozzle ${mm} mm${followed ? ` · Detail set to ${mm} mm on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
       )
     },
-    [printer, setSetupChoice],
+    [nozzleMm, commitStickers],
   )
-
-  const setNozzleMm = useCallback((mm: number) => {
-    setNozzleMmState(mm)
-    setStatus(`Print check: ${mm} mm nozzle`)
-  }, [])
 
   const resolvedBaseFilamentId =
     filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
@@ -540,7 +611,8 @@ export function useAppStore() {
     [stickers, selectedStickerId],
   )
 
-  const setSlicerTarget = useCallback((target: SlicerTarget) => {
+  const setSlicerTarget = (target: SlicerTarget) => {
+    if (target !== slicerTarget) rememberPrinterUndo()
     setSlicerTargetState(target)
     setStatus(
       target === 'orca'
@@ -549,10 +621,10 @@ export function useAppStore() {
           ? '3MF target: Bambu Studio'
           : '3MF target: PrusaSlicer (solid mix slots)',
     )
-  }, [])
+  }
 
   const setFilamentSlotCount = useCallback((count: number) => {
-    const n = Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, Math.round(count)))
+    const n = Math.min(16, Math.max(2, Math.round(count)))
     setFilaments((prev) => resizeFilaments(prev, n))
     // Filaments aren't in the undo history, so neither is this follow-on edit:
     // a slider drag used to push one undo step per notch.
@@ -566,22 +638,83 @@ export function useAppStore() {
    * Keep only these filaments (in their current order) and remove the rest:
    * for a printer setup that holds fewer than are loaded.
    */
-  const keepFilaments = useCallback(
-    (ids: string[]) => {
-      const keep = new Set(ids)
-      const kept = filaments.filter((f) => keep.has(f.id))
-      if (kept.length < MIN_FILAMENTS || kept.length === filaments.length) return
-      const removed = filaments.length - kept.length
-      setFilaments(kept)
+  const keepFilaments = (ids: string[]) => {
+    const keep = new Set(ids)
+    const kept = filaments.filter((f) => keep.has(f.id))
+    if (kept.length < MIN_FILAMENTS || kept.length === filaments.length) return
+    const removed = filaments.length - kept.length
+    setFilaments(kept)
+    commitStickers(
+      (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, kept.length) })),
+      { record: false },
+    )
+    setBaseFilamentIdState((cur) => (cur && keep.has(cur) ? cur : null))
+    setPrinterUndo(null)
+    setStatus(`Removed ${removed} ${removed === 1 ? 'filament' : 'filaments'} · ${kept.length} left`)
+  }
+
+  /**
+   * Save the current slicer, printer, nozzle and filaments under a name. A
+   * printer already saved under that name is updated.
+   */
+  const saveCurrentPrinter = useCallback(
+    (name: string) => {
+      const trimmed = name.trim()
+      if (!trimmed) return
+      const baseIndex = Math.max(0, filaments.findIndex((f) => f.id === resolvedBaseFilamentId))
+      const entry: SavedPrinter = {
+        id: crypto.randomUUID(),
+        name: trimmed,
+        slicerTarget,
+        printerId: printerChoice[slicerTarget] ?? NO_PRINTER,
+        ...(printer ? { filamentSetupId } : {}),
+        nozzleMm,
+        filaments: filaments.map((f) => ({ ...f })),
+        baseFilamentIndex: baseIndex,
+      }
+      const existed = savedPrinters.some((p) => p.name.trim().toLowerCase() === trimmed.toLowerCase())
+      setSavedPrinters((prev) => upsertSavedPrinter(prev, entry))
+      setStatus(existed ? `Updated saved printer: ${trimmed}` : `Saved printer: ${trimmed}`)
+    },
+    [
+      filaments,
+      resolvedBaseFilamentId,
+      slicerTarget,
+      printerChoice,
+      printer,
+      filamentSetupId,
+      nozzleMm,
+      savedPrinters,
+    ],
+  )
+
+  /** Load a saved printer: slicer, printer preset, nozzle and filaments. */
+  const applySavedPrinter = useCallback(
+    (id: string) => {
+      const saved = savedPrinters.find((p) => p.id === id)
+      if (!saved) return
+      const next = saved.filaments.map((f) => ({ ...f }))
+      setSlicerTargetState(saved.slicerTarget)
+      setPrinterChoice((prev) => ({ ...prev, [saved.slicerTarget]: saved.printerId }))
+      if (saved.filamentSetupId) {
+        const setupId = saved.filamentSetupId
+        setSetupChoice((prev) => ({ ...prev, [saved.printerId]: setupId }))
+      }
+      setNozzleMm(saved.nozzleMm)
+      setFilaments(next)
+      setBaseFilamentIdState(next[saved.baseFilamentIndex]?.id ?? next[0]?.id ?? null)
       commitStickers(
-        (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, kept.length) })),
+        (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, next.length) })),
         { record: false },
       )
-      setBaseFilamentIdState((cur) => (cur && keep.has(cur) ? cur : null))
-      setStatus(`Removed ${removed} ${removed === 1 ? 'filament' : 'filaments'} · ${kept.length} left`)
+      setStatus(`Printer: ${saved.name} · ${next.length} filaments`)
     },
-    [filaments, commitStickers],
+    [savedPrinters, commitStickers, setNozzleMm, setSetupChoice],
   )
+
+  const deleteSavedPrinter = useCallback((id: string) => {
+    setSavedPrinters((prev) => prev.filter((p) => p.id !== id))
+  }, [])
 
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
@@ -594,12 +727,8 @@ export function useAppStore() {
     setStampSource(null)
   }, [setStampSource])
 
-  const loadModel = useCallback(
+  const replaceModel = useCallback(
     async (file: File) => {
-      if (!isSupportedModelFile(file)) {
-        setStatus('Please choose an .stl, .obj or .3mf file')
-        return
-      }
       const kind = detectModelKind(file.name)!
       if (modelUrl) URL.revokeObjectURL(modelUrl)
       const url = URL.createObjectURL(file)
@@ -635,6 +764,37 @@ export function useAppStore() {
     [modelUrl, clearPlacement, syncHistoryFlags, resetStickers],
   )
 
+  /**
+   * Load a model. Swapping a loaded model for another deletes its stickers
+   * (they can't be undone: they belong to the old model), so when there are
+   * any it waits on "Replace model?" (confirmModelReplace / cancelModelReplace).
+   */
+  const loadModel = useCallback(
+    async (file: File) => {
+      if (!isSupportedModelFile(file)) {
+        setStatus('Please choose an .stl, .obj or .3mf file')
+        return
+      }
+      if (modelUrl && stickersRef.current.length) {
+        setPendingModelFile(file)
+        return
+      }
+      await replaceModel(file)
+    },
+    [modelUrl, replaceModel],
+  )
+
+  const confirmModelReplace = useCallback(() => {
+    const file = pendingModelFile
+    setPendingModelFile(null)
+    if (file) void replaceModel(file)
+  }, [pendingModelFile, replaceModel])
+
+  const cancelModelReplace = useCallback(() => {
+    if (pendingModelFile) setStatus(`Kept ${modelName ?? 'the current model'} and its stickers`)
+    setPendingModelFile(null)
+  }, [pendingModelFile, modelName])
+
   /** @deprecated use loadModel — kept for existing call sites */
   const loadStl = useCallback(
     (file: File) => {
@@ -646,14 +806,14 @@ export function useAppStore() {
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
-      if (prev.length >= MAX_FILAMENTS) return prev
+      if (prev.length >= 16) return prev
       return [...prev, next]
     })
     commitStickers(
       (prev) =>
         prev.map((s) => ({
           ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(MAX_FILAMENTS, filamentSlotCount + 1)),
+          maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
         })),
       { record: false },
     )
@@ -683,6 +843,7 @@ export function useAppStore() {
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     pendingImageRef.current = imageDataUrl
+    pendingTextRef.current = null
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -757,7 +918,10 @@ export function useAppStore() {
       )
       const base: Sticker = template
         ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
-        : defaultStickerFields(image, '', filaments.length)
+        : {
+            ...defaultStickerFields(image, '', filaments.length, nozzleMm),
+            text: pendingTextRef.current ?? undefined,
+          }
       const sticker: Sticker = {
         ...base,
         id: crypto.randomUUID(),
@@ -782,7 +946,7 @@ export function useAppStore() {
           : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
       )
     },
-    [filaments.length, commitStickers, clearPlacement, setStampSource],
+    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource],
   )
 
   /**
@@ -982,12 +1146,42 @@ export function useAppStore() {
             ? {
                 ...s,
                 imageDataUrl: dataUrl,
+                // A new image: it is no longer drawn from text.
+                text: undefined,
                 ...(w > 0 && h > 0 ? sizeForAspect(Math.max(s.width, s.height), w / h) : {}),
               }
             : s,
         )
       })
       setStatus('Sticker image replaced')
+    },
+    [commitStickers],
+  )
+
+  /** Redraw a text sticker (and its group) from new text, font or colour. */
+  const updateStickerText = useCallback(
+    async (id: string, text: StickerText, fontFamily: string) => {
+      const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
+      await ensureTextStickerFont(options)
+      const dataUrl = renderTextSticker(options)
+      const img = await loadImage(dataUrl)
+      const w = img.naturalWidth || img.width
+      const h = img.naturalHeight || img.height
+      // Keep the letters the same height: the width follows the new text.
+      commitStickers((prev) => {
+        const ids = new Set(groupMemberIds(prev, id))
+        return prev.map((s) =>
+          ids.has(s.id)
+            ? {
+                ...s,
+                imageDataUrl: dataUrl,
+                text,
+                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
+              }
+            : s,
+        )
+      })
+      setStatus('Text sticker redrawn')
     },
     [commitStickers],
   )
@@ -1029,10 +1223,17 @@ export function useAppStore() {
   }, [selectedStickerId, commitStickers])
 
   const beginPlaceTextSticker = useCallback(
-    async (options: TextStickerOptions) => {
+    async (text: StickerText, fontFamily: string) => {
+      const options: TextStickerOptions = {
+        text: text.text,
+        color: text.color,
+        bold: text.bold,
+        fontFamily,
+      }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
       beginPlaceSticker(dataUrl)
+      pendingTextRef.current = text
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],
@@ -1282,6 +1483,10 @@ export function useAppStore() {
     cancelPlaceMode,
     loadStl,
     loadModel,
+    /** Name of a model waiting on "Replace model?", else null. */
+    pendingModelName: pendingModelFile?.name ?? null,
+    confirmModelReplace,
+    cancelModelReplace,
     addFilament,
     updateFilament,
     removeFilament,
@@ -1297,6 +1502,7 @@ export function useAppStore() {
     clearStickers,
     duplicateSticker,
     replaceStickerImage,
+    updateStickerText,
     flipSelectedSticker,
     dropBackgroundOnSelected,
     flattenColorsOnSelected,
@@ -1317,6 +1523,12 @@ export function useAppStore() {
     setFilamentSetupId,
     filamentCapacity,
     keepFilaments,
+    canUndoPrinterChange,
+    undoPrinterChange,
+    savedPrinters,
+    saveCurrentPrinter,
+    applySavedPrinter,
+    deleteSavedPrinter,
     undo,
     redo,
     canUndo,

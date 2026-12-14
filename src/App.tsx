@@ -4,12 +4,15 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
-import { HelpDialog } from './components/HelpDialog'
+import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
+import { Tour } from './components/Tour'
+import { tourSeen } from './lib/tourSeen'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
 import { isSupportedModelFile } from './lib/loadModelGeometry'
+import { clampSize, wrapRotation } from './lib/stickerSize'
 import './App.css'
 
 const SIDEBAR_MIN = 240
@@ -126,8 +129,22 @@ export default function App() {
   const sidebars = useSidebarWidths()
   const theme = useTheme()
   const [helpOpen, setHelpOpen] = useState(false)
-  const openHelp = useCallback(() => setHelpOpen(true), [])
+  const [helpTopic, setHelpTopic] = useState<HelpTopicId | undefined>(undefined)
+  const openHelp = useCallback((topic?: HelpTopicId) => {
+    setHelpTopic(topic)
+    setHelpOpen(true)
+  }, [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
+  const [tourOpen, setTourOpen] = useState(false)
+  const startTour = useCallback(() => {
+    setHelpOpen(false)
+    setTourOpen(true)
+  }, [])
+  const closeTour = useCallback(() => setTourOpen(false), [])
+  // First visit: the tour follows the welcome notice.
+  const onNoticeDone = useCallback(() => {
+    if (!tourSeen()) setTourOpen(true)
+  }, [])
 
   // Dev-only helpers for automated placement tests.
   useEffect(() => {
@@ -157,7 +174,7 @@ export default function App() {
     const mod = e.metaKey || e.ctrlKey
     if (e.key === '?' && !mod) {
       e.preventDefault()
-      setHelpOpen(true)
+      openHelp()
       return
     }
     const key = e.key.toLowerCase()
@@ -183,6 +200,25 @@ export default function App() {
       if (e.key === ',' || e.key === '.') {
         e.preventDefault()
         store.setBrush({ spinDeg: store.brush.spinDeg + (e.key === '.' ? 15 : -15) })
+        return
+      }
+    }
+    // The selected sticker: [ ] resize it, , . turn it 15° (one undo step each).
+    const sel = store.selectedSticker
+    if (!store.placeMode && sel && !sel.locked && !mod) {
+      if (e.key === '[' || e.key === ']') {
+        e.preventDefault()
+        const f = e.key === ']' ? 1.1 : 1 / 1.1
+        const width = clampSize(sel.width * f)
+        // Keep the proportions, within the size limits.
+        const height = clampSize((sel.height * width) / sel.width)
+        store.updateSticker(sel.id, { width, height }, { record: true })
+        return
+      }
+      if (e.key === ',' || e.key === '.') {
+        e.preventDefault()
+        const step = (Math.PI / 12) * (e.key === '.' ? 1 : -1)
+        store.updateSticker(sel.id, { rotation: wrapRotation(sel.rotation + step) }, { record: true })
         return
       }
     }
@@ -316,6 +352,12 @@ export default function App() {
         onGeometry={onGeometry}
         onModelNotice={store.setStatus}
         theme={theme.theme}
+        history={{
+          canUndo: store.canUndo,
+          canRedo: store.canRedo,
+          onUndo: store.undo,
+          onRedo: store.redo,
+        }}
       />
       <Sidebar
         store={store}
@@ -324,8 +366,9 @@ export default function App() {
         themePreference={theme.preference}
         onThemePreference={theme.setPreference}
       />
-      <HelpDialog open={helpOpen} onClose={closeHelp} />
-      <AlphaNotice />
+      <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} onStartTour={startTour} />
+      <AlphaNotice onDone={onNoticeDone} />
+      <Tour open={tourOpen} onClose={closeTour} />
       {(['left', 'right'] as const).map((side) => (
         <div
           key={side}

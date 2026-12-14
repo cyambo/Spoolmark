@@ -1,4 +1,4 @@
-import type { Filament, SlicerTarget, Sticker } from '../types'
+import type { Filament, SlicerTarget, Sticker, StickerText } from '../types'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
@@ -109,6 +109,25 @@ function sanitizeColorPins(raw: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
+const TEXT_FONT_SOURCES = new Set<StickerText['fontSource']>(['builtin', 'system', 'google', 'upload'])
+
+/** A text sticker's text and font, or undefined when missing or malformed. */
+function sanitizeStickerText(raw: unknown): StickerText | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const t = raw as Record<string, unknown>
+  if (typeof t.text !== 'string' || !t.text.trim()) return undefined
+  if (typeof t.fontName !== 'string' || !TEXT_FONT_SOURCES.has(t.fontSource as StickerText['fontSource'])) {
+    return undefined
+  }
+  return {
+    text: t.text,
+    color: typeof t.color === 'string' && HEX_COLOR.test(t.color) ? normalizeColor(t.color) : '#1A1A1A',
+    bold: t.bold !== false,
+    fontSource: t.fontSource as StickerText['fontSource'],
+    fontName: t.fontName,
+  }
+}
+
 export function parseProject(json: string): ParsedProject {
   const raw = JSON.parse(json) as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
@@ -121,7 +140,7 @@ export function parseProject(json: string): ParsedProject {
     const mode = normalizeStickerMode(s.mode)
     // Colour and raise share one thickness now: keep the one this mode used.
     const thickness = stickerThicknessMm({
-      mode,
+      mode: typeof s.mode === 'string' ? s.mode : mode,
       raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
       shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
     })
@@ -146,6 +165,7 @@ export function parseProject(json: string): ParsedProject {
       hidden: s.hidden === true ? true : undefined,
       locked: s.locked === true ? true : undefined,
       groupId: typeof s.groupId === 'string' && s.groupId ? s.groupId : undefined,
+      text: sanitizeStickerText(s.text),
     }
   })
   return {
