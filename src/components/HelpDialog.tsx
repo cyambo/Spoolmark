@@ -268,6 +268,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             as any single filament.
           </li>
           <li>
+            A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
+            <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
+            <strong>Scan with TD-1 (USB)</strong> to scan a spool, or <strong>Use</strong> one from
+            the FilamentColors library; scanned and library filaments are added to your list. The
+            whole sticker then prints in that filament, and the Colours list is hidden.{' '}
+            <strong>Back to auto</strong> returns it to the automatic match.
+          </li>
+          <li>
             <strong>Detail</strong> (under More) is the size of one printed colour cell. New
             stickers start at one line of the nozzle set under Printer, and follow the nozzle when
             you change it unless you've set Detail yourself.

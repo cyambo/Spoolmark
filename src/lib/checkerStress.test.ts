@@ -330,12 +330,50 @@ async function testFlattenLeavesOneHardColour() {
   assert.equal(mixes.size, 1, 'flattened checker prints more than one colour')
 }
 
+async function testSolidFilamentRecolours() {
+  // A flattened (one-colour, red) sticker set to print in Black: every
+  // printed cell is the pure Black mix, and the same cells still print.
+  const data = new Uint8ClampedArray(checker.data)
+  flattenPixels(data)
+  const url = registerImage({ width: SIZE, height: SIZE, data })
+  const geometry = cylinder()
+  const sticker = { ...checkerSticker(url), solidFilamentId: 'black', colorPins: { x: 'y' } }
+  const [layer] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [sticker],
+    filaments,
+    objectFilament,
+  })
+  const mask = await alphaCellMask(url, layer!.field.gridW, layer!.field.gridH)
+  let printed = 0
+  layer!.cells.forEach((c, i) => {
+    assert.equal(!!c, mask[i]!.alpha >= PRINT_ALPHA_MIN, `recoloured cell ${i}: coverage changed`)
+    if (!c) return
+    printed++
+    const mix = layer!.mixes[c.mixIndex]!
+    assert.ok(mix.isPure, 'recoloured cell is a mix')
+    assert.equal(filaments[mix.components[0]!.filamentIndex]!.id, 'black')
+  })
+  assert.ok(printed > 0, 'nothing printed')
+
+  // A filament that is gone falls back to the automatic match (red).
+  const [auto] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [{ ...sticker, solidFilamentId: 'gone', colorPins: undefined }],
+    filaments,
+    objectFilament,
+  })
+  const used = new Set(auto!.cells.filter(Boolean).map((c) => auto!.mixes[c!.mixIndex]!.color))
+  assert.ok(!used.has('#111111'), 'stale solid filament still applied')
+}
+
 const tests: [string, () => Promise<void>][] = [
   ['checkerReallyStresses', testCheckerReallyStresses],
   ['previewMatchesExportCells', testPreviewMatchesExportCells],
   ['exportShellsWatertight', testExportShellsWatertight],
   ['standardWallsTakeCellColour', testStandardWallsTakeCellColour],
   ['flattenLeavesOneHardColour', testFlattenLeavesOneHardColour],
+  ['solidFilamentRecolours', testSolidFilamentRecolours],
 ]
 
 let failed = 0

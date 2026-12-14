@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../../lib/td1s'
+import { isWebSerialSupported } from '../../lib/td1s'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { stickerMatchThicknessMm } from '../../lib/stickerFrame'
 import type { Filament } from '../../types'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
+import { addLibraryFilament, type Td1Scan } from './filamentActions'
 
 /** TD in mm from user text: positive finite number, else unset (estimated). */
 function parseTd(text: string): number | undefined {
@@ -50,25 +51,19 @@ function TdInput({
 export function FilamentsPanel({
   store,
   objectFilament,
+  td1,
   onHelp,
 }: {
   store: AppStore
   objectFilament: Filament | null
+  /** The app's TD-1 scanner (shared with a sticker's Change colour…). */
+  td1: Td1Scan
   onHelp: OpenHelp
 }) {
   const [manualName, setManualName] = useState('')
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
-  const [scanning, setScanning] = useState(false)
-  const scanAbort = useRef<AbortController | null>(null)
-  const [imported, setImported] = useState<{
-    id: string
-    defaultName: string
-    name: string
-    color: string
-    td: number
-    hasColor: boolean
-  } | null>(null)
+  const { scanning, imported, setImported } = td1
   const importedDialog = useRef<HTMLDialogElement>(null)
   const closeImported = () => {
     if (imported && !imported.name.trim()) {
@@ -109,55 +104,14 @@ export function FilamentsPanel({
     store.setStatus(`Added ${name}`)
   }
 
-  const scanTd1s = async (forcePrompt = false) => {
-    if (!isWebSerialSupported()) {
-      store.setStatus('Web Serial needs Chrome or Edge on desktop')
-      return
-    }
-    const abort = new AbortController()
-    scanAbort.current = abort
-    setScanning(true)
-    store.setStatus(
-      forcePrompt
-        ? 'Pick the TD-1 USB serial port (cu.usbmodem… on Mac)…'
-        : 'Connecting to TD-1 over USB…',
-    )
-    try {
-      const port = await acquireTd1sPort({
-        forcePrompt,
-        onStatus: (message) => store.setStatus(message),
-      })
-      const m = await readTd1sOnce(port, {
-        timeoutMs: 60000,
-        signal: abort.signal,
-        onStatus: (message) => store.setStatus(message),
-      })
-      // TD-0 measures TD only: keep the colour picked in the Add row.
-      const color = m.hasColor ? m.color : manualColor.toUpperCase()
-      const name = manualName.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
-      const added = store.addFilament({ name, color, td: m.td, source: 'td1s' })
-      setManualName('')
-      setImported({ id: added.id, defaultName: name, name, color, td: m.td, hasColor: m.hasColor })
-      store.setStatus(
-        m.hasColor
-          ? `Scanned ${m.color} · TD ${m.td}`
-          : `Scanned TD ${m.td} (no colour sensor — set the colour by hand)`,
-      )
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        store.setStatus('TD-1 scan cancelled')
-      } else if (err instanceof DOMException && err.name === 'NotFoundError') {
-        store.setStatus(
-          'No serial port selected. If TD-1 showed as Paired with Connect disabled, Cancel and click Scan with TD-1 (USB) instead.',
-        )
-      } else {
-        store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
-      }
-    } finally {
-      if (scanAbort.current === abort) scanAbort.current = null
-      setScanning(false)
-    }
-  }
+  const scanTd1s = (forcePrompt = false) =>
+    td1.scan({
+      forcePrompt,
+      // The Add row's name and colour (TD-0 has no colour sensor) are used for the scan.
+      name: manualName,
+      fallbackColor: manualColor,
+      onAdded: () => setManualName(''),
+    })
 
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
@@ -260,20 +214,7 @@ export function FilamentsPanel({
       <FilamentLibraryPicker
         disabled={scanning || store.filaments.length >= 16}
         addedIds={store.filaments.map((f) => f.libraryId)}
-        onAdd={(filament) => {
-          if (store.filaments.length >= 16) {
-            store.setStatus('Maximum 16 filaments')
-            return
-          }
-          if (
-            filament.libraryId != null &&
-            store.filaments.some((f) => f.libraryId === filament.libraryId)
-          ) {
-            store.setStatus(`${filament.name} is already in your filaments`)
-            return
-          }
-          store.addFilament(filament)
-        }}
+        onAdd={(filament) => void addLibraryFilament(store, filament)}
         onStatus={(message) => store.setStatus(message)}
       />
 
@@ -286,7 +227,7 @@ export function FilamentsPanel({
         {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
       </button>
       {scanning ? (
-        <button type="button" className="btn ghost" onClick={() => scanAbort.current?.abort()}>
+        <button type="button" className="btn ghost" onClick={td1.cancel}>
           Cancel scan
         </button>
       ) : (

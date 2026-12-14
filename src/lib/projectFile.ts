@@ -160,6 +160,8 @@ export function parseProject(json: string): ParsedProject {
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
       colorPins: sanitizeColorPins(s.colorPins),
+      solidFilamentId:
+        typeof s.solidFilamentId === 'string' && s.solidFilamentId ? s.solidFilamentId : undefined,
       hidden: s.hidden === true ? true : undefined,
       locked: s.locked === true ? true : undefined,
       groupId: typeof s.groupId === 'string' && s.groupId ? s.groupId : undefined,

@@ -22,7 +22,8 @@ import {
 } from '../../lib/stickerProjection'
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../../lib/stickerSize'
 import type { Filament, Sticker, StickerMode } from '../../types'
-import { ColorPinsPanel, PosterizePreview, PrintCheckPanel } from './ColourPanels'
+import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
+import { addLibraryFilament, type Td1Scan } from './filamentActions'
 import { TextStickerForm } from './TextStickerForm'
 import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } from './ui'
 import { MOD_KEY } from './uiState'
@@ -46,6 +47,7 @@ export function StickerEditor({
   objectFilament,
   check,
   copies,
+  td1,
   onHelp,
 }: {
   store: AppStore
@@ -55,6 +57,8 @@ export function StickerEditor({
   check: StickerCheck | null
   /** Copies in the sticker's group (1 when on its own). */
   copies: number
+  /** The app's TD-1 scanner, for Change colour… */
+  td1: Td1Scan
   onHelp: OpenHelp
 }) {
   const locked = !!sticker.locked
@@ -131,6 +135,7 @@ export function StickerEditor({
           geometry={geometry}
           objectFilament={objectFilament}
           check={check}
+          td1={td1}
           onHelp={onHelp}
         />
         <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
@@ -453,6 +458,7 @@ function ColourSection({
   geometry,
   objectFilament,
   check,
+  td1,
   onHelp,
 }: {
   store: AppStore
@@ -460,6 +466,7 @@ function ColourSection({
   geometry: THREE.BufferGeometry | null
   objectFilament: Filament | null
   check: StickerCheck | null
+  td1: Td1Scan
   onHelp: OpenHelp
 }) {
   const mixPaletteSize = useMemo(
@@ -495,6 +502,23 @@ function ColourSection({
         onStart={() => store.checkpointHistory()}
         onChange={(v) => store.updateSticker(sticker.id, { maxColors: v })}
         note={`${min} filaments ← → ${max} mixed colors`}
+      />
+      <StickerColorPanel
+        result={check}
+        sticker={sticker}
+        filaments={store.filaments}
+        baseFilamentId={store.baseFilamentId}
+        scanning={td1.scanning}
+        onPick={(filamentId) => store.setStickerSolidFilament(sticker.id, filamentId)}
+        onScan={() =>
+          void td1.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })
+        }
+        onCancelScan={td1.cancel}
+        onAddLibrary={(filament) => {
+          const f = addLibraryFilament(store, filament)
+          if (f) store.setStickerSolidFilament(sticker.id, f.id)
+        }}
+        onStatus={(message) => store.setStatus(message)}
       />
       <ColorPinsPanel
         result={check}

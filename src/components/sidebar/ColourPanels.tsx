@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { usePosterizedImage } from '../../hooks/usePosterizedImage'
@@ -17,7 +17,9 @@ import {
   hasPrintIssues,
   printCheckPixels,
 } from '../../lib/printCheck'
-import type { FilamentMix } from '../../types'
+import type { Filament, FilamentMix } from '../../types'
+import { isWebSerialSupported } from '../../lib/td1s'
+import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 
 export function PosterizePreview({
   imageDataUrl,
@@ -172,6 +174,8 @@ export function ColorPinsPanel({
   onClear: () => void
 }) {
   if (!result || !result.colors.length) return null
+  // A filament picked for the whole sticker overrides pins (Sticker colour panel).
+  if (sticker.solidFilamentId && filaments.some((f) => f.id === sticker.solidFilamentId)) return null
   const total = result.colors.reduce((s, c) => s + c.cells, 0) || 1
   const pinned = Object.keys(sticker.colorPins ?? {}).length
   // Targets: every colour the sticker uses (to merge), then each filament.
@@ -236,6 +240,138 @@ export function ColorPinsPanel({
         Pick what a colour prints as: merge near-duplicates into one, or force a filament the match
         didn&apos;t pick. Applies to the preview and the 3MF.
       </p>
+    </div>
+  )
+}
+
+/**
+ * Single-colour stickers: Change colour… prints the whole sticker in one
+ * filament, picked from the list, the FilamentColors library or a TD-1 scan.
+ */
+export function StickerColorPanel({
+  result,
+  sticker,
+  filaments,
+  baseFilamentId,
+  scanning,
+  onPick,
+  onScan,
+  onCancelScan,
+  onAddLibrary,
+  onStatus,
+}: {
+  result: StickerCheck | null
+  sticker: AppStore['stickers'][number]
+  filaments: AppStore['filaments']
+  baseFilamentId: string | null
+  scanning: boolean
+  onPick: (filamentId: string | null) => void
+  onScan: () => void
+  onCancelScan: () => void
+  onAddLibrary: (filament: Omit<Filament, 'id'>) => void
+  onStatus: (message: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const solid = filaments.find((f) => f.id === sticker.solidFilamentId) ?? null
+  const single = !!solid || result?.colors.length === 1
+  if (!single) return null
+  const autoColor = result?.colors[0]
+  const currentName = solid ? solid.name : autoColor ? mixLabel(autoColor.mix, filaments) : '…'
+  const currentHex = solid ? solid.color : (autoColor?.printsAs.apparentHex ?? 'transparent')
+  const full = filaments.length >= 16
+  return (
+    <div className="color-pins sticker-color">
+      <p className="print-check-title">
+        <span>
+          <span className="swatch static mini" style={{ background: currentHex }} aria-hidden />
+          Sticker colour: {currentName}
+          {!solid && <span className="meta"> (auto)</span>}
+        </span>
+        <button
+          type="button"
+          className="btn ghost icon"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? 'Done' : 'Change colour…'}
+        </button>
+      </p>
+      {open && (
+        <>
+          <div className="sticker-color-chips" role="group" aria-label="Print the sticker in">
+            {filaments.map((f) => {
+              const isBase = f.id === baseFilamentId
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`chip ${solid?.id === f.id ? 'on' : ''}`}
+                  aria-pressed={solid?.id === f.id}
+                  disabled={isBase}
+                  title={
+                    isBase
+                      ? "The model's own filament: the sticker would print nothing"
+                      : `Print the whole sticker in ${f.name}`
+                  }
+                  onClick={() => {
+                    onPick(f.id)
+                    onStatus(`${sticker.name} prints in ${f.name}`)
+                  }}
+                >
+                  <span className="swatch static mini" style={{ background: f.color }} aria-hidden />
+                  {f.name}
+                </button>
+              )
+            })}
+          </div>
+          <div className="mode-row">
+            {scanning ? (
+              <button type="button" className="btn ghost" onClick={onCancelScan}>
+                Cancel scan
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={onScan}
+                disabled={full || !isWebSerialSupported()}
+                title={
+                  !isWebSerialSupported()
+                    ? 'Web Serial needs Chrome or Edge on desktop'
+                    : full
+                      ? 'Maximum 16 filaments'
+                      : 'Scan a spool and print the sticker in it'
+                }
+              >
+                Scan with TD-1 (USB)
+              </button>
+            )}
+            {solid && (
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  onPick(null)
+                  onStatus(`${sticker.name} back to the automatic colour`)
+                }}
+              >
+                Back to auto
+              </button>
+            )}
+          </div>
+          <FilamentLibraryPicker
+            disabled={scanning}
+            addedIds={[]}
+            addLabel="Use"
+            onAdd={onAddLibrary}
+            onStatus={onStatus}
+          />
+          <p className="hint">
+            Pick a filament to print the whole sticker in, scan a spool with the TD-1 or use one
+            from the FilamentColors library (both are added to Filaments).
+          </p>
+        </>
+      )}
     </div>
   )
 }

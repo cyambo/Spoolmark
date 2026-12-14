@@ -23,6 +23,7 @@ export const GROUP_SHARED_KEYS = [
   'wrapDeg',
   'cellMm',
   'colorPins',
+  'solidFilamentId',
   'hidden',
   'locked',
   'text',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Filament } from '../types'
 import { buildFilamentMixPalette } from './color.js'
-import { applyColorPins, mixKey, withColorPin } from './colorPins.js'
+import { applyColorPins, mixKey, solidFilamentMix, withColorPin } from './colorPins.js'
 
 const filaments: Filament[] = [
   { id: 'w', name: 'White', color: '#FFFFFF', source: 'manual' },
@@ -57,6 +57,18 @@ const grey = palette.find(
   assert.deepEqual(a, { x: 'y' })
   assert.equal(withColorPin(a, 'x', null), undefined)
   assert.equal(withColorPin(a, 'x', 'x'), undefined)
+}
+
+// solidFilamentMix: the chosen filament's pure mix; null when unset or removed.
+{
+  assert.equal(solidFilamentMix({}, palette, filaments), null)
+  assert.equal(solidFilamentMix({ solidFilamentId: 'r' }, palette, filaments), pure('r'))
+  assert.equal(solidFilamentMix({ solidFilamentId: 'gone' }, palette, filaments), null)
+  // Found by id, so a reorder still finds the same filament.
+  const reordered = [filaments[2]!, filaments[0]!, filaments[1]!]
+  const p2 = buildFilamentMixPalette(reordered, 64)
+  const m = solidFilamentMix({ solidFilamentId: 'k' }, p2, reordered)!
+  assert.equal(reordered[m.components[0]!.filamentIndex]!.id, 'k')
 }
 
 console.log('colorPins.test.ts: ok')

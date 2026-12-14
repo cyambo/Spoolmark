@@ -15,6 +15,7 @@ import { StickerEditor } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { Panel, type OpenHelp } from './sidebar/ui'
+import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 
 const THEME_OPTIONS: [ThemePreference, string, string][] = [
   ['system', 'Auto', 'Follow your browser / system light or dark setting'],
@@ -40,6 +41,7 @@ export function Sidebar({
 }) {
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+  const td1 = useTd1Scan(store)
 
   return (
     <>
@@ -65,7 +67,7 @@ export function Sidebar({
 
         <ModelPanel store={store} onHelp={onOpenHelp} />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
-        <FilamentsPanel store={store} objectFilament={objectFilament} onHelp={onOpenHelp} />
+        <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <ExportPanel
           store={store}
           geometry={geometry}
@@ -133,6 +135,7 @@ export function Sidebar({
           store={store}
           geometry={geometry}
           objectFilament={objectFilament}
+          td1={td1}
           onHelp={onOpenHelp}
         />
         {store.status && <p className="status">{store.status}</p>}
@@ -145,11 +148,13 @@ function StickersPanel({
   store,
   geometry,
   objectFilament,
+  td1,
   onHelp,
 }: {
   store: AppStore
   geometry: THREE.BufferGeometry | null
   objectFilament: AppStore['filaments'][number] | null
+  td1: Td1Scan
   onHelp: OpenHelp
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
@@ -274,6 +279,7 @@ function StickersPanel({
           objectFilament={objectFilament}
           check={selectedCheck}
           copies={selectedCopies}
+          td1={td1}
           onHelp={onHelp}
         />
       )}

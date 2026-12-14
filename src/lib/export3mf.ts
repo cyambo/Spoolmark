@@ -3,6 +3,7 @@ import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } from './color'
+import { solidFilamentMix } from './colorPins'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
@@ -454,7 +455,10 @@ export async function resolveExportMixSlots(
         objectFilament,
         thicknessMm: stickerMatchThicknessMm(sticker),
       })
-      const selected = await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
+      const solid = solidFilamentMix(sticker, stickerPalette, filaments)
+      const selected = solid
+        ? [solid]
+        : await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
       for (const m of selected) usedIds.add(m.id)
     }
   }
