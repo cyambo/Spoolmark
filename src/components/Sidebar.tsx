@@ -15,6 +15,7 @@ import {
   thicknessPatch,
 } from '../lib/stickerFrame'
 import { FilamentLibraryPicker } from './FilamentLibraryPicker'
+import { SavedPrintersPanel } from './SavedPrintersPanel'
 import { downloadProjectJson } from '../lib/projectFile'
 import {
   defaultStickerSize,
@@ -704,6 +705,8 @@ export function Sidebar({
             Drag to rotate · scroll to scale · view cube (bottom left) snaps to faces · Esc cancels place · ⌘/Ctrl+Z undo · Del deletes
           </p>
         </section>
+
+        <SavedPrintersPanel store={store} />
 
         <section className="panel">
           <h2>Filaments</h2>

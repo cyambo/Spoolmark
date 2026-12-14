@@ -214,6 +214,15 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             bigger than the printer you pick, a warning says by how much; press OK and export as
             usual.
           </dd>
+          <dt>Saved printers</dt>
+          <dd>
+            The <strong>Saved printers</strong> panel keeps your printers for next time. Type a name
+            and press <strong>Save current</strong> to save the slicer target, Printer, Nozzle and
+            your filaments (with the object filament) as they are now. <strong>Load</strong> puts
+            them all back; <strong>×</strong> deletes a saved printer. Saving under a name already
+            in the list shows <strong>Update</strong> and replaces it. Saved printers are kept in
+            this browser.
+          </dd>
         </dl>
       )
     case 'keys':

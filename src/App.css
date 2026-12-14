@@ -541,6 +541,64 @@ input[type='color'] {
   gap: 0.1rem;
 }
 
+.saved-printer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.saved-printer-list li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto auto;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.saved-printer-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.saved-printer-swatches span {
+  min-height: 0;
+}
+
+.saved-printer-name {
+  font-weight: 500;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-printer-save {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.saved-printer-save input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--field-2);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+
 .inline-input {
   border: none;
   background: transparent;
