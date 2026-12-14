@@ -522,7 +522,12 @@ function ProjectedSticker({
   if (!patch) return null
 
   const renderOrder = Math.max(0, stackIndex) + 10
-  const offset = -8 - Math.max(0, stackIndex)
+  // Depth bias toward the camera, so a thin sticker never flickers into the
+  // model. Mostly constant (units): the slope term (factor) grows with how
+  // steeply a face is seen, and at −8 it pulled a thick sticker's side walls
+  // in front of the tops beside them, as slivers at tile corners.
+  const offsetUnits = -8 - Math.max(0, stackIndex)
+  const offsetFactor = -1
 
   return (
     <group>
@@ -543,8 +548,8 @@ function ProjectedSticker({
             depthTest
             alphaTest={STICKER_ALPHA_CUTOFF / 255}
             polygonOffset
-            polygonOffsetFactor={offset}
-            polygonOffsetUnits={offset}
+            polygonOffsetFactor={offsetFactor}
+            polygonOffsetUnits={offsetUnits}
             side={THREE.FrontSide}
           />
         </mesh>
@@ -574,8 +579,8 @@ function ProjectedSticker({
           depthTest
           color={selected ? '#ffe8d8' : '#ffffff'}
           polygonOffset
-          polygonOffsetFactor={offset}
-          polygonOffsetUnits={offset}
+          polygonOffsetFactor={offsetFactor}
+          polygonOffsetUnits={offsetUnits}
           side={THREE.FrontSide}
         />
       </mesh>
