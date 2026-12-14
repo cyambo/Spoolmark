@@ -31,6 +31,9 @@ async function projectField(
   return projectStickerFieldCached(baseGeometry, sticker)
 }
 
+/** Cell alpha (0–255) from which a cell prints (same cutoff as alphaCellMask). */
+export const PRINT_ALPHA_MIN = 24
+
 /** Air gap between stacked sticker shells (mm). */
 export const STACK_GAP_MM = 0.02
 
@@ -335,6 +338,17 @@ export async function resolveFilamentStack(options: {
       filaments,
     )
     const autoMixCount = chosen.length
+    // Mixes that are just the object filament: printed straight on the model
+    // they add a raised step in the model's own colour and no colour at all,
+    // so those cells print nothing (see the cell loop).
+    const objectIndex = objectFilament ? filaments.findIndex((f) => f.id === objectFilament.id) : -1
+    const objectOnly = mixes.map(
+      (m) =>
+        objectIndex >= 0 &&
+        m.isPure &&
+        m.components.length === 1 &&
+        m.components[0]!.filamentIndex === objectIndex,
+    )
 
     const mixTds = mixes.map((m) => mixTd(m, filaments))
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
@@ -394,6 +408,12 @@ export async function resolveFilamentStack(options: {
           matchMemo.set(memoKey, match)
         }
         const { best, final, hex: compositedHex } = match
+        // The object filament straight on the model leaves the model as it
+        // is: leave the cell empty. Over a lower sticker it still prints, as
+        // there it covers that sticker's colour.
+        if (objectOnly[final] && !resolved.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) {
+          continue
+        }
 
         const mix = mixes[final]
         const td = mixTds[final]
@@ -458,16 +478,27 @@ export async function posterizeStickerInStack(options: {
   return stackLayerPreviewDataUrl(await resolveStickerLayerInStack(options))
 }
 
-/** PNG data URL of a resolved layer's printed colours, at the image's resolution. */
+/**
+ * PNG data URL of a resolved layer's printed colours, at the image's
+ * resolution, cell by cell as the export prints them: a printed cell in the
+ * colour it prints (opaque), a cell the export leaves empty clear.
+ *
+ * The image's alpha is already in both: it decides which cells print (≥ the
+ * cutoff) and, through the match (the pixel over its undercolour by its
+ * alpha), which colour they print. Drawing a printed cell at its alpha again
+ * made it see-through though it prints solid: the checker's anti-aliased
+ * square edges fall on the same rows and columns, so whole rows of cells
+ * showed as pale seams. Per-pixel alpha also put visible edges partway
+ * through cells, off the walls the viewer and the print put on cell edges.
+ */
 export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promise<string> {
   const { field, cells } = layer
 
-  // Start from the decoded pixels the resolve already cached (copied: the
-  // cache is shared), not a second decode of the data URL.
+  // Only the image's size is read: every pixel is written from its cell.
   const source = await loadImageData(layer.sticker.imageDataUrl)
   const w = source.width
   const h = source.height
-  const imageData = new ImageData(new Uint8ClampedArray(source.data), w, h)
+  const imageData = new ImageData(w, h)
   const { data } = imageData
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -475,33 +506,31 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
 
-  // Cell colours as packed RGB (−1 = no cell), and each column's / row's cell,
-  // so the per-pixel loop does no string parsing or division.
-  const cellRgb = new Int32Array(cells.length).fill(-1)
+  // Cell colours as packed RGBA (0 = not printed), and each column's / row's
+  // cell, so the per-pixel loop does no string parsing or division.
+  const cellRgba = new Uint32Array(cells.length)
   for (let i = 0; i < cells.length; i++) {
     const cell = cells[i]
-    if (!cell) continue
+    if (!cell || cell.alpha < PRINT_ALPHA_MIN) continue
     const { r, g, b } = hexToRgb(cell.compositedHex)
-    cellRgb[i] = (r << 16) | (g << 8) | b
+    cellRgba[i] = ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0
   }
+  // Pixel centres, as the texture is sampled (field u, v span 0..1 over the grid).
   const colCell = new Int32Array(w)
   for (let px = 0; px < w; px++) {
-    const u = w <= 1 ? 0 : px / (w - 1)
-    colCell[px] = Math.min(field.gridW - 1, Math.max(0, Math.floor(u * field.gridW)))
+    colCell[px] = Math.min(field.gridW - 1, Math.floor(((px + 0.5) / w) * field.gridW))
   }
 
   for (let py = 0; py < h; py++) {
-    const v = h <= 1 ? 0 : py / (h - 1)
-    const rowBase = Math.min(field.gridH - 1, Math.max(0, Math.floor(v * field.gridH))) * field.gridW
+    const rowBase = Math.min(field.gridH - 1, Math.floor(((py + 0.5) / h) * field.gridH)) * field.gridW
     for (let px = 0; px < w; px++) {
+      const rgba = cellRgba[rowBase + colCell[px]!]!
+      if (!rgba) continue
       const o = (py * w + px) * 4
-      if (data[o + 3] < 24) continue
-      const rgb = cellRgb[rowBase + colCell[px]!]!
-      if (rgb < 0) continue
-      data[o] = rgb >> 16
-      data[o + 1] = (rgb >> 8) & 255
-      data[o + 2] = rgb & 255
-      // Keep original alpha so soft edges still fade in the viewer
+      data[o] = rgba >>> 24
+      data[o + 1] = (rgba >>> 16) & 255
+      data[o + 2] = (rgba >>> 8) & 255
+      data[o + 3] = rgba & 255
     }
   }
 

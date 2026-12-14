@@ -2,7 +2,12 @@ import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '..
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppColorMode, Filament, Sticker } from '../types'
-import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import {
+  cachedStickerLayer,
+  filamentRequestKey,
+  stackRequestKey,
+  usePosterizedImage,
+} from '../hooks/usePosterizedImage'
 import {
   modelUpAxis,
   rotationAfterMove,
@@ -347,6 +352,9 @@ export function ModelMesh({
   )
 }
 
+/** Image alpha (0–255) from which a cell prints: the export's cutoff (alphaCellMask). */
+const STICKER_ALPHA_CUTOFF = 24
+
 /** Wait before re-resolving the stack under a sticker after a lower one changes. */
 const LIFT_SETTLE_MS = 60
 
@@ -449,6 +457,37 @@ function ProjectedSticker({
 
   useEffect(() => () => texture.dispose(), [texture])
 
+  // Filament mode: the cells the export prints, from the same resolved
+  // layer (it can leave out cells the image alone would print, such as ones
+  // matched to the object filament). Until it arrives, or while a slider is
+  // dragged, the image's own mask stands in.
+  const useLayerCells = colorMode === 'filament' && !ghost && filaments.length > 0
+  const layerKey = useLayerCells
+    ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}`
+    : null
+  const [printed, setPrinted] = useState<{ key: string; mask: { alpha: number }[] } | null>(null)
+  const resolveLayer = useEffectEvent(() =>
+    cachedStickerLayer({ baseGeometry: source, stickers, stickerId: sticker.id, filaments, objectFilament }),
+  )
+  useEffect(() => {
+    if (!layerKey) return
+    let cancelled = false
+    const cancelTimer = afterInputSettles(() => {
+      void resolveLayer()
+        .then((layer) => {
+          if (cancelled) return
+          const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= 24 ? 255 : 0 }))
+          setPrinted({ key: layerKey, mask })
+        })
+        .catch(() => undefined)
+    }, LIFT_SETTLE_MS)
+    return () => {
+      cancelled = true
+      cancelTimer()
+    }
+  }, [layerKey])
+  const cellMask = useLayerCells ? printed?.mask : undefined
+
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
 
   useEffect(() => {
@@ -460,6 +499,7 @@ function ProjectedSticker({
           ghost: !!ghost,
           extraOffsetMm: extraOffset,
           lowerLayers,
+          cellMask,
         })
         if (cancelled) {
           next?.dispose()
@@ -475,37 +515,75 @@ function ProjectedSticker({
       cancelled = true
       built?.dispose()
     }
-  }, [source, sticker, ghost, extraOffset, lowerLayers])
+  }, [source, sticker, ghost, extraOffset, lowerLayers, cellMask])
 
   useEffect(() => () => patch?.dispose(), [patch])
 
   if (!patch) return null
 
+  const renderOrder = Math.max(0, stackIndex) + 10
+  // Depth bias toward the camera, so a thin sticker never flickers into the
+  // model. Mostly constant (units): the slope term (factor) grows with how
+  // steeply a face is seen, and at −8 it pulled a thick sticker's side walls
+  // in front of the tops beside them, as slivers at tile corners.
+  const offsetUnits = -8 - Math.max(0, stackIndex)
+  const offsetFactor = -1
+
   return (
-    <mesh
-      geometry={patch}
-      frustumCulled={false}
-      // Locked stickers let clicks through to the model and stickers below.
-      raycast={placeMode || ghost || sticker.locked ? () => undefined : undefined}
-      onClick={(e) => {
-        e.stopPropagation()
-        if (!ghost) onSelect()
-      }}
-      renderOrder={Math.max(0, stackIndex) + 10}
-    >
-      <meshBasicMaterial
-        map={texture}
-        transparent
-        opacity={ghost ? 0.75 : 1}
-        depthWrite={false}
-        depthTest
-        toneMapped={false}
-        color={selected ? '#ffe8d8' : '#ffffff'}
-        polygonOffset
-        polygonOffsetFactor={-8 - Math.max(0, stackIndex)}
-        polygonOffsetUnits={-8 - Math.max(0, stackIndex)}
-        side={THREE.FrontSide}
-      />
-    </mesh>
+    <group>
+      {!ghost && (
+        // Depth pre-pass: records the sticker surface nearest the camera
+        // (cells under the export's alpha cutoff are cut out, as they don't
+        // print) without drawing colour. The colour pass below then shows only
+        // that nearest surface, still blended with the image's own alpha. A
+        // thick sticker made of separate tiles needs this: blended alone, with
+        // no depth, other tiles' tops painted over each tile's sides and the
+        // tiles looked like floating cards. Opaque materials draw before
+        // transparent ones, so every sticker's pre-pass runs first.
+        <mesh geometry={patch} frustumCulled={false} raycast={() => undefined} renderOrder={renderOrder}>
+          <meshBasicMaterial
+            map={texture}
+            colorWrite={false}
+            depthWrite
+            depthTest
+            alphaTest={STICKER_ALPHA_CUTOFF / 255}
+            polygonOffset
+            polygonOffsetFactor={offsetFactor}
+            polygonOffsetUnits={offsetUnits}
+            side={THREE.FrontSide}
+          />
+        </mesh>
+      )}
+      <mesh
+        geometry={patch}
+        frustumCulled={false}
+        // Locked stickers let clicks through to the model and stickers below.
+        raycast={placeMode || ghost || sticker.locked ? () => undefined : undefined}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!ghost) onSelect()
+        }}
+        renderOrder={renderOrder}
+      >
+        {/* Lit like the model, so a thick sticker's sides shade apart from
+            its top and it reads as a solid, not a flat card. */}
+        <meshStandardMaterial
+          map={texture}
+          roughness={0.6}
+          metalness={0}
+          transparent
+          opacity={ghost ? 0.75 : 1}
+          depthWrite={false}
+          // Equal depth passes, so the pre-pass's nearest surface draws.
+          depthFunc={THREE.LessEqualDepth}
+          depthTest
+          color={selected ? '#ffe8d8' : '#ffffff'}
+          polygonOffset
+          polygonOffsetFactor={offsetFactor}
+          polygonOffsetUnits={offsetUnits}
+          side={THREE.FrontSide}
+        />
+      </mesh>
+    </group>
   )
 }
