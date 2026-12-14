@@ -487,7 +487,6 @@ function projectPoint(
     const latSq = sx * sx + sy * sy + sz * sz - along * along
     if (along < -0.15) continue
     if (latSq > (Math.max(frame.width, frame.height) * 0.1) ** 2) continue
-    if (snap.distance > halfDepth * 1.35) continue
     const hit = acceptHit(frame, snap.point, normal, u, v, minDot, maxSurfaceDepth, {
       allowSteep,
     })
@@ -524,7 +523,7 @@ export function projectStickerField(
     : wrapDot
   const start = snapOrigin(bvh, geometry, frame, halfDepth)
 
-  const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH))
+  const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH)).fill(null)
   if (start) {
     // Keep the click/placement normal as the projector axis. Re-basing onto a
     // faceted triangle normal tilts parallel rays so the center sample can miss.
@@ -763,10 +762,10 @@ function keepConnectedHits(
   gridH: number,
   cellW: number,
   cellH: number,
-  frame?: ProjectionFrame,
-  maxSurfaceDepth = 8,
-  oversized = false,
-  bvh?: MeshBVH,
+  frame: ProjectionFrame,
+  maxSurfaceDepth: number,
+  oversized: boolean,
+  bvh: MeshBVH,
 ) {
   // Drop islands separated by openings (windows) so shells don't bridge.
   // Compare LATERAL distance in the sticker plane so ridge↔groove neighbors
@@ -782,6 +781,8 @@ function keepConnectedHits(
   const depthJumpLimit = oversized
     ? Math.min(Math.max(1.8, maxSurfaceDepth * 0.35 + 0.6), Math.max(0.5, Math.max(cellW, cellH) * 2.2))
     : Math.max(3.5, maxSurfaceDepth * 0.95 + 1.75)
+  // Depth steps past this get the (slower) walk-over-the-surface check.
+  const gapCheckDepth = Math.max(1.5, Math.max(cellW, cellH) * 3)
   let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
   if (!hits[start]) {
     let best = -1
@@ -803,7 +804,6 @@ function keepConnectedHits(
     const dx = a.point.x - b.point.x
     const dy = a.point.y - b.point.y
     const dz = a.point.z - b.point.z
-    if (!frame) return dx * dx + dy * dy + dz * dz <= limitSq
     const along = dx * frame.z.x + dy * frame.z.y + dz * frame.z.z
     const latSq = dx * dx + dy * dy + dz * dz - along * along
     if (latSq > limitSq) return false
@@ -811,15 +811,12 @@ function keepConnectedHits(
     // A big depth step is fine down a groove wall, but not onto a different
     // part of the model that only sits behind the sticker (a knot's other
     // strand, a handle): those are far apart when walking over the surface.
-    if (bvh && Math.abs(along) > gapCheckDepth) {
+    if (Math.abs(along) > gapCheckDepth) {
       const step = Math.sqrt(latSq + along * along)
       if (!surfaceConnected(bvh, a.point, b.point, step * 2.5 + 2)) return false
     }
     return true
   }
-
-  const cell = Math.max(cellW, cellH)
-  const gapCheckDepth = Math.max(1.5, cell * 3)
 
   const keep = new Array(hits.length).fill(false)
   const queue = [start]
@@ -959,16 +956,6 @@ function cellCorners(
   return { a, b, c, d, count }
 }
 
-function cellValid(
-  field: ProjectionField,
-  gx: number,
-  gy: number,
-  mask?: readonly { alpha: number }[],
-): boolean {
-  // Shells and the preview patch both need a full quad.
-  return cellCorners(field, gx, gy, mask).count === 4
-}
-
 /**
  * Full quad that does not bridge a groove cliff — the cells the printed shell
  * extrudes and the preview patch draws.
@@ -979,20 +966,22 @@ export function cellSolid(
   gy: number,
   mask?: readonly { alpha: number }[],
 ): boolean {
-  return cellValid(field, gx, gy, mask) && cellRenderable(field, gx, gy, mask)
+  const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
+  // Shells and the preview patch both need a full quad.
+  return count === 4 && cellRenderable(field, a!, b!, c!, d!)
 }
 
+/** A full quad whose corners don't span a groove cliff in 3D. */
 function cellRenderable(
   field: ProjectionField,
-  gx: number,
-  gy: number,
-  mask?: readonly { alpha: number }[],
+  a: ProjectedHit,
+  b: ProjectedHit,
+  c: ProjectedHit,
+  d: ProjectedHit,
 ): boolean {
-  const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
-  if (count < 3) return false
   // Reject cells whose corners span a groove cliff in 3D — those quads become
   // the floating "shred" triangles on brain-like meshes.
-  const pts = [a, b, c, d].filter(Boolean) as ProjectedHit[]
+  const pts = [a, b, c, d]
   let maxSpan = 0
   let maxDepthDelta = 0
   for (let i = 0; i < pts.length; i++) {
@@ -1006,7 +995,7 @@ function cellRenderable(
   if (maxDepthDelta > Math.max(2.2, cellSpan * 1.1)) return false
   // Wrap: a cell whose corners came out in mirror order has folded over (two
   // columns or rows crossed where the surface pinches) — a crumple, not vinyl.
-  if (field.mapping === 'wrap' && a && b && c && d && cellFolded(a, b, c, d)) return false
+  if (field.mapping === 'wrap' && cellFolded(a, b, c, d)) return false
   return true
 }
 
