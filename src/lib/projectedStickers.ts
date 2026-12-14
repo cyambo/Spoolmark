@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { foldTouchedCells } from './foldSafeOffset'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { matchColorHex, quantizeStickerToPalette } from './color'
 import {
@@ -19,6 +20,7 @@ import {
   shellChamferFor,
   shellOffsets,
   stickerChamfer,
+  stickerFoldGuide,
   type ProjectionField,
   type ShellChamfer,
   type ProjectionTarget,
@@ -161,15 +163,33 @@ export async function buildProjectedPreviewPatch(
   // Only the cells that print get a top, as in the export: a clear cell drawn
   // as an invisible top beside a printed one hid nothing, but let the
   // viewer's walls disagree with the print's.
+  // Same per-cell lift as the export: over lower stickers and over its own laps.
+  const cellLift = cellLiftsFor(field, sticker, options?.lowerLayers ?? [])
   return buildProjectedPatch(field, outer + extra, mask, {
     offsetMode: 'normal',
-    // Same per-cell lift as the export: over lower stickers and over its own laps.
-    cellLift: cellLiftsFor(field, sticker, options?.lowerLayers ?? []),
+    cellLift,
+    // The export's guide (without the preview's small extra offset), so the
+    // top drawn over a groove is the top that prints.
+    foldGuide: stickerFoldGuide(field, inner, outer, cellLift),
     vertexDrop,
     // An inset's walls are inside the model; only raise and color stand proud.
     wallBaseOffset: Math.max(0, inner) + extra,
     wallMask: mask,
   })
+}
+
+/**
+ * Per cell: 1 where a raise's top (or a flush sticker's floor) is smoothed
+ * over a groove (ridge) in the print and comes out thinner than set. The same
+ * guide `shellsByMix` uses for these lifts. For the print check.
+ */
+export function foldedCellsFor(
+  field: ProjectionField,
+  sticker: Parameters<typeof shellOffsets>[0],
+  lifts: ArrayLike<number> | null,
+): Uint8Array {
+  const { inner, outer } = shellOffsets(sticker)
+  return foldTouchedCells(field, stickerFoldGuide(field, inner, outer, lifts))
 }
 
 /** A sticker's chamfer over the cells a mix grid prints (mix ≥ 0). */
@@ -210,11 +230,19 @@ export function shellsByMix(
     g.cells.push(i)
   }
 
+  // One guide for every group, so walls between colours and lifts still meet.
+  const foldGuide =
+    shellOptions?.foldGuide !== undefined
+      ? shellOptions.foldGuide
+      : stickerFoldGuide(field, inner, outer, liftOfCell)
   const perMix = new Map<number, THREE.BufferGeometry[]>()
   for (const { mix, lift, cells } of groups.values()) {
     const mask: { alpha: number }[] = Array.from({ length: mixOfCell.length }, () => ({ alpha: 0 }))
     for (const i of cells) mask[i].alpha = 255
-    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask, chamfer, shellOptions)
+    const shell = buildProjectedShell(field, inner + lift, outer + lift, mask, chamfer, {
+      ...shellOptions,
+      foldGuide,
+    })
     if (!shell) continue
     const list = perMix.get(mix) ?? []
     list.push(shell)

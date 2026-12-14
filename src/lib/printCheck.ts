@@ -15,6 +15,11 @@
  *   is thinner than one line, the pocket cuts through the part or leaves a
  *   skin too thin to print.
  *
+ * - Smoothed over a groove (raise) or ridge (flush): the raise is taller than
+ *   a groove it crosses is wide (or the flush depth deeper than a ridge), so
+ *   the shell would fold through itself there. The shell is smoothed across
+ *   it instead, and comes out thinner than set there (see foldSafeOffset).
+ *
  * "Narrower than w" is morphological opening with a w × w box: a cell is wide
  * enough when some w × w box that holds it lies wholly inside its region.
  */
@@ -29,6 +34,7 @@ export const FLAG_GAP = 2
 export const FLAG_THIN_COLOR = 3
 export const FLAG_SPECK = 4
 export const FLAG_THIN_WALL = 5
+export const FLAG_FOLD = 6
 
 export type PrintGrid = {
   gridW: number
@@ -43,6 +49,11 @@ export type PrintGrid = {
    * the surface; NaN where it isn't known. With `flushDepthMm` in the options.
    */
   wallMm?: ArrayLike<number>
+  /**
+   * Per cell: non-zero where the shell was smoothed across a groove (raise)
+   * or ridge (flush) and is thinner than set (foldTouchedCells).
+   */
+  folded?: ArrayLike<number>
 }
 
 export type PrintCheck = {
@@ -55,6 +66,10 @@ export type PrintCheck = {
   speckCells: number
   /** Flush: printed cells that leave less than a line of model behind them. */
   thinWallCells: number
+  /** Raise / flush: printed cells smoothed over a groove or ridge, thinner than set. */
+  foldCells?: number
+  /** What `foldCells` smoothed: a raise's top or a flush sticker's floor. */
+  foldKind?: 'raise' | 'inset'
   /** Per cell, one of the FLAG_* values. */
   flags: Uint8Array
 }
@@ -131,7 +146,7 @@ export function thinCells(
 export function checkPrintability(
   grid: PrintGrid,
   nozzleMm: number,
-  options: { colors: boolean; flushDepthMm?: number },
+  options: { colors: boolean; flushDepthMm?: number; foldKind?: 'raise' | 'inset' },
 ): PrintCheck {
   const { gridW: w, gridH: h, regions } = grid
   const n = w * h
@@ -156,9 +171,22 @@ export function checkPrintability(
     specks: 0,
     speckCells: 0,
     thinWallCells: 0,
+    foldCells: 0,
+    foldKind: options.foldKind,
     flags,
   }
   if (!printedCells) return result
+  // Marked last, on cells nothing else flags: the export already fixes it,
+  // so it only says the sticker is thinner there than set.
+  const markFolds = () => {
+    if (!grid.folded) return
+    for (let i = 0; i < n; i++) {
+      if (printed[i] && grid.folded[i] && flags[i] === FLAG_OK) {
+        flags[i] = FLAG_FOLD
+        result.foldCells!++
+      }
+    }
+  }
 
   // Flush: less than one line of model left behind the pocket. It outranks
   // the other flags: the part itself may not hold together there.
@@ -188,7 +216,10 @@ export function checkPrintability(
     }
   }
 
-  if (!options.colors) return result
+  if (!options.colors) {
+    markFolds()
+    return result
+  }
 
   // Colour regions, one opening each. A region that is only thin where the
   // whole sticker is thin is already flagged.
@@ -252,6 +283,7 @@ export function checkPrintability(
     }
   }
 
+  markFolds()
   return result
 }
 
@@ -263,7 +295,8 @@ export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
       check.gapCells +
       check.thinColorCells +
       check.speckCells +
-      (check.thinWallCells ?? 0) >
+      (check.thinWallCells ?? 0) +
+      (check.foldCells ?? 0) >
       0
   )
 }
@@ -301,6 +334,14 @@ export function describePrintCheck(check: PrintCheck): string[] {
       `${check.specks} colour speck${check.specks === 1 ? '' : 's'} smaller than about ${side} × ${side} mm — too small to print as their colour.`,
     )
   }
+  if (check.foldCells) {
+    const share = percent(check.foldCells, check.printedCells)
+    out.push(
+      check.foldKind === 'inset'
+        ? `The flush depth is deeper than a ridge under the sticker is wide (${share} of the sticker): the pocket floor is smoothed under the ridge there, so it is shallower than set. Use a smaller Flush depth.`
+        : `The raised sticker is thicker than a groove under it is wide (${share} of the sticker): the top is smoothed across the groove there, so it is thinner than set. Use a smaller Thickness.`,
+    )
+  }
   return out
 }
 
@@ -311,6 +352,7 @@ export const FLAG_COLORS: Record<number, [number, number, number]> = {
   [FLAG_THIN_COLOR]: [240, 140, 20],
   [FLAG_SPECK]: [200, 30, 200],
   [FLAG_THIN_WALL]: [0, 180, 160],
+  [FLAG_FOLD]: [225, 190, 0],
 }
 
 /**

@@ -133,6 +133,12 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             <strong>Raise</strong> embosses a sticker. <strong>Flush</strong> sinks it into the model
             so its top is level with the surface (Filament mode + 3MF).
           </li>
+          <li>
+            Where a raised sticker is thicker than a groove under it is wide, its top is smoothed
+            straight across the groove instead of folding through itself. The same goes for a{' '}
+            <strong>Flush</strong> sticker's floor under a sharp ridge. It is thinner (or shallower)
+            than set there, and <strong>Print check</strong> marks it.
+          </li>
         </ul>
       )
     case 'filament':
@@ -157,7 +163,8 @@ function Topic({ id }: { id: TopicId }): ReactNode {
           </li>
           <li>
             <strong>Print check</strong> warns about detail, gaps and colour specks narrower than a
-            nozzle line. Pick the nozzle size in the Export panel.
+            nozzle line, and marks where a raised top or flush floor was smoothed over a groove or
+            ridge. Pick the nozzle size in the Export panel.
           </li>
         </ul>
       )

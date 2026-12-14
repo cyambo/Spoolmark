@@ -7,6 +7,7 @@ import {
   surfaceDepthLimit,
 } from './projectionPolicy'
 import { stickerBasis, stickerInsetMm } from './stickerFrame'
+import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { surfaceGraph } from './surfaceGraph'
 import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
 
@@ -1023,18 +1024,61 @@ function cellFolded(a: ProjectedHit, b: ProjectedHit, c: ProjectedHit, d: Projec
   return along > 0
 }
 
+const _offsetAt = { x: 0, y: 0, z: 0 }
+
+/**
+ * Push grid vertex `v` (its `hit`) out by `offset` mm: along `along` when
+ * given, else along its normal — or, with a fold guide, along the guide's
+ * direction and no further than its cap, so grooves don't fold the shell.
+ */
 function pushOffset(
   positions: number[],
   uvs: number[],
   hit: ProjectedHit,
   offset: number,
   along?: THREE.Vector3 | null,
+  guide?: FoldGuide | null,
+  v?: number,
 ) {
-  const nx = along?.x ?? hit.normal.x
-  const ny = along?.y ?? hit.normal.y
-  const nz = along?.z ?? hit.normal.z
-  positions.push(hit.point.x + nx * offset, hit.point.y + ny * offset, hit.point.z + nz * offset)
+  if (along) {
+    positions.push(hit.point.x + along.x * offset, hit.point.y + along.y * offset, hit.point.z + along.z * offset)
+  } else {
+    guidedOffset(hit, v ?? -1, offset, v == null ? null : guide, _offsetAt)
+    positions.push(_offsetAt.x, _offsetAt.y, _offsetAt.z)
+  }
   uvs.push(hit.u, hit.v)
+}
+
+/**
+ * The fold guide for a shell whose faces sit between `lowest` and `highest`
+ * mm off the surface (per-cell lifts included).
+ */
+export function shellFoldGuide(field: ProjectionField, lowest: number, highest: number): FoldGuide | null {
+  return foldGuide(field, Math.max(0, highest), Math.max(0, -lowest))
+}
+
+function liftRange(lifts: ArrayLike<number> | null | undefined): [number, number] {
+  let lo = 0
+  let hi = 0
+  if (lifts) {
+    for (let i = 0; i < lifts.length; i++) {
+      const l = lifts[i]!
+      if (l < lo) lo = l
+      if (l > hi) hi = l
+    }
+  }
+  return [lo, hi]
+}
+
+/** Fold guide shared by all of a sticker's shells (inner/outer offsets plus their lifts). */
+export function stickerFoldGuide(
+  field: ProjectionField,
+  inner: number,
+  outer: number,
+  lifts?: ArrayLike<number> | null,
+): FoldGuide | null {
+  const [lo, hi] = liftRange(lifts)
+  return shellFoldGuide(field, Math.min(inner, outer) + lo, Math.max(inner, outer) + hi)
 }
 
 function finishGeometry(positions: number[], uvs: number[], indices: number[]): THREE.BufferGeometry | null {
@@ -1069,6 +1113,12 @@ export type PatchBuildOptions = {
   wallBaseOffset?: number
   /** Cells that count as solid for the walls (alpha mask); default all cells. */
   wallMask?: readonly { alpha: number }[]
+  /**
+   * `normal` mode: keeps grooves from folding the top (see foldSafeOffset).
+   * Pass the export's guide so the preview matches the print; by default one
+   * is worked out from this patch's own offsets.
+   */
+  foldGuide?: FoldGuide | null
 }
 
 /** Textured surface that sits on the mesh: the top of the printed shell. */
@@ -1089,6 +1139,15 @@ export function buildProjectedPatch(
     mode === 'projector' && field.projectorZ
       ? new THREE.Vector3(field.projectorZ[0], field.projectorZ[1], field.projectorZ[2]).normalize()
       : null
+  let guide: FoldGuide | null = null
+  if (!along) {
+    if (options?.foldGuide !== undefined) guide = options.foldGuide
+    else {
+      const [lo, hi] = liftRange(options?.cellLift)
+      const base = options?.wallBaseOffset ?? offset
+      guide = shellFoldGuide(field, Math.min(offset, base) + lo, Math.max(offset, base) + hi)
+    }
+  }
 
   // Cells at different lifts get their own vertices (a step, as in the print).
   const vert = (i: number, j: number, lift: number) => {
@@ -1099,7 +1158,7 @@ export function buildProjectedPatch(
     const hit = field.hits[v]
     if (!hit) return -1
     const idx = positions.length / 3
-    pushOffset(positions, uvs, hit, offset + lift - (options?.vertexDrop?.[v] ?? 0), along)
+    pushOffset(positions, uvs, hit, offset + lift - (options?.vertexDrop?.[v] ?? 0), along, guide, v)
     cache.set(key, idx)
     return idx
   }
@@ -1131,10 +1190,11 @@ export function buildProjectedPatch(
   }
   // Bottom of a wall: the shell's inner face under grid vertex (i, j).
   const baseVert = (i: number, j: number, lift: number, u: number, v: number) => {
-    const hit = field.hits[vertIndex(field.gridW, i, j)]
+    const vi = vertIndex(field.gridW, i, j)
+    const hit = field.hits[vi]
     if (!hit) return -1
     const idx = positions.length / 3
-    pushOffset(positions, uvs, hit, (wallBase ?? 0) + lift, along)
+    pushOffset(positions, uvs, hit, (wallBase ?? 0) + lift, along, guide, vi)
     uvs[idx * 2] = u
     uvs[idx * 2 + 1] = v
     return idx
@@ -1227,9 +1287,17 @@ export function buildProjectedShell(
      * out dark or see-through.
      */
     cellWallUv?: boolean
+    /**
+     * Keeps grooves from folding the shell (see foldSafeOffset). Every shell
+     * of one sticker must share one, so faces between them still meet; by
+     * default one is worked out from this shell's own offsets.
+     */
+    foldGuide?: FoldGuide | null
   },
 ): THREE.BufferGeometry | null {
   const { gridW, gridH } = field
+  const guide =
+    options?.foldGuide !== undefined ? options.foldGuide : shellFoldGuide(field, innerOffset, outerOffset)
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
@@ -1288,7 +1356,7 @@ export function buildProjectedShell(
       which === 'out'
         ? outerOffset - (chamfer?.side === 'outer' ? drop : 0)
         : innerOffset + (chamfer?.side === 'inner' ? drop : 0)
-    pushOffset(positions, uvs, hit, offset)
+    pushOffset(positions, uvs, hit, offset, null, guide, v)
     cache.set(key, idx)
     return idx
   }
