@@ -47,6 +47,8 @@ import {
   useStickerCheck,
   type StickerCheck,
 } from '../hooks/useStickerCheck'
+import { useFlushOverlap } from '../hooks/useFlushOverlap'
+import type { FlushOverlapResult } from '../lib/flushOverlap'
 import { mixKey } from '../lib/colorPins'
 import {
   BUILTIN_TEXT_FONTS,
@@ -310,6 +312,13 @@ export function Sidebar({
     nozzleMm: store.nozzleMm,
   })
   const selectedLocked = !!store.selectedSticker?.locked
+  const flushOverlap = useFlushOverlap({
+    sticker: store.selectedSticker,
+    stickers: store.stickers,
+    geometry,
+  })
+  /** Flush stickers whose overlap warning was answered with "Keep flush". */
+  const [keptFlush, setKeptFlush] = useState<ReadonlySet<string>>(() => new Set())
   const rows = useMemo(() => stickerRows(store.stickers), [store.stickers])
   const selectedGroupId = store.selectedSticker?.groupId
   const selectedCopies = selectedGroupId
@@ -1461,6 +1470,20 @@ export function Sidebar({
                 ))}
               </div>
 
+              {store.selectedSticker.mode === 'inset' &&
+                !keptFlush.has(store.selectedSticker.id) &&
+                !!flushOverlap?.overlaps.length && (
+                  <FlushOverlapNotice
+                    result={flushOverlap}
+                    disabled={selectedLocked}
+                    onMode={(mode) => store.setStickerMode(store.selectedSticker!.id, mode)}
+                    onKeep={() => {
+                      const id = store.selectedSticker!.id
+                      setKeptFlush((prev) => new Set(prev).add(id))
+                    }}
+                  />
+                )}
+
               <div className="mode-row" role="group" aria-label="How the sticker goes on">
                 {(
                   [
@@ -2099,6 +2122,50 @@ const CHECK_LEGEND: { flag: number; label: string }[] = [
 function rgbCss(flag: number): string {
   const [r, g, b] = FLAG_COLORS[flag]!
   return `rgb(${r} ${g} ${b})`
+}
+
+/**
+ * Shown when a flush sticker sits over earlier flush stickers: they don't
+ * stack, so offer the modes that do.
+ */
+function FlushOverlapNotice({
+  result,
+  disabled,
+  onMode,
+  onKeep,
+}: {
+  result: FlushOverlapResult
+  disabled: boolean
+  onMode: (mode: StickerMode) => void
+  onKeep: () => void
+}) {
+  const names = result.overlaps.map((o) => `“${o.name}”`)
+  const list =
+    names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+  const covered = Math.max(...result.overlaps.map((o) => o.cells))
+  const share = Math.round((100 * covered) / Math.max(1, result.printedCells))
+  return (
+    <div className="print-check" role="status">
+      <p className="print-check-title">Flush stickers don't stack</p>
+      <p className="hint warn">
+        This sticker overlaps flush sticker{names.length === 1 ? '' : 's'} {list}
+        {names.length === 1 ? ` (${share}% of this sticker)` : ''}. Both sink into the same pocket, so where they
+        overlap only this one prints and the colours don't layer. To print it on top instead, change
+        this sticker to Color or Raise.
+      </p>
+      <div className="mode-row">
+        <button type="button" className="chip" disabled={disabled} onClick={() => onMode('color')}>
+          Make Color
+        </button>
+        <button type="button" className="chip" disabled={disabled} onClick={() => onMode('raise')}>
+          Make Raise
+        </button>
+        <button type="button" className="chip" onClick={onKeep}>
+          Keep flush
+        </button>
+      </div>
+    </div>
+  )
 }
 
 /** Printability warnings for the selected sticker, with a marked-up image. */
