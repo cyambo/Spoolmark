@@ -201,3 +201,20 @@ export function bbsPrinterSettings(
     different_settings_to_system: different,
   }
 }
+
+/**
+ * Where the model (width × depth × height in mm, as exported) is bigger than
+ * the printer's build volume; empty when it fits. Only for a warning: the
+ * export goes ahead either way.
+ */
+export function printerOverflow(
+  printer: PrinterProfile,
+  size: [number, number, number],
+): { axis: 'width' | 'depth' | 'height'; model: number; max: number }[] {
+  const max = [printer.bed[0], printer.bed[1], printer.height]
+  const axes = ['width', 'depth', 'height'] as const
+  // A hair of slack so a model sized exactly to the bed doesn't warn.
+  return axes
+    .map((axis, i) => ({ axis, model: size[i], max: max[i] }))
+    .filter((o) => o.model > o.max + 0.01)
+}

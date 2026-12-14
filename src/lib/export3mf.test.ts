@@ -9,7 +9,7 @@ import {
   package3mf,
 } from './export3mf'
 import type { FilamentMix } from '../types'
-import { findPrinter, PRINTER_PROFILES, printerPresetName } from './printerProfiles'
+import { findPrinter, PRINTER_PROFILES, printerOverflow, printerPresetName } from './printerProfiles'
 
 function sampleMix(overrides: Partial<FilamentMix> & Pick<FilamentMix, 'id' | 'color'>): FilamentMix {
   return {
@@ -137,7 +137,17 @@ function testPlacementOnPrinterBed() {
   geometry.dispose()
 }
 
+function testPrinterOverflow() {
+  const mini = findPrinter('bambu-lab-a1-mini', 'bambu')!
+  assert.deepEqual(printerOverflow(mini, [180, 180, 180]), [])
+  assert.deepEqual(
+    printerOverflow(mini, [200, 100, 190]).map((o) => o.axis),
+    ['width', 'height'],
+  )
+}
+
 const tests: [string, () => void][] = [
+  ['printerOverflow', testPrinterOverflow],
   ['bbsPrinterPreset', testBbsPrinterPreset],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],
   ['insetPartFollowsBase', testInsetPartFollowsBase],
