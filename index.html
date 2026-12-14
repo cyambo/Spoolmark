@@ -9,6 +9,15 @@
       content="Spoolmark — place printable stickers on STL models. Filament-mix 3MF export for Orca, Bambu Studio and PrusaSlicer, or a full-color GLB."
     />
     <title>Spoolmark</title>
+    <script>
+      // Set the theme before first paint so dark mode does not flash light (see useTheme).
+      try {
+        var t = localStorage.getItem('spoolmark.theme')
+        if (t !== 'light' && t !== 'dark')
+          t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

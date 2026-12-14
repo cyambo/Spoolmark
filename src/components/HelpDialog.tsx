@@ -94,6 +94,11 @@ function Topic({ id }: { id: TopicId }): ReactNode {
           <li>
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
           </li>
+          <li>
+            <strong>Theme</strong> (under the Spoolmark title on the left) switches between light
+            and dark. <strong>Auto</strong> follows your browser or system setting;{' '}
+            <strong>Light</strong> and <strong>Dark</strong> keep that look on this browser.
+          </li>
         </ul>
       )
     case 'stickers':
