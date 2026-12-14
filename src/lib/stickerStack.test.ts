@@ -6,6 +6,7 @@ import { stickerMatchThicknessMm } from './stickerFrame'
 import {
   STACK_GAP_MM,
   cellLiftsFor,
+  cellWallThicknessMm,
   sampleResolvedLayerAt,
   stackLiftAtPoint,
   undercolorAtPoint,
@@ -152,3 +153,14 @@ if (failed) {
   process.exit(1)
 }
 console.log(`All ${tests.length} passed`)
+
+// Flush wall check: on a 4 mm slab every cell sees 4 mm of model behind it.
+{
+  const slab = new THREE.BoxGeometry(60, 60, 4, 30, 30, 1)
+  slab.translate(0, 0, -2)
+  const field = projectStickerField(slab, sampleSticker({ mode: 'inset' }), 8, 8)
+  const walls = cellWallThicknessMm(slab, field)
+  assert.equal(walls.length, 64)
+  for (const w of walls) assert.ok(Math.abs(w - 4) < 1e-3, `wall ${w}`)
+  console.log('flush wall thickness ok')
+}

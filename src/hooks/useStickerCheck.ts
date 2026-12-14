@@ -7,7 +7,12 @@ import { mixKey } from '../lib/colorPins'
 import { alphaCellMask } from '../lib/projectedStickers'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from '../lib/printCheck'
 import { projectStickerFieldCached } from '../lib/stickerProjection'
-import { fieldCellCenters, type ResolvedStackLayer } from '../lib/stickerStack'
+import {
+  cellWallThicknessMm,
+  fieldCellCenters,
+  type ResolvedStackLayer,
+} from '../lib/stickerStack'
+import { isInsetSticker, stickerInsetMm } from '../lib/stickerFrame'
 import {
   cachedStickerLayer,
   filamentRequestKey,
@@ -48,6 +53,8 @@ export function checkFilamentLayer(
   layer: ResolvedStackLayer,
   filaments: Filament[],
   nozzleMm: number,
+  /** Flush stickers: model thickness per cell, to check the pocket's depth against. */
+  wallMm?: ArrayLike<number>,
 ): StickerCheck {
   const { field, cells, mixes } = layer
   const n = field.gridW * field.gridH
@@ -92,9 +99,12 @@ export function checkFilamentLayer(
   colors.sort((a, b) => b.cells - a.cells)
 
   const check = checkPrintability(
-    { gridW: field.gridW, gridH: field.gridH, cellW: field.cellW, cellH: field.cellH, regions },
+    { gridW: field.gridW, gridH: field.gridH, cellW: field.cellW, cellH: field.cellH, regions, wallMm },
     nozzleMm,
-    { colors: true },
+    {
+      colors: true,
+      flushDepthMm: wallMm && isInsetSticker(layer.sticker) ? stickerInsetMm(layer.sticker) : undefined,
+    },
   )
   return { check, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
 }
@@ -146,7 +156,9 @@ export async function computeStickerCheck(options: CheckOptions): Promise<Sticke
       filaments,
       objectFilament,
     })
-    return checkFilamentLayer(layer, filaments, nozzleMm)
+    // Flush stickers are cut into the model in the 3MF: check what's left behind.
+    const wallMm = isInsetSticker(sticker) ? cellWallThicknessMm(geometry, layer.field) : undefined
+    return checkFilamentLayer(layer, filaments, nozzleMm, wallMm)
   }
   return checkStandardSticker(geometry, sticker, nozzleMm)
 }

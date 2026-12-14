@@ -69,6 +69,7 @@ import {
   FLAG_SPECK,
   FLAG_THIN,
   FLAG_THIN_COLOR,
+  FLAG_THIN_WALL,
   hasPrintIssues,
   NOZZLE_OPTIONS_MM,
   printCheckPixels,
@@ -2088,6 +2089,7 @@ function useCheckImage(result: StickerCheck | null): string | null {
 }
 
 const CHECK_LEGEND: { flag: number; label: string }[] = [
+  { flag: FLAG_THIN_WALL, label: 'wall too thin' },
   { flag: FLAG_THIN, label: 'thin detail' },
   { flag: FLAG_GAP, label: 'gap closes' },
   { flag: FLAG_THIN_COLOR, label: 'thin colour' },

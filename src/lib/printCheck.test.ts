@@ -6,6 +6,7 @@ import {
   FLAG_SPECK,
   FLAG_THIN,
   FLAG_THIN_COLOR,
+  FLAG_THIN_WALL,
   hasPrintIssues,
   printCheckPixels,
   thinCells,
@@ -127,6 +128,22 @@ function grid(rows: string[], cell = 0.2) {
   assert.equal(px[3], 255)
   assert.deepEqual([...px.slice(0, 3)], [230, 40, 40], 'a lone 0.2 mm cell is thin')
   assert.equal(px[7], 0)
+}
+
+// Flush: cells whose model behind the pocket is under a line are flagged,
+// ahead of any other flag; unknown walls (NaN) are left alone.
+{
+  const g = { ...grid(['0000', '0000', '0000', '0000'], 0.4), wallMm: new Float32Array(16).fill(5) }
+  g.wallMm[0] = 0.8 // 0.8 − 0.6 = 0.2 mm left: too thin
+  g.wallMm[1] = 1.0 // exactly one 0.4 mm line left: fine
+  g.wallMm[2] = NaN
+  const check = checkPrintability(g, 0.4, { colors: true, flushDepthMm: 0.6 })
+  assert.equal(check.thinWallCells, 1)
+  assert.equal(check.flags[0], FLAG_THIN_WALL)
+  assert.ok(hasPrintIssues(check))
+  assert.match(describePrintCheck(check)[0]!, /cut through/)
+  // Without a flush depth the walls are ignored.
+  assert.equal(checkPrintability(g, 0.4, { colors: true }).thinWallCells, 0)
 }
 
 console.log('printCheck.test.ts: ok')
