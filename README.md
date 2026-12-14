@@ -89,6 +89,15 @@ npm run preview   # or serve the dist/ folder anywhere
 ```
 
 TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB**, not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. Once a TD-1 is paired, **Scan with TD-1 (USB)** reuses it via `getPorts()` without the chooser; don't fight the chooser when it shows Paired with Connect disabled. Only ports that report the TD-1's USB ids, or the port you picked this session, are reused; other serial devices are never opened. A scan listens for the TD-1's CSV readings and sends the HueForge-style `connect` / `P` commands (as TigerTag Studio and filacalc do) only if the device stays silent for 3 s.
+### Tests
+
+```bash
+npm test                 # licence check + every src/**/*.test.ts, in parallel
+npm test -- wrap stack   # only test files whose path contains "wrap" or "stack"
+npm run test:e2e         # Playwright smoke tests in e2e/ against the dev server
+```
+
+A unit test is any `*.test.ts` under `src/`: a plain script run with `tsx` that throws or exits non-zero on failure, picked up without being listed anywhere. The end-to-end tests drive the real app in Chromium (load Benchy, place a sticker, edit and undo, export 3MF and GLB, save and reopen the project); run `npx playwright install chromium` once first. CI runs both.
 
 ### Deploy (spoolmark.com)
 
