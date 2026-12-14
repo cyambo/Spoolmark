@@ -463,11 +463,16 @@ export async function posterizeStickerInStack(options: {
 
 /**
  * PNG data URL of a resolved layer's printed colours, at the image's
- * resolution, cell by cell as the export prints them: a printed cell is its
- * colour at its own alpha, a cell the export leaves empty is clear. (Keeping
- * each pixel's own alpha put the visible edges partway through cells, off the
- * walls the viewer and the print put on cell edges, so thick tiles showed as
- * thin cards hanging off the model.)
+ * resolution, cell by cell as the export prints them: a printed cell in the
+ * colour it prints (opaque), a cell the export leaves empty clear.
+ *
+ * The image's alpha is already in both: it decides which cells print (≥ the
+ * cutoff) and, through the match (the pixel over its undercolour by its
+ * alpha), which colour they print. Drawing a printed cell at its alpha again
+ * made it see-through though it prints solid: the checker's anti-aliased
+ * square edges fall on the same rows and columns, so whole rows of cells
+ * showed as pale seams. Per-pixel alpha also put visible edges partway
+ * through cells, off the walls the viewer and the print put on cell edges.
  */
 export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promise<string> {
   const { field, cells } = layer
@@ -491,8 +496,7 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
     const cell = cells[i]
     if (!cell || cell.alpha < PRINT_ALPHA_MIN) continue
     const { r, g, b } = hexToRgb(cell.compositedHex)
-    const a = Math.max(1, Math.min(255, Math.round(cell.alpha)))
-    cellRgba[i] = ((r << 24) | (g << 16) | (b << 8) | a) >>> 0
+    cellRgba[i] = ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0
   }
   // Pixel centres, as the texture is sampled (field u, v span 0..1 over the grid).
   const colCell = new Int32Array(w)
