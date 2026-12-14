@@ -61,6 +61,7 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
+import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const MODE_KEY = 'spoolmark-color-mode'
@@ -68,6 +69,7 @@ const SLICER_KEY = 'spoolmark-slicer-target'
 const BASE_COLOR_KEY = 'spoolmark-base-color'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
+const PRINTER_KEY = 'spoolmark-printer'
 const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
 
 /** After a stamp run of two or more: ask, always merge, or always keep separate. */
@@ -84,6 +86,24 @@ function splitCopyName(base: string, taken: string[]): string {
   const stem = base.replace(/ \d+$/, '')
   const used = new Set(taken)
   for (let i = 2; ; i++) if (!used.has(`${stem} ${i}`)) return `${stem} ${i}`
+}
+
+/** Chosen printer id per slicer target (the slicers offer different printers). */
+type PrinterChoice = Partial<Record<SlicerTarget, string>>
+
+function loadPrinterChoice(): PrinterChoice {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRINTER_KEY) ?? '{}') as unknown
+    if (!raw || typeof raw !== 'object') return {}
+    const out: PrinterChoice = {}
+    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+      const id = (raw as Record<string, unknown>)[slicer]
+      if (typeof id === 'string') out[slicer] = id
+    }
+    return out
+  } catch {
+    return {}
+  }
 }
 
 function loadNozzle(): number {
@@ -244,6 +264,8 @@ export function useAppStore() {
   const [viewResetToken, setViewResetToken] = useState(0)
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
+  const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
+  const printer: PrinterProfile | null = findPrinter(printerChoice[slicerTarget], slicerTarget)
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
@@ -394,6 +416,20 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
   }, [nozzleMm])
+
+  useEffect(() => {
+    localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
+  }, [printerChoice])
+
+  /** Pick the printer for the current slicer target; NO_PRINTER keeps the slicer's own. */
+  const setPrinterId = useCallback(
+    (id: string) => {
+      setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
+      const p = findPrinter(id, slicerTarget)
+      setStatus(p ? `Printer: ${p.label}` : "Printer: keep the slicer's printer")
+    },
+    [slicerTarget],
+  )
 
   const setNozzleMm = useCallback((mm: number) => {
     setNozzleMmState(mm)
@@ -1175,6 +1211,9 @@ export function useAppStore() {
     clearColorPins,
     nozzleMm,
     setNozzleMm,
+    printer,
+    printerId: printer?.id ?? NO_PRINTER,
+    setPrinterId,
     undo,
     redo,
     canUndo,

@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { strFromU8, unzipSync } from 'fflate'
 import {
+  buildBbsProjectSettings,
   buildPrusaFullSpectrumJson,
   buildPrusaModelConfig,
   filamentColorHex,
   package3mf,
 } from './export3mf'
 import type { FilamentMix } from '../types'
+import { findPrinter, PRINTER_PROFILES, printerOverflow, printerPresetName } from './printerProfiles'
 
 function sampleMix(overrides: Partial<FilamentMix> & Pick<FilamentMix, 'id' | 'color'>): FilamentMix {
   return {
@@ -96,7 +98,58 @@ function testInsetPartFollowsBase() {
   }
 }
 
+function testBbsPrinterPreset() {
+  const x1c = findPrinter('bambu-lab-x1-carbon', 'bambu')!
+  assert.ok(x1c)
+  const slots = [
+    sampleMix({ id: 'p0', color: '#F2F2F0' }),
+    sampleMix({ id: 'p1', color: '#1A1A1A' }),
+    sampleMix({ id: 'p2', color: '#C0392B' }),
+  ]
+  const s = buildBbsProjectSettings([], slots, 'bambu', x1c, 0.6)
+  assert.equal(s.printer_settings_id, 'Bambu Lab X1 Carbon 0.6 nozzle')
+  assert.equal(s.printer_model, 'Bambu Lab X1 Carbon')
+  assert.equal(s.printer_variant, '0.6')
+  assert.equal(s.printable_height, '250')
+  // [print, ...filaments, printer]: only the printer entry names a key, so
+  // the slicer takes everything else from the system preset.
+  assert.deepEqual(s.different_settings_to_system, ['', '', '', '', 'printable_height'])
+  // No printer chosen: no printer keys, as before.
+  const none = buildBbsProjectSettings([], slots, 'bambu')
+  assert.equal(none.printer_settings_id, undefined)
+  assert.equal(none.different_settings_to_system, undefined)
+  // No 0.2 preset for the MK4S in Orca: falls back to 0.4.
+  assert.equal(printerPresetName(findPrinter('prusa-mk4s', 'orca')!, 0.2), 'Prusa MK4S 0.4 nozzle')
+  // Printers only listed where that slicer has a preset.
+  assert.equal(findPrinter('creality-k1c', 'bambu'), null)
+  assert.equal(new Set(PRINTER_PROFILES.map((p) => p.id)).size, PRINTER_PROFILES.length)
+}
+
+function testPlacementOnPrinterBed() {
+  const geometry = new THREE.BoxGeometry(10, 10, 10)
+  const mini = findPrinter('bambu-lab-a1-mini', 'orca')!
+  const files = unzipSync(
+    package3mf({ objectName: 'Cube', parts: [{ name: 'Cube', extruder: 1, geometry }], slicer: 'orca', printer: mini }),
+  )
+  const model = strFromU8(files['3D/3dmodel.model'])
+  // 180 mm bed: centred at 90,90 and sat on the plate.
+  assert.match(model, /transform="1 0 0 0 1 0 0 0 1 90 90 5"/)
+  geometry.dispose()
+}
+
+function testPrinterOverflow() {
+  const mini = findPrinter('bambu-lab-a1-mini', 'bambu')!
+  assert.deepEqual(printerOverflow(mini, [180, 180, 180]), [])
+  assert.deepEqual(
+    printerOverflow(mini, [200, 100, 190]).map((o) => o.axis),
+    ['width', 'height'],
+  )
+}
+
 const tests: [string, () => void][] = [
+  ['printerOverflow', testPrinterOverflow],
+  ['bbsPrinterPreset', testBbsPrinterPreset],
+  ['placementOnPrinterBed', testPlacementOnPrinterBed],
   ['insetPartFollowsBase', testInsetPartFollowsBase],
   ['filamentColorHex', testFilamentColorHex],
   ['prusaModelConfig', testPrusaModelConfig],

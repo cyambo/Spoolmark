@@ -49,6 +49,15 @@ import {
 } from '../hooks/useStickerCheck'
 import { mixKey } from '../lib/colorPins'
 import {
+  findPrinter,
+  NO_PRINTER,
+  presetNozzle,
+  printerOverflow,
+  printerPresetName,
+  printersFor,
+  type PrinterProfile,
+} from '../lib/printerProfiles'
+import {
   BUILTIN_TEXT_FONTS,
   COMMON_SYSTEM_FONTS,
   FONT_FILE_ACCEPT,
@@ -238,6 +247,27 @@ export function Sidebar({
     if (imported && !d.open) d.showModal()
     else if (!imported && d.open) d.close()
   }, [imported])
+  /** Printer just picked that the model doesn't fit; shown as a warning only. */
+  const [tooBig, setTooBig] = useState<{
+    printer: PrinterProfile
+    over: ReturnType<typeof printerOverflow>
+  } | null>(null)
+  const tooBigDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = tooBigDialog.current
+    if (!d) return
+    if (tooBig && !d.open) d.showModal()
+    else if (!tooBig && d.open) d.close()
+  }, [tooBig])
+  const choosePrinter = (id: string) => {
+    store.setPrinterId(id)
+    const p = findPrinter(id, store.slicerTarget)
+    if (!p || !geometry) return
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    const s = geometry.boundingBox!.getSize(new THREE.Vector3())
+    const over = printerOverflow(p, [s.x, s.y, s.z])
+    if (over.length) setTooBig({ printer: p, over })
+  }
   const scanAbort = useRef<AbortController | null>(null)
   const [exporting, setExporting] = useState(false)
   /** When on, width/height sliders stay proportional (equal when square). */
@@ -505,6 +535,8 @@ export function Sidebar({
           filaments: store.filaments,
           objectFilamentId: store.baseFilamentId,
           slicer: store.slicerTarget,
+          printer: store.printer,
+          nozzleMm: store.nozzleMm,
           filename: `${baseName}-stickers.3mf`,
         })
         const warn =
@@ -523,8 +555,13 @@ export function Sidebar({
         const meshWarn = result.baseNotWatertight
           ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
           : ''
+        const printerNote = store.printer
+          ? store.slicerTarget === 'prusa'
+            ? ` · centred on a ${store.printer.label} bed`
+            : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
+          : ''
         store.setStatus(
-          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
+          `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
         )
       }
     } catch (err) {
@@ -828,6 +865,33 @@ export function Sidebar({
                   Prusa
                 </button>
               </div>
+              <label className="hint" htmlFor="export-printer">
+                Printer
+              </label>
+              <select
+                id="export-printer"
+                className="select-input"
+                value={store.printerId}
+                onChange={(e) => choosePrinter(e.target.value)}
+              >
+                <option value={NO_PRINTER}>Keep the slicer's printer</option>
+                {printersFor(store.slicerTarget).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              {store.printer && (
+                <p className="hint">
+                  {store.slicerTarget === 'prusa'
+                    ? `Centres the model on the ${store.printer.label} bed. Pick the printer in PrusaSlicer.`
+                    : `Opens with ${printerPresetName(store.printer, store.nozzleMm)} selected${
+                        presetNozzle(store.printer, store.nozzleMm) !== store.nozzleMm
+                          ? ` (no ${store.nozzleMm} mm preset)`
+                          : ''
+                      }.`}
+                </p>
+              )}
             </>
           )}
           <button
@@ -1901,6 +1965,36 @@ export function Sidebar({
               <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
             ) : null}
             <button type="submit" className="btn primary wide">
+              OK
+            </button>
+          </form>
+        ) : null}
+      </dialog>
+      <dialog
+        ref={tooBigDialog}
+        className="import-dialog"
+        aria-labelledby="too-big-dialog-title"
+        onClose={() => setTooBig(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setTooBig(null)
+        }}
+      >
+        {tooBig ? (
+          <form method="dialog" className="import-dialog-body">
+            <h2 id="too-big-dialog-title">Model too big</h2>
+            <p>The model is bigger than the {tooBig.printer.label} can print:</p>
+            <dl className="import-dialog-stats too-big-stats">
+              {tooBig.over.map((o) => (
+                <div key={o.axis}>
+                  <dt>{o.axis[0].toUpperCase() + o.axis.slice(1)}</dt>
+                  <dd>
+                    {o.model.toFixed(1)} mm (max {o.max} mm)
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="meta">You can still export it.</p>
+            <button type="submit" className="btn primary wide" autoFocus>
               OK
             </button>
           </form>

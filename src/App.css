@@ -1045,6 +1045,11 @@ input[type='color'] {
   font-variant-numeric: tabular-nums;
 }
 
+.too-big-stats {
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 /* Help button (left sidebar header) and help screen. */
 .help-button {
   flex: none;
