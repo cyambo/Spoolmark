@@ -5,6 +5,8 @@ import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, Poi
 import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
+import { Tour } from './components/Tour'
+import { tourSeen } from './lib/tourSeen'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
@@ -133,6 +135,16 @@ export default function App() {
     setHelpOpen(true)
   }, [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
+  const [tourOpen, setTourOpen] = useState(false)
+  const startTour = useCallback(() => {
+    setHelpOpen(false)
+    setTourOpen(true)
+  }, [])
+  const closeTour = useCallback(() => setTourOpen(false), [])
+  // First visit: the tour follows the welcome notice.
+  const onNoticeDone = useCallback(() => {
+    if (!tourSeen()) setTourOpen(true)
+  }, [])
 
   // Dev-only helpers for automated placement tests.
   useEffect(() => {
@@ -354,8 +366,9 @@ export default function App() {
         themePreference={theme.preference}
         onThemePreference={theme.setPreference}
       />
-      <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} />
-      <AlphaNotice />
+      <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} onStartTour={startTour} />
+      <AlphaNotice onDone={onNoticeDone} />
+      <Tour open={tourOpen} onClose={closeTour} />
       {(['left', 'right'] as const).map((side) => (
         <div
           key={side}

@@ -32,7 +32,7 @@ function isMobileDevice(): boolean {
  * On a phone or tablet it also warns that Spoolmark isn't made for them, once
  * per browser, even if the alpha notice was already seen.
  */
-export function AlphaNotice() {
+export function AlphaNotice({ onDone }: { onDone?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const okRef = useRef<HTMLButtonElement>(null)
   const [showAlpha] = useState(() => !seen(SEEN_KEY))
@@ -46,6 +46,11 @@ export function AlphaNotice() {
       okRef.current?.focus()
     }
   }, [open])
+
+  // Tell the app once the notice is out of the way (at once if it never showed).
+  useEffect(() => {
+    if (!open) onDone?.()
+  }, [open, onDone])
 
   const dismiss = () => {
     if (showAlpha) markSeen(SEEN_KEY)

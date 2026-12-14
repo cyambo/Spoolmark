@@ -42,7 +42,7 @@ export function Panel({
   children: ReactNode
 }) {
   return (
-    <section className={`panel${className ? ` ${className}` : ''}`}>
+    <section className={`panel${className ? ` ${className}` : ''}`} data-panel={title.toLowerCase()}>
       <div className="panel-head">
         <h2>{title}</h2>
         <HelpLink topic={help} onHelp={onHelp} label={title} />

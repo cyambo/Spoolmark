@@ -55,7 +55,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Shift+Alt+scroll'], what: 'Tilt the model up / down' },
   { keys: ['Alt+scroll'], what: 'Resize the brush, or a sticker while moving it' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
-  { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help' },
+  { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour' },
+  { keys: ['←', '→'], what: 'In the tour: previous / next step' },
   { keys: ['?'], what: 'Open this help' },
 ]
 
@@ -106,6 +107,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>Export from the Export panel.</li>
           </ol>
+          <p className="hint">
+            <strong>Take the tour</strong> (at the top of this screen) walks through the panels one
+            at a time. It runs on your first visit; <strong>Skip tour</strong> or <kbd>Esc</kbd>{' '}
+            ends it at any step, and <kbd>←</kbd> <kbd>→</kbd> step back and forward.
+          </p>
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
@@ -464,11 +470,14 @@ export function HelpDialog({
   open,
   topic: openAt,
   onClose,
+  onStartTour,
 }: {
   open: boolean
   /** The topic to show when it opens (Getting started if not given). */
   topic?: HelpTopicId
   onClose: () => void
+  /** Closes help and starts the guided tour. */
+  onStartTour?: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [topic, setTopic] = useState<HelpTopicId>(openAt ?? 'start')
@@ -500,6 +509,11 @@ export function HelpDialog({
         <div className="help-dialog-body">
           <header className="help-dialog-head">
             <h2 id="help-dialog-title">Help</h2>
+            {onStartTour && (
+              <button type="button" className="btn ghost help-tour-button" onClick={onStartTour}>
+                Take the tour
+              </button>
+            )}
             <button type="button" className="btn ghost icon" aria-label="Close help" onClick={onClose}>
               ✕
             </button>

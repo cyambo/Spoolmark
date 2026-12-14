@@ -1,0 +1,292 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { markTourSeen } from '../lib/tourSeen'
+
+interface Step {
+  /** CSS selector of the element to point at; none centres the card. */
+  target?: string
+  title: string
+  body: ReactNode
+}
+
+const STEPS: Step[] = [
+  {
+    title: 'Welcome to Spoolmark',
+    body: (
+      <p>
+        Spoolmark puts image and text stickers on 3D models and turns them into a multi-colour 3MF
+        for your slicer. This short tour shows where everything is.
+      </p>
+    ),
+  },
+  {
+    target: '[data-panel="model"]',
+    title: 'Open a model',
+    body: (
+      <p>
+        <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
+        <strong>Save project</strong> and <strong>Open…</strong> keep your work for later.
+      </p>
+    ),
+  },
+  {
+    target: '.viewer',
+    title: 'The 3D view',
+    body: (
+      <p>
+        Drag to turn the model, scroll to zoom and right-drag to pan. The{' '}
+        <strong>Controls</strong> box (bottom right) lists every mouse and scroll control, the view
+        cube (bottom left) jumps to a view, and <strong>Undo</strong> / <strong>Redo</strong> sit at
+        the top left. Click a sticker on the model to select it.
+      </p>
+    ),
+  },
+  {
+    target: '[data-panel="printer"]',
+    title: 'Your printer',
+    body: (
+      <p>
+        Pick your slicer, printer and nozzle. <strong>Saved printers</strong> keeps them for next
+        time.
+      </p>
+    ),
+  },
+  {
+    target: '[data-panel="filaments"]',
+    title: 'Your filaments',
+    body: (
+      <p>
+        Set these to the spools you have and choose the <strong>object filament</strong> the model
+        prints in. Sticker colours are matched to these filaments.
+      </p>
+    ),
+  },
+  {
+    target: '[data-panel="stickers"]',
+    title: 'Add stickers',
+    body: (
+      <p>
+        Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
+        , then click the model to stamp it; keep clicking for more copies and press <kbd>Esc</kbd>{' '}
+        when done. Select a sticker in the list to change its size, surface, height and colours.
+      </p>
+    ),
+  },
+  {
+    target: '[data-panel="export"]',
+    title: 'Export',
+    body: (
+      <p>
+        <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-colour
+        GLB.
+      </p>
+    ),
+  },
+  {
+    target: '.help-button',
+    title: 'Help is here',
+    body: (
+      <p>
+        <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
+        next to each heading opens help on just that part. To see this tour again, press{' '}
+        <strong>Take the tour</strong> in Help.
+      </p>
+    ),
+  },
+]
+
+const PAD = 6
+const GAP = 12
+const CARD_W = 320
+
+interface Rect {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+function sameRect(a: Rect | null, b: Rect | null): boolean {
+  if (!a || !b) return a === b
+  return a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height
+}
+
+/** Where the card goes: beside the target if it fits, else below or above it. */
+function cardPosition(r: Rect | null, cardH: number): CSSProperties {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const w = Math.min(CARD_W, vw - 2 * GAP)
+  if (!r) return { width: w, left: (vw - w) / 2, top: Math.max(GAP, (vh - cardH) / 2) }
+  const clampTop = (t: number) => Math.min(Math.max(GAP, t), Math.max(GAP, vh - cardH - GAP))
+  const clampLeft = (l: number) => Math.min(Math.max(GAP, l), vw - w - GAP)
+  // A tall or wide target (a sidebar panel, the 3D view): beside it if there is room.
+  if (r.left + r.width + GAP + w + GAP <= vw) {
+    return { width: w, left: r.left + r.width + GAP, top: clampTop(r.top) }
+  }
+  if (r.left - GAP - w >= GAP) {
+    return { width: w, left: r.left - GAP - w, top: clampTop(r.top) }
+  }
+  if (r.top + r.height + GAP + cardH + GAP <= vh) {
+    return { width: w, left: clampLeft(r.left), top: r.top + r.height + GAP }
+  }
+  if (r.top - GAP - cardH >= GAP) {
+    return { width: w, left: clampLeft(r.left), top: r.top - GAP - cardH }
+  }
+  // Large target (the 3D view on a small screen): inside it, at its top.
+  return { width: w, left: clampLeft(r.left + (r.width - w) / 2), top: clampTop(r.top + GAP) }
+}
+
+/**
+ * A step-by-step tour of the main panels: a highlight round each one with a
+ * card that says what it is for. Shown once on a first visit (after the
+ * welcome notice); "Take the tour" in Help shows it again.
+ */
+export function Tour({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [index, setIndex] = useState(0)
+  const [rect, setRect] = useState<Rect | null>(null)
+  const [cardH, setCardH] = useState(180)
+  const ref = useRef<HTMLDialogElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const nextRef = useRef<HTMLButtonElement>(null)
+  const [shownFor, setShownFor] = useState(open)
+  // Each time it opens, start at the first step.
+  if (shownFor !== open) {
+    setShownFor(open)
+    if (open) setIndex(0)
+  }
+  const step = STEPS[index]
+  const last = index === STEPS.length - 1
+
+  const finish = useCallback(() => {
+    markTourSeen()
+    onClose()
+  }, [onClose])
+
+  // A non-modal <dialog open>: the app's shortcuts stand down while it is open,
+  // but the highlighted panel stays visible underneath.
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.show()
+    else if (!open && d.open) d.close()
+  }, [open])
+
+  // Bring the target into view, then follow it (sidebars scroll, windows resize).
+  useEffect(() => {
+    if (!open) return
+    const el = step.target ? document.querySelector(step.target) : null
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    let frame = 0
+    let prev: Rect | null = null
+    const tick = () => {
+      const target = step.target ? document.querySelector(step.target) : null
+      const b = target?.getBoundingClientRect()
+      const next = b && b.width > 0 ? { top: b.top, left: b.left, width: b.width, height: b.height } : null
+      if (!sameRect(prev, next)) {
+        prev = next
+        setRect(next)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(frame)
+  }, [open, step.target])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const h = cardRef.current?.offsetHeight
+    if (h && h !== cardH) setCardH(h)
+  }, [open, index, rect, cardH])
+
+  useEffect(() => {
+    if (open) nextRef.current?.focus()
+  }, [open, index])
+
+  const go = (i: number) => setIndex(Math.min(Math.max(0, i), STEPS.length - 1))
+
+  const vw = typeof window === 'undefined' ? 0 : window.innerWidth
+  const vh = typeof window === 'undefined' ? 0 : window.innerHeight
+  // The highlight, kept on screen (a panel taller than the window is cut).
+  const hole = rect
+    ? (() => {
+        const top = Math.max(PAD, rect.top - PAD)
+        const left = Math.max(PAD, rect.left - PAD)
+        const bottom = Math.min(vh - PAD, rect.top + rect.height + PAD)
+        const right = Math.min(vw - PAD, rect.left + rect.width + PAD)
+        return { top, left, width: right - left, height: bottom - top }
+      })()
+    : null
+  const visible = hole && hole.height > 0 ? hole : null
+
+  return (
+    <dialog
+      ref={ref}
+      className="tour"
+      aria-labelledby="tour-title"
+      aria-describedby="tour-body"
+      onCancel={(e) => {
+        e.preventDefault()
+        finish()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          finish()
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          if (last) finish()
+          else go(index + 1)
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          go(index - 1)
+        }
+      }}
+    >
+      {open ? (
+        <>
+          {/* Blocks clicks on the app while the tour is open. */}
+          <div className="tour-shield" />
+          <div
+            className={`tour-spotlight${visible ? '' : ' none'}`}
+            style={visible ?? { top: vh / 2, left: vw / 2, width: 0, height: 0 }}
+            aria-hidden="true"
+          />
+          <div ref={cardRef} className="tour-card" style={cardPosition(visible, cardH)}>
+            <div className="tour-count">
+              {index + 1} of {STEPS.length}
+            </div>
+            <h2 id="tour-title">{step.title}</h2>
+            <div id="tour-body" className="tour-body">
+              {step.body}
+            </div>
+            <div className="tour-dots" aria-hidden="true">
+              {STEPS.map((_, i) => (
+                <span key={i} className={i === index ? 'on' : undefined} />
+              ))}
+            </div>
+            <div className="tour-actions">
+              {!last && (
+                <button type="button" className="btn ghost tour-skip" onClick={finish}>
+                  Skip tour
+                </button>
+              )}
+              {index > 0 && (
+                <button type="button" className="btn" onClick={() => go(index - 1)}>
+                  Back
+                </button>
+              )}
+              <button
+                type="button"
+                ref={nextRef}
+                className="btn primary"
+                onClick={() => (last ? finish() : go(index + 1))}
+              >
+                {last ? 'Finish' : index === 0 ? 'Start tour' : 'Next'}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </dialog>
+  )
+}
