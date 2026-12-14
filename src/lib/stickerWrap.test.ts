@@ -4,6 +4,7 @@ import { assertManifold } from './manifold'
 import { shellsByMix } from './projectedStickers'
 import { cellSolid, projectStickerField, shellOffsets, wrapSideAngles } from './stickerProjection'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
+import { RAISE_OVERSHOOT_MM } from './stickerFrame'
 import { wrapOverlapLayers } from './stickerWrap'
 
 type V3 = [number, number, number]
@@ -29,7 +30,7 @@ function wrapSticker(
     width: 20,
     height: 12,
     mapping: 'wrap' as const,
-    mode: 'color' as const,
+    mode: 'raise' as const,
     raiseMm: 0.4,
     shellMm: 0.4,
     ...over,
@@ -90,7 +91,7 @@ async function testLappedShellsAreManifoldAndClear() {
   const sticker = wrapSticker({ width: 80 })
   const field = projectStickerField(cylinder(), sticker, 120, 10)
   const lifts = cellLiftsFor(field, sticker, [])
-  const lap = 0.4 + STACK_GAP_MM
+  const lap = 0.4 + STACK_GAP_MM + RAISE_OVERSHOOT_MM
   let lifted = 0
   for (let i = 0; i < lifts.length; i++) {
     assert.ok(Math.abs(lifts[i] - field.overlapLayer![i] * lap) < 1e-6)

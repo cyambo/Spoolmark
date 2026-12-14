@@ -1,6 +1,11 @@
 # Feature audit: overlaps and organization
 
-December 2026. A snapshot of every control in the UI, where controls overlap, and a proposed layout that is easier to find your way around. No code changes yet: this is the plan to agree on first.
+December 2026. A snapshot of every control in the UI, where controls overlap, and a proposed layout that is easier to find your way around.
+
+**Status:** done, except overlap 3 (the filament count slider), which is being handled separately. Differences from the plan below:
+- **Print check** stays at the top of the selected sticker, not in the Colour section: its warnings cover height and surface problems too, and should be seen first.
+- Colour→On top keeps the Raise geometry (0.08 mm into the surface). No slicer could be run here, but that geometry is what Raise has always exported. Wrap laps now clear that overlap too, so a part never cuts into itself.
+- `Sidebar.tsx` is split into `src/components/sidebar/`: one file per panel, plus the sticker editor, brush, list row, text form and colour panels.
 
 ## Where the controls are today
 

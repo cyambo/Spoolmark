@@ -92,7 +92,6 @@ function bottomZAt(geometry: THREE.BufferGeometry, x: number, y: number, tol = 1
 function testSpec() {
   assert.equal(stickerChamfer(sampleSticker({ chamferMm: 0 })), null)
   assert.equal(stickerChamfer(sampleSticker({ chamferMm: undefined })), null)
-  assert.equal(stickerChamfer(sampleSticker({ mode: 'color', chamferMm: 0.5 })), null)
 
   const raise = stickerChamfer(sampleSticker({ raiseMm: 1, chamferMm: 0.5 }))!
   assert.deepEqual(raise, { widthMm: 0.5, edgeDropMm: 0.5, side: 'outer' })

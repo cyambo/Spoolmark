@@ -1310,3 +1310,153 @@ input[type='color'] {
     border-bottom: 1px solid var(--line);
   }
 }
+
+/* Panel headings with a help link */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.help-link {
+  appearance: none;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.help-link:hover,
+.help-link:focus-visible {
+  color: var(--accent-deep);
+  border-color: var(--accent);
+}
+
+/* Selected sticker: foldable sections and "More" */
+.editor-section {
+  border-top: 1px dashed var(--line);
+  padding-top: 0.45rem;
+  margin-top: 0.1rem;
+}
+
+.editor-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.editor-section-toggle,
+.more-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  padding: 0.15rem 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  text-align: left;
+}
+
+.editor-section-toggle {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 550;
+}
+
+.more-toggle {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.editor-section-toggle:hover,
+.more-toggle:hover {
+  color: var(--accent-deep);
+}
+
+.chevron {
+  display: inline-block;
+  width: 0.8em;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+.editor-section-body,
+.more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.4rem;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+}
+
+.more-body {
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--line);
+  margin-left: 0.25rem;
+}
+
+.meta.reason {
+  font-style: italic;
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Undo / Redo over the 3D view */
+.viewer-toolbar {
+  position: absolute;
+  top: 1.25rem;
+  left: 0.9rem;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.viewer-toolbar .btn {
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+/* Help: the selected sticker's sections sit under Stickers */
+.help-tab.sub {
+  padding-left: 1.5rem;
+  font-size: 0.82rem;
+}
+
+/* Filaments: TD-1 troubleshooting */
+details.trouble summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+details.trouble[open] summary {
+  margin-bottom: 0.35rem;
+}
+
+/* Theme sits in the footer */
+.sidebar-footer .theme-toggle {
+  margin: 0 0 0.45rem;
+}
+
+.sidebar-footer p {
+  margin: 0;
+}

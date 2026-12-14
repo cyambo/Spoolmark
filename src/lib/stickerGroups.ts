@@ -25,6 +25,7 @@ export const GROUP_SHARED_KEYS = [
   'colorPins',
   'hidden',
   'locked',
+  'text',
 ] as const satisfies readonly (keyof Sticker)[]
 
 const SHARED = new Set<string>(GROUP_SHARED_KEYS)

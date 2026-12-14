@@ -2,13 +2,30 @@
 export type StickerMapping = 'wrap' | 'project'
 
 /**
- * Color = thin textured/quantized shell; Raise = emboss shell (does not cut the base mesh);
- * Inset = shell sunk into the surface, its top flush with the model. Inset never
+ * Raise ("On top") = shell standing on the surface (does not cut the base mesh);
+ * Inset ("Flush") = shell sunk into the surface, its top flush with the model. Inset never
  * cuts the base mesh here: it is exported as an ordinary part after the base, and
  * PrusaSlicer, Orca and Bambu Studio all let the later (Bambu: smaller) part win
  * where two parts overlap, so the slicer carves the pocket.
  */
-export type StickerMode = 'color' | 'raise' | 'inset'
+/**
+ * `raise`: on top of the surface ("On top" in the UI). `inset`: sunk flush
+ * into the model ("Flush"). Older projects' `color` mode opens as raise.
+ */
+export type StickerMode = 'raise' | 'inset'
+
+/** Where a text sticker's font comes from. */
+export type TextFontSource = 'builtin' | 'system' | 'google' | 'upload'
+
+/** What a text sticker was drawn from, so its text can be edited and redrawn. */
+export interface StickerText {
+  text: string
+  color: string
+  bold: boolean
+  fontSource: TextFontSource
+  /** Built-in font label, or the family name (installed, Google Fonts or font file). */
+  fontName: string
+}
 
 /**
  * 3MF project target.
@@ -123,6 +140,8 @@ export interface Sticker {
    * shared settings, one part per colour in the 3MF. Missing = on its own.
    */
   groupId?: string
+  /** Text stickers: the text and font they were drawn from. Missing = an image sticker. */
+  text?: StickerText
 }
 
 export interface AppState {

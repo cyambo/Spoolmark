@@ -22,7 +22,7 @@ import {
   shellChamferFor,
   type ProjectionField,
 } from './stickerProjection'
-import { isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
+import { RAISE_OVERSHOOT_MM, isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
 import { applyColorPins } from './colorPins'
 
 async function projectField(
@@ -80,6 +80,8 @@ export type ResolvedStackLayer = {
   topDrops?: Float32Array | null
   /** Level top: the object-filament riser under the sticker, or null. */
   riser?: StickerRiser | null
+  /** Some printed cell lies over a lower sticker (so Level top has work to do). */
+  overLower?: boolean
 }
 
 /**
@@ -88,16 +90,16 @@ export type ResolvedStackLayer = {
  * how much that lowers each cell's top for stickers stacked above.
  */
 function finishLayer(
-  layer: Omit<ResolvedStackLayer, 'topDrops' | 'lifts' | 'riser'>,
+  layer: Omit<ResolvedStackLayer, 'topDrops' | 'lifts' | 'riser' | 'overLower'>,
   lowerLayers: ResolvedStackLayer[],
 ): ResolvedStackLayer {
   const printed = (i: number) => {
     const cell = layer.cells[i]
     return !!cell && cell.alpha >= PRINT_ALPHA_MIN
   }
-  const { lifts, riser } = stickerLifts(layer.field, layer.sticker, lowerLayers, printed)
+  const { lifts, riser, overLower } = stickerLifts(layer.field, layer.sticker, lowerLayers, printed)
   const chamfer = shellChamferFor(layer.field, layer.sticker, printed)
-  return { ...layer, lifts, riser, topDrops: cellTopDrops(layer.field, chamfer) }
+  return { ...layer, lifts, riser, overLower, topDrops: cellTopDrops(layer.field, chamfer) }
 }
 
 /**
@@ -366,21 +368,22 @@ export function stickerLifts(
   sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'levelTop'>,
   lowerLayers: ResolvedStackLayer[],
   printed?: (i: number) => boolean,
-): { lifts: Float32Array; riser: StickerRiser | null } {
+): { lifts: Float32Array; riser: StickerRiser | null; overLower: boolean } {
   const lifts = new Float32Array(field.gridW * field.gridH)
-  if (isInsetSticker(sticker)) return { lifts, riser: null }
-  const lap = stickerMatchThicknessMm(sticker) + STACK_GAP_MM
+  if (isInsetSticker(sticker)) return { lifts, riser: null, overLower: false }
+  // Each lap of a wrap clears the one below it, including the hair an On top
+  // shell sinks into what it sits on: a part must not cut into itself.
+  const lap = stickerMatchThicknessMm(sticker) + STACK_GAP_MM + RAISE_OVERSHOOT_MM
   const under = cellUnderLifts(field, lowerLayers)
-  let level = 0
-  if (stickerLevelsTop(sticker)) {
-    for (let i = 0; i < under.length; i++) {
-      if ((!printed || printed(i)) && under[i]! > level) level = under[i]!
-    }
+  let highest = 0
+  for (let i = 0; i < under.length; i++) {
+    if ((!printed || printed(i)) && under[i]! > highest) highest = under[i]!
   }
+  const level = stickerLevelsTop(sticker) ? highest : 0
   for (let i = 0; i < lifts.length; i++) {
     lifts[i] = Math.max(under[i]!, level) + (field.overlapLayer?.[i] ?? 0) * lap
   }
-  return { lifts, riser: level > 0 ? { level, under } : null }
+  return { lifts, riser: level > 0 ? { level, under } : null, overLower: highest > 0 }
 }
 
 /** Per-cell lift (mm) for a sticker (see stickerLifts). */

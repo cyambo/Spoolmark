@@ -12,6 +12,9 @@ import type { Filament, Sticker } from '../types'
 import type { ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
 
+const MOD =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+
 export function Viewer({
   modelUrl,
   modelKind,
@@ -36,6 +39,7 @@ export function Viewer({
   onModelNotice,
   mergeOffer,
   theme = 'light',
+  history,
 }: {
   modelUrl: string | null
   modelKind: ModelKind | null
@@ -69,6 +73,8 @@ export function Viewer({
   onModelNotice?: (message: string) => void
   /** Light or dark app theme: sets the 3D background and empty-stage disc. */
   theme?: ResolvedTheme
+  /** Undo / Redo for sticker changes, shown at the top left of the view. */
+  history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }
 }) {
   const modelGroup = useRef<THREE.Group>(null)
   const kind = modelKind ?? 'stl'
@@ -166,6 +172,28 @@ export function Viewer({
         </div>
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
+      {history && (
+        <div className="viewer-toolbar" role="toolbar" aria-label="History">
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!history.canUndo}
+            onClick={history.onUndo}
+            title={`Undo sticker changes (${MOD}+Z)`}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!history.canRedo}
+            onClick={history.onRedo}
+            title={`Redo (${MOD}+Y)`}
+          >
+            Redo
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -199,9 +227,12 @@ function MergeBanner({ offer }: { offer: MergeOffer }) {
       >
         Keep separate
       </button>
-      <label className="merge-remember" title="Change it later in Sticker mode">
+      <label
+        className="merge-remember"
+        title="Stop asking. Ask each time, in Sticker mode's brush panel, turns the question back on."
+      >
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-        Always
+        Do this every time
       </label>
     </div>
   )

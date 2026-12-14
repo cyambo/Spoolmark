@@ -59,6 +59,7 @@ function testLabDistancePreferPerceptual() {
 }
 
 function testMatchThicknessUsesRaiseOrShell() {
+  // Old colour stickers (now On top) matched with their shell thickness.
   assert.equal(
     stickerMatchThicknessMm({ mode: 'color', raiseMm: 0.8, shellMm: 0.4 }),
     0.4,

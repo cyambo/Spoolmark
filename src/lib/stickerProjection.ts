@@ -6,7 +6,7 @@ import {
   steepFacingFloor,
   surfaceDepthLimit,
 } from './projectionPolicy'
-import { stickerBasis, stickerInsetMm } from './stickerFrame'
+import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame'
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { surfaceGraph } from './surfaceGraph'
 import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
@@ -1406,12 +1406,12 @@ export function buildProjectedShell(
 }
 
 export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm'>) {
-  const overshoot = 0.08
-  if (sticker.mode === 'raise') return { inner: -overshoot, outer: Math.max(0.05, sticker.raiseMm) }
+  const overshoot = RAISE_OVERSHOOT_MM
   // Sunk into the model; the top sits a hair above the surface so the slicer
   // sees the part reach it (no skin of base left over the pocket).
   if (sticker.mode === 'inset') return { inner: -stickerInsetMm(sticker), outer: 0.02 }
-  return { inner: 0.02, outer: 0.02 + Math.max(0.05, sticker.shellMm) }
+  // On top: sinks a hair into the model so it fuses, stands out by its thickness.
+  return { inner: -overshoot, outer: Math.max(0.05, sticker.raiseMm) }
 }
 
 /** Thinnest the chamfer leaves a sticker at its very edge (mm). */
@@ -1444,8 +1444,8 @@ export function stickerChamferMm(sticker: { chamferMm?: number }): number {
 }
 
 /**
- * The chamfer a sticker asks for, or null for square edges. Only raise and
- * inset have side walls worth beveling; a color shell is a skin.
+ * The chamfer a sticker asks for, or null for square edges: an On top
+ * (raise) sticker's top slopes down, a Flush (inset) pocket narrows.
  */
 export function stickerChamfer(
   sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'chamferMm'>,
@@ -1454,14 +1454,12 @@ export function stickerChamfer(
   if (widthMm <= 0) return null
   let depth: number
   let side: ChamferSpec['side']
-  if (sticker.mode === 'raise') {
-    depth = Math.max(0.05, sticker.raiseMm)
-    side = 'outer'
-  } else if (sticker.mode === 'inset') {
+  if (sticker.mode === 'inset') {
     depth = stickerInsetMm(sticker)
     side = 'inner'
   } else {
-    return null
+    depth = Math.max(0.05, sticker.raiseMm)
+    side = 'outer'
   }
   const edgeDropMm = Math.min(widthMm, depth - CHAMFER_MIN_EDGE_MM)
   if (edgeDropMm <= 1e-4) return null

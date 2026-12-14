@@ -12,7 +12,7 @@ function sticker(id: string, patch: Partial<Sticker> = {}): Sticker {
     rotation: 0,
     width: 20,
     height: 20,
-    mode: 'color',
+    mode: 'raise',
     raiseMm: 0.4,
     shellMm: 0.4,
     maxColors: 8,

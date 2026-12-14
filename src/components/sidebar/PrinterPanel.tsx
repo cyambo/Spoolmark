@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+import type { AppStore } from '../../hooks/useAppStore'
+import { NOZZLE_OPTIONS_MM } from '../../lib/printCheck'
+import {
+  findPrinter,
+  NO_PRINTER,
+  presetNozzle,
+  printerOverflow,
+  printerPresetName,
+  printersFor,
+  type PrinterProfile,
+} from '../../lib/printerProfiles'
+import type { SlicerTarget } from '../../types'
+import { Panel, type OpenHelp } from './ui'
+
+const SLICERS: { id: SlicerTarget; label: string }[] = [
+  { id: 'orca', label: 'Orca' },
+  { id: 'bambu', label: 'Bambu' },
+  { id: 'prusa', label: 'Prusa' },
+]
+
+/** Slicer, printer and nozzle: what the 3MF is set up for and what Print check measures against. */
+export function PrinterPanel({
+  store,
+  geometry,
+  onHelp,
+}: {
+  store: AppStore
+  geometry: THREE.BufferGeometry | null
+  onHelp: OpenHelp
+}) {
+  /** Printer just picked that the model doesn't fit; shown as a warning only. */
+  const [tooBig, setTooBig] = useState<{
+    printer: PrinterProfile
+    over: ReturnType<typeof printerOverflow>
+  } | null>(null)
+  const tooBigDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = tooBigDialog.current
+    if (!d) return
+    if (tooBig && !d.open) d.showModal()
+    else if (!tooBig && d.open) d.close()
+  }, [tooBig])
+
+  const choosePrinter = (id: string) => {
+    store.setPrinterId(id)
+    const p = findPrinter(id, store.slicerTarget)
+    if (!p || !geometry) return
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    const s = geometry.boundingBox!.getSize(new THREE.Vector3())
+    const over = printerOverflow(p, [s.x, s.y, s.z])
+    if (over.length) setTooBig({ printer: p, over })
+  }
+
+  return (
+    <Panel title="Printer" help="printer" onHelp={onHelp}>
+      <p className="hint">Slicer (the 3MF opens as a project there)</p>
+      <div className="mode-row" role="group" aria-label="Slicer">
+        {SLICERS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`chip ${store.slicerTarget === s.id ? 'on' : ''}`}
+            aria-pressed={store.slicerTarget === s.id}
+            onClick={() => store.setSlicerTarget(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <label className="hint" htmlFor="export-printer">
+        Printer
+      </label>
+      <select
+        id="export-printer"
+        className="select-input"
+        value={store.printerId}
+        onChange={(e) => choosePrinter(e.target.value)}
+      >
+        <option value={NO_PRINTER}>Keep the slicer's printer</option>
+        {printersFor(store.slicerTarget).map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+      {store.printer && (
+        <p className="hint">
+          {store.slicerTarget === 'prusa'
+            ? `Centres the model on the ${store.printer.label} bed. Pick the printer in PrusaSlicer.`
+            : `Opens with ${printerPresetName(store.printer, store.nozzleMm)} selected${
+                presetNozzle(store.printer, store.nozzleMm) !== store.nozzleMm
+                  ? ` (no ${store.nozzleMm} mm preset)`
+                  : ''
+              }.`}
+        </p>
+      )}
+      <p className="hint">Nozzle</p>
+      <div className="mode-row" role="group" aria-label="Nozzle">
+        {NOZZLE_OPTIONS_MM.map((mm) => (
+          <button
+            key={mm}
+            type="button"
+            className={`chip ${store.nozzleMm === mm ? 'on' : ''}`}
+            aria-pressed={store.nozzleMm === mm}
+            onClick={() => store.setNozzleMm(mm)}
+          >
+            {mm} mm
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        Print check measures against the nozzle, and new stickers print one colour cell per nozzle
+        line (Detail).
+      </p>
+
+      <dialog
+        ref={tooBigDialog}
+        className="import-dialog"
+        aria-labelledby="too-big-dialog-title"
+        onClose={() => setTooBig(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setTooBig(null)
+        }}
+      >
+        {tooBig ? (
+          <form method="dialog" className="import-dialog-body">
+            <h2 id="too-big-dialog-title">Model too big</h2>
+            <p>The model is bigger than the {tooBig.printer.label} can print:</p>
+            <dl className="import-dialog-stats too-big-stats">
+              {tooBig.over.map((o) => (
+                <div key={o.axis}>
+                  <dt>{o.axis[0].toUpperCase() + o.axis.slice(1)}</dt>
+                  <dd>
+                    {o.model.toFixed(1)} mm (max {o.max} mm)
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="meta">You can still export it.</p>
+            <button type="submit" className="btn primary wide" autoFocus>
+              OK
+            </button>
+          </form>
+        ) : null}
+      </dialog>
+    </Panel>
+  )
+}
