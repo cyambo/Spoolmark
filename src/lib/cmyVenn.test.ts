@@ -9,7 +9,8 @@
  *   the centre   C+M+Y over the sphere: all four colours at once
  *
  * Run twice: CMYW (white sphere) and CMYK (black sphere). Checks the stack
- * resolves each region to the layer-by-layer TD composite, that the upper
+ * resolves each region to the layer-by-layer TD composite, that the regions
+ * have the circles' shapes across the whole Venn, that the upper
  * circles lift over the lower ones only where they overlap, that dropping
  * any one colour changes the centre, that the pairs lean the CMY way (C+M
  * toward blue, C+Y toward green, M+Y toward red) and that the black sphere
@@ -363,6 +364,58 @@ async function testUpperCirclesLiftOverLower() {
   near(stackLiftAtPoint(layers, p, p.clone().normalize()), 3 * step, 'stack top')
 }
 
+/** Which circles hold a point on the sphere, and how near it is to any circle's edge (mm). */
+function idealInks(p: THREE.Vector3): { inks: Ink[]; edgeMm: number } {
+  const inks: Ink[] = []
+  let edgeMm = Infinity
+  for (const ink of INKS) {
+    // Distance from the sticker's centre across its own tangent plane: the
+    // projector shoots along the sticker's normal.
+    const c = onSphere(circleCentre(ink))
+    const n = c.clone().normalize()
+    const d = p.clone().sub(c)
+    d.addScaledVector(n, -d.dot(n))
+    const r = d.length()
+    if (r < CIRCLE_D / 2) inks.push(ink)
+    edgeMm = Math.min(edgeMm, Math.abs(r - CIRCLE_D / 2))
+  }
+  return { inks, edgeMm }
+}
+
+/**
+ * The regions have the right shapes: across a grid over the whole Venn,
+ * every point takes the colour of the circles that cover it. Points within
+ * about a cell of a circle's edge are skipped (cells step along the edge).
+ */
+async function testRegionShapesFollowTheCircles() {
+  const STEP_MM = 0.5
+  const EDGE_MARGIN_MM = 0.6 // a 0.4 mm cell's half-diagonal, plus slack
+  for (const s of await allScenes()) {
+    const perRegion = new Map<string, number>()
+    const wrong: string[] = []
+    for (let y = -20; y <= 20; y += STEP_MM) {
+      for (let x = -20; x <= 20; x += STEP_MM) {
+        const p = onSphere([x, y])
+        const { inks, edgeMm } = idealInks(p)
+        if (edgeMm < EDGE_MARGIN_MM) continue
+        const name = inks.join('') || 'outside'
+        perRegion.set(name, (perRegion.get(name) ?? 0) + 1)
+        const got = undercolorAtPoint(s.layers, p, s.base.color, p.clone().normalize())
+        const want = expectedColour(s.base, inks)
+        if (got.toUpperCase() !== want.toUpperCase()) {
+          wrong.push(`(${x}, ${y}) ${name}: ${got} ≠ ${want}`)
+        }
+      }
+    }
+    // Every region is sampled well, the small centre included.
+    for (const region of vennRegions()) {
+      const n = perRegion.get(region.name) ?? 0
+      assert.ok(n >= 30, `${s.label} ${region.name}: only ${n} points checked`)
+    }
+    assert.equal(wrong.length, 0, `${s.label}: ${wrong.length} points off\n  ${wrong.slice(0, 10).join('\n  ')}`)
+  }
+}
+
 const tests: [string, () => Promise<void>][] = [
   ['circlesPrintSolid', testCirclesPrintSolid],
   ['regionsMatchLayeredComposite', testRegionsMatchLayeredComposite],
@@ -370,6 +423,7 @@ const tests: [string, () => Promise<void>][] = [
   ['pairsMixLikeCmy', testPairsMixLikeCmy],
   ['blackBaseDarkens', testBlackBaseDarkens],
   ['upperCirclesLiftOverLower', testUpperCirclesLiftOverLower],
+  ['regionShapesFollowTheCircles', testRegionShapesFollowTheCircles],
 ]
 
 let failed = 0
