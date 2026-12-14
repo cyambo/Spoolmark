@@ -2,13 +2,11 @@ import * as THREE from 'three'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
-import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } from './color'
-import { solidFilamentMix } from './colorPins'
+import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
-import { stickerMatchThicknessMm } from './stickerFrame'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 
 function escapeXml(s: string): string {
@@ -161,12 +159,12 @@ export function buildBbsProjectSettings(
     filament_mixed_gradient_per_part: zeros(),
     filament_mixed_gradient_range: empties(),
     filament_vendor: Array.from({ length: n }, () => 'Generic'),
-    stick_stl_physical_filaments: filaments.map((f) => ({
+    spoolmark_physical_filaments: filaments.map((f) => ({
       name: f.name,
       color: f.color,
       td: f.td ?? null,
     })),
-    stick_stl_slicer_target: slicer,
+    spoolmark_slicer_target: slicer,
     ...(printer ? bbsPrinterSettings(printer, nozzleMm, n) : {}),
   }
 }
@@ -229,7 +227,7 @@ function withObjectFilamentMeta(
 ): Record<string, unknown> {
   return {
     ...settings,
-    stick_stl_object_filament: {
+    spoolmark_object_filament: {
       index: objectFilamentIndex + 1,
       id: objectFilament.id,
       name: objectFilament.name,
@@ -412,62 +410,31 @@ ${components}
 }
 
 /**
- * Resolve the export filament/mix slot list used across all stickers.
- * Physical filaments always occupy the first slots; used mixes follow.
- * Mixed-filament supports physical+blends ≤ 16 in Bambu/Orca — we still emit
- * more when needed (as regular colored slots for overflows).
+ * The export's filament slots: every physical filament first, in order (so
+ * filament i is slot i + 1), then each mix that some printed cell landed on,
+ * in palette order. A selected mix that lost every cell to a closer one would
+ * otherwise burn one of the ~16 mixed slots Bambu / Orca allow.
  */
-export async function resolveExportMixSlots(
+export function resolveExportMixSlots(
   filaments: Filament[],
-  stickers: Sticker[],
-  maxColorsPerSticker: number,
+  resolvedStack: ResolvedStackLayer[],
   objectFilament?: Filament | null,
-  resolvedStack?: ResolvedStackLayer[],
-): Promise<FilamentMix[]> {
-  const thicknessMm =
-    stickers.length > 0
-      ? stickers.reduce((s, st) => s + stickerMatchThicknessMm(st), 0) / stickers.length
-      : 0.4
-  const fullPalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
-    objectFilament,
-    thicknessMm,
-  })
+): FilamentMix[] {
+  // Slot colours are the recipe colour, which doesn't depend on thickness.
+  const fullPalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, { objectFilament })
   if (fullPalette.length === 0) return []
 
   const usedIds = new Set<string>()
-  // Always keep physical filaments
-  for (const m of fullPalette) {
-    if (m.isPure) usedIds.add(m.id)
-  }
-
-  if (resolvedStack) {
-    // Only mixes some printed cell landed on. A selected mix that lost every
-    // cell to a closer one would otherwise burn one of the ~16 mixed slots.
-    for (const layer of resolvedStack) {
-      for (const cell of layer.cells) {
-        if (cell && cell.alpha >= 24) usedIds.add(layer.mixes[cell.mixIndex].id)
-      }
-    }
-  } else {
-    for (const sticker of stickers) {
-      const k = Math.min(Math.max(sticker.maxColors, filaments.length), maxColorsPerSticker, 32)
-      const stickerPalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
-        objectFilament,
-        thicknessMm: stickerMatchThicknessMm(sticker),
-      })
-      const solid = solidFilamentMix(sticker, stickerPalette, filaments)
-      const selected = solid
-        ? [solid]
-        : await selectMixesForImage(sticker.imageDataUrl, stickerPalette, k)
-      for (const m of selected) usedIds.add(m.id)
+  for (const layer of resolvedStack) {
+    for (const cell of layer.cells) {
+      if (cell && cell.alpha >= 24) usedIds.add(layer.mixes[cell.mixIndex].id)
     }
   }
 
+  // Palette order first; mixes only a layer has (pinned colours) after.
   const byId = new Map(fullPalette.map((m) => [m.id, m]))
-  if (resolvedStack) {
-    for (const layer of resolvedStack) {
-      for (const m of layer.mixes) byId.set(m.id, m)
-    }
+  for (const layer of resolvedStack) {
+    for (const m of layer.mixes) byId.set(m.id, m)
   }
 
   const pures = fullPalette.filter((m) => m.isPure)
@@ -517,7 +484,7 @@ export async function exportPrintable3mf(options: {
     0,
     filaments.findIndex((f) => f.id === objectFilamentId),
   )
-  const objectFilament = filaments[objectFilamentIndex] ?? filaments[0]
+  const objectFilament = filaments[objectFilamentIndex]
 
   // Bottom→top stack: TD/alpha compositing + offset-stack lifts for overlaps.
   const resolvedStack = await resolveFilamentStack({
@@ -527,14 +494,7 @@ export async function exportPrintable3mf(options: {
     objectFilament,
   })
 
-  const maxPerSticker = Math.max(...stickers.map((s) => s.maxColors), filaments.length)
-  const exportSlots = await resolveExportMixSlots(
-    filaments,
-    stickers,
-    maxPerSticker,
-    objectFilament,
-    resolvedStack,
-  )
+  const exportSlots = resolveExportMixSlots(filaments, resolvedStack, objectFilament)
   // Map mix id → slot index in exportSlots
   const slotIndex = new Map(exportSlots.map((m, i) => [m.id, i]))
 
@@ -614,21 +574,21 @@ export async function exportPrintable3mf(options: {
     extraMetadata['spoolmark_export.json'] = JSON.stringify(
       withObjectFilamentMeta(
         {
-          stick_stl_slicer_target: 'prusa',
-          stick_stl_printer: printer?.model ?? null,
-          stick_stl_physical_filaments: filaments.map((f) => ({
+          spoolmark_slicer_target: 'prusa',
+          spoolmark_printer: printer?.model ?? null,
+          spoolmark_physical_filaments: filaments.map((f) => ({
             name: f.name,
             color: f.color,
             td: f.td ?? null,
           })),
-          stick_stl_export_slots: exportSlots.map((m, i) => ({
+          spoolmark_export_slots: exportSlots.map((m, i) => ({
             slot: i + 1,
             id: m.id,
             color: m.color,
             isPure: m.isPure,
             name: mixSlotName(m, filaments),
           })),
-          stick_stl_note:
+          spoolmark_note:
             'Prusa v1: each mix is a solid extruder slot (recipe RGB). Open as project.',
         },
         objectFilament,

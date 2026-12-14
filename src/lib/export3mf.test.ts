@@ -7,8 +7,11 @@ import {
   buildPrusaModelConfig,
   filamentColorHex,
   package3mf,
+  resolveExportMixSlots,
 } from './export3mf'
-import type { FilamentMix } from '../types'
+import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
+import type { ResolvedStackLayer, StackLayerCell } from './stickerStack'
+import type { Filament, FilamentMix } from '../types'
 import {
   bbsPrinterSettings,
   bedCenter,
@@ -199,7 +202,79 @@ function testPrinterOverflow() {
   )
 }
 
+const slotFilaments: Filament[] = [
+  { id: 'w', name: 'White', color: '#F2F2F0', source: 'manual' },
+  { id: 'r', name: 'Red', color: '#C81E1E', source: 'manual' },
+  { id: 'b', name: 'Blue', color: '#1E3CC8', source: 'manual' },
+]
+const slotPaletteMixes = buildFilamentMixPalette(slotFilaments, MIX_CANDIDATE_LIMIT).filter((m) => !m.isPure)
+
+/** A stack layer whose cells print `mixes[mixIndex]` at the given alpha. */
+function slotLayer(mixes: FilamentMix[], cells: ([number, number] | null)[]): ResolvedStackLayer {
+  return {
+    mixes,
+    cells: cells.map((c) => (c ? ({ mixIndex: c[0], alpha: c[1] } as StackLayerCell) : null)),
+  } as unknown as ResolvedStackLayer
+}
+
+const slotIds = (slots: FilamentMix[]) => slots.map((m) => m.id)
+
+function testSlotsPhysicalFilamentsFirst() {
+  // Every physical filament gets a slot, in filament order, even unused:
+  // filament i must be slot i + 1 for the object filament and the bbs recipes.
+  const [m] = slotPaletteMixes
+  const slots = resolveExportMixSlots(slotFilaments, [slotLayer([m], [[0, 255]])])
+  assert.equal(slots.length, 4)
+  slots.slice(0, 3).forEach((s, i) => {
+    assert.equal(s.isPure, true)
+    assert.deepEqual(s.components, [{ filamentIndex: i, ratio: 1 }])
+  })
+  assert.equal(slots[3].id, m.id)
+  assert.deepEqual(resolveExportMixSlots([], []), [])
+  assert.equal(resolveExportMixSlots(slotFilaments, []).length, 3)
+}
+
+function testSlotsOnlyMixesAPrintedCellUses() {
+  const [used, faint, unused] = slotPaletteMixes
+  const layer = slotLayer([used, faint, unused], [[0, 255], [1, 23], null, [0, 24]])
+  // `faint` only covers a cell below the print alpha (24); `unused` none.
+  assert.deepEqual(slotIds(resolveExportMixSlots(slotFilaments, [layer])).slice(3), [used.id])
+}
+
+function testSlotsMixesInPaletteOrderOnce() {
+  const [first, second, third] = slotPaletteMixes
+  // Layers list them out of order, and two layers share one: palette order, once each.
+  const a = slotLayer([third, first], [[0, 255], [1, 255]])
+  const b = slotLayer([second, third], [[0, 255], [1, 255]])
+  assert.deepEqual(slotIds(resolveExportMixSlots(slotFilaments, [a, b])).slice(3), [
+    first.id,
+    second.id,
+    third.id,
+  ])
+}
+
+function testSlotsPinnedMixAfterPalette() {
+  // A pinned colour not in the palette comes after every palette mix.
+  const [palette] = slotPaletteMixes
+  const pinned: FilamentMix = {
+    id: 'pin:0:0.1234|2:0.8766',
+    color: '#334455',
+    apparentColor: '#334455',
+    components: [
+      { filamentIndex: 0, ratio: 0.1234 },
+      { filamentIndex: 2, ratio: 0.8766 },
+    ],
+    isPure: false,
+  }
+  const layer = slotLayer([pinned, palette], [[0, 255], [1, 255]])
+  assert.deepEqual(slotIds(resolveExportMixSlots(slotFilaments, [layer])).slice(3), [palette.id, pinned.id])
+}
+
 const tests: [string, () => void][] = [
+  ['slotsPhysicalFilamentsFirst', testSlotsPhysicalFilamentsFirst],
+  ['slotsOnlyMixesAPrintedCellUses', testSlotsOnlyMixesAPrintedCellUses],
+  ['slotsMixesInPaletteOrderOnce', testSlotsMixesInPaletteOrderOnce],
+  ['slotsPinnedMixAfterPalette', testSlotsPinnedMixAfterPalette],
   ['printerOverflow', testPrinterOverflow],
   ['bbsPrinterPreset', testBbsPrinterPreset],
   ['printerCatalogKeepsIds', testPrinterCatalogKeepsIds],
