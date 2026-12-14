@@ -173,6 +173,14 @@ function Topic({ id }: { id: TopicId }): ReactNode {
             Each colour becomes a solid extruder slot. Open it as a project; if asked about multiple
             parts, load them as separate objects.
           </dd>
+          <dt>Printer</dt>
+          <dd>
+            Pick your printer under <strong>Printer</strong> in the Export panel. Orca and Bambu
+            Studio open the 3MF with that printer's preset selected, for the nozzle size chosen under
+            Nozzle (or 0.4 mm if the printer has no preset for it), and the model is centred on its
+            bed. PrusaSlicer only gets the model centred on the bed; pick the printer there.{' '}
+            <strong>Keep the slicer's printer</strong> leaves the printer as it is.
+          </dd>
         </dl>
       )
     case 'keys':

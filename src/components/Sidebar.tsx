@@ -48,6 +48,7 @@ import {
   type StickerCheck,
 } from '../hooks/useStickerCheck'
 import { mixKey } from '../lib/colorPins'
+import { NO_PRINTER, presetNozzle, printerPresetName, printersFor } from '../lib/printerProfiles'
 import {
   BUILTIN_TEXT_FONTS,
   COMMON_SYSTEM_FONTS,
@@ -505,6 +506,8 @@ export function Sidebar({
           filaments: store.filaments,
           objectFilamentId: store.baseFilamentId,
           slicer: store.slicerTarget,
+          printer: store.printer,
+          nozzleMm: store.nozzleMm,
           filename: `${baseName}-stickers.3mf`,
         })
         const warn =
@@ -523,8 +526,13 @@ export function Sidebar({
         const meshWarn = result.baseNotWatertight
           ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
           : ''
+        const printerNote = store.printer
+          ? store.slicerTarget === 'prusa'
+            ? ` · centred on a ${store.printer.label} bed`
+            : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
+          : ''
         store.setStatus(
-          `3MF for ${slicerLabel} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
+          `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
         )
       }
     } catch (err) {
@@ -828,6 +836,33 @@ export function Sidebar({
                   Prusa
                 </button>
               </div>
+              <label className="hint" htmlFor="export-printer">
+                Printer
+              </label>
+              <select
+                id="export-printer"
+                className="select-input"
+                value={store.printerId}
+                onChange={(e) => store.setPrinterId(e.target.value)}
+              >
+                <option value={NO_PRINTER}>Keep the slicer's printer</option>
+                {printersFor(store.slicerTarget).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              {store.printer && (
+                <p className="hint">
+                  {store.slicerTarget === 'prusa'
+                    ? `Centres the model on the ${store.printer.label} bed. Pick the printer in PrusaSlicer.`
+                    : `Opens with ${printerPresetName(store.printer, store.nozzleMm)} selected${
+                        presetNozzle(store.printer, store.nozzleMm) !== store.nozzleMm
+                          ? ` (no ${store.nozzleMm} mm preset)`
+                          : ''
+                      }.`}
+                </p>
+              )}
             </>
           )}
           <button

@@ -6,6 +6,7 @@ import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT, selectMixesForImage } fro
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer } from './projectedStickers'
+import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { stickerMatchThicknessMm } from './stickerFrame'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 
@@ -70,17 +71,10 @@ function meshXml(parts: { positions: Float32Array; indices: Uint32Array }[]): {
 
 const IDENTITY_4X4 = '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1'
 
-/** Bed centre used to place the exported object (mm). */
-const BED_CENTER: Record<SlicerTarget, [number, number]> = {
-  bambu: [128, 128],
-  orca: [128, 128],
-  prusa: [125, 105],
-}
-
 /** Translation that sits the parts on the bed (min Z = 0), centred in XY. */
 function placementOffset(
   parts: { positions: Float32Array }[],
-  slicer: SlicerTarget,
+  center: [number, number],
 ): [number, number, number] {
   const min = [Infinity, Infinity, Infinity]
   const max = [-Infinity, -Infinity, -Infinity]
@@ -92,7 +86,7 @@ function placementOffset(
       }
     }
   }
-  const [cx, cy] = BED_CENTER[slicer]
+  const [cx, cy] = center
   return [cx - (min[0] + max[0]) / 2, cy - (min[1] + max[1]) / 2, -min[2]]
 }
 
@@ -124,10 +118,12 @@ export function filamentColorHex(color: string): string {
 /**
  * Build bbs project_settings with physical + mixed filaments (Orca / Bambu).
  */
-function buildBbsProjectSettings(
+export function buildBbsProjectSettings(
   filaments: Filament[],
   exportSlots: FilamentMix[],
   slicer: 'orca' | 'bambu',
+  printer: PrinterProfile | null = null,
+  nozzleMm = 0.4,
 ): Record<string, unknown> {
   const n = exportSlots.length
   const filament_colour = exportSlots.map((m) => filamentColorHex(m.color))
@@ -170,6 +166,7 @@ function buildBbsProjectSettings(
       td: f.td ?? null,
     })),
     stick_stl_slicer_target: slicer,
+    ...(printer ? bbsPrinterSettings(printer, nozzleMm, n) : {}),
   }
 }
 
@@ -329,12 +326,14 @@ export function package3mf(options: {
   objectName: string
   parts: ExportPart[]
   slicer: SlicerTarget
+  /** Printer whose bed the object is centred on; null for the slicer's default. */
+  printer?: PrinterProfile | null
   extraMetadata?: Record<string, string>
 }): Uint8Array {
   const { objectName, parts, slicer } = options
   if (parts.length === 0) throw new Error('Nothing to export')
   const meshes = parts.map((p) => indexedTriangles(p.geometry))
-  const offset = placementOffset(meshes, slicer)
+  const offset = placementOffset(meshes, bedCenter(options.printer ?? null, slicer))
 
   const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -482,6 +481,10 @@ export async function exportPrintable3mf(options: {
   /** Filament assigned to the base object mesh (TD blending reference). */
   objectFilamentId?: string | null
   slicer?: SlicerTarget
+  /** Printer to select in the slicer (Bambu/Orca) and centre the model on. */
+  printer?: PrinterProfile | null
+  /** Nozzle for the printer preset (falls back to 0.4 where there is none). */
+  nozzleMm?: number
   filename?: string
 }): Promise<{
   slotCount: number
@@ -499,6 +502,8 @@ export async function exportPrintable3mf(options: {
     filaments,
     objectFilamentId = null,
     slicer = 'orca',
+    printer = null,
+    nozzleMm = 0.4,
     filename = 'spoolmark.3mf',
   } = options
 
@@ -585,6 +590,7 @@ export async function exportPrintable3mf(options: {
       withObjectFilamentMeta(
         {
           stick_stl_slicer_target: 'prusa',
+          stick_stl_printer: printer?.model ?? null,
           stick_stl_physical_filaments: filaments.map((f) => ({
             name: f.name,
             color: f.color,
@@ -609,7 +615,7 @@ export async function exportPrintable3mf(options: {
   } else {
     extraMetadata['project_settings.config'] = JSON.stringify(
       withObjectFilamentMeta(
-        buildBbsProjectSettings(filaments, exportSlots, slicer),
+        buildBbsProjectSettings(filaments, exportSlots, slicer, printer, nozzleMm),
         objectFilament,
         objectFilamentIndex,
       ),
@@ -618,7 +624,7 @@ export async function exportPrintable3mf(options: {
     )
   }
 
-  const bytes = package3mf({ objectName: baseLabel, parts, slicer, extraMetadata })
+  const bytes = package3mf({ objectName: baseLabel, parts, slicer, printer, extraMetadata })
   const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'model/3mf' })
   downloadBlob(blob, filename.endsWith('.3mf') ? filename : `${filename}.3mf`)
 
