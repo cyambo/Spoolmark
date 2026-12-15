@@ -71,7 +71,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
-        . An image opens <strong>Choose colours</strong> first: pick how it prints side by side,
+        . An image opens <strong>Choose colours</strong> first: pick how it prints side by side
+        (<strong>Add filament…</strong> there adds one from FilamentColors, a TD-1 scan or by hand),
         then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
         copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colours.
       </p>

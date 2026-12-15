@@ -2312,6 +2312,66 @@ button.colour-pick-card:hover {
   gap: 0.75rem;
 }
 
+.colour-pick-filaments {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.colour-pick-filaments-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.colour-pick-filaments-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.colour-pick-filament-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.colour-pick-filament-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.74rem;
+  padding: 0.15rem 0.5rem;
+  cursor: default;
+}
+
+.colour-pick-filaments-add {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 520px;
+}
+
+.colour-pick-filaments-add .hint {
+  margin: 0;
+}
+
+.colour-pick-filaments label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.colour-pick-filaments label.filament-library-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .colour-pick-actions {
   display: flex;
   justify-content: flex-end;

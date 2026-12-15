@@ -36,6 +36,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Browse FilamentColors…**: a bundled library of measured filament colours you can browse by brand and material or search, with approximate TD where it is listed. It is licensed CC BY 4.0 ([#30], [#54], [#55], [#95]).
 - The **Colours** panel lists the colours the match chose. Pin any of them to another colour or force a single filament ([#60]).
 - **Sticker colour** / **Change colour…** prints a one-colour sticker in any filament, a TD-1 scan or a library colour ([#89]).
+- **Choose colours** has **Add filament…**: add a filament by hand, with a TD-1 scan or from the FilamentColors library without leaving the dialog, and the previews redo with it ([#117]).
 - Colour **Detail** follows the chosen nozzle.
 - Previews are faster: posterize results are shared between views and recompute only once the sliders settle ([#59]).
 
@@ -153,3 +154,4 @@ These only matter if you used a pre-release build:
 [#98]: https://github.com/cyambo/spoolmark/pull/98
 [#99]: https://github.com/cyambo/spoolmark/pull/99
 [#101]: https://github.com/cyambo/spoolmark/pull/101
+[#117]: https://github.com/cyambo/spoolmark/pull/117
