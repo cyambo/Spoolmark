@@ -83,7 +83,7 @@ export function ExportPanel({
         ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
         : ''
       const printerNote = store.printer
-        ? store.slicerTarget === 'prusa'
+        ? store.printer.custom || store.slicerTarget === 'prusa'
           ? ` · centred on a ${store.printer.label} bed`
           : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
         : ''

@@ -73,6 +73,13 @@ import {
   type FilamentSetup,
 } from '../lib/printerSetups'
 import {
+  CUSTOM_PRINTERS_KEY,
+  customPrinterProfile,
+  loadCustomPrinters,
+  upsertCustomPrinter,
+  type CustomPrinter,
+} from '../lib/customPrinters'
+import {
   loadSavedPrinters,
   SAVED_PRINTERS_KEY,
   upsertSavedPrinter,
@@ -141,10 +148,10 @@ function loadSetupChoice(): SetupChoice {
 }
 
 /** The printer's setup: the one chosen, else the smallest that holds `count`. Null = Custom. */
-function resolveSetup(printerId: string, choice: SetupChoice, count: number): FilamentSetup | null {
-  const id = choice[printerId]
+function resolveSetup(printer: PrinterProfile, choice: SetupChoice, count: number): FilamentSetup | null {
+  const id = choice[printer.id]
   if (id === CUSTOM_SETUP) return null
-  return findSetup(printerId, id) ?? defaultSetup(printerId, count)
+  return findSetup(printer, id) ?? defaultSetup(printer, count)
 }
 
 function loadNozzle(): number {
@@ -319,20 +326,27 @@ export function useAppStore() {
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
-  const printer: PrinterProfile | null = findPrinter(printerChoice[slicerTarget], slicerTarget)
+  /** Printers the user made by hand (bed size and filament count). */
+  const [customPrinters, setCustomPrinters] = useState<CustomPrinter[]>(() => loadCustomPrinters())
+  const customProfiles = useMemo(() => customPrinters.map(customPrinterProfile), [customPrinters])
+  const printer: PrinterProfile | null = findPrinter(
+    printerChoice[slicerTarget],
+    slicerTarget,
+    customProfiles,
+  )
   const [setupChoice, setSetupChoice] = useState<SetupChoice>(() => {
     // A printer chosen before setups existed starts on the smallest setup
     // that holds the filaments loaded now.
     const choice = loadSetupChoice()
     for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
-      const p = findPrinter(printerChoice[slicer], slicer)
-      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p.id, filaments.length).id
+      const p = findPrinter(printerChoice[slicer], slicer, customProfiles)
+      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p, filaments.length).id
     }
     return choice
   })
   /** The printer's setup; null for Custom or no printer. */
   const filamentSetup: FilamentSetup | null = printer
-    ? resolveSetup(printer.id, setupChoice, filaments.length)
+    ? resolveSetup(printer, setupChoice, filaments.length)
     : null
   const filamentSetupId = printer ? (filamentSetup?.id ?? CUSTOM_SETUP) : CUSTOM_SETUP
   /**
@@ -513,12 +527,12 @@ export function useAppStore() {
   const setPrinterId = (id: string) => {
     rememberPrinterUndo()
     setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
-    const p = findPrinter(id, slicerTarget)
+    const p = findPrinter(id, slicerTarget, customProfiles)
     if (!p) {
       setStatus("Printer: keep the slicer's printer")
       return
     }
-    const setup = resolveSetup(p.id, setupChoice, filaments.length)
+    const setup = resolveSetup(p, setupChoice, filaments.length)
     setSetupChoice((prev) => ({ ...prev, [p.id]: setup?.id ?? CUSTOM_SETUP }))
     setStatus(`Printer: ${p.label} · ${setup ? setup.label : 'custom filament count'}`)
   }
@@ -528,7 +542,7 @@ export function useAppStore() {
     if (!printer) return
     rememberPrinterUndo()
     setSetupChoice((prev) => ({ ...prev, [printer.id]: setupId }))
-    const setup = findSetup(printer.id, setupId)
+    const setup = findSetup(printer, setupId)
     setStatus(
       `${printer.label}: ${setup ? setup.label : `custom filament count (up to ${MAX_FILAMENTS})`}`,
     )
@@ -542,8 +556,12 @@ export function useAppStore() {
     setPrinterChoice(printerUndo.printerChoice)
     setSetupChoice(printerUndo.setupChoice)
     setPrinterUndo(null)
-    const p = findPrinter(printerUndo.printerChoice[printerUndo.slicerTarget], printerUndo.slicerTarget)
-    const setup = p ? resolveSetup(p.id, printerUndo.setupChoice, filaments.length) : null
+    const p = findPrinter(
+      printerUndo.printerChoice[printerUndo.slicerTarget],
+      printerUndo.slicerTarget,
+      customProfiles,
+    )
+    const setup = p ? resolveSetup(p, printerUndo.setupChoice, filaments.length) : null
     setStatus(
       p
         ? `Printer: back to the ${p.label}${setup ? ` with ${setupShortName(setup)}` : ''}`
@@ -554,6 +572,46 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(SAVED_PRINTERS_KEY, JSON.stringify(savedPrinters))
   }, [savedPrinters])
+
+  useEffect(() => {
+    localStorage.setItem(CUSTOM_PRINTERS_KEY, JSON.stringify(customPrinters))
+  }, [customPrinters])
+
+  /**
+   * Add a custom printer, or update the one with its id. A new one is
+   * selected for the current slicer.
+   */
+  const saveCustomPrinter = (entry: CustomPrinter) => {
+    const existed = customPrinters.some((p) => p.id === entry.id)
+    setCustomPrinters((prev) => upsertCustomPrinter(prev, entry))
+    if (existed) {
+      setStatus(`Updated custom printer: ${entry.name}`)
+      return
+    }
+    rememberPrinterUndo()
+    setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: entry.id }))
+    setSetupChoice((prev) => ({ ...prev, [entry.id]: 'own' }))
+    setStatus(`Printer: ${entry.name} (custom)`)
+  }
+
+  /** Delete a custom printer; slicers that had it selected keep the slicer's printer. */
+  const deleteCustomPrinter = (id: string) => {
+    const gone = customPrinters.find((p) => p.id === id)
+    setCustomPrinters((prev) => prev.filter((p) => p.id !== id))
+    setPrinterChoice((prev) => {
+      const next = { ...prev }
+      for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+        if (next[slicer] === id) next[slicer] = NO_PRINTER
+      }
+      return next
+    })
+    setSetupChoice((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+    if (gone) setStatus(`Deleted custom printer: ${gone.name}`)
+  }
 
   const setNozzleMm = useCallback(
     (mm: number) => {
@@ -1541,6 +1599,10 @@ export function useAppStore() {
     canUndoPrinterChange,
     undoPrinterChange,
     savedPrinters,
+    customPrinters,
+    customProfiles,
+    saveCustomPrinter,
+    deleteCustomPrinter,
     saveCurrentPrinter,
     applySavedPrinter,
     deleteSavedPrinter,

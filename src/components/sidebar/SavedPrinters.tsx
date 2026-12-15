@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { findPrinter } from '../../lib/printerProfiles'
+import { findPrinter, type PrinterProfile } from '../../lib/printerProfiles'
 import type { SavedPrinter } from '../../lib/savedPrinters'
 
 const SLICER_LABEL = { orca: 'Orca', bambu: 'Bambu', prusa: 'Prusa' } as const
 
-function summary(p: SavedPrinter): string {
-  const preset = findPrinter(p.printerId, p.slicerTarget)
+function summary(p: SavedPrinter, custom: readonly PrinterProfile[]): string {
+  const preset = findPrinter(p.printerId, p.slicerTarget, custom)
   return [
     SLICER_LABEL[p.slicerTarget],
     preset?.label ?? "slicer's printer",
@@ -45,7 +45,7 @@ export function SavedPrinters({ store }: { store: AppStore }) {
               </div>
               <div className="filament-info">
                 <strong className="saved-printer-name">{p.name}</strong>
-                <span className="meta">{summary(p)}</span>
+                <span className="meta">{summary(p, store.customProfiles)}</span>
               </div>
               <button type="button" className="btn ghost" onClick={() => store.applySavedPrinter(p.id)}>
                 Load

@@ -110,23 +110,30 @@ function fallback(printerId: string): FilamentSetup[] {
   return [alone(1)]
 }
 
+/** A catalog printer id, or a printer that may carry its own setups (custom printers). */
+export type SetupPrinter = string | { id: string; setups?: FilamentSetup[] }
+
 /** The setups a printer can have, the printer on its own (or its fixed setup) first. */
-export function setupsFor(printerId: string): FilamentSetup[] {
-  return SETUPS[printerId] ?? fallback(printerId)
+export function setupsFor(printer: SetupPrinter): FilamentSetup[] {
+  if (typeof printer !== 'string') {
+    if (printer.setups?.length) return printer.setups
+    printer = printer.id
+  }
+  return SETUPS[printer] ?? fallback(printer)
 }
 
 /** The setup with this id; null means Custom (or an id the printer doesn't have). */
-export function findSetup(printerId: string, id: string | null | undefined): FilamentSetup | null {
+export function findSetup(printer: SetupPrinter, id: string | null | undefined): FilamentSetup | null {
   if (!id || id === CUSTOM_SETUP) return null
-  return setupsFor(printerId).find((s) => s.id === id) ?? null
+  return setupsFor(printer).find((s) => s.id === id) ?? null
 }
 
 /**
  * Setup to start a newly picked printer on: the smallest that holds
  * `filamentCount`, else the biggest it has.
  */
-export function defaultSetup(printerId: string, filamentCount: number): FilamentSetup {
-  const bySize = [...setupsFor(printerId)].sort((a, b) => a.slots - b.slots)
+export function defaultSetup(printer: SetupPrinter, filamentCount: number): FilamentSetup {
+  const bySize = [...setupsFor(printer)].sort((a, b) => a.slots - b.slots)
   return bySize.find((s) => s.slots >= filamentCount) ?? bySize[bySize.length - 1]!
 }
 

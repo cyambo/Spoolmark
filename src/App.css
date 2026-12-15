@@ -611,6 +611,66 @@ input[type='color'] {
   color: var(--ink);
 }
 
+.custom-printers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.25rem 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.custom-printers > .hint {
+  margin: 0;
+}
+
+.custom-printer-list li {
+  grid-template-columns: 1fr auto auto;
+}
+
+.custom-printer-form {
+  text-align: left;
+  justify-items: stretch;
+}
+
+.custom-printer-form h2 {
+  text-align: center;
+}
+
+.custom-printer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.custom-printer-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.custom-printer-field input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--field-2);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.custom-printer-field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.custom-printer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .inline-input {
   border: none;
   background: transparent;

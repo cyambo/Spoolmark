@@ -421,9 +421,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             preset for it), and the model is centred on its bed. Each slicer lists only the printers
             it has presets for. PrusaSlicer only gets the model centred on the bed; pick the printer
             there.{' '}
-            <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
-            bigger than the printer you pick, a warning says by how much; press OK and export as
-            usual.
+            <strong>Keep the slicer's printer</strong> leaves the printer as it is. Printers you add
+            under <strong>Custom printers</strong> are listed first, under Custom, for every
+            slicer. If the model is bigger than the printer you pick, a warning says by how much;
+            press OK and export as usual.
+          </dd>
+          <dt>Custom printers</dt>
+          <dd>
+            For a printer the list doesn't have, or one you've changed. Press{' '}
+            <strong>Add custom printer</strong>, give it a name, its <strong>Bed width</strong>,{' '}
+            <strong>Bed depth</strong> and <strong>Max height</strong> in mm, and how many{' '}
+            <strong>Filaments</strong> it holds at once, then press <strong>Save</strong>. The new
+            printer is selected in the Printer menu. The model is centred on its bed, the too-big
+            warning uses its size, and its Filament setup holds the filaments you gave it. The 3MF
+            doesn't name a printer preset for it: the slicer keeps the printer it has selected, so
+            pick your own preset there. <strong>Edit</strong> changes a custom printer and{' '}
+            <strong>×</strong> deletes it. Custom printers are kept in this browser.
           </dd>
           <dt>Filament setup</dt>
           <dd>
