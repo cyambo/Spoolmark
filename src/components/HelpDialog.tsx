@@ -382,8 +382,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
             look like the preview. Pure filaments print evenly everywhere. For stickers on walls,
             use a low <strong>Mix colors</strong>, set mixes in <strong>Colours</strong> to print as
-            a single filament, or place the sticker on a top face. Print check marks the cells it
-            affects (not for PrusaSlicer, which prints every mix as a solid filament).
+            a single filament, or place the sticker on a top face. If the part can print lying on
+            its side, the best fix is often to turn it in the slicer so the sticker faces up: the
+            mixes then blend as they do in the preview. Print check marks the cells it affects (not
+            for PrusaSlicer, which prints every mix as a solid filament).
           </li>
         </ul>
       )
