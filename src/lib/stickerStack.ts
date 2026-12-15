@@ -158,12 +158,6 @@ export function sampleImageData(
   return { r: data.data[o], g: data.data[o + 1], b: data.data[o + 2], a: data.data[o + 3] }
 }
 
-/** Stickers below `index` in array order (lower index = bottom). */
-export function stickersBelow(stickers: Sticker[], index: number): Sticker[] {
-  if (index <= 0) return []
-  return stickers.slice(0, index)
-}
-
 export function stickerIndex(stickers: Sticker[], id: string): number {
   return stickers.findIndex((s) => s.id === id)
 }
@@ -675,20 +669,6 @@ export async function resolveStickerLayerInStack(options: {
 }
 
 /**
- * Posterize one sticker's image using stack undercolors at its projection field,
- * returning a PNG data URL for preview textures.
- */
-export async function posterizeStickerInStack(options: {
-  baseGeometry: THREE.BufferGeometry
-  stickers: Sticker[]
-  stickerId: string
-  filaments: Filament[]
-  objectFilament: Filament | null
-}): Promise<string> {
-  return stackLayerPreviewDataUrl(await resolveStickerLayerInStack(options))
-}
-
-/**
  * PNG data URL of a resolved layer's printed colours, at the image's
  * resolution, cell by cell as the export prints them: a printed cell in the
  * colour it prints (opaque), a cell the export leaves empty clear.
@@ -822,9 +802,4 @@ export async function resolveStandardStack(options: {
 
 function estimateTdFromHex(hex: string): number {
   return filamentTd({ id: 'x', name: 'x', color: hex, source: 'manual' })
-}
-
-/** Clear cached decoded images (tests / HMR). */
-export function clearStickerStackImageCache() {
-  imageDataCache.clear()
 }

@@ -267,7 +267,8 @@ export function FilamentsPanel({
           Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
           <strong>Scan with TD-1 (USB)</strong> (no dialog). First time: Pick USB port →{' '}
           <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. Close
-          HueForge if it locks the port.
+          HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
+          is reused without asking.
         </p>
       </details>
 

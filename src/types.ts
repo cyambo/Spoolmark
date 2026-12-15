@@ -149,16 +149,3 @@ export interface Sticker {
   /** Text stickers: the text and font they were drawn from. Missing = an image sticker. */
   text?: StickerText
 }
-
-export interface AppState {
-  modelUrl: string | null
-  modelName: string | null
-  /** How many physical filament slots the printer has. */
-  filamentSlotCount: number
-  filaments: Filament[]
-  stickers: Sticker[]
-  selectedStickerId: string | null
-  placeMode: boolean
-  pendingImage: string | null
-  baseFilamentId: string | null
-}

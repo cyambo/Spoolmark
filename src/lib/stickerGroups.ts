@@ -39,11 +39,6 @@ export function groupMemberIds(stickers: Sticker[], id: string): string[] {
   return stickers.filter((x) => x.groupId === s.groupId).map((x) => x.id)
 }
 
-/** How many copies share this sticker's group (1 when ungrouped). */
-export function groupSize(stickers: Sticker[], id: string): number {
-  return groupMemberIds(stickers, id).length
-}
-
 /**
  * Apply an edit to a sticker and, when it is grouped, to its group. Shared
  * fields are copied to every copy. Size and spin change every copy by the

@@ -152,44 +152,36 @@ export function isTd1sUsbPort(port: SerialPort): boolean {
   return info.usbProductId === TD1S_USB_PRODUCT_ID || info.usbProductId === TD0_USB_PRODUCT_ID
 }
 
-function isLikelyUsbSerialPort(port: SerialPort): boolean {
-  const info = port.getInfo()
-  // Bluetooth SPP ports advertise a service class id; TD-1 is USB-CDC.
-  return info.bluetoothServiceClassId == null
-}
+/** The port the user picked in Chrome's chooser this session (it may not report TD-1 ids). */
+let pickedPort: SerialPort | null = null
 
 /**
- * Ports this origin already has permission for (Chrome “Paired”).
- * Prefer VID/PID matches; if Chrome omits ids, fall back to granted USB serial ports.
- * Calling requestPort() again for an already-paired device often shows Connect disabled —
- * getPorts() is the correct path.
+ * Paired ports a scan may reuse without the chooser: TD-1 / TD-0 units by USB
+ * ids, plus a port the user picked themselves this session (first). Never any
+ * other paired device: a scan opens the port and, if it stays quiet, writes
+ * `connect` / `P` to it, which a printer or microcontroller must not get.
  */
 export async function getGrantedTd1sPorts(): Promise<SerialPort[]> {
   if (!navigator.serial) return []
   const ports = await navigator.serial.getPorts()
   const td1 = ports.filter(isTd1sUsbPort)
-  if (td1.length > 0) return td1
-
-  const usb = ports.filter(isLikelyUsbSerialPort)
-  if (usb.length > 0) return usb
-
-  return ports
+  if (pickedPort && ports.includes(pickedPort)) {
+    return [pickedPort, ...td1.filter((p) => p !== pickedPort)]
+  }
+  return td1
 }
 
-function describeGranted(ports: SerialPort[]): string {
-  if (ports.length === 1) {
-    return isTd1sUsbPort(ports[0])
-      ? 'Using previously paired TD-1 USB port (skipping Connect dialog)…'
-      : 'Using previously paired USB serial port (skipping Connect dialog)…'
-  }
-  return `Using first of ${ports.length} paired USB serial ports (skipping Connect dialog)…`
+function describeGranted(port: SerialPort): string {
+  return isTd1sUsbPort(port)
+    ? 'Using previously paired TD-1 USB port (skipping Connect dialog)…'
+    : 'Using the USB serial port you picked (skipping Connect dialog)…'
 }
 
 /**
  * Resolve a TD-1 USB port without the Chrome chooser when the device is already Paired.
  *
  * Chrome lists already-paired ports with Connect grayed out — selecting them again does nothing.
- * Use getPorts() for that case; only call requestPort() when this origin has no grant yet.
+ * Use getPorts() for that case; only call requestPort() when this origin has no TD-1 grant yet.
  */
 export async function acquireTd1sPort(options?: {
   forcePrompt?: boolean
@@ -202,7 +194,7 @@ export async function acquireTd1sPort(options?: {
   const granted = await getGrantedTd1sPorts()
 
   if (!options?.forcePrompt && granted.length > 0) {
-    options?.onStatus?.(describeGranted(granted))
+    options?.onStatus?.(describeGranted(granted[0]))
     return granted[0]
   }
 
@@ -215,26 +207,23 @@ export async function acquireTd1sPort(options?: {
   }
 
   // No VID/PID filters — filtered choosers on macOS often list the device but leave Connect disabled.
+  let port: SerialPort
   try {
-    return await navigator.serial.requestPort()
+    port = await navigator.serial.requestPort()
   } catch (err) {
-    // User cancelled the chooser (Connect grayed out on Paired). Reuse the grant.
+    // User cancelled the chooser (Connect grayed out on Paired). Reuse the TD-1 grant.
     if (granted.length > 0 && err instanceof DOMException && err.name === 'NotFoundError') {
-      options?.onStatus?.(describeGranted(granted))
+      options?.onStatus?.(describeGranted(granted[0]))
       return granted[0]
     }
     throw err
   }
-}
-
-/** @deprecated Prefer acquireTd1sPort — kept for older call sites. */
-export async function requestTd1sPort(options?: { anyPort?: boolean }): Promise<SerialPort> {
-  return acquireTd1sPort({ forcePrompt: true, onStatus: undefined }).then(async (port) => {
-    if (!options?.anyPort && !isTd1sUsbPort(port)) {
-      // Still allow; some OS builds omit usbVendorId on getInfo until open.
-    }
-    return port
-  })
+  // The user chose it, so a port that doesn't report TD-1 ids is still theirs to use.
+  pickedPort = port
+  if (!isTd1sUsbPort(port)) {
+    options?.onStatus?.('That port doesn’t report as a TD-1 — trying it anyway…')
+  }
+  return port
 }
 
 function abortError(): Error {

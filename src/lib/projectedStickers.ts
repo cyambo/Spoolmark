@@ -1,8 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { foldTouchedCells } from './foldSafeOffset'
-import type { Filament, FilamentMix, Sticker } from '../types'
-import { matchColorHex, quantizeStickerToPalette } from './color'
+import type { Sticker } from '../types'
 import {
   assignmentsForLayer,
   cellLiftsFor,
@@ -11,7 +10,6 @@ import {
   type StickerRiser,
   loadImageData,
   sampleImageData,
-  resolveFilamentStack,
   resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
@@ -357,30 +355,6 @@ export async function buildProjectedTexturedShell(
 }
 
 /**
- * Build per-mix alpha masks from a quantized index grid.
- * Cells with index < 0 (transparent) are off in every mask.
- */
-export function masksByMixIndex(
-  indices: Int16Array,
-  gridW: number,
-  gridH: number,
-): Map<number, { alpha: number }[]> {
-  const used = new Set<number>()
-  for (let i = 0; i < indices.length; i++) {
-    if (indices[i] >= 0) used.add(indices[i])
-  }
-  const out = new Map<number, { alpha: number }[]>()
-  for (const mi of used) {
-    const mask = new Array<{ alpha: number }>(gridW * gridH)
-    for (let i = 0; i < mask.length; i++) {
-      mask[i] = { alpha: indices[i] === mi ? 255 : 0 }
-    }
-    out.set(mi, mask)
-  }
-  return out
-}
-
-/**
  * Filament parts for one sticker from a pre-resolved stack layer
  * (TD/alpha compositing + per-cell offset-stack lift already computed).
  * One closed solid per mix (per stack height), not one block per cell.
@@ -392,50 +366,4 @@ export function buildMixPartsFromResolvedLayer(
   const { inner, outer } = shellOffsets(layer.sticker)
   const chamfer = chamferForCells(layer.field, layer.sticker, indices)
   return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer)
-}
-
-/**
- * Filament-mode: geometry grouped by mix index.
- * With `stack`, resolves TD/alpha over lower stickers and offset-stacks shells.
- * Without stack: quantize over object-apparent mixes only (laps still lift).
- */
-export async function buildProjectedMixParts(
-  baseGeometry: THREE.BufferGeometry,
-  sticker: Sticker,
-  mixes: FilamentMix[],
-  stack?: {
-    stickers: Sticker[]
-    filaments: Filament[]
-    objectFilament: Filament | null
-    /** Precomputed full stack; avoids N re-resolves during export. */
-    resolved?: ResolvedStackLayer[]
-  },
-): Promise<Map<number, THREE.BufferGeometry>> {
-  if (mixes.length === 0 && !stack) return new Map()
-
-  if (stack) {
-    const resolved =
-      stack.resolved ??
-      (await resolveFilamentStack({
-        baseGeometry,
-        stickers: stack.stickers,
-        filaments: stack.filaments,
-        objectFilament: stack.objectFilament,
-      }))
-    const index = stack.stickers.findIndex((s) => s.id === sticker.id)
-    if (index < 0) return new Map()
-    return buildMixPartsFromResolvedLayer(resolved[index])
-  }
-
-  const field = projectFieldForSticker(baseGeometry, sticker)
-  const { inner, outer } = shellOffsets(sticker)
-  const indices = await quantizeStickerToPalette(
-    sticker.imageDataUrl,
-    mixes.map((m) => matchColorHex(m)),
-    field.gridW,
-    field.gridH,
-    Math.min(sticker.maxColors, mixes.length),
-  )
-  const chamfer = chamferForCells(field, sticker, indices)
-  return shellsByMix(field, indices, cellLiftsFor(field, sticker, []), inner, outer, chamfer)
 }
