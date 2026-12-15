@@ -32,6 +32,7 @@ function previewUrl(p: ColourPreview): string {
 }
 
 function badge(p: ColourPreview): string {
+  if (p.colours === 0) return 'Nothing prints'
   if (p.clean) return 'Prints clean'
   const c = p.check
   const parts: string[] = []
@@ -167,6 +168,9 @@ export function ColourPickDialog({
     store.finishColourPick({ maxColors: chosen, smoothing, speckMm2: Math.round(speckMm2 * 100) / 100 })
   const cancel = () => store.finishColourPick(null)
   const checkMm2 = printCheckSpeckMm2(store.nozzleMm)
+  // Every option matched the whole image to the object filament: the sticker would be invisible.
+  const nothingPrints =
+    !stale && list.length === presets.length && list.every((c) => c.preview.colours === 0)
 
   return (
     <dialog
@@ -237,7 +241,7 @@ export function ColourPickDialog({
                       {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
                     </strong>
                     {card && (
-                      <span className={card.preview.clean ? 'ok' : 'warn'}>
+                      <span className={card.preview.clean && card.preview.colours > 0 ? 'ok' : 'warn'}>
                         {card.preview.colours} used · {badge(card.preview)}
                       </span>
                     )}
@@ -246,6 +250,14 @@ export function ColourPickDialog({
               )
             })}
           </div>
+          {nothingPrints && (
+            <p className="hint warn" role="status">
+              Nothing prints: every colour in the image is closest to{' '}
+              {objectFilament ? objectFilament.name : 'the model colour'}, so the sticker would not
+              show. Add a filament nearer the image’s colours (a dark one for black), or change the{' '}
+              <strong>Object filament</strong> in the Filaments panel.
+            </p>
+          )}
           <div className="colour-pick-sliders">
             <SliderField
               label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}

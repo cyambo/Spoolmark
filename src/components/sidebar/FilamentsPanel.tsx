@@ -245,6 +245,11 @@ export function FilamentsPanel({
               className="btn ghost icon"
               onClick={() => store.removeFilament(f.id)}
               aria-label="Remove filament"
+              title={
+                store.filaments.length <= 2
+                  ? 'Spoolmark needs at least two filaments: add another first, or edit this one'
+                  : 'Remove filament'
+              }
               disabled={store.filaments.length <= 2}
             >
               ×

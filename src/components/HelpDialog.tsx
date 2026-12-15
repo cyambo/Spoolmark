@@ -207,7 +207,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
-            stamped at; all three settings stay in the sticker's Colour section.
+            stamped at; all three settings stay in the sticker's Colour section. A card marked{' '}
+            <strong>Nothing prints</strong> matched the whole image to the object filament, so the
+            sticker would not show: add a filament nearer the image's colours (a dark one for
+            black), or change the <strong>Object filament</strong>.
           </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
@@ -442,6 +445,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Choose the <strong>object filament</strong>: the colour the model itself prints in.
             Sticker colours are matched as they look over it.
+          </li>
+          <li>
+            Change a filament's colour, name or TD in its row, or remove it with{' '}
+            <strong>×</strong>. Spoolmark needs at least two filaments, so with two loaded the{' '}
+            <strong>×</strong> is off: add the replacement first, then remove the old one.
           </li>
         </ul>
       )
