@@ -18,6 +18,7 @@ import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
+import { BrandLogo } from './BrandLogo'
 
 const THEME_OPTIONS: [ThemePreference, string, string][] = [
   ['system', 'Auto', 'Follow your browser / system light or dark setting'],
@@ -51,6 +52,7 @@ export function Sidebar({
     <>
       <aside className="sidebar sidebar-left" aria-label="Project">
         <header className="brand">
+          <BrandLogo className="brand-logo" />
           <div className="brand-text">
             <div className="brand-mark">Spoolmark</div>
             <div className="brand-sub">Model → filament mixes → 3MF</div>
@@ -60,12 +62,13 @@ export function Sidebar({
             className="btn ghost help-button"
             onClick={() => onOpenHelp()}
             aria-haspopup="dialog"
+            aria-label="Help"
             title="Help (?)"
           >
             <span className="help-button-icon" aria-hidden="true">
               ?
             </span>
-            Help
+            <span className="help-button-label">Help</span>
           </button>
         </header>
 
