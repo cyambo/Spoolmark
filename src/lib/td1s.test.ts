@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {
   createLinePump,
+  acquireTd1sPort,
+  getGrantedTd1sPorts,
   isTd1sUsbPort,
   parseTd1sCsv,
   parseTd1sFlexible,
@@ -136,6 +138,72 @@ function testUsbIdMatch() {
   assert.equal(isTd1sUsbPort(incomplete), false)
 }
 
+const usbPort = (usbVendorId: number, usbProductId: number) =>
+  ({ getInfo: () => ({ usbVendorId, usbProductId }) }) as SerialPort
+const td1Port = () => usbPort(TD1S_USB_VENDOR_ID, TD1S_USB_PRODUCT_ID)
+/** A paired device that is not a TD-1 (e.g. a printer's USB serial). */
+const printerPort = () => usbPort(0x2c99, 0x0002)
+
+/** Fake navigator.serial: `getPorts` returns `paired`; `requestPort` runs `pick`. */
+function fakeSerial(paired: SerialPort[], pick: () => SerialPort = () => {
+  throw new DOMException('No port selected by the user.', 'NotFoundError')
+}) {
+  const calls = { requestPort: 0 }
+  Object.defineProperty(globalThis.navigator, 'serial', {
+    configurable: true,
+    value: {
+      getPorts: async () => paired,
+      requestPort: async () => {
+        calls.requestPort++
+        const port = pick()
+        if (!paired.includes(port)) paired.push(port)
+        return port
+      },
+    },
+  })
+  return calls
+}
+
+async function testGrantedPortsAreOnlyTd1() {
+  const printer = printerPort()
+  const td1 = td1Port()
+  const calls = fakeSerial([printer, td1])
+  assert.deepEqual(await getGrantedTd1sPorts(), [td1])
+  assert.equal(await acquireTd1sPort(), td1)
+  assert.equal(calls.requestPort, 0)
+}
+
+async function testOtherPairedDeviceIsNeverReused() {
+  // Only a printer is paired: ask the user instead of opening the printer.
+  const printer = printerPort()
+  const td1 = td1Port()
+  const calls = fakeSerial([printer], () => td1)
+  assert.deepEqual(await getGrantedTd1sPorts(), [])
+  assert.equal(await acquireTd1sPort(), td1)
+  assert.equal(calls.requestPort, 1)
+  // Cancelling the chooser with no TD-1 paired fails rather than falling back.
+  fakeSerial([printerPort()])
+  await assert.rejects(acquireTd1sPort(), { name: 'NotFoundError' })
+}
+
+async function testCancelReusesPairedTd1() {
+  const td1 = td1Port()
+  const calls = fakeSerial([printerPort(), td1])
+  assert.equal(await acquireTd1sPort({ forcePrompt: true }), td1)
+  assert.equal(calls.requestPort, 1)
+}
+
+async function testPickedPortWithoutIdsIsReused() {
+  // A TD-1 whose port reports no USB ids: the user picks it once.
+  const bare = { getInfo: () => ({}) } as SerialPort
+  const statuses: string[] = []
+  const calls = fakeSerial([printerPort()], () => bare)
+  assert.equal(await acquireTd1sPort({ onStatus: (m) => statuses.push(m) }), bare)
+  assert.ok(statuses.some((m) => /doesn.t report as a TD-1/.test(m)), statuses.join(' | '))
+  assert.equal(await acquireTd1sPort(), bare)
+  assert.equal(calls.requestPort, 1)
+}
+
 /** Fake USB-CDC port: `respond` maps each command line the host writes to device output. */
 function fakePort(
   initial: string[],
@@ -223,6 +291,10 @@ const tests: [string, () => void | Promise<void>][] = [
   ['td0TrailingComma', testTd0TrailingComma],
   ['ignoresControlAndShortLines', testIgnoresControlAndShortLines],
   ['usbIdMatch', testUsbIdMatch],
+  ['grantedPortsAreOnlyTd1', testGrantedPortsAreOnlyTd1],
+  ['otherPairedDeviceIsNeverReused', testOtherPairedDeviceIsNeverReused],
+  ['cancelReusesPairedTd1', testCancelReusesPairedTd1],
+  ['pickedPortWithoutIdsIsReused', testPickedPortWithoutIdsIsReused],
   ['pumpKeepsChunksAcrossTimeouts', testPumpKeepsChunksAcrossTimeouts],
   ['pumpAbortWakesWaitingRead', testPumpAbortWakesWaitingRead],
   ['readsStreamingDeviceWithoutCommands', testReadsStreamingDeviceWithoutCommands],
