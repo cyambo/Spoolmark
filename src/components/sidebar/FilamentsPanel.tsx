@@ -11,7 +11,12 @@ import { useNumericDraft } from './uiState'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
 import { downloadBlob } from '../../lib/exportGlb'
-import { findMyFilament, myFilamentState, myFilamentsFile } from '../../lib/myFilaments'
+import {
+  findLoadedFilament,
+  findMyFilament,
+  myFilamentState,
+  myFilamentsFile,
+} from '../../lib/myFilaments'
 import { MyFilamentsPicker } from './MyFilaments'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
@@ -105,6 +110,9 @@ function MyFilamentStar({ store, filament }: { store: AppStore; filament: Filame
   )
 }
 
+/** Object filament options for My filaments entries not in the project. */
+const MY_OPTION = 'my:'
+
 /** Rows the filament list shows before it scrolls. */
 const VISIBLE_FILAMENTS = 4
 
@@ -182,6 +190,20 @@ export function FilamentsPanel({
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
   const serialOk = isWebSerialSupported()
+  const unloadedMine = store.myFilaments.filter((m) => !findLoadedFilament(store.filaments, m))
+  const full = store.filaments.length >= 16
+  const pickObjectFilament = (value: string) => {
+    if (!value.startsWith(MY_OPTION)) {
+      store.setBaseFilamentId(value)
+      return
+    }
+    const entry = store.myFilaments.find((m) => m.id === value.slice(MY_OPTION.length))
+    if (!entry) return
+    const f = addMyFilament(store, entry)
+    if (!f) return
+    store.setBaseFilamentId(f.id)
+    store.setStatus(`Added ${f.name} from My filaments as the object filament`)
+  }
   const { scanning, imported, setImported } = td1
   const [saveImported, setSaveImported] = useState(false)
   const importedDialog = useRef<HTMLDialogElement>(null)
@@ -262,7 +284,7 @@ export function FilamentsPanel({
         <select
           className="select-input"
           value={store.baseFilamentId ?? ''}
-          onChange={(e) => store.setBaseFilamentId(e.target.value)}
+          onChange={(e) => pickObjectFilament(e.target.value)}
         >
           {store.filaments.map((f, i) => (
             <option key={f.id} value={f.id}>
@@ -270,6 +292,17 @@ export function FilamentsPanel({
               {f.td != null ? ` · TD ${f.tdApprox ? '~' : ''}${f.td}` : ' · TD est.'}
             </option>
           ))}
+          {unloadedMine.length > 0 && <hr />}
+          {unloadedMine.length > 0 && (
+            <optgroup label={full ? 'My filaments (remove one to add)' : 'My filaments'}>
+              {unloadedMine.map((m) => (
+                <option key={m.id} value={`${MY_OPTION}${m.id}`} disabled={full}>
+                  {m.name}
+                  {m.td != null ? ` · TD ${m.tdApprox ? '~' : ''}${m.td}` : ' · TD est.'}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
       <p className="hint">
@@ -353,6 +386,7 @@ export function FilamentsPanel({
         loaded={store.filaments}
         disabled={scanning || store.filaments.length >= 16}
         onAdd={(entry) => void addMyFilament(store, entry)}
+        onHelp={() => onHelp('myfilaments')}
         manage={{
           onSaveAll: () => {
             store.saveToMyFilaments(store.filaments)

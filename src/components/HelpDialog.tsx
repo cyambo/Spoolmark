@@ -11,6 +11,7 @@ export type HelpTopicId =
   | 'colour'
   | 'image'
   | 'filament'
+  | 'myfilaments'
   | 'printer'
   | 'export'
   | 'keys'
@@ -28,6 +29,7 @@ const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
   { id: 'colour', label: 'Colour', sub: true },
   { id: 'image', label: 'Image / Text', sub: true },
   { id: 'filament', label: 'Filaments' },
+  { id: 'myfilaments', label: 'My filaments' },
   { id: 'printer', label: 'Printer' },
   { id: 'export', label: 'Export' },
   { id: 'keys', label: 'Shortcuts' },
@@ -454,19 +456,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             buttons has tips for the scanner.
           </li>
           <li>
-            <strong>My filaments</strong> is your own library of spools, kept in this browser for
-            every project. Click <strong>☆</strong> on a filament to save it (it turns to{' '}
-            <strong>★</strong>; click again to take it out), or tick{' '}
-            <strong>Save to My filaments</strong> in the <strong>Imported filament</strong> box
-            after a TD-1 scan. A hollow, coloured <strong>☆</strong> means one is saved under that
-            name with other values: click it to update the saved one. Open{' '}
-            <strong>My filaments (…)</strong> to <strong>Add</strong> a saved spool to this
-            project, remove one with <strong>×</strong>, <strong>Save all</strong> the project's
-            filaments, or <strong>Export…</strong> and <strong>Import…</strong> them as a file to
-            back them up or move them to another browser. Filaments are matched by name: saving or
-            importing one under a name already saved replaces it. My filaments is also in a
-            sticker's <strong>Change colour…</strong> and in <strong>Add filament…</strong> in
-            Choose colours.
+            Click <strong>☆</strong> on a filament to keep it in <strong>My filaments</strong>,
+            your own library of spools, and add it to other projects later. See{' '}
+            <strong>My filaments</strong> in the help topics.
           </li>
           <li>
             Each filament has a <strong>Material</strong> and a <strong>Brand</strong> under its
@@ -480,6 +472,48 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Sticker colours are matched as they look over it.
           </li>
         </ul>
+      )
+    case 'myfilaments':
+      return (
+        <dl className="help-defs">
+          <dt>What it is</dt>
+          <dd>
+            Your own library of spools, kept in this browser and shared by every project. Pick a
+            saved spool into a project instead of typing or scanning it again. Clearing the
+            browser's site data clears it, so <strong>Export…</strong> it to keep a copy.
+          </dd>
+          <dt>Saving</dt>
+          <dd>
+            Click <strong>☆</strong> on a filament in the Filaments list to save it; it turns to{' '}
+            <strong>★</strong>. Click <strong>★</strong> to take it out of My filaments (the
+            filament stays in the project). A coloured <strong>☆</strong> means a spool is saved
+            under that name with other values: click it to update the saved one. After a TD-1 scan,
+            tick <strong>Save to My filaments</strong> in the <strong>Imported filament</strong>{' '}
+            box. <strong>Save all</strong> saves every filament in the project. Spools are matched
+            by name, so saving one under a name already saved replaces it.
+          </dd>
+          <dt>Adding to a project</dt>
+          <dd>
+            Open <strong>My filaments (…)</strong> in the Filaments panel and click{' '}
+            <strong>Add</strong>; spools already in the project show <strong>Added</strong>. The{' '}
+            <strong>Object filament</strong> menu lists your saved spools that aren't in the
+            project under a line: choosing one adds it and makes it the object filament. A
+            sticker's <strong>Change colour…</strong> has My filaments too (<strong>Use</strong>{' '}
+            adds the spool and prints the sticker in it), and so does{' '}
+            <strong>Add filament…</strong> in Choose colours. A search box appears once you have
+            more than eight.
+          </dd>
+          <dt>Removing</dt>
+          <dd>
+            <strong>×</strong> next to a spool in the My filaments list deletes it from the library.
+          </dd>
+          <dt>Export and import</dt>
+          <dd>
+            <strong>Export…</strong> downloads <code>my-filaments.json</code>, to back it up or
+            move it to another browser or computer. <strong>Import…</strong> adds the spools in
+            such a file, replacing any saved under the same name.
+          </dd>
+        </dl>
       )
     case 'printer':
       return (

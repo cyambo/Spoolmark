@@ -548,6 +548,7 @@ function ColourSection({
           if (f) store.setStickerSolidFilament(sticker.id, f.id)
         }}
         myFilaments={store.myFilaments}
+        onHelp={() => onHelp('myfilaments')}
         onUseMyFilament={(entry) => {
           const f = addMyFilament(store, entry)
           if (f) {
