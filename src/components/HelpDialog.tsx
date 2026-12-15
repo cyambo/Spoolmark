@@ -94,8 +94,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <ol>
             <li>
-              Set up your filaments in the <strong>Filaments</strong> panel. The first time, it
-              has White (the object filament), Black and Red; change them to the spools you have.
+              Set up your filaments in the <strong>Filaments</strong> panel before adding
+              stickers: how a sticker looks depends on the filaments its colours are mixed from.
+              The first time, it has White (the object filament), Black and Red; change them to the
+              spools you have.
             </li>
             <li>
               Pick your slicer, printer and nozzle in the <strong>Printer</strong> panel.
@@ -391,6 +393,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Red. When you pick a printer and <strong>Filament setup</strong> in the Printer panel,
             the panel shows how many that setup holds; you can still load more and swap them by
             hand.
+          </li>
+          <li>
+            Set these up first. While they are still the starter White, Black and Red, a note at
+            the top of this panel and of the Stickers panel says so; <strong>Set up filaments</strong>{' '}
+            in the Stickers panel brings you here. Changing a filament, adding one or loading a
+            saved printer clears it, and if the starter set really is what you have, press{' '}
+            <strong>These are my filaments</strong>.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on

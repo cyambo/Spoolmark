@@ -58,8 +58,10 @@ const STEPS: Step[] = [
     title: 'Your filaments',
     body: (
       <p>
-        Set these to the spools you have and choose the <strong>object filament</strong> the model
-        prints in. Sticker colours are matched to these filaments.
+        Do this before adding stickers: set these to the spools you have and choose the{' '}
+        <strong>object filament</strong> the model prints in. Sticker colours are mixed from these
+        filaments, so the preview only looks like your print once they match. Until then a note
+        here and in the Stickers panel reminds you.
       </p>
     ),
   },

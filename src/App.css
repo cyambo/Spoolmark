@@ -269,6 +269,46 @@ body.resizing-sidebar {
   color: var(--accent-deep);
 }
 
+/* "Set up your filaments first": shown while the filaments are the starter set. */
+.setup-callout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-left-width: 3px;
+  border-radius: calc(var(--radius) * 0.6);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-bg));
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.setup-callout p {
+  margin: 0;
+}
+
+.panel.panel-flash {
+  animation: panel-flash 1.4s ease-out;
+}
+
+@keyframes panel-flash {
+  0%,
+  35% {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Hold the ring, then drop it, without the fade. */
+  .panel.panel-flash {
+    animation-timing-function: steps(1, end);
+  }
+}
+
 .sidebar-footer {
   margin-top: auto;
   padding: 0.25rem 0.15rem 0;

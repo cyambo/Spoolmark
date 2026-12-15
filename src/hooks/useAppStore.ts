@@ -86,9 +86,17 @@ import {
   type SavedPrinter,
 } from '../lib/savedPrinters'
 import { clampSize } from '../lib/stickerSize'
+import {
+  isStarterFilamentSet,
+  starterColor,
+  starterFilaments,
+  starterName,
+} from '../lib/starterFilaments'
 import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
+/** Set once the user says the starter filaments are the ones they have. */
+const FILAMENTS_CONFIRMED_KEY = 'spoolmark.filamentsConfirmed'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
@@ -162,27 +170,13 @@ function loadNozzle(): number {
 function loadFilaments(): Filament[] {
   try {
     const raw = localStorage.getItem(FILAMENT_KEY)
-    if (!raw) return defaultFilaments()
+    if (!raw) return starterFilaments()
     const parsed = sanitizeFilaments(JSON.parse(raw))
-    if (parsed.length < 2) return defaultFilaments()
+    if (parsed.length < 2) return starterFilaments()
     return resizeFilaments(parsed, Math.min(16, Math.max(2, parsed.length)))
   } catch {
-    return defaultFilaments()
+    return starterFilaments()
   }
-}
-
-/**
- * First-run filaments: white for the object, black for outlines and text,
- * red for a bold accent. Between them the mixes give greys, pinks and dark
- * reds, enough to try most logos before loading real spools. The first is
- * the object filament.
- */
-function defaultFilaments(): Filament[] {
-  return [
-    { id: crypto.randomUUID(), name: 'White', color: '#F2F2F0', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Red', color: '#C0392B', source: 'manual' },
-  ]
 }
 
 function loadSlicerTarget(): SlicerTarget {
@@ -196,24 +190,9 @@ function resizeFilaments(prev: Filament[], n: number): Filament[] {
   if (prev.length === target) return prev
   if (prev.length > target) return prev.slice(0, target)
   const next = [...prev]
-  const defaults = [
-    '#F2F2F0',
-    '#1A1A1A',
-    '#C0392B',
-    '#2471A3',
-    '#27AE60',
-    '#F1C40F',
-    '#8E44AD',
-    '#E67E22',
-  ]
   while (next.length < target) {
     const i = next.length
-    next.push({
-      id: crypto.randomUUID(),
-      name: `Filament ${i + 1}`,
-      color: defaults[i % defaults.length],
-      source: 'manual',
-    })
+    next.push({ id: crypto.randomUUID(), name: starterName(i), color: starterColor(i), source: 'manual' })
   }
   return next
 }
@@ -282,6 +261,27 @@ export function useAppStore() {
   /** A model chosen while stickers are placed, waiting on "Replace model?". */
   const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
+  const [filamentsConfirmed, setFilamentsConfirmed] = useState(() => {
+    try {
+      return localStorage.getItem(FILAMENTS_CONFIRMED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  /**
+   * The filaments are still the made-up starter set and the user hasn't said
+   * they are theirs: stickers won't look like the print until they are set up.
+   */
+  const filamentsNeedSetup = !filamentsConfirmed && isStarterFilamentSet(filaments)
+  /** "These are my filaments": keep the starter set and stop asking. */
+  const confirmFilaments = useCallback(() => {
+    setFilamentsConfirmed(true)
+    try {
+      localStorage.setItem(FILAMENTS_CONFIRMED_KEY, '1')
+    } catch {
+      // Storage may be unavailable (private mode); it asks again next visit.
+    }
+  }, [])
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
@@ -1478,7 +1478,7 @@ export function useAppStore() {
       setSlicerTargetState(project.slicerTarget)
       setFilaments(
         resizeFilaments(
-          loadedFilaments.length ? loadedFilaments : defaultFilaments(),
+          loadedFilaments.length ? loadedFilaments : starterFilaments(),
           Math.min(16, Math.max(2, loadedFilaments.length || 3)),
         ),
       )
@@ -1519,6 +1519,8 @@ export function useAppStore() {
   )
 
   return {
+    filamentsNeedSetup,
+    confirmFilaments,
     slicerTarget,
     setSlicerTarget,
     modelUrl,
