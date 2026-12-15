@@ -151,27 +151,36 @@ function normalizeRatios(ratios: number[]): number[] {
   return out
 }
 
+/** CIE L* where the TD estimate's lightness curve has a point. */
+const TD_ESTIMATE_L = [20, 35, 50, 65, 80, 90, 100]
+/** ln(TD mm) of a neutral grey at each of those L*. */
+const TD_ESTIMATE_LOG_TD = [-1.5236, -0.361, -0.148, -0.0827, 0.4857, 1.1711, 0.6753]
+/** Added to ln(TD) per 100 of chroma (C*), which counts up to TD_ESTIMATE_CHROMA_CAP. */
+const TD_ESTIMATE_LOG_PER_CHROMA = 3.2885
+const TD_ESTIMATE_CHROMA_CAP = 40
+
 /**
- * Estimate TD (mm) when unscanned. Typical TD-1S range is roughly 0.2–8+.
- * Near-black / dark-neutral filaments are treated as opaque (TD-1 often ~0.3–0.5);
- * bright pastels transmit more. Prefer a real TD-1 reading when available.
+ * Estimate TD (mm) from colour, for filaments without a TD-1 reading.
+ *
+ * Fitted (median regression on ln TD, smoothed) to the 692 FilamentColors.xyz
+ * swatches with a TD in public/data. Darker colours are more opaque, whites a
+ * little less translucent than light tints, and greys far more opaque than
+ * vivid colours of the same lightness (chroma raises TD up to C* 40).
+ * Cross-validated, half of estimates are within 2× of the real TD and the
+ * median error is about 1.3 mm: colour can't see silk, metallic or
+ * translucent filaments. Prefer a real TD-1 reading when available.
  */
 export function estimateTd(colorHex: string): number {
-  const { r, g, b } = hexToRgb(colorHex)
-  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-  const max = Math.max(r, g, b) / 255
-  const min = Math.min(r, g, b) / 255
-  const sat = max === 0 ? 0 : (max - min) / max
-
-  // Pure / near-black: old formula gave ~1.15 because (1-sat) fires when sat=0.
-  if (max <= 0.06) return 0.35
-  // Dark neutrals (charcoal / printer blacks) stay opaque — TD-1 often ~0.3–0.6.
-  if (max <= 0.22 && sat <= 0.2) return Math.max(0.3, 0.28 + max * 1.2)
-
-  // Scale the desaturation boost by luma so mid grays don't inflate TD the way
-  // light pastels should.
-  const td = 0.3 + luma * 4.8 + (1 - sat) * 0.9 * luma
-  return Math.max(0.25, Math.min(6, td))
+  const { L, a, b } = rgbToLab(hexToRgb(colorHex))
+  const knots = TD_ESTIMATE_L
+  const l = Math.max(knots[0], Math.min(knots[knots.length - 1], Number.isFinite(L) ? L : 50))
+  let k = 0
+  while (k < knots.length - 2 && l > knots[k + 1]) k++
+  const t = (l - knots[k]) / (knots[k + 1] - knots[k])
+  const logTd = TD_ESTIMATE_LOG_TD[k] * (1 - t) + TD_ESTIMATE_LOG_TD[k + 1] * t
+  const chroma = Math.min(Math.hypot(a, b), TD_ESTIMATE_CHROMA_CAP)
+  const td = Math.exp(logTd + (TD_ESTIMATE_LOG_PER_CHROMA * chroma) / 100)
+  return Math.max(0.15, Math.min(12, Number.isFinite(td) ? td : 1))
 }
 
 export function filamentTd(filament: Filament): number {

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   apparentOverBase,
   apparentOverBaseWithAlpha,
@@ -16,28 +19,47 @@ import {
 import type { Filament } from '../types'
 import { stickerMatchThicknessMm } from './stickerFrame'
 
-function testEstimateTdNearBlackIsOpaque() {
-  const black = estimateTd('#000000')
-  const nearBlack = estimateTd('#1A1A1A')
-  const darkGray = estimateTd('#2A2A2A')
-  assert.ok(black <= 0.4, `pure black TD should be ~0.35, got ${black}`)
-  assert.ok(nearBlack <= 0.55, `near-black TD should stay opaque, got ${nearBlack}`)
-  assert.ok(darkGray < 1.0, `dark gray should be < 1.0, got ${darkGray}`)
-  // Regression: old formula returned ~1.15 for #000
-  assert.ok(black < 0.5, `black must not regress to ~1.15, got ${black}`)
+function testEstimateTdDarkIsOpaque() {
+  for (const hex of ['#000000', '#1A1A1A', '#2A2A2A']) {
+    const td = estimateTd(hex)
+    assert.ok(td <= 0.4, `${hex} should be near opaque, got ${td}`)
+  }
 }
 
-function testEstimateTdBrightPastelsTransmit() {
-  const white = estimateTd('#FFFFFF')
-  const pastel = estimateTd('#F5D0C5')
-  assert.ok(white >= 5.0, `white should be high TD, got ${white}`)
-  assert.ok(pastel >= 3.5, `pastel should transmit, got ${pastel}`)
-  assert.ok(pastel <= 6, `pastel clamped to 6, got ${pastel}`)
+function testEstimateTdRisesWithLightness() {
+  const greys = ['#202020', '#606060', '#A0A0A0', '#D8D8D8'].map(estimateTd)
+  for (let i = 1; i < greys.length; i++) {
+    assert.ok(greys[i] > greys[i - 1], `greys should transmit more as they lighten: ${greys.join(', ')}`)
+  }
 }
 
-function testEstimateTdSaturatedMid() {
-  const red = estimateTd('#C0392B')
-  assert.ok(red > 0.8 && red < 3.5, `signal red in mid range, got ${red}`)
+function testEstimateTdVividMoreTranslucentThanGrey() {
+  // Same lightness (L* ≈ 54): pigmented colours let far more light through than greys.
+  const red = estimateTd('#E0201C')
+  const grey = estimateTd('#848484')
+  assert.ok(red > grey * 2, `red ${red} vs grey ${grey}`)
+}
+
+function testEstimateTdBounded() {
+  for (const hex of ['#000000', '#FFFFFF', '#FFFF00', '#00FFFF', '#FF00FF', 'nonsense']) {
+    const td = estimateTd(hex)
+    assert.ok(Number.isFinite(td) && td >= 0.15 && td <= 12, `${hex}: ${td}`)
+  }
+}
+
+/** Against the FilamentColors swatches with a measured TD (the data it was fitted to). */
+function testEstimateTdMatchesLibrary() {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/data/filamentcolors-swatches.json')
+  const { swatches } = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+    swatches: { hex: string; td: number | null }[]
+  }
+  const measured = swatches.filter((s) => s.td != null && s.td > 0 && s.td < 100)
+  assert.ok(measured.length > 500, `expected the library's TD swatches, got ${measured.length}`)
+  const log2Err = measured.map((s) => Math.abs(Math.log2(estimateTd(s.hex) / s.td!))).sort((a, b) => a - b)
+  const within2 = log2Err.filter((e) => e <= 1).length / measured.length
+  const median = log2Err[log2Err.length >> 1]
+  assert.ok(within2 >= 0.5, `within 2× for ${(within2 * 100).toFixed(0)}%`)
+  assert.ok(median < 1, `median |log2 error| ${median.toFixed(2)}`)
 }
 
 function testLabRoundTripSanity() {
@@ -165,9 +187,11 @@ function testGreedySelectionCoversImageColors() {
 const tests: [string, () => void][] = [
   ['cappedPaletteKeepsBothDirectionsOfEachPair', testCappedPaletteKeepsBothDirectionsOfEachPair],
   ['greedySelectionCoversImageColors', testGreedySelectionCoversImageColors],
-  ['estimateTdNearBlackIsOpaque', testEstimateTdNearBlackIsOpaque],
-  ['estimateTdBrightPastelsTransmit', testEstimateTdBrightPastelsTransmit],
-  ['estimateTdSaturatedMid', testEstimateTdSaturatedMid],
+  ['estimateTdDarkIsOpaque', testEstimateTdDarkIsOpaque],
+  ['estimateTdRisesWithLightness', testEstimateTdRisesWithLightness],
+  ['estimateTdVividMoreTranslucentThanGrey', testEstimateTdVividMoreTranslucentThanGrey],
+  ['estimateTdBounded', testEstimateTdBounded],
+  ['estimateTdMatchesLibrary', testEstimateTdMatchesLibrary],
   ['labRoundTripSanity', testLabRoundTripSanity],
   ['labDistancePreferPerceptual', testLabDistancePreferPerceptual],
   ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],
