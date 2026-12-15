@@ -357,6 +357,55 @@ function testInsideCornerDoesNotDoubleUp() {
   assert.ok(field.crumpled, 'expected the corners to crumple')
 }
 
+
+/**
+ * A tray: with "Don't wrap to back" a sticker bigger than the floor climbs the
+ * walls and stops at the rim, instead of going over it and down the outside.
+ * Without it, it still goes over. A low ridge is draped over either way.
+ */
+function testStopsAtRimOfHollow() {
+  // Floor at z = 2, walls 3 mm thick up to z = 10, ground outside at z = 0.
+  const tray = new THREE.PlaneGeometry(40, 40, 160, 160)
+  const pos = tray.getAttribute('position')
+  const wall = (x: number, y: number) => {
+    const r = Math.max(Math.abs(x), Math.abs(y))
+    return r <= 12 + 1e-6 ? 2 : r <= 15 + 1e-6 ? 10 : 0
+  }
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, wall(pos.getX(i), pos.getY(i)))
+  const g = tray.toNonIndexed()
+  g.computeVertexNormals()
+  const sticker = (noWrapBack: boolean) =>
+    wrapSticker({ position: [0, 0, 2], normal: [0, 0, 1], rotation: 0, width: 50, height: 50, noWrapBack })
+  const inside = projectStickerField(g, sticker(true), 100, 100)
+  let climbed = 0
+  for (const hit of inside.hits) {
+    if (!hit) continue
+    const r = Math.max(Math.abs(hit.point.x), Math.abs(hit.point.y))
+    assert.ok(r < 12.3, `over the rim at ${hit.point.toArray().map((v) => v.toFixed(2))}`)
+    if (hit.point.z > 9) climbed++
+  }
+  assert.ok(climbed > 0, 'should climb the walls to the rim')
+  const over = projectStickerField(g, sticker(false), 100, 100)
+  assert.ok(
+    over.hits.some((hit) => hit && Math.max(Math.abs(hit.point.x), Math.abs(hit.point.y)) > 15),
+    'without "Don\'t wrap to back" the sticker goes over the rim',
+  )
+
+  // A 2 mm high, 6 mm wide ridge across a plate is still draped over, back to the plate beyond.
+  const plate = new THREE.PlaneGeometry(40, 20, 160, 80)
+  const pp = plate.getAttribute('position')
+  for (let i = 0; i < pp.count; i++) pp.setZ(i, Math.abs(pp.getX(i) - 7) < 3 ? 2 : 0)
+  const pg = plate.toNonIndexed()
+  pg.computeVertexNormals()
+  const ridge = projectStickerField(
+    pg,
+    wrapSticker({ position: [0, 0, 0], normal: [0, 0, 1], rotation: 0, width: 30, height: 10, noWrapBack: true }),
+    75,
+    25,
+  )
+  assert.ok(ridge.hits.some((hit) => hit && hit.point.x > 11 && hit.point.z < 0.1), 'stopped at a low ridge')
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
@@ -369,6 +418,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['noWrapBackStopsAtSides', testNoWrapBackStopsAtSides],
   ['crumpleIsNotALap', testCrumpleIsNotALap],
   ['insideCornerDoesNotDoubleUp', testInsideCornerDoesNotDoubleUp],
+  ['stopsAtRimOfHollow', testStopsAtRimOfHollow],
   ['reachesRimOfCurvedShell', testReachesRimOfCurvedShell],
 ]
 
