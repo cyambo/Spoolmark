@@ -273,7 +273,7 @@ export function ColourPickDialog({
               note={`Colour islands smaller than this join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
             />
           </div>
-          <ColourPickFilaments store={store} td1={td1} />
+          <ColourPickFilaments store={store} td1={td1} onHelp={onHelp} />
           <div className="colour-pick-actions">
             <button type="button" className="btn ghost" onClick={cancel}>
               Cancel

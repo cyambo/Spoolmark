@@ -6,6 +6,21 @@ import {
 } from '../../lib/myFilaments'
 import type { Filament } from '../../types'
 
+/** The "?" that opens the My filaments help. */
+function HelpButton({ onHelp }: { onHelp: () => void }) {
+  return (
+    <button
+      type="button"
+      className="help-link my-filaments-help"
+      aria-label="Help: My filaments"
+      title="Help: My filaments"
+      onClick={onHelp}
+    >
+      ?
+    </button>
+  )
+}
+
 /** Show a search box once the list is longer than this. */
 const SEARCH_FROM = 8
 
@@ -29,6 +44,7 @@ export function MyFilamentsPicker({
   addLabel = 'Add',
   disabled,
   manage,
+  onHelp,
 }: {
   entries: readonly MyFilament[]
   /** The project's filaments: entries already loaded show as Added. */
@@ -37,6 +53,8 @@ export function MyFilamentsPicker({
   addLabel?: 'Add' | 'Use'
   disabled?: boolean
   manage?: Manage
+  /** Opens the My filaments help. */
+  onHelp?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -128,46 +146,45 @@ export function MyFilamentsPicker({
               })}
             </ul>
           )}
+          {!manage && onHelp && (
+            <div className="my-filaments-actions">
+              <HelpButton onHelp={onHelp} />
+            </div>
+          )}
           {manage && (
-            <>
-              <div className="mode-row my-filaments-actions">
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={manage.onSaveAll}
-                  title="Save every filament in this project to My filaments"
-                >
-                  Save all
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={!entries.length}
-                  onClick={manage.onExport}
-                >
-                  Export…
-                </button>
-                <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
-                  Import…
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".json,application/json"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (file) manage.onImport(file)
-                  }}
-                />
-              </div>
-              <p className="hint">
-                Kept in this browser for every project. ☆ in the list above saves a filament; ★
-                means it's saved. Export makes a file to back them up or move them to another
-                browser; Import adds a file's filaments, replacing any with the same name.
-              </p>
-            </>
+            <div className="mode-row my-filaments-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={manage.onSaveAll}
+                title="Save every filament in this project to My filaments"
+              >
+                Save all
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!entries.length}
+                onClick={manage.onExport}
+              >
+                Export…
+              </button>
+              <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
+                Import…
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) manage.onImport(file)
+                }}
+              />
+              {onHelp && <HelpButton onHelp={onHelp} />}
+            </div>
           )}
         </div>
       )}
