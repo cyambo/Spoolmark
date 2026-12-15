@@ -8,6 +8,7 @@ import {
   TD1S_WRONG_PORT,
 } from '../../lib/td1s'
 import type { Filament } from '../../types'
+import { findLoadedFilament, type MyFilament } from '../../lib/myFilaments'
 
 /** A filament just added from a TD-1 scan, shown in the Imported filament dialog. */
 export type ImportedFilament = {
@@ -42,6 +43,23 @@ export function addLibraryFilament(store: AppStore, filament: Omit<Filament, 'id
     return null
   }
   return store.addFilament(filament)
+}
+
+/** Add a spool from My filaments (or find it if already loaded). Null when full. */
+export function addMyFilament(store: AppStore, entry: MyFilament): Filament | null {
+  const existing = findLoadedFilament(store.filaments, entry)
+  if (existing) {
+    store.setStatus(`${entry.name} is already in your filaments`)
+    return existing
+  }
+  if (store.filaments.length >= 16) {
+    store.setStatus('Maximum 16 filaments')
+    return null
+  }
+  const { id: _id, ...fields } = entry
+  const added = store.addFilament(fields)
+  store.setStatus(`Added ${entry.name} from My filaments`)
+  return added
 }
 
 /**

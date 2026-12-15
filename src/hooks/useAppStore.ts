@@ -88,6 +88,13 @@ import {
   upsertSavedPrinter,
   type SavedPrinter,
 } from '../lib/savedPrinters'
+import {
+  loadMyFilaments,
+  MY_FILAMENTS_KEY,
+  sanitizeMyFilaments,
+  upsertMyFilaments,
+  type MyFilament,
+} from '../lib/myFilaments'
 import { clampSize } from '../lib/stickerSize'
 import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
 
@@ -381,6 +388,7 @@ export function useAppStore() {
   const rememberPrinterUndo = () =>
     setPrinterUndo({ slicerTarget, printerChoice, setupChoice, filaments })
   const [savedPrinters, setSavedPrinters] = useState<SavedPrinter[]>(() => loadSavedPrinters())
+  const [myFilaments, setMyFilaments] = useState<MyFilament[]>(() => loadMyFilaments())
 
   const pastRef = useRef<Sticker[][]>([])
   const futureRef = useRef<Sticker[][]>([])
@@ -587,6 +595,10 @@ export function useAppStore() {
   }, [savedPrinters])
 
   useEffect(() => {
+    localStorage.setItem(MY_FILAMENTS_KEY, JSON.stringify(myFilaments))
+  }, [myFilaments])
+
+  useEffect(() => {
     localStorage.setItem(CUSTOM_PRINTERS_KEY, JSON.stringify(customPrinters))
   }, [customPrinters])
 
@@ -774,6 +786,22 @@ export function useAppStore() {
 
   const deleteSavedPrinter = useCallback((id: string) => {
     setSavedPrinters((prev) => prev.filter((p) => p.id !== id))
+  }, [])
+
+  /** Save filaments to My filaments; one already saved under that name is updated. */
+  const saveToMyFilaments = useCallback((list: readonly Filament[]) => {
+    setMyFilaments((prev) => upsertMyFilaments(prev, list))
+  }, [])
+
+  const removeMyFilament = useCallback((id: string) => {
+    setMyFilaments((prev) => prev.filter((m) => m.id !== id))
+  }, [])
+
+  /** Merge filaments from an exported My filaments file. Returns how many it read. */
+  const importMyFilaments = useCallback((raw: unknown) => {
+    const read = sanitizeMyFilaments(raw)
+    if (read.length) setMyFilaments((prev) => upsertMyFilaments(prev, read))
+    return read.length
   }, [])
 
   const clearPlacement = useCallback(() => {
@@ -1640,6 +1668,10 @@ export function useAppStore() {
     saveCurrentPrinter,
     applySavedPrinter,
     deleteSavedPrinter,
+    myFilaments,
+    saveToMyFilaments,
+    removeMyFilament,
+    importMyFilaments,
     undo,
     redo,
     canUndo,

@@ -61,7 +61,8 @@ const STEPS: Step[] = [
       <p>
         Set these to the spools you have and choose the <strong>object filament</strong> the model
         prints in. Sticker colours are matched to these filaments; the panel shows how many your
-        printer's <strong>Filament setup</strong> holds.
+        printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
+        in <strong>My filaments</strong> and add it to any project later.
       </p>
     ),
   },
@@ -72,7 +73,8 @@ const STEPS: Step[] = [
       <p>
         Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
         . An image opens <strong>Choose colours</strong> first: pick how it prints side by side
-        (<strong>Add filament…</strong> there adds one from FilamentColors, a TD-1 scan or by hand),
+        (<strong>Add filament…</strong> there adds one from My filaments, FilamentColors, a TD-1
+        scan or by hand),
         then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
         copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colours.
       </p>
