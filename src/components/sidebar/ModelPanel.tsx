@@ -3,7 +3,7 @@ import type * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { bedPlacement, MODEL_SCALE_MAX, MODEL_SCALE_MIN, scalePercent } from '../../lib/modelScale'
 import { printerOverflow } from '../../lib/printerProfiles'
-import { downloadProjectJson } from '../../lib/projectFile'
+import { downloadProject } from '../../lib/projectArchive'
 import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
 import { Panel, type OpenHelp } from './ui'
 
@@ -43,8 +43,8 @@ export function ModelPanel({
   const saveProject = () => {
     const project = store.buildProject()
     const base = modelBaseName(store.modelName, 'project')
-    downloadProjectJson(project, `${base}-stickers`)
-    store.setStatus('Project saved (.spoolmark.json)')
+    downloadProject(project, `${base}-stickers`)
+    store.setStatus('Project saved (.spoolmark)')
   }
 
   return (
@@ -63,7 +63,7 @@ export function ModelPanel({
       <input
         ref={projectInput}
         type="file"
-        accept=".json,.spoolmark.json,application/json"
+        accept=".spoolmark,.json,.spoolmark.json,application/json,application/vnd.spoolmark+zip"
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0]

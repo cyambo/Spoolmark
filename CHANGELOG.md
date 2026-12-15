@@ -52,7 +52,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Print check** flags detail, gaps and colour specks narrower than one nozzle line, and Flush stickers sunk too deep for a thin part ([#60], [#82]).
 - **Download full-color GLB** writes a textured GLB in glTF units and orientation, for full-colour printers, print services and renders ([#1], [#59], [#87]).
 - Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).
-- **Save / Open project** as `.spoolmark.json`.
+- **Save / Open project** as a `.spoolmark` file: a zip holding `project.json`, the original model and the sticker images, about a third the size of the old `.spoolmark.json` (which still opens).
 
 ### Interface
 
