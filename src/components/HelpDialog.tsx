@@ -383,12 +383,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Back to auto</strong> returns it to the automatic match.
           </li>
           <li>
-            <strong>Detail</strong> (under More) is the size of one printed colour cell. New
-            stickers start at one line of the nozzle set under Printer, and follow the nozzle when
-            you change it unless you've set Detail yourself. Where two colours meet on a slant,
-            the cells on the edge are cut along their diagonal and each half prints in the colour
-            on its side, so the edge prints as a smooth line instead of square steps. Square
-            corners and the sticker's outline stay as they are.
+            <strong>Detail</strong> (under More) is the size of one printed colour cell, from 0.1
+            to 2 mm. New stickers start at half a line of the nozzle set under Printer (0.2 mm for
+            a 0.4 mm nozzle): the slicer places colour edges much more finely than the line it
+            draws. They follow the nozzle when you change it unless you've set Detail yourself.
+            Smaller cells give finer edges; larger ones are faster. Where colours, or a colour and
+            the sticker's edge, meet on a slant, the cells on the edge are cut along their
+            diagonal and each half prints in the colour on its side, so the edge prints as a
+            smooth line instead of square steps. Square corners stay square.
           </li>
           <li>
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
@@ -535,7 +537,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Nozzle</dt>
           <dd>
             0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
-            (one colour cell per nozzle line). Stickers whose Detail you haven't changed follow it.
+            (two colour cells per nozzle line). Stickers whose Detail you haven't changed follow it.
           </dd>
           <dt>Saved printers</dt>
           <dd>

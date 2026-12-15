@@ -11,6 +11,7 @@ import {
 } from '../../lib/colourPreview'
 import { defaultStickerSize } from '../../lib/loadModelGeometry'
 import { sizeForAspect } from '../../lib/stickerFrame'
+import { defaultCellMm } from '../../lib/stickerProjection'
 import { loadImageData } from '../../lib/stickerStack'
 import type { Filament } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
@@ -114,7 +115,7 @@ export function ColourPickDialog({
 
   const longEdge = defaultStickerSize(geometry)
   const size = sizeForAspect(longEdge, aspect)
-  const cellMm = store.nozzleMm
+  const cellMm = defaultCellMm(store.nozzleMm)
   const requestKey = image
     ? `${image.length}:${image.slice(-64)}|${smoothing}|${speckMm2}|${presets.join(',')}|${filaments
         .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)

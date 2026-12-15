@@ -20,6 +20,7 @@ import {
 } from '../../lib/stickerFrame'
 import {
   DEFAULT_CELL_MM,
+  defaultCellMm,
   MAX_CHAMFER_MM,
   MAX_GRID,
   projectStickerFieldCached,
@@ -566,15 +567,15 @@ function ColourSection({
       />
       <More id="colour" names="Detail">
         <SliderField
-          label={`Detail (${cellMm.toFixed(1)} mm cells)`}
+          label={`Detail (${cellMm.toFixed(2)} mm cells)`}
           value={cellMm}
-          min={0.2}
+          min={0.1}
           max={2}
-          step={0.1}
+          step={0.05}
           onStart={() => store.checkpointHistory()}
           onChange={(v) => store.updateSticker(sticker.id, { cellMm: v })}
           note={
-            `Size of one printed colour cell. New stickers start at one nozzle line (${store.nozzleMm} mm, set under Printer); larger is faster.` +
+            `Size of one printed colour cell. New stickers start at half a nozzle line (${defaultCellMm(store.nozzleMm)} mm for the ${store.nozzleMm} mm nozzle set under Printer); smaller gives finer colour edges, larger is faster.` +
             (realCell > cellMm + 0.005
               ? ` This sticker is too large for that: its cells are ${realCell.toFixed(2)} mm (at most ${MAX_GRID} cells per side).`
               : '')

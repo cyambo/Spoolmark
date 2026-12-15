@@ -82,10 +82,20 @@ export function stickerWrapDeg(sticker: { wrapDeg?: number }): number {
   return Math.max(20, Math.min(180, value))
 }
 
-/** Default printed cell size (mm): one colour sample ≈ one 0.4 mm nozzle line. */
+/** Cell size (mm) of a sticker saved without one: one 0.4 mm nozzle line. */
 export const DEFAULT_CELL_MM = 0.4
 /** Upper bound on grid cells per side so huge stickers stay tractable. */
-export const MAX_GRID = 256
+export const MAX_GRID = 384
+
+/**
+ * Detail (cell size, mm) new stickers start at: half a nozzle line. A slicer
+ * places a colour boundary far more finely than the line it draws, so half
+ * a line keeps colour edges from showing as a coarse grid; what is too thin
+ * to print is still measured against the nozzle (print check, Remove specks).
+ */
+export function defaultCellMm(nozzleMm: number): number {
+  return Math.max(0.1, Math.round((nozzleMm / 2) * 100) / 100)
+}
 
 export function stickerCellMm(sticker: { cellMm?: number }): number {
   const v = sticker.cellMm ?? DEFAULT_CELL_MM
