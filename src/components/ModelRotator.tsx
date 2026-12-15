@@ -38,9 +38,9 @@ function keyboardBusy(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
 }
 
-/** Models open in the top view; the empty-state floor disc keeps the plain, unrotated view. */
-function homeView(hasModel: boolean): THREE.Quaternion {
-  return hasModel ? orientationFacing(TOP) : new THREE.Quaternion()
+/** Models, and the empty-state logo lying on the top face, open in the top view. */
+function homeView(): THREE.Quaternion {
+  return orientationFacing(TOP)
 }
 
 /**
@@ -87,8 +87,6 @@ export function ModelRotator({
     if (group.current) stepViewTween(group.current)
   })
 
-  const hasModel = useRef(!!modelKey)
-
   // New model (and first mount): jump straight to the home view.
   useEffect(() => {
     scale.current = 1
@@ -96,9 +94,8 @@ export function ModelRotator({
       cancelViewTween(group.current)
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      group.current.quaternion.copy(homeView(!!modelKey))
+      group.current.quaternion.copy(homeView())
     }
-    hasModel.current = !!modelKey
   }, [modelKey, group])
 
   // Reset view: turn smoothly to the home view.
@@ -108,7 +105,7 @@ export function ModelRotator({
     if (group.current) {
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      startViewTween(group.current, homeView(hasModel.current))
+      startViewTween(group.current, homeView())
     }
   }, [resetToken, group])
 
