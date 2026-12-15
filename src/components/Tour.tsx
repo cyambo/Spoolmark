@@ -95,8 +95,9 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
-        next to each heading opens help on just that part. To see this tour again, press{' '}
-        <strong>Take the tour</strong> in Help.
+        next to each heading opens help on just that part. Status messages and the theme are in{' '}
+        <strong>System</strong>, folded at the bottom of the right column. To see this tour again,
+        press <strong>Take the tour</strong> in Help.
       </p>
     ),
   },

@@ -37,16 +37,19 @@ export function Panel({
   help,
   onHelp,
   className,
+  defaultOpen = true,
   children,
 }: {
   title: string
   help: HelpTopicId
   onHelp: OpenHelp
   className?: string
+  /** Open or shut before the user has folded it themselves. */
+  defaultOpen?: boolean
   children: ReactNode
 }) {
   const id = title.toLowerCase()
-  const [open, setOpen] = useRememberedOpen(`panel.${id}`, true)
+  const [open, setOpen] = useRememberedOpen(`panel.${id}`, defaultOpen)
   return (
     <section
       className={`panel${open ? '' : ' collapsed'}${className ? ` ${className}` : ''}`}
