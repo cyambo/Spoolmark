@@ -215,10 +215,11 @@ body.resizing-sidebar {
 
 .brand-mark {
   font-family: var(--font-body);
-  font-size: 2rem;
+  font-size: 1.7rem;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--accent);
 }
 
