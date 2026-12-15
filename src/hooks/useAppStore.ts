@@ -89,7 +89,7 @@ import {
   type SavedPrinter,
 } from '../lib/savedPrinters'
 import { clampSize } from '../lib/stickerSize'
-import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
+import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const SLICER_KEY = 'spoolmark-slicer-target'
@@ -237,8 +237,8 @@ function defaultStickerFields(
   imageDataUrl: string,
   name: string,
   filamentCount: number,
-  /** Detail (cell size) for new stickers: one nozzle line. */
-  cellMm: number,
+  /** Nozzle (mm): new stickers start at half a line of it (see defaultCellMm). */
+  nozzleMm: number,
 ): Sticker {
   const n = Math.max(1, filamentCount)
   return {
@@ -256,9 +256,9 @@ function defaultStickerFields(
     maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,
-    cellMm,
+    cellMm: defaultCellMm(nozzleMm),
     // Islands the print check would call specks merge into their neighbour.
-    speckMm2: printCheckSpeckMm2(cellMm),
+    speckMm2: printCheckSpeckMm2(nozzleMm),
   }
 }
 
@@ -630,20 +630,24 @@ export function useAppStore() {
     (mm: number) => {
       const old = nozzleMm
       setNozzleMmState(mm)
-      // Detail follows the nozzle: stickers still at one line of the old
-      // nozzle move to one line of the new one. Ones set by hand stay.
+      // Detail follows the nozzle: stickers still at the old nozzle's
+      // default (half a line, or a whole line in older projects) move to the
+      // new one's. Ones set by hand stay.
       let followed = 0
       commitStickers(
         (prev) =>
           prev.map((s) => {
-            if (Math.abs((s.cellMm ?? DEFAULT_CELL_MM) - old) > 1e-6 || old === mm) return s
+            if (old === mm) return s
+            const cell = s.cellMm ?? DEFAULT_CELL_MM
+            const at = (v: number) => Math.abs(cell - v) <= 1e-6
+            if (!at(defaultCellMm(old)) && !at(old)) return s
             followed++
-            return { ...s, cellMm: mm }
+            return { ...s, cellMm: at(old) ? mm : defaultCellMm(mm) }
           }),
         { record: false },
       )
       setStatus(
-        `Nozzle ${mm} mm${followed ? ` · Detail set to ${mm} mm on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
+        `Nozzle ${mm} mm${followed ? ` · Detail follows it on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
       )
     },
     [nozzleMm, commitStickers],
