@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import {
   clampSize,
   linkedSize,
-  parseSizeInput,
   SIZE_MAX,
   SIZE_MIN,
   wrapRotation,
@@ -36,13 +35,6 @@ const near = (a: number, b: number, eps = 1e-9) => Math.abs(a - b) < eps
   assert.ok(Math.abs(s.width / s.height - ratio) / ratio < 0.02, `ratio drifted: ${s.width}x${s.height}`)
 }
 
-// Typed text: partial values aren't applied (or clamped) mid-typing.
-assert.equal(parseSizeInput('1'), null, '"1" on the way to "15" waits')
-assert.equal(parseSizeInput(''), null)
-assert.equal(parseSizeInput('15'), 15)
-assert.equal(parseSizeInput('12,5'), 12.5)
-assert.equal(parseSizeInput('999'), null)
-assert.equal(parseSizeInput('abc'), null)
 assert.equal(clampSize(1), SIZE_MIN)
 assert.equal(clampSize(Number.NaN), SIZE_MIN)
 assert.equal(clampSize(12.3), 12.5)

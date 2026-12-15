@@ -40,18 +40,6 @@ export function linkedSize(
   return { width: derivedSize(h * ratio), height: h }
 }
 
-/**
- * Typed size text → edge length, or null while the text is not yet a usable
- * value (empty, partial like "1" on the way to "15", or out of range).
- */
-export function parseSizeInput(text: string): number | null {
-  const t = text.trim().replace(',', '.')
-  if (t === '') return null
-  const v = Number(t)
-  if (!Number.isFinite(v) || v < SIZE_MIN || v > SIZE_MAX) return null
-  return v
-}
-
 /** Angle in radians wrapped to (−π, π]. */
 export function wrapRotation(rad: number): number {
   if (!Number.isFinite(rad)) return 0

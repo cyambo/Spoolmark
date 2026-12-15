@@ -6,7 +6,7 @@
  * server, and only when the user asks to load one.
  */
 
-import type { StickerText, TextFontSource } from '../types'
+import type { TextFontSource } from '../types'
 
 export type { TextFontSource }
 
@@ -224,12 +224,4 @@ export async function loadFontFile(file: File): Promise<string> {
   }
   document.fonts.add(face)
   return family
-}
-
-/** CSS font-family for a text sticker's font (built-in label or family name). */
-export function stickerTextFontCss(text: Pick<StickerText, 'fontSource' | 'fontName'>): string {
-  if (text.fontSource === 'builtin') {
-    return (BUILTIN_TEXT_FONTS.find((f) => f.label === text.fontName) ?? BUILTIN_TEXT_FONTS[0]!).css
-  }
-  return familyToCss(text.fontName)
 }

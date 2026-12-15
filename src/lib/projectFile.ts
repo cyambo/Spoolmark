@@ -6,7 +6,6 @@ import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stic
  * 1: stickers were stored in a centered, 80 mm-normalized model space.
  */
 export const PROJECT_VERSION = 2 as const
-export const PROJECT_MIME = 'application/x-spoolmark-project+json'
 
 export interface SpoolmarkProject {
   version: typeof PROJECT_VERSION

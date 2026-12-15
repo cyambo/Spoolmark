@@ -85,10 +85,6 @@ export function nearestLabIndex(target: Lab, paletteLab: Lab[]): number {
   return best
 }
 
-export function nearestColorIndex(target: Rgb, palette: Rgb[]): number {
-  return nearestLabIndex(rgbToLab(target), palette.map(rgbToLab))
-}
-
 export async function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -504,78 +500,6 @@ export function selectMixIndicesForPixels(
   }
 
   return [...selected].sort((a, b) => a - b)
-}
-
-/**
- * Sample a sticker into a grid of palette indices.
- * Transparent pixels become -1 (skip).
- */
-export async function quantizeStickerToPalette(
-  imageDataUrl: string,
-  paletteHex: string[],
-  gridW: number,
-  gridH: number,
-  maxColors: number,
-): Promise<Int16Array> {
-  const img = await loadImage(imageDataUrl)
-  const canvas = document.createElement('canvas')
-  canvas.width = gridW
-  canvas.height = gridH
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) throw new Error('Canvas unavailable')
-  ctx.drawImage(img, 0, 0, gridW, gridH)
-  const { data } = ctx.getImageData(0, 0, gridW, gridH)
-
-  const palette = paletteHex.map(hexToRgb)
-  const paletteLab = palette.map(rgbToLab)
-  const counts = new Array(palette.length).fill(0)
-  const raw = new Int16Array(gridW * gridH)
-
-  const nearest = new Map<number, number>()
-  for (let i = 0; i < raw.length; i++) {
-    const o = i * 4
-    const a = data[o + 3]
-    if (a < 24) {
-      raw[i] = -1
-      continue
-    }
-    const key = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2]
-    let idx = nearest.get(key)
-    if (idx == null) {
-      idx = nearestLabIndex(rgbToLab({ r: data[o], g: data[o + 1], b: data[o + 2] }), paletteLab)
-      nearest.set(key, idx)
-    }
-    raw[i] = idx
-    counts[idx]++
-  }
-
-  if (palette.length <= maxColors) return raw
-
-  const ranked = counts
-    .map((count, index) => ({ count, index }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, maxColors)
-    .map((x) => x.index)
-
-  const rankOf = new Map(ranked.map((p, r) => [p, r]))
-  const reducedLab = ranked.map((i) => paletteLab[i])
-
-  for (let i = 0; i < raw.length; i++) {
-    if (raw[i] < 0) continue
-    const r = rankOf.get(raw[i])
-    if (r != null) {
-      raw[i] = r
-      continue
-    }
-    const o = i * 4
-    raw[i] = nearestLabIndex(rgbToLab({ r: data[o], g: data[o + 1], b: data[o + 2] }), reducedLab)
-  }
-
-  const remapped = new Int16Array(raw.length)
-  for (let i = 0; i < raw.length; i++) {
-    remapped[i] = raw[i] < 0 ? -1 : ranked[raw[i]]
-  }
-  return remapped
 }
 
 /** Posterize an image onto a mix palette; returns a PNG data URL (apparent colors). */

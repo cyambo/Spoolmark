@@ -227,16 +227,6 @@ export async function acquireTd1sPort(options?: {
   }
 }
 
-/** @deprecated Prefer acquireTd1sPort — kept for older call sites. */
-export async function requestTd1sPort(options?: { anyPort?: boolean }): Promise<SerialPort> {
-  return acquireTd1sPort({ forcePrompt: true, onStatus: undefined }).then(async (port) => {
-    if (!options?.anyPort && !isTd1sUsbPort(port)) {
-      // Still allow; some OS builds omit usbVendorId on getInfo until open.
-    }
-    return port
-  })
-}
-
 function abortError(): Error {
   const err = new Error('TD-1 scan cancelled')
   err.name = 'AbortError'
