@@ -203,19 +203,29 @@ body.resizing-sidebar {
 
 .brand {
   padding: 0.35rem 0.15rem 0.5rem;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.6rem;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.4rem;
+  container-type: inline-size;
 }
 
+.brand-logo {
+  width: 2.2rem;
+  height: 2.2rem;
+  color: var(--accent);
+}
+
+/* The wordmark sits beside the logo; the tagline runs under both. */
 .brand-text {
-  min-width: 0;
+  display: contents;
 }
 
 .brand-mark {
   font-family: var(--font-body);
-  font-size: 1.7rem;
+  /* Shrinks with a narrow left column so the Help button stays in view. */
+  font-size: clamp(1.1rem, 8.5cqi, 1.5rem);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -223,11 +233,22 @@ body.resizing-sidebar {
   color: var(--accent);
 }
 
+/* In a narrow left column the Help button keeps only its ? icon. */
+@container (max-width: 270px) {
+  .help-button-label {
+    display: none;
+  }
+
+  .help-button {
+    padding: 0.35rem;
+  }
+}
+
 .brand-sub {
-  margin-top: 0.25rem;
+  grid-column: 1 / -1;
+  grid-row: 2;
   color: var(--muted);
-  font-size: 0.78rem;
-  white-space: nowrap;
+  font-size: 0.8rem;
 }
 
 .theme-toggle {
