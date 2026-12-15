@@ -98,6 +98,15 @@ body,
   user-select: none;
 }
 
+.axis-gizmo {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+}
+
 .viewer .view-cube canvas {
   cursor: inherit;
 }

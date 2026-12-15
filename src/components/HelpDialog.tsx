@@ -184,6 +184,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that view.
           </li>
           <li>
+            The <strong>axes</strong> at the top right turn with the model and show its X (red), Y
+            (green) and Z (blue) directions. For STL and 3MF files these are the printer's axes,
+            with Z pointing up from the bed.
+          </li>
+          <li>
             <strong>Reset view</strong> (Model panel) turns the model back to the top view at its
             normal size, centred.
           </li>

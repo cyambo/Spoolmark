@@ -6,6 +6,7 @@ import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
+import { AxisGizmo } from './AxisGizmo'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
@@ -164,6 +165,7 @@ export function Viewer({
         />
       </Canvas>
         <ViewCube group={modelGroup} />
+        <AxisGizmo group={modelGroup} kind={kind} />
       </ViewerErrorBoundary>
 
       {!modelUrl && (
