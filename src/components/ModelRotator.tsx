@@ -8,6 +8,7 @@ import {
   numpadTurn,
   oppositeView,
   orientationFacing,
+  orientationStanding,
   screenAxes,
   startViewTween,
   stepViewTween,
@@ -55,6 +56,7 @@ export function ModelRotator({
   resetToken = 0,
   onModifierWheel,
   modelKey = null,
+  standUp = null,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
@@ -66,6 +68,11 @@ export function ModelRotator({
   onModifierWheel?: (deltaY: number) => boolean
   /** Changes when a different model loads. */
   modelKey?: string | null
+  /**
+   * Each new token turns the view smoothly so `up` (display space) is up on
+   * screen: the model as it sits on the bed.
+   */
+  standUp?: { up: [number, number, number]; token: number } | null
 }) {
   const { gl, size, camera } = useThree()
   const drag = useRef<DragAction | null>(null)
@@ -104,6 +111,18 @@ export function ModelRotator({
       startViewTween(group.current, homeView(hasModel.current))
     }
   }, [resetToken, group])
+
+  // Only a new token turns the view; the direction is read when it arrives.
+  const standToken = standUp?.token ?? 0
+  const standDir = useRef(standUp?.up ?? null)
+  useEffect(() => {
+    standDir.current = standUp?.up ?? null
+  })
+  useEffect(() => {
+    const up = standDir.current
+    if (!standToken || !up || !group.current) return
+    startViewTween(group.current, orientationStanding(new THREE.Vector3(...up)), 420)
+  }, [standToken, group])
 
   useEffect(() => {
     const el = gl.domElement

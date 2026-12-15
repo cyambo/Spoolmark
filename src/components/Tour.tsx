@@ -81,7 +81,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-colour
-        GLB.
+        GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
+        strength and supports in the slicer.
       </p>
     ),
   },

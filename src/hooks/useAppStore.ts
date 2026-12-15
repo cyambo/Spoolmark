@@ -63,6 +63,7 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
+import type { Vec3 } from '../lib/printOrientation'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -283,6 +284,10 @@ export function useAppStore() {
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
+  /** Direction (file coordinates) the 3MF prints facing up; null = the file's +Z. */
+  const [printUp, setPrintUpState] = useState<Vec3 | null>(null)
+  /** Bumped to turn the view so the print's up is up on screen. */
+  const [printViewToken, setPrintViewToken] = useState(0)
   /** A model chosen while stickers are placed, waiting on "Replace model?". */
   const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
@@ -815,6 +820,8 @@ export function useAppStore() {
       if (kept.length) {
         syncHistoryFlags()
       } else {
+        // A new model starts in its own orientation; a project's model keeps the project's.
+        setPrintUpState(null)
         resetStickers([])
         setSelectedStickerId(null)
       }
@@ -1430,6 +1437,12 @@ export function useAppStore() {
     )
   }, [clearPlacement, stampGrouping, mergeStickers])
 
+  /** Set (or clear, with null) the print orientation, and show it in the view. */
+  const setPrintUp = useCallback((up: Vec3 | null) => {
+    setPrintUpState(up)
+    setPrintViewToken((t) => t + 1)
+  }, [])
+
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
     setStatus('View reset')
@@ -1444,6 +1457,7 @@ export function useAppStore() {
       stickers: cloneStickers(stickers),
       modelName,
       modelDataUrl,
+      printUp,
     }
   }, [
     slicerTarget,
@@ -1452,6 +1466,7 @@ export function useAppStore() {
     stickers,
     modelName,
     modelDataUrl,
+    printUp,
   ])
 
   /** Opens a project; resolves with the object URL of its model (null when it has none). */
@@ -1512,6 +1527,7 @@ export function useAppStore() {
       setModelDataUrl(project.modelDataUrl)
       setModelUrl(nextUrl)
       setModelKind(nextKind)
+      setPrintUpState(project.printUp ?? null)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
       setMergeOffer(null)
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
@@ -1549,6 +1565,9 @@ export function useAppStore() {
     modelUrl,
     modelName,
     modelKind,
+    printUp,
+    setPrintUp,
+    printViewToken,
     filamentSlotCount,
     setFilamentSlotCount,
     filaments,

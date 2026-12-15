@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
-import { buildDirectionFor, stickersWithPrintIssues } from '../../hooks/useStickerCheck'
+import {
+  buildDirectionFor,
+  stickerFaceSamples,
+  stickersWithPrintIssues,
+} from '../../hooks/useStickerCheck'
+import { autoOrient, describeUp, type Vec3 } from '../../lib/printOrientation'
 import { exportPrintable3mf } from '../../lib/export3mf'
 import { exportPrintableGlb } from '../../lib/exportGlb'
 import { modelBaseName } from '../../lib/loadModelGeometry'
@@ -25,6 +30,7 @@ export function ExportPanel({
   onHelp: OpenHelp
 }) {
   const [exporting, setExporting] = useState(false)
+  const [orienting, setOrienting] = useState(false)
   // GLB export turns the model to glTF's +Y up from the file's own up axis.
   const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
 
@@ -36,7 +42,7 @@ export function ExportPanel({
       filaments: store.filaments,
       objectFilament,
       nozzleMm: store.nozzleMm,
-      build: buildDirectionFor(store.modelKind, store.slicerTarget),
+      build: buildDirectionFor(store.printUp, store.slicerTarget),
     })
     if (!names.length) return ''
     const list =
@@ -67,6 +73,7 @@ export function ExportPanel({
         slicer: store.slicerTarget,
         printer: store.printer,
         nozzleMm: store.nozzleMm,
+        printUp: store.printUp,
         filename: `${baseName}-stickers.3mf`,
       })
       const warn =
@@ -95,6 +102,46 @@ export function ExportPanel({
       store.setStatus(err instanceof Error ? err.message : 'Export failed')
     } finally {
       setExporting(false)
+    }
+  }
+
+  /** Turn the print so the stickers print best (mixes facing up, nothing facing down). */
+  const doAutoOrient = async () => {
+    if (!geometry) return
+    setOrienting(true)
+    try {
+      store.setStatus('Finding the best way up for the stickers…')
+      const samples = await stickerFaceSamples({
+        stickers: store.stickers,
+        geometry,
+        filaments: store.filaments,
+        objectFilament,
+        layeredMixes: store.slicerTarget !== 'prusa',
+      })
+      const result = autoOrient({
+        geometry,
+        samples,
+        stickerNormals: store.stickers.map((s) => s.normal as Vec3),
+        current: store.printUp,
+      })
+      const pct = (x: number) => `${Math.round(x * 100)}%`
+      const bed = result.smallBedContact
+        ? ' · little of the model touches the bed this way: it may need supports, a brim or a raft'
+        : ''
+      if (result.unchanged) {
+        store.setStatus(`Auto orient: the current way up already suits the stickers best${bed}`)
+        return
+      }
+      const isFile = Math.abs(result.up[2] - 1) < 1e-6
+      store.setPrintUp(isFile ? null : result.up)
+      const down = result.downShare > 0 ? ` · ${pct(result.downShare)} faces down` : ''
+      store.setStatus(
+        `Auto orient: ${describeUp(result.up)} now faces up · ${pct(result.mixedUpShare)} of mixed colours face up${down}${bed} — check strength and supports in the slicer`,
+      )
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'Auto orient failed')
+    } finally {
+      setOrienting(false)
     }
   }
 
@@ -129,6 +176,43 @@ export function ExportPanel({
 
   return (
     <Panel title="Export" help="export" onHelp={onHelp} className="export">
+      <p className="hint">Print orientation</p>
+      <div className="mode-row" role="group" aria-label="Print orientation">
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!geometry || !store.stickers.length || orienting || exporting}
+          onClick={doAutoOrient}
+        >
+          {orienting ? 'Orienting…' : 'Auto orient'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!geometry}
+          onClick={() => store.setPrintUp(store.printUp)}
+        >
+          Show on bed
+        </button>
+        {store.printUp && (
+          <button type="button" className="btn ghost" onClick={() => store.setPrintUp(null)}>
+            Use file orientation
+          </button>
+        )}
+      </div>
+      <p className="hint">
+        {store.printUp
+          ? `The 3MF is turned so ${describeUp(store.printUp)} faces up.`
+          : 'The 3MF prints the way up the file is (its +Z up).'}{' '}
+        Auto orient turns it so the stickers print best: mixed colours facing up, nothing facing
+        down.
+      </p>
+      {store.printUp && (
+        <p className="hint warn" role="note">
+          Turned for the stickers only. It may not be the best way up for strength, supports or bed
+          adhesion: check it in the slicer before printing.
+        </p>
+      )}
       <button
         type="button"
         className="btn primary wide"

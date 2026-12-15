@@ -382,8 +382,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
             look like the preview. Pure filaments print evenly everywhere. For stickers on walls,
             use a low <strong>Mix colors</strong>, set mixes in <strong>Colours</strong> to print as
-            a single filament, or place the sticker on a top face. Print check marks the cells it
-            affects (not for PrusaSlicer, which prints every mix as a solid filament).
+            a single filament, or place the sticker on a top face. If the part can print lying on
+            its side, the best fix is often to turn it so the sticker faces up{' '}
+            (<strong>Auto orient</strong> in the Export panel, or in the slicer): the mixes then
+            blend as they do in the preview. Print check marks the cells it affects (not for
+            PrusaSlicer, which prints every mix as a solid filament).
           </li>
         </ul>
       )
@@ -505,6 +508,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'export':
       return (
         <dl className="help-defs">
+          <dt>Print orientation</dt>
+          <dd>
+            Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z
+            up). <strong>Auto orient</strong> turns it so the stickers print best: mixed colours
+            facing up, where the layers blend, and as little as possible facing down onto supports
+            or the bed. Pure-filament stickers print fine on walls, so on their own they don't move
+            the model. Among equally good ways up it keeps the current one, or else picks the one
+            with the most model flat on the bed. It only looks at the stickers: check strength,
+            supports and bed adhesion in the slicer, which may be better another way up. The view
+            turns to show the model as it will sit on the bed; <strong>Show on bed</strong> does
+            that again, and <strong>Use file orientation</strong> goes back to the file's own way
+            up. Print check measures steep faces against this orientation. It is saved with the
+            project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
+          </dd>
           <dt>Download 3MF</dt>
           <dd>
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if

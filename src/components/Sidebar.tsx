@@ -176,8 +176,8 @@ function StickersPanel({
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
   const build = useMemo(
-    () => buildDirectionFor(store.modelKind, store.slicerTarget),
-    [store.modelKind, store.slicerTarget],
+    () => buildDirectionFor(store.printUp, store.slicerTarget),
+    [store.printUp, store.slicerTarget],
   )
   const selectedCheck = useStickerCheck({
     sticker: store.selectedSticker,

@@ -375,7 +375,7 @@ export function describePrintCheck(check: PrintCheck): string[] {
   }
   if (check.steepMixCells) {
     out.push(
-      `Mixed colours on a steep face (${percent(check.steepMixCells, check.printedCells)} of the sticker): the slicer blends a mix by alternating filaments layer by layer, so on a wall it prints as fine horizontal stripes rather than an even colour. Use fewer Mix colors, pin those colours to a single filament in Colours, or place the sticker on a top face.`,
+      `Mixed colours on a steep face (${percent(check.steepMixCells, check.printedCells)} of the sticker): the slicer blends a mix by alternating filaments layer by layer, so on a wall it prints as fine horizontal stripes rather than an even colour. Use fewer Mix colors, pin those colours to a single filament in Colours, or place the sticker on a top face. If the part can print on its side, turn it so the sticker faces up (Auto orient under Export, or in the slicer): mixes blend evenly there.`,
     )
   }
   return out

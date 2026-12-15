@@ -114,6 +114,16 @@ export type ModelDisplayTransform = {
   position: [number, number, number]
 }
 
+/** A direction in file coordinates, turned into the viewer's display space (Y up). */
+export function fileToDisplayDir(
+  dir: [number, number, number],
+  kind: ModelKind,
+): [number, number, number] {
+  // The same turn about X as modelDisplayTransform: Z-up files stand upright.
+  if (kind === 'obj') return [dir[0], dir[1], dir[2]]
+  return [dir[0], dir[2], -dir[1]]
+}
+
 /**
  * View-only transform: turn Z-up STLs and 3MFs upright, center, and fit to VIEW_SIZE.
  * Never applied to the geometry itself.
