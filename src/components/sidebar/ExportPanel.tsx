@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
-import { stickersWithPrintIssues } from '../../hooks/useStickerCheck'
+import { buildDirectionFor, stickersWithPrintIssues } from '../../hooks/useStickerCheck'
 import { exportPrintable3mf } from '../../lib/export3mf'
 import { exportPrintableGlb } from '../../lib/exportGlb'
 import { modelBaseName } from '../../lib/loadModelGeometry'
@@ -36,6 +36,7 @@ export function ExportPanel({
       filaments: store.filaments,
       objectFilament,
       nozzleMm: store.nozzleMm,
+      build: buildDirectionFor(store.modelKind, store.slicerTarget),
     })
     if (!names.length) return ''
     const list =

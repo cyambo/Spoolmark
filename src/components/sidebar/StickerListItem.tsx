@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { usePosterizedImage } from '../../hooks/usePosterizedImage'
-import { useStickerCheck } from '../../hooks/useStickerCheck'
+import { useStickerCheck, type BuildDirection } from '../../hooks/useStickerCheck'
 import { describePrintCheck, hasPrintIssues } from '../../lib/printCheck'
 import { stickerMatchThicknessMm } from '../../lib/stickerFrame'
 
@@ -16,6 +16,7 @@ export function StickerListItem({
   stickers,
   geometry,
   nozzleMm,
+  build,
   onSelect,
   onMove,
   onToggleHidden,
@@ -32,6 +33,7 @@ export function StickerListItem({
   stickers: AppStore['stickers']
   geometry: THREE.BufferGeometry | null
   nozzleMm: number
+  build?: BuildDirection
   onSelect: () => void
   onMove: (delta: number) => void
   onToggleHidden: () => void
@@ -44,6 +46,7 @@ export function StickerListItem({
     filaments,
     objectFilament,
     nozzleMm,
+    build,
   })
   const warn = hasPrintIssues(check?.check)
   const thumb = usePosterizedImage(

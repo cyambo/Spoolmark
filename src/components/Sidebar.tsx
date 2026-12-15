@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { useStickerCheck } from '../hooks/useStickerCheck'
+import { buildDirectionFor, useStickerCheck } from '../hooks/useStickerCheck'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
@@ -175,6 +175,10 @@ function StickersPanel({
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
+  const build = useMemo(
+    () => buildDirectionFor(store.modelKind, store.slicerTarget),
+    [store.modelKind, store.slicerTarget],
+  )
   const selectedCheck = useStickerCheck({
     sticker: store.selectedSticker,
     stickers: store.stickers,
@@ -182,6 +186,7 @@ function StickersPanel({
     filaments: store.filaments,
     objectFilament,
     nozzleMm: store.nozzleMm,
+    build,
   })
   const rows = useMemo(() => stickerRows(store.stickers), [store.stickers])
   const selectedGroupId = store.selectedSticker?.groupId
@@ -267,6 +272,7 @@ function StickersPanel({
             stickers={store.stickers}
             geometry={geometry}
             nozzleMm={store.nozzleMm}
+            build={build}
             onSelect={() =>
               // Clicking a group's row keeps whichever copy was picked in the view.
               store.setSelectedStickerId(

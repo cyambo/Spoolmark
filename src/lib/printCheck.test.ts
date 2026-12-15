@@ -4,6 +4,7 @@ import {
   describePrintCheck,
   FLAG_GAP,
   FLAG_SPECK,
+  FLAG_STEEP_MIX,
   FLAG_THIN,
   FLAG_THIN_COLOR,
   FLAG_THIN_WALL,
@@ -144,6 +145,23 @@ function grid(rows: string[], cell = 0.2) {
   assert.match(describePrintCheck(check)[0]!, /cut through/)
   // Without a flush depth the walls are ignored.
   assert.equal(checkPrintability(g, 0.4, { colors: true }).thinWallCells, 0)
+}
+
+// Steep-face blends: counted on every printed cell marked, flagged only where
+// nothing else is, and described with the fix.
+{
+  const g = { ...grid(['0000', '0000', '0000', '0000'], 0.4), steepMixed: new Uint8Array(16) }
+  g.steepMixed[5] = 1
+  g.steepMixed[6] = 1
+  const check = checkPrintability(g, 0.4, { colors: true })
+  assert.equal(check.steepMixCells, 2)
+  assert.equal(check.flags[5], FLAG_STEEP_MIX)
+  assert.ok(hasPrintIssues(check))
+  assert.ok(describePrintCheck(check).some((l) => /horizontal stripes/.test(l)))
+  // Without the map nothing is flagged.
+  const plain = checkPrintability(grid(['0000', '0000', '0000', '0000'], 0.4), 0.4, { colors: true })
+  assert.equal(plain.steepMixCells, 0)
+  assert.ok(!hasPrintIssues(plain))
 }
 
 console.log('printCheck.test.ts: ok')
