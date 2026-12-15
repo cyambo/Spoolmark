@@ -12,7 +12,6 @@ import {
   type StickerRiser,
   loadImageData,
   sampleImageData,
-  resolveStandardStack,
   type ResolvedStackLayer,
 } from './stickerStack'
 import {
@@ -346,17 +345,19 @@ export function shellsByMix(
 }
 
 /**
- * Full-color textured shell. When `stack` is provided, opaque cells ride an
- * offset stack (lifted by lower stickers covering that surface point).
+ * Full-color textured shell. Pass the sticker's resolved stack `layer` when
+ * it shares the model with other stickers: opaque cells then ride the offset
+ * stack (lifted by lower stickers covering that surface point). Resolve the
+ * stack once for every sticker rather than once per shell.
  */
 export async function buildProjectedTexturedShell(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
-  stack?: { stickers: Sticker[]; objectColorHex: string },
+  layer?: ResolvedStackLayer,
 ): Promise<THREE.BufferGeometry | null> {
   const { inner, outer } = shellOffsets(sticker)
 
-  if (!stack || stack.stickers.length <= 1) {
+  if (!layer) {
     const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     const cells = Int16Array.from(mask, (m) => (m.alpha >= 24 ? 0 : -1))
@@ -364,14 +365,6 @@ export async function buildProjectedTexturedShell(
     return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
   }
 
-  const layers = await resolveStandardStack({
-    baseGeometry,
-    stickers: stack.stickers,
-    objectColorHex: stack.objectColorHex,
-  })
-  const index = stack.stickers.findIndex((s) => s.id === sticker.id)
-  if (index < 0) return null
-  const layer = layers[index]
   const { indices, lifts } = assignmentsForLayer(layer)
   const chamfer = chamferForCells(layer.field, sticker, indices)
   return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
