@@ -373,8 +373,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
             gaps and colour specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
-            and tops or floors smoothed over a groove or
-            ridge.
+            tops or floors smoothed over a groove or ridge, and mixed colours on steep faces.
+          </li>
+          <li>
+            Tops and walls print colour differently. For Orca and Bambu Studio, a mixed colour is
+            printed by switching filaments layer by layer. On a top face you look down through
+            those layers and they blend. On a wall, or any face tilted more than 60° from flat,
+            you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
+            look like the preview. Pure filaments print evenly everywhere. For stickers on walls,
+            use a low <strong>Mix colors</strong>, set mixes in <strong>Colours</strong> to print as
+            a single filament, or place the sticker on a top face. Print check marks the cells it
+            affects (not for PrusaSlicer, which prints every mix as a solid filament).
           </li>
         </ul>
       )

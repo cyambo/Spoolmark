@@ -1,13 +1,19 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { BufferGeometry } from 'three'
-import type { Filament, FilamentMix, Sticker } from '../types'
+import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { hexToRgb } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
 import { mixKey } from '../lib/colorPins'
 import { foldedCellsFor } from '../lib/projectedStickers'
-import { checkPrintability, hasPrintIssues, type PrintCheck } from '../lib/printCheck'
+import {
+  checkPrintability,
+  hasPrintIssues,
+  STEEP_FACE_DOT,
+  type PrintCheck,
+} from '../lib/printCheck'
 import { cellWallThicknessMm, type ResolvedStackLayer } from '../lib/stickerStack'
-import { isInsetSticker, stickerInsetMm } from '../lib/stickerFrame'
+import { isInsetSticker, modelUpAxis, stickerInsetMm } from '../lib/stickerFrame'
+import type { ModelKind } from '../lib/loadModelGeometry'
 import {
   cachedStickerLayer,
   filamentRequestKey,
@@ -61,6 +67,41 @@ function flushWallLeft(wallMm: ArrayLike<number>, lifts: ArrayLike<number>): Flo
   return out
 }
 
+/**
+ * How the print is built, for the steep-face blend check: the model's up
+ * axis (file coordinates) and whether the slicer prints mixes as alternating
+ * layers (Orca, Bambu) rather than as solid slots (Prusa).
+ */
+export type BuildDirection = {
+  up: [number, number, number]
+  layeredMixes: boolean
+}
+
+export function buildDirectionFor(
+  modelKind: ModelKind | null | undefined,
+  slicer: SlicerTarget,
+): BuildDirection {
+  return { up: modelUpAxis(modelKind), layeredMixes: slicer !== 'prusa' }
+}
+
+/** Per cell: 1 where a mixed colour prints on a face steeper than STEEP_FACE_DOT. */
+export function steepMixedCells(layer: ResolvedStackLayer, up: [number, number, number]): Uint8Array {
+  const { field, cells, mixes } = layer
+  const n = field.gridW * field.gridH
+  const out = new Uint8Array(n)
+  const len = Math.hypot(up[0], up[1], up[2]) || 1
+  const [ux, uy, uz] = [up[0] / len, up[1] / len, up[2] / len]
+  for (let i = 0; i < n; i++) {
+    const cell = cells[i]
+    if (!cell || cell.alpha < 24) continue
+    if (mixes[cell.mixIndex]?.isPure !== false) continue
+    const normal = field.hits[i]?.normal
+    if (!normal) continue
+    if (Math.abs(normal.x * ux + normal.y * uy + normal.z * uz) < STEEP_FACE_DOT) out[i] = 1
+  }
+  return out
+}
+
 /** Print check and colour use from a resolved filament layer. */
 export function checkFilamentLayer(
   layer: ResolvedStackLayer,
@@ -68,6 +109,8 @@ export function checkFilamentLayer(
   nozzleMm: number,
   /** Flush stickers: model thickness per cell, to check the pocket's depth against. */
   wallMm?: ArrayLike<number>,
+  /** Build direction; without it, steep-face blends aren't checked. */
+  build?: BuildDirection,
 ): StickerCheck {
   const { field, cells, mixes } = layer
   const n = field.gridW * field.gridH
@@ -120,6 +163,7 @@ export function checkFilamentLayer(
       regions,
       wallMm: wallMm && flushWallLeft(wallMm, layer.lifts),
       folded: foldedCellsFor(field, layer.sticker, layer.lifts),
+      steepMixed: build?.layeredMixes ? steepMixedCells(layer, build.up) : undefined,
     },
     nozzleMm,
     {
@@ -138,11 +182,12 @@ type CheckOptions = {
   filaments: Filament[]
   objectFilament: Filament | null
   nozzleMm: number
+  build?: BuildDirection
 }
 
 /** One sticker's check, now (no settle delay). */
 export async function computeStickerCheck(options: CheckOptions): Promise<StickerCheck> {
-  const { sticker, stickers, geometry, filaments, objectFilament, nozzleMm } = options
+  const { sticker, stickers, geometry, filaments, objectFilament, nozzleMm, build } = options
   const layer = await cachedStickerLayer({
     baseGeometry: geometry,
     stickers,
@@ -152,7 +197,7 @@ export async function computeStickerCheck(options: CheckOptions): Promise<Sticke
   })
   // Flush stickers are cut into the model in the 3MF: check what's left behind.
   const wallMm = isInsetSticker(sticker) ? cellWallThicknessMm(geometry, layer.field) : undefined
-  return checkFilamentLayer(layer, filaments, nozzleMm, wallMm)
+  return checkFilamentLayer(layer, filaments, nozzleMm, wallMm, build)
 }
 
 /** Names of stickers whose print check finds problems (for the export status). */
@@ -183,11 +228,13 @@ export function useStickerCheck(options: {
   filaments: Filament[]
   objectFilament: Filament | null
   nozzleMm: number
+  build?: BuildDirection
 }): StickerCheck | null {
-  const { sticker, stickers, geometry, filaments, objectFilament, nozzleMm } = options
+  const { sticker, stickers, geometry, filaments, objectFilament, nozzleMm, build } = options
+  const buildKey = build ? `${build.up.join(',')}:${build.layeredMixes ? 1 : 0}` : '-'
   const key =
     sticker && geometry
-      ? `${nozzleMm}::${stackRequestKey(stickers, sticker.id, geometry)}::${filamentRequestKey(
+      ? `${nozzleMm}::${buildKey}::${stackRequestKey(stickers, sticker.id, geometry)}::${filamentRequestKey(
           filaments,
           objectFilament,
         )}`
