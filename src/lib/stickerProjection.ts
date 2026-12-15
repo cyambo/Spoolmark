@@ -10,7 +10,7 @@ import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { surfaceGraph } from './surfaceGraph'
 import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
-import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
+import { wrapGrid, wrapLayout } from './stickerWrap'
 
 export interface ProjectionFrame {
   origin: THREE.Vector3
@@ -47,6 +47,11 @@ export interface ProjectionField {
    * layers up.
    */
   overlapLayer?: Uint8Array
+  /**
+   * Wrap only: per cell, 1 where the sheet crumpled onto an earlier part of
+   * itself (an inside corner). Those cells are left out of the sticker.
+   */
+  crumpled?: Uint8Array
 }
 
 
@@ -604,6 +609,7 @@ function wrapStickerField(
     }
   })
   const kept = hits.reduce((n, hit) => n + (hit ? 1 : 0), 0)
+  const { layers, crumpled } = wrapLayout(hits, gridW, gridH, frame.width, frame.height)
   return {
     gridW,
     gridH,
@@ -614,7 +620,8 @@ function wrapStickerField(
     cellH: frame.height / gridH,
     projectorZ: [frame.z.x, frame.z.y, frame.z.z],
     mapping: 'wrap',
-    overlapLayer: wrapOverlapLayers(hits, gridW, gridH, frame.width, frame.height),
+    overlapLayer: layers,
+    crumpled: crumpled.some(Boolean) ? crumpled : undefined,
   }
 }
 
@@ -967,6 +974,7 @@ export function cellSolid(
   gy: number,
   mask?: readonly { alpha: number }[],
 ): boolean {
+  if (field.crumpled?.[gy * field.gridW + gx]) return false
   const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
   // Shells and the preview patch both need a full quad.
   return count === 4 && cellRenderable(field, a!, b!, c!, d!)

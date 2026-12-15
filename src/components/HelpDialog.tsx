@@ -294,6 +294,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             is wider than the way round. It runs right to the rim of thin parts and stops there.
           </li>
           <li>
+            Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls. In
+            the inside corners two parts of the image would land on the same wall: the part nearer
+            where you placed it stays and the other is left out. To keep a sticker on the floor
+            only, make it no bigger than the floor or use <strong>Project</strong>.
+          </li>
+          <li>
             <strong>Don't wrap to back</strong> (Wrap) cuts the sticker where the surface turns more
             than 90° away. It is greyed out on stickers that don't run that far round the model.
           </li>

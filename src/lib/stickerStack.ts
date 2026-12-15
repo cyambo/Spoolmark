@@ -171,6 +171,8 @@ export function fieldCellCenters(field: ProjectionField): ({ c: THREE.Vector3; n
   const out: ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[] = new Array(field.gridW * field.gridH).fill(null)
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
+      // Left out of the sticker (see ProjectionField.crumpled): covers nothing.
+      if (field.crumpled?.[gy * field.gridW + gx]) continue
       const corners = [
         field.hits[gy * cols + gx],
         field.hits[gy * cols + gx + 1],

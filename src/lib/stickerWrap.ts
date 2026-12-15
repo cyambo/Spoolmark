@@ -437,6 +437,8 @@ function walkGrid(
 /** How far a sheet's normal must turn between two cells for one to lap the other. */
 const MIN_LAP_TURN = 1.5 * Math.PI
 
+type LayoutHit = { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null
+
 /**
  * Overlap layer per cell (0 = on the model, 1 = lapping over one layer of
  * itself, …). Cells are laid in order of how far the wrap travelled to reach
@@ -444,13 +446,34 @@ const MIN_LAP_TURN = 1.5 * Math.PI
  * at the same spot facing the same way.
  */
 export function wrapOverlapLayers(
-  hits: ({ point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null)[],
+  hits: LayoutHit[],
   gridW: number,
   gridH: number,
   width: number,
   height: number,
 ): Uint8Array {
+  return wrapLayout(hits, gridW, gridH, width, height).layers
+}
+
+/**
+ * How a wrap lies on the model, per cell: `layers` as in wrapOverlapLayers,
+ * and `crumpled` = 1 where the cell lands on an earlier part of the same
+ * sticker without going round the part to get there. That happens in inside
+ * corners (a tray, a box): a sheet climbs one wall from the floor and also
+ * comes round the corner from the next wall, so two parts of the image meet on
+ * the same face. Vinyl would crease there; printed, the two sheets cut into
+ * each other and show as specks of both colours. The part laid first (nearer
+ * the placement point) stays and the crumpled cells are left out.
+ */
+export function wrapLayout(
+  hits: LayoutHit[],
+  gridW: number,
+  gridH: number,
+  width: number,
+  height: number,
+): { layers: Uint8Array; crumpled: Uint8Array } {
   const layers = new Uint8Array(gridW * gridH)
+  const crumpled = new Uint8Array(gridW * gridH)
   const cols = gridW + 1
   const cellW = width / gridW
   const cellH = height / gridH
@@ -482,7 +505,7 @@ export function wrapOverlapLayers(
       cells.push({ index: gy * gridW + gx, gx, gy, c, n, order })
     }
   }
-  if (!cells.length) return layers
+  if (!cells.length) return { layers, crumpled }
 
   // A lap means the sheet went round the part between the two cells, so its
   // normal turned all the way round on the way. Where a wrap bunches up on a
@@ -530,6 +553,7 @@ export function wrapOverlapLayers(
     const hy = Math.floor(cell.c.y / hashSize)
     const hz = Math.floor(cell.c.z / hashSize)
     let layer = 0
+    let crumple = false
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         for (let dz = -1; dz <= 1; dz++) {
@@ -541,15 +565,24 @@ export function wrapOverlapLayers(
             }
             if (other.n.dot(cell.n) < 0.5) continue
             if (other.c.distanceToSquared(cell.c) > radius * radius) continue
+            if (!turnsRound(other, cell)) {
+              // Same layer, same spot, no lap: a crumple (see wrapLayout).
+              if (layers[other.index] === layer) crumple = true
+              continue
+            }
             if (layers[other.index] + 1 <= layer) continue
-            if (!turnsRound(other, cell)) continue
             layer = layers[other.index] + 1
           }
         }
       }
     }
+    if (crumple && layer === 0) {
+      // Left out, and not placed: later cells meet the part that stays.
+      crumpled[cell.index] = 1
+      continue
+    }
     layers[cell.index] = Math.min(255, layer)
     placed(cell)
   }
-  return layers
+  return { layers, crumpled }
 }
