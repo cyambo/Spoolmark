@@ -312,12 +312,6 @@ export function topBrands(swatches: FilamentColorsSwatch[], n = 8): string[] {
 export async function loadFilamentColorsCatalog(
   fetchImpl: typeof fetch = fetch,
 ): Promise<FilamentColorsSwatch[]> {
-  return loadSnapshot(fetchImpl)
-}
-
-async function loadSnapshot(
-  fetchImpl: typeof fetch = fetch,
-): Promise<FilamentColorsSwatch[]> {
   if (!snapshotPromise) {
     snapshotPromise = (async () => {
       const res = await fetchImpl(FILAMENTCOLORS_SNAPSHOT_URL, {

@@ -1,15 +1,7 @@
 /** Image helpers for sticker parity features (flip, bg drop, flatten, text, SVG). */
 
+import { loadImage } from './color'
 import { flattenPixels } from './flattenImage'
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Failed to load image'))
-    img.src = src
-  })
-}
 
 function canvasToPngDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')

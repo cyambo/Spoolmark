@@ -12,6 +12,7 @@ import {
   colorDistance,
   estimateTd,
   hexToRgb,
+  rgbToHex,
   rgbToLab,
   selectMixIndicesForPixels,
   transmissionThrough,
@@ -60,6 +61,17 @@ function testEstimateTdMatchesLibrary() {
   const median = log2Err[log2Err.length >> 1]
   assert.ok(within2 >= 0.5, `within 2× for ${(within2 * 100).toFixed(0)}%`)
   assert.ok(median < 1, `median |log2 error| ${median.toFixed(2)}`)
+}
+
+function testHexToRgbBadInput() {
+  assert.deepEqual(hexToRgb('#1a2B3c'), { r: 0x1a, g: 0x2b, b: 0x3c })
+  assert.deepEqual(hexToRgb('#abc'), { r: 0xaa, g: 0xbb, b: 0xcc })
+  // Not a colour: a usable grey instead of NaN channels ("#NANNANNAN").
+  for (const bad of ['', '#', 'nope', '#12345g', 'rgb(1,2,3)']) {
+    const rgb = hexToRgb(bad)
+    assert.ok([rgb.r, rgb.g, rgb.b].every(Number.isFinite), `${bad} → ${JSON.stringify(rgb)}`)
+    assert.equal(rgbToHex(rgb), '#CCCCCC')
+  }
 }
 
 function testLabRoundTripSanity() {
@@ -192,6 +204,7 @@ const tests: [string, () => void][] = [
   ['estimateTdVividMoreTranslucentThanGrey', testEstimateTdVividMoreTranslucentThanGrey],
   ['estimateTdBounded', testEstimateTdBounded],
   ['estimateTdMatchesLibrary', testEstimateTdMatchesLibrary],
+  ['hexToRgbBadInput', testHexToRgbBadInput],
   ['labRoundTripSanity', testLabRoundTripSanity],
   ['labDistancePreferPerceptual', testLabDistancePreferPerceptual],
   ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],

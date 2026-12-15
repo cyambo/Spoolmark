@@ -165,10 +165,8 @@ export async function exportPrintableGlb(options: {
     onlyVisible: false,
   })
 
-  const blob =
-    result instanceof ArrayBuffer
-      ? new Blob([result], { type: 'model/gltf-binary' })
-      : new Blob([JSON.stringify(result)], { type: 'model/gltf+json' })
+  // binary: true always yields the GLB as an ArrayBuffer.
+  const blob = new Blob([result as ArrayBuffer], { type: 'model/gltf-binary' })
 
   downloadBlob(blob, filename)
 

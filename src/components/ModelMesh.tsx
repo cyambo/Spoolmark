@@ -152,7 +152,6 @@ export function ModelMesh({
   useEffect(() => {
     let cancelled = false
     let loaded: THREE.BufferGeometry | null = null
-    const loadId = `${kind}:${url}`
     void (async () => {
       try {
         const geo = await loadModelGeometry(url, kind)
@@ -176,8 +175,6 @@ export function ModelMesh({
     return () => {
       cancelled = true
       loaded?.dispose()
-      // Drop stale geometry when url/kind changes (loadId keeps intent clear).
-      void loadId
     }
   }, [url, kind])
 
