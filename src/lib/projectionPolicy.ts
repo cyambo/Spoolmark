@@ -1,33 +1,14 @@
 /**
  * Shared surface-band policy for sticker projection.
  *
- * Preview (Decal or field patch) and export shells all reason about the same
- * "near surface under the sticker plane" concept. Keep the magic numbers here
- * so depth fences, facing gates, and right-angle drip rejection stay in sync.
+ * The preview patch and export shells all reason about the same "near
+ * surface under the sticker plane" concept. Keep the depth fences and facing
+ * gates here so they stay in sync.
  */
 
 /** How far past measured surface depth a hit/triangle may still be accepted. */
 export function surfaceDepthLimit(maxSurfaceDepth: number): number {
   return maxSurfaceDepth * 1.15 + 0.75
-}
-
-/** Allow ridges that poke above the sticker plane (negative depth). */
-export function ridgeAllowance(maxSurfaceDepth: number): number {
-  return Math.max(2.5, maxSurfaceDepth * 0.35 + 0.75)
-}
-
-/**
- * Depth band near the sticker plane where orthogonal walls are treated as
- * right-angle drip (tray rims, cabin corners), not groove walls.
- */
-export function nearPlaneLimit(maxSurfaceDepth: number): number {
-  return Math.max(1.35, maxSurfaceDepth * 0.4)
-}
-
-/** Minimum facing (n·projectorZ) inside the near-plane band. */
-export function cornerFacingMin(wrapDeg: number): number {
-  const wrapDot = Math.cos((wrapDeg * Math.PI) / 180)
-  return Math.max(wrapDot, Math.cos((50 * Math.PI) / 180))
 }
 
 /** Looser facing floor for confirmed groove-wall hits under overhangs. */

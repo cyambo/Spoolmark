@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict'
 import {
-  cornerFacingMin,
-  nearPlaneLimit,
-  ridgeAllowance,
   selectSurfaceBandDepth,
   surfaceDepthLimit,
 } from './projectionPolicy'
 
+/** Seeded PRNG (mulberry32): the noisy depths are the same on every run. */
+function seededRandom(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 function testSurfaceBandHelpers() {
   assert.ok(surfaceDepthLimit(10) > 10)
-  assert.ok(ridgeAllowance(1) >= 2.5)
-  assert.ok(nearPlaneLimit(10) >= 1.35)
-  assert.ok(cornerFacingMin(110) > 0.5)
 }
 
 /** Smooth groove depths stay continuous — no false bimodal cut. */
@@ -25,9 +29,10 @@ function testGrooveDepthsStayContinuous() {
 
 /** Near wall + far cabin interior must cut at the gap. */
 function testBimodalHollowCutsFarWall() {
+  const random = seededRandom(1)
   const depths = [
-    ...Array.from({ length: 30 }, () => 0.4 + Math.random() * 0.8),
-    ...Array.from({ length: 12 }, () => 18 + Math.random() * 4),
+    ...Array.from({ length: 30 }, () => 0.4 + random() * 0.8),
+    ...Array.from({ length: 12 }, () => 18 + random() * 4),
   ].sort((a, b) => a - b)
   const band = selectSurfaceBandDepth(depths)
   assert.equal(band.bimodal, true)
@@ -60,8 +65,9 @@ function testLongTailClampOnHugeFootprint() {
 
 /** Flat tray with a few right-angle wall hits must clamp. */
 function testFlatTrayClampsWallHits() {
+  const random = seededRandom(2)
   const depths = [
-    ...Array.from({ length: 40 }, () => 0.2 + Math.random() * 0.6),
+    ...Array.from({ length: 40 }, () => 0.2 + random() * 0.6),
     6.5,
     8.2,
     9.1,
