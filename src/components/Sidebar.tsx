@@ -90,65 +90,6 @@ export function Sidebar({
           onHelp={onOpenHelp}
         />
 
-        <footer className="sidebar-footer">
-          <div className="theme-toggle" role="radiogroup" aria-label="Theme">
-            <span className="theme-toggle-label">Theme</span>
-            {THEME_OPTIONS.map(([value, label, hint]) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={themePreference === value}
-                className={`chip${themePreference === value ? ' on' : ''}`}
-                title={hint}
-                onClick={() => onThemePreference(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <p>
-            Free software under{' '}
-            <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">
-              AGPL-3.0-or-later
-            </a>
-            {' · '}
-            <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
-              Source code
-            </a>
-            {' · '}
-            <a
-              href={bugReportUrl({
-                version: __APP_VERSION__,
-                commit: __APP_COMMIT__,
-                slicerTarget: store.slicerTarget,
-                modelKind: store.modelKind,
-                stickerCount: store.stickers.length,
-                filamentCount: store.filaments.length,
-                userAgent: navigator.userAgent,
-                webSerial: isWebSerialSupported(),
-                location: window.location.origin + window.location.pathname,
-              })}
-              target="_blank"
-              rel="noreferrer"
-              title="Opens a new GitHub issue with diagnostics filled in. Nothing is sent until you submit it."
-            >
-              Report a bug
-            </a>
-            {' · '}
-            <a
-              href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Notices
-            </a>
-            {' · '}
-            <span className="app-version" title={`Build ${__APP_COMMIT__}`}>
-              v{__APP_VERSION__}
-            </span>
-          </p>
-        </footer>
       </aside>
       <aside className="sidebar sidebar-right" aria-label="Stickers">
         <StickersPanel
@@ -158,9 +99,99 @@ export function Sidebar({
           td1={td1}
           onHelp={onOpenHelp}
         />
-        {store.status && <p className="status">{store.status}</p>}
+        <SystemPanel
+          store={store}
+          onHelp={onOpenHelp}
+          themePreference={themePreference}
+          onThemePreference={onThemePreference}
+        />
       </aside>
     </>
+  )
+}
+
+/**
+ * Status messages, the theme switch and the licence line, folded shut at the
+ * bottom of the right column until opened.
+ */
+function SystemPanel({
+  store,
+  onHelp,
+  themePreference,
+  onThemePreference,
+}: {
+  store: AppStore
+  onHelp: OpenHelp
+  themePreference: ThemePreference
+  onThemePreference: (next: ThemePreference) => void
+}) {
+  return (
+    <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
+      {store.status ? (
+        <p className="status" role="status">
+          {store.status}
+        </p>
+      ) : (
+        <p className="hint">No messages yet.</p>
+      )}
+      <div className="theme-toggle" role="radiogroup" aria-label="Theme">
+        <span className="theme-toggle-label">Theme</span>
+        {THEME_OPTIONS.map(([value, label, hint]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={themePreference === value}
+            className={`chip${themePreference === value ? ' on' : ''}`}
+            title={hint}
+            onClick={() => onThemePreference(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="system-legal">
+        Free software under{' '}
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">
+          AGPL-3.0-or-later
+        </a>
+        {' · '}
+        <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
+          Source code
+        </a>
+        {' · '}
+        <a
+          href={bugReportUrl({
+            version: __APP_VERSION__,
+            commit: __APP_COMMIT__,
+            slicerTarget: store.slicerTarget,
+            modelKind: store.modelKind,
+            stickerCount: store.stickers.length,
+            filamentCount: store.filaments.length,
+            userAgent: navigator.userAgent,
+            webSerial: isWebSerialSupported(),
+            location: window.location.origin + window.location.pathname,
+          })}
+          target="_blank"
+          rel="noreferrer"
+          title="Opens a new GitHub issue with diagnostics filled in. Nothing is sent until you submit it."
+        >
+          Report a bug
+        </a>
+        {' · '}
+        <a
+          href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Notices
+        </a>
+        {' · '}
+        <span className="app-version" title={`Build ${__APP_COMMIT__}`}>
+          v{__APP_VERSION__}
+        </span>
+      </p>
+    </Panel>
   )
 }
 

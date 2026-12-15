@@ -15,6 +15,7 @@ export type HelpTopicId =
   | 'export'
   | 'keys'
   | 'privacy'
+  | 'system'
 
 /** Topics in the help screen; `sub` ones are the selected sticker's sections. */
 const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
@@ -31,6 +32,7 @@ const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
   { id: 'export', label: 'Export' },
   { id: 'keys', label: 'Shortcuts' },
   { id: 'privacy', label: 'Privacy & files' },
+  { id: 'system', label: 'System' },
 ]
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -202,9 +204,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
           </li>
           <li>
-            <strong>Theme</strong> (at the bottom of the left column) switches between light and
-            dark. <strong>Auto</strong> follows your browser or system setting;{' '}
-            <strong>Light</strong> and <strong>Dark</strong> keep that look on this browser.
+            <strong>Theme</strong> (in the <strong>System</strong> panel at the bottom of the right
+            column) switches between light and dark.
           </li>
         </ul>
       )
@@ -550,8 +551,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Download 3MF</dt>
           <dd>
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
-            asked about multiple parts, load them as separate objects. The status line names any
-            sticker Print check flags.
+            asked about multiple parts, load them as separate objects. The status message in the{' '}
+            <strong>System</strong> panel names any sticker Print check flags.
           </dd>
           <dt>What the 3MF says about each filament</dt>
           <dd>
@@ -585,6 +586,29 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </tbody>
         </table>
       )
+    case 'system':
+      return (
+        <ul>
+          <li>
+            <strong>System</strong> sits at the bottom of the right column and starts folded; click
+            its heading to open it. Open or shut is remembered.
+          </li>
+          <li>
+            The dark box at the top shows the latest status message: what a load, export, scan or
+            placement just did, or why it failed.
+          </li>
+          <li>
+            <strong>Theme</strong> switches between light and dark. <strong>Auto</strong> follows
+            your browser or system setting; <strong>Light</strong> and <strong>Dark</strong> keep
+            that look on this browser.
+          </li>
+          <li>
+            The last line has the licence (<strong>AGPL-3.0-or-later</strong>),{' '}
+            <strong>Source code</strong>, <strong>Report a bug</strong>, third-party{' '}
+            <strong>Notices</strong> and the version you are running.
+          </li>
+        </ul>
+      )
     case 'privacy':
       return (
         <ul>
@@ -613,9 +637,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> at the bottom of the left column. The
-            version you are running is shown at the end of that line, and the bug report includes
-            it.
+            problem? Use <strong>Report a bug</strong> in the <strong>System</strong> panel at the
+            bottom of the right column. The version you are running is shown at the end of that
+            line, and the bug report includes it.
           </li>
         </ul>
       )

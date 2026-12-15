@@ -301,21 +301,25 @@ body.resizing-sidebar {
   color: var(--accent-deep);
 }
 
-.sidebar-footer {
+/* System panel: folded at the bottom of the right column */
+.system-panel {
   margin-top: auto;
-  padding: 0.25rem 0.15rem 0;
+}
+
+.system-legal {
+  margin: 0;
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.4;
 }
 
-.sidebar-footer a {
+.system-legal a {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.sidebar-footer a:hover {
+.system-legal a:hover {
   color: var(--accent-deep);
 }
 
@@ -1767,12 +1771,8 @@ details.trouble[open] summary {
   margin-bottom: 0.35rem;
 }
 
-/* Theme sits in the footer */
-.sidebar-footer .theme-toggle {
-  margin: 0 0 0.45rem;
-}
-
-.sidebar-footer p {
+/* Theme sits in the System panel */
+.system-panel .theme-toggle {
   margin: 0;
 }
 
