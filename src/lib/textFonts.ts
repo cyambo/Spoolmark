@@ -17,9 +17,20 @@ export interface BuiltinFont {
 }
 
 export const BUILTIN_TEXT_FONTS: BuiltinFont[] = [
-  { label: 'IBM Plex Sans', css: '"IBM Plex Sans", system-ui, sans-serif' },
-  { label: 'Fraunces', css: '"Fraunces Variable", Georgia, serif' },
+  { label: 'Google Sans Flex', css: '"Google Sans Flex Variable", system-ui, sans-serif' },
+  { label: 'Playfair Display', css: '"Playfair Display", Georgia, serif' },
 ]
+
+/** Built-in fonts that were renamed, so older projects open with the replacement. */
+const RENAMED_BUILTIN_FONTS: Record<string, string> = {
+  'IBM Plex Sans': 'Google Sans Flex',
+  Fraunces: 'Playfair Display',
+}
+
+/** The current label for a built-in font name saved in a project. */
+export function builtinFontLabel(name: string): string {
+  return RENAMED_BUILTIN_FONTS[name] ?? name
+}
 
 /** Families present on most desktops; offered as suggestions, not a promise. */
 export const COMMON_SYSTEM_FONTS = [

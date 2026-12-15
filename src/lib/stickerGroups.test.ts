@@ -57,7 +57,7 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
     ['a', 'b'],
     'g',
   )
-  const text = { text: 'Hi', color: '#000000', bold: true, fontSource: 'builtin' as const, fontName: 'Fraunces' }
+  const text = { text: 'Hi', color: '#000000', bold: true, fontSource: 'builtin' as const, fontName: 'Playfair Display' }
   const next = applyStickerPatch(list, 'a', { mode: 'inset', width: 40, rotation: 0.3, position: [9, 9, 9], text })
   const [a, b, c] = next
   assert.deepEqual(b!.text, text, 'text is shared by the group')
