@@ -349,7 +349,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Remove specks</strong> works after the match: islands of one colour smaller
             than the area set join the colour they share the longest edge with. The note under it
             gives the area the print check calls a speck for your nozzle; new stickers start there.
-            Separate bits of the sticker (the dot of an i) are its shape and are kept.
+            Separate bits of the sticker (the dot of an i) are its shape and are kept. It also
+            removes halos: a seam one or two cells wide in a colour between the two either side of
+            it (pink where red meets white) takes the nearer of the two. A thin line in a colour of
+            its own (white text on red, a dark outline) stays.
+          </li>
+          <li>
+            How the mixes are chosen: Spoolmark picks the mixes that bring the whole sticker
+            closest to the image, then tries swapping each one for an unused mix and keeps any swap
+            that matches better. A small colour that stands out (a thin outline, a dot of colour
+            in a logo) is kept a mix of its own even when, by area, finer shades of a big area
+            would win the slot.
           </li>
           <li>
             <strong>Colours</strong> lists the colours the match chose, with their share of the

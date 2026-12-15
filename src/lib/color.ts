@@ -561,7 +561,182 @@ export function selectMixIndicesForPixels(
     for (let bi = 0; bi < bins.length; bi++) best[bi] = Math.min(best[bi], dist(bi, bestIdx))
   }
 
+  const pure = palette.map((m) => m.isPure)
+  const counts = bins.map((b) => b.count)
+  refineBySwaps(selected, pure, counts, dist, P)
+  guardAccents(selected, pure, counts, binLab, dist, P)
   return [...selected].sort((a, b) => a - b)
+}
+
+/** Each bin's nearest and second-nearest chosen mix. */
+function nearestTwo(
+  selected: Set<number>,
+  binCount: number,
+  dist: (bi: number, pi: number) => number,
+) {
+  const near = new Int32Array(binCount)
+  const d1 = new Float64Array(binCount)
+  const d2 = new Float64Array(binCount)
+  // An array, not the Set: iterating a Set per bin was most of the time.
+  const chosen = [...selected]
+  for (let bi = 0; bi < binCount; bi++) {
+    let a = Infinity
+    let b = Infinity
+    let ai = -1
+    for (const pi of chosen) {
+      const d = dist(bi, pi)
+      if (d < a) {
+        b = a
+        a = d
+        ai = pi
+      } else if (d < b) b = d
+    }
+    near[bi] = ai
+    d1[bi] = a
+    d2[bi] = b
+  }
+  return { near, d1, d2 }
+}
+
+/** Unused mixes each swap sweep tries: the ones that would help most if added. */
+const SWAP_CANDIDATES = 32
+
+/**
+ * Swap pass after the greedy choice: for each chosen mix (pures stay, they
+ * are physical slots), try unused mixes in its place and keep the swap that
+ * lowers the image's total error most. The greedy order fixes early picks
+ * that later ones made redundant; two sweeps catch most of it. Each sweep
+ * tries the SWAP_CANDIDATES unused mixes that would lower the error most if
+ * added, not all of them: the rest can't beat those once one is removed
+ * (more than rarely), and trying every one made large palettes slow.
+ */
+function refineBySwaps(
+  selected: Set<number>,
+  pure: boolean[],
+  counts: number[],
+  dist: (bi: number, pi: number) => number,
+  P: number,
+) {
+  const B = counts.length
+  for (let sweep = 0; sweep < 2; sweep++) {
+    let changed = false
+    const { d1: now } = nearestTwo(selected, B, dist)
+    const gains: { c: number; gain: number }[] = []
+    for (let c = 0; c < P; c++) {
+      if (selected.has(c)) continue
+      let gain = 0
+      for (let bi = 0; bi < B; bi++) {
+        const d = dist(bi, c)
+        if (d < now[bi]!) gain += (now[bi]! - d) * counts[bi]!
+      }
+      gains.push({ c, gain })
+    }
+    gains.sort((a, b) => b.gain - a.gain)
+    const candidates = gains.slice(0, SWAP_CANDIDATES).map((g) => g.c)
+    for (const s of [...selected]) {
+      if (pure[s]) continue
+      const { near, d1, d2 } = nearestTwo(selected, B, dist)
+      // Error of each bin once s is gone.
+      const without = new Float64Array(B)
+      for (let bi = 0; bi < B; bi++) without[bi] = near[bi] === s ? d2[bi]! : d1[bi]!
+      let bestDelta = -1e-9
+      let bestC = -1
+      for (const c of candidates) {
+        if (selected.has(c)) continue
+        let delta = 0
+        for (let bi = 0; bi < B; bi++) {
+          const nd = Math.min(without[bi]!, dist(bi, c))
+          delta += (nd - d1[bi]!) * counts[bi]!
+        }
+        if (delta < bestDelta) {
+          bestDelta = delta
+          bestC = c
+        }
+      }
+      if (bestC >= 0) {
+        selected.delete(s)
+        selected.add(bestC)
+        changed = true
+      }
+    }
+    if (!changed) break
+  }
+}
+
+/** Least share of the image (by area) a colour needs to be sure of a slot. */
+export const ACCENT_SHARE = 0.003
+/** How far (OKLab ×100) an accent may be from its nearest chosen mix before it gets its own. */
+export const ACCENT_ERROR = 5
+/** Colours this close (OKLab ×100) to a candidate accent count as around it. */
+export const ACCENT_NEIGHBOURHOOD = 4
+
+/**
+ * Accent colours: total error weights colours by area, so a small but
+ * distinct colour (a thin outline, a logo's dot of colour) can lose its slot
+ * to finer steps in a large area. Any colour bin with at least ACCENT_SHARE
+ * of the image that is still more than ACCENT_ERROR from every chosen mix
+ * gets the mix nearest it, in place of the chosen mix whose loss costs
+ * least. Only colours that stand out count: a bin whose near colours
+ * (within ACCENT_NEIGHBOURHOOD) hold fewer pixels than it does. A solid
+ * accent is such a peak; a step of a gradient, or the in-between colours of
+ * soft edges, have as much colour all round them and don't qualify.
+ */
+function guardAccents(
+  selected: Set<number>,
+  pure: boolean[],
+  counts: number[],
+  binLab: Lab[],
+  dist: (bi: number, pi: number) => number,
+  P: number,
+) {
+  const B = counts.length
+  const total = counts.reduce((a, b) => a + b, 0)
+  if (!total) return
+  const guarded = new Set<number>()
+  const order = counts
+    .map((c, bi) => ({ c, bi }))
+    .filter((x) => x.c / total >= ACCENT_SHARE)
+    .filter(({ c, bi }) => {
+      let around = 0
+      for (let bj = 0; bj < B; bj++) {
+        if (bj !== bi && labDistSq(binLab[bi]!, binLab[bj]!) < ACCENT_NEIGHBOURHOOD ** 2) around += counts[bj]!
+      }
+      return around < c
+    })
+    .sort((a, b) => b.c - a.c)
+  for (const { bi } of order) {
+    const { near, d1, d2 } = nearestTwo(selected, B, dist)
+    if (d1[bi]! <= ACCENT_ERROR) continue
+    let c = -1
+    let cd = Infinity
+    for (let pi = 0; pi < P; pi++) {
+      const d = dist(bi, pi)
+      if (d < cd) {
+        cd = d
+        c = pi
+      }
+    }
+    // Only worth a slot if a mix really is much closer.
+    if (c < 0 || selected.has(c) || cd > d1[bi]! * 0.6) continue
+    let drop = -1
+    let dropCost = Infinity
+    for (const s of selected) {
+      if (pure[s] || guarded.has(s)) continue
+      let cost = 0
+      for (let bj = 0; bj < B; bj++) {
+        if (near[bj] !== s) continue
+        cost += (Math.min(d2[bj]!, dist(bj, c)) - d1[bj]!) * counts[bj]!
+      }
+      if (cost < dropCost) {
+        dropCost = cost
+        drop = s
+      }
+    }
+    if (drop < 0) continue
+    selected.delete(drop)
+    selected.add(c)
+    guarded.add(c)
+  }
 }
 
 /** Posterize an image onto a mix palette; returns a PNG data URL (apparent colors). */

@@ -11,6 +11,8 @@ import {
   hexToRgb,
   rgbToLab,
   selectMixIndicesForPixels,
+  matchColorHex,
+  matchDistance,
   transmissionThrough,
 } from './color'
 import type { Filament } from '../types'
@@ -162,9 +164,91 @@ function testGreedySelectionCoversImageColors() {
   assert.equal(selectMixIndicesForPixels(px, palette, 10).length, 3)
 }
 
+function rgbaOf(hexes: string[]): number[] {
+  const px: number[] = []
+  for (const h of hexes) {
+    const { r, g, b } = hexToRgb(h)
+    px.push(r, g, b, 255)
+  }
+  return px
+}
+
+function totalError(px: number[], palette: ReturnType<typeof buildFilamentMixPalette>, picked: number[]) {
+  let e = 0
+  for (let o = 0; o < px.length; o += 4) {
+    const c = { r: px[o]!, g: px[o + 1]!, b: px[o + 2]! }
+    e += Math.min(...picked.map((i) => matchDistance(c, hexToRgb(matchColorHex(palette[i]!)))))
+  }
+  return e
+}
+
+function testSmallAccentKeepsItsSlot() {
+  // A big red-to-white gradient and a 1% patch of a light blue mix: by area
+  // the gradient wants every free slot, but the blue is a distinct colour
+  // the sticker uses and gets one.
+  const filaments: Filament[] = [
+    { id: 'w', name: 'White', color: '#F2F2F0', source: 'manual' },
+    { id: 'r', name: 'Red', color: '#C0392B', source: 'manual' },
+    { id: 'b', name: 'Blue', color: '#1F4FB5', source: 'manual' },
+  ]
+  const palette = buildFilamentMixPalette(filaments, 64)
+  const accent = palette.findIndex(
+    (m) => m.components.length === 2 && m.components.some((c) => c.filamentIndex === 0 && c.ratio === 0.5) && m.components.some((c) => c.filamentIndex === 2),
+  )
+  assert.ok(accent >= 0)
+  const hexes: string[] = []
+  for (let i = 0; i < 1980; i++) {
+    const t = (i % 99) / 98
+    const r = Math.round(0xc0 + (0xf2 - 0xc0) * t)
+    const g = Math.round(0x39 + (0xf2 - 0x39) * t)
+    const b = Math.round(0x2b + (0xf0 - 0x2b) * t)
+    hexes.push(`#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`)
+  }
+  for (let i = 0; i < 20; i++) hexes.push(matchColorHex(palette[accent]!))
+  const picked = selectMixIndicesForPixels(rgbaOf(hexes), palette, 5)
+  assert.ok(picked.includes(accent), `accent mix kept: ${picked}`)
+  assert.equal(picked.length, 5)
+}
+
+function testSwapPassReachesLocalBest() {
+  // After the choice, no single swap of a chosen (non-pure) mix for an unused
+  // one lowers the total error on an image with no accents.
+  const filaments: Filament[] = [
+    { id: 'w', name: 'White', color: '#F2F2F0', source: 'manual' },
+    { id: 'r', name: 'Red', color: '#C0392B', source: 'manual' },
+    { id: 'y', name: 'Yellow', color: '#F2C318', source: 'manual' },
+  ]
+  const palette = buildFilamentMixPalette(filaments, 64)
+  const hexes: string[] = []
+  for (let i = 0; i < 600; i++) {
+    const t = i / 599
+    // Red → yellow → white, the middle weighted twice.
+    const u = t < 0.5 ? t * 2 : (t - 0.5) * 2
+    const from = t < 0.5 ? [0xc0, 0x39, 0x2b] : [0xf2, 0xc3, 0x18]
+    const to = t < 0.5 ? [0xf2, 0xc3, 0x18] : [0xf2, 0xf2, 0xf0]
+    // On the 5-bit grid the choice bins by, so bins are exact.
+    const c = from.map((v, k) => Math.round(v + (to[k]! - v) * u) & ~7)
+    hexes.push(`#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`)
+  }
+  const px = rgbaOf(hexes)
+  const picked = selectMixIndicesForPixels(px, palette, 6)
+  const base = totalError(px, palette, picked)
+  for (const s of picked) {
+    if (palette[s]!.isPure) continue
+    for (let c = 0; c < palette.length; c++) {
+      if (picked.includes(c)) continue
+      const trial = picked.map((i) => (i === s ? c : i))
+      // Bins round pixels to 5 bits: allow that much slack.
+      assert.ok(totalError(px, palette, trial) >= base - 1e-6, `swap ${s}→${c} would help`)
+    }
+  }
+}
+
 const tests: [string, () => void][] = [
   ['cappedPaletteKeepsBothDirectionsOfEachPair', testCappedPaletteKeepsBothDirectionsOfEachPair],
   ['greedySelectionCoversImageColors', testGreedySelectionCoversImageColors],
+  ['smallAccentKeepsItsSlot', testSmallAccentKeepsItsSlot],
+  ['swapPassReachesLocalBest', testSwapPassReachesLocalBest],
   ['estimateTdNearBlackIsOpaque', testEstimateTdNearBlackIsOpaque],
   ['estimateTdBrightPastelsTransmit', testEstimateTdBrightPastelsTransmit],
   ['estimateTdSaturatedMid', testEstimateTdSaturatedMid],
