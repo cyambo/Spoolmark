@@ -73,6 +73,8 @@ npm run build
 npm run preview   # or serve the dist/ folder anywhere
 ```
 
+TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB**, not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. Once a TD-1 is paired, **Scan with TD-1 (USB)** reuses it via `getPorts()` without the chooser; don't fight the chooser when it shows Paired with Connect disabled. Only ports that report the TD-1's USB ids, or the port you picked this session, are reused; other serial devices are never opened. A scan listens for the TD-1's CSV readings and sends the HueForge-style `connect` / `P` commands (as TigerTag Studio and filacalc do) only if the device stays silent for 3 s.
+
 ### Deploy (spoolmark.com)
 
 Pushes to `main` build and publish via GitHub Actions (`.github/workflows/pages.yml`). `public/CNAME` pins the custom domain.
@@ -124,49 +126,6 @@ The project file format has its own number, `PROJECT_VERSION` in `src/lib/projec
 2. `npm version minor` (or `patch`). This bumps `package.json` and `package-lock.json`, commits, and tags `v0.2.0`.
 3. `git push --follow-tags`. The deploy then shows `0.2.0`.
 4. Optionally, make a GitHub Release from the tag with that changelog section as its notes.
-
-### Apple Container (macOS, Apple silicon)
-
-Run Spoolmark in [Apple’s `container` CLI](https://github.com/apple/container) so it **auto-pulls from GitHub** when `main` moves and keeps the Vite npm server up.
-
-1. Install `container` from the [releases page](https://github.com/apple/container/releases), then:
-   ```bash
-   container system start
-   ```
-2. Keep this repo under your home directory (the builder VM only mounts `~`).
-3. From the repo root:
-   ```bash
-   ./apple-container/run.sh
-   ```
-4. Open [http://localhost:5173](http://localhost:5173).
-
-The container clones `https://github.com/cyambo/Spoolmark.git`, runs `npm ci` + `npm run build` + `npm run preview`, then polls GitHub every 60s. On new commits it hard-resets to the branch tip, reinstalls, rebuilds, and restarts the server.
-
-| Env / var | Default | Meaning |
-| --- | --- | --- |
-| `REPO_URL` | `https://github.com/cyambo/Spoolmark.git` | Git remote to track |
-| `REPO_BRANCH` | `main` | Branch to pull |
-| `APP_MODE` | `preview` | `preview` (build + serve) or `dev` |
-| `POLL_INTERVAL_SEC` | `60` | Seconds between GitHub checks |
-| `HOST_PORT` | `5173` | Port on the Mac |
-| `GITHUB_TOKEN` | _(empty)_ | Optional token for private clones |
-
-Examples:
-
-```bash
-APP_MODE=dev HOST_PORT=5173 ./apple-container/run.sh
-REPO_BRANCH=cursor/my-feature-ed7a POLL_INTERVAL_SEC=30 ./apple-container/run.sh
-```
-
-Manual build/run (same image the script uses):
-
-```bash
-container build -t spoolmark:latest .
-container run -d --name spoolmark -p 5173:5173 spoolmark:latest
-container logs spoolmark
-```
-
-TD-1 scanning requires **Chrome or Edge on desktop** (Web Serial over **USB** — not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. After the port is paired once, **Scan with TD-1 (USB)** reuses it via `getPorts()` — do not fight the chooser when it shows Paired with Connect disabled. Spoolmark uses the HueForge-style serial handshake (`connect` → `ready` → `P`) used by TigerTag Studio / filacalc, then waits for a CSV measurement after filament is inserted.
 
 ## Notes
 
