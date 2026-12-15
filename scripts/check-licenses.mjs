@@ -25,7 +25,7 @@ const ALLOWED = new Set([
   'CC0-1.0',
   'Unlicense',
   'Python-2.0',
-  'OFL-1.1', // bundled web fonts (Fraunces, IBM Plex Sans)
+  'OFL-1.1', // bundled web fonts (Google Sans Flex, Playfair Display)
   'MPL-2.0',
   'LGPL-2.1-or-later',
   'LGPL-3.0-only',
