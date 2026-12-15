@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../../lib/td1s'
+import {
+  acquireTd1sPort,
+  getGrantedTd1sPorts,
+  isWebSerialSupported,
+  readTd1sOnce,
+  TD1S_WRONG_PORT,
+} from '../../lib/td1s'
 import type { Filament } from '../../types'
 
 /** A filament just added from a TD-1 scan, shown in the Imported filament dialog. */
@@ -41,8 +47,15 @@ export function useTd1Scan(store: AppStore) {
   const abortRef = useRef<AbortController | null>(null)
   const [imported, setImported] = useState<ImportedFilament | null>(null)
 
+  /** The last reused port was wrong: the next scan opens the USB port picker. */
+  const pickNextRef = useRef(false)
+
+  /**
+   * Scan one reading. Reuses the TD-1 port Chrome already allows, and opens
+   * the USB port picker when there is none. If the reused port won't open,
+   * the picker opens straight away; if it stays silent, the next scan opens it.
+   */
   const scan = async (options: {
-    forcePrompt?: boolean
     /** Name for the new filament; a default from the reading when empty. */
     name?: string
     /** Colour to use when the unit has no colour sensor (TD-0). */
@@ -50,7 +63,6 @@ export function useTd1Scan(store: AppStore) {
     /** Gets the new filament. */
     onAdded?: (f: Filament) => void
   } = {}) => {
-    const { forcePrompt = false } = options
     if (!isWebSerialSupported()) {
       store.setStatus('Web Serial needs Chrome or Edge on desktop')
       return
@@ -58,21 +70,36 @@ export function useTd1Scan(store: AppStore) {
     const abort = new AbortController()
     abortRef.current = abort
     setScanning(true)
+    const onStatus = (message: string) => store.setStatus(message)
+    const forcePrompt = pickNextRef.current
+    pickNextRef.current = false
     store.setStatus(
       forcePrompt
         ? 'Pick the TD-1 USB serial port (cu.usbmodem… on Mac)…'
         : 'Connecting to TD-1 over USB…',
     )
+    const read = async (pick: boolean) => {
+      const port = await acquireTd1sPort({ forcePrompt: pick, onStatus })
+      return readTd1sOnce(port, { timeoutMs: 60000, signal: abort.signal, onStatus })
+    }
     try {
-      const port = await acquireTd1sPort({
-        forcePrompt,
-        onStatus: (message) => store.setStatus(message),
-      })
-      const m = await readTd1sOnce(port, {
-        timeoutMs: 60000,
-        signal: abort.signal,
-        onStatus: (message) => store.setStatus(message),
-      })
+      const reused = !forcePrompt && (await getGrantedTd1sPorts()).length > 0
+      let m: Awaited<ReturnType<typeof readTd1sOnce>>
+      try {
+        m = await read(forcePrompt)
+      } catch (err) {
+        if (!reused || !(err instanceof Error) || err.name !== TD1S_WRONG_PORT) throw err
+        if (/^No data/.test(err.message)) {
+          // A minute has passed, so the browser won't open the picker now.
+          pickNextRef.current = true
+          throw new Error(
+            'No data from that USB port. Click Scan with TD-1 (USB) again to pick the TD-1’s port.',
+          )
+        }
+        // The port the browser remembered won't open: ask for the TD-1's port.
+        store.setStatus('That USB port didn’t open. Pick the TD-1’s port…')
+        m = await read(true)
+      }
       // TD-0 measures TD only: keep the fallback colour.
       const color = m.hasColor ? m.color : (options.fallbackColor ?? '#C45C26').toUpperCase()
       const name =
@@ -95,11 +122,13 @@ export function useTd1Scan(store: AppStore) {
           : `Scanned TD ${m.td} (no colour sensor — set the colour by hand)`,
       )
     } catch (err) {
+      // A port that won't open or stays silent: let the next scan pick another.
+      if (err instanceof Error && err.name === TD1S_WRONG_PORT) pickNextRef.current = true
       if (err instanceof Error && err.name === 'AbortError') {
         store.setStatus('TD-1 scan cancelled')
       } else if (err instanceof DOMException && err.name === 'NotFoundError') {
         store.setStatus(
-          'No serial port selected. If TD-1 showed as Paired with Connect disabled, Cancel and click Scan with TD-1 (USB) instead.',
+          'No serial port selected. If the TD-1 showed as Paired with Connect disabled, Cancel and click Scan with TD-1 (USB) again.',
         )
       } else {
         store.setStatus(err instanceof Error ? err.message : 'TD-1S scan failed')
