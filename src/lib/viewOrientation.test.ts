@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { cubeRegion, orientationFacing, viewDirection } from './viewOrientation'
+import { cubeRegion, numpadTurn, oppositeView, orientationFacing, viewDirection } from './viewOrientation'
 
 const close = (a: THREE.Vector3, b: THREE.Vector3, msg: string) =>
   assert.ok(a.distanceTo(b) < 1e-6, `${msg}: got ${a.toArray()} want ${b.toArray()}`)
@@ -44,3 +44,25 @@ testFrontKeepsTopUp()
 testTopViewPutsBackUp()
 testCubeRegion()
 console.log('viewOrientation tests passed')
+
+// Numpad orbits: six 15° steps make a quarter turn, moving the camera the named way.
+{
+  const step = Math.PI / 12
+  const facing = (q: THREE.Quaternion, local: THREE.Vector3, msg: string) =>
+    close(local.clone().applyQuaternion(q), viewDirection(), msg)
+  const front = orientationFacing(new THREE.Vector3(0, 0, 1))
+  let q = front
+  for (let i = 0; i < 6; i++) q = numpadTurn(q, { orbitX: 1 }, step)
+  facing(q, new THREE.Vector3(1, 0, 0), 'orbit right from front shows the right side')
+  q = front
+  for (let i = 0; i < 6; i++) q = numpadTurn(q, { orbitX: -1 }, step)
+  facing(q, new THREE.Vector3(-1, 0, 0), 'orbit left from front shows the left side')
+  q = front
+  for (let i = 0; i < 6; i++) q = numpadTurn(q, { orbitY: 1 }, step)
+  facing(q, new THREE.Vector3(0, 1, 0), 'orbit up from front shows the top')
+  facing(oppositeView(front), new THREE.Vector3(0, 0, -1), 'opposite of front is the back')
+  const top = orientationFacing(new THREE.Vector3(0, 1, 0))
+  facing(oppositeView(top), new THREE.Vector3(0, -1, 0), 'opposite of top is the bottom')
+  // Roll keeps the same side toward the camera
+  facing(numpadTurn(front, { roll: 1 }, step), new THREE.Vector3(0, 0, 1), 'roll keeps the view side')
+}

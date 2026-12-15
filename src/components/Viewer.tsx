@@ -200,7 +200,7 @@ export function Viewer({
   )
 }
 
-/** The mouse and scroll controls, at the bottom right of the view. */
+/** The mouse, scroll and numpad controls, at the bottom right of the view. */
 const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: 'Drag / Middle-drag', what: 'Turn' },
   { keys: 'Right-drag / Shift+Middle-drag', what: 'Pan' },
@@ -210,6 +210,9 @@ const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: `${PAN_MOD}+Alt+Scroll`, what: 'Turn left / right' },
   { keys: 'Shift+Alt+Scroll', what: 'Tilt up / down' },
   { keys: 'Alt+Scroll', what: 'Resize brush / sticker (Sticker mode)' },
+  { keys: 'Numpad 1 / 3 / 7', what: `Front / right / top (${PAN_MOD}: opposite)` },
+  { keys: 'Numpad 4 / 6 / 8 / 2', what: `Orbit 15° (${PAN_MOD}: pan)` },
+  { keys: 'Numpad 9 / + / − / .', what: 'Flip side / zoom / frame' },
 ]
 
 const HINT_KEY = 'spoolmark.viewControlsHidden'

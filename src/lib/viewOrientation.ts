@@ -102,6 +102,47 @@ export function startViewTween(group: THREE.Object3D, target: THREE.Quaternion, 
   group.userData[TWEEN_KEY] = tween
 }
 
+/** Where `group` is turning to: the running tween's end, or its current rotation. */
+export function viewTweenTarget(group: THREE.Object3D): THREE.Quaternion {
+  const tween = group.userData[TWEEN_KEY] as Tween | undefined
+  return (tween ? tween.to : group.quaternion).clone()
+}
+
+/**
+ * Rotation for the numpad view keys, applied on top of the model's rotation `q`
+ * (all in world space, with the fixed camera). The `orbit` / `roll` directions are
+ * the way the camera would move in Blender, so the model turns the other way:
+ *   orbit dx: about the model's own up axis (turntable), +1 = camera to the right
+ *   orbit dy: about the screen's horizontal axis, +1 = camera up (see more of the top)
+ *   roll: about the view axis, +1 = camera rolls clockwise
+ * Returns a new quaternion.
+ */
+export function numpadTurn(
+  q: THREE.Quaternion,
+  move: { orbitX?: number; orbitY?: number; roll?: number },
+  step: number,
+): THREE.Quaternion {
+  const out = q.clone()
+  const { right } = screenAxes()
+  if (move.orbitX) {
+    const modelUp = new THREE.Vector3(0, 1, 0).applyQuaternion(q).normalize()
+    out.premultiply(new THREE.Quaternion().setFromAxisAngle(modelUp, -move.orbitX * step))
+  }
+  if (move.orbitY) {
+    out.premultiply(new THREE.Quaternion().setFromAxisAngle(right, move.orbitY * step))
+  }
+  if (move.roll) {
+    out.premultiply(new THREE.Quaternion().setFromAxisAngle(viewDirection(), move.roll * step))
+  }
+  return out
+}
+
+/** The opposite side of the current view: half a turn about the screen's vertical axis. */
+export function oppositeView(q: THREE.Quaternion): THREE.Quaternion {
+  const { up } = screenAxes()
+  return q.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(up, Math.PI))
+}
+
 export function cancelViewTween(group: THREE.Object3D) {
   delete group.userData[TWEEN_KEY]
 }
