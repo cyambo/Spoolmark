@@ -715,7 +715,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).
-            Small mesh problems are repaired on load.
+            Small mesh problems are repaired on load. A model that still isn't watertight is
+            exported as-is with a note (slicers repair it on import). If an export stops because a
+            sticker part isn't watertight, that's a Spoolmark bug: please report it with the project
+            file.
           </li>
           <li>
             TD-1S scanning needs Chrome or Edge on desktop and a data USB cable. Close HueForge if it
