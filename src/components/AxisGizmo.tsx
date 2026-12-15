@@ -4,6 +4,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { viewDirection } from '../lib/viewOrientation'
 import type { ModelKind } from '../lib/loadModelGeometry'
+import type { ResolvedTheme } from '../hooks/useTheme'
 
 const AXES = [
   { label: 'X', color: '#d0473a', dir: new THREE.Vector3(1, 0, 0) },
@@ -13,8 +14,9 @@ const AXES = [
 
 const SHAFT = 0.78
 const HEAD = 0.22
+const LABEL_SIZE = 0.5
 
-function labelTexture(text: string, color: string): THREE.CanvasTexture {
+function labelTexture(text: string, color: string, textColor: string): THREE.CanvasTexture {
   const size = 128
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -23,8 +25,8 @@ function labelTexture(text: string, color: string): THREE.CanvasTexture {
   ctx.beginPath()
   ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `700 76px "IBM Plex Sans", system-ui, sans-serif`
+  ctx.fillStyle = textColor
+  ctx.font = `700 84px "IBM Plex Sans", system-ui, sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(text, size / 2, size / 2 + 4)
@@ -33,9 +35,20 @@ function labelTexture(text: string, color: string): THREE.CanvasTexture {
   return tex
 }
 
-function Axes({ group, kind }: { group: RefObject<THREE.Group | null>; kind: ModelKind }) {
+function Axes({
+  group,
+  kind,
+  textColor,
+}: {
+  group: RefObject<THREE.Group | null>
+  kind: ModelKind
+  textColor: string
+}) {
   const root = useRef<THREE.Group>(null)
-  const labels = useMemo(() => AXES.map((a) => labelTexture(a.label, a.color)), [])
+  const labels = useMemo(
+    () => AXES.map((a) => labelTexture(a.label, a.color, textColor)),
+    [textColor],
+  )
   useEffect(() => () => labels.forEach((t) => t.dispose()), [labels])
 
   // Mirror the model's orientation every frame.
@@ -62,7 +75,7 @@ function Axes({ group, kind }: { group: RefObject<THREE.Group | null>; kind: Mod
                 <coneGeometry args={[0.09, HEAD, 16]} />
                 <meshBasicMaterial color={a.color} />
               </mesh>
-              <sprite position={[0, SHAFT + HEAD + 0.2, 0]} scale={[0.36, 0.36, 1]}>
+              <sprite position={[0, SHAFT + HEAD + 0.27, 0]} scale={[LABEL_SIZE, LABEL_SIZE, 1]}>
                 <spriteMaterial map={labels[i]} depthTest={false} />
               </sprite>
             </group>
@@ -80,20 +93,23 @@ function Axes({ group, kind }: { group: RefObject<THREE.Group | null>; kind: Mod
 export function AxisGizmo({
   group,
   kind,
+  theme = 'light',
 }: {
   group: RefObject<THREE.Group | null>
   kind: ModelKind
+  /** In dark mode the letters take the 3D view's dark background colour. */
+  theme?: ResolvedTheme
 }) {
   const camPos = useMemo(() => viewDirection().multiplyScalar(10), [])
   return (
     <div className="axis-gizmo" aria-hidden="true">
       <Canvas
         orthographic
-        camera={{ position: camPos.toArray(), zoom: 34, near: 0.1, far: 100 }}
+        camera={{ position: camPos.toArray(), zoom: 32, near: 0.1, far: 100 }}
         gl={{ antialias: true, alpha: true }}
         dpr={[1, 2]}
       >
-        <Axes group={group} kind={kind} />
+        <Axes group={group} kind={kind} textColor={theme === 'dark' ? '#1b1916' : '#ffffff'} />
       </Canvas>
     </div>
   )

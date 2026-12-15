@@ -164,7 +164,7 @@ export function Viewer({
         />
       </Canvas>
         <ViewCube group={modelGroup} />
-        <AxisGizmo group={modelGroup} kind={kind} />
+        <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
       </ViewerErrorBoundary>
 
       {!modelUrl && (
