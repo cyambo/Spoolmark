@@ -15,6 +15,12 @@ export type ImportedFilament = {
   brand: string
 }
 
+/** TD in mm from user text: positive finite number, else unset (estimated). */
+export function parseTd(text: string): number | undefined {
+  const v = Number(text.trim().replace(',', '.'))
+  return text.trim() !== '' && Number.isFinite(v) && v > 0 ? v : undefined
+}
+
 /** Add a FilamentColors swatch (or find it if already added). Null when full. */
 export function addLibraryFilament(store: AppStore, filament: Omit<Filament, 'id'>): Filament | null {
   const existing =

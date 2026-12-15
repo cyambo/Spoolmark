@@ -207,7 +207,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
-            stamped at; all three settings stay in the sticker's Colour section.
+            stamped at; all three settings stay in the sticker's Colour section.{' '}
+            <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
+            name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>,
+            or <strong>Browse FilamentColors…</strong>. It goes into the Filaments panel and the
+            previews redo with it.
           </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the

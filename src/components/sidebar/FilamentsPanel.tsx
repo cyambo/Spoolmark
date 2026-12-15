@@ -8,7 +8,7 @@ import type { Filament } from '../../types'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
-import { addLibraryFilament, type Td1Scan } from './filamentActions'
+import { addLibraryFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
@@ -49,12 +49,6 @@ function MaterialBrandInputs({
       />
     </div>
   )
-}
-
-/** TD in mm from user text: positive finite number, else unset (estimated). */
-function parseTd(text: string): number | undefined {
-  const v = Number(text.trim().replace(',', '.'))
-  return text.trim() !== '' && Number.isFinite(v) && v > 0 ? v : undefined
 }
 
 /**
