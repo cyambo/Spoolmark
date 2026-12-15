@@ -517,7 +517,11 @@ input[type='color'] {
 .filament-list {
   /* Four rows show at once (FilamentsPanel measures a row); the rest scroll,
      snapping to whole rows so none is left cut in half. */
-  max-height: var(--filament-list-max, 19rem);
+  /* Padding keeps the object filament's swatch outline (.swatch.base, 3px
+     outside the button) from being clipped by the scroll box. */
+  padding: 3px;
+  max-height: calc(var(--filament-list-max, 19rem) + 6px);
+  scroll-padding-top: 3px;
   scroll-snap-type: y proximity;
   overscroll-behavior: contain;
 }
