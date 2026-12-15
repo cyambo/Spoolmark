@@ -5,7 +5,9 @@ import {
   buildProjectedPatch,
   buildProjectedShell,
   cellSolid,
+  defaultCellMm,
   projectStickerField,
+  stickerProjectionRes,
   projectionFrame,
 } from './stickerProjection'
 import { twistedSpiralCylinder } from './sampleSpiral'
@@ -486,7 +488,17 @@ function testPreviewPatchMatchesPrintedCells() {
   assert.equal(patch!.index!.count / 3, printed * 2)
 }
 
+/** New stickers start at half a nozzle line; a 0.2 mm sticker grid reaches 76 mm before the cap. */
+function testDefaultDetailIsHalfANozzleLine() {
+  assert.equal(defaultCellMm(0.4), 0.2)
+  assert.equal(defaultCellMm(0.6), 0.3)
+  assert.equal(defaultCellMm(0.2), 0.1)
+  assert.equal(stickerProjectionRes({ width: 20, height: 10, cellMm: 0.2 }).gridW, 100)
+  assert.equal(stickerProjectionRes({ width: 76, height: 10, cellMm: 0.2 }).gridW, 380)
+}
+
 const tests: [string, () => void][] = [
+  ['defaultDetailIsHalfANozzleLine', testDefaultDetailIsHalfANozzleLine],
   ['frontFaceCoverage', testFrontFaceCoverage],
   ['dropsOffCubeEdge', testDropsOffCubeEdge],
   ['wrapDegRejectsGrazingHits', testWrapDegRejectsGrazingHits],
