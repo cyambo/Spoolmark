@@ -9,6 +9,7 @@ import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './p
 import { printRotation, type Vec3 } from './printOrientation'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
+import { slotFilamentInfo } from './slicerFilament'
 
 function escapeXml(s: string): string {
   return s
@@ -115,6 +116,17 @@ export function filamentColorHex(color: string): string {
   return '#CCCCCC'
 }
 
+/** Spoolmark's own record of a physical filament, kept in the 3MF. */
+function physicalFilamentMeta(f: Filament) {
+  return {
+    name: f.name,
+    color: f.color,
+    td: f.td ?? null,
+    material: f.material ?? null,
+    brand: f.brand ?? null,
+  }
+}
+
 /**
  * Build bbs project_settings with physical + mixed filaments (Orca / Bambu).
  */
@@ -144,14 +156,15 @@ export function buildBbsProjectSettings(
 
   const zeros = () => Array.from({ length: n }, () => '0')
   const empties = () => Array.from({ length: n }, () => '')
+  const info = slotFilamentInfo(exportSlots, filaments, slicer)
 
   return {
     // Orca uses semver; Bambu accepts the same project JSON shape
     version: slicer === 'orca' ? '2.3.5' : '02.07.01.62',
     from: 'project',
     filament_colour,
-    filament_type: Array.from({ length: n }, () => 'PLA'),
-    filament_settings_id: Array.from({ length: n }, () => 'Generic PLA'),
+    filament_type: info.map((s) => s.type),
+    filament_settings_id: info.map((s) => s.settingsId),
     filament_is_mixed,
     filament_mixed_components,
     filament_mixed_sublayer_ratios,
@@ -159,12 +172,12 @@ export function buildBbsProjectSettings(
     filament_mixed_gradient_curve: empties(),
     filament_mixed_gradient_per_part: zeros(),
     filament_mixed_gradient_range: empties(),
-    filament_vendor: Array.from({ length: n }, () => 'Generic'),
-    spoolmark_physical_filaments: filaments.map((f) => ({
-      name: f.name,
-      color: f.color,
-      td: f.td ?? null,
-    })),
+    filament_vendor: info.map((s) => s.vendor),
+    // Not an Orca or Bambu setting yet (OrcaSlicer PR #16759 proposed this
+    // name). Slicers that don't know a key skip it without reading the value;
+    // one that does parses a list, so it must be strings, one per slot.
+    filament_transmission_distance: info.map((s) => s.td),
+    spoolmark_physical_filaments: filaments.map(physicalFilamentMeta),
     spoolmark_slicer_target: slicer,
     ...(printer ? bbsPrinterSettings(printer, nozzleMm, n) : {}),
   }
@@ -595,11 +608,7 @@ export async function exportPrintable3mf(options: {
         {
           spoolmark_slicer_target: 'prusa',
           spoolmark_printer: printer?.model ?? null,
-          spoolmark_physical_filaments: filaments.map((f) => ({
-            name: f.name,
-            color: f.color,
-            td: f.td ?? null,
-          })),
+          spoolmark_physical_filaments: filaments.map(physicalFilamentMeta),
           spoolmark_export_slots: exportSlots.map((m, i) => ({
             slot: i + 1,
             id: m.id,

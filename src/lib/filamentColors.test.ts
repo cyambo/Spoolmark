@@ -57,6 +57,8 @@ test('swatchToFilament imports FilamentColors TD as approximate mm', () => {
   assert.equal(filament.td, 2.8)
   assert.equal(filament.tdApprox, true)
   assert.equal(filament.libraryId, 7)
+  assert.equal(filament.material, 'PLA')
+  assert.equal(filament.brand, 'Bambu Lab')
   assert.equal(
     filamentColorsDisplayName({
       id: 7,

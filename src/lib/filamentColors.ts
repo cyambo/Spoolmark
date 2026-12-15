@@ -150,6 +150,8 @@ export function swatchToFilament(swatch: FilamentColorsSwatch): Omit<Filament, '
     source: 'filamentcolors',
     libraryId: swatch.id,
     libraryUrl: swatch.url,
+    material: swatch.filamentType || undefined,
+    brand: swatch.manufacturer && swatch.manufacturer !== 'Unknown' ? swatch.manufacturer : undefined,
   }
 }
 

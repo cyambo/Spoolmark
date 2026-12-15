@@ -45,6 +45,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - Printer profiles: the 3MF opens with your printer's preset and nozzle selected and the model centred on its bed ([#84]). The printer list is generated from the Orca and Bambu Studio presets: 452 printers from 69 brands ([#98]).
 - **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).
 - **Saved printers:** save the slicer, printer, nozzle and filaments under a name, and load them back later ([#92]).
+- Filaments have a **Material** and **Brand**, filled in from FilamentColors or typed. The Orca and Bambu Studio 3MF writes them as each slot's filament type and vendor, with a matching generic preset, instead of Generic PLA for everything. Each slot's TD is written as `filament_transmission_distance`, a setting proposed for OrcaSlicer that slicers don't read yet.
 - **Print check** flags detail, gaps and colour specks narrower than one nozzle line, and Flush stickers sunk too deep for a thin part ([#60], [#82]).
 - **Download full-color GLB** writes a textured GLB in glTF units and orientation, for full-colour printers, print services and renders ([#1], [#59], [#87]).
 - Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).

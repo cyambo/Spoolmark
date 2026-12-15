@@ -433,6 +433,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             buttons has tips for the scanner.
           </li>
           <li>
+            Each filament has a <strong>Material</strong> and a <strong>Brand</strong> under its
+            name. FilamentColors fills them in; for a TD-1S scan, type them in the{' '}
+            <strong>Imported filament</strong> box or in the list later. They go into the Orca and
+            Bambu Studio 3MF as the slot's filament type and vendor, so the slicer opens with the
+            matching generic preset (Generic PETG, Generic ABS…). Empty means PLA and Generic.
+          </li>
+          <li>
             Choose the <strong>object filament</strong>: the colour the model itself prints in.
             Sticker colours are matched as they look over it.
           </li>
@@ -527,6 +534,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
             asked about multiple parts, load them as separate objects. The status line names any
             sticker Print check flags.
+          </dd>
+          <dt>What the 3MF says about each filament</dt>
+          <dd>
+            For Orca and Bambu Studio, each slot gets its colour, its filament type and vendor from{' '}
+            <strong>Material</strong> and <strong>Brand</strong> (a mix takes the material of its
+            biggest part), and a matching generic preset. Check temperatures in the slicer before
+            printing. Each slot's TD is also written as <code>filament_transmission_distance</code>,
+            a setting proposed for OrcaSlicer that slicers don't read yet; it's estimated from the
+            colour where you haven't set one. PrusaSlicer gets colours only.
           </dd>
           <dt>Download full-color GLB</dt>
           <dd>

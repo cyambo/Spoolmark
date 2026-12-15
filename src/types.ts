@@ -49,6 +49,14 @@ export interface Filament {
   libraryId?: number
   /** Canonical FilamentColors swatch URL for attribution / lookup. */
   libraryUrl?: string
+  /**
+   * Material as typed or as the library lists it ("PLA", "Silk PLA",
+   * "PETG-CF"…). The 3MF export maps it to the slicer's filament type.
+   * Missing = PLA.
+   */
+  material?: string
+  /** Brand (vendor) as typed or as the library lists it. Missing = Generic. */
+  brand?: string
 }
 
 /** A printable color made from one filament or a mix of filaments. */
