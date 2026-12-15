@@ -1671,8 +1671,10 @@ input[type='color'] {
 
 .chevron {
   display: inline-block;
-  width: 0.8em;
-  font-size: 0.8em;
+  width: 1em;
+  font-size: 1.15em;
+  line-height: 1;
+  text-align: center;
   color: var(--muted);
 }
 
@@ -1919,7 +1921,8 @@ details.trouble[open] summary {
 
 .view-controls-chevron {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
 .view-controls.collapsed .view-controls-toggle {
