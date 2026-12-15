@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { downloadProjectJson } from '../../lib/projectFile'
+import { downloadProject } from '../../lib/projectArchive'
 import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
 import { Panel, type OpenHelp } from './ui'
 
@@ -37,8 +37,8 @@ export function ModelPanel({
   const saveProject = () => {
     const project = store.buildProject()
     const base = modelBaseName(store.modelName, 'project')
-    downloadProjectJson(project, `${base}-stickers`)
-    store.setStatus('Project saved (.spoolmark.json)')
+    downloadProject(project, `${base}-stickers`)
+    store.setStatus('Project saved (.spoolmark)')
   }
 
   return (
@@ -57,7 +57,7 @@ export function ModelPanel({
       <input
         ref={projectInput}
         type="file"
-        accept=".json,.spoolmark.json,application/json"
+        accept=".spoolmark,.json,.spoolmark.json,application/json,application/vnd.spoolmark+zip"
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0]

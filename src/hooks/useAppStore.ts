@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { readProjectBytes } from '../lib/projectArchive'
 import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
 import {
   copyStickerName,
@@ -13,7 +14,6 @@ import {
   convertLegacyStickers,
   dataUrlToObjectUrl,
   fileToDataUrl,
-  parseProject,
   PROJECT_VERSION,
   sanitizeFilaments,
   type SpoolmarkProject,
@@ -1374,8 +1374,7 @@ export function useAppStore() {
   /** Opens a project; resolves with the object URL of its model (null when it has none). */
   const loadProject = useCallback(
     async (file: File): Promise<string | null> => {
-      const text = await file.text()
-      const project = parseProject(text)
+      const project = readProjectBytes(new Uint8Array(await file.arrayBuffer()))
 
       let nextUrl: string | null = null
       let nextKind: ModelKind | null = null

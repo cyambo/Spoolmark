@@ -8,7 +8,7 @@
  *       "id": "benchy-flag",
  *       "title": "Benchy with a flag",
  *       "description": "One image sticker, 4 filaments.",
- *       "project": "benchy-flag/benchy-flag.spoolmark.json",
+ *       "project": "benchy-flag/benchy-flag.spoolmark",
  *       "photos": [{ "src": "benchy-flag/front.jpg", "caption": "Front" }],
  *       "printer": "Bambu Lab X1C, 0.4 mm nozzle",
  *       "credit": "Printed by …"
@@ -26,7 +26,7 @@ export interface Example {
   id: string
   title: string
   description?: string
-  /** Path of the `.spoolmark.json`, relative to the examples folder. */
+  /** Path of the `.spoolmark` (or older `.spoolmark.json`), relative to the examples folder. */
   project: string
   photos: ExamplePhoto[]
   printer?: string
@@ -98,5 +98,5 @@ export function exampleAssetUrl(path: string, base = '/'): string {
 
 /** Last path segment, used as the project's file name when it is opened. */
 export function exampleFileName(path: string): string {
-  return path.split('/').pop() || 'example.spoolmark.json'
+  return path.split('/').pop() || 'example.spoolmark'
 }

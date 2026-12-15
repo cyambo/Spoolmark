@@ -114,9 +114,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
-            <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
+            <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
-            the view.
+            the view. Projects saved as <code>.spoolmark.json</code> by earlier versions still open.
           </p>
           <p className="hint">
             <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}

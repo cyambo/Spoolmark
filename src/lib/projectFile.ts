@@ -129,7 +129,12 @@ function sanitizeStickerText(raw: unknown): StickerText | undefined {
 }
 
 export function parseProject(json: string): ParsedProject {
-  const raw = JSON.parse(json) as Partial<SpoolmarkProject>
+  return parseProjectValue(JSON.parse(json))
+}
+
+/** A project already parsed from JSON (or unpacked from a `.spoolmark` zip), checked. */
+export function parseProjectValue(value: unknown): ParsedProject {
+  const raw = value as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
   const version = raw.version as number | undefined
   if (version !== 1 && version !== 2) throw new Error(`Unsupported project version: ${String(raw.version)}`)
@@ -202,17 +207,6 @@ export function convertLegacyStickers(
     width: s.width * k,
     height: s.height * k,
   }))
-}
-
-export function downloadProjectJson(project: SpoolmarkProject, filename: string) {
-  const blob = new Blob([serializeProject(project)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename.endsWith('.spoolmark.json') ? filename : `${filename}.spoolmark.json`
-  a.click()
-  // Revoking right after click() can cancel the download in some browsers.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export async function fileToDataUrl(file: File): Promise<string> {

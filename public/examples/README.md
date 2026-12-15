@@ -8,8 +8,9 @@ match the print.
 ## Adding an example
 
 1. In Spoolmark, open the model, place the stickers and set up the filaments
-   you printed with, then **Save project**. The `.spoolmark.json` embeds the
-   model, so it opens on its own.
+   you printed with, then **Save project**. The `.spoolmark` file holds the
+   model and sticker images, so it opens on its own. (Older `.spoolmark.json`
+   saves work too, but are about three times bigger.)
 2. Make a folder here named after the example, e.g. `benchy-flag/`, and put the
    project and the photos in it. Keep photos around 1600 px on the long side
    (JPEG or WebP) so the gallery loads quickly.
@@ -22,7 +23,7 @@ match the print.
       "id": "benchy-flag",
       "title": "Benchy with a flag",
       "description": "One image sticker in colour mode, 4 filaments.",
-      "project": "benchy-flag/benchy-flag.spoolmark.json",
+      "project": "benchy-flag/benchy-flag.spoolmark",
       "photos": [
         { "src": "benchy-flag/front.jpg", "caption": "Front" },
         { "src": "benchy-flag/side.jpg", "caption": "Port side" }

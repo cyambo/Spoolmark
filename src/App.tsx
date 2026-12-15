@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
+import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
 import { useExampleSession } from './hooks/useExampleSession'
@@ -288,7 +289,7 @@ export default function App() {
         void store.loadModel(file)
         return
       }
-      if (lower.endsWith('.spoolmark.json') || lower.endsWith('.json')) {
+      if (isProjectFileName(file.name)) {
         void store.loadProject(file).catch((err) =>
           store.setStatus(err instanceof Error ? err.message : 'Could not load project'),
         )
