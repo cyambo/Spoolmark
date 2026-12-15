@@ -64,9 +64,7 @@ export function Panel({
             title={open ? `Collapse ${title}` : `Expand ${title}`}
             onClick={() => setOpen(!open)}
           >
-            <span className="chevron" aria-hidden="true">
-              {open ? '▾' : '▸'}
-            </span>
+            <Chevron open={open} />
             {title}
           </button>
         </h2>
@@ -74,6 +72,25 @@ export function Panel({
       </div>
       {children}
     </section>
+  )
+}
+
+/**
+ * The disclosure triangle: drawn, not a text glyph, so its size does not
+ * depend on the font. Points right when shut and down when open; with `up`,
+ * it points up when shut instead.
+ */
+export function Chevron({ open, up = false }: { open: boolean; up?: boolean }) {
+  const turn = open ? 90 : up ? -90 : 0
+  return (
+    <svg
+      className="chevron"
+      viewBox="0 0 10 10"
+      aria-hidden="true"
+      style={{ transform: `rotate(${turn}deg)` }}
+    >
+      <path d="M2.5 1 L8.5 5 L2.5 9 Z" fill="currentColor" />
+    </svg>
   )
 }
 
@@ -101,9 +118,7 @@ export function Section({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          <span className="chevron" aria-hidden="true">
-            {open ? '▾' : '▸'}
-          </span>
+          <Chevron open={open} />
           {title}
         </button>
         <HelpLink topic={help} onHelp={onHelp} label={title} />
@@ -127,9 +142,7 @@ export function More({ id, names, children }: { id: string; names: string; child
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <span className="chevron" aria-hidden="true">
-          {open ? '▾' : '▸'}
-        </span>
+        <Chevron open={open} />
         More: {names}
       </button>
       {open && <div className="more-body">{children}</div>}

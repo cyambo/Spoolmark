@@ -1706,12 +1706,14 @@ input[type='color'] {
 }
 
 .chevron {
+  flex: none;
   display: inline-block;
+  vertical-align: -0.15em;
   width: 1em;
-  font-size: 1.15em;
-  line-height: 1;
-  text-align: center;
+  height: 1em;
+  margin-right: 0.1em;
   color: var(--muted);
+  transition: transform 0.12s ease;
 }
 
 .editor-section-body,
@@ -1949,12 +1951,6 @@ details.trouble[open] summary {
   font-weight: 600;
   cursor: pointer;
   padding: 0.1rem 0 0.3rem;
-}
-
-.view-controls-chevron {
-  color: var(--muted);
-  font-size: 1.15rem;
-  line-height: 1;
 }
 
 .view-controls.collapsed .view-controls-toggle {
@@ -2425,4 +2421,9 @@ button.colour-pick-card:hover {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.view-controls-toggle .chevron {
+  width: 1.2em;
+  height: 1.2em;
 }

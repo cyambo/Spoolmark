@@ -8,6 +8,7 @@ import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
 import { AxisGizmo } from './AxisGizmo'
 import { EmptySceneLogo } from './EmptySceneLogo'
+import { Chevron } from './sidebar/ui'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
@@ -253,9 +254,7 @@ function ViewControlsHint({ stickerMode }: { stickerMode: boolean }) {
         title={hidden ? 'Show the view controls' : 'Collapse the view controls'}
       >
         <span>Controls</span>
-        <span className="view-controls-chevron" aria-hidden="true">
-          {hidden ? '▴' : '▾'}
-        </span>
+        <Chevron open={!hidden} up />
       </button>
       {!hidden && (
         <dl>
