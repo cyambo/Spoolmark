@@ -30,7 +30,7 @@ import {
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../../lib/stickerSize'
 import type { Filament, Sticker, StickerMode } from '../../types'
 import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
-import { addLibraryFilament, type Td1Scan } from './filamentActions'
+import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActions'
 import { TextStickerForm } from './TextStickerForm'
 import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } from './ui'
 import { MOD_KEY } from './uiState'
@@ -546,6 +546,14 @@ function ColourSection({
         onAddLibrary={(filament) => {
           const f = addLibraryFilament(store, filament)
           if (f) store.setStickerSolidFilament(sticker.id, f.id)
+        }}
+        myFilaments={store.myFilaments}
+        onUseMyFilament={(entry) => {
+          const f = addMyFilament(store, entry)
+          if (f) {
+            store.setStickerSolidFilament(sticker.id, f.id)
+            store.setStatus(`${sticker.name} prints in ${f.name}`)
+          }
         }}
         onStatus={(message) => store.setStatus(message)}
       />

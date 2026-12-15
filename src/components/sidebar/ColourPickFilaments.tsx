@@ -2,13 +2,14 @@ import { useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { isWebSerialSupported } from '../../lib/td1s'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
-import { addLibraryFilament, parseTd, type Td1Scan } from './filamentActions'
+import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
+import { MyFilamentsPicker } from './MyFilaments'
 
 const MAX_FILAMENTS = 16
 
 /**
  * Filaments in Choose colours: the loaded filaments, and Add filament… to
- * add one by hand, from the FilamentColors library or with a TD-1 scan. A
+ * add one by hand, from My filaments, the FilamentColors library or with a TD-1 scan. A
  * new filament goes into Filaments and the previews redo in it.
  */
 export function ColourPickFilaments({ store, td1 }: { store: AppStore; td1: Td1Scan }) {
@@ -108,6 +109,12 @@ export function ColourPickFilaments({ store, td1 }: { store: AppStore; td1: Td1S
               </button>
             )}
           </div>
+          <MyFilamentsPicker
+            entries={store.myFilaments}
+            loaded={filaments}
+            disabled={td1.scanning || full}
+            onAdd={(entry) => void addMyFilament(store, entry)}
+          />
           <FilamentLibraryPicker
             disabled={td1.scanning || full}
             addedIds={filaments.map((f) => f.libraryId)}

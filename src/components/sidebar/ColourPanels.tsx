@@ -21,6 +21,8 @@ import {
 import type { Filament, FilamentMix } from '../../types'
 import { isWebSerialSupported } from '../../lib/td1s'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
+import { MyFilamentsPicker } from './MyFilaments'
+import type { MyFilament } from '../../lib/myFilaments'
 
 export function PosterizePreview({
   imageDataUrl,
@@ -248,7 +250,8 @@ export function ColorPinsPanel({
 
 /**
  * Single-colour stickers: Change colour… prints the whole sticker in one
- * filament, picked from the list, the FilamentColors library or a TD-1 scan.
+ * filament, picked from the list, My filaments, the FilamentColors library
+ * or a TD-1 scan.
  */
 export function StickerColorPanel({
   result,
@@ -260,6 +263,8 @@ export function StickerColorPanel({
   onScan,
   onCancelScan,
   onAddLibrary,
+  myFilaments,
+  onUseMyFilament,
   onStatus,
 }: {
   result: StickerCheck | null
@@ -271,6 +276,8 @@ export function StickerColorPanel({
   onScan: () => void
   onCancelScan: () => void
   onAddLibrary: (filament: Omit<Filament, 'id'>) => void
+  myFilaments: readonly MyFilament[]
+  onUseMyFilament: (entry: MyFilament) => void
   onStatus: (message: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -361,6 +368,13 @@ export function StickerColorPanel({
               </button>
             )}
           </div>
+          <MyFilamentsPicker
+            entries={myFilaments}
+            loaded={filaments}
+            addLabel="Use"
+            disabled={scanning}
+            onAdd={onUseMyFilament}
+          />
           <FilamentLibraryPicker
             disabled={scanning}
             addedIds={[]}
@@ -369,8 +383,8 @@ export function StickerColorPanel({
             onStatus={onStatus}
           />
           <p className="hint">
-            Pick a filament to print the whole sticker in, scan a spool with the TD-1 or use one
-            from the FilamentColors library (both are added to Filaments).
+            Pick a filament to print the whole sticker in, scan a spool with the TD-1, or use one
+            from My filaments or the FilamentColors library (these are added to Filaments).
           </p>
         </>
       )}

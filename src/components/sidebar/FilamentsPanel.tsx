@@ -8,8 +8,11 @@ import type { Filament } from '../../types'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
-import { addLibraryFilament, parseTd, type Td1Scan } from './filamentActions'
+import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
+import { downloadBlob } from '../../lib/exportGlb'
+import { findMyFilament, myFilamentState, myFilamentsFile } from '../../lib/myFilaments'
+import { MyFilamentsPicker } from './MyFilaments'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
 
@@ -63,6 +66,43 @@ function filamentMeta(f: Filament, i: number, isObject: boolean): string {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+/** ☆ / ★ on a filament row: save it to My filaments, update it, or remove it. */
+function MyFilamentStar({ store, filament }: { store: AppStore; filament: Filament }) {
+  const state = myFilamentState(store.myFilaments, filament)
+  const name = filament.name.trim()
+  const title = !name
+    ? 'Name the filament to save it to My filaments'
+    : state === 'saved'
+      ? 'Saved in My filaments · click to remove it'
+      : state === 'changed'
+        ? 'Saved in My filaments with other values · click to update it'
+        : 'Save to My filaments'
+  return (
+    <button
+      type="button"
+      className={`btn ghost icon my-filament-star ${state}`}
+      aria-label={title}
+      aria-pressed={state === 'saved'}
+      title={title}
+      disabled={!name}
+      onClick={() => {
+        if (state === 'saved') {
+          const m = findMyFilament(store.myFilaments, filament)
+          if (m) store.removeMyFilament(m.id)
+          store.setStatus(`Removed ${name} from My filaments`)
+        } else {
+          store.saveToMyFilaments([filament])
+          store.setStatus(
+            state === 'changed' ? `Updated ${name} in My filaments` : `Saved ${name} to My filaments`,
+          )
+        }
+      }}
+    >
+      {state === 'saved' ? '★' : '☆'}
+    </button>
+  )
 }
 
 /** Rows the filament list shows before it scrolls. */
@@ -143,17 +183,29 @@ export function FilamentsPanel({
   const [manualTd, setManualTd] = useState('')
   const serialOk = isWebSerialSupported()
   const { scanning, imported, setImported } = td1
+  const [saveImported, setSaveImported] = useState(false)
   const importedDialog = useRef<HTMLDialogElement>(null)
   const closeImported = () => {
     if (imported && !imported.name.trim()) {
       store.updateFilament(imported.id, { name: imported.defaultName })
+    }
+    if (imported && saveImported) {
+      const f = store.filaments.find((x) => x.id === imported.id)
+      const name = imported.name.trim() || imported.defaultName
+      if (f) {
+        store.saveToMyFilaments([{ ...f, name }])
+        store.setStatus(`Saved ${name} to My filaments`)
+      }
     }
     setImported(null)
   }
   useEffect(() => {
     const d = importedDialog.current
     if (!d) return
-    if (imported && !d.open) d.showModal()
+    if (imported && !d.open) {
+      setSaveImported(false)
+      d.showModal()
+    }
     else if (!imported && d.open) d.close()
   }, [imported])
 
@@ -250,6 +302,7 @@ export function FilamentsPanel({
               value={f.td}
               onChange={(td) => store.updateFilament(f.id, { td, tdApprox: undefined })}
             />
+            <MyFilamentStar store={store} filament={f} />
             <button
               type="button"
               className="btn ghost icon"
@@ -294,6 +347,42 @@ export function FilamentsPanel({
           </button>
         </div>
       )}
+
+      <MyFilamentsPicker
+        entries={store.myFilaments}
+        loaded={store.filaments}
+        disabled={scanning || store.filaments.length >= 16}
+        onAdd={(entry) => void addMyFilament(store, entry)}
+        manage={{
+          onSaveAll: () => {
+            store.saveToMyFilaments(store.filaments)
+            const n = store.filaments.filter((f) => f.name.trim()).length
+            store.setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
+          },
+          onRemove: (entry) => {
+            store.removeMyFilament(entry.id)
+            store.setStatus(`Removed ${entry.name} from My filaments`)
+          },
+          onExport: () => {
+            const json = JSON.stringify(myFilamentsFile(store.myFilaments), null, 2)
+            downloadBlob(new Blob([json], { type: 'application/json' }), 'my-filaments.json')
+            store.setStatus(`Exported ${store.myFilaments.length} filaments`)
+          },
+          onImport: (file) => {
+            void file
+              .text()
+              .then((text) => {
+                const n = store.importMyFilaments(JSON.parse(text))
+                store.setStatus(
+                  n
+                    ? `Imported ${n} ${n === 1 ? 'filament' : 'filaments'} into My filaments`
+                    : `${file.name} has no filaments to import`,
+                )
+              })
+              .catch(() => store.setStatus(`${file.name} isn't a My filaments file`))
+          },
+        }}
+      />
 
       <FilamentLibraryPicker
         disabled={scanning || store.filaments.length >= 16}
@@ -406,6 +495,14 @@ export function FilamentsPanel({
                 <dd>{imported.td}</dd>
               </div>
             </dl>
+            <label className="inline-label filament-library-check">
+              <input
+                type="checkbox"
+                checked={saveImported}
+                onChange={(e) => setSaveImported(e.target.checked)}
+              />
+              Save to My filaments
+            </label>
             {!imported.hasColor ? (
               <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
             ) : null}

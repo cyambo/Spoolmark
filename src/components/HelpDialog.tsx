@@ -222,7 +222,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             stamped at; all three settings stay in the sticker's Colour section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
             name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>,
-            or <strong>Browse FilamentColors…</strong>. It goes into the Filaments panel and the
+            pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
+            It goes into the Filaments panel and the
             previews redo with it.
           </li>
           <li>
@@ -376,7 +377,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
             <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
             <strong>Scan with TD-1 (USB)</strong> to scan a spool, or <strong>Use</strong> one from
-            the FilamentColors library; scanned and library filaments are added to your list. The
+            My filaments or the FilamentColors library; scanned and library filaments are added to
+            your list. The
             whole sticker then prints in that filament, and the Colours list is hidden.{' '}
             <strong>Back to auto</strong> returns it to the automatic match.
           </li>
@@ -450,6 +452,21 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             desktop), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
             <code>~</code> are approximate. <strong>Trouble connecting?</strong> under the TD-1
             buttons has tips for the scanner.
+          </li>
+          <li>
+            <strong>My filaments</strong> is your own library of spools, kept in this browser for
+            every project. Click <strong>☆</strong> on a filament to save it (it turns to{' '}
+            <strong>★</strong>; click again to take it out), or tick{' '}
+            <strong>Save to My filaments</strong> in the <strong>Imported filament</strong> box
+            after a TD-1 scan. A hollow, coloured <strong>☆</strong> means one is saved under that
+            name with other values: click it to update the saved one. Open{' '}
+            <strong>My filaments (…)</strong> to <strong>Add</strong> a saved spool to this
+            project, remove one with <strong>×</strong>, <strong>Save all</strong> the project's
+            filaments, or <strong>Export…</strong> and <strong>Import…</strong> them as a file to
+            back them up or move them to another browser. Filaments are matched by name: saving or
+            importing one under a name already saved replaces it. My filaments is also in a
+            sticker's <strong>Change colour…</strong> and in <strong>Add filament…</strong> in
+            Choose colours.
           </li>
           <li>
             Each filament has a <strong>Material</strong> and a <strong>Brand</strong> under its
