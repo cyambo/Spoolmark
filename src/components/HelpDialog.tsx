@@ -377,7 +377,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Detail</strong> (under More) is the size of one printed colour cell. New
             stickers start at one line of the nozzle set under Printer, and follow the nozzle when
-            you change it unless you've set Detail yourself.
+            you change it unless you've set Detail yourself. Where two colours meet on a slant,
+            the cells on the edge are cut along their diagonal and each half prints in the colour
+            on its side, so the edge prints as a smooth line instead of square steps. Square
+            corners and the sticker's outline stay as they are.
           </li>
           <li>
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,

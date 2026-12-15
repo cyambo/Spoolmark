@@ -31,6 +31,7 @@ import {
   stickerMatchThicknessMm,
 } from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'
+import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -720,8 +721,10 @@ export async function resolveStickerLayerInStack(options: {
 
 /**
  * PNG data URL of a resolved layer's printed colours, at the image's
- * resolution, cell by cell as the export prints them: a printed cell in the
- * colour it prints (opaque), a cell the export leaves empty clear.
+ * resolution (or finer, for a few pixels per cell), cell by cell as the
+ * export prints them: a printed cell in the colour it prints (opaque), a
+ * cell the export leaves empty clear, and a cut cell's two halves (smooth
+ * colour edges, see cellSplits) each in its own colour.
  *
  * The image's alpha is already in both: it decides which cells print (≥ the
  * cutoff) and, through the match (the pixel over its undercolour by its
@@ -736,8 +739,13 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
 
   // Only the image's size is read: every pixel is written from its cell.
   const source = await loadImageData(layer.sticker.imageDataUrl)
-  const w = source.width
-  const h = source.height
+  // At least a few pixels per cell, so a cut cell's diagonal reads as one.
+  const scale = Math.max(
+    1,
+    Math.min(8, Math.ceil(Math.max((field.gridW * 4) / source.width, (field.gridH * 4) / source.height))),
+  )
+  const w = source.width * scale
+  const h = source.height * scale
   const imageData = new ImageData(w, h)
   const { data } = imageData
   const canvas = document.createElement('canvas')
@@ -761,10 +769,21 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
     colCell[px] = Math.min(field.gridW - 1, Math.floor(((px + 0.5) / w) * field.gridW))
   }
 
+  // A cut cell's far half shows the colour it prints in (smooth colour edges).
+  const splits = layerSplits(layer)
+  const colFrac = new Float32Array(w)
+  for (let px = 0; px < w; px++) colFrac[px] = ((px + 0.5) / w) * field.gridW - colCell[px]!
+
   for (let py = 0; py < h; py++) {
-    const rowBase = Math.min(field.gridH - 1, Math.floor(((py + 0.5) / h) * field.gridH)) * field.gridW
+    const row = Math.min(field.gridH - 1, Math.floor(((py + 0.5) / h) * field.gridH))
+    const rowFrac = ((py + 0.5) / h) * field.gridH - row
+    const rowBase = row * field.gridW
     for (let px = 0; px < w; px++) {
-      const rgba = cellRgba[rowBase + colCell[px]!]!
+      let ci = rowBase + colCell[px]!
+      if (splits.from[ci]! >= 0 && triangleAt(splits.diag[ci]!, colFrac[px]!, rowFrac) === splits.cut[ci]) {
+        ci = splits.from[ci]!
+      }
+      const rgba = cellRgba[ci]!
       if (!rgba) continue
       const o = (py * w + px) * 4
       data[o] = rgba >>> 24
@@ -776,6 +795,21 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
 
   ctx.putImageData(imageData, 0, 0)
   return canvas.toDataURL('image/png')
+}
+
+const splitsCache = new WeakMap<ResolvedStackLayer, CellSplits>()
+
+/**
+ * Smooth colour edges for a resolved layer (see cellSplits): the diagonal cuts
+ * the export prints and the viewer draws.
+ */
+export function layerSplits(layer: ResolvedStackLayer): CellSplits {
+  const hit = splitsCache.get(layer)
+  if (hit) return hit
+  const { indices, lifts } = assignmentsForLayer(layer)
+  const splits = cellSplits(layer.field.gridW, layer.field.gridH, indices, lifts)
+  splitsCache.set(layer, splits)
+  return splits
 }
 
 /** Mix index per cell (−1 = empty) and its shell lift, for one resolved layer. */

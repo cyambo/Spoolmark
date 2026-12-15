@@ -16,7 +16,9 @@ import {
 import { loadImage } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
 import { buildProjectedPreviewParts } from '../lib/projectedStickers'
+import type { CellSplits } from '../lib/cellSplits'
 import {
+  layerSplits,
   resolveStandardStack,
   STACK_GAP_MM,
   type ResolvedStackLayer,
@@ -457,7 +459,11 @@ function ProjectedSticker({
   const layerKey = useLayerCells
     ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}`
     : null
-  const [printed, setPrinted] = useState<{ key: string; mask: { alpha: number }[] } | null>(null)
+  const [printed, setPrinted] = useState<{
+    key: string
+    mask: { alpha: number }[]
+    splits: CellSplits
+  } | null>(null)
   const resolveLayer = useEffectEvent(() =>
     cachedStickerLayer({ baseGeometry: source, stickers, stickerId: sticker.id, filaments, objectFilament }),
   )
@@ -469,7 +475,7 @@ function ProjectedSticker({
         .then((layer) => {
           if (cancelled) return
           const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= 24 ? 255 : 0 }))
-          setPrinted({ key: layerKey, mask })
+          setPrinted({ key: layerKey, mask, splits: layerSplits(layer) })
         })
         .catch(() => undefined)
     }, LIFT_SETTLE_MS)
@@ -479,6 +485,7 @@ function ProjectedSticker({
     }
   }, [layerKey])
   const cellMask = useLayerCells ? printed?.mask : undefined
+  const cellSplits = useLayerCells ? printed?.splits : undefined
 
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
   // Level top: the riser the sticker sits on, drawn in the model's colour.
@@ -494,6 +501,7 @@ function ProjectedSticker({
           extraOffsetMm: extraOffset,
           lowerLayers,
           cellMask,
+          splits: cellSplits,
         })
         if (cancelled) {
           next.patch?.dispose()
@@ -514,7 +522,7 @@ function ProjectedSticker({
       cancelled = true
       for (const g of built) g.dispose()
     }
-  }, [source, sticker, ghost, extraOffset, lowerLayers, cellMask])
+  }, [source, sticker, ghost, extraOffset, lowerLayers, cellMask, cellSplits])
 
   useEffect(() => () => patch?.dispose(), [patch])
   useEffect(() => () => riser?.dispose(), [riser])
