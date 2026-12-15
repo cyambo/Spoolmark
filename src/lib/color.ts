@@ -8,8 +8,14 @@ export interface Rgb {
   b: number
 }
 
+/** What hexToRgb gives for text that isn't a hex colour (the export's fallback grey, #CCCCCC). */
+const BAD_HEX_RGB: Rgb = { r: 0xcc, g: 0xcc, b: 0xcc }
+
 export function hexToRgb(hex: string): Rgb {
-  const h = hex.replace('#', '').trim()
+  const h = String(hex ?? '').replace('#', '').trim()
+  // Anything else parsed to NaN channels, which turned into "#NANNANNAN"
+  // and NaN distances that broke colour matching.
+  if (!/^[0-9a-fA-F]+$/.test(h)) return { ...BAD_HEX_RGB }
   const full =
     h.length === 3
       ? h

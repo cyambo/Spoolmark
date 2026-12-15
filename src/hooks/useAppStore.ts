@@ -794,14 +794,6 @@ export function useAppStore() {
     setPendingModelFile(null)
   }, [pendingModelFile, modelName])
 
-  /** @deprecated use loadModel — kept for existing call sites */
-  const loadStl = useCallback(
-    (file: File) => {
-      void loadModel(file)
-    },
-    [loadModel],
-  )
-
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
@@ -1504,7 +1496,6 @@ export function useAppStore() {
     setBaseFilamentId,
     setPlaceMode,
     cancelPlaceMode,
-    loadStl,
     loadModel,
     /** Name of a model waiting on "Replace model?", else null. */
     pendingModelName: pendingModelFile?.name ?? null,
