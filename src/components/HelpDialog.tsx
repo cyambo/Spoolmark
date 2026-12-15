@@ -490,7 +490,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             TD-1S scanning needs Chrome or Edge on desktop and a data USB cable. Close HueForge if it
             has the port open. <strong>Scan with TD-1 (USB)</strong> reuses a paired port only if it
             is a TD-1 (or the port you picked with <strong>Pick USB port…</strong> this session);
-            otherwise it asks you to pick one, so other USB devices are never opened.
+            otherwise it asks you to pick one, so other USB devices are never opened. In Safari,
+            Firefox and other browsers without USB access, the TD-1 buttons are greyed out and a
+            note says scanning needs Chrome or Edge; type the TD or use{' '}
+            <strong>Browse FilamentColors…</strong> instead.
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a

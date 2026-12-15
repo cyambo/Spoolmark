@@ -64,6 +64,7 @@ export function FilamentsPanel({
   const [manualName, setManualName] = useState('')
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
+  const serialOk = isWebSerialSupported()
   const { scanning, imported, setImported } = td1
   const importedDialog = useRef<HTMLDialogElement>(null)
   const closeImported = () => {
@@ -234,11 +235,18 @@ export function FilamentsPanel({
         onStatus={(message) => store.setStatus(message)}
       />
 
+      {!serialOk && (
+        <p className="hint warn" role="note">
+          TD-1 scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
+          devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead.
+        </p>
+      )}
       <button
         type="button"
         className="btn secondary"
         onClick={() => void scanTd1s(false)}
-        disabled={scanning || store.filaments.length >= 16}
+        disabled={!serialOk || scanning || store.filaments.length >= 16}
+        title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
       >
         {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
       </button>
@@ -251,26 +259,26 @@ export function FilamentsPanel({
           type="button"
           className="btn ghost"
           onClick={() => void scanTd1s(true)}
-          disabled={store.filaments.length >= 16}
+          disabled={!serialOk || store.filaments.length >= 16}
+          title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
         >
           Pick USB port…
         </button>
       )}
-      {!isWebSerialSupported() && (
-        <p className="hint warn">Web Serial unavailable here — use Chrome/Edge desktop.</p>
+      {serialOk && (
+        <details className="trouble">
+          <summary>Trouble connecting?</summary>
+          <p className="hint">
+            Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
+            <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
+            Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
+            <strong>Scan with TD-1 (USB)</strong> (no dialog). First time: Pick USB port →{' '}
+            <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. Close
+            HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
+            is reused without asking.
+          </p>
+        </details>
       )}
-      <details className="trouble">
-        <summary>Trouble connecting?</summary>
-        <p className="hint">
-          Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
-          <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
-          Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
-          <strong>Scan with TD-1 (USB)</strong> (no dialog). First time: Pick USB port →{' '}
-          <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. Close
-          HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
-          is reused without asking.
-        </p>
-      </details>
 
       <dialog
         ref={importedDialog}
