@@ -17,8 +17,7 @@
     "data:printers": "tsx scripts/update-printer-profiles.ts"
   },
   "dependencies": {
-    "@fontsource-variable/google-sans-flex": "^5.3.5",
-    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource-variable/sora": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "fflate": "^0.8.4",
