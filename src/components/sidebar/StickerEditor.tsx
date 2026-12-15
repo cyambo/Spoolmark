@@ -610,15 +610,26 @@ function ImageSection({
           </button>
         )}
       </div>
-      <More id="image" names={isText ? 'Drop bg, Flatten, Replace with image' : 'Drop bg, Flatten'}>
+      <More
+        id="image"
+        names={isText ? 'Drop bg, Drop all white, Flatten, Replace with image' : 'Drop bg, Drop all white, Flatten'}
+      >
         <div className="mode-row">
           <button
             type="button"
             className="btn ghost"
-            onClick={() => void store.dropBackgroundOnSelected().catch(report('Drop bg failed'))}
-            title="Make near-white pixels transparent"
+            onClick={() => void store.dropBackgroundOnSelected('edges').catch(report('Drop bg failed'))}
+            title="Make the light background around the image transparent; white inside it stays"
           >
             Drop bg
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void store.dropBackgroundOnSelected('all').catch(report('Drop all white failed'))}
+            title="Make every near-white pixel transparent, including enclosed ones like the inside of an O"
+          >
+            Drop all white
           </button>
           <button
             type="button"

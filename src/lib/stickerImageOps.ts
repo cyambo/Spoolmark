@@ -35,15 +35,77 @@ export async function flipImageDataUrl(
 }
 
 /**
- * Make near-white pixels transparent (every channel ≥ `threshold`, default
- * 240), for logos on a white background. Only near-white is removed, wherever
- * it is in the image: other background colours stay.
+ * Clear the light background of RGBA pixels in place: near-white pixels
+ * (every channel ≥ `threshold`) connected to the image's edges, through other
+ * near-white or already transparent pixels. White inside the artwork (eyes,
+ * highlights, white text in a logo) is not connected to the edges and stays.
+ * Returns how many pixels it cleared.
+ */
+export function clearEdgeBackground(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  threshold = 240,
+): number {
+  const n = width * height
+  const light = (p: number) => {
+    const o = p * 4
+    return data[o + 3]! < 8 || (data[o]! >= threshold && data[o + 1]! >= threshold && data[o + 2]! >= threshold)
+  }
+  const seen = new Uint8Array(n)
+  const stack: number[] = []
+  const seed = (p: number) => {
+    if (!seen[p] && light(p)) {
+      seen[p] = 1
+      stack.push(p)
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    seed(x)
+    seed((height - 1) * width + x)
+  }
+  for (let y = 0; y < height; y++) {
+    seed(y * width)
+    seed(y * width + width - 1)
+  }
+  let cleared = 0
+  while (stack.length) {
+    const p = stack.pop()!
+    if (data[p * 4 + 3]! !== 0) {
+      data[p * 4 + 3] = 0
+      cleared++
+    }
+    const x = p % width
+    if (x > 0) seed(p - 1)
+    if (x < width - 1) seed(p + 1)
+    if (p >= width) seed(p - width)
+    if (p < n - width) seed(p + width)
+  }
+  return cleared
+}
+
+/** Clear every near-white pixel, wherever it is (enclosed ones too, like the inside of an O). */
+export function clearAllLight(data: Uint8ClampedArray, threshold = 240): number {
+  let cleared = 0
+  for (let o = 0; o < data.length; o += 4) {
+    if (data[o + 3]! < 8) continue
+    if (data[o]! >= threshold && data[o + 1]! >= threshold && data[o + 2]! >= threshold) {
+      data[o + 3] = 0
+      cleared++
+    }
+  }
+  return cleared
+}
+
+/**
+ * Make light pixels transparent: `edges` (default) only the background
+ * connected to the image's edges (see clearEdgeBackground), `all` every
+ * near-white pixel (see clearAllLight).
  */
 export async function dropLightBackground(
   src: string,
-  options: { threshold?: number } = {},
-): Promise<string> {
-  const threshold = options.threshold ?? 240
+  options: { threshold?: number; mode?: 'edges' | 'all' } = {},
+): Promise<{ dataUrl: string; cleared: number }> {
   const img = await loadImage(src)
   const w = img.naturalWidth || img.width
   const h = img.naturalHeight || img.height
@@ -54,19 +116,12 @@ export async function dropLightBackground(
   if (!ctx) throw new Error('Canvas unavailable')
   ctx.drawImage(img, 0, 0)
   const imageData = ctx.getImageData(0, 0, w, h)
-  const d = imageData.data
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i]!
-    const g = d[i + 1]!
-    const b = d[i + 2]!
-    const a = d[i + 3]!
-    if (a < 8) continue
-    if (r >= threshold && g >= threshold && b >= threshold) {
-      d[i + 3] = 0
-    }
-  }
+  const cleared =
+    options.mode === 'all'
+      ? clearAllLight(imageData.data, options.threshold)
+      : clearEdgeBackground(imageData.data, w, h, options.threshold)
   ctx.putImageData(imageData, 0, 0)
-  return canvasToPngDataUrl(canvas)
+  return { dataUrl: canvasToPngDataUrl(canvas), cleared }
 }
 
 /**

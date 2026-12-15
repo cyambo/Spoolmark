@@ -346,14 +346,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             settings.
           </li>
           <li>
-            <strong>Drop bg</strong> (under More) turns near-white pixels transparent.{' '}
+            <strong>Drop bg</strong> (under More) makes the light background around the image
+            transparent; white inside the artwork, like eyes or highlights, stays.{' '}
+            <strong>Drop all white</strong> clears every near-white pixel, including enclosed ones
+            such as the inside of an O in white-background text.{' '}
             <strong>Flatten</strong> makes solid colours with hard edges, so soft edges don't print
             as an extra colour or a see-through fringe. Best for logos and flat art.
           </li>
           <li>
             Text stickers have a <strong>Text</strong> section instead: change the words, font,
             colour or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
-            flips, Drop bg and Flatten. A font file isn't saved with the project, so after opening a
+            flips, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
           </li>
