@@ -11,6 +11,8 @@ export type ImportedFilament = {
   color: string
   td: number
   hasColor: boolean
+  material: string
+  brand: string
 }
 
 /** Add a FilamentColors swatch (or find it if already added). Null when full. */
@@ -77,7 +79,16 @@ export function useTd1Scan(store: AppStore) {
         options.name?.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
       const added = store.addFilament({ name, color, td: m.td, source: 'td1s' })
       options.onAdded?.(added)
-      setImported({ id: added.id, defaultName: name, name, color, td: m.td, hasColor: m.hasColor })
+      setImported({
+        id: added.id,
+        defaultName: name,
+        name,
+        color,
+        td: m.td,
+        hasColor: m.hasColor,
+        material: '',
+        brand: '',
+      })
       store.setStatus(
         m.hasColor
           ? `Scanned ${m.color} · TD ${m.td}`

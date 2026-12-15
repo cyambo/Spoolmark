@@ -12,6 +12,7 @@ import {
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import type { ResolvedStackLayer, StackLayerCell } from './stickerStack'
 import type { Filament, FilamentMix } from '../types'
+import { genericFilamentPreset, slicerFilamentType } from './slicerFilament'
 import {
   bbsPrinterSettings,
   bedCenter,
@@ -135,6 +136,88 @@ function testBbsPrinterPreset() {
   assert.equal(findPrinter('creality-k2-plus', 'bambu'), null)
   assert.ok(findPrinter('creality-k2-plus', 'orca'))
   assert.equal(new Set(PRINTER_CATALOG.map((p) => p.id)).size, PRINTER_CATALOG.length)
+}
+
+function testSlicerFilamentType() {
+  assert.equal(slicerFilamentType(undefined), 'PLA')
+  assert.equal(slicerFilamentType(''), 'PLA')
+  assert.equal(slicerFilamentType('petg'), 'PETG')
+  assert.equal(slicerFilamentType('Silk PLA'), 'PLA')
+  assert.equal(slicerFilamentType('PolyLite PETG'), 'PETG')
+  assert.equal(slicerFilamentType('PETG Carbon Fiber'), 'PETG-CF')
+  assert.equal(slicerFilamentType('Carbon Fiber PLA'), 'PLA-CF')
+  assert.equal(slicerFilamentType('TPU / TPE'), 'TPU')
+  assert.equal(slicerFilamentType('Flexfill TPU 98A'), 'TPU')
+  assert.equal(slicerFilamentType('Nylon'), 'PA')
+  assert.equal(slicerFilamentType('CPE HG100'), 'PETG')
+  assert.equal(slicerFilamentType('PCTG'), 'PCTG')
+  assert.equal(slicerFilamentType('PC Blend'), 'PC')
+  assert.equal(slicerFilamentType('Panchroma Starlight'), 'PLA')
+  assert.equal(slicerFilamentType('Mystery goo'), 'PLA')
+  assert.equal(genericFilamentPreset('PETG', 'orca'), 'Generic PETG')
+  assert.equal(genericFilamentPreset('PCTG', 'orca'), 'Generic PCTG')
+  // Bambu has no Generic PCTG; nor does either have a Generic PLA-CF.
+  assert.equal(genericFilamentPreset('PCTG', 'bambu'), 'Generic PLA')
+  assert.equal(genericFilamentPreset('PLA-CF', 'orca'), 'Generic PLA')
+}
+
+function testBbsFilamentMaterialBrandTd() {
+  const filaments: Filament[] = [
+    { id: 'a', name: 'White', color: '#F2F2F0', source: 'manual' },
+    { id: 'b', name: 'Black', color: '#1A1A1A', td: 0.4, source: 'td1s', material: 'PETG', brand: 'Polymaker' },
+    { id: 'c', name: 'Red', color: '#C0392B', td: 2, source: 'filamentcolors', material: 'Silk PLA', brand: 'Polymaker' },
+  ]
+  const slots = [
+    sampleMix({ id: 'p0', color: '#F2F2F0' }),
+    sampleMix({ id: 'p1', color: '#1A1A1A', components: [{ filamentIndex: 1, ratio: 1 }] }),
+    sampleMix({ id: 'p2', color: '#C0392B', components: [{ filamentIndex: 2, ratio: 1 }] }),
+    // Same brand, Red the larger part.
+    sampleMix({
+      id: 'm12',
+      color: '#6E2A22',
+      isPure: false,
+      components: [
+        { filamentIndex: 1, ratio: 0.25 },
+        { filamentIndex: 2, ratio: 0.75 },
+      ],
+    }),
+    // Brands differ: Generic.
+    sampleMix({
+      id: 'm02',
+      color: '#D99088',
+      isPure: false,
+      components: [
+        { filamentIndex: 0, ratio: 0.5 },
+        { filamentIndex: 2, ratio: 0.5 },
+      ],
+    }),
+  ]
+  const s = buildBbsProjectSettings(filaments, slots, 'orca')
+  assert.deepEqual(s.filament_type, ['PLA', 'PETG', 'PLA', 'PLA', 'PLA'])
+  assert.deepEqual(s.filament_settings_id, [
+    'Generic PLA',
+    'Generic PETG',
+    'Generic PLA',
+    'Generic PLA',
+    'Generic PLA',
+  ])
+  assert.deepEqual(s.filament_vendor, ['Generic', 'Polymaker', 'Polymaker', 'Polymaker', 'Generic'])
+  const td = s.filament_transmission_distance as string[]
+  // Strings, one per slot: a slicer that knows the key parses it as a list.
+  assert.equal(td.length, slots.length)
+  for (const v of td) assert.equal(typeof v, 'string')
+  assert.equal(td[1], '0.4')
+  assert.equal(td[2], '2')
+  // Blend: optical depths add, 1 / (0.25/0.4 + 0.75/2) = 1.
+  assert.equal(td[3], '1')
+  // Unscanned White: estimated from its colour, a positive number.
+  assert.ok(Number(td[0]) > 0)
+  const physical = s.spoolmark_physical_filaments as { material: string | null; brand: string | null }[]
+  assert.deepEqual(physical.map((f) => [f.material, f.brand]), [
+    [null, null],
+    ['PETG', 'Polymaker'],
+    ['Silk PLA', 'Polymaker'],
+  ])
 }
 
 /** Printers people may have saved before the list was generated keep their ids. */
@@ -277,6 +360,8 @@ const tests: [string, () => void][] = [
   ['slotsPinnedMixAfterPalette', testSlotsPinnedMixAfterPalette],
   ['printerOverflow', testPrinterOverflow],
   ['bbsPrinterPreset', testBbsPrinterPreset],
+  ['slicerFilamentType', testSlicerFilamentType],
+  ['bbsFilamentMaterialBrandTd', testBbsFilamentMaterialBrandTd],
   ['printerCatalogKeepsIds', testPrinterCatalogKeepsIds],
   ['snapmakerU1Preset', testSnapmakerU1Preset],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],

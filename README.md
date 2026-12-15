@@ -28,6 +28,8 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 6. In the **Printer** panel, choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target, your printer and the nozzle
 7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
 
+Each filament has a **Material** and **Brand** (filled in from FilamentColors, typed for TD-1S scans and manual colours). The Orca / Bambu 3MF writes them as each slot's `filament_type` and `filament_vendor`, names the matching generic preset (`Generic PETG`, `Generic ABS`…; anything else starts from `Generic PLA`), and writes each slot's TD as `filament_transmission_distance` (strings in mm, one per slot; estimated from the colour where unset). That key was proposed for OrcaSlicer in PR #16759 and isn't read by any slicer yet: slicers skip keys they don't know without reading the value. A mix slot takes the material of its largest component and the TD of the blend. PrusaSlicer exports carry colours only.
+
 **Download full-color GLB** (under Export) writes a textured GLB whose stickers keep the image's own colors instead of filament mixes — for full-color printers, print services and renders. The model is in the object filament's color; flush stickers are not cut into it.
 
 Spoolmark used to have a separate Standard mode for full-color GLB stickers. It was folded into the GLB export above; projects saved in Standard mode still open, with their stickers matched to filaments.

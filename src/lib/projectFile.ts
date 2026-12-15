@@ -83,6 +83,8 @@ export function sanitizeFilaments(raw: unknown): Filament[] {
     }
     if (typeof f.libraryId === 'number' && Number.isFinite(f.libraryId)) filament.libraryId = f.libraryId
     if (typeof f.libraryUrl === 'string') filament.libraryUrl = f.libraryUrl
+    if (typeof f.material === 'string' && f.material.trim()) filament.material = f.material.trim()
+    if (typeof f.brand === 'string' && f.brand.trim()) filament.brand = f.brand.trim()
     out.push(filament)
   }
   return out

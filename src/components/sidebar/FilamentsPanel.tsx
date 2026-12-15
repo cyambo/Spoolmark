@@ -9,6 +9,47 @@ import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
 import { addLibraryFilament, type Td1Scan } from './filamentActions'
+import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
+
+const MATERIAL_LIST_ID = 'filament-material-suggestions'
+
+/** Optional text field: trimmed, empty = unset. */
+function optionalText(text: string): string | undefined {
+  return text.trim() ? text : undefined
+}
+
+/** Material and Brand for a filament, written into the 3MF for the slicer. */
+function MaterialBrandInputs({
+  material,
+  brand,
+  onChange,
+}: {
+  material: string | undefined
+  brand: string | undefined
+  onChange: (patch: { material?: string; brand?: string }) => void
+}) {
+  return (
+    <div className="filament-material">
+      <input
+        className="inline-input meta-input"
+        list={MATERIAL_LIST_ID}
+        placeholder="Material"
+        aria-label="Material"
+        title="Material, written into the 3MF as the slicer's filament type. Empty = PLA."
+        value={material ?? ''}
+        onChange={(e) => onChange({ material: optionalText(e.target.value) })}
+      />
+      <input
+        className="inline-input meta-input"
+        placeholder="Brand"
+        aria-label="Brand"
+        title="Brand, written into the 3MF as the filament vendor. Empty = Generic."
+        value={brand ?? ''}
+        onChange={(e) => onChange({ brand: optionalText(e.target.value) })}
+      />
+    </div>
+  )
+}
 
 /** TD in mm from user text: positive finite number, else unset (estimated). */
 function parseTd(text: string): number | undefined {
@@ -208,9 +249,19 @@ export function FilamentsPanel({
             >
               ×
             </button>
+            <MaterialBrandInputs
+              material={f.material}
+              brand={f.brand}
+              onChange={(patch) => store.updateFilament(f.id, patch)}
+            />
           </li>
         ))}
       </ul>
+      <datalist id={MATERIAL_LIST_ID}>
+        {MATERIAL_SUGGESTIONS.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
 
       {store.filaments.length < 16 && (
         <div className="row">
@@ -308,6 +359,35 @@ export function FilamentsPanel({
                 }}
               />
             </label>
+            <div className="import-dialog-material">
+              <label className="import-dialog-name">
+                <span className="meta">Material</span>
+                <input
+                  type="text"
+                  list={MATERIAL_LIST_ID}
+                  placeholder="PLA"
+                  value={imported.material}
+                  onChange={(e) => {
+                    const material = e.target.value
+                    setImported({ ...imported, material })
+                    store.updateFilament(imported.id, { material: optionalText(material) })
+                  }}
+                />
+              </label>
+              <label className="import-dialog-name">
+                <span className="meta">Brand</span>
+                <input
+                  type="text"
+                  placeholder="Generic"
+                  value={imported.brand}
+                  onChange={(e) => {
+                    const brand = e.target.value
+                    setImported({ ...imported, brand })
+                    store.updateFilament(imported.id, { brand: optionalText(brand) })
+                  }}
+                />
+              </label>
+            </div>
             <dl className="import-dialog-stats">
               <div>
                 <dt>Color</dt>
