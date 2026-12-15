@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { StickerText, TextFontSource } from '../../types'
 import {
   BUILTIN_TEXT_FONTS,
+  builtinFontLabel,
   COMMON_SYSTEM_FONTS,
   FONT_FILE_ACCEPT,
   POPULAR_GOOGLE_FONTS,
@@ -36,7 +37,7 @@ export function TextStickerForm({
   const [textBold, setTextBold] = useState(initial?.bold ?? true)
   const [fontSource, setFontSource] = useState<TextFontSource>(initial?.fontSource ?? 'builtin')
   const [builtinFont, setBuiltinFont] = useState(
-    initial?.fontSource === 'builtin' ? initial.fontName : BUILTIN_TEXT_FONTS[0]!.label,
+    initial?.fontSource === 'builtin' ? builtinFontLabel(initial.fontName) : BUILTIN_TEXT_FONTS[0]!.label,
   )
   const [systemFont, setSystemFont] = useState(
     initial?.fontSource === 'system' ? initial.fontName : 'Arial',

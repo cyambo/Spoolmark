@@ -694,17 +694,6 @@ export function useAppStore() {
     )
   }
 
-  const setFilamentSlotCount = useCallback((count: number) => {
-    const n = Math.min(16, Math.max(2, Math.round(count)))
-    setFilaments((prev) => resizeFilaments(prev, n))
-    // Filaments aren't in the undo history, so neither is this follow-on edit:
-    // a slider drag used to push one undo step per notch.
-    commitStickers(
-      (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, n) })),
-      { record: false },
-    )
-  }, [commitStickers])
-
   /**
    * Keep only these filaments (in their current order) and remove the rest:
    * for a printer setup that holds fewer than are loaded.
@@ -1569,7 +1558,6 @@ export function useAppStore() {
     setPrintUp,
     printViewToken,
     filamentSlotCount,
-    setFilamentSlotCount,
     filaments,
     stickers,
     selectedStickerId,

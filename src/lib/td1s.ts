@@ -226,6 +226,15 @@ export async function acquireTd1sPort(options?: {
   return port
 }
 
+/** Name of an error that suggests the port isn't the TD-1: it won't open, or stays silent. */
+export const TD1S_WRONG_PORT = 'Td1sWrongPortError'
+
+function wrongPortError(message: string): Error {
+  const err = new Error(message)
+  err.name = TD1S_WRONG_PORT
+  return err
+}
+
 function abortError(): Error {
   const err = new Error('TD-1 scan cancelled')
   err.name = 'AbortError'
@@ -404,7 +413,7 @@ export async function readTd1sOnce(
       )
     }
     if (/NetworkError|NotFoundError/i.test(msg)) {
-      throw new Error(
+      throw wrongPortError(
         'Could not open the TD-1 USB port. Use a data-capable USB cable (not charge-only) and try again in Chrome or Edge.',
       )
     }
@@ -474,7 +483,7 @@ export async function readTd1sOnce(
     }
 
     if (!pump.gotAnyBytes()) {
-      throw new Error(
+      throw wrongPortError(
         'No data from the TD-1 over USB. Unplug/replug it, close HueForge, use a data cable, then click Scan again.',
       )
     }

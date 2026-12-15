@@ -27,7 +27,11 @@ export function HelpLink({
   )
 }
 
-/** A sidebar panel with its heading and a help link. */
+/**
+ * A sidebar panel with its heading and a help link. Click the heading to fold
+ * it shut; open or shut is remembered. Its dialogs stay mounted while folded,
+ * since some open from outside the panel (a file dropped on the 3D view).
+ */
 export function Panel({
   title,
   help,
@@ -41,10 +45,28 @@ export function Panel({
   className?: string
   children: ReactNode
 }) {
+  const id = title.toLowerCase()
+  const [open, setOpen] = useRememberedOpen(`panel.${id}`, true)
   return (
-    <section className={`panel${className ? ` ${className}` : ''}`} data-panel={title.toLowerCase()}>
+    <section
+      className={`panel${open ? '' : ' collapsed'}${className ? ` ${className}` : ''}`}
+      data-panel={id}
+    >
       <div className="panel-head">
-        <h2>{title}</h2>
+        <h2>
+          <button
+            type="button"
+            className="panel-toggle"
+            aria-expanded={open}
+            title={open ? `Collapse ${title}` : `Expand ${title}`}
+            onClick={() => setOpen(!open)}
+          >
+            <span className="chevron" aria-hidden="true">
+              {open ? '▾' : '▸'}
+            </span>
+            {title}
+          </button>
+        </h2>
         <HelpLink topic={help} onHelp={onHelp} label={title} />
       </div>
       {children}

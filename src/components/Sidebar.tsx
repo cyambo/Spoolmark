@@ -77,6 +77,7 @@ export function Sidebar({
           store={store}
           geometry={geometry}
           objectFilament={objectFilament}
+          td1={td1}
           onHelp={onOpenHelp}
         />
         <ExportPanel

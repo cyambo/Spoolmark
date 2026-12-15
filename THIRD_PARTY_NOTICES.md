@@ -52,17 +52,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @fontsource-variable/fraunces@5.3.1
+### @fontsource-variable/google-sans-flex@5.3.5
 
 - License: OFL-1.1
 - Copyright / authors: Google Inc.
-- Homepage: https://fontsource.org/fonts/fraunces
+- Homepage: https://fontsource.org/fonts/google-sans-flex
 
 <details>
 <summary>LICENSE</summary>
 
 ```
-Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces) Fraunces-Italic[SOFT,WONK,opsz,wght].ttf: Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
+Copyright 2025 The Google Sans Flex Project Authors (https://github.com/googlefonts/googlesans-flex)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -159,17 +159,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 </details>
 
-### @fontsource/ibm-plex-sans@5.3.1
+### @fontsource/playfair-display@5.3.1
 
 - License: OFL-1.1
 - Copyright / authors: Google Inc.
-- Homepage: https://fontsource.org/fonts/ibm-plex-sans
+- Homepage: https://fontsource.org/fonts/playfair-display
 
 <details>
 <summary>LICENSE</summary>
 
 ```
-Copyright 2019 IBM Corp. All rights reserved. IBMPlexSans-Italic[wdth,wght].ttf: Copyright 2019 IBM Corp. All rights reserved.
+Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display". PlayfairDisplay-Italic[wght].ttf: Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display".
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
