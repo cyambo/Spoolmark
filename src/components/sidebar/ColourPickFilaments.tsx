@@ -4,6 +4,7 @@ import { isWebSerialSupported } from '../../lib/td1s'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MyFilamentsPicker } from './MyFilaments'
+import type { OpenHelp } from './ui'
 
 const MAX_FILAMENTS = 16
 
@@ -12,7 +13,15 @@ const MAX_FILAMENTS = 16
  * add one by hand, from My filaments, the FilamentColors library or with a TD-1 scan. A
  * new filament goes into Filaments and the previews redo in it.
  */
-export function ColourPickFilaments({ store, td1 }: { store: AppStore; td1: Td1Scan }) {
+export function ColourPickFilaments({
+  store,
+  td1,
+  onHelp,
+}: {
+  store: AppStore
+  td1: Td1Scan
+  onHelp: OpenHelp
+}) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [color, setColor] = useState('#C45C26')
@@ -114,6 +123,7 @@ export function ColourPickFilaments({ store, td1 }: { store: AppStore; td1: Td1S
             loaded={filaments}
             disabled={td1.scanning || full}
             onAdd={(entry) => void addMyFilament(store, entry)}
+            onHelp={() => onHelp('myfilaments')}
           />
           <FilamentLibraryPicker
             disabled={td1.scanning || full}

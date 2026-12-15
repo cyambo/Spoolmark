@@ -265,6 +265,7 @@ export function StickerColorPanel({
   onAddLibrary,
   myFilaments,
   onUseMyFilament,
+  onHelp,
   onStatus,
 }: {
   result: StickerCheck | null
@@ -278,6 +279,7 @@ export function StickerColorPanel({
   onAddLibrary: (filament: Omit<Filament, 'id'>) => void
   myFilaments: readonly MyFilament[]
   onUseMyFilament: (entry: MyFilament) => void
+  onHelp: () => void
   onStatus: (message: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -374,6 +376,7 @@ export function StickerColorPanel({
             addLabel="Use"
             disabled={scanning}
             onAdd={onUseMyFilament}
+            onHelp={onHelp}
           />
           <FilamentLibraryPicker
             disabled={scanning}
