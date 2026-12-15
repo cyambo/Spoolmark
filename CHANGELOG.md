@@ -36,6 +36,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Browse FilamentColors…**: a bundled library of measured filament colours you can browse by brand and material or search, with approximate TD where it is listed. It is licensed CC BY 4.0 ([#30], [#54], [#55], [#95]).
 - The **Colours** panel lists the colours the match chose. Pin any of them to another colour or force a single filament ([#60]).
 - **Sticker colour** / **Change colour…** prints a one-colour sticker in any filament, a TD-1 scan or a library colour ([#89]).
+- **Choose colours** has **Add filament…**: add a filament by hand, with a TD-1 scan or from the FilamentColors library without leaving the dialog, and the previews redo with it ([#117]).
 - Colour **Detail** follows the chosen nozzle.
 - Previews are faster: posterize results are shared between views and recompute only once the sliders settle ([#59]).
 
@@ -54,6 +55,8 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 ### Interface
 
 - The sidebar is split into resizable left and right columns ([#66]).
+- Every sidebar panel collapses: click its heading. Which panels are open is remembered on this browser.
+- The filament list is tidier and shows four filaments at once, each on whole rows when scrolled.
 - A **view cube** for turning the model and snapping to faces, edges and corners. Models open in the top view, and **Reset view** returns to it ([#62], [#67]).
 - Blender-style navigation with a collapsible controls legend ([#97]).
 - **Help** screen (Help button or `?`), with a **?** on every panel and section ([#83]).
@@ -74,6 +77,8 @@ These only matter if you used a pre-release build:
 
 - **Standard mode was removed**. Its full-colour output is now **Download full-color GLB**. Projects saved in Standard mode still open, with their stickers matched to filaments ([#87]).
 - The **Inset** mode was renamed **Flush** ([#81]).
+- **Pick USB port…** was removed: **Scan with TD-1 (USB)** asks for the port when there is none, when the remembered one won't open, or (on the next scan) when it sent nothing.
+- The **Printer filament count** slider was removed: the Printer panel's **Filament setup** says how many filaments the printer holds, and filaments are added and removed in the Filaments panel.
 - The **Color** and **Raise** modes were merged into **On top**. Older projects open as On top.
 - The licence changed from MIT to AGPL-3.0-or-later ([#8], [#49]).
 - The FilamentColors live API was replaced by a bundled snapshot. TD is backfilled in older projects ([#55]).
@@ -149,3 +154,4 @@ These only matter if you used a pre-release build:
 [#98]: https://github.com/cyambo/spoolmark/pull/98
 [#99]: https://github.com/cyambo/spoolmark/pull/99
 [#101]: https://github.com/cyambo/spoolmark/pull/101
+[#117]: https://github.com/cyambo/spoolmark/pull/117
