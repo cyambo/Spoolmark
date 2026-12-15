@@ -531,7 +531,7 @@ function ColourSection({
         step={0.02}
         onStart={() => store.checkpointHistory()}
         onChange={(v) => store.updateSticker(sticker.id, { speckMm2: v > 0 ? v : undefined })}
-        note={`After matching: colour islands smaller than this join the colour around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
+        note={`After matching: colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
       />
       <StickerColorPanel
         result={check}

@@ -15,10 +15,10 @@ import {
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
-  selectMixesForImage,
+  rgbToOklab,
   selectMixesForPixels,
 } from './color'
-import { cellColors, mergeSpecks } from './cellColors'
+import { cellColors, cleanLabels, selectionSample } from './cellColors'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from './printCheck'
 import { stickerProjectionRes } from './stickerProjection'
 
@@ -53,7 +53,6 @@ export function colourPresets(filamentCount: number, paletteSize: number): numbe
 
 export async function colourPreview(options: {
   image: { width: number; height: number; data: ArrayLike<number> }
-  imageDataUrl: string
   filaments: Filament[]
   objectFilament: Filament | null
   thicknessMm: number
@@ -74,10 +73,7 @@ export async function colourPreview(options: {
   })
   const k = Math.min(32, Math.max(filaments.length, settings.maxColors))
   const cells = cellColors(image, gridW, gridH, settings.smoothing)
-  const mixes: FilamentMix[] =
-    settings.smoothing > 0
-      ? selectMixesForPixels(cells, palette, k)
-      : await selectMixesForImage(options.imageDataUrl, palette, k)
+  const mixes: FilamentMix[] = selectMixesForPixels(selectionSample(cells, gridW, gridH), palette, k)
   const looks = mixes.map((m) => {
     const hex = apparentOverBase(m.color, objectColor, mixEffectiveTd(m.components, filaments), thicknessMm)
     return { hex, rgb: hexToRgb(hex) }
@@ -114,7 +110,12 @@ export async function colourPreview(options: {
   }
   const cellW = widthMm / gridW
   const cellH = heightMm / gridH
-  if (settings.speckMm2 > 0) labels = mergeSpecks(labels, gridW, gridH, settings.speckMm2 / (cellW * cellH))
+  labels = cleanLabels(
+    labels,
+    { gridW, gridH, cellW, cellH },
+    settings.speckMm2,
+    looks.map((l) => rgbToOklab(l.rgb)),
+  )
 
   const rgba = new Uint8ClampedArray(n * 4)
   const regions = new Int16Array(n).fill(-1)

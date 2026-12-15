@@ -136,7 +136,6 @@ export function ColourPickDialog({
         const settings: ColourPreviewSettings = { maxColors, smoothing, speckMm2 }
         const preview = await colourPreview({
           image: data,
-          imageDataUrl: image,
           filaments,
           objectFilament,
           thicknessMm: NEW_STICKER_THICKNESS_MM,
@@ -282,7 +281,7 @@ export function ColourPickDialog({
               max={MAX_SPECK_MM2}
               step={0.02}
               onChange={setSpeckMm2}
-              note={`Colour islands smaller than this join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
+              note={`Colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
             />
           </div>
           <ColourPickFilaments store={store} td1={td1} onHelp={onHelp} />

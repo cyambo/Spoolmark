@@ -12,11 +12,17 @@ import {
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
-  selectMixesForImage,
+  rgbToOklab,
   selectMixesForPixels,
   type Rgb,
 } from './color'
-import { cellColors, mergeSpecks, stickerSmoothing, stickerSpeckMm2 } from './cellColors'
+import {
+  cellColors,
+  cleanLabels,
+  selectionSample,
+  stickerSmoothing,
+  stickerSpeckMm2,
+} from './cellColors'
 import {
   cellTopDrops,
   ensureBoundsTree,
@@ -533,9 +539,7 @@ export async function resolveFilamentStack(options: {
     const cellRgba = cellColors(image, field.gridW, field.gridH, smoothing)
     const chosen = solid
       ? [solid]
-      : smoothing > 0
-        ? selectMixesForPixels(cellRgba, basePalette, k)
-        : await selectMixesForImage(sticker.imageDataUrl, basePalette, k)
+      : selectMixesForPixels(selectionSample(cellRgba, field.gridW, field.gridH), basePalette, k)
     // Colour pins: cells matched to a pinned colour print in its target.
     // Matching still runs over the automatic choice only.
     const { mixes, target: pinTarget } = applyColorPins(
@@ -626,7 +630,7 @@ export async function resolveFilamentStack(options: {
     // that neighbour's cells came from, so Colours still adds up.
     const speckMm2 = solid ? 0 : stickerSpeckMm2(sticker)
     if (speckMm2 > 0) {
-      const merged = mergeSpecks(finals, field.gridW, field.gridH, speckMm2 / (field.cellW * field.cellH))
+      const merged = cleanLabels(finals, field, speckMm2, mixes.map((m) => rgbToOklab(hexToRgb(m.apparentColor || m.color))))
       const autoVotes = new Map<number, Map<number, number>>()
       for (let i = 0; i < n; i++) {
         if (finals[i]! < 0) continue
