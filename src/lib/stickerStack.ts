@@ -29,6 +29,7 @@ import {
   stickerMatchThicknessMm,
 } from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'
+import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -37,8 +38,7 @@ async function projectField(
   return projectStickerFieldCached(baseGeometry, sticker)
 }
 
-/** Cell alpha (0–255) from which a cell prints (same cutoff as alphaCellMask). */
-export const PRINT_ALPHA_MIN = 24
+export { PRINT_ALPHA_MIN }
 
 /** Air gap between stacked sticker shells (mm). */
 export const STACK_GAP_MM = 0.02
@@ -242,7 +242,7 @@ function cellLookup(layer: ResolvedStackLayer): CellLookup {
   const centers = fieldCellCenters(field)
   const buckets = new Map<string, number[]>()
   centers.forEach((cell, i) => {
-    if (!cell || !layer.cells[i] || layer.cells[i]!.alpha < 24) return
+    if (!cell || !layer.cells[i] || layer.cells[i]!.alpha < PRINT_ALPHA_MIN) return
     const key = `${Math.floor(cell.c.x / radius)},${Math.floor(cell.c.y / radius)},${Math.floor(cell.c.z / radius)}`
     const list = buckets.get(key)
     if (list) list.push(i)
@@ -519,7 +519,7 @@ export async function resolveFilamentStack(options: {
       objectFilament,
       thicknessMm,
     })
-    const k = Math.min(32, Math.max(filaments.length, sticker.maxColors))
+    const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, sticker.maxColors))
     // A single filament chosen for the whole sticker replaces the match.
     const solid = solidFilamentMix(sticker, basePalette, filaments)
     const chosen = solid
@@ -573,7 +573,7 @@ export async function resolveFilamentStack(options: {
         const u = (gx + 0.5) / field.gridW
         const v = (gy + 0.5) / field.gridH
         const rgba = sampleImageData(image, u, v)
-        if (rgba.a < 24) continue
+        if (rgba.a < PRINT_ALPHA_MIN) continue
 
         const center = centers[gy * field.gridW + gx]
         if (!center) continue
@@ -581,7 +581,7 @@ export async function resolveFilamentStack(options: {
         // it, or a Flush sticker lower in the stack sunk beneath it.
         const under = undercolorAtPoint(below, center.c, objectColor, center.n)
 
-        // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
+        // Every cell with alpha ≥ PRINT_ALPHA_MIN prints as a full-thickness shell: there is
         // no partial coverage on the part. So match what the artist sees (the
         // pixel over the undercolour, by its alpha) against what the shell
         // really prints (the mix over the undercolour at full coverage).
@@ -736,7 +736,7 @@ export function assignmentsForLayer(layer: ResolvedStackLayer): {
   const indices = new Int16Array(layer.cells.length)
   for (let i = 0; i < indices.length; i++) {
     const cell = layer.cells[i]
-    indices[i] = cell && cell.alpha >= 24 ? cell.mixIndex : -1
+    indices[i] = cell && cell.alpha >= PRINT_ALPHA_MIN ? cell.mixIndex : -1
   }
   return { indices, lifts: layer.lifts }
 }
@@ -767,7 +767,7 @@ export async function resolveStandardStack(options: {
         const u = (gx + 0.5) / field.gridW
         const v = (gy + 0.5) / field.gridH
         const rgba = sampleImageData(image, u, v)
-        if (rgba.a < 24) continue
+        if (rgba.a < PRINT_ALPHA_MIN) continue
 
         const center = centers[gy * field.gridW + gx]
         if (!center) continue

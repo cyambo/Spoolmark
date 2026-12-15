@@ -1,5 +1,6 @@
 import type { Filament, FilamentMix } from '../types'
 import type { MaterialFamily } from './materials'
+import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
 
 export interface Rgb {
   r: number
@@ -283,7 +284,7 @@ export function matchColorHex(mix: FilamentMix): string {
 }
 
 /**
- * Candidate pool size for choosing a sticker's mixes. Larger than the 32 slots
+ * Candidate pool size for choosing a sticker's mixes. Larger than the MAX_MIX_COLORS slots
  * a sticker can use: the image decides which of these are worth a slot.
  */
 export const MIX_CANDIDATE_LIMIT = 512
@@ -297,7 +298,7 @@ export const MIX_CANDIDATE_LIMIT = 512
  */
 export function buildFilamentMixPalette(
   filaments: Filament[],
-  maxColors = 32,
+  maxColors = MAX_MIX_COLORS,
   options?: {
     objectFilament?: Filament | null
     thicknessMm?: number
@@ -476,7 +477,7 @@ export function selectMixIndicesForPixels(
   // Histogram of opaque pixels on a 5-bit grid keeps the work small.
   const hist = new Map<number, { rgb: Rgb; count: number }>()
   for (let o = 0; o + 3 < rgba.length; o += 4) {
-    if (rgba[o + 3] < 24) continue
+    if (rgba[o + 3] < PRINT_ALPHA_MIN) continue
     const key = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)
     const h = hist.get(key)
     if (h) h.count++
@@ -545,7 +546,7 @@ export async function posterizeImageToMixes(
   const nearest = new Map<number, number>()
 
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 24) continue
+    if (data[i + 3] < PRINT_ALPHA_MIN) continue
     const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
     let idx = nearest.get(key)
     if (idx == null) {

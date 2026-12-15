@@ -14,6 +14,7 @@ import {
   POSTERIZE_SETTLE_MS,
   stackRequestKey,
 } from './usePosterizedImage'
+import { PRINT_ALPHA_MIN } from '../lib/limits'
 
 /** A colour the automatic match chose for a sticker, and what it prints as. */
 export type StickerColorUse = {
@@ -80,7 +81,7 @@ export function checkFilamentLayer(
   const finalOf = new Map<number, number>()
   for (let i = 0; i < n; i++) {
     const cell = cells[i]
-    if (!cell || cell.alpha < 24) continue
+    if (!cell || cell.alpha < PRINT_ALPHA_MIN) continue
     regions[i] = cell.mixIndex
     cellRgb[i] = packHex(cell.compositedHex)
     const auto = cell.autoMixIndex ?? cell.mixIndex

@@ -1,3 +1,5 @@
+import { MAX_FILAMENTS, MIN_FILAMENTS } from './limits'
+
 /**
  * How each printer can be fed: on its own, or with the multi-material units
  * (AMS, MMU3, CFS, …) or toolheads it takes, and how many filaments each
@@ -17,10 +19,8 @@ export type FilamentSetup = {
   slots: number
 }
 
-/** Most filaments a project can have. */
-export const MAX_FILAMENTS = 16
-/** Fewest: the object plus one sticker colour. */
-export const MIN_FILAMENTS = 2
+export { MAX_FILAMENTS, MIN_FILAMENTS }
+
 /** Setup id for "any number of filaments, set with the slider". */
 export const CUSTOM_SETUP = 'custom'
 

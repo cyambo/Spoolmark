@@ -10,6 +10,7 @@ import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { surfaceGraph } from './surfaceGraph'
 import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
+import { PRINT_ALPHA_MIN } from './limits'
 
 export interface ProjectionFrame {
   origin: THREE.Vector3
@@ -945,7 +946,7 @@ function cellCorners(
   gy: number,
   mask?: readonly { alpha: number }[],
 ) {
-  if (mask && (mask[gy * field.gridW + gx]?.alpha ?? 0) < 24) {
+  if (mask && (mask[gy * field.gridW + gx]?.alpha ?? 0) < PRINT_ALPHA_MIN) {
     return { a: null, b: null, c: null, d: null, count: 0 }
   }
   const a = field.hits[vertIndex(field.gridW, gx, gy)]

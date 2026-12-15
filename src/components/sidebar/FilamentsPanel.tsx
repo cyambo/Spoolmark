@@ -10,6 +10,7 @@ import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
 import { addLibraryFilament, type Td1Scan } from './filamentActions'
+import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
 /** Materials a filament can be set to (Other is only a library grouping). */
 const FILAMENT_MATERIALS = MATERIAL_FAMILIES.filter((m) => m !== 'Other')
@@ -85,7 +86,7 @@ export function FilamentsPanel({
 
   const mixPaletteSize = useMemo(
     () =>
-      buildFilamentMixPalette(store.filaments, 32, {
+      buildFilamentMixPalette(store.filaments, MAX_MIX_COLORS, {
         objectFilament,
         thicknessMm: store.selectedSticker ? stickerMatchThicknessMm(store.selectedSticker) : 0.4,
       }).length,
@@ -93,8 +94,8 @@ export function FilamentsPanel({
   )
 
   const addManual = () => {
-    if (store.filaments.length >= 16) {
-      store.setStatus('Maximum 16 filaments')
+    if (store.filaments.length >= MAX_FILAMENTS) {
+      store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
       return
     }
     const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
@@ -125,7 +126,7 @@ export function FilamentsPanel({
         <input
           type="range"
           min={2}
-          max={16}
+          max={MAX_FILAMENTS}
           step={1}
           value={store.filamentSlotCount}
           onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
@@ -228,7 +229,7 @@ export function FilamentsPanel({
         ))}
       </ul>
 
-      {store.filaments.length < 16 && (
+      {store.filaments.length < MAX_FILAMENTS && (
         <div className="row">
           <input placeholder="Name" value={manualName} onChange={(e) => setManualName(e.target.value)} />
           <input type="color" value={manualColor} onChange={(e) => setManualColor(e.target.value)} />
@@ -245,7 +246,7 @@ export function FilamentsPanel({
       )}
 
       <FilamentLibraryPicker
-        disabled={scanning || store.filaments.length >= 16}
+        disabled={scanning || store.filaments.length >= MAX_FILAMENTS}
         addedIds={store.filaments.map((f) => f.libraryId)}
         onAdd={(filament) => void addLibraryFilament(store, filament)}
         onStatus={(message) => store.setStatus(message)}
@@ -255,7 +256,7 @@ export function FilamentsPanel({
         type="button"
         className="btn secondary"
         onClick={() => void scanTd1s(false)}
-        disabled={scanning || store.filaments.length >= 16}
+        disabled={scanning || store.filaments.length >= MAX_FILAMENTS}
       >
         {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
       </button>
@@ -268,7 +269,7 @@ export function FilamentsPanel({
           type="button"
           className="btn ghost"
           onClick={() => void scanTd1s(true)}
-          disabled={store.filaments.length >= 16}
+          disabled={store.filaments.length >= MAX_FILAMENTS}
         >
           Pick USB port…
         </button>

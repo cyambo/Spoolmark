@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { acquireTd1sPort, isWebSerialSupported, readTd1sOnce } from '../../lib/td1s'
 import type { Filament } from '../../types'
+import { MAX_FILAMENTS } from '../../lib/limits'
 
 /** A filament just added from a TD-1 scan, shown in the Imported filament dialog. */
 export type ImportedFilament = {
@@ -23,8 +24,8 @@ export function addLibraryFilament(store: AppStore, filament: Omit<Filament, 'id
     store.setStatus(`${filament.name} is already in your filaments`)
     return existing
   }
-  if (store.filaments.length >= 16) {
-    store.setStatus('Maximum 16 filaments')
+  if (store.filaments.length >= MAX_FILAMENTS) {
+    store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
     return null
   }
   return store.addFilament(filament)

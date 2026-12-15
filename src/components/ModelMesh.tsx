@@ -30,6 +30,7 @@ import {
 } from '../lib/loadModelGeometry'
 import { describe3mfImport } from '../lib/load3mf'
 import { describeMeshRepair } from '../lib/meshRepair'
+import { PRINT_ALPHA_MIN } from '../lib/limits'
 
 export type PlaceHit = {
   position: [number, number, number]
@@ -349,7 +350,6 @@ export function ModelMesh({
 }
 
 /** Image alpha (0–255) from which a cell prints: the export's cutoff (alphaCellMask). */
-const STICKER_ALPHA_CUTOFF = 24
 
 /** Wait before re-resolving the stack under a sticker after a lower one changes. */
 const LIFT_SETTLE_MS = 60
@@ -468,7 +468,7 @@ function ProjectedSticker({
       void resolveLayer()
         .then((layer) => {
           if (cancelled) return
-          const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= 24 ? 255 : 0 }))
+          const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= PRINT_ALPHA_MIN ? 255 : 0 }))
           setPrinted({ key: layerKey, mask })
         })
         .catch(() => undefined)
@@ -557,7 +557,7 @@ function ProjectedSticker({
             colorWrite={false}
             depthWrite
             depthTest
-            alphaTest={STICKER_ALPHA_CUTOFF / 255}
+            alphaTest={PRINT_ALPHA_MIN / 255}
             polygonOffset
             polygonOffsetFactor={offsetFactor}
             polygonOffsetUnits={offsetUnits}
