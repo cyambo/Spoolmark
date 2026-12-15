@@ -11,6 +11,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - Open **STL**, **OBJ** and **3MF** models ([#1], [#60]). A warning appears when a 3MF import drops painting or colours ([#61]).
 - Models are repaired on load: tiny cracks are closed, flipped faces are turned round, and small holes are filled. A model that still isn't watertight exports anyway and the slicer repairs it ([#53]).
 - Opening another model asks first when there are stickers on the current one ([#58]).
+- **Examples…** gallery: real prints made with Spoolmark. **Open in 3D** loads one and pins photos of the print beside the 3D view to compare with the preview; your own filaments come back when you close it. Examples live in `public/examples/` (see its README).
 
 ### Stickers
 

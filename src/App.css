@@ -1772,3 +1772,265 @@ details.trouble[open] summary {
 .view-controls .dim dd {
   opacity: 0.55;
 }
+
+/* Example gallery */
+.example-gallery {
+  width: min(860px, calc(100vw - 2rem));
+}
+
+.example-gallery-body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: inherit;
+}
+
+.example-gallery-content {
+  overflow: auto;
+  padding: 0.9rem 1.25rem 1.25rem;
+}
+
+.example-gallery-content > .hint {
+  margin: 0 0 0.9rem;
+}
+
+.example-gallery-error {
+  color: var(--accent-deep);
+  margin: 0 0 0.75rem;
+}
+
+.example-gallery-confirm {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-deep);
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.9rem;
+  background: color-mix(in srgb, var(--accent-deep) 6%, transparent);
+}
+
+.example-gallery-confirm h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.example-gallery-confirm p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.example-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.example-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem;
+  background: var(--field-2);
+}
+
+.example-card-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+}
+
+.example-card-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.example-card-count {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  background: var(--ink);
+  color: var(--on-ink);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.72rem;
+}
+
+.example-card-text {
+  flex: 1;
+}
+
+.example-card-text h3 {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.example-card-text p {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* Print photos of the open example, top right of the 3D view */
+.print-photo-panel,
+.print-photo-pill {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  margin: 1.25rem 0.9rem 0 0;
+  z-index: 5;
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.print-photo-panel {
+  width: min(280px, calc(100% - 13rem));
+  max-height: calc(100% - 11rem);
+  overflow: auto;
+  padding: 0.65rem 0.75rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.print-photo-panel.large {
+  width: min(460px, calc(100% - 13rem));
+}
+
+.print-photo-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.print-photo-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.print-photo-kicker {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.print-photo-actions {
+  display: flex;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.btn.tiny {
+  padding: 0.15rem 0.45rem;
+  font-size: 0.75rem;
+}
+
+.print-photo-figure {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.print-photo-zoom {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  border-radius: 6px;
+  overflow: hidden;
+  display: block;
+}
+
+.print-photo-zoom img {
+  width: 100%;
+  display: block;
+}
+
+.print-photo-figure figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.print-photo-figure figcaption > span {
+  flex: 1;
+  text-align: center;
+}
+
+.print-photo-notes {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.print-photo-notes .meta {
+  display: block;
+}
+
+.print-photo-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.print-photo-pill img {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.print-photo-lightbox {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  cursor: zoom-out;
+}
+
+.print-photo-lightbox::backdrop {
+  background: rgba(28, 25, 21, 0.75);
+}
+
+.print-photo-lightbox img {
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  display: block;
+  border-radius: 8px;
+}
+
+@media (max-width: 900px) {
+  .print-photo-panel,
+  .print-photo-pill {
+    grid-column: 1;
+  }
+
+  .print-photo-panel {
+    width: min(240px, calc(100% - 2rem));
+  }
+}
