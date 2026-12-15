@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {
+  clearAllLight,
+  clearEdgeBackground,
   downscaledSize,
   RASTER_LONG_SIDE,
   renderTextSticker,
@@ -84,5 +86,41 @@ assert.deepEqual(downscaledSize(4000, 3000), { width: RASTER_LONG_SIDE, height: 
 assert.deepEqual(downscaledSize(1000, 6000), { width: 341, height: RASTER_LONG_SIDE })
 assert.equal(downscaledSize(2048, 1000), null)
 assert.equal(downscaledSize(0, 0), null)
+
+{
+  // 7×5 logo on white: a red ring (rows 1–3, cols 1–5) with white inside it at (3, 2).
+  const W = 7
+  const H = 5
+  const px = (x: number, y: number) => (y * W + x) * 4
+  const make = () => {
+    const d = new Uint8ClampedArray(W * H * 4).fill(255)
+    for (let y = 1; y <= 3; y++) {
+      for (let x = 1; x <= 5; x++) {
+        if (x === 3 && y === 2) continue
+        d.set([200, 20, 20, 255], px(x, y))
+      }
+    }
+    return d
+  }
+  const edges = make()
+  const cleared = clearEdgeBackground(edges, W, H)
+  assert.equal(cleared, W * H - 15, 'every background pixel around the ring')
+  assert.equal(edges[px(0, 0) + 3], 0, 'corner background cleared')
+  assert.equal(edges[px(3, 2) + 3], 255, 'white enclosed by the ring stays')
+  assert.equal(edges[px(1, 1) + 3], 255, 'the ring stays')
+  // Nothing light on the edges: nothing changes.
+  const full = new Uint8ClampedArray(W * H * 4).fill(255)
+  for (let o = 0; o < full.length; o += 4) full.set([10, 10, 10, 255], o)
+  full.set([255, 255, 255, 255], px(3, 2))
+  assert.equal(clearEdgeBackground(full, W, H), 0)
+  // A transparent margin still reaches the white box inside it.
+  const margin = make()
+  for (let x = 0; x < W; x++) margin[px(x, 0) + 3] = 0
+  assert.equal(clearEdgeBackground(margin, W, H), W * H - 15 - W)
+  // Drop all white also clears the enclosed white.
+  const all = make()
+  assert.equal(clearAllLight(all), W * H - 14)
+  assert.equal(all[px(3, 2) + 3], 0)
+}
 
 console.log('stickerImageOps.test.ts: ok')

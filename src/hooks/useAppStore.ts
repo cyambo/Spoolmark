@@ -1346,13 +1346,22 @@ export function useAppStore() {
     [selectedStickerId, commitStickers],
   )
 
-  const dropBackgroundOnSelected = useCallback(async () => {
+  /** `edges`: the light background touching the image's edges; `all`: every near-white pixel. */
+  const dropBackgroundOnSelected = useCallback(async (mode: 'edges' | 'all' = 'edges') => {
     const id = selectedStickerId
     const sticker = stickersRef.current.find((s) => s.id === id)
     if (!sticker) return
-    const next = await dropLightBackground(sticker.imageDataUrl)
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
-    setStatus('Dropped light background')
+    const { dataUrl, cleared } = await dropLightBackground(sticker.imageDataUrl, { mode })
+    if (cleared === 0) {
+      setStatus(
+        mode === 'all'
+          ? 'No near-white pixels to drop'
+          : 'No light background touching the image edges to drop',
+      )
+      return
+    }
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: dataUrl }))
+    setStatus(mode === 'all' ? 'Dropped all near-white pixels' : 'Dropped light background')
   }, [selectedStickerId, commitStickers])
 
   const flattenColorsOnSelected = useCallback(async () => {
