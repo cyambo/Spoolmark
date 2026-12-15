@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { foldTouchedCells } from './foldSafeOffset'
+import { printedTriangles, triangleMix, type CellSplits } from './cellSplits'
 import type { Sticker } from '../types'
 import {
   assignmentsForLayer,
+  layerSplits,
   cellLiftsFor,
   riserCells,
   stickerLifts,
@@ -126,6 +128,12 @@ export type PreviewPatchOptions = {
    * place of the image's alpha mask when it matches this field's grid.
    */
   cellMask?: readonly { alpha: number }[]
+  /**
+   * Smooth colour edges from the same resolved layer as `cellMask` (see
+   * cellSplits): the mesh leaves out the half cells the outline cuts away.
+   * Used only with that mask.
+   */
+  splits?: CellSplits | null
 }
 
 /**
@@ -162,8 +170,10 @@ export async function buildProjectedPreviewParts(
   // and so the tops, walls and raise chamfer. Without a canvas (tests),
   // every cell counts.
   let mask: readonly { alpha: number }[] | undefined
+  let splits: CellSplits | null = null
   if (options?.cellMask?.length === field.gridW * field.gridH) {
     mask = options.cellMask
+    if (options.splits?.diag.length === field.gridW * field.gridH) splits = options.splits
   } else {
     try {
       mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
@@ -195,6 +205,7 @@ export async function buildProjectedPreviewParts(
     // An inset's walls are inside the model; only raise and color stand proud.
     wallBaseOffset: Math.max(0, inner) + extra,
     wallMask: mask,
+    ...(splits ? { triangles: { diag: splits.diag, on: printedTriangles(splits, printed) } } : {}),
   })
   return {
     patch,
@@ -266,6 +277,8 @@ export function chamferForCells(
  * Cells with mix < 0 are empty. Returns geometry per mix index.
  * `chamfer` (from chamferForCells over the whole sticker) bevels the outline;
  * every group shares it, so walls between colours still meet.
+ * With `splits` (see cellSplits), a cut cell's two halves go to their own
+ * mixes, so colour edges follow the cuts' diagonals.
  */
 export function shellsByMix(
   field: ProjectionField,
@@ -275,19 +288,24 @@ export function shellsByMix(
   outer: number,
   chamfer?: ShellChamfer | null,
   shellOptions?: Parameters<typeof buildProjectedShell>[5],
+  splits?: CellSplits | null,
 ): Map<number, THREE.BufferGeometry> {
-  const groups = new Map<string, { mix: number; lift: number; cells: number[] }>()
+  // Per group, its triangles (2 * cell + t).
+  const groups = new Map<string, { mix: number; lift: number; tris: number[] }>()
   for (let i = 0; i < mixOfCell.length; i++) {
-    const mix = mixOfCell[i]
-    if (mix < 0) continue
+    if (mixOfCell[i] < 0) continue
     const lift = liftOfCell ? Math.round(liftOfCell[i] * 1000) / 1000 : 0
-    const key = `${mix}:${lift}`
-    let g = groups.get(key)
-    if (!g) {
-      g = { mix, lift, cells: [] }
-      groups.set(key, g)
+    for (let t = 0; t < 2; t++) {
+      const mix = triangleMix(splits, mixOfCell, i, t)
+      if (mix < 0) continue
+      const key = `${mix}:${lift}`
+      let g = groups.get(key)
+      if (!g) {
+        g = { mix, lift, tris: [] }
+        groups.set(key, g)
+      }
+      g.tris.push(i * 2 + t)
     }
-    g.cells.push(i)
   }
 
   // One guide for every group, so walls between colours and lifts still meet.
@@ -296,12 +314,17 @@ export function shellsByMix(
       ? shellOptions.foldGuide
       : stickerFoldGuide(field, inner, outer, liftOfCell)
   const perMix = new Map<number, THREE.BufferGeometry[]>()
-  for (const { mix, lift, cells } of groups.values()) {
+  for (const { mix, lift, tris } of groups.values()) {
     const mask: { alpha: number }[] = Array.from({ length: mixOfCell.length }, () => ({ alpha: 0 }))
-    for (const i of cells) mask[i].alpha = 255
+    const on = new Uint8Array(mixOfCell.length * 2)
+    for (const k of tris) {
+      on[k] = 1
+      mask[k >> 1].alpha = 255
+    }
     const shell = buildProjectedShell(field, inner + lift, outer + lift, mask, chamfer, {
       ...shellOptions,
       foldGuide,
+      ...(splits ? { triangles: { diag: splits.diag, on } } : {}),
     })
     if (!shell) continue
     const list = perMix.get(mix) ?? []
@@ -365,5 +388,5 @@ export function buildMixPartsFromResolvedLayer(
   const { indices, lifts } = assignmentsForLayer(layer)
   const { inner, outer } = shellOffsets(layer.sticker)
   const chamfer = chamferForCells(layer.field, layer.sticker, indices)
-  return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer)
+  return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer, undefined, layerSplits(layer))
 }

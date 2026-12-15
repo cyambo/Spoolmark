@@ -9,6 +9,7 @@ import {
 import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame'
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { surfaceGraph } from './surfaceGraph'
+import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
 import { wrapGrid, wrapOverlapLayers } from './stickerWrap'
 
 export interface ProjectionFrame {
@@ -1108,6 +1109,12 @@ export type PatchBuildOptions = {
    * is worked out from this patch's own offsets.
    */
   foldGuide?: FoldGuide | null
+  /**
+   * Half cells (smooth colour edges, see cellSplits): each cell's diagonal
+   * and which of its two triangles (2 * cell + t) are drawn. Cells with a
+   * diagonal are drawn and walled half by half. Without it, cells are whole.
+   */
+  triangles?: { diag: Uint8Array; on: Uint8Array }
 }
 
 /** Textured surface that sits on the mesh: the top of the printed shell. */
@@ -1203,35 +1210,88 @@ export function buildProjectedPatch(
     }
     return { u: u / 4, v: v / 4 }
   }
+  const halfUv = (corners: [number, number][]) => {
+    let u = 0
+    let v = 0
+    for (const [i, j] of corners) {
+      const hit = field.hits[vertIndex(field.gridW, i, j)]!
+      u += hit.u
+      v += hit.v
+    }
+    return { u: u / corners.length, v: v / corners.length }
+  }
+  const tris = options?.triangles
+  const diagOf = (gx: number, gy: number) =>
+    tris && tris.diag[gy * field.gridW + gx] === DIAG_BD ? DIAG_BD : DIAG_AC
+  const triOn = (gx: number, gy: number, t: number) => !tris || tris.on[(gy * field.gridW + gx) * 2 + t] === 1
+  /** The neighbour's half across `edge` (its side of it) is solid. */
+  const edgeSolid = (gx: number, gy: number, edge: 'top' | 'right' | 'bottom' | 'left') =>
+    wallSolid(gx, gy) && triOn(gx, gy, edgeTriangle(diagOf(gx, gy), edge))
+  // Corner order of each half's top (CCW from outside, as the quad's
+  // a → d → c → b) and its edges in that order: [from, to, edge or 'diag'].
+  type Corner = 'a' | 'b' | 'c' | 'd'
+  type Edge = 'top' | 'right' | 'bottom' | 'left' | 'diag'
+  const HALVES: Record<number, [Corner[], [Corner, Corner, Edge][]][]> = {
+    [DIAG_AC]: [
+      [['a', 'c', 'b'], [['a', 'c', 'diag'], ['c', 'b', 'right'], ['b', 'a', 'top']]],
+      [['a', 'd', 'c'], [['a', 'd', 'left'], ['d', 'c', 'bottom'], ['c', 'a', 'diag']]],
+    ],
+    [DIAG_BD]: [
+      [['a', 'd', 'b'], [['a', 'd', 'left'], ['d', 'b', 'diag'], ['b', 'a', 'top']]],
+      [['d', 'c', 'b'], [['d', 'c', 'bottom'], ['c', 'b', 'right'], ['b', 'd', 'diag']]],
+    ],
+  }
+  const NEIGHBOUR: Record<Exclude<Edge, 'diag'>, [number, number, Exclude<Edge, 'diag'>]> = {
+    top: [0, -1, 'bottom'],
+    right: [1, 0, 'left'],
+    bottom: [0, 1, 'top'],
+    left: [-1, 0, 'right'],
+  }
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
       if (!cellSolid(field, gx, gy, mask)) continue
       const lift = liftOf(gx, gy)
-      const a = vert(gx, gy, lift)
-      const b = vert(gx + 1, gy, lift)
-      const c = vert(gx + 1, gy + 1, lift)
-      const d = vert(gx, gy + 1, lift)
-      // CCW from outside so FrontSide faces outward along the normal.
-      quads.push({ lift, wall: false, quad: [a, d, c, a, c, b] })
-      if (wallBase == null || !wallSolid(gx, gy)) continue
-      // Top edges in the top's winding (a→d→c→b), each with the neighbour
-      // across it. A wall goes where that neighbour is empty or lower.
-      const edges: [number, number, number, number, number, number, number, number][] = [
-        [a, gx, gy, d, gx, gy + 1, gx - 1, gy],
-        [d, gx, gy + 1, c, gx + 1, gy + 1, gx, gy + 1],
-        [c, gx + 1, gy + 1, b, gx + 1, gy, gx + 1, gy],
-        [b, gx + 1, gy, a, gx, gy, gx, gy - 1],
-      ]
-      let uv: { u: number; v: number } | null = null
-      for (const [p, pi, pj, q, qi, qj, nx, ny] of edges) {
-        if (wallSolid(nx, ny) && liftOf(nx, ny) >= lift) continue
-        uv ??= cellUv(gx, gy)
-        const pb = baseVert(pi, pj, lift, uv.u, uv.v)
-        const qb = baseVert(qi, qj, lift, uv.u, uv.v)
-        if (pb < 0 || qb < 0) continue
-        const pt = copyVert(p, uv.u, uv.v)
-        const qt = copyVert(q, uv.u, uv.v)
-        quads.push({ lift, wall: true, quad: [qt, pt, pb, qt, pb, qb] })
+      const grid: Record<Corner, [number, number]> = {
+        a: [gx, gy],
+        b: [gx + 1, gy],
+        c: [gx + 1, gy + 1],
+        d: [gx, gy + 1],
+      }
+      const top: Record<Corner, number> = {
+        a: vert(gx, gy, lift),
+        b: vert(gx + 1, gy, lift),
+        c: vert(gx + 1, gy + 1, lift),
+        d: vert(gx, gy + 1, lift),
+      }
+      const dg = diagOf(gx, gy)
+      const split = !!tris && tris.diag[gy * field.gridW + gx] !== DIAG_NONE
+      for (let t = 0; t < 2; t++) {
+        if (!triOn(gx, gy, t)) continue
+        const [corners, edges] = HALVES[dg]![t]!
+        // CCW from outside so FrontSide faces outward along the normal.
+        quads.push({ lift, wall: false, quad: corners.map((k) => top[k]) })
+        if (wallBase == null || !wallSolid(gx, gy)) continue
+        // A wall goes where the neighbour across an edge is empty or lower
+        // (across a diagonal: where the cell's other half is left out).
+        let uv: { u: number; v: number } | null = null
+        for (const [p, q, edge] of edges) {
+          if (edge === 'diag') {
+            if (triOn(gx, gy, 1 - t)) continue
+          } else {
+            const [dx, dy, back] = NEIGHBOUR[edge]
+            if (edgeSolid(gx + dx, gy + dy, back) && liftOf(gx + dx, gy + dy) >= lift) continue
+          }
+          // A cut cell's walls take the colour at the centre of their half.
+          uv ??= split ? halfUv(corners.map((k) => grid[k])) : cellUv(gx, gy)
+          const [pi, pj] = grid[p]
+          const [qi, qj] = grid[q]
+          const pb = baseVert(pi, pj, lift, uv.u, uv.v)
+          const qb = baseVert(qi, qj, lift, uv.u, uv.v)
+          if (pb < 0 || qb < 0) continue
+          const pt = copyVert(top[p], uv.u, uv.v)
+          const qt = copyVert(top[q], uv.u, uv.v)
+          quads.push({ lift, wall: true, quad: [qt, pt, pb, qt, pb, qb] })
+        }
       }
     }
   }
@@ -1269,11 +1329,11 @@ export function buildProjectedShell(
   chamfer?: ShellChamfer | null,
   options?: {
     /**
-     * Texture the side walls with the colour at the centre of the cell they
-     * bound (own vertices, same positions: the shell stays watertight once
-     * welded). For textured exports: the shared outline vertices sit on the
-     * image's edge, where pixels are often clear or black, and walls came
-     * out dark or see-through.
+     * Texture the side walls with the colour at the centre of the cell (or
+     * half cell) they bound (own vertices, same positions: the shell stays
+     * watertight once welded). For textured exports: the shared outline
+     * vertices sit on the image's edge, where pixels are often clear or
+     * black, and walls came out dark or see-through.
      */
     cellWallUv?: boolean
     /**
@@ -1282,6 +1342,13 @@ export function buildProjectedShell(
      * default one is worked out from this shell's own offsets.
      */
     foldGuide?: FoldGuide | null
+    /**
+     * Half cells (see cellSplits): each cell's diagonal and, per cell, which
+     * of its two triangles (2 * cell + t) are in this shell. Only solid
+     * cells (and, with a mask, masked ones) count. Without it every solid
+     * cell is whole.
+     */
+    triangles?: { diag: Uint8Array; on: Uint8Array }
   },
 ): THREE.BufferGeometry | null {
   const { gridW, gridH } = field
@@ -1292,46 +1359,87 @@ export function buildProjectedShell(
   const indices: number[] = []
   const cache = new Map<string, number>()
 
-  const valid = new Uint8Array(gridW * gridH)
+  const n = gridW * gridH
+  // Two triangles per cell (2 * cell + t), on when in this shell.
+  const on = new Uint8Array(n * 2)
+  const diag = options?.triangles?.diag
   for (let gy = 0; gy < gridH; gy++) {
     for (let gx = 0; gx < gridW; gx++) {
-      if (cellSolid(field, gx, gy, mask)) valid[gy * gridW + gx] = 1
+      const i = gy * gridW + gx
+      if (!cellSolid(field, gx, gy, mask)) continue
+      const tris = options?.triangles?.on
+      on[i * 2] = tris ? tris[i * 2]! : 1
+      on[i * 2 + 1] = tris ? tris[i * 2 + 1]! : 1
     }
   }
-  const isValid = (gx: number, gy: number) =>
-    gx >= 0 && gy >= 0 && gx < gridW && gy < gridH && valid[gy * gridW + gx] === 1
+  const diagOf = (i: number) => (diag && diag[i] === DIAG_BD ? DIAG_BD : DIAG_AC)
+  const isOn = (gx: number, gy: number, t: number) =>
+    gx >= 0 && gy >= 0 && gx < gridW && gy < gridH && on[(gy * gridW + gx) * 2 + t] === 1
+  /** The triangle of cell (gx, gy) that holds `edge`, on or not (false off the grid). */
+  const edgeOn = (gx: number, gy: number, edge: 'top' | 'right' | 'bottom' | 'left') =>
+    gx >= 0 && gy >= 0 && gx < gridW && gy < gridH && isOn(gx, gy, edgeTriangle(diagOf(gy * gridW + gx), edge))
 
   /**
-   * Which edge-connected fan around grid vertex (i, j) cell (gx, gy) belongs to.
-   * Cells around a vertex in cyclic order: (i-1,j-1) (i,j-1) (i,j) (i-1,j);
-   * neighbours in that cycle share an edge.
+   * Which edge-connected fan around grid vertex (i, j) triangle t of cell
+   * (gx, gy) belongs to. The triangles around a vertex, in cyclic order,
+   * each share an edge (a cell edge or a diagonal) with the next:
+   * cell (i-1,j-1), (i,j-1), (i,j), (i-1,j); a cell whose diagonal runs
+   * through the vertex has both its triangles there.
    */
-  const fanId = (i: number, j: number, gx: number, gy: number) => {
-    const ring: [number, number][] = [
-      [i - 1, j - 1],
-      [i, j - 1],
-      [i, j],
-      [i - 1, j],
-    ]
-    const on = ring.map(([x, y]) => isValid(x, y))
-    if (on.every(Boolean)) return 0
-    const k = ring.findIndex(([x, y]) => x === gx && y === gy)
+  const ringX = new Int32Array(8)
+  const ringY = new Int32Array(8)
+  const ringT = new Uint8Array(8)
+  const fanId = (i: number, j: number, gx: number, gy: number, t: number) => {
+    let len = 0
+    const add = (x: number, y: number, tt: number) => {
+      ringX[len] = x
+      ringY[len] = y
+      ringT[len] = tt
+      len++
+    }
+    const d = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < gridW && y < gridH ? diagOf(y * gridW + x) : DIAG_AC
+    // Vertex is corner c of (i-1, j-1), d of (i, j-1), a of (i, j), b of (i-1, j).
+    if (d(i - 1, j - 1) === DIAG_AC) {
+      add(i - 1, j - 1, 1)
+      add(i - 1, j - 1, 0)
+    } else add(i - 1, j - 1, 1)
+    if (d(i, j - 1) === DIAG_BD) {
+      add(i, j - 1, 0)
+      add(i, j - 1, 1)
+    } else add(i, j - 1, 1)
+    if (d(i, j) === DIAG_AC) {
+      add(i, j, 0)
+      add(i, j, 1)
+    } else add(i, j, 0)
+    if (d(i - 1, j) === DIAG_BD) {
+      add(i - 1, j, 1)
+      add(i - 1, j, 0)
+    } else add(i - 1, j, 0)
+    let all = true
+    let k = -1
+    for (let s = 0; s < len; s++) {
+      if (!isOn(ringX[s]!, ringY[s]!, ringT[s]!)) all = false
+      if (ringX[s] === gx && ringY[s] === gy && ringT[s] === t) k = s
+    }
+    if (all) return 0
+    const onAt = (s: number) => isOn(ringX[s]!, ringY[s]!, ringT[s]!)
     let id = k
-    for (let step = 1; step < 4; step++) {
-      const prev = (k - step + 4) % 4
-      if (!on[prev]) break
+    for (let step = 1; step < len; step++) {
+      const prev = (k - step + len) % len
+      if (!onAt(prev)) break
       id = Math.min(id, prev)
     }
-    for (let step = 1; step < 4; step++) {
-      const next = (k + step) % 4
-      if (!on[next]) break
+    for (let step = 1; step < len; step++) {
+      const next = (k + step) % len
+      if (!onAt(next)) break
       id = Math.min(id, next)
     }
     return id
   }
 
-  const vert = (i: number, j: number, gx: number, gy: number, which: 'in' | 'out') => {
-    const key = `${i}:${j}:${fanId(i, j, gx, gy)}:${which}`
+  const vert = (i: number, j: number, gx: number, gy: number, t: number, which: 'in' | 'out') => {
+    const key = `${i}:${j}:${fanId(i, j, gx, gy, t)}:${which}`
     const existing = cache.get(key)
     if (existing !== undefined) return existing
     const v = vertIndex(gridW, i, j)
@@ -1352,42 +1460,86 @@ export function buildProjectedShell(
 
   for (let gy = 0; gy < gridH; gy++) {
     for (let gx = 0; gx < gridW; gx++) {
-      if (!isValid(gx, gy)) continue
-      const oa = vert(gx, gy, gx, gy, 'out')
-      const ob = vert(gx + 1, gy, gx, gy, 'out')
-      const oc = vert(gx + 1, gy + 1, gx, gy, 'out')
-      const od = vert(gx, gy + 1, gx, gy, 'out')
-      const ia = vert(gx, gy, gx, gy, 'in')
-      const ib = vert(gx + 1, gy, gx, gy, 'in')
-      const ic = vert(gx + 1, gy + 1, gx, gy, 'in')
-      const id = vert(gx, gy + 1, gx, gy, 'in')
+      const ci = gy * gridW + gx
+      const dg = diagOf(ci)
+      for (let t = 0; t < 2; t++) {
+        if (!on[ci * 2 + t]) continue
+        // This triangle's corners (null where it has none).
+        const has = {
+          a: !(dg === DIAG_BD && t === 1),
+          b: !(dg === DIAG_AC && t === 1),
+          c: !(dg === DIAG_BD && t === 0),
+          d: !(dg === DIAG_AC && t === 0),
+        }
+        const oa = has.a ? vert(gx, gy, gx, gy, t, 'out') : -1
+        const ob = has.b ? vert(gx + 1, gy, gx, gy, t, 'out') : -1
+        const oc = has.c ? vert(gx + 1, gy + 1, gx, gy, t, 'out') : -1
+        const od = has.d ? vert(gx, gy + 1, gx, gy, t, 'out') : -1
+        const ia = has.a ? vert(gx, gy, gx, gy, t, 'in') : -1
+        const ib = has.b ? vert(gx + 1, gy, gx, gy, t, 'in') : -1
+        const ic = has.c ? vert(gx + 1, gy + 1, gx, gy, t, 'in') : -1
+        const id = has.d ? vert(gx, gy + 1, gx, gy, t, 'in') : -1
 
-      indices.push(oa, od, oc, oa, oc, ob)
-      indices.push(ia, ib, ic, ia, ic, id)
+        // Top CCW from outside (the quad's a → d → c → b), floor reversed.
+        if (dg === DIAG_AC) {
+          if (t === 0) indices.push(oa, oc, ob, ia, ib, ic)
+          else indices.push(oa, od, oc, ia, ic, id)
+        } else {
+          if (t === 0) indices.push(oa, od, ob, ia, ib, id)
+          else indices.push(od, oc, ob, ib, ic, id)
+        }
 
-      const wall = (o0: number, o1: number, i1: number, i0: number) => {
-        if (!options?.cellWallUv) {
-          addWall(indices, o0, o1, i1, i0)
-          return
+        let wallUv: { u: number; v: number } | null = null
+        const wall = (o0: number, o1: number, i1: number, i0: number) => {
+          if (!options?.cellWallUv) {
+            addWall(indices, o0, o1, i1, i0)
+            return
+          }
+          if (!wallUv) {
+            // The cell's centre; a cut cell's half, its own centre.
+            const whole = on[ci * 2 + (1 - t)] === 1
+            let u = 0
+            let v = 0
+            let count = 0
+            for (const [k, ci2, cj2] of [
+              [has.a, gx, gy],
+              [has.b, gx + 1, gy],
+              [has.c, gx + 1, gy + 1],
+              [has.d, gx, gy + 1],
+            ] as const) {
+              if (!k && !whole) continue
+              const hit = field.hits[vertIndex(gridW, ci2, cj2)]!
+              u += hit.u
+              v += hit.v
+              count++
+            }
+            wallUv = { u: u / count, v: v / count }
+          }
+          const { u, v } = wallUv
+          const copy = (from: number) => {
+            const idx = positions.length / 3
+            positions.push(positions[from * 3]!, positions[from * 3 + 1]!, positions[from * 3 + 2]!)
+            uvs.push(u, v)
+            return idx
+          }
+          addWall(indices, copy(o0), copy(o1), copy(i1), copy(i0))
         }
-        let u = 0
-        let v = 0
-        for (const k of [oa, ob, oc, od]) {
-          u += uvs[k * 2]!
-          v += uvs[k * 2 + 1]!
+        const holds = (edge: 'top' | 'right' | 'bottom' | 'left') => edgeTriangle(dg, edge) === t
+        if (holds('top') && !edgeOn(gx, gy - 1, 'bottom')) wall(oa, ob, ib, ia)
+        if (holds('right') && !edgeOn(gx + 1, gy, 'left')) wall(ob, oc, ic, ib)
+        if (holds('bottom') && !edgeOn(gx, gy + 1, 'top')) wall(oc, od, id, ic)
+        if (holds('left') && !edgeOn(gx - 1, gy, 'right')) wall(od, oa, ia, id)
+        // The diagonal, where the other half of the cell is not in this shell.
+        if (!on[ci * 2 + (1 - t)]) {
+          if (dg === DIAG_AC) {
+            if (t === 0) wall(oc, oa, ia, ic)
+            else wall(oa, oc, ic, ia)
+          } else {
+            if (t === 0) wall(ob, od, id, ib)
+            else wall(od, ob, ib, id)
+          }
         }
-        const copy = (from: number) => {
-          const idx = positions.length / 3
-          positions.push(positions[from * 3]!, positions[from * 3 + 1]!, positions[from * 3 + 2]!)
-          uvs.push(u / 4, v / 4)
-          return idx
-        }
-        addWall(indices, copy(o0), copy(o1), copy(i1), copy(i0))
       }
-      if (!isValid(gx, gy - 1)) wall(oa, ob, ib, ia)
-      if (!isValid(gx + 1, gy)) wall(ob, oc, ic, ib)
-      if (!isValid(gx, gy + 1)) wall(oc, od, id, ic)
-      if (!isValid(gx - 1, gy)) wall(od, oa, ia, id)
     }
   }
 
