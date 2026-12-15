@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
 import { AxisGizmo } from './AxisGizmo'
+import { EmptySceneLogo } from './EmptySceneLogo'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
@@ -130,10 +131,7 @@ export function Viewer({
               />
             </Suspense>
           ) : (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-              <circleGeometry args={[40, 64]} />
-              <meshStandardMaterial color={theme === 'dark' ? '#3a352f' : '#d5cfc3'} roughness={0.9} />
-            </mesh>
+            <EmptySceneLogo color={theme === 'dark' ? '#4a443c' : '#cdc6b8'} />
           )}
         </group>
 
