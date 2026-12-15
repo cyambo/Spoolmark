@@ -17,14 +17,15 @@ export interface BuiltinFont {
 }
 
 export const BUILTIN_TEXT_FONTS: BuiltinFont[] = [
-  { label: 'Google Sans Flex', css: '"Google Sans Flex Variable", system-ui, sans-serif' },
-  { label: 'Playfair Display', css: '"Playfair Display", Georgia, serif' },
+  { label: 'Sora', css: '"Sora Variable", system-ui, sans-serif' },
 ]
 
 /** Built-in fonts that were renamed, so older projects open with the replacement. */
 const RENAMED_BUILTIN_FONTS: Record<string, string> = {
-  'IBM Plex Sans': 'Google Sans Flex',
-  Fraunces: 'Playfair Display',
+  'IBM Plex Sans': 'Sora',
+  Fraunces: 'Sora',
+  'Google Sans Flex': 'Sora',
+  'Playfair Display': 'Sora',
 }
 
 /** The current label for a built-in font name saved in a project. */

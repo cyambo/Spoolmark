@@ -32,7 +32,7 @@ function labelTexture(text: string, rotation: number): THREE.CanvasTexture {
   ctx.lineWidth = 6
   ctx.strokeRect(3, 3, size - 6, size - 6)
   ctx.fillStyle = '#1c1915'
-  ctx.font = `600 ${text.length > 5 ? 50 : 58}px "Google Sans Flex Variable", system-ui, sans-serif`
+  ctx.font = `600 ${text.length > 5 ? 50 : 58}px "Sora Variable", system-ui, sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(text, size / 2, size / 2)

@@ -99,7 +99,7 @@ export interface TextStickerOptions {
   padding?: number
 }
 
-const DEFAULT_TEXT_FONT = '"Google Sans Flex Variable", system-ui, sans-serif'
+const DEFAULT_TEXT_FONT = '"Sora Variable", system-ui, sans-serif'
 
 /**
  * Make sure the text sticker's font is loaded before it is drawn. A canvas

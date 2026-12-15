@@ -18,8 +18,7 @@
   --app-gradient: linear-gradient(160deg, #efe8db 0%, #e4ddd0 45%, #ddd5c6 100%);
   color-scheme: light;
   --radius: 14px;
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-body: 'Google Sans Flex Variable', system-ui, sans-serif;
+  --font-body: 'Sora Variable', system-ui, sans-serif;
 }
 
 /* Dark theme: set on <html data-theme="dark"> by useTheme (system or the left-bar toggle). */
@@ -109,8 +108,8 @@ body,
   inset: 0;
   display: grid;
   place-items: center;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: clamp(1.4rem, 3vw, 2.2rem);
   color: var(--muted);
   letter-spacing: 0.02em;
@@ -215,9 +214,9 @@ body.resizing-sidebar {
 }
 
 .brand-mark {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 2rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
   color: var(--accent);
@@ -226,7 +225,8 @@ body.resizing-sidebar {
 .brand-sub {
   margin-top: 0.25rem;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .theme-toggle {
@@ -254,9 +254,9 @@ body.resizing-sidebar {
 
 .panel h2 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 1.05rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .hint {
@@ -1245,8 +1245,8 @@ input[type='color'] {
 
 .import-dialog-body h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.25rem;
 }
 
@@ -1349,8 +1349,8 @@ input[type='color'] {
   border-radius: 50%;
   background: var(--accent);
   color: #fff8f2;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 0.8rem;
   line-height: 1;
 }
@@ -1376,8 +1376,8 @@ input[type='color'] {
 
 .alpha-notice-body h2 {
   margin: 0 0 0.75rem;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.35rem;
 }
 
@@ -1435,8 +1435,8 @@ input[type='color'] {
 
 .help-dialog-head h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.35rem;
 }
 
@@ -1485,9 +1485,9 @@ input[type='color'] {
 
 .help-content h3 {
   margin: 0 0 0.6rem;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 1.1rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .help-content p,
@@ -1649,9 +1649,9 @@ input[type='color'] {
 }
 
 .editor-section-toggle {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 0.95rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .more-toggle {
@@ -1832,8 +1832,8 @@ details.trouble[open] summary {
 
 .tour-card h2 {
   margin: 0.2rem 0 0.5rem;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.2rem;
 }
 
@@ -1984,8 +1984,8 @@ details.trouble[open] summary {
 
 .example-gallery-confirm h3 {
   margin: 0 0 0.35rem;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.05rem;
 }
 
@@ -2047,8 +2047,8 @@ details.trouble[open] summary {
 
 .example-card-text h3 {
   margin: 0 0 0.25rem;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.05rem;
 }
 
@@ -2096,8 +2096,8 @@ details.trouble[open] summary {
 
 .print-photo-head h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1rem;
   line-height: 1.2;
 }
@@ -2232,8 +2232,8 @@ details.trouble[open] summary {
 
 .colour-pick-head h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 1.25rem;
 }
 
