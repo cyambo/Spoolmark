@@ -51,6 +51,47 @@ function MaterialBrandInputs({
   )
 }
 
+/** The line under a filament's name: slot, colour, TD and where it came from. */
+function filamentMeta(f: Filament, i: number, isObject: boolean): string {
+  return [
+    `#${i + 1}`,
+    f.color,
+    f.td != null ? `TD ${f.tdApprox ? '~' : ''}${f.td}${f.tdApprox ? ' (library)' : ''}` : 'TD est.',
+    f.source === 'td1s' ? 'TD-1S' : null,
+    f.source === 'filamentcolors' ? 'FilamentColors' : null,
+    isObject ? 'object' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Rows the filament list shows before it scrolls. */
+const VISIBLE_FILAMENTS = 4
+
+/**
+ * Size the list to show exactly VISIBLE_FILAMENTS rows, measured from the
+ * first row so fonts, theme and panel width don't leave a row cut in half.
+ */
+function useFilamentListHeight(count: number) {
+  const ref = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const ul = ref.current
+    const first = ul?.firstElementChild as HTMLElement | null
+    if (!ul || !first) return
+    const fit = () => {
+      const rows = [...ul.children].slice(0, VISIBLE_FILAMENTS) as HTMLElement[]
+      const last = rows[rows.length - 1]
+      const h = last.offsetTop + last.offsetHeight - first.offsetTop
+      ul.style.setProperty('--filament-list-max', `${Math.ceil(h) + 1}px`)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(first)
+    return () => ro.disconnect()
+  }, [count])
+  return ref
+}
+
 /** TD in mm from user text: positive finite number, else unset (estimated). */
 function parseTd(text: string): number | undefined {
   const v = Number(text.trim().replace(',', '.'))
@@ -102,6 +143,7 @@ export function FilamentsPanel({
   td1: Td1Scan
   onHelp: OpenHelp
 }) {
+  const listRef = useFilamentListHeight(store.filaments.length)
   const [manualName, setManualName] = useState('')
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
@@ -147,9 +189,8 @@ export function FilamentsPanel({
     store.setStatus(`Added ${name}`)
   }
 
-  const scanTd1s = (forcePrompt = false) =>
+  const scanTd1s = () =>
     td1.scan({
-      forcePrompt,
       // The Add row's name and colour (TD-0 has no colour sensor) are used for the scan.
       name: manualName,
       fallbackColor: manualColor,
@@ -189,7 +230,7 @@ export function FilamentsPanel({
         The model prints in this filament. Sticker mixes are matched using TD + color as they
         appear over it ({mixPaletteSize} mix colors available).
       </p>
-      <ul className="filament-list">
+      <ul className="filament-list" ref={listRef}>
         {store.filaments.map((f, i) => (
           <li key={f.id}>
             <button
@@ -199,21 +240,12 @@ export function FilamentsPanel({
               title="Set as object filament"
               onClick={() => store.setBaseFilamentId(f.id)}
             />
-            <div className="filament-info">
-              <input
-                className="inline-input"
-                value={f.name}
-                onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
-              />
-              <span className="meta">
-                #{i + 1} · {f.color}
-                {f.td != null ? ` · TD ${f.tdApprox ? '~' : ''}${f.td}` : ' · TD est.'}
-                {f.tdApprox ? ' (library)' : ''}
-                {f.source === 'td1s' ? ' · TD-1S' : ''}
-                {f.source === 'filamentcolors' ? ' · FilamentColors' : ''}
-                {store.baseFilamentId === f.id ? ' · object' : ''}
-              </span>
-            </div>
+            <input
+              className="inline-input"
+              aria-label="Filament name"
+              value={f.name}
+              onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
+            />
             <input
               type="color"
               value={f.color}
@@ -233,6 +265,12 @@ export function FilamentsPanel({
             >
               ×
             </button>
+            <span
+              className="meta filament-meta"
+              title={filamentMeta(f, i, store.baseFilamentId === f.id)}
+            >
+              {filamentMeta(f, i, store.baseFilamentId === f.id)}
+            </span>
             <MaterialBrandInputs
               material={f.material}
               brand={f.brand}
@@ -279,25 +317,15 @@ export function FilamentsPanel({
       <button
         type="button"
         className="btn secondary"
-        onClick={() => void scanTd1s(false)}
+        onClick={() => void scanTd1s()}
         disabled={!serialOk || scanning || store.filaments.length >= 16}
         title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
       >
         {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
       </button>
-      {scanning ? (
+      {scanning && (
         <button type="button" className="btn ghost" onClick={td1.cancel}>
           Cancel scan
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => void scanTd1s(true)}
-          disabled={!serialOk || store.filaments.length >= 16}
-          title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
-        >
-          Pick USB port…
         </button>
       )}
       {serialOk && (
@@ -307,8 +335,10 @@ export function FilamentsPanel({
             Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
             <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
             Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
-            <strong>Scan with TD-1 (USB)</strong> (no dialog). First time: Pick USB port →{' '}
-            <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. Close
+            <strong>Scan with TD-1 (USB)</strong> (no dialog). First time, Scan asks for the port:
+            pick <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. If a
+            remembered port won't open, Scan asks again; if it stays silent, click Scan again to
+            pick another. Close
             HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
             is reused without asking.
           </p>

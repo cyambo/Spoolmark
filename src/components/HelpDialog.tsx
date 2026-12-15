@@ -429,7 +429,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             New projects start with three filaments: White, Black and Red. Add the spools you have
             and remove the rest with <strong>×</strong> (2–16 filaments). When you pick a printer
             and <strong>Filament setup</strong> in the Printer panel, the panel shows how many that
-            setup holds; you can still load more and swap them by hand.
+            setup holds; you can still load more and swap them by hand. The list shows four at a
+            time; scroll it for the rest.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
@@ -590,8 +591,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             TD-1S scanning needs Chrome or Edge on desktop and a data USB cable. Close HueForge if it
             has the port open. <strong>Scan with TD-1 (USB)</strong> reuses a paired port only if it
-            is a TD-1 (or the port you picked with <strong>Pick USB port…</strong> this session);
-            otherwise it asks you to pick one, so other USB devices are never opened. In Safari,
+            is a TD-1 (or the port you picked this session); otherwise it asks you to pick one, so
+            other USB devices are never opened. If the remembered port won't open, it asks you to
+            pick the port; if it sends nothing, the next <strong>Scan with TD-1 (USB)</strong>{' '}
+            asks. In Safari,
             Firefox and other browsers without USB access, the TD-1 buttons are greyed out and a
             note says scanning needs Chrome or Edge; type the TD or use{' '}
             <strong>Browse FilamentColors…</strong> instead.
