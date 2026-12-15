@@ -54,6 +54,15 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+Alt+scroll`], what: 'Turn the model left / right' },
   { keys: ['Shift+Alt+scroll'], what: 'Tilt the model up / down' },
   { keys: ['Alt+scroll'], what: 'Resize the brush, or a sticker while moving it' },
+  { keys: ['Numpad 1', 'Numpad 3', 'Numpad 7'], what: 'Front / right / top view' },
+  { keys: [`${MOD}+Numpad 1`, `${MOD}+Numpad 3`, `${MOD}+Numpad 7`], what: 'Back / left / bottom view' },
+  { keys: ['Numpad 9'], what: 'Look from the opposite side' },
+  { keys: ['Numpad 4', 'Numpad 6'], what: 'Orbit the view left / right 15°' },
+  { keys: ['Numpad 8', 'Numpad 2'], what: 'Orbit the view up / down 15°' },
+  { keys: ['Shift+Numpad 4', 'Shift+Numpad 6'], what: 'Roll the view 15°' },
+  { keys: [`${MOD}+Numpad 2 / 4 / 6 / 8`], what: 'Pan the view down / left / right / up' },
+  { keys: ['Numpad +', 'Numpad −'], what: 'Zoom in / out' },
+  { keys: ['Numpad .'], what: 'Frame the model (centre it at its normal size, same angle)' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
   { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
@@ -147,6 +156,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <kbd>Shift</kbd>+scroll pans up / down, <kbd>{MOD}</kbd>+<kbd>Alt</kbd>+scroll turns
             the model left / right and <kbd>Shift</kbd>+<kbd>Alt</kbd>+scroll tilts it up / down.{' '}
             <kbd>Alt</kbd>+scroll resizes the brush in Sticker mode.
+          </li>
+          <li>
+            The numpad moves the view like Blender's too: <kbd>1</kbd> / <kbd>3</kbd> /{' '}
+            <kbd>7</kbd> front / right / top view (with <kbd>{MOD}</kbd>: back / left / bottom),{' '}
+            <kbd>9</kbd> the opposite side, <kbd>4</kbd> / <kbd>6</kbd> and <kbd>8</kbd> /{' '}
+            <kbd>2</kbd> orbit 15°, <kbd>Shift</kbd>+<kbd>4</kbd> / <kbd>6</kbd> roll,{' '}
+            <kbd>{MOD}</kbd>+<kbd>2</kbd> / <kbd>4</kbd> / <kbd>6</kbd> / <kbd>8</kbd> pan,{' '}
+            <kbd>+</kbd> / <kbd>−</kbd> zoom and <kbd>.</kbd> frames the model (centred, normal
+            size, same angle). They work with Num Lock on or off; the number keys above the
+            letters are not used.
           </li>
           <li>
             The <strong>Controls</strong> box at the bottom right of the view sums these up. Click

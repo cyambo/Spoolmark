@@ -178,6 +178,8 @@ export default function App() {
     if (isEditableTarget(e.target)) return
     // A modal (help, imported filament) owns the keyboard while it is open.
     if (document.querySelector('dialog[open]')) return
+    // Numpad keys move the 3D view (ModelRotator), like Blender; Numpad Enter still merges.
+    if (e.code.startsWith('Numpad') && e.code !== 'NumpadEnter') return
     const mod = e.metaKey || e.ctrlKey
     if (e.key === '?' && !mod) {
       e.preventDefault()

@@ -5,15 +5,22 @@ import * as THREE from 'three'
 import {
   applyDragRotation,
   cancelViewTween,
+  numpadTurn,
+  oppositeView,
   orientationFacing,
   screenAxes,
   startViewTween,
   stepViewTween,
   VIEW_CAMERA_POSITION,
+  viewTweenTarget,
 } from '../lib/viewOrientation'
 import {
   clampScale,
   dragAction,
+  numpadAction,
+  NUMPAD_PAN_PX,
+  NUMPAD_STEP_RAD,
+  NUMPAD_ZOOM_PX,
   wheelAction,
   wheelDelta,
   zoomFactor,
@@ -21,6 +28,14 @@ import {
 } from '../lib/viewControls'
 
 const TOP = new THREE.Vector3(0, 1, 0)
+
+/** Typing in a field, or a modal (help, imported filament) has the keyboard. */
+function keyboardBusy(target: EventTarget | null): boolean {
+  if (typeof document !== 'undefined' && document.querySelector('dialog[open]')) return true
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+}
 
 /** Models open in the top view; the empty-state floor disc keeps the plain, unrotated view. */
 function homeView(hasModel: boolean): THREE.Quaternion {
@@ -32,7 +47,7 @@ function homeView(hasModel: boolean): THREE.Quaternion {
  * zooms (scales) the model group. Does not move the camera.
  * The model starts in the top view, and snaps back to it (unit scale) whenever a new
  * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
- * Also drives the smooth turns the view cube starts.
+ * Also drives the smooth turns the view cube starts, and Blender's numpad view keys.
  */
 export function ModelRotator({
   group,
@@ -189,12 +204,52 @@ export function ModelRotator({
       }
     }
 
+    // Blender's numpad view keys (see numpadAction).
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!enabled || !group.current || keyboardBusy(e.target)) return
+      const action = numpadAction(e)
+      if (!action) return
+      e.preventDefault()
+      const g = group.current
+      switch (action.kind) {
+        case 'view':
+          startViewTween(g, orientationFacing(new THREE.Vector3(...action.dir)))
+          break
+        case 'opposite':
+          startViewTween(g, oppositeView(viewTweenTarget(g)))
+          break
+        case 'orbit':
+          startViewTween(
+            g,
+            numpadTurn(viewTweenTarget(g), { orbitX: action.dx, orbitY: action.dy }, NUMPAD_STEP_RAD),
+            160,
+          )
+          break
+        case 'roll':
+          startViewTween(g, numpadTurn(viewTweenTarget(g), { roll: action.dir }, NUMPAD_STEP_RAD), 160)
+          break
+        case 'pan':
+          // The view moves one way, so the model slides the other.
+          pan(-action.dx * NUMPAD_PAN_PX, action.dy * NUMPAD_PAN_PX)
+          break
+        case 'zoom':
+          zoom(-action.dir * NUMPAD_ZOOM_PX)
+          break
+        case 'frame':
+          scale.current = 1
+          g.scale.setScalar(1)
+          g.position.set(0, 0, 0)
+          break
+      }
+    }
+
     el.addEventListener('pointerdown', onPointerDown)
     el.addEventListener('pointermove', onPointerMove)
     el.addEventListener('pointerup', onPointerUp)
     el.addEventListener('pointercancel', onPointerUp)
     el.addEventListener('contextmenu', onContextMenu)
     el.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('keydown', onKeyDown)
 
     return () => {
       el.removeEventListener('pointerdown', onPointerDown)
@@ -203,6 +258,7 @@ export function ModelRotator({
       el.removeEventListener('pointercancel', onPointerUp)
       el.removeEventListener('contextmenu', onContextMenu)
       el.removeEventListener('wheel', onWheel)
+      window.removeEventListener('keydown', onKeyDown)
     }
   }, [gl, camera, group, enabled, size])
 
