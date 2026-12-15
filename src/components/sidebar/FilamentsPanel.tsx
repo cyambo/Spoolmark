@@ -158,22 +158,6 @@ export function FilamentsPanel({
 
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
-      <label>
-        Printer filament count
-        <input
-          type="range"
-          min={2}
-          max={16}
-          step={1}
-          value={store.filamentSlotCount}
-          onChange={(e) => store.setFilamentSlotCount(Number(e.target.value))}
-        />
-        <span className="meta">
-          {store.filamentSetup
-            ? `${store.filamentSlotCount} of ${store.filamentCapacity} slots`
-            : `${store.filamentSlotCount} slots`}
-        </span>
-      </label>
       {store.printer && store.filamentSetup && (
         <p className={`hint${store.filaments.length > store.filamentCapacity ? ' warn' : ''}`}>
           {store.filaments.length > store.filamentCapacity

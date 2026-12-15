@@ -1519,6 +1519,29 @@ input[type='color'] {
   gap: 0.5rem;
 }
 
+/* The heading folds the panel; its dialogs stay mounted while it's shut. */
+.panel-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  text-align: left;
+}
+
+.panel-toggle:hover {
+  color: var(--accent-deep);
+}
+
+.panel.collapsed > :not(.panel-head):not(dialog) {
+  display: none;
+}
+
 .help-link {
   appearance: none;
   flex: none;

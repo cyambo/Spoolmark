@@ -118,6 +118,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <li>Export from the Export panel.</li>
           </ol>
           <p className="hint">
+            Click a panel's heading (<strong>Model</strong>, <strong>Printer</strong>,{' '}
+            <strong>Filaments</strong>, <strong>Stickers</strong>, <strong>Export</strong>) to
+            collapse it and make room; click it again to expand it. Spoolmark remembers which are
+            open on this browser.
+          </p>
+          <p className="hint">
             <strong>Take the tour</strong> (at the top of this screen) walks through the panels one
             at a time. It runs on your first visit; <strong>Skip tour</strong> or <kbd>Esc</kbd>{' '}
             ends it at any step, and <kbd>←</kbd> <kbd>→</kbd> step back and forward.
@@ -420,11 +426,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            Set how many filaments your printer has (2–16) with{' '}
-            <strong>Printer filament count</strong>. New projects start with three: White, Black and
-            Red. When you pick a printer and <strong>Filament setup</strong> in the Printer panel,
-            the panel shows how many that setup holds; you can still load more and swap them by
-            hand.
+            New projects start with three filaments: White, Black and Red. Add the spools you have
+            and remove the rest with <strong>×</strong> (2–16 filaments). When you pick a printer
+            and <strong>Filament setup</strong> in the Printer panel, the panel shows how many that
+            setup holds; you can still load more and swap them by hand.
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on

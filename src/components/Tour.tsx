@@ -49,7 +49,8 @@ const STEPS: Step[] = [
       <p>
         Pick your slicer, printer and nozzle, and under <strong>Filament setup</strong> how it's
         fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
-        size. <strong>Saved printers</strong> keeps them for next time.
+        size. <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
+        to collapse it.
       </p>
     ),
   },
@@ -59,7 +60,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         Set these to the spools you have and choose the <strong>object filament</strong> the model
-        prints in. Sticker colours are matched to these filaments.
+        prints in. Sticker colours are matched to these filaments; the panel shows how many your
+        printer's <strong>Filament setup</strong> holds.
       </p>
     ),
   },
@@ -179,7 +181,16 @@ export function Tour({ open, onClose }: { open: boolean; onClose: () => void }) 
   useEffect(() => {
     if (!open) return
     const el = step.target ? document.querySelector(step.target) : null
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // A collapsed sidebar panel opens, so the step shows what it describes.
+    const fold = el?.querySelector<HTMLButtonElement>(
+      ':scope > .panel-head .panel-toggle[aria-expanded="false"]',
+    )
+    fold?.click()
+    // Scroll once the opened panel has its full height.
+    const scroll = () => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    let scrollFrame = 0
+    if (fold) scrollFrame = requestAnimationFrame(scroll)
+    else scroll()
     let frame = 0
     let prev: Rect | null = null
     const tick = () => {
@@ -193,7 +204,10 @@ export function Tour({ open, onClose }: { open: boolean; onClose: () => void }) 
       frame = requestAnimationFrame(tick)
     }
     tick()
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(frame)
+      cancelAnimationFrame(scrollFrame)
+    }
   }, [open, step.target])
 
   useLayoutEffect(() => {
