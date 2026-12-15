@@ -35,6 +35,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - Stickers are posterized to mixes of your loaded filaments, matched using HueForge-style TD (transmission distance) over the object filament underneath ([#2], [#3], [#26], [#47]).
 - The **Mix colors** slider goes from pure filaments up to 32 blends.
 - **TD-1S** support over Web Serial. An **Imported filament** dialog appears after each scan ([#4], [#12], [#14], [#42], [#48], [#69]).
+- Filaments without a TD get one estimated from their colour, fitted to the library's TD readings: dark and grey filaments read as far more opaque than before, vivid colours as more translucent.
 - **Browse FilamentColors…**: a bundled library of measured filament colours you can browse by brand and material or search, with approximate TD where it is listed. It is licensed CC BY 4.0 ([#30], [#54], [#55], [#95]).
 - The **Colours** panel lists the colours the match chose. Pin any of them to another colour or force a single filament ([#60]).
 - **Sticker colour** / **Change colour…** prints a one-colour sticker in any filament, a TD-1 scan or a library colour ([#89]).
