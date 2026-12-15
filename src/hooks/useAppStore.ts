@@ -15,7 +15,6 @@ import {
   fileToDataUrl,
   parseProject,
   PROJECT_VERSION,
-  sanitizeFilaments,
   type SpoolmarkProject,
 } from '../lib/projectFile'
 import {
@@ -49,7 +48,7 @@ import {
   wrapSpinDeg,
   type StickerBrush,
 } from '../lib/stickerBrush'
-import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
+import { useStickerHistory } from './useStickerHistory'
 import { withColorPin } from '../lib/colorPins'
 import {
   applyStickerPatch,
@@ -60,7 +59,6 @@ import {
   moveRow,
   ungroup,
 } from '../lib/stickerGroups'
-import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -76,194 +74,40 @@ import {
   upsertSavedPrinter,
   type SavedPrinter,
 } from '../lib/savedPrinters'
-import { clampSize } from '../lib/stickerSize'
 import { DEFAULT_CELL_MM } from '../lib/stickerProjection'
-import { MAX_FILAMENTS, MAX_MIX_COLORS, MIN_FILAMENTS } from '../lib/limits'
+import { MAX_FILAMENTS, MIN_FILAMENTS } from '../lib/limits'
 
-const FILAMENT_KEY = 'spoolmark-filaments'
-const SLICER_KEY = 'spoolmark-slicer-target'
-const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
-const NOZZLE_KEY = 'spoolmark-nozzle-mm'
-const PRINTER_KEY = 'spoolmark-printer'
-const SETUP_KEY = 'spoolmark-printer-setup'
-const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
+import {
+  defaultFilaments,
+  FILAMENT_KEY,
+  loadFilaments,
+  loadNozzle,
+  loadPrinterChoice,
+  loadSetupChoice,
+  loadSlicerTarget,
+  loadStampGrouping,
+  NOZZLE_KEY,
+  OBJECT_FILAMENT_KEY,
+  PRINTER_KEY,
+  resizeFilaments,
+  resolveSetup,
+  SETUP_KEY,
+  SLICER_KEY,
+  STAMP_GROUP_KEY,
+  type PrinterChoice,
+  type SetupChoice,
+  type StampGrouping,
+} from './appSettingsStorage'
+import {
+  clampMaxColors,
+  cloneStickers,
+  defaultStickerFields,
+  sizeKeepingHeight,
+  splitCopyName,
+  stampTemplate,
+} from '../lib/stickerDefaults'
 
-/** After a stamp run of two or more: ask, always merge, or always keep separate. */
-export type StampGrouping = 'ask' | 'merge' | 'separate'
-
-function loadStampGrouping(): StampGrouping {
-  const v = localStorage.getItem(STAMP_GROUP_KEY)
-  return v === 'merge' || v === 'separate' ? v : 'ask'
-}
-
-/** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
-function splitCopyName(base: string, taken: string[]): string {
-  if (/^Sticker \d+$/.test(base)) return nextStickerName(taken)
-  const stem = base.replace(/ \d+$/, '')
-  const used = new Set(taken)
-  for (let i = 2; ; i++) if (!used.has(`${stem} ${i}`)) return `${stem} ${i}`
-}
-
-/** Chosen printer id per slicer target (the slicers offer different printers). */
-type PrinterChoice = Partial<Record<SlicerTarget, string>>
-
-function loadPrinterChoice(): PrinterChoice {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PRINTER_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: PrinterChoice = {}
-    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
-      const id = (raw as Record<string, unknown>)[slicer]
-      if (typeof id === 'string') out[slicer] = id
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-/** Chosen filament setup (AMS, MMU3, …) id per printer id. */
-type SetupChoice = Record<string, string>
-
-function loadSetupChoice(): SetupChoice {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: SetupChoice = {}
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof v === 'string') out[k] = v
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-/** The printer's setup: the one chosen, else the smallest that holds `count`. Null = Custom. */
-function resolveSetup(printerId: string, choice: SetupChoice, count: number): FilamentSetup | null {
-  const id = choice[printerId]
-  if (id === CUSTOM_SETUP) return null
-  return findSetup(printerId, id) ?? defaultSetup(printerId, count)
-}
-
-function loadNozzle(): number {
-  const v = Number(localStorage.getItem(NOZZLE_KEY))
-  return (NOZZLE_OPTIONS_MM as readonly number[]).includes(v) ? v : DEFAULT_NOZZLE_MM
-}
-
-function loadFilaments(): Filament[] {
-  try {
-    const raw = localStorage.getItem(FILAMENT_KEY)
-    if (!raw) return defaultFilaments()
-    const parsed = sanitizeFilaments(JSON.parse(raw))
-    if (parsed.length < 2) return defaultFilaments()
-    return resizeFilaments(parsed, Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, parsed.length)))
-  } catch {
-    return defaultFilaments()
-  }
-}
-
-/**
- * First-run filaments: white for the object, black for outlines and text,
- * red for a bold accent. Between them the mixes give greys, pinks and dark
- * reds, enough to try most logos before loading real spools. The first is
- * the object filament.
- */
-function defaultFilaments(): Filament[] {
-  return [
-    { id: crypto.randomUUID(), name: 'White', color: '#F2F2F0', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Red', color: '#C0392B', source: 'manual' },
-  ]
-}
-
-function loadSlicerTarget(): SlicerTarget {
-  const v = localStorage.getItem(SLICER_KEY)
-  if (v === 'bambu' || v === 'prusa' || v === 'orca') return v
-  return 'orca'
-}
-
-function resizeFilaments(prev: Filament[], n: number): Filament[] {
-  const target = Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, Math.round(n)))
-  if (prev.length === target) return prev
-  if (prev.length > target) return prev.slice(0, target)
-  const next = [...prev]
-  const defaults = [
-    '#F2F2F0',
-    '#1A1A1A',
-    '#C0392B',
-    '#2471A3',
-    '#27AE60',
-    '#F1C40F',
-    '#8E44AD',
-    '#E67E22',
-  ]
-  while (next.length < target) {
-    const i = next.length
-    next.push({
-      id: crypto.randomUUID(),
-      name: `Filament ${i + 1}`,
-      color: defaults[i % defaults.length],
-      source: 'manual',
-    })
-  }
-  return next
-}
-
-function clampMaxColors(maxColors: number, filamentCount: number) {
-  return Math.min(MAX_MIX_COLORS, Math.max(filamentCount, maxColors))
-}
-
-function cloneStickers(stickers: Sticker[]): Sticker[] {
-  return stickers.map((s) => ({
-    ...s,
-    position: [...s.position] as [number, number, number],
-    normal: [...s.normal] as [number, number, number],
-  }))
-}
-
-function defaultStickerFields(
-  imageDataUrl: string,
-  name: string,
-  filamentCount: number,
-  /** Detail (cell size) for new stickers: one nozzle line. */
-  cellMm: number,
-): Sticker {
-  const n = Math.max(1, filamentCount)
-  return {
-    id: crypto.randomUUID(),
-    name,
-    imageDataUrl,
-    position: [0, 0, 0],
-    normal: [0, 0, 1],
-    rotation: 0,
-    width: 20,
-    height: 20,
-    mode: 'raise',
-    raiseMm: 0.4,
-    shellMm: 0.4,
-    maxColors: Math.min(MAX_MIX_COLORS, Math.max(n, Math.min(16, n * 4))),
-    mapping: 'wrap',
-    wrapDeg: 110,
-    cellMm,
-  }
-}
-
-/** A size with this aspect (width / height) and, within the size limits, this height. */
-function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
-  const width = clampSize(height * aspect)
-  return { width, height: clampSize(width / aspect) }
-}
-
-/** The sticker the next stamp copies: the live last stamp, else its snapshot. */
-function stampTemplate(
-  stickers: Sticker[],
-  id: string | null,
-  snapshot: Sticker | null,
-): Sticker | null {
-  if (!id) return null
-  return stickers.find((s) => s.id === id) ?? snapshot
-}
+export type { StampGrouping }
 
 export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
@@ -274,7 +118,17 @@ export function useAppStore() {
   /** A model chosen while stickers are placed, waiting on "Replace model?". */
   const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
-  const [stickers, setStickers] = useState<Sticker[]>([])
+  const stickersRef = useRef<Sticker[]>([])
+  const {
+    stickers,
+    canUndo,
+    canRedo,
+    syncHistoryFlags,
+    resetStickers,
+    commitStickers,
+    checkpointHistory,
+    stepHistory,
+  } = useStickerHistory(stickersRef)
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
@@ -312,8 +166,6 @@ export function useAppStore() {
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
   const [status, setStatus] = useState<string | null>(null)
-  const [canUndo, setCanUndo] = useState(false)
-  const [canRedo, setCanRedo] = useState(false)
   const [viewResetToken, setViewResetToken] = useState(0)
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
@@ -354,55 +206,7 @@ export function useAppStore() {
     setPrinterUndo({ slicerTarget, printerChoice, setupChoice, filaments })
   const [savedPrinters, setSavedPrinters] = useState<SavedPrinter[]>(() => loadSavedPrinters())
 
-  const pastRef = useRef<Sticker[][]>([])
-  const futureRef = useRef<Sticker[][]>([])
-  /**
-   * The current stickers, updated in the same call as every change. Edits and
-   * history read this rather than React's pending state, so the history is
-   * never written from inside a state updater (React may run those twice).
-   */
-  const stickersRef = useRef<Sticker[]>(stickers)
-
   const filamentSlotCount = filaments.length
-
-  const syncHistoryFlags = useCallback(() => {
-    setCanUndo(hasDistinct(pastRef.current, stickersRef.current))
-    setCanRedo(hasDistinct(futureRef.current, stickersRef.current))
-  }, [])
-
-  const setStickersNow = useCallback((next: Sticker[]) => {
-    stickersRef.current = next
-    setStickers(next)
-  }, [])
-
-  /** Replace all stickers and forget the history (new model / project). */
-  const resetStickers = useCallback(
-    (next: Sticker[]) => {
-      pastRef.current = []
-      futureRef.current = []
-      setStickersNow(next)
-      syncHistoryFlags()
-    },
-    [setStickersNow, syncHistoryFlags],
-  )
-
-  /**
-   * Change the stickers. `record` (default) saves the state before the change
-   * as an undo step; live slider edits pass `record: false` after one
-   * `checkpointHistory()`. Any real change clears redo.
-   */
-  const commitStickers = useCallback(
-    (updater: (prev: Sticker[]) => Sticker[], opts?: { record?: boolean }) => {
-      const prev = stickersRef.current
-      const next = updater(prev)
-      if (next === prev || sameStickers(prev, next)) return
-      if (opts?.record !== false) pastRef.current = pushSnapshot(pastRef.current, cloneStickers(prev))
-      futureRef.current = []
-      setStickersNow(next)
-      syncHistoryFlags()
-    },
-    [setStickersNow, syncHistoryFlags],
-  )
 
   const setStampSource = useCallback((sticker: Sticker | null, count = 0) => {
     if (!sticker) stampRunIdsRef.current = []
@@ -451,38 +255,20 @@ export function useAppStore() {
   }, [setStampSource])
 
   const undo = useCallback(() => {
-    const current = stickersRef.current
-    const { snapshot, rest } = popDistinct(pastRef.current, current)
-    pastRef.current = rest
-    if (!snapshot) {
-      syncHistoryFlags()
-      return
-    }
-    futureRef.current = pushSnapshot(futureRef.current, cloneStickers(current))
-    const restored = cloneStickers(snapshot)
-    setStickersNow(restored)
+    const restored = stepHistory('undo')
+    if (!restored) return
     setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
     dropStalePlacement(restored)
-    syncHistoryFlags()
     setStatus('Undo')
-  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
+  }, [stepHistory, dropStalePlacement])
 
   const redo = useCallback(() => {
-    const current = stickersRef.current
-    const { snapshot, rest } = popDistinct(futureRef.current, current)
-    futureRef.current = rest
-    if (!snapshot) {
-      syncHistoryFlags()
-      return
-    }
-    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(current))
-    const restored = cloneStickers(snapshot)
-    setStickersNow(restored)
+    const restored = stepHistory('redo')
+    if (!restored) return
     setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
     dropStalePlacement(restored)
-    syncHistoryFlags()
     setStatus('Redo')
-  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
+  }, [stepHistory, dropStalePlacement])
 
   useEffect(() => {
     localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
@@ -955,17 +741,6 @@ export function useAppStore() {
     },
     [commitStickers],
   )
-
-  /**
-   * Save the current state as an undo step before a live edit (slider drag,
-   * typing). Repeats of the newest step are skipped, and undo skips steps
-   * that match the current state, so a checkpoint with no edit after it
-   * costs nothing. Redo is kept until something actually changes.
-   */
-  const checkpointHistory = useCallback(() => {
-    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(stickersRef.current))
-    syncHistoryFlags()
-  }, [syncHistoryFlags])
 
   const removeSticker = useCallback(
     (id: string) => {
