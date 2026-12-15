@@ -4,6 +4,13 @@ import type { AppStore } from '../../hooks/useAppStore'
 import type { StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
 import {
+  MAX_SMOOTHING,
+  MAX_SPECK_MM2,
+  printCheckSpeckMm2,
+  stickerSmoothing,
+  stickerSpeckMm2,
+} from '../../lib/cellColors'
+import {
   MAX_THICKNESS_MM,
   MIN_THICKNESS_MM,
   stickerInsetMm,
@@ -481,6 +488,8 @@ function ColourSection({
   const min = Math.max(1, store.filaments.length)
   const cellMm = sticker.cellMm ?? DEFAULT_CELL_MM
   const realCell = effectiveCellMm(sticker)
+  const smoothing = stickerSmoothing(sticker)
+  const speckMm2 = stickerSpeckMm2(sticker)
   return (
     <Section id="colour" title="Colour" help="colour" onHelp={onHelp}>
       <PosterizePreview
@@ -502,6 +511,26 @@ function ColourSection({
         onStart={() => store.checkpointHistory()}
         onChange={(v) => store.updateSticker(sticker.id, { maxColors: v })}
         note={`${min} filaments ← → ${max} mixed colors`}
+      />
+      <SliderField
+        label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}
+        value={smoothing}
+        min={0}
+        max={MAX_SMOOTHING}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={(v) => store.updateSticker(sticker.id, { smoothing: v || undefined })}
+        note="Before matching: flattens grain and noise into even areas and snaps soft edges to one side."
+      />
+      <SliderField
+        label={`Remove specks (${speckMm2 > 0 ? `under ${speckMm2.toFixed(2)} mm²` : 'off'})`}
+        value={speckMm2}
+        min={0}
+        max={MAX_SPECK_MM2}
+        step={0.02}
+        onStart={() => store.checkpointHistory()}
+        onChange={(v) => store.updateSticker(sticker.id, { speckMm2: v > 0 ? v : undefined })}
+        note={`After matching: colour islands smaller than this join the colour around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
       />
       <StickerColorPanel
         result={check}

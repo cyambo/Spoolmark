@@ -22,6 +22,8 @@ export const GROUP_SHARED_KEYS = [
   'noWrapBack',
   'wrapDeg',
   'cellMm',
+  'smoothing',
+  'speckMm2',
   'colorPins',
   'solidFilamentId',
   'hidden',

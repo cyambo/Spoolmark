@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import { cellColors, mergeSpecks, printCheckSpeckMm2, stickerSmoothing, stickerSpeckMm2 } from './cellColors'
+import { matchDistance, oklabToRgb, rgbToOklab } from './color'
+
+type Px = [number, number, number, number]
+
+function image(w: number, h: number, at: (x: number, y: number) => Px) {
+  const data = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) data.set(at(x, y), (y * w + x) * 4)
+  }
+  return { width: w, height: h, data }
+}
+
+function cell(out: Uint8ClampedArray, gridW: number, x: number, y: number): Px {
+  const o = (y * gridW + x) * 4
+  return [out[o]!, out[o + 1]!, out[o + 2]!, out[o + 3]!]
+}
+
+function testOklabRoundTrip() {
+  for (const c of [
+    { r: 0, g: 0, b: 0 },
+    { r: 255, g: 255, b: 255 },
+    { r: 255, g: 0, b: 0 },
+    { r: 12, g: 200, b: 90 },
+    { r: 0, g: 0, b: 255 },
+    { r: 128, g: 77, b: 200 },
+  ]) {
+    assert.deepEqual(oklabToRgb(rgbToOklab(c)), c)
+  }
+  assert.ok(Math.abs(rgbToOklab({ r: 255, g: 255, b: 255 }).L - 100) < 1e-3)
+}
+
+function testOklabPrefersCleanBlue() {
+  // CIE76 bends blues: a pure blue reads closer to a purple than to a
+  // lighter clean blue. OKLab keeps the hue.
+  const blue = { r: 0, g: 0, b: 255 }
+  const lighter = { r: 40, g: 90, b: 255 }
+  const purple = { r: 110, g: 0, b: 220 }
+  assert.ok(matchDistance(blue, lighter) < matchDistance(blue, purple))
+}
+
+function testSmoothingOffIsCentrePixels() {
+  const img = image(40, 40, (x, y) => [x * 6, y * 6, (x + y) * 3, 255])
+  const out = cellColors(img, 10, 10, 0)
+  for (let gy = 0; gy < 10; gy++) {
+    for (let gx = 0; gx < 10; gx++) {
+      const x = Math.round(((gx + 0.5) / 10) * 39)
+      const y = Math.round(((gy + 0.5) / 10) * 39)
+      assert.deepEqual(cell(out, 10, gx, gy), [x * 6, y * 6, (x + y) * 3, 255])
+    }
+  }
+}
+
+function testSmoothingFlattensNoise() {
+  // Mid grey with ±40 noise: smoothed, the cells sit much closer together.
+  let seed = 7
+  const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+  const img = image(60, 60, () => {
+    const v = 128 + Math.round((rand() - 0.5) * 80)
+    return [v, v, v, 255]
+  })
+  const spread = (out: Uint8ClampedArray) => {
+    let sum = 0
+    let sq = 0
+    let n = 0
+    for (let i = 0; i < out.length; i += 4) {
+      sum += out[i]!
+      sq += out[i]! * out[i]!
+      n++
+    }
+    return Math.sqrt(sq / n - (sum / n) ** 2)
+  }
+  const raw = spread(cellColors(img, 20, 20, 0))
+  const smooth = spread(cellColors(img, 20, 20, 2))
+  assert.ok(smooth < raw / 3, `noise spread ${raw.toFixed(1)} → ${smooth.toFixed(1)}`)
+}
+
+function testSmoothingKeepsThinStrokes() {
+  // A one-cell white line across red: smoothing keeps it white.
+  const img = image(40, 40, (_x, y) => (y >= 20 && y < 24 ? [245, 245, 245, 255] : [200, 30, 30, 255]))
+  for (const level of [1, 2, 4]) {
+    const out = cellColors(img, 10, 10, level)
+    for (let x = 0; x < 10; x++) {
+      const p = cell(out, 10, x, 5)
+      assert.ok(p[1] > 220, `level ${level}: stroke cell ${x} stays white: ${p}`)
+      const q = cell(out, 10, x, 3)
+      assert.ok(q[0] > 180 && q[1] < 60, `level ${level}: red stays red: ${q}`)
+    }
+  }
+}
+
+function testSmoothingSnapsSoftEdge() {
+  // One cell over a red | blue edge, its centre pixel on the soft
+  // (purple) fringe but most of it red. Off, the cell reads purple; smoothed,
+  // it takes the colour most of it covers.
+  const img = image(8, 8, (x) =>
+    x === 4 ? [110, 20, 110, 255] : x >= 6 ? [0, 20, 220, 255] : [220, 20, 0, 255],
+  )
+  assert.deepEqual(cell(cellColors(img, 1, 1, 0), 1, 0, 0), [110, 20, 110, 255])
+  const p = cell(cellColors(img, 1, 1, 1), 1, 0, 0)
+  assert.ok(p[0] > 210 && p[2] < 10, `edge cell snaps to red: ${p}`)
+}
+
+function testSmoothingKeepsShape() {
+  // A disc on clear: alpha per cell is the same with and without smoothing.
+  const img = image(32, 32, (x, y) => ((x - 16) ** 2 + (y - 16) ** 2 < 100 ? [200, 30, 30, 255] : [0, 0, 0, 0]))
+  const raw = cellColors(img, 16, 16, 0)
+  const smooth = cellColors(img, 16, 16, 3)
+  for (let i = 3; i < raw.length; i += 4) assert.equal(smooth[i], raw[i])
+  // …and clear pixels don't darken the edge.
+  for (let i = 0; i < smooth.length; i += 4) {
+    if (smooth[i + 3]! >= 24) assert.ok(smooth[i]! > 180, `edge cell stays red: ${smooth[i]}`)
+  }
+}
+
+function testMergeSpecksRemovesSmallIslands() {
+  // 8 × 8 of colour 0 with a 1-cell speck of 1 and a 2 × 2 patch of 2.
+  const w = 8
+  const labels = new Int32Array(64)
+  labels[2 * w + 2] = 1
+  for (const [x, y] of [[5, 5], [6, 5], [5, 6], [6, 6]]) labels[y * w + x] = 2
+  const two = mergeSpecks(labels, w, w, 2)
+  assert.equal(two[2 * w + 2], 0, 'single cell merged')
+  assert.equal(two[5 * w + 5], 2, '2 × 2 kept under 2 cells')
+  const five = mergeSpecks(labels, w, w, 5)
+  assert.ok([...five].every((l) => l === 0), 'everything joins the background')
+  assert.equal(labels[2 * w + 2], 1, 'input untouched')
+}
+
+function testMergeSpecksLongestBorderWins() {
+  // A speck between a big 1 region (3 shared edges) and a 0 region (1 edge).
+  // Row y = 1: 0 0 1 1 1 ; speck at (1,1) touches 0 left, 1 right/up/down.
+  const w = 5
+  const rows = [
+    [0, 1, 1, 1, 1],
+    [0, 9, 1, 1, 1],
+    [0, 1, 1, 1, 1],
+  ]
+  const labels = Int32Array.from(rows.flat())
+  const out = mergeSpecks(labels, w, 3, 2)
+  assert.equal(out[1 * w + 1], 1)
+}
+
+function testMergeSpecksLeavesSeparatePieces() {
+  // A lone printed cell with only empty cells round it is the sticker's
+  // shape (a dot of an i), not a colour speck.
+  const w = 6
+  const labels = new Int32Array(36).fill(-1)
+  for (let i = 0; i < 12; i++) labels[i] = 0
+  labels[4 * w + 4] = 1
+  const out = mergeSpecks(labels, w, 6, 4)
+  assert.equal(out[4 * w + 4], 1)
+  assert.equal(out[30], -1)
+}
+
+function testSettingsClamp() {
+  assert.equal(stickerSmoothing({}), 0)
+  assert.equal(stickerSmoothing({ smoothing: 9 }), 4)
+  assert.equal(stickerSmoothing({ smoothing: Number.NaN }), 0)
+  assert.equal(stickerSpeckMm2({}), 0)
+  assert.equal(stickerSpeckMm2({ speckMm2: -1 }), 0)
+  assert.ok(Math.abs(printCheckSpeckMm2(0.4) - 0.32) < 1e-9)
+}
+
+const tests = [
+  testOklabRoundTrip,
+  testOklabPrefersCleanBlue,
+  testSmoothingOffIsCentrePixels,
+  testSmoothingFlattensNoise,
+  testSmoothingKeepsThinStrokes,
+  testSmoothingSnapsSoftEdge,
+  testSmoothingKeepsShape,
+  testMergeSpecksRemovesSmallIslands,
+  testMergeSpecksLongestBorderWins,
+  testMergeSpecksLeavesSeparatePieces,
+  testSettingsClamp,
+]
+for (const t of tests) {
+  t()
+  console.log(`ok - ${t.name}`)
+}
+console.log(`cellColors: all ${tests.length} passed`)

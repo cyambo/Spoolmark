@@ -69,8 +69,9 @@ const STEPS: Step[] = [
     body: (
       <p>
         Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
-        , then click the model to stamp it; keep clicking for more copies and press <kbd>Esc</kbd>{' '}
-        when done. Select a sticker in the list to change its size, surface, height and colours.
+        . An image opens <strong>Choose colours</strong> first: pick how it prints side by side,
+        then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
+        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colours.
       </p>
     ),
   },

@@ -35,6 +35,8 @@ import {
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
+import { printCheckSpeckMm2 } from '../lib/cellColors'
+import type { ColourPreviewSettings } from '../lib/colourPreview'
 import {
   backfillLibraryTd,
   loadFilamentColorsCatalog,
@@ -254,6 +256,8 @@ function defaultStickerFields(
     mapping: 'wrap',
     wrapDeg: 110,
     cellMm,
+    // Islands the print check would call specks merge into their neighbour.
+    speckMm2: printCheckSpeckMm2(cellMm),
   }
 }
 
@@ -290,6 +294,10 @@ export function useAppStore() {
   const pendingImageRef = useRef<string | null>(null)
   /** Text and font of the text sticker being placed, or null for an image. */
   const pendingTextRef = useRef<StickerText | null>(null)
+  /** Colour settings chosen in the colour pick for the sticker being placed. */
+  const pendingColoursRef = useRef<ColourPreviewSettings | null>(null)
+  /** An added image waiting in the colour pick (Choose colours), or null. */
+  const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
   /** Moving a sticker: Alt+scroll resizes it by this factor. */
   const [moveScale, setMoveScaleState] = useState(1)
@@ -902,6 +910,7 @@ export function useAppStore() {
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     pendingImageRef.current = imageDataUrl
     pendingTextRef.current = null
+    pendingColoursRef.current = null
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -978,6 +987,7 @@ export function useAppStore() {
         ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
         : {
             ...defaultStickerFields(image, '', filaments.length, nozzleMm),
+            ...pendingColoursRef.current,
             text: pendingTextRef.current ?? undefined,
           }
       const sticker: Sticker = {
@@ -1297,12 +1307,27 @@ export function useAppStore() {
     [beginPlaceSticker],
   )
 
-  const beginPlaceImageFile = useCallback(
-    async (file: File) => {
-      const dataUrl = await fileToStickerDataUrl(file)
-      beginPlaceSticker(dataUrl)
+  /** An added image opens the colour pick first (Choose colours). */
+  const beginPlaceImageFile = useCallback(async (file: File) => {
+    const dataUrl = await fileToStickerDataUrl(file)
+    setColourPickImage(dataUrl)
+    setStatus('Choose how the sticker’s colours print, then place it')
+  }, [])
+
+  /** Colour pick: place the image with these settings, or (null) close it without placing. */
+  const finishColourPick = useCallback(
+    (settings: ColourPreviewSettings | null) => {
+      const image = colourPickImage
+      setColourPickImage(null)
+      if (!image) return
+      if (!settings) {
+        setStatus(null)
+        return
+      }
+      beginPlaceSticker(image)
+      pendingColoursRef.current = settings
     },
-    [beginPlaceSticker],
+    [colourPickImage, beginPlaceSticker],
   )
 
   /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
@@ -1565,6 +1590,8 @@ export function useAppStore() {
     removeFilament,
     beginPlaceSticker,
     beginPlaceImageFile,
+    colourPickImage,
+    finishColourPick,
     beginPlaceTextSticker,
     beginRepositionSticker,
     placeStickerAt,
