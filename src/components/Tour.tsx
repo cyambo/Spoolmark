@@ -48,7 +48,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         Pick your slicer, printer and nozzle, and under <strong>Filament setup</strong> how it's
-        fed (an AMS, MMU3 and so on). <strong>Saved printers</strong> keeps them for next time.
+        fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
+        size. <strong>Saved printers</strong> keeps them for next time.
       </p>
     ),
   },
