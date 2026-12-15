@@ -122,8 +122,8 @@ const sample: SpoolmarkProject = {
 {
   // Valid filaments keep their fields; duplicate ids are made unique.
   const out = sanitizeFilaments([
-    { id: 'f', name: 'A', color: '#112233', td: 1.5, tdApprox: true, source: 'filamentcolors', libraryId: 7 },
-    { id: 'f', name: 'B', color: '#445566', source: 'td1s' },
+    { id: 'f', name: 'A', color: '#112233', td: 1.5, tdApprox: true, source: 'filamentcolors', libraryId: 7, material: 'PETG' },
+    { id: 'f', name: 'B', color: '#445566', source: 'td1s', material: 'Wood' },
   ])
   assert.equal(out.length, 2)
   assert.deepEqual(out[0], {
@@ -133,9 +133,11 @@ const sample: SpoolmarkProject = {
     td: 1.5,
     tdApprox: true,
     source: 'filamentcolors',
+    material: 'PETG',
     libraryId: 7,
   })
   assert.notEqual(out[1]!.id, 'f')
+  assert.equal(out[1]!.material, undefined, 'unknown materials are dropped')
   assert.deepEqual(sanitizeFilaments('nope'), [])
 }
 

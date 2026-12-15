@@ -57,6 +57,19 @@ test('swatchToFilament imports FilamentColors TD as approximate mm', () => {
   assert.equal(filament.td, 2.8)
   assert.equal(filament.tdApprox, true)
   assert.equal(filament.libraryId, 7)
+  assert.equal(filament.material, 'PLA')
+  const petg = swatchToFilament({
+    id: 8,
+    slug: 'y',
+    manufacturer: 'Polymaker',
+    colorName: 'Blue',
+    filamentType: 'PolyLite PETG',
+    hex: '#1E3CC8',
+    td: null,
+    url: 'https://filamentcolors.xyz/swatch/8/',
+  })
+  assert.equal(petg.material, 'PETG')
+  assert.equal(swatchToFilament({ ...{ id: 9, slug: 'z', manufacturer: 'X', colorName: 'Y', hex: '#111111', td: null, url: '' }, filamentType: 'Mystery' }).material, undefined)
   assert.equal(
     filamentColorsDisplayName({
       id: 7,

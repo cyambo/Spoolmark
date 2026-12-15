@@ -5,10 +5,14 @@ import { MIN_FILAMENTS, setupShortName } from '../../lib/printerSetups'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { stickerMatchThicknessMm } from '../../lib/stickerFrame'
 import type { Filament } from '../../types'
+import { MATERIAL_FAMILIES, type MaterialFamily } from '../../lib/materials'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
 import { addLibraryFilament, type Td1Scan } from './filamentActions'
+
+/** Materials a filament can be set to (Other is only a library grouping). */
+const FILAMENT_MATERIALS = MATERIAL_FAMILIES.filter((m) => m !== 'Other')
 
 /** TD in mm from user text: positive finite number, else unset (estimated). */
 function parseTd(text: string): number | undefined {
@@ -180,7 +184,20 @@ export function FilamentsPanel({
                 onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
               />
               <span className="meta">
-                #{i + 1} · {f.color}
+                <select
+                  className="meta-select"
+                  value={f.material ?? 'PLA'}
+                  onChange={(e) => store.updateFilament(f.id, { material: e.target.value as MaterialFamily })}
+                  title="Material: sets the slicer filament type in the 3MF and adjusts the TD estimate"
+                  aria-label={`Material of ${f.name}`}
+                >
+                  {FILAMENT_MATERIALS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                {' · '}#{i + 1} · {f.color}
                 {f.td != null ? ` · TD ${f.tdApprox ? '~' : ''}${f.td}` : ' · TD est.'}
                 {f.tdApprox ? ' (library)' : ''}
                 {f.source === 'td1s' ? ' · TD-1S' : ''}

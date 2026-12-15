@@ -5,6 +5,7 @@ import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
+import { slicerFilamentType, type MaterialFamily } from './materials'
 import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
@@ -115,6 +116,17 @@ export function filamentColorHex(color: string): string {
 }
 
 /**
+ * The material a slot prints in: a filament's own, or for a mix the material
+ * of its largest component (a mix of PLA and PETG is still printed with one
+ * slicer profile).
+ */
+export function slotMaterial(slot: FilamentMix, filaments: Filament[]): MaterialFamily | undefined {
+  let main = slot.components[0]
+  for (const c of slot.components) if (main && c.ratio > main.ratio) main = c
+  return main ? filaments[main.filamentIndex]?.material : undefined
+}
+
+/**
  * Build bbs project_settings with physical + mixed filaments (Orca / Bambu).
  */
 export function buildBbsProjectSettings(
@@ -143,14 +155,15 @@ export function buildBbsProjectSettings(
 
   const zeros = () => Array.from({ length: n }, () => '0')
   const empties = () => Array.from({ length: n }, () => '')
+  const filament_type = exportSlots.map((m) => slicerFilamentType(slotMaterial(m, filaments)))
 
   return {
     // Orca uses semver; Bambu accepts the same project JSON shape
     version: slicer === 'orca' ? '2.3.5' : '02.07.01.62',
     from: 'project',
     filament_colour,
-    filament_type: Array.from({ length: n }, () => 'PLA'),
-    filament_settings_id: Array.from({ length: n }, () => 'Generic PLA'),
+    filament_type,
+    filament_settings_id: filament_type.map((t) => `Generic ${t}`),
     filament_is_mixed,
     filament_mixed_components,
     filament_mixed_sublayer_ratios,
@@ -163,6 +176,7 @@ export function buildBbsProjectSettings(
       name: f.name,
       color: f.color,
       td: f.td ?? null,
+      material: f.material ?? null,
     })),
     spoolmark_slicer_target: slicer,
     ...(printer ? bbsPrinterSettings(printer, nozzleMm, n) : {}),

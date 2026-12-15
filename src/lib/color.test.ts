@@ -1,3 +1,4 @@
+import { materialFamily } from './materials'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,7 +28,7 @@ function testEstimateTdDarkIsOpaque() {
 }
 
 function testEstimateTdRisesWithLightness() {
-  const greys = ['#202020', '#606060', '#A0A0A0', '#D8D8D8'].map(estimateTd)
+  const greys = ['#202020', '#606060', '#A0A0A0', '#D8D8D8'].map((h) => estimateTd(h))
   for (let i = 1; i < greys.length; i++) {
     assert.ok(greys[i] > greys[i - 1], `greys should transmit more as they lighten: ${greys.join(', ')}`)
   }
@@ -51,15 +52,33 @@ function testEstimateTdBounded() {
 function testEstimateTdMatchesLibrary() {
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/data/filamentcolors-swatches.json')
   const { swatches } = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-    swatches: { hex: string; td: number | null }[]
+    swatches: { hex: string; td: number | null; filamentType: string }[]
   }
   const measured = swatches.filter((s) => s.td != null && s.td > 0 && s.td < 100)
   assert.ok(measured.length > 500, `expected the library's TD swatches, got ${measured.length}`)
-  const log2Err = measured.map((s) => Math.abs(Math.log2(estimateTd(s.hex) / s.td!))).sort((a, b) => a - b)
+  const ratio = (s: (typeof measured)[number]) => estimateTd(s.hex, materialFamily(s.filamentType)) / s.td!
+  const log2Err = measured.map((s) => Math.abs(Math.log2(ratio(s)))).sort((a, b) => a - b)
   const within2 = log2Err.filter((e) => e <= 1).length / measured.length
   const median = log2Err[log2Err.length >> 1]
   assert.ok(within2 >= 0.5, `within 2× for ${(within2 * 100).toFixed(0)}%`)
   assert.ok(median < 1, `median |log2 error| ${median.toFixed(2)}`)
+  // Unbiased by material: PETG estimates aren't systematically too opaque.
+  for (const family of ['PLA', 'PETG'] as const) {
+    const ratios = measured
+      .filter((s) => materialFamily(s.filamentType) === family)
+      .map(ratio)
+      .sort((a, b) => a - b)
+    const mid = ratios[ratios.length >> 1]!
+    assert.ok(mid > 0.85 && mid < 1.15, `${family} median estimate/real ${mid.toFixed(2)}`)
+  }
+}
+
+function testEstimateTdByMaterial() {
+  const hex = '#3070C0'
+  assert.equal(estimateTd(hex, 'PLA'), estimateTd(hex))
+  assert.ok(estimateTd(hex, 'PETG') > estimateTd(hex) * 1.3, 'PETG reads more translucent')
+  assert.ok(estimateTd(hex, 'ABS') < estimateTd(hex) * 0.85, 'ABS reads more opaque')
+  assert.equal(estimateTd(hex, 'TPU'), estimateTd(hex))
 }
 
 function testLabRoundTripSanity() {
@@ -192,6 +211,7 @@ const tests: [string, () => void][] = [
   ['estimateTdVividMoreTranslucentThanGrey', testEstimateTdVividMoreTranslucentThanGrey],
   ['estimateTdBounded', testEstimateTdBounded],
   ['estimateTdMatchesLibrary', testEstimateTdMatchesLibrary],
+  ['estimateTdByMaterial', testEstimateTdByMaterial],
   ['labRoundTripSanity', testLabRoundTripSanity],
   ['labDistancePreferPerceptual', testLabDistancePreferPerceptual],
   ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],

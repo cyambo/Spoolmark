@@ -137,6 +137,41 @@ function testBbsPrinterPreset() {
   assert.equal(new Set(PRINTER_CATALOG.map((p) => p.id)).size, PRINTER_CATALOG.length)
 }
 
+function testBbsFilamentTypes() {
+  const filaments: Filament[] = [
+    { id: 'a', name: 'A', color: '#FFFFFF', source: 'manual', material: 'PETG' },
+    { id: 'b', name: 'B', color: '#000000', source: 'manual' },
+    { id: 'c', name: 'C', color: '#C0392B', source: 'manual', material: 'Nylon' },
+    { id: 'd', name: 'D', color: '#00A651', source: 'manual', material: 'PVB' },
+  ]
+  const slots = [
+    sampleMix({ id: 'p0', color: '#FFFFFF', components: [{ filamentIndex: 0, ratio: 1 }] }),
+    sampleMix({ id: 'p1', color: '#000000', components: [{ filamentIndex: 1, ratio: 1 }] }),
+    sampleMix({ id: 'p2', color: '#C0392B', components: [{ filamentIndex: 2, ratio: 1 }] }),
+    sampleMix({ id: 'p3', color: '#00A651', components: [{ filamentIndex: 3, ratio: 1 }] }),
+    // A mix prints with its largest component's profile.
+    sampleMix({
+      id: '1:0.25|0:0.75',
+      color: '#BFBFBF',
+      isPure: false,
+      components: [
+        { filamentIndex: 1, ratio: 0.25 },
+        { filamentIndex: 0, ratio: 0.75 },
+      ],
+    }),
+  ]
+  const s = buildBbsProjectSettings(filaments, slots, 'orca')
+  // Unset and slicer-less materials (PVB) stay PLA; Nylon is PA there.
+  assert.deepEqual(s.filament_type, ['PETG', 'PLA', 'PA', 'PLA', 'PETG'])
+  assert.deepEqual(s.filament_settings_id, [
+    'Generic PETG',
+    'Generic PLA',
+    'Generic PA',
+    'Generic PLA',
+    'Generic PETG',
+  ])
+}
+
 /** Printers people may have saved before the list was generated keep their ids. */
 function testPrinterCatalogKeepsIds() {
   const older = [
@@ -277,6 +312,7 @@ const tests: [string, () => void][] = [
   ['slotsPinnedMixAfterPalette', testSlotsPinnedMixAfterPalette],
   ['printerOverflow', testPrinterOverflow],
   ['bbsPrinterPreset', testBbsPrinterPreset],
+  ['bbsFilamentTypes', testBbsFilamentTypes],
   ['printerCatalogKeepsIds', testPrinterCatalogKeepsIds],
   ['snapmakerU1Preset', testSnapmakerU1Preset],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],

@@ -1,4 +1,5 @@
 import type { Filament, SlicerTarget, Sticker, StickerText } from '../types'
+import { isMaterialFamily } from './materials'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
@@ -81,6 +82,7 @@ export function sanitizeFilaments(raw: unknown): Filament[] {
       filament.td = f.td
       if (f.tdApprox === true) filament.tdApprox = true
     }
+    if (isMaterialFamily(f.material) && f.material !== 'Other') filament.material = f.material
     if (typeof f.libraryId === 'number' && Number.isFinite(f.libraryId)) filament.libraryId = f.libraryId
     if (typeof f.libraryUrl === 'string') filament.libraryUrl = f.libraryUrl
     out.push(filament)

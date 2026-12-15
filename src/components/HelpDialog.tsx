@@ -386,6 +386,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             buttons has tips for the scanner.
           </li>
           <li>
+            Each filament has a material (PLA unless you change it; library filaments bring their
+            own), picked from the start of its info line. It sets the filament type in an Orca or
+            Bambu Studio 3MF (PVB is written as PLA there) and nudges the TD estimate: PETG reads
+            about 1.4× as translucent as PLA of the same colour, ABS a little less.
+          </li>
+          <li>
             Choose the <strong>object filament</strong>: the colour the model itself prints in.
             Sticker colours are matched as they look over it.
           </li>

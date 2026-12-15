@@ -1,3 +1,5 @@
+import type { MaterialFamily } from './lib/materials'
+
 /** How a sticker is put on the model (see Sticker.mapping). */
 export type StickerMapping = 'wrap' | 'project'
 
@@ -45,6 +47,11 @@ export interface Filament {
    */
   tdApprox?: boolean
   source: 'manual' | 'td1s' | 'filamentcolors'
+  /**
+   * Base material (PLA, PETG…). Sets the slicer filament type in the 3MF and
+   * adjusts the TD estimate. Unset is treated as PLA.
+   */
+  material?: MaterialFamily
   /** FilamentColors.xyz swatch id when source is filamentcolors (provenance). */
   libraryId?: number
   /** Canonical FilamentColors swatch URL for attribution / lookup. */

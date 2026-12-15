@@ -293,6 +293,17 @@ body.resizing-sidebar {
   color: var(--muted);
 }
 
+/* A select that reads as part of a .meta line (a filament's material). */
+.meta-select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-bottom: 1px dotted currentColor;
+  padding: 0;
+  cursor: pointer;
+}
+
 .btn {
   appearance: none;
   border: 1px solid var(--line);
