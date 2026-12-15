@@ -48,7 +48,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         Pick your slicer, printer and nozzle, and under <strong>Filament setup</strong> how it's
-        fed (an AMS, MMU3 and so on). <strong>Saved printers</strong> keeps them for next time.
+        fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
+        size. <strong>Saved printers</strong> keeps them for next time.
       </p>
     ),
   },
@@ -68,8 +69,9 @@ const STEPS: Step[] = [
     body: (
       <p>
         Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
-        , then click the model to stamp it; keep clicking for more copies and press <kbd>Esc</kbd>{' '}
-        when done. Select a sticker in the list to change its size, surface, height and colours.
+        . An image opens <strong>Choose colours</strong> first: pick how it prints side by side,
+        then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
+        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colours.
       </p>
     ),
   },
@@ -79,7 +81,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-colour
-        GLB.
+        GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
+        strength and supports in the slicer.
       </p>
     ),
   },

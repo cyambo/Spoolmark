@@ -35,6 +35,8 @@ import {
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
+import { printCheckSpeckMm2 } from '../lib/cellColors'
+import type { ColourPreviewSettings } from '../lib/colourPreview'
 import {
   backfillLibraryTd,
   loadFilamentColorsCatalog,
@@ -61,6 +63,7 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
+import type { Vec3 } from '../lib/printOrientation'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -72,6 +75,13 @@ import {
   setupShortName,
   type FilamentSetup,
 } from '../lib/printerSetups'
+import {
+  CUSTOM_PRINTERS_KEY,
+  customPrinterProfile,
+  loadCustomPrinters,
+  upsertCustomPrinter,
+  type CustomPrinter,
+} from '../lib/customPrinters'
 import {
   loadSavedPrinters,
   SAVED_PRINTERS_KEY,
@@ -141,10 +151,10 @@ function loadSetupChoice(): SetupChoice {
 }
 
 /** The printer's setup: the one chosen, else the smallest that holds `count`. Null = Custom. */
-function resolveSetup(printerId: string, choice: SetupChoice, count: number): FilamentSetup | null {
-  const id = choice[printerId]
+function resolveSetup(printer: PrinterProfile, choice: SetupChoice, count: number): FilamentSetup | null {
+  const id = choice[printer.id]
   if (id === CUSTOM_SETUP) return null
-  return findSetup(printerId, id) ?? defaultSetup(printerId, count)
+  return findSetup(printer, id) ?? defaultSetup(printer, count)
 }
 
 function loadNozzle(): number {
@@ -247,6 +257,8 @@ function defaultStickerFields(
     mapping: 'wrap',
     wrapDeg: 110,
     cellMm,
+    // Islands the print check would call specks merge into their neighbour.
+    speckMm2: printCheckSpeckMm2(cellMm),
   }
 }
 
@@ -272,6 +284,10 @@ export function useAppStore() {
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
+  /** Direction (file coordinates) the 3MF prints facing up; null = the file's +Z. */
+  const [printUp, setPrintUpState] = useState<Vec3 | null>(null)
+  /** Bumped to turn the view so the print's up is up on screen. */
+  const [printViewToken, setPrintViewToken] = useState(0)
   /** A model chosen while stickers are placed, waiting on "Replace model?". */
   const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
@@ -283,6 +299,10 @@ export function useAppStore() {
   const pendingImageRef = useRef<string | null>(null)
   /** Text and font of the text sticker being placed, or null for an image. */
   const pendingTextRef = useRef<StickerText | null>(null)
+  /** Colour settings chosen in the colour pick for the sticker being placed. */
+  const pendingColoursRef = useRef<ColourPreviewSettings | null>(null)
+  /** An added image waiting in the colour pick (Choose colours), or null. */
+  const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
   /** Moving a sticker: Alt+scroll resizes it by this factor. */
   const [moveScale, setMoveScaleState] = useState(1)
@@ -319,20 +339,27 @@ export function useAppStore() {
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
-  const printer: PrinterProfile | null = findPrinter(printerChoice[slicerTarget], slicerTarget)
+  /** Printers the user made by hand (bed size and filament count). */
+  const [customPrinters, setCustomPrinters] = useState<CustomPrinter[]>(() => loadCustomPrinters())
+  const customProfiles = useMemo(() => customPrinters.map(customPrinterProfile), [customPrinters])
+  const printer: PrinterProfile | null = findPrinter(
+    printerChoice[slicerTarget],
+    slicerTarget,
+    customProfiles,
+  )
   const [setupChoice, setSetupChoice] = useState<SetupChoice>(() => {
     // A printer chosen before setups existed starts on the smallest setup
     // that holds the filaments loaded now.
     const choice = loadSetupChoice()
     for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
-      const p = findPrinter(printerChoice[slicer], slicer)
-      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p.id, filaments.length).id
+      const p = findPrinter(printerChoice[slicer], slicer, customProfiles)
+      if (p && !choice[p.id]) choice[p.id] = defaultSetup(p, filaments.length).id
     }
     return choice
   })
   /** The printer's setup; null for Custom or no printer. */
   const filamentSetup: FilamentSetup | null = printer
-    ? resolveSetup(printer.id, setupChoice, filaments.length)
+    ? resolveSetup(printer, setupChoice, filaments.length)
     : null
   const filamentSetupId = printer ? (filamentSetup?.id ?? CUSTOM_SETUP) : CUSTOM_SETUP
   /**
@@ -513,12 +540,12 @@ export function useAppStore() {
   const setPrinterId = (id: string) => {
     rememberPrinterUndo()
     setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
-    const p = findPrinter(id, slicerTarget)
+    const p = findPrinter(id, slicerTarget, customProfiles)
     if (!p) {
       setStatus("Printer: keep the slicer's printer")
       return
     }
-    const setup = resolveSetup(p.id, setupChoice, filaments.length)
+    const setup = resolveSetup(p, setupChoice, filaments.length)
     setSetupChoice((prev) => ({ ...prev, [p.id]: setup?.id ?? CUSTOM_SETUP }))
     setStatus(`Printer: ${p.label} · ${setup ? setup.label : 'custom filament count'}`)
   }
@@ -528,7 +555,7 @@ export function useAppStore() {
     if (!printer) return
     rememberPrinterUndo()
     setSetupChoice((prev) => ({ ...prev, [printer.id]: setupId }))
-    const setup = findSetup(printer.id, setupId)
+    const setup = findSetup(printer, setupId)
     setStatus(
       `${printer.label}: ${setup ? setup.label : `custom filament count (up to ${MAX_FILAMENTS})`}`,
     )
@@ -542,8 +569,12 @@ export function useAppStore() {
     setPrinterChoice(printerUndo.printerChoice)
     setSetupChoice(printerUndo.setupChoice)
     setPrinterUndo(null)
-    const p = findPrinter(printerUndo.printerChoice[printerUndo.slicerTarget], printerUndo.slicerTarget)
-    const setup = p ? resolveSetup(p.id, printerUndo.setupChoice, filaments.length) : null
+    const p = findPrinter(
+      printerUndo.printerChoice[printerUndo.slicerTarget],
+      printerUndo.slicerTarget,
+      customProfiles,
+    )
+    const setup = p ? resolveSetup(p, printerUndo.setupChoice, filaments.length) : null
     setStatus(
       p
         ? `Printer: back to the ${p.label}${setup ? ` with ${setupShortName(setup)}` : ''}`
@@ -554,6 +585,46 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(SAVED_PRINTERS_KEY, JSON.stringify(savedPrinters))
   }, [savedPrinters])
+
+  useEffect(() => {
+    localStorage.setItem(CUSTOM_PRINTERS_KEY, JSON.stringify(customPrinters))
+  }, [customPrinters])
+
+  /**
+   * Add a custom printer, or update the one with its id. A new one is
+   * selected for the current slicer.
+   */
+  const saveCustomPrinter = (entry: CustomPrinter) => {
+    const existed = customPrinters.some((p) => p.id === entry.id)
+    setCustomPrinters((prev) => upsertCustomPrinter(prev, entry))
+    if (existed) {
+      setStatus(`Updated custom printer: ${entry.name}`)
+      return
+    }
+    rememberPrinterUndo()
+    setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: entry.id }))
+    setSetupChoice((prev) => ({ ...prev, [entry.id]: 'own' }))
+    setStatus(`Printer: ${entry.name} (custom)`)
+  }
+
+  /** Delete a custom printer; slicers that had it selected keep the slicer's printer. */
+  const deleteCustomPrinter = (id: string) => {
+    const gone = customPrinters.find((p) => p.id === id)
+    setCustomPrinters((prev) => prev.filter((p) => p.id !== id))
+    setPrinterChoice((prev) => {
+      const next = { ...prev }
+      for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+        if (next[slicer] === id) next[slicer] = NO_PRINTER
+      }
+      return next
+    })
+    setSetupChoice((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+    if (gone) setStatus(`Deleted custom printer: ${gone.name}`)
+  }
 
   const setNozzleMm = useCallback(
     (mm: number) => {
@@ -749,6 +820,8 @@ export function useAppStore() {
       if (kept.length) {
         syncHistoryFlags()
       } else {
+        // A new model starts in its own orientation; a project's model keeps the project's.
+        setPrintUpState(null)
         resetStickers([])
         setSelectedStickerId(null)
       }
@@ -844,6 +917,7 @@ export function useAppStore() {
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     pendingImageRef.current = imageDataUrl
     pendingTextRef.current = null
+    pendingColoursRef.current = null
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -920,6 +994,7 @@ export function useAppStore() {
         ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
         : {
             ...defaultStickerFields(image, '', filaments.length, nozzleMm),
+            ...pendingColoursRef.current,
             text: pendingTextRef.current ?? undefined,
           }
       const sticker: Sticker = {
@@ -1239,12 +1314,27 @@ export function useAppStore() {
     [beginPlaceSticker],
   )
 
-  const beginPlaceImageFile = useCallback(
-    async (file: File) => {
-      const dataUrl = await fileToStickerDataUrl(file)
-      beginPlaceSticker(dataUrl)
+  /** An added image opens the colour pick first (Choose colours). */
+  const beginPlaceImageFile = useCallback(async (file: File) => {
+    const dataUrl = await fileToStickerDataUrl(file)
+    setColourPickImage(dataUrl)
+    setStatus('Choose how the sticker’s colours print, then place it')
+  }, [])
+
+  /** Colour pick: place the image with these settings, or (null) close it without placing. */
+  const finishColourPick = useCallback(
+    (settings: ColourPreviewSettings | null) => {
+      const image = colourPickImage
+      setColourPickImage(null)
+      if (!image) return
+      if (!settings) {
+        setStatus(null)
+        return
+      }
+      beginPlaceSticker(image)
+      pendingColoursRef.current = settings
     },
-    [beginPlaceSticker],
+    [colourPickImage, beginPlaceSticker],
   )
 
   /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
@@ -1347,6 +1437,12 @@ export function useAppStore() {
     )
   }, [clearPlacement, stampGrouping, mergeStickers])
 
+  /** Set (or clear, with null) the print orientation, and show it in the view. */
+  const setPrintUp = useCallback((up: Vec3 | null) => {
+    setPrintUpState(up)
+    setPrintViewToken((t) => t + 1)
+  }, [])
+
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
     setStatus('View reset')
@@ -1361,6 +1457,7 @@ export function useAppStore() {
       stickers: cloneStickers(stickers),
       modelName,
       modelDataUrl,
+      printUp,
     }
   }, [
     slicerTarget,
@@ -1369,6 +1466,7 @@ export function useAppStore() {
     stickers,
     modelName,
     modelDataUrl,
+    printUp,
   ])
 
   /** Opens a project; resolves with the object URL of its model (null when it has none). */
@@ -1429,6 +1527,7 @@ export function useAppStore() {
       setModelDataUrl(project.modelDataUrl)
       setModelUrl(nextUrl)
       setModelKind(nextKind)
+      setPrintUpState(project.printUp ?? null)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
       setMergeOffer(null)
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
@@ -1466,6 +1565,9 @@ export function useAppStore() {
     modelUrl,
     modelName,
     modelKind,
+    printUp,
+    setPrintUp,
+    printViewToken,
     filamentSlotCount,
     setFilamentSlotCount,
     filaments,
@@ -1507,6 +1609,8 @@ export function useAppStore() {
     removeFilament,
     beginPlaceSticker,
     beginPlaceImageFile,
+    colourPickImage,
+    finishColourPick,
     beginPlaceTextSticker,
     beginRepositionSticker,
     placeStickerAt,
@@ -1541,6 +1645,10 @@ export function useAppStore() {
     canUndoPrinterChange,
     undoPrinterChange,
     savedPrinters,
+    customPrinters,
+    customProfiles,
+    saveCustomPrinter,
+    deleteCustomPrinter,
     saveCurrentPrinter,
     applySavedPrinter,
     deleteSavedPrinter,

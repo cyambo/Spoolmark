@@ -17,6 +17,8 @@ export interface SpoolmarkProject {
   modelName: string | null
   /** Model file as base64 data URL (stl/obj) when saved with geometry */
   modelDataUrl: string | null
+  /** Direction (model file coordinates) printed facing up; null or missing = the file's +Z. */
+  printUp?: [number, number, number] | null
 }
 
 /** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
@@ -158,6 +160,8 @@ export function parseProject(json: string): ParsedProject {
       mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
       noWrapBack: s.noWrapBack === true ? true : undefined,
       cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
+      smoothing: typeof s.smoothing === 'number' && s.smoothing > 0 ? s.smoothing : undefined,
+      speckMm2: typeof s.speckMm2 === 'number' && s.speckMm2 > 0 ? s.speckMm2 : undefined,
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
       colorPins: sanitizeColorPins(s.colorPins),
@@ -179,7 +183,15 @@ export function parseProject(json: string): ParsedProject {
     stickers,
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
+    printUp: parsePrintUp(raw.printUp),
   }
+}
+
+function parsePrintUp(v: unknown): [number, number, number] | null {
+  if (!isVec3(v)) return null
+  const l = Math.hypot(v[0], v[1], v[2])
+  if (!(l > 1e-6)) return null
+  return [v[0] / l, v[1] / l, v[2] / l]
 }
 
 /**

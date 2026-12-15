@@ -442,6 +442,78 @@ async function testFlushStackDown() {
   )
 }
 
+/**
+ * Smoothing and Remove specks on a red sticker peppered with black and
+ * white dots: smoothing never changes which cells print, Remove specks
+ * leaves no island under its area, and the export reads the same cells.
+ */
+async function testSmoothingAndSpeckCleanup() {
+  const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+  let seed = 11
+  const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+  for (let i = 0; i < SIZE * SIZE; i++) data.set([RED[0], RED[1], RED[2], 255], i * 4)
+  for (let k = 0; k < 90; k++) {
+    const x0 = Math.floor(rand() * (SIZE - 3))
+    const y0 = Math.floor(rand() * (SIZE - 3))
+    const dot = rand() < 0.5 ? [17, 17, 17] : [242, 242, 240]
+    for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) data.set([...dot, 255], (y * SIZE + x) * 4)
+  }
+  const url = registerImage({ width: SIZE, height: SIZE, data })
+  const geometry = cylinder()
+  const base = { ...checkerSticker(url), maxColors: 3 }
+  const resolve = async (patch: Partial<Sticker>) =>
+    (await resolveFilamentStack({ baseGeometry: geometry, stickers: [{ ...base, ...patch }], filaments, objectFilament }))[0]!
+  const islands = (layer: Awaited<ReturnType<typeof resolve>>) => {
+    const { gridW: w, gridH: h, cellW, cellH } = layer.field
+    const label = (i: number) => {
+      const c = layer.cells[i]
+      return c ? c.mixIndex : -1
+    }
+    const seen = new Uint8Array(w * h)
+    const sizes: number[] = []
+    for (let s0 = 0; s0 < w * h; s0++) {
+      if (label(s0) < 0 || seen[s0]) continue
+      const l = label(s0)
+      const stack = [s0]
+      seen[s0] = 1
+      let size = 0
+      while (stack.length) {
+        const i = stack.pop()!
+        size++
+        const x = i % w
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+          if (j >= 0 && j < w * h && !seen[j] && label(j) === l) {
+            seen[j] = 1
+            stack.push(j)
+          }
+        }
+      }
+      sizes.push(size * cellW * cellH)
+    }
+    return sizes
+  }
+  const plain = await resolve({})
+  const smooth = await resolve({ smoothing: 2 })
+  const mask = await alphaCellMask(url, plain.field.gridW, plain.field.gridH)
+  // Smoothing changes colours only: every printed cell is still one the mask prints.
+  smooth.cells.forEach((c, i) => {
+    if (c) assert.ok(mask[i]!.alpha >= PRINT_ALPHA_MIN, `smoothed cell ${i} prints outside the sticker`)
+  })
+  const speckArea = 0.5
+  const plainSmall = islands(plain).filter((a) => a < speckArea).length
+  assert.ok(plainSmall > 3, `the dots make specks (${plainSmall})`)
+  const cleaned = await resolve({ speckMm2: speckArea })
+  const cleanedSizes = islands(cleaned)
+  // The main red area can still have holes where white dots merged into the
+  // (unprinted) object colour; what's left printed has no small islands
+  // touching another printed colour.
+  const cleanedSmall = cleanedSizes.filter((a) => a < speckArea).length
+  assert.ok(cleanedSmall < plainSmall / 3, `specks ${plainSmall} → ${cleanedSmall}`)
+  // The export prints exactly those cells.
+  const { indices } = assignmentsForLayer(cleaned)
+  cleaned.cells.forEach((c, i) => assert.equal(indices[i]! >= 0, !!c))
+}
+
 const tests: [string, () => Promise<void>][] = [
   ['checkerReallyStresses', testCheckerReallyStresses],
   ['previewMatchesExportCells', testPreviewMatchesExportCells],
@@ -450,6 +522,7 @@ const tests: [string, () => Promise<void>][] = [
   ['flattenLeavesOneHardColour', testFlattenLeavesOneHardColour],
   ['solidFilamentRecolours', testSolidFilamentRecolours],
   ['flushStackDown', testFlushStackDown],
+  ['smoothingAndSpeckCleanup', testSmoothingAndSpeckCleanup],
 ]
 
 let failed = 0

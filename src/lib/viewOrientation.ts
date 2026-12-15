@@ -50,6 +50,28 @@ export function orientationFacing(localDir: THREE.Vector3): THREE.Quaternion {
   let hint: THREE.Vector3
   if (Math.abs(f.y) > 0.999) hint = new THREE.Vector3(0, 0, f.y > 0 ? -1 : 1)
   else hint = WORLD_UP.clone()
+  return facingWithUp(f, hint)
+}
+
+/**
+ * Three-quarter view of the model as it sits on the bed: `localUp` (display
+ * space) points up on screen, seen from its front and a little above.
+ */
+export function orientationStanding(localUp: THREE.Vector3, tiltDeg = 25): THREE.Quaternion {
+  const up = localUp.clone().normalize()
+  // Front: the display front (+Z) as seen standing up; for an up along ±Z, the bottom.
+  let front = new THREE.Vector3(0, 0, 1).addScaledVector(up, -up.z)
+  if (front.lengthSq() < 0.01) front = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y)
+  front.normalize()
+  const t = (tiltDeg * Math.PI) / 180
+  const dir = front.multiplyScalar(Math.cos(t)).addScaledVector(up, Math.sin(t))
+  return facingWithUp(dir, up)
+}
+
+/** Turn `f` (display space) toward the camera with `hint` as near screen-up as it can be. */
+function facingWithUp(localDir: THREE.Vector3, upHint: THREE.Vector3): THREE.Quaternion {
+  const f = localDir.clone().normalize()
+  const hint = upHint.clone()
   const u = hint.addScaledVector(f, -hint.dot(f)).normalize()
   const r = new THREE.Vector3().crossVectors(u, f)
 

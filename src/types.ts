@@ -134,6 +134,17 @@ export interface Sticker {
    */
   cellMm?: number
   /**
+   * Smoothing before the colour match, 0 (off) … 4: a Kuwahara filter over
+   * the cells, in cells (see cellColors). Flattens noise and gradients' grain
+   * into even areas and snaps soft edges to one side. Missing = off.
+   */
+  smoothing?: number
+  /**
+   * Remove specks: colour islands smaller than this area (mm²) merge into the
+   * neighbouring colour after the match (see mergeSpecks). Missing or 0 = off.
+   */
+  speckMm2?: number
+  /**
    * Colour pins. Maps a colour the automatic match picked to the
    * colour to print it in instead, both as filament-id recipe keys (see
    * `mixKey`). Pins whose filaments are gone are ignored. Missing = all auto.

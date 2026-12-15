@@ -1,6 +1,7 @@
 import type { SlicerTarget } from '../types'
 import { PRINTER_CATALOG } from './printerCatalog.generated'
 import type { CatalogPrinter, CatalogSlicerPresets } from './printerCatalogTypes'
+import type { FilamentSetup } from './printerSetups'
 
 /**
  * Printers the 3MF can name, so the slicer opens it with that printer
@@ -30,6 +31,13 @@ export type PrinterProfile = {
   nozzles: number[]
   /** This slicer's presets; null for PrusaSlicer, which only gets the bed centre. */
   presets: CatalogSlicerPresets | null
+  /**
+   * A printer the user made (see customPrinters.ts): the 3MF names no preset
+   * for it and keeps the slicer's printer; only its bed is used.
+   */
+  custom?: true
+  /** Its own Filament setups, instead of printerSetups.ts's by id (custom printers). */
+  setups?: FilamentSetup[]
 }
 
 /** Id for "leave the printer the slicer already has selected". */
@@ -91,10 +99,17 @@ export function printersByBrand(slicer: SlicerTarget): { brand: string; printers
   return groups
 }
 
-/** The printer with this id, if the slicer has a preset for it. */
-export function findPrinter(id: string | null | undefined, slicer: SlicerTarget): PrinterProfile | null {
+/**
+ * The printer with this id: one of `custom` (the user's own printers, for
+ * every slicer), else a catalog printer the slicer has a preset for.
+ */
+export function findPrinter(
+  id: string | null | undefined,
+  slicer: SlicerTarget,
+  custom: readonly PrinterProfile[] = [],
+): PrinterProfile | null {
   if (!id || id === NO_PRINTER) return null
-  return printersFor(slicer).find((p) => p.id === id) ?? null
+  return custom.find((p) => p.id === id) ?? printersFor(slicer).find((p) => p.id === id) ?? null
 }
 
 /** Bed centre (mm) when no printer is chosen: a 256 mm Bambu plate, or a Prusa MK4. */
@@ -153,6 +168,8 @@ export function bbsPrinterSettings(
   nozzleMm: number,
   filamentCount: number,
 ): Record<string, unknown> {
+  // A custom printer has no system preset to name: keep the slicer's printer.
+  if (printer.custom) return {}
   const preset = printerPreset(printer, nozzleMm)
   const different = Array.from({ length: filamentCount + 2 }, () => '')
   different[filamentCount + 1] = 'printable_height'

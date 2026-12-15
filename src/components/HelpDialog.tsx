@@ -107,7 +107,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
-              model to stamp it.
+              model to stamp it. An image opens <strong>Choose colours</strong> first, to pick how
+              it prints.
             </li>
             <li>
               Select a sticker to change it. Its settings are in sections, in the order you work:{' '}
@@ -199,6 +200,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'stickers':
       return (
         <ul>
+          <li>
+            <strong>Choose colours:</strong> <strong>Add sticker image</strong> (or dropping an
+            image on the view) first shows the image as it prints in your filaments, side by side
+            at a few <strong>Mix colors</strong> settings, each marked with what the print check
+            finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
+            at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
+            <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
+            stamped at; all three settings stay in the sticker's Colour section.
+          </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
             cursor and every click stamps another copy. Drag between stamps to turn the model. Press{' '}
@@ -330,6 +340,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Mix colors</strong> goes from pure filaments up to blended mixes.
           </li>
           <li>
+            <strong>Smoothing</strong> works on the image before it is matched: it flattens grain,
+            noise and JPEG blocks into even areas and snaps soft edges to one side, so they don't
+            print as a thin line of an in-between colour. Higher for photos; off for clean artwork.
+            It only changes colours, never which parts of the sticker print.
+          </li>
+          <li>
+            <strong>Remove specks</strong> works after the match: islands of one colour smaller
+            than the area set join the colour they share the longest edge with. The note under it
+            gives the area the print check calls a speck for your nozzle; new stickers start there.
+            Separate bits of the sticker (the dot of an i) are its shape and are kept.
+          </li>
+          <li>
             <strong>Colours</strong> lists the colours the match chose, with their share of the
             sticker. Set any of them to print as another colour it uses (merge near-duplicates) or
             as any single filament.
@@ -351,8 +373,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
             gaps and colour specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
-            and tops or floors smoothed over a groove or
-            ridge.
+            tops or floors smoothed over a groove or ridge, and mixed colours on steep faces.
+          </li>
+          <li>
+            Tops and walls print colour differently. For Orca and Bambu Studio, a mixed colour is
+            printed by switching filaments layer by layer. On a top face you look down through
+            those layers and they blend. On a wall, or any face tilted more than 60° from flat,
+            you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
+            look like the preview. Pure filaments print evenly everywhere. For stickers on walls,
+            use a low <strong>Mix colors</strong>, set mixes in <strong>Colours</strong> to print as
+            a single filament, or place the sticker on a top face. If the part can print lying on
+            its side, the best fix is often to turn it so the sticker faces up{' '}
+            (<strong>Auto orient</strong> in the Export panel, or in the slicer): the mixes then
+            blend as they do in the preview. Print check marks the cells it affects (not for
+            PrusaSlicer, which prints every mix as a solid filament).
           </li>
         </ul>
       )
@@ -428,9 +462,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             preset for it), and the model is centred on its bed. Each slicer lists only the printers
             it has presets for. PrusaSlicer only gets the model centred on the bed; pick the printer
             there.{' '}
-            <strong>Keep the slicer's printer</strong> leaves the printer as it is. If the model is
-            bigger than the printer you pick, a warning says by how much; press OK and export as
-            usual.
+            <strong>Keep the slicer's printer</strong> leaves the printer as it is. Printers you add
+            under <strong>Custom printers</strong> are listed first, under Custom, for every
+            slicer. If the model is bigger than the printer you pick, a warning says by how much;
+            press OK and export as usual.
+          </dd>
+          <dt>Custom printers</dt>
+          <dd>
+            For a printer the list doesn't have, or one you've changed. Press{' '}
+            <strong>Add custom printer</strong>, give it a name, its <strong>Bed width</strong>,{' '}
+            <strong>Bed depth</strong> and <strong>Max height</strong> in mm, and how many{' '}
+            <strong>Filaments</strong> it holds at once, then press <strong>Save</strong>. The new
+            printer is selected in the Printer menu. The model is centred on its bed, the too-big
+            warning uses its size, and its Filament setup holds the filaments you gave it. The 3MF
+            doesn't name a printer preset for it: the slicer keeps the printer it has selected, so
+            pick your own preset there. <strong>Edit</strong> changes a custom printer and{' '}
+            <strong>×</strong> deletes it. Custom printers are kept in this browser.
           </dd>
           <dt>Filament setup</dt>
           <dd>
@@ -468,6 +515,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'export':
       return (
         <dl className="help-defs">
+          <dt>Print orientation</dt>
+          <dd>
+            Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z
+            up). <strong>Auto orient</strong> turns it so the stickers print best: mixed colours
+            facing up, where the layers blend, and as little as possible facing down onto supports
+            or the bed. Pure-filament stickers print fine on walls, so on their own they don't move
+            the model. Among equally good ways up it keeps the current one, or else picks the one
+            with the most model flat on the bed. It only looks at the stickers: check strength,
+            supports and bed adhesion in the slicer, which may be better another way up. The view
+            turns to show the model as it will sit on the bed; <strong>Show on bed</strong> does
+            that again, and <strong>Use file orientation</strong> goes back to the file's own way
+            up. Print check measures steep faces against this orientation. It is saved with the
+            project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
+          </dd>
           <dt>Download 3MF</dt>
           <dd>
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if

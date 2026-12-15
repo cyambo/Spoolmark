@@ -13,6 +13,7 @@ import {
 } from '../../lib/printerProfiles'
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import type { SlicerTarget } from '../../types'
+import { CustomPrinters } from './CustomPrinters'
 import { SavedPrinters } from './SavedPrinters'
 import { Panel, type OpenHelp } from './ui'
 
@@ -47,7 +48,7 @@ export function PrinterPanel({
 
   const choosePrinter = (id: string) => {
     store.setPrinterId(id)
-    const p = findPrinter(id, store.slicerTarget)
+    const p = findPrinter(id, store.slicerTarget, store.customProfiles)
     if (!p || !geometry) return
     if (!geometry.boundingBox) geometry.computeBoundingBox()
     const s = geometry.boundingBox!.getSize(new THREE.Vector3())
@@ -82,6 +83,15 @@ export function PrinterPanel({
         onChange={(e) => choosePrinter(e.target.value)}
       >
         <option value={NO_PRINTER}>Keep the slicer's printer</option>
+        {store.customProfiles.length ? (
+          <optgroup label="Custom">
+            {store.customProfiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
         {printersByBrand(store.slicerTarget).map((g) => (
           <optgroup key={g.brand} label={g.brand}>
             {g.printers.map((p) => (
@@ -103,7 +113,7 @@ export function PrinterPanel({
             value={store.filamentSetupId}
             onChange={(e) => store.setFilamentSetupId(e.target.value)}
           >
-            {setupsFor(store.printer.id).map((s) => (
+            {setupsFor(store.printer).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
@@ -114,7 +124,9 @@ export function PrinterPanel({
       )}
       {store.printer && (
         <p className="hint">
-          {store.slicerTarget === 'prusa'
+          {store.printer.custom
+            ? `Centres the model on the ${store.printer.bed[0]} × ${store.printer.bed[1]} mm bed and keeps the slicer's printer: pick your own preset there.`
+            : store.slicerTarget === 'prusa'
             ? `Centres the model on the ${store.printer.label} bed. Pick the printer in PrusaSlicer.`
             : `Opens with ${printerPresetName(store.printer, store.nozzleMm)} selected${
                 presetNozzle(store.printer, store.nozzleMm) !== store.nozzleMm
@@ -123,6 +135,7 @@ export function PrinterPanel({
               }.`}
         </p>
       )}
+      <CustomPrinters store={store} />
       <p className="hint">Nozzle</p>
       <div className="mode-row" role="group" aria-label="Nozzle">
         {NOZZLE_OPTIONS_MM.map((mm) => (

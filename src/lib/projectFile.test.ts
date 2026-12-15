@@ -47,6 +47,15 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.stickers[0]!.name, 'Logo')
   assert.equal(parsed.stickers[0]!.wrapDeg, 100)
   assert.equal(parsed.filaments.length, 2)
+  assert.equal(parsed.printUp, null, 'no print orientation: the file as it is')
+}
+
+// Print orientation is kept, normalized; junk reads as none.
+{
+  const parsed = parseProject(serializeProject({ ...sample, printUp: [2, 0, 0] }))
+  assert.deepEqual(parsed.printUp, [1, 0, 0])
+  assert.equal(parseProject(JSON.stringify({ ...sample, printUp: [0, 0, 0] })).printUp, null)
+  assert.equal(parseProject(JSON.stringify({ ...sample, printUp: 'up' })).printUp, null)
 }
 
 {

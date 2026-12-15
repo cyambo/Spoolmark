@@ -20,6 +20,12 @@
  *   the shell would fold through itself there. The shell is smoothed across
  *   it instead, and comes out thinner than set there (see foldSafeOffset).
  *
+ * - Blend on a steep face: a mixed colour (not a pure filament) printed where
+ *   the surface is closer to vertical than horizontal. Orca and Bambu print a
+ *   mix by alternating filaments layer by layer; on a top face those layers
+ *   stack along the line of sight and blend, but on a wall each layer's outer
+ *   line is one filament, so the mix shows as fine horizontal stripes.
+ *
  * "Narrower than w" is morphological opening with a w × w box: a cell is wide
  * enough when some w × w box that holds it lies wholly inside its region.
  */
@@ -35,6 +41,13 @@ export const FLAG_THIN_COLOR = 3
 export const FLAG_SPECK = 4
 export const FLAG_THIN_WALL = 5
 export const FLAG_FOLD = 6
+export const FLAG_STEEP_MIX = 7
+
+/**
+ * A face counts as steep when it is tilted more than 60° from horizontal:
+ * |normal · up| below cos 60°.
+ */
+export const STEEP_FACE_DOT = 0.5
 
 export type PrintGrid = {
   gridW: number
@@ -54,6 +67,11 @@ export type PrintGrid = {
    * or ridge (flush) and is thinner than set (foldTouchedCells).
    */
   folded?: ArrayLike<number>
+  /**
+   * Per cell: non-zero where a mixed colour prints on a steep face, so the
+   * slicer's layer-by-layer blend shows as stripes.
+   */
+  steepMixed?: ArrayLike<number>
 }
 
 export type PrintCheck = {
@@ -70,6 +88,8 @@ export type PrintCheck = {
   foldCells?: number
   /** What `foldCells` smoothed: a raise's top or a flush sticker's floor. */
   foldKind?: 'raise' | 'inset'
+  /** Printed cells where a mixed colour lies on a steep face (prints as stripes). */
+  steepMixCells?: number
   /** Per cell, one of the FLAG_* values. */
   flags: Uint8Array
 }
@@ -173,17 +193,27 @@ export function checkPrintability(
     thinWallCells: 0,
     foldCells: 0,
     foldKind: options.foldKind,
+    steepMixCells: 0,
     flags,
   }
   if (!printedCells) return result
   // Marked last, on cells nothing else flags: the export already fixes it,
-  // so it only says the sticker is thinner there than set.
+  // so it only says the sticker is thinner there than set. Steep blends are
+  // counted wherever they are, but only marked where nothing else is.
   const markFolds = () => {
-    if (!grid.folded) return
-    for (let i = 0; i < n; i++) {
-      if (printed[i] && grid.folded[i] && flags[i] === FLAG_OK) {
-        flags[i] = FLAG_FOLD
-        result.foldCells!++
+    if (grid.folded) {
+      for (let i = 0; i < n; i++) {
+        if (printed[i] && grid.folded[i] && flags[i] === FLAG_OK) {
+          flags[i] = FLAG_FOLD
+          result.foldCells!++
+        }
+      }
+    }
+    if (grid.steepMixed) {
+      for (let i = 0; i < n; i++) {
+        if (!printed[i] || !grid.steepMixed[i]) continue
+        result.steepMixCells!++
+        if (flags[i] === FLAG_OK) flags[i] = FLAG_STEEP_MIX
       }
     }
   }
@@ -296,7 +326,8 @@ export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
       check.thinColorCells +
       check.speckCells +
       (check.thinWallCells ?? 0) +
-      (check.foldCells ?? 0) >
+      (check.foldCells ?? 0) +
+      (check.steepMixCells ?? 0) >
       0
   )
 }
@@ -342,6 +373,11 @@ export function describePrintCheck(check: PrintCheck): string[] {
         : `The sticker is thicker than a groove under it is wide (${share} of the sticker): the top is smoothed across the groove there, so it is thinner than set. Use a smaller Thickness.`,
     )
   }
+  if (check.steepMixCells) {
+    out.push(
+      `Mixed colours on a steep face (${percent(check.steepMixCells, check.printedCells)} of the sticker): the slicer blends a mix by alternating filaments layer by layer, so on a wall it prints as fine horizontal stripes rather than an even colour. Use fewer Mix colors, pin those colours to a single filament in Colours, or place the sticker on a top face. If the part can print on its side, turn it so the sticker faces up (Auto orient under Export, or in the slicer): mixes blend evenly there.`,
+    )
+  }
   return out
 }
 
@@ -353,6 +389,7 @@ export const FLAG_COLORS: Record<number, [number, number, number]> = {
   [FLAG_SPECK]: [200, 30, 200],
   [FLAG_THIN_WALL]: [0, 180, 160],
   [FLAG_FOLD]: [225, 190, 0],
+  [FLAG_STEEP_MIX]: [120, 80, 220],
 }
 
 /**

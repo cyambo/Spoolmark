@@ -9,6 +9,7 @@ import {
   describePrintCheck,
   FLAG_COLORS,
   FLAG_FOLD,
+  FLAG_STEEP_MIX,
   FLAG_GAP,
   FLAG_SPECK,
   FLAG_THIN,
@@ -92,6 +93,7 @@ const CHECK_LEGEND: { flag: number; label: string }[] = [
   { flag: FLAG_THIN_COLOR, label: 'thin colour' },
   { flag: FLAG_SPECK, label: 'speck' },
   { flag: FLAG_FOLD, label: 'smoothed over groove or ridge' },
+  { flag: FLAG_STEEP_MIX, label: 'mix on steep face (stripes)' },
 ]
 
 function rgbCss(flag: number): string {
@@ -141,8 +143,8 @@ export function PrintCheckPanel({
         ))}
       </div>
       <p className="hint">
-        Fixes: make the sticker larger, use fewer Mix colors, a larger Detail (Colour › More), or
-        pin small colours into a neighbour in Colours.
+        Fixes: make the sticker larger, use fewer Mix colors, raise Remove specks or Smoothing, a
+        larger Detail (Colour › More), or pin small colours into a neighbour in Colours.
       </p>
     </div>
   )

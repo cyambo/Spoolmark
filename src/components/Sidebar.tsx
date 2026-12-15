@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { useStickerCheck } from '../hooks/useStickerCheck'
+import { buildDirectionFor, useStickerCheck } from '../hooks/useStickerCheck'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
@@ -15,6 +15,7 @@ import { StickerEditor } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
+import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 
@@ -72,6 +73,12 @@ export function Sidebar({
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <TooManyFilamentsDialog store={store} />
+        <ColourPickDialog
+          store={store}
+          geometry={geometry}
+          objectFilament={objectFilament}
+          onHelp={onOpenHelp}
+        />
         <ExportPanel
           store={store}
           geometry={geometry}
@@ -168,6 +175,10 @@ function StickersPanel({
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
+  const build = useMemo(
+    () => buildDirectionFor(store.printUp, store.slicerTarget),
+    [store.printUp, store.slicerTarget],
+  )
   const selectedCheck = useStickerCheck({
     sticker: store.selectedSticker,
     stickers: store.stickers,
@@ -175,6 +186,7 @@ function StickersPanel({
     filaments: store.filaments,
     objectFilament,
     nozzleMm: store.nozzleMm,
+    build,
   })
   const rows = useMemo(() => stickerRows(store.stickers), [store.stickers])
   const selectedGroupId = store.selectedSticker?.groupId
@@ -260,6 +272,7 @@ function StickersPanel({
             stickers={store.stickers}
             geometry={geometry}
             nozzleMm={store.nozzleMm}
+            build={build}
             onSelect={() =>
               // Clicking a group's row keeps whichever copy was picked in the view.
               store.setSelectedStickerId(

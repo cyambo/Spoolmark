@@ -6,6 +6,7 @@ import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
+import { printRotation, type Vec3 } from './printOrientation'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 import { slotFilamentInfo } from './slicerFilament'
@@ -340,11 +341,26 @@ export function package3mf(options: {
   slicer: SlicerTarget
   /** Printer whose bed the object is centred on; null for the slicer's default. */
   printer?: PrinterProfile | null
+  /** Direction (file coordinates) turned to face up on the bed; null keeps the file's +Z. */
+  printUp?: Vec3 | null
   extraMetadata?: Record<string, string>
 }): Uint8Array {
   const { objectName, parts, slicer } = options
   if (parts.length === 0) throw new Error('Nothing to export')
   const meshes = parts.map((p) => indexedTriangles(p.geometry))
+  if (options.printUp) {
+    // A rotation keeps winding, so faces stay outward.
+    const q = printRotation(options.printUp)
+    const v = new THREE.Vector3()
+    for (const { positions } of meshes) {
+      for (let i = 0; i < positions.length; i += 3) {
+        v.set(positions[i]!, positions[i + 1]!, positions[i + 2]!).applyQuaternion(q)
+        positions[i] = v.x
+        positions[i + 1] = v.y
+        positions[i + 2] = v.z
+      }
+    }
+  }
   const offset = placementOffset(meshes, bedCenter(options.printer ?? null, slicer))
 
   const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
@@ -469,6 +485,8 @@ export async function exportPrintable3mf(options: {
   printer?: PrinterProfile | null
   /** Nozzle for the printer preset (falls back to 0.4 where there is none). */
   nozzleMm?: number
+  /** Direction (file coordinates) to print facing up; null keeps the file's +Z. */
+  printUp?: Vec3 | null
   filename?: string
 }): Promise<{
   slotCount: number
@@ -488,6 +506,7 @@ export async function exportPrintable3mf(options: {
     slicer = 'orca',
     printer = null,
     nozzleMm = 0.4,
+    printUp = null,
     filename = 'spoolmark.3mf',
   } = options
 
@@ -618,7 +637,7 @@ export async function exportPrintable3mf(options: {
     )
   }
 
-  const bytes = package3mf({ objectName: baseLabel, parts, slicer, printer, extraMetadata })
+  const bytes = package3mf({ objectName: baseLabel, parts, slicer, printer, printUp, extraMetadata })
   const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'model/3mf' })
   downloadBlob(blob, filename.endsWith('.3mf') ? filename : `${filename}.3mf`)
 
