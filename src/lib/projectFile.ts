@@ -156,6 +156,8 @@ export function parseProject(json: string): ParsedProject {
       mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
       noWrapBack: s.noWrapBack === true ? true : undefined,
       cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
+      smoothing: typeof s.smoothing === 'number' && s.smoothing > 0 ? s.smoothing : undefined,
+      speckMm2: typeof s.speckMm2 === 'number' && s.speckMm2 > 0 ? s.speckMm2 : undefined,
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
       colorPins: sanitizeColorPins(s.colorPins),

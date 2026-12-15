@@ -2094,3 +2094,116 @@ details.trouble[open] summary {
     width: min(240px, calc(100% - 2rem));
   }
 }
+
+/* Choose colours: the image as it prints, side by side. */
+.colour-pick-dialog {
+  width: min(880px, calc(100vw - 2rem));
+}
+
+.colour-pick-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.colour-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.colour-pick-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.colour-pick-body > .meta {
+  margin: 0;
+}
+
+.colour-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.colour-pick-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.4rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--field-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+button.colour-pick-card {
+  cursor: pointer;
+}
+
+button.colour-pick-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.colour-pick-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.colour-pick-card.stale img {
+  opacity: 0.55;
+}
+
+.colour-pick-swatch {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-height: 220px;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.colour-pick-swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.colour-pick-card.original .colour-pick-swatch img {
+  image-rendering: auto;
+}
+
+.colour-pick-caption,
+.colour-pick-card figcaption {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.78rem;
+}
+
+.colour-pick-caption .ok {
+  color: var(--muted);
+}
+
+.colour-pick-caption .warn {
+  color: #b5561c;
+}
+
+.colour-pick-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+}
+
+.colour-pick-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

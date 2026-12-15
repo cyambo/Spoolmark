@@ -107,7 +107,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
-              model to stamp it.
+              model to stamp it. An image opens <strong>Choose colours</strong> first, to pick how
+              it prints.
             </li>
             <li>
               Select a sticker to change it. Its settings are in sections, in the order you work:{' '}
@@ -199,6 +200,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'stickers':
       return (
         <ul>
+          <li>
+            <strong>Choose colours:</strong> <strong>Add sticker image</strong> (or dropping an
+            image on the view) first shows the image as it prints in your filaments, side by side
+            at a few <strong>Mix colors</strong> settings, each marked with what the print check
+            finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
+            at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
+            <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
+            stamped at; all three settings stay in the sticker's Colour section.
+          </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
             cursor and every click stamps another copy. Drag between stamps to turn the model. Press{' '}
@@ -328,6 +338,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Mix colors</strong> goes from pure filaments up to blended mixes.
+          </li>
+          <li>
+            <strong>Smoothing</strong> works on the image before it is matched: it flattens grain,
+            noise and JPEG blocks into even areas and snaps soft edges to one side, so they don't
+            print as a thin line of an in-between colour. Higher for photos; off for clean artwork.
+            It only changes colours, never which parts of the sticker print.
+          </li>
+          <li>
+            <strong>Remove specks</strong> works after the match: islands of one colour smaller
+            than the area set join the colour they share the longest edge with. The note under it
+            gives the area the print check calls a speck for your nozzle; new stickers start there.
+            Separate bits of the sticker (the dot of an i) are its shape and are kept.
           </li>
           <li>
             <strong>Colours</strong> lists the colours the match chose, with their share of the

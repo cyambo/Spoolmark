@@ -62,7 +62,52 @@ export function colorDistance(a: Rgb, b: Rgb): number {
   return Math.sqrt(dL * dL + da * da + db * db)
 }
 
-type Lab = { L: number; a: number; b: number }
+export type Lab = { L: number; a: number; b: number }
+
+/**
+ * sRGB → OKLab, scaled ×100 (L 0–100) so distances read on about the same
+ * scale as CIE ΔE. OKLab is far more even than CIELAB: CIE76 overstates
+ * differences between saturated colours (and bends blues towards purple), so
+ * nearest-colour matches in it pick muddy mixes over the clean ones.
+ */
+export function rgbToOklab({ r, g, b }: Rgb): Lab {
+  const R = srgbToLinear(r)
+  const G = srgbToLinear(g)
+  const B = srgbToLinear(b)
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B)
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B)
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B)
+  return {
+    L: 100 * (0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s),
+    a: 100 * (1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s),
+    b: 100 * (0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s),
+  }
+}
+
+/** OKLab (×100, as rgbToOklab gives it) → sRGB, channels rounded and clamped. */
+export function oklabToRgb({ L, a, b }: Lab): Rgb {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) / 100
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) / 100
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) / 100
+  const l3 = l * l * l
+  const m3 = m * m * m
+  const s3 = s * s * s
+  const ch = (v: number) => Math.round(linearToSrgb(v))
+  return {
+    r: ch(4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3),
+    g: ch(-1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3),
+    b: ch(-0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3),
+  }
+}
+
+/**
+ * Colour difference used to match image colours to printable mixes: OKLab
+ * distance (×100). colorDistance (CIE76) stays for code that compares
+ * against ΔE thresholds.
+ */
+export function matchDistance(a: Rgb, b: Rgb): number {
+  return Math.sqrt(labDistSq(rgbToOklab(a), rgbToOklab(b)))
+}
 
 function labDistSq(A: Lab, B: Lab): number {
   const dL = A.L - B.L
@@ -402,6 +447,23 @@ export async function selectMixesForImage(
   return picked.map((i) => palette[i])
 }
 
+/**
+ * selectMixesForImage over pixels already in hand (a sticker's smoothed
+ * cells): the same shortcuts, then the same greedy choice.
+ */
+export function selectMixesForPixels(
+  rgba: ArrayLike<number>,
+  palette: FilamentMix[],
+  maxColors: number,
+): FilamentMix[] {
+  if (palette.length === 0) return []
+  const n = Math.max(1, Math.min(maxColors, palette.length))
+  if (n >= palette.length) return palette
+  const pureIdx = palette.flatMap((m, i) => (m.isPure ? [i] : []))
+  if (n <= pureIdx.length) return pureIdx.slice(0, n).map((i) => palette[i])
+  return selectMixIndicesForPixels(rgba, palette, n).map((i) => palette[i])
+}
+
 /** Small RGBA samples of sticker images, least recently used first (16 KB each). */
 const sampleCache = new Map<string, Promise<Uint8ClampedArray | null>>()
 const SAMPLE_CACHE_SIZE = 32
@@ -462,8 +524,8 @@ export function selectMixIndicesForPixels(
     else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, count: 1 })
   }
   const bins = [...hist.values()]
-  const binLab = bins.map((b) => rgbToLab(b.rgb))
-  const palLab = palette.map((m) => rgbToLab(hexToRgb(matchColorHex(m))))
+  const binLab = bins.map((b) => rgbToOklab(b.rgb))
+  const palLab = palette.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
 
   // Every greedy round reads the same bin → palette distances: work them out once.
   const P = palette.length
@@ -519,7 +581,7 @@ export async function posterizeImageToMixes(
   const imageData = ctx.getImageData(0, 0, w, h)
   const { data } = imageData
   const palette = mixes.map((m) => hexToRgb(matchColorHex(m)))
-  const paletteLab = palette.map(rgbToLab)
+  const paletteLab = palette.map(rgbToOklab)
   // Images repeat colours a lot: match each distinct colour once.
   const nearest = new Map<number, number>()
 
@@ -528,7 +590,7 @@ export async function posterizeImageToMixes(
     const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
     let idx = nearest.get(key)
     if (idx == null) {
-      idx = nearestLabIndex(rgbToLab({ r: data[i], g: data[i + 1], b: data[i + 2] }), paletteLab)
+      idx = nearestLabIndex(rgbToOklab({ r: data[i], g: data[i + 1], b: data[i + 2] }), paletteLab)
       nearest.set(key, idx)
     }
     const c = palette[idx]
