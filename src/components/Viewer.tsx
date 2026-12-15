@@ -10,7 +10,7 @@ import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { Filament, Sticker } from '../types'
-import type { ModelKind } from '../lib/loadModelGeometry'
+import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
 
 const MOD =
@@ -34,6 +34,7 @@ export function Viewer({
   filaments,
   objectFilament,
   viewResetToken,
+  printView,
   onPlace,
   onSelectSticker,
   onGeometry,
@@ -67,6 +68,8 @@ export function Viewer({
   filaments: Filament[]
   objectFilament: Filament | null
   viewResetToken: number
+  /** Print orientation to show (file coordinates); each new token turns the view to it. */
+  printView?: { up: [number, number, number]; token: number }
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
@@ -146,6 +149,11 @@ export function Viewer({
             return true
           }}
           modelKey={modelUrl}
+          standUp={
+            printView && printView.token
+              ? { up: fileToDisplayDir(printView.up, kind), token: printView.token }
+              : null
+          }
         />
         <ContactShadows
           position={[0, -45, 0]}

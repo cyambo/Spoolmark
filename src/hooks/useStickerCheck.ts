@@ -12,8 +12,8 @@ import {
   type PrintCheck,
 } from '../lib/printCheck'
 import { cellWallThicknessMm, type ResolvedStackLayer } from '../lib/stickerStack'
-import { isInsetSticker, modelUpAxis, stickerInsetMm } from '../lib/stickerFrame'
-import type { ModelKind } from '../lib/loadModelGeometry'
+import { isInsetSticker, stickerInsetMm } from '../lib/stickerFrame'
+import { effectivePrintUp, type StickerFaceSample, type Vec3 } from '../lib/printOrientation'
 import {
   cachedStickerLayer,
   filamentRequestKey,
@@ -77,11 +77,48 @@ export type BuildDirection = {
   layeredMixes: boolean
 }
 
+/**
+ * The 3MF prints the file's +Z up (the slicer reads it as is, whatever the
+ * file type), turned by the print orientation when one is set.
+ */
 export function buildDirectionFor(
-  modelKind: ModelKind | null | undefined,
+  printUp: Vec3 | null | undefined,
   slicer: SlicerTarget,
 ): BuildDirection {
-  return { up: modelUpAxis(modelKind), layeredMixes: slicer !== 'prusa' }
+  return { up: effectivePrintUp(printUp), layeredMixes: slicer !== 'prusa' }
+}
+
+/** Every sticker's printed cells as surface samples, for scoring print orientations. */
+export async function stickerFaceSamples(options: {
+  stickers: Sticker[]
+  geometry: BufferGeometry
+  filaments: Filament[]
+  objectFilament: Filament | null
+  layeredMixes: boolean
+}): Promise<StickerFaceSample[]> {
+  const { stickers, geometry, filaments, objectFilament, layeredMixes } = options
+  const out: StickerFaceSample[] = []
+  for (const sticker of stickers) {
+    let layer: ResolvedStackLayer
+    try {
+      layer = await cachedStickerLayer({ baseGeometry: geometry, stickers, stickerId: sticker.id, filaments, objectFilament })
+    } catch {
+      continue
+    }
+    const { field, cells, mixes } = layer
+    const area = field.cellW * field.cellH
+    for (let i = 0; i < field.gridW * field.gridH; i++) {
+      const cell = cells[i]
+      const normal = field.hits[i]?.normal
+      if (!cell || cell.alpha < 24 || !normal) continue
+      out.push({
+        normal: [normal.x, normal.y, normal.z],
+        area,
+        mixed: layeredMixes && mixes[cell.mixIndex]?.isPure === false,
+      })
+    }
+  }
+  return out
 }
 
 /** Per cell: 1 where a mixed colour prints on a face steeper than STEEP_FACE_DOT. */

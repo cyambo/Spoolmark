@@ -356,6 +356,7 @@ export default function App() {
         filaments={store.filaments}
         objectFilament={objectFilament}
         viewResetToken={store.viewResetToken}
+        printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         onGeometry={onGeometry}

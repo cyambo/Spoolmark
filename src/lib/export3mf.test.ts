@@ -193,6 +193,25 @@ function testPlacementOnPrinterBed() {
   geometry.dispose()
 }
 
+function testPrintUpTurnsTheExport() {
+  // 10 × 20 × 30 box: with +X facing up it lies 10 mm tall on the bed.
+  const geometry = new THREE.BoxGeometry(10, 20, 30)
+  const files = unzipSync(
+    package3mf({
+      objectName: 'Box',
+      parts: [{ name: 'Box', extruder: 1, geometry }],
+      slicer: 'orca',
+      printUp: [1, 0, 0],
+    }),
+  )
+  const model = strFromU8(files['3D/3dmodel.model'])
+  const zs = [...model.matchAll(/<vertex x="[^"]*" y="[^"]*" z="([^"]*)"/g)].map((m) => Number(m[1]))
+  assert.ok(zs.length > 0)
+  const height = Math.max(...zs) - Math.min(...zs)
+  assert.ok(Math.abs(height - 10) < 1e-3, `turned box is 10 mm tall, got ${height}`)
+  geometry.dispose()
+}
+
 function testPrinterOverflow() {
   const mini = findPrinter('bambu-lab-a1-mini', 'bambu')!
   assert.deepEqual(printerOverflow(mini, [180, 180, 180]), [])
@@ -280,6 +299,7 @@ const tests: [string, () => void][] = [
   ['printerCatalogKeepsIds', testPrinterCatalogKeepsIds],
   ['snapmakerU1Preset', testSnapmakerU1Preset],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],
+  ['printUpTurnsTheExport', testPrintUpTurnsTheExport],
   ['insetPartFollowsBase', testInsetPartFollowsBase],
   ['filamentColorHex', testFilamentColorHex],
   ['prusaModelConfig', testPrusaModelConfig],
