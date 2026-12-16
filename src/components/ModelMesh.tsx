@@ -102,6 +102,7 @@ export function ModelMesh({
   brush,
   filaments,
   objectFilament,
+  fullColor = false,
   onPlace,
   onSelectSticker,
   onGeometry,
@@ -126,6 +127,8 @@ export function ModelMesh({
   brush?: StickerBrush
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Show each sticker's own image instead of the filament preview. */
+  fullColor?: boolean
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
@@ -341,6 +344,7 @@ export function ModelMesh({
           placeMode={placeMode}
           filaments={filaments}
           objectFilament={objectFilament}
+          fullColor={fullColor}
           baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
         />
@@ -363,6 +367,7 @@ export function ModelMesh({
           ghost
           filaments={filaments}
           objectFilament={objectFilament}
+          fullColor={fullColor}
           baseColor={color}
           onSelect={() => undefined}
         />
@@ -387,6 +392,7 @@ function ProjectedSticker({
   stackAt,
   filaments,
   objectFilament,
+  fullColor,
   baseColor,
   onSelect,
 }: {
@@ -400,6 +406,7 @@ function ProjectedSticker({
   stackAt?: number
   filaments: Filament[]
   objectFilament: Filament | null
+  fullColor?: boolean
   baseColor: string
   onSelect: () => void
 }) {
@@ -410,7 +417,8 @@ function ProjectedSticker({
     sticker.maxColors,
     // The ghost matches over the object alone (its stack would re-resolve on
     // every move), so its colours are close to, not exactly, the placed ones.
-    true,
+    // Full color shows the image itself, as the full-color GLB prints it.
+    !fullColor,
     objectFilament,
     stickerMatchThicknessMm(sticker),
     !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source } : undefined,
@@ -476,7 +484,8 @@ function ProjectedSticker({
   // layer (it can leave out cells the image alone would print, such as ones
   // matched to the object filament). Until it arrives, or while a slider is
   // dragged, the image's own mask stands in.
-  const useLayerCells = !ghost && filaments.length > 0
+  // Full color shows the whole image, as the full-color GLB has it.
+  const useLayerCells = !ghost && !fullColor && filaments.length > 0
   const layerKey = useLayerCells
     ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}`
     : null

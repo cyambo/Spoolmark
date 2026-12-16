@@ -37,6 +37,8 @@ export function Viewer({
   onMoveWheel,
   filaments,
   objectFilament,
+  fullColor = false,
+  onFullColorChange,
   viewResetToken,
   printView,
   onPlace,
@@ -73,6 +75,9 @@ export function Viewer({
   onBrushWheel?: (deltaY: number) => void
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Show stickers in their own image colours instead of the filament preview. */
+  fullColor?: boolean
+  onFullColorChange?: (fullColor: boolean) => void
   viewResetToken: number
   /** Print orientation to show (file coordinates); each new token turns the view to it. */
   printView?: { up: [number, number, number]; token: number }
@@ -132,6 +137,7 @@ export function Viewer({
                 brush={brush}
                 filaments={filaments}
                 objectFilament={objectFilament}
+                fullColor={fullColor}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
                 onGeometry={onGeometry}
@@ -215,6 +221,21 @@ export function Viewer({
           >
             Redo
           </button>
+          {onFullColorChange && (
+            <button
+              type="button"
+              className={`btn ghost${fullColor ? ' on' : ''}`}
+              aria-pressed={fullColor}
+              onClick={() => onFullColorChange(!fullColor)}
+              title={
+                fullColor
+                  ? 'Showing the stickers in full color — click for the filament preview'
+                  : 'Showing the filament preview — click for the stickers in full color'
+              }
+            >
+              Full color
+            </button>
+          )}
         </div>
       )}
     </div>

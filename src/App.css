@@ -131,7 +131,9 @@ body,
 .viewer-banner {
   position: absolute;
   left: 50%;
-  top: 1.25rem;
+  /* Below the Undo / Redo / Full color toolbar, so the two never overlap. */
+  top: 4.25rem;
+  max-width: calc(100% - 2rem);
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--on-ink);
@@ -1815,6 +1817,12 @@ input[type='color'] {
 .viewer-toolbar .btn {
   background: var(--panel);
   box-shadow: var(--shadow);
+}
+
+.viewer-toolbar .btn.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
 }
 
 /* Help: the selected sticker's sections sit under Stickers */
