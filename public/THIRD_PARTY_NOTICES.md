@@ -14,6 +14,35 @@ with the MIT no-op stub in `licenses/stubs/sharp-stub` because only the
 browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 `lightningcss` (MPL-2.0) are not redistributed in `dist/`.
 
+## Bundled assets
+
+### 3DBenchy (`public/fixtures/benchy.stl`)
+
+- License: CC0 1.0 Universal (public domain dedication)
+- Author: Creative Tools AB; rights now held by NTI Group, who released it under CC0 in February 2025
+- Homepage: https://www.3dbenchy.com/
+- Used unmodified as a test model.
+- CC0 text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+### 3D printer test (`public/fixtures/All_in_One_3D_Printer_Test.stl`)
+
+- "Complete 3D Printer test all in one" by Gabbox3D (@Gabbox3D),
+  https://www.printables.com/model/112181-complete-3d-printer-test-all-in-one-stress-test-be,
+  licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/legalcode)
+- which is a remix of "All In One 3D Printer test" by majda107,
+  https://www.thingiverse.com/thing:2656594, licensed CC BY (Creative Commons Attribution)
+- Gabbox3D's changes, from their page: added a stringing test and text on the bottom.
+- Used unmodified by Spoolmark as a test model.
+
+### Human brain (`public/fixtures/BrainV3.stl`)
+
+- License: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0 International)
+- Author: Jan Vejtasa (@JanVejtasa), "Human brain", a brain scan from MRI
+- Source: https://www.printables.com/model/230891-human-brain
+- Used unmodified as a test model. This file stays under CC BY-SA 4.0; the license
+  covers this model only, not the rest of Spoolmark.
+- License text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
 ## Bundled packages
 
 ### @babel/runtime@7.29.13

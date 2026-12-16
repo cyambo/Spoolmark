@@ -1,6 +1,8 @@
 /**
  * Fixture-backed regressions from the projection audit:
- * Benchy cabin/windows, brain underside depth blow-up, rot90 parity.
+ * Benchy cabin/windows and hull rot90 parity; on the brain (BrainV3, a whole
+ * brain from MRI): underside depth, top rot90 parity, a 96mm first-try sticker
+ * that must not paint through, and a 20mm one that must reach the sulci.
  * Loads STLs from public/fixtures so CI matches the app normalize path.
  */
 import assert from 'node:assert/strict'
@@ -20,6 +22,8 @@ import {
 import type { Sticker } from '../types'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+
+const BRAIN = 'public/fixtures/BrainV3.stl'
 
 function loadAppScaledStl(rel: string) {
   const file = path.join(root, rel)
@@ -141,13 +145,22 @@ function testBenchyHullRot90Parity() {
 }
 
 async function testBrainUndersideDepthClamped() {
-  const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
+  const geometry = loadAppScaledStl(BRAIN)
   // Small underside placement — necessary but NOT sufficient. A 28×16 sticker
   // never opens the long-tail depth band the way a 96×96 TOP first-try does;
   // see testFirstTry96mmBrainTop for that repro.
+  const hit = ensureBoundsTree(geometry).raycastFirst(
+    new THREE.Ray(new THREE.Vector3(0, -60, 0), new THREE.Vector3(0, 1, 0)),
+    THREE.FrontSide,
+    0,
+    120,
+  )
+  assert.ok(hit?.point, 'brain underside miss')
+  const n = hit!.face!.normal.clone()
+  if (n.y > 0) n.negate()
   const underside = {
-    position: [0, -35.95, 0.28],
-    normal: [-0.481, -0.841, 0.248],
+    position: hit!.point.toArray(),
+    normal: n.toArray(),
     w: 28,
     h: 16,
     wrapDeg: 110,
@@ -174,7 +187,7 @@ async function testBrainUndersideDepthClamped() {
 }
 
 function testBrainTopRot90StillCovers() {
-  const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
+  const geometry = loadAppScaledStl(BRAIN)
   const bvh = ensureBoundsTree(geometry)
   const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
   const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, 120)
@@ -233,7 +246,7 @@ function enclosedPinholeFrac(field: {
  * the face. A too-deep plane slab painted flat colored bars through the mesh.
  */
 async function testFirstTry96mmBrainTop() {
-  const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
+  const geometry = loadAppScaledStl(BRAIN)
   const bvh = ensureBoundsTree(geometry)
   const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
   const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, 120)
@@ -337,7 +350,7 @@ async function testFirstTry96mmBrainTop() {
  * That path starved sulcus depth and produced the shredded / peak-only look.
  */
 async function testBrain20mmFollowsSulciNotStarved() {
-  const geometry = loadAppScaledStl('public/fixtures/brain_cut.stl')
+  const geometry = loadAppScaledStl(BRAIN)
   const bvh = ensureBoundsTree(geometry)
   const ray = new THREE.Ray(new THREE.Vector3(0, 50, 0), new THREE.Vector3(0, -1, 0))
   const hit = bvh.raycastFirst(ray, THREE.FrontSide, 0, 120)
