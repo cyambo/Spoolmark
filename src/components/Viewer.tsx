@@ -12,6 +12,7 @@ import { Chevron } from './sidebar/ui'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
+import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
 import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
@@ -45,6 +46,8 @@ export function Viewer({
   mergeOffer,
   theme = 'light',
   history,
+  modelScale = 1,
+  bed = null,
 }: {
   modelUrl: string | null
   modelKind: ModelKind | null
@@ -82,6 +85,10 @@ export function Viewer({
   theme?: ResolvedTheme
   /** Undo / Redo for sticker changes, shown at the top left of the view. */
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }
+  /** Model scale (1 = the file's size). */
+  modelScale?: number
+  /** The chosen printer's bed and build volume, drawn under the model; null = none. */
+  bed?: Omit<BedProps, 'theme'> | null
 }) {
   const modelGroup = useRef<THREE.Group>(null)
   const kind = modelKind ?? 'stl'
@@ -90,7 +97,7 @@ export function Viewer({
     <div className="viewer">
       <ViewerErrorBoundary>
       <Canvas
-        camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 2000 }}
+        camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 5000 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerMissed={() => {
           document.body.style.cursor = 'default'
@@ -129,6 +136,8 @@ export function Viewer({
                 onSelectSticker={onSelectSticker}
                 onGeometry={onGeometry}
                 onModelNotice={onModelNotice}
+                modelScale={modelScale}
+                bed={bed ? { ...bed, theme } : null}
               />
             </Suspense>
           ) : (
@@ -155,13 +164,16 @@ export function Viewer({
               : null
           }
         />
-        <ContactShadows
-          position={[0, -45, 0]}
-          opacity={0.35}
-          scale={180}
-          blur={2.5}
-          far={90}
-        />
+        {/* The bed is the floor when it is shown. */}
+        {!(bed && modelUrl) && (
+          <ContactShadows
+            position={[0, -45, 0]}
+            opacity={0.35}
+            scale={180}
+            blur={2.5}
+            far={90}
+          />
+        )}
       </Canvas>
         <ViewCube group={modelGroup} />
         <AxisGizmo group={modelGroup} kind={kind} theme={theme} />

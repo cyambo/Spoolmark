@@ -1,4 +1,5 @@
 import type { Filament, SlicerTarget, Sticker, StickerText } from '../types'
+import { clampModelScale } from './modelScale'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
@@ -19,6 +20,8 @@ export interface SpoolmarkProject {
   modelDataUrl: string | null
   /** Direction (model file coordinates) printed facing up; null or missing = the file's +Z. */
   printUp?: [number, number, number] | null
+  /** Model scale (1 or missing = the file's size); the stickers are stored at this scale. */
+  modelScale?: number
 }
 
 /** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
@@ -184,7 +187,12 @@ export function parseProject(json: string): ParsedProject {
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
     printUp: parsePrintUp(raw.printUp),
+    ...(parseModelScale(raw.modelScale) !== 1 ? { modelScale: parseModelScale(raw.modelScale) } : {}),
   }
+}
+
+function parseModelScale(v: unknown): number {
+  return typeof v === 'number' ? clampModelScale(v) : 1
 }
 
 function parsePrintUp(v: unknown): [number, number, number] | null {

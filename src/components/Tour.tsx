@@ -25,7 +25,9 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
-        <strong>Save project</strong> and <strong>Open…</strong> keep your work for later.{' '}
+        Once it's open, <strong>Size (mm)</strong> resizes it: the nozzle doesn't shrink, so size
+        changes how stickers print. <strong>Save project</strong> and <strong>Open…</strong> keep your work for
+        later.{' '}
         <strong>Examples…</strong> opens real prints to compare with their 3D preview.
       </p>
     ),
@@ -49,7 +51,8 @@ const STEPS: Step[] = [
       <p>
         Pick your slicer, printer and nozzle, and under <strong>Filament setup</strong> how it's
         fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
-        size. <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
+        size. The 3D view draws its bed and build volume under the model.{' '}
+        <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
         to collapse it.
       </p>
     ),

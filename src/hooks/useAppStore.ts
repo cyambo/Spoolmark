@@ -64,6 +64,7 @@ import {
 } from '../lib/stickerGroups'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 import type { Vec3 } from '../lib/printOrientation'
+import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -104,6 +105,7 @@ const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
 const PRINTER_KEY = 'spoolmark-printer'
 const SETUP_KEY = 'spoolmark-printer-setup'
+const SHOW_BED_KEY = 'spoolmark-show-bed'
 const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
 
 /** After a stamp run of two or more: ask, always merge, or always keep separate. */
@@ -293,6 +295,25 @@ export function useAppStore() {
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
   /** Direction (file coordinates) the 3MF prints facing up; null = the file's +Z. */
   const [printUp, setPrintUpState] = useState<Vec3 | null>(null)
+  /** Draw the chosen printer's bed and build volume in the 3D view. */
+  const [showBed, setShowBedState] = useState(() => {
+    try {
+      return localStorage.getItem(SHOW_BED_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const setShowBed = useCallback((on: boolean) => {
+    setShowBedState(on)
+    try {
+      localStorage.setItem(SHOW_BED_KEY, on ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }, [])
+  /** Model scale (1 = the file's size); stickers are stored at this scale. */
+  const [modelScale, setModelScaleState] = useState(1)
+  const modelScaleRef = useRef(1)
   /** Bumped to turn the view so the print's up is up on screen. */
   const [printViewToken, setPrintViewToken] = useState(0)
   /** A model chosen while stickers are placed, waiting on "Replace model?". */
@@ -819,6 +840,29 @@ export function useAppStore() {
     setStampSource(null)
   }, [setStampSource])
 
+  /**
+   * Resize the model (1 = its file size). Stickers, and every undo step,
+   * move and resize with it so each stays where it was on the model;
+   * thicknesses, cell size and the nozzle stay as they are.
+   */
+  const setModelScale = useCallback(
+    (next: number) => {
+      const scale = clampModelScale(next)
+      const factor = scale / modelScaleRef.current
+      if (!Number.isFinite(factor) || Math.abs(factor - 1) < 1e-9) return
+      modelScaleRef.current = scale
+      setModelScaleState(scale)
+      pastRef.current = pastRef.current.map((snap) => scaleStickers(snap, factor))
+      futureRef.current = futureRef.current.map((snap) => scaleStickers(snap, factor))
+      setStickersNow(scaleStickers(stickersRef.current, factor))
+      // A sticker held for a move or a stamp run would land at the old size.
+      clearPlacement()
+      syncHistoryFlags()
+      setStatus(`Model scale: ${scalePercent(scale)} %`)
+    },
+    [setStickersNow, syncHistoryFlags, clearPlacement],
+  )
+
   const replaceModel = useCallback(
     async (file: File) => {
       const kind = detectModelKind(file.name)!
@@ -841,8 +885,10 @@ export function useAppStore() {
       if (kept.length) {
         syncHistoryFlags()
       } else {
-        // A new model starts in its own orientation; a project's model keeps the project's.
+        // A new model starts in its own orientation and size; a project's model keeps the project's.
         setPrintUpState(null)
+        modelScaleRef.current = 1
+        setModelScaleState(1)
         resetStickers([])
         setSelectedStickerId(null)
       }
@@ -1479,8 +1525,10 @@ export function useAppStore() {
       modelName,
       modelDataUrl,
       printUp,
+      ...(modelScale !== 1 ? { modelScale } : {}),
     }
   }, [
+    modelScale,
     slicerTarget,
     resolvedBaseFilamentId,
     filaments,
@@ -1549,6 +1597,8 @@ export function useAppStore() {
       setModelUrl(nextUrl)
       setModelKind(nextKind)
       setPrintUpState(project.printUp ?? null)
+      modelScaleRef.current = project.modelScale ?? 1
+      setModelScaleState(project.modelScale ?? 1)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
       setMergeOffer(null)
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
@@ -1588,6 +1638,10 @@ export function useAppStore() {
     modelKind,
     printUp,
     setPrintUp,
+    modelScale,
+    setModelScale,
+    showBed,
+    setShowBed,
     printViewToken,
     filamentSlotCount,
     filaments,

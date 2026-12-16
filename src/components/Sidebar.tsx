@@ -72,7 +72,7 @@ export function Sidebar({
           </button>
         </header>
 
-        <ModelPanel store={store} onHelp={onOpenHelp} onOpenExamples={onOpenExamples} />
+        <ModelPanel store={store} geometry={geometry} onHelp={onOpenHelp} onOpenExamples={onOpenExamples} />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <TooManyFilamentsDialog store={store} />
