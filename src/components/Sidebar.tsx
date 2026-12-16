@@ -5,6 +5,8 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
+import { clearSpoolmarkStorage } from '../lib/resetApp'
+import { clearAutosave } from '../lib/autosave'
 import { isWebSerialSupported } from '../lib/td1s'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel } from './sidebar/FilamentsPanel'
@@ -135,7 +137,7 @@ export function Sidebar({
 }
 
 /**
- * Status messages, the theme switch and the licence line, folded shut at the
+ * Status messages, the theme switch, Reset Spoolmark and the licence line, folded shut at the
  * bottom of the right column until opened.
  */
 function SystemPanel({
@@ -174,6 +176,26 @@ function SystemPanel({
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        className="btn ghost danger tiny system-reset"
+        title="Forget every saved setting, filament and printer in this browser and start fresh"
+        onClick={() => {
+          if (
+            window.confirm(
+              'Reset Spoolmark? This forgets your filaments, printers, theme and every other setting saved in this browser, and closes the current model and its autosave. This cannot be undone.',
+            )
+          ) {
+            clearSpoolmarkStorage()
+            // The autosaved project too, or the reload would reopen it.
+            void clearAutosave()
+              .catch(() => undefined)
+              .finally(() => window.location.reload())
+          }
+        }}
+      >
+        Reset Spoolmark
+      </button>
       <p className="system-legal">
         Free software under{' '}
         <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">

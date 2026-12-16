@@ -1843,6 +1843,11 @@ details.trouble[open] summary {
   margin-bottom: 0.35rem;
 }
 
+/* Reset Spoolmark, in the System panel */
+.system-panel .system-reset {
+  align-self: flex-start;
+}
+
 /* Theme sits in the System panel */
 .system-panel .theme-toggle {
   margin: 0;
