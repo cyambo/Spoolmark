@@ -2,11 +2,9 @@ import type { PrinterProfile } from './printerProfiles'
 
 /** What the tab on the front of the drawn build plate says. */
 export type BedTabLabel = {
-  /** The maker, or the printer's own name for a custom printer. */
-  name: string
-  /** The model without the maker's name in front; empty when there is none. */
+  /** The model without the maker's name, or a custom printer's own name. */
   model: string
-  /** "0.4 mm nozzle". */
+  /** The nozzle size, "0.4mm". */
   nozzle: string
 }
 
@@ -29,17 +27,15 @@ export function modelWithoutBrand(label: string, brand: string): string {
   return label
 }
 
-/** Trims a nozzle size to at most two decimals ("0.4", "0.25"). */
+/** The nozzle size with at most two decimals ("0.4mm", "0.25mm"). */
 function nozzleText(mm: number): string {
-  return `${Number(mm.toFixed(2))} mm nozzle`
+  return `${Number(mm.toFixed(2))}mm`
 }
 
-/** The tab's three lines for the chosen printer and nozzle. */
+/** The tab's text for the chosen printer and nozzle, as "X1 Carbon 0.4mm". */
 export function bedTabLabel(printer: PrinterProfile, nozzleMm: number): BedTabLabel {
-  if (printer.custom) return { name: printer.label, model: '', nozzle: nozzleText(nozzleMm) }
   return {
-    name: printer.brand,
-    model: modelWithoutBrand(printer.label, printer.brand),
+    model: printer.custom ? printer.label : modelWithoutBrand(printer.label, printer.brand),
     nozzle: nozzleText(nozzleMm),
   }
 }
@@ -49,11 +45,11 @@ export function bedTabLabel(printer: PrinterProfile, nozzleMm: number): BedTabLa
  * `across` mm the other way (mm). `width` is along the edge where it meets
  * the plate, `depth` how far it sticks out. Real flexible plates have
  * a small one to peel them off by; this one is drawn a little larger than
- * life so its three lines of text can be read with the whole bed in view.
+ * life so its text can be read with the whole bed in view.
  */
 export function plateTabSize(length: number, across: number): { width: number; depth: number } {
   const width = Math.min(Math.max(length * 0.34, 50), 150, length)
-  return { width, depth: Math.min(width * 0.3, across * 0.2) }
+  return { width, depth: Math.min(width * 0.18, across * 0.12) }
 }
 
 /**
