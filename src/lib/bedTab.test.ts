@@ -32,7 +32,7 @@ for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
 for (const [len, across] of [[180, 180], [256, 256], [350, 350], [40, 40], [1000, 1000], [200, 350], [350, 120]]) {
   const t = plateTabSize(len, across)
   assert.ok(t.width <= len && t.width <= 150, `width ${len}`)
-  assert.ok(t.depth > 0 && t.depth <= across * 0.12, `depth ${across}`)
+  assert.ok(t.depth > 0 && t.depth <= across * 0.06, `depth ${across}`)
   assert.ok(t.width - t.depth > t.width * 0.5, `outer ${len}×${across}`)
 }
 

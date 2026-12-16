@@ -52,7 +52,7 @@ export function bedTabLabel(printer: PrinterProfile, nozzleMm: number): BedTabLa
  */
 export function plateTabSize(length: number, across: number): { width: number; depth: number } {
   const width = Math.min(Math.max(length * 0.34, 50), 150, length)
-  return { width, depth: Math.min(width * 0.18, across * 0.12) }
+  return { width, depth: Math.min(width * 0.09, across * 0.06) }
 }
 
 /**
