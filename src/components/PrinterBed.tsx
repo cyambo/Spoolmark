@@ -252,8 +252,8 @@ function drawTabText(canvas: HTMLCanvasElement, label: BedTabLabel, color: strin
     const space = ctx.measureText(' ').width
     return { widths, space, total: widths.reduce((a, w) => a + w, 0) + space * (parts.length - 1) }
   }
-  // About a third of the tab's height: small, like the print on a real plate.
-  let size = ch * 0.31
+  // Most of the tab's height: the tab is only as deep as the line needs.
+  let size = ch * 0.62
   let m = measure(size)
   if (m.total > cw * 0.98) {
     size *= (cw * 0.98) / m.total
