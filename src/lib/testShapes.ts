@@ -21,8 +21,12 @@ export type TestShape = {
   build: (m: ManifoldToplevel) => Manifold
 }
 
-/** 0 on the ridges, 1 at the bottom of a narrow groove. */
-const groove = (a: number, sharpness: number) => Math.pow(1 - Math.abs(Math.sin(a)), sharpness)
+/**
+ * 0 on the ridges, 1 at the bottom of a groove at every multiple of π, with a
+ * rounded bottom (a V-shaped bottom folds the mesh's triangles over each
+ * other). `width` is the groove's half-width, as a fraction of the spacing.
+ */
+const groove = (a: number, width: number) => Math.exp(-((Math.sin(a) / width) ** 2))
 
 /** Move a solid so it rests on Z = 0, centred in X and Y. */
 function seat(solid: Manifold): Manifold {
@@ -38,14 +42,18 @@ export const TEST_SHAPES: TestShape[] = [
     build: ({ Manifold }) =>
       seat(
         Manifold.sphere(35, 192)
-          .refineToLength(1)
+          .refineToLength(0.8)
           .warp((v) => {
           const r = Math.hypot(v[0], v[1], v[2])
           const theta = Math.atan2(v[1], v[0])
           const phi = Math.acos(v[2] / r)
+          // Grooves that wind round the axis bunch up at the poles, where
+          // they would fold the mesh: fade them, and the other set's wobble,
+          // out towards the top and bottom.
+          const pole = Math.sin(phi) ** 2
           const a = 7 * theta + 2.5 * Math.sin(4 * phi)
-          const b = 6 * phi + 2 * Math.sin(3 * theta)
-          const depth = 4.5 * Math.max(groove(a, 6), groove(b, 6))
+          const b = 6 * phi + 2 * pole * Math.sin(3 * theta)
+          const depth = 3.5 * Math.max(pole * groove(a, 0.45), groove(b, 0.45))
           const k = (r - depth) / r
           v[0] *= k
           v[1] *= k
@@ -71,7 +79,7 @@ export const TEST_SHAPES: TestShape[] = [
             const r = Math.hypot(v[0], v[1])
             if (r < 1e-6) return
             const theta = Math.atan2(v[1], v[0])
-            const k = (r - 2 * groove(6 * theta, 3) * Math.min(1, r / 10)) / r
+            const k = (r - 2 * groove(6 * theta, 0.5) * Math.min(1, r / 10)) / r
             v[0] *= k
             v[1] *= k
           }),
