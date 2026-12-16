@@ -12,6 +12,7 @@ notices generator (`scripts/generate-third-party-notices.mjs`) as well.
 | `BrainV3.stl` | "Human brain", a brain scan from MRI, unmodified | Jan Vejtasa (@JanVejtasa): <https://www.printables.com/model/230891-human-brain> | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `drip bracvelet.stl` | Drip bracelet | Made for Spoolmark by the project's author | Same as Spoolmark |
 | `horror vertical.stl` | Horror relief, vertical | Made for Spoolmark by the project's author | Same as Spoolmark |
+| `shapes/*.stl` | Generated test models: `grooved-sphere`, `fluted-vase`, `mug`, `holed-plate`, `terraces`, `wave-tile`, `saddle`, `torus`, `pen`, `gem`. Built in code by `src/lib/testShapes.ts` (which says what each one tests); rebuild with `npm run fixtures:shapes` | Made for Spoolmark | Same as Spoolmark |
 | `stickers/*.png` | Small generated test images (solids, stripes, crosses, a checker, a gradient) | Made for Spoolmark | Same as Spoolmark |
 
 `BrainV3.stl` stays under CC BY-SA 4.0 on its own. That licence covers this model only,
