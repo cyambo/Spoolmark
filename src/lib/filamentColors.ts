@@ -15,6 +15,7 @@
  */
 
 import type { Filament } from '../types'
+import { MATERIAL_FAMILIES, materialFamily, type MaterialFamily } from './materials'
 
 export const FILAMENTCOLORS_SITE = 'https://filamentcolors.xyz'
 export const FILAMENTCOLORS_LICENSE =
@@ -168,37 +169,7 @@ function scoreSwatch(swatch: FilamentColorsSwatch, tokens: string[]): number {
   return score
 }
 
-export const MATERIAL_FAMILIES = [
-  'PLA',
-  'PETG',
-  'PCTG',
-  'ABS',
-  'ASA',
-  'TPU',
-  'PC',
-  'Nylon',
-  'PVB',
-  'Other',
-] as const
-export type MaterialFamily = (typeof MATERIAL_FAMILIES)[number]
-
-/**
- * Group FilamentColors' ~150 product-line types ("PLA Extrafill", "PolyLite
- * PETG", "Flexfill TPU 98A"…) into base materials for browsing.
- */
-export function materialFamily(filamentType: string): MaterialFamily {
-  const t = filamentType.toUpperCase()
-  if (/TPU|TPE|FLEX|RUBBERJET/.test(t)) return 'TPU'
-  if (/PCTG/.test(t)) return 'PCTG'
-  if (/PETG|\bCPE|\bPET\b/.test(t)) return 'PETG'
-  if (/\bASA/.test(t)) return 'ASA'
-  if (/ABS/.test(t)) return 'ABS'
-  if (/NYLON|\bPA(\d|-|HT|\b)/.test(t)) return 'Nylon'
-  if (/\bPVB/.test(t)) return 'PVB'
-  if (/\bPC\b|POLYCARBONATE/.test(t)) return 'PC'
-  if (/PLA|PANCHROMA|POLYTERRA|TEXTURA/.test(t)) return 'PLA'
-  return 'Other'
-}
+export { MATERIAL_FAMILIES, materialFamily, type MaterialFamily } from './materials'
 
 export type SwatchFilters = {
   /** Exact manufacturer name. */

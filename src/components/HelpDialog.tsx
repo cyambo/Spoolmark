@@ -490,7 +490,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
             <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
-            colour (often off by 2× or more; it can't tell silk, metallic or translucent
+            colour and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
+            opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
             filaments), so scan it or type its TD for an accurate preview.{' '}
             <strong>Trouble connecting?</strong> under the TD-1
             buttons has tips for the scanner.

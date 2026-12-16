@@ -1,4 +1,5 @@
 import type { Filament, FilamentMix } from '../types'
+import { materialFamily, type MaterialFamily } from './materials'
 
 export interface Rgb {
   r: number
@@ -205,13 +206,24 @@ function normalizeRatios(ratios: number[]): number[] {
 /** CIE L* where the TD estimate's lightness curve has a point. */
 const TD_ESTIMATE_L = [20, 35, 50, 65, 80, 90, 100]
 /** ln(TD mm) of a neutral grey at each of those L*. */
-const TD_ESTIMATE_LOG_TD = [-1.5236, -0.361, -0.148, -0.0827, 0.4857, 1.1711, 0.6753]
+const TD_ESTIMATE_LOG_TD = [-1.5408, -0.4432, -0.2678, -0.1353, 0.4049, 1.091, 0.6453]
 /** Added to ln(TD) per 100 of chroma (C*), which counts up to TD_ESTIMATE_CHROMA_CAP. */
-const TD_ESTIMATE_LOG_PER_CHROMA = 3.2885
+const TD_ESTIMATE_LOG_PER_CHROMA = 3.433
 const TD_ESTIMATE_CHROMA_CAP = 40
+/**
+ * Added to ln(TD) by material: PETG reads about 1.4× as translucent as PLA of
+ * the same colour, ABS about 0.77×. Other materials had too few library
+ * readings to tell apart from PLA (TPU's factor made cross-validation worse).
+ */
+const TD_ESTIMATE_LOG_MATERIAL: Partial<Record<MaterialFamily, number>> = {
+  PETG: 0.3549,
+  ABS: -0.2668,
+}
 
 /**
- * Estimate TD (mm) from colour, for filaments without a TD-1 reading.
+ * Estimate TD (mm) from colour and material, for filaments without a TD-1
+ * reading. `material` is the filament's material as typed or listed ("PLA",
+ * "Silk PLA", "PETG-CF"…); missing means PLA.
  *
  * Fitted (median regression on ln TD, smoothed) to the 692 FilamentColors.xyz
  * swatches with a TD in public/data. Darker colours are more opaque, whites a
@@ -221,7 +233,7 @@ const TD_ESTIMATE_CHROMA_CAP = 40
  * median error is about 1.3 mm: colour can't see silk, metallic or
  * translucent filaments. Prefer a real TD-1 reading when available.
  */
-export function estimateTd(colorHex: string): number {
+export function estimateTd(colorHex: string, material?: string): number {
   const { L, a, b } = rgbToLab(hexToRgb(colorHex))
   const knots = TD_ESTIMATE_L
   const l = Math.max(knots[0], Math.min(knots[knots.length - 1], Number.isFinite(L) ? L : 50))
@@ -230,14 +242,15 @@ export function estimateTd(colorHex: string): number {
   const t = (l - knots[k]) / (knots[k + 1] - knots[k])
   const logTd = TD_ESTIMATE_LOG_TD[k] * (1 - t) + TD_ESTIMATE_LOG_TD[k + 1] * t
   const chroma = Math.min(Math.hypot(a, b), TD_ESTIMATE_CHROMA_CAP)
-  const td = Math.exp(logTd + (TD_ESTIMATE_LOG_PER_CHROMA * chroma) / 100)
+  const byMaterial = (material && TD_ESTIMATE_LOG_MATERIAL[materialFamily(material)]) || 0
+  const td = Math.exp(logTd + (TD_ESTIMATE_LOG_PER_CHROMA * chroma) / 100 + byMaterial)
   return Math.max(0.15, Math.min(12, Number.isFinite(td) ? td : 1))
 }
 
 export function filamentTd(filament: Filament): number {
   return filament.td != null && Number.isFinite(filament.td) && filament.td > 0
     ? filament.td
-    : estimateTd(filament.color)
+    : estimateTd(filament.color, filament.material)
 }
 
 /**
