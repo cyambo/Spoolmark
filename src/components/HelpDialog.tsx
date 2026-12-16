@@ -157,7 +157,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Saved in this browser</strong> when it is up to date. Closing the tab only warns
             if the latest changes aren't saved yet. While an example is open nothing is saved, so
             your own last session stays. Autosave stays on this computer and browser: use{' '}
-            <strong>Save project</strong> for a file you can move or share.
+            <strong>Save project</strong> for a file you can move or share. When a session is
+            reopened, a banner at the top of the view says what came back: <strong>Got it</strong>{' '}
+            hides it, <strong>Start fresh</strong> starts a new project.
+          </p>
+          <p className="hint">
+            <strong>New project</strong> starts over with no model and no stickers. Your filaments
+            and printer setup stay. When there is a model or stickers to lose it asks first.
           </p>
           <p className="hint">
             <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}

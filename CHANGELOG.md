@@ -55,6 +55,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).
 - **Save / Open project** as a `.spoolmark` file: a zip holding `project.json`, the original model and the sticker images, about a third the size of the old `.spoolmark.json` (which still opens).
 - **Autosave:** the open project is kept in the browser as you work and reopens on the next visit. The Model panel shows whether it is saved, and closing the tab warns only while changes aren't saved yet.
+- **New project** starts over with no model and no stickers, keeping filaments and printer setup. A welcome-back banner says what autosave reopened, with **Start fresh**.
 
 ### Interface
 

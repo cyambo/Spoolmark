@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import type { AutosaveState } from '../../hooks/useAutosave'
@@ -6,7 +6,7 @@ import { bedPlacement, MODEL_SCALE_MAX, MODEL_SCALE_MIN, scalePercent } from '..
 import { printerOverflow } from '../../lib/printerProfiles'
 import { downloadProject } from '../../lib/projectArchive'
 import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
-import { Panel, type OpenHelp } from './ui'
+import { ConfirmDialog, Panel, type OpenHelp } from './ui'
 
 const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
   restoring: 'Restoring your last session…',
@@ -33,15 +33,9 @@ export function ModelPanel({
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
-  const replaceDialog = useRef<HTMLDialogElement>(null)
   const pending = store.pendingModelName
-  useEffect(() => {
-    const d = replaceDialog.current
-    if (!d) return
-    if (pending && !d.open) d.showModal()
-    else if (!pending && d.open) d.close()
-  }, [pending])
   const count = store.stickers.length
+  const stickerCount = `${count} sticker${count === 1 ? '' : 's'}`
 
   const onModel = (file: File | undefined) => {
     if (!file) return
@@ -109,6 +103,15 @@ export function ModelPanel({
         <button type="button" className="btn ghost" onClick={() => projectInput.current?.click()}>
           Open…
         </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => store.requestNewProject()}
+          disabled={!store.modelUrl && !store.stickers.length}
+          title="Start over with no model and no stickers. Filaments and printer setup stay."
+        >
+          New project
+        </button>
       </div>
       {(store.modelUrl || store.stickers.length > 0) && (
         <p
@@ -123,47 +126,33 @@ export function ModelPanel({
         Drag to turn the model, scroll to zoom, right-drag to pan. Press <kbd>?</kbd> for help and keyboard shortcuts.
       </p>
 
-      <dialog
-        ref={replaceDialog}
-        className="import-dialog"
-        aria-labelledby="replace-model-title"
-        onClose={() => store.cancelModelReplace()}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) store.cancelModelReplace()
-        }}
+      <ConfirmDialog
+        open={!!pending}
+        title="Replace model?"
+        confirmLabel="Replace model"
+        onConfirm={() => store.confirmModelReplace()}
+        onCancel={() => store.cancelModelReplace()}
       >
-        {pending ? (
-          <form
-            method="dialog"
-            className="import-dialog-body"
-            onSubmit={(e) => {
-              e.preventDefault()
-              store.confirmModelReplace()
-            }}
-          >
-            <h2 id="replace-model-title">Replace model?</h2>
-            <p>
-              Opening <strong>{pending}</strong> removes the {count} sticker
-              {count === 1 ? '' : 's'} on {store.modelName ?? 'the current model'}, locked ones
-              included. This can't be undone.
-            </p>
-            <p className="meta">To keep them, cancel and use Save project first.</p>
-            <div className="dialog-actions">
-              <button
-                type="button"
-                className="btn ghost"
-                autoFocus
-                onClick={() => store.cancelModelReplace()}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="btn primary">
-                Replace model
-              </button>
-            </div>
-          </form>
-        ) : null}
-      </dialog>
+        <p>
+          Opening <strong>{pending}</strong> removes the {stickerCount} on{' '}
+          {store.modelName ?? 'the current model'}, locked ones included. This can't be undone.
+        </p>
+        <p className="meta">To keep them, cancel and use Save project first.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={store.newProjectAsked}
+        title="Start a new project?"
+        confirmLabel="New project"
+        onConfirm={() => store.newProject()}
+        onCancel={() => store.cancelNewProject()}
+      >
+        <p>
+          This removes {store.modelName ? <strong>{store.modelName}</strong> : 'the model'}
+          {count ? ` and its ${stickerCount}, locked ones included` : ''}. It can't be undone.
+          Your filaments and printer setup stay.
+        </p>
+        <p className="meta">To keep this project, cancel and use Save project first.</p>
+      </ConfirmDialog>
     </Panel>
   )
 }

@@ -110,6 +110,9 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
   await expect(page.locator('p.status')).toContainText('Restored your last session')
+  await expect(page.getByText(/Welcome back: reopened/)).toBeVisible()
+  await page.getByRole('button', { name: 'Got it' }).click()
+  await expect(page.getByText(/Welcome back: reopened/)).toHaveCount(0)
   // Without the autosave, the saved file opens it.
   await page.evaluate(
     () =>
@@ -145,5 +148,24 @@ test('help opens from the keyboard and from a section', async ({ page }) => {
   await placeSticker(page)
   await page.getByRole('button', { name: 'Help: Height' }).click()
   await expect(page.locator('.help-content h3')).toContainText('Height')
+  expect(errors).toEqual([])
+})
+
+test('new project asks first, then clears the model and stickers', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  await expect(page.locator('.sticker-list > li')).toHaveCount(1)
+  await page.getByRole('button', { name: 'New project' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Start a new project?' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('.sticker-list > li')).toHaveCount(1)
+  await page.getByRole('button', { name: 'New project' }).click()
+  await dialog.getByRole('button', { name: 'New project' }).click()
+  await expect(page.locator('.sticker-list > li')).toHaveCount(0)
+  await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New project' })).toBeDisabled()
   expect(errors).toEqual([])
 })

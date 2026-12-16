@@ -349,6 +349,18 @@ export default function App() {
         onMoveWheel={store.scaleMove}
         stampTemplate={store.stampTemplate}
         stampCount={store.stampCount}
+        restoredSession={
+          autosave.restored && autosave.restored.modelName === store.modelName
+            ? {
+                ...autosave.restored,
+                onDismiss: autosave.dismissRestored,
+                onStartFresh: () => {
+                  autosave.dismissRestored()
+                  store.requestNewProject()
+                },
+              }
+            : null
+        }
         mergeOffer={
           store.mergeOffer
             ? { count: store.mergeOffer.length, onAnswer: store.resolveMergeOffer }
@@ -390,7 +402,7 @@ export default function App() {
       />
       <Sidebar
         store={store}
-        autosave={autosave}
+        autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
         onOpenExamples={openGallery}

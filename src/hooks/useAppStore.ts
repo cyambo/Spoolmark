@@ -936,6 +936,37 @@ export function useAppStore() {
     setPendingModelFile(null)
   }, [pendingModelFile, modelName])
 
+  /** Ask before New project when there is a model or stickers to lose. */
+  const [newProjectAsked, setNewProjectAsked] = useState(false)
+
+  /** Start over: no model and no stickers. Filaments and printer setup stay. */
+  const newProject = useCallback(() => {
+    if (modelUrl) URL.revokeObjectURL(modelUrl)
+    setModelUrl(null)
+    setModelName(null)
+    setModelKind(null)
+    setModelDataUrl(null)
+    setPendingModelFile(null)
+    setNewProjectAsked(false)
+    setPrintUpState(null)
+    modelScaleRef.current = 1
+    setModelScaleState(1)
+    resetStickers([])
+    setSelectedStickerId(null)
+    clearPlacement()
+    setMergeOffer(null)
+    setViewResetToken((t) => t + 1)
+    setStatus('New project · filaments and printer kept')
+  }, [modelUrl, resetStickers, clearPlacement])
+
+  /** New project, asking first ("Start a new project?") when there is work to lose. */
+  const requestNewProject = useCallback(() => {
+    if (modelUrl || stickersRef.current.length) setNewProjectAsked(true)
+    else newProject()
+  }, [modelUrl, newProject])
+
+  const cancelNewProject = useCallback(() => setNewProjectAsked(false), [])
+
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
@@ -1738,6 +1769,10 @@ export function useAppStore() {
     viewResetToken,
     buildProject,
     loadProject,
+    newProjectAsked,
+    newProject,
+    requestNewProject,
+    cancelNewProject,
     restoreFilamentSetup,
   }
 }
