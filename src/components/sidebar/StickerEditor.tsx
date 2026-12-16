@@ -624,7 +624,7 @@ function ImageSection({
             }
           />
           <p className="hint">
-            Updating redraws the text: flips, Drop bg and Flatten are undone.
+            Updating redraws the text: flips, Drop bg, Drop all white and Flatten are undone.
           </p>
         </>
       )}
