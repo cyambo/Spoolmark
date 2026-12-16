@@ -24,6 +24,16 @@ browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 - Used unmodified as a test model.
 - CC0 text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
+### 3D printer test (`public/fixtures/All_in_One_3D_Printer_Test.stl`)
+
+- "Complete 3D Printer test all in one" by Gabbox3D (@Gabbox3D),
+  https://www.printables.com/model/112181-complete-3d-printer-test-all-in-one-stress-test-be,
+  licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/legalcode)
+- which is a remix of "All In One 3D Printer test" by majda107,
+  https://www.thingiverse.com/thing:2656594, licensed CC BY (Creative Commons Attribution)
+- Gabbox3D's changes, from their page: added a stringing test and text on the bottom.
+- Used unmodified by Spoolmark as a test model.
+
 ### Human brain (`public/fixtures/BrainV3.stl`)
 
 - License: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0 International)
