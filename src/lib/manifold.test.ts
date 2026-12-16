@@ -20,6 +20,15 @@ async function testOpenMeshFails() {
     new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3),
   )
   await assert.rejects(() => ensureManifoldGeometry(geo, 'open-tri'), /manifold|watertight/i)
+  // A part Spoolmark built is our bug; only the user's model gets repair advice.
+  await assert.rejects(
+    () => ensureManifoldGeometry(geo, 'open-tri'),
+    (err: Error) => /Spoolmark bug/.test(err.message) && !/repair/i.test(err.message),
+  )
+  await assert.rejects(
+    () => ensureManifoldGeometry(geo, 'open-tri', 'model'),
+    (err: Error) => /repairing the model/.test(err.message) && !/Spoolmark bug/.test(err.message),
+  )
   geo.dispose()
 }
 

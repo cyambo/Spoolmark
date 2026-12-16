@@ -26,8 +26,8 @@ const STEPS: Step[] = [
       <p>
         <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
         Once it's open, <strong>Size (mm)</strong> resizes it: the nozzle doesn't shrink, so size
-        changes how stickers print. <strong>Save project</strong> and <strong>Open…</strong> keep your work for
-        later.{' '}
+        changes how stickers print. Your work is kept in this browser as you go;{' '}
+        <strong>Save project</strong> and <strong>Open…</strong> give you a file to keep or share.{' '}
         <strong>Examples…</strong> opens real prints to compare with their 3D preview.
       </p>
     ),
@@ -50,8 +50,9 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        Pick your slicer, printer and nozzle, and under <strong>Filament setup</strong> how it's
-        fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
+        Pick your slicer, printer and nozzle (for Orca and Bambu, the{' '}
+        <strong>Layer height</strong> you slice with too), and under{' '}
+        <strong>Filament setup</strong> how it's fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
         size. The 3D view draws its bed and build volume under the model.{' '}
         <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
         to collapse it.
@@ -63,8 +64,10 @@ const STEPS: Step[] = [
     title: 'Your filaments',
     body: (
       <p>
-        Set these to the spools you have and choose the <strong>object filament</strong> the model
-        prints in. Sticker colours are matched to these filaments; the panel shows how many your
+        Do this before adding stickers: set these to the spools you have and choose the{' '}
+        <strong>object filament</strong> the model prints in. Sticker colours are mixed from these
+        filaments, so the preview only looks like your print once they match (until then a note
+        here and in the Stickers panel reminds you). The panel shows how many your
         printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
         in <strong>My filaments</strong> and add it to any project later.
       </p>

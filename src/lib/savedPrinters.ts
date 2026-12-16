@@ -2,6 +2,7 @@ import type { Filament, SlicerTarget } from '../types'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from './printCheck'
 import { NO_PRINTER } from './printerProfiles'
 import { sanitizeFilaments } from './projectFile'
+import { MAX_FILAMENTS } from './limits'
 
 /**
  * A printer the user saved for later: the slicer, printer preset, nozzle and
@@ -33,7 +34,7 @@ function sanitizeOne(raw: unknown): SavedPrinter | null {
   const slicerTarget = SLICERS.has(r.slicerTarget as SlicerTarget)
     ? (r.slicerTarget as SlicerTarget)
     : 'orca'
-  const filaments = sanitizeFilaments(r.filaments).slice(0, 16)
+  const filaments = sanitizeFilaments(r.filaments).slice(0, MAX_FILAMENTS)
   if (filaments.length < 2) return null
   const nozzle = Number(r.nozzleMm)
   const nozzleMm = (NOZZLE_OPTIONS_MM as readonly number[]).includes(nozzle)

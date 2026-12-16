@@ -5,8 +5,8 @@ import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MyFilamentsPicker } from './MyFilaments'
 import type { OpenHelp } from './ui'
+import { MAX_FILAMENTS } from '../../lib/limits'
 
-const MAX_FILAMENTS = 16
 
 /**
  * Filaments in Choose colours: the loaded filaments, and Add filament… to
@@ -32,7 +32,7 @@ export function ColourPickFilaments({
 
   const addManual = () => {
     if (full) {
-      store.setStatus('Maximum 16 filaments')
+      store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
       return
     }
     const n = name.trim() || `Filament ${filaments.length + 1}`
@@ -66,7 +66,7 @@ export function ColourPickFilaments({
       {open && (
         <div className="colour-pick-filaments-add">
           {full ? (
-            <p className="hint warn">Maximum 16 filaments: remove one in the Filaments panel first.</p>
+            <p className="hint warn">Maximum {MAX_FILAMENTS} filaments: remove one in the Filaments panel first.</p>
           ) : (
             <div className="row">
               <input

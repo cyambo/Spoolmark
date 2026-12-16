@@ -1,5 +1,6 @@
 import type { Filament, SlicerTarget, Sticker, StickerText } from '../types'
 import { clampModelScale } from './modelScale'
+import { clampLayerHeight } from './mixLayers'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
@@ -22,6 +23,10 @@ export interface SpoolmarkProject {
   printUp?: [number, number, number] | null
   /** Model scale (1 or missing = the file's size); the stickers are stored at this scale. */
   modelScale?: number
+  /** Slicer layer height the mixes were matched for (Orca, Bambu). */
+  layerHeightMm?: number
+  /** Two passes per layer for mixes (Orca's "Mixed color sublayer"). */
+  mixSublayers?: boolean
 }
 
 /** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
@@ -135,7 +140,12 @@ function sanitizeStickerText(raw: unknown): StickerText | undefined {
 }
 
 export function parseProject(json: string): ParsedProject {
-  const raw = JSON.parse(json) as Partial<SpoolmarkProject>
+  return parseProjectValue(JSON.parse(json))
+}
+
+/** A project already parsed from JSON (or unpacked from a `.spoolmark` zip), checked. */
+export function parseProjectValue(value: unknown): ParsedProject {
+  const raw = value as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
   const version = raw.version as number | undefined
   if (version !== 1 && version !== 2) throw new Error(`Unsupported project version: ${String(raw.version)}`)
@@ -188,6 +198,10 @@ export function parseProject(json: string): ParsedProject {
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
     printUp: parsePrintUp(raw.printUp),
     ...(parseModelScale(raw.modelScale) !== 1 ? { modelScale: parseModelScale(raw.modelScale) } : {}),
+    ...(typeof raw.layerHeightMm === 'number' && Number.isFinite(raw.layerHeightMm)
+      ? { layerHeightMm: clampLayerHeight(raw.layerHeightMm) }
+      : {}),
+    ...(typeof raw.mixSublayers === 'boolean' ? { mixSublayers: raw.mixSublayers } : {}),
   }
 }
 
@@ -223,17 +237,6 @@ export function convertLegacyStickers(
     width: s.width * k,
     height: s.height * k,
   }))
-}
-
-export function downloadProjectJson(project: SpoolmarkProject, filename: string) {
-  const blob = new Blob([serializeProject(project)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename.endsWith('.spoolmark.json') ? filename : `${filename}.spoolmark.json`
-  a.click()
-  // Revoking right after click() can cancel the download in some browsers.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export async function fileToDataUrl(file: File): Promise<string> {

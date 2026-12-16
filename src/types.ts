@@ -134,9 +134,10 @@ export interface Sticker {
    */
   cellMm?: number
   /**
-   * Smoothing before the colour match, 0 (off) … 4: a Kuwahara filter over
-   * the cells, in cells (see cellColors). Flattens noise and gradients' grain
-   * into even areas and snaps soft edges to one side. Missing = off.
+   * Smoothing before the colour match, 0 (off) … 4: each cell's median, then
+   * this many edge-preserving (bilateral) passes over the cells (see
+   * cellColors). Flattens noise and gradients' grain into even areas and
+   * keeps thin strokes. Missing = off.
    */
   smoothing?: number
   /**

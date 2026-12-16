@@ -32,14 +32,14 @@ export function useExampleSession(store: AppStore) {
     async (example: Example) => {
       const res = await fetch(exampleAssetUrl(example.project, import.meta.env.BASE_URL))
       if (!res.ok) throw new Error(`Could not download ${example.title} (${res.status})`)
-      const text = await res.text()
+      const bytes = await res.arrayBuffer()
       // Switching between examples keeps the setup from before the first one.
       const saved: SavedSetup = active?.saved ?? {
         filaments: store.filaments,
         baseFilamentId: store.baseFilamentId,
         slicerTarget: store.slicerTarget,
       }
-      const file = new File([text], exampleFileName(example.project), { type: 'application/json' })
+      const file = new File([bytes], exampleFileName(example.project))
       const modelUrl = await store.loadProject(file)
       setSession({ example, saved, modelUrl })
     },

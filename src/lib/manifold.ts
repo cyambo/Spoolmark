@@ -22,6 +22,11 @@ export async function getManifold(): Promise<ManifoldToplevel> {
       wasm.setup()
       return wasm
     })()
+    // A failed load (network blip fetching the WASM) must not stick for the
+    // rest of the session: forget it so the next export tries again.
+    manifoldPromise.catch(() => {
+      manifoldPromise = null
+    })
   }
   return manifoldPromise
 }
@@ -84,12 +89,26 @@ export type ManifoldEnsureResult = {
 }
 
 /**
+ * Where a mesh came from, which decides what a failure should tell the user:
+ * their own model can be repaired in a mesh tool, but a part Spoolmark built
+ * failing the check is a Spoolmark bug.
+ */
+export type MeshOrigin = 'model' | 'built'
+
+function notSolidAdvice(origin: MeshOrigin): string {
+  return origin === 'model'
+    ? 'Try repairing the model in a mesh tool, then re-import.'
+    : 'This is a Spoolmark bug, not a problem with your model: please report it with the project file.'
+}
+
+/**
  * Best-effort repair via Manifold merge, then require an oriented 2-manifold.
  * Returns a new BufferGeometry (caller should dispose the original if replaced).
  */
 export async function ensureManifoldGeometry(
   geometry: THREE.BufferGeometry,
   label = 'mesh',
+  origin: MeshOrigin = 'built',
 ): Promise<ManifoldEnsureResult> {
   const { Mesh, Manifold } = await getManifold()
   const mesh = geometryToManifoldMesh(Mesh, geometry)
@@ -103,17 +122,17 @@ export async function ensureManifoldGeometry(
     throw new Error(
       `${label} is not a manifold/watertight solid` +
         (code ? ` (${code})` : '') +
-        '. Try repairing the STL in a mesh tool, then re-import.',
+        `. ${notSolidAdvice(origin)}`,
     )
   }
 
   try {
     const status = solid.status()
     if (status !== 'NoError') {
-      throw new Error(`${label} failed Manifold check (${status})`)
+      throw new Error(`${label} failed Manifold check (${status}). ${notSolidAdvice(origin)}`)
     }
     if (solid.isEmpty()) {
-      throw new Error(`${label} became empty after Manifold repair`)
+      throw new Error(`${label} became empty after Manifold repair. ${notSolidAdvice(origin)}`)
     }
     const out = solid.getMesh()
     return { geometry: manifoldMeshToGeometry(out), merged }
@@ -144,7 +163,9 @@ export async function unionManifoldGeometries(
     const joined = Manifold.union(solids)
     try {
       if (joined.status() !== 'NoError') {
-        throw new Error(`${label} failed Manifold check after joining (${joined.status()})`)
+        throw new Error(
+          `${label} failed Manifold check after joining (${joined.status()}). ${notSolidAdvice('built')}`,
+        )
       }
       return manifoldMeshToGeometry(joined.getMesh())
     } finally {
@@ -177,7 +198,7 @@ export async function prepareBasePart(
   label: string,
 ): Promise<{ geometry: THREE.BufferGeometry; notWatertight: string | null }> {
   try {
-    const { geometry } = await ensureManifoldGeometry(baseGeometry, label)
+    const { geometry } = await ensureManifoldGeometry(baseGeometry, label, 'model')
     return { geometry, notWatertight: null }
   } catch (err) {
     // Positions only, so indexedTriangles() welds shared corners.

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { clampLayerHeight } from '../lib/mixLayers'
+import { readProjectBytes } from '../lib/projectArchive'
 import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
 import {
   copyStickerName,
@@ -13,9 +15,7 @@ import {
   convertLegacyStickers,
   dataUrlToObjectUrl,
   fileToDataUrl,
-  parseProject,
   PROJECT_VERSION,
-  sanitizeFilaments,
   type SpoolmarkProject,
 } from '../lib/projectFile'
 import {
@@ -35,7 +35,6 @@ import {
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
-import { printCheckSpeckMm2 } from '../lib/cellColors'
 import type { ColourPreviewSettings } from '../lib/colourPreview'
 import {
   backfillLibraryTd,
@@ -62,7 +61,6 @@ import {
   moveRow,
   ungroup,
 } from '../lib/stickerGroups'
-import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
 import type { Vec3 } from '../lib/printOrientation'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
@@ -96,196 +94,43 @@ import {
   upsertMyFilaments,
   type MyFilament,
 } from '../lib/myFilaments'
-import { clampSize } from '../lib/stickerSize'
 import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
+import { isStarterFilamentSet, starterFilaments } from '../lib/starterFilaments'
+import {
+  FILAMENT_KEY,
+  SLICER_KEY,
+  OBJECT_FILAMENT_KEY,
+  NOZZLE_KEY,
+  LAYER_HEIGHT_KEY,
+  SUBLAYERS_KEY,
+  FILAMENTS_CONFIRMED_KEY,
+  PRINTER_KEY,
+  SETUP_KEY,
+  SHOW_BED_KEY,
+  STAMP_GROUP_KEY,
+  type StampGrouping,
+  loadStampGrouping,
+  type PrinterChoice,
+  loadPrinterChoice,
+  type SetupChoice,
+  loadSetupChoice,
+  resolveSetup,
+  loadNozzle,
+  loadLayerHeight,
+  loadFilaments,
+  loadSlicerTarget,
+  resizeFilaments,
+} from './appSettingsStorage'
+import {
+  splitCopyName,
+  clampMaxColors,
+  cloneStickers,
+  defaultStickerFields,
+  sizeKeepingHeight,
+  stampTemplate,
+} from '../lib/stickerDefaults'
 
-const FILAMENT_KEY = 'spoolmark-filaments'
-const SLICER_KEY = 'spoolmark-slicer-target'
-const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
-const NOZZLE_KEY = 'spoolmark-nozzle-mm'
-const PRINTER_KEY = 'spoolmark-printer'
-const SETUP_KEY = 'spoolmark-printer-setup'
-const SHOW_BED_KEY = 'spoolmark-show-bed'
-const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
-
-/** After a stamp run of two or more: ask, always merge, or always keep separate. */
-export type StampGrouping = 'ask' | 'merge' | 'separate'
-
-function loadStampGrouping(): StampGrouping {
-  const v = localStorage.getItem(STAMP_GROUP_KEY)
-  return v === 'merge' || v === 'separate' ? v : 'ask'
-}
-
-/** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
-function splitCopyName(base: string, taken: string[]): string {
-  if (/^Sticker \d+$/.test(base)) return nextStickerName(taken)
-  const stem = base.replace(/ \d+$/, '')
-  const used = new Set(taken)
-  for (let i = 2; ; i++) if (!used.has(`${stem} ${i}`)) return `${stem} ${i}`
-}
-
-/** Chosen printer id per slicer target (the slicers offer different printers). */
-type PrinterChoice = Partial<Record<SlicerTarget, string>>
-
-function loadPrinterChoice(): PrinterChoice {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PRINTER_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: PrinterChoice = {}
-    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
-      const id = (raw as Record<string, unknown>)[slicer]
-      if (typeof id === 'string') out[slicer] = id
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-/** Chosen filament setup (AMS, MMU3, …) id per printer id. */
-type SetupChoice = Record<string, string>
-
-function loadSetupChoice(): SetupChoice {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: SetupChoice = {}
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof v === 'string') out[k] = v
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-/** The printer's setup: the one chosen, else the smallest that holds `count`. Null = Custom. */
-function resolveSetup(printer: PrinterProfile, choice: SetupChoice, count: number): FilamentSetup | null {
-  const id = choice[printer.id]
-  if (id === CUSTOM_SETUP) return null
-  return findSetup(printer, id) ?? defaultSetup(printer, count)
-}
-
-function loadNozzle(): number {
-  const v = Number(localStorage.getItem(NOZZLE_KEY))
-  return (NOZZLE_OPTIONS_MM as readonly number[]).includes(v) ? v : DEFAULT_NOZZLE_MM
-}
-
-function loadFilaments(): Filament[] {
-  try {
-    const raw = localStorage.getItem(FILAMENT_KEY)
-    if (!raw) return defaultFilaments()
-    const parsed = sanitizeFilaments(JSON.parse(raw))
-    if (parsed.length < 2) return defaultFilaments()
-    return resizeFilaments(parsed, Math.min(16, Math.max(2, parsed.length)))
-  } catch {
-    return defaultFilaments()
-  }
-}
-
-/**
- * First-run filaments: white for the object, black for outlines and text,
- * red for a bold accent. Between them the mixes give greys, pinks and dark
- * reds, enough to try most logos before loading real spools. The first is
- * the object filament.
- */
-function defaultFilaments(): Filament[] {
-  return [
-    { id: crypto.randomUUID(), name: 'White', color: '#F2F2F0', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Black', color: '#1A1A1A', source: 'manual' },
-    { id: crypto.randomUUID(), name: 'Red', color: '#C0392B', source: 'manual' },
-  ]
-}
-
-function loadSlicerTarget(): SlicerTarget {
-  const v = localStorage.getItem(SLICER_KEY)
-  if (v === 'bambu' || v === 'prusa' || v === 'orca') return v
-  return 'orca'
-}
-
-function resizeFilaments(prev: Filament[], n: number): Filament[] {
-  const target = Math.min(16, Math.max(2, Math.round(n)))
-  if (prev.length === target) return prev
-  if (prev.length > target) return prev.slice(0, target)
-  const next = [...prev]
-  const defaults = [
-    '#F2F2F0',
-    '#1A1A1A',
-    '#C0392B',
-    '#2471A3',
-    '#27AE60',
-    '#F1C40F',
-    '#8E44AD',
-    '#E67E22',
-  ]
-  while (next.length < target) {
-    const i = next.length
-    next.push({
-      id: crypto.randomUUID(),
-      name: `Filament ${i + 1}`,
-      color: defaults[i % defaults.length],
-      source: 'manual',
-    })
-  }
-  return next
-}
-
-function clampMaxColors(maxColors: number, filamentCount: number) {
-  return Math.min(32, Math.max(filamentCount, maxColors))
-}
-
-function cloneStickers(stickers: Sticker[]): Sticker[] {
-  return stickers.map((s) => ({
-    ...s,
-    position: [...s.position] as [number, number, number],
-    normal: [...s.normal] as [number, number, number],
-  }))
-}
-
-function defaultStickerFields(
-  imageDataUrl: string,
-  name: string,
-  filamentCount: number,
-  /** Nozzle (mm): new stickers start at half a line of it (see defaultCellMm). */
-  nozzleMm: number,
-): Sticker {
-  const n = Math.max(1, filamentCount)
-  return {
-    id: crypto.randomUUID(),
-    name,
-    imageDataUrl,
-    position: [0, 0, 0],
-    normal: [0, 0, 1],
-    rotation: 0,
-    width: 20,
-    height: 20,
-    mode: 'raise',
-    raiseMm: 0.4,
-    shellMm: 0.4,
-    maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
-    mapping: 'wrap',
-    wrapDeg: 110,
-    cellMm: defaultCellMm(nozzleMm),
-    // Islands the print check would call specks merge into their neighbour.
-    speckMm2: printCheckSpeckMm2(nozzleMm),
-  }
-}
-
-/** A size with this aspect (width / height) and, within the size limits, this height. */
-function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
-  const width = clampSize(height * aspect)
-  return { width, height: clampSize(width / aspect) }
-}
-
-/** The sticker the next stamp copies: the live last stamp, else its snapshot. */
-function stampTemplate(
-  stickers: Sticker[],
-  id: string | null,
-  snapshot: Sticker | null,
-): Sticker | null {
-  if (!id) return null
-  return stickers.find((s) => s.id === id) ?? snapshot
-}
+export type { StampGrouping }
 
 export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
@@ -361,11 +206,40 @@ export function useAppStore() {
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
   const [status, setStatus] = useState<string | null>(null)
+  const [filamentsConfirmed, setFilamentsConfirmed] = useState(() => {
+    try {
+      return localStorage.getItem(FILAMENTS_CONFIRMED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  /**
+   * The filaments are still the made-up starter set and the user hasn't said
+   * they are theirs: stickers won't look like the print until they are set up.
+   */
+  const filamentsNeedSetup = !filamentsConfirmed && isStarterFilamentSet(filaments)
+  /** "These are my filaments": keep the starter set and stop asking. */
+  const confirmFilaments = useCallback(() => {
+    setFilamentsConfirmed(true)
+    try {
+      localStorage.setItem(FILAMENTS_CONFIRMED_KEY, '1')
+    } catch {
+      // Storage may be unavailable (private mode); it asks again next visit.
+    }
+  }, [])
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
   const [viewResetToken, setViewResetToken] = useState(0)
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
+  /**
+   * Slicer layer height, and whether it prints mixes in two passes per layer
+   * (Orca's "Mixed color sublayer"): how many layers a thin shell has for a
+   * mix's ratios (see mixLayers.ts). Orca and Bambu only.
+   */
+  const [layerHeightMm, setLayerHeightState] = useState(() => loadLayerHeight())
+  const [mixSublayers, setMixSublayers] = useState(() => localStorage.getItem(SUBLAYERS_KEY) === '1')
+  const setLayerHeightMm = useCallback((mm: number) => setLayerHeightState(clampLayerHeight(mm)), [])
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
   /** Printers the user made by hand (bed size and filament count). */
   const [customPrinters, setCustomPrinters] = useState<CustomPrinter[]>(() => loadCustomPrinters())
@@ -552,6 +426,14 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
   }, [nozzleMm])
+
+  useEffect(() => {
+    localStorage.setItem(LAYER_HEIGHT_KEY, String(layerHeightMm))
+  }, [layerHeightMm])
+
+  useEffect(() => {
+    localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
+  }, [mixSublayers])
 
   useEffect(() => {
     localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
@@ -935,25 +817,48 @@ export function useAppStore() {
     setPendingModelFile(null)
   }, [pendingModelFile, modelName])
 
-  /** @deprecated use loadModel — kept for existing call sites */
-  const loadStl = useCallback(
-    (file: File) => {
-      void loadModel(file)
-    },
-    [loadModel],
-  )
+  /** Ask before New project when there is a model or stickers to lose. */
+  const [newProjectAsked, setNewProjectAsked] = useState(false)
+
+  /** Start over: no model and no stickers. Filaments and printer setup stay. */
+  const newProject = useCallback(() => {
+    if (modelUrl) URL.revokeObjectURL(modelUrl)
+    setModelUrl(null)
+    setModelName(null)
+    setModelKind(null)
+    setModelDataUrl(null)
+    setPendingModelFile(null)
+    setNewProjectAsked(false)
+    setPrintUpState(null)
+    modelScaleRef.current = 1
+    setModelScaleState(1)
+    resetStickers([])
+    setSelectedStickerId(null)
+    clearPlacement()
+    setMergeOffer(null)
+    setViewResetToken((t) => t + 1)
+    setStatus('New project · filaments and printer kept')
+  }, [modelUrl, resetStickers, clearPlacement])
+
+  /** New project, asking first ("Start a new project?") when there is work to lose. */
+  const requestNewProject = useCallback(() => {
+    if (modelUrl || stickersRef.current.length) setNewProjectAsked(true)
+    else newProject()
+  }, [modelUrl, newProject])
+
+  const cancelNewProject = useCallback(() => setNewProjectAsked(false), [])
 
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
-      if (prev.length >= 16) return prev
+      if (prev.length >= MAX_FILAMENTS) return prev
       return [...prev, next]
     })
     commitStickers(
       (prev) =>
         prev.map((s) => ({
           ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
+          maxColors: clampMaxColors(s.maxColors, Math.min(MAX_FILAMENTS, filamentSlotCount + 1)),
         })),
       { record: false },
     )
@@ -1346,13 +1251,22 @@ export function useAppStore() {
     [selectedStickerId, commitStickers],
   )
 
-  const dropBackgroundOnSelected = useCallback(async () => {
+  /** `edges`: the light background touching the image's edges; `all`: every near-white pixel. */
+  const dropBackgroundOnSelected = useCallback(async (mode: 'edges' | 'all' = 'edges') => {
     const id = selectedStickerId
     const sticker = stickersRef.current.find((s) => s.id === id)
     if (!sticker) return
-    const next = await dropLightBackground(sticker.imageDataUrl)
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
-    setStatus('Dropped light background')
+    const { dataUrl, cleared } = await dropLightBackground(sticker.imageDataUrl, { mode })
+    if (cleared === 0) {
+      setStatus(
+        mode === 'all'
+          ? 'No near-white pixels to drop'
+          : 'No light background touching the image edges to drop',
+      )
+      return
+    }
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: dataUrl }))
+    setStatus(mode === 'all' ? 'Dropped all near-white pixels' : 'Dropped light background')
   }, [selectedStickerId, commitStickers])
 
   const flattenColorsOnSelected = useCallback(async () => {
@@ -1526,8 +1440,12 @@ export function useAppStore() {
       modelDataUrl,
       printUp,
       ...(modelScale !== 1 ? { modelScale } : {}),
+      layerHeightMm,
+      mixSublayers,
     }
   }, [
+    layerHeightMm,
+    mixSublayers,
     modelScale,
     slicerTarget,
     resolvedBaseFilamentId,
@@ -1541,8 +1459,7 @@ export function useAppStore() {
   /** Opens a project; resolves with the object URL of its model (null when it has none). */
   const loadProject = useCallback(
     async (file: File): Promise<string | null> => {
-      const text = await file.text()
-      const project = parseProject(text)
+      const project = readProjectBytes(new Uint8Array(await file.arrayBuffer()))
 
       let nextUrl: string | null = null
       let nextKind: ModelKind | null = null
@@ -1587,8 +1504,8 @@ export function useAppStore() {
       setSlicerTargetState(project.slicerTarget)
       setFilaments(
         resizeFilaments(
-          loadedFilaments.length ? loadedFilaments : defaultFilaments(),
-          Math.min(16, Math.max(2, loadedFilaments.length || 3)),
+          loadedFilaments.length ? loadedFilaments : starterFilaments(),
+          Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, loadedFilaments.length || 3)),
         ),
       )
       setBaseFilamentIdState(project.baseFilamentId)
@@ -1597,6 +1514,9 @@ export function useAppStore() {
       setModelUrl(nextUrl)
       setModelKind(nextKind)
       setPrintUpState(project.printUp ?? null)
+      // Older projects have no layer settings: keep the ones in use.
+      if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
+      if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
       modelScaleRef.current = project.modelScale ?? 1
       setModelScaleState(project.modelScale ?? 1)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
@@ -1672,7 +1592,6 @@ export function useAppStore() {
     setBaseFilamentId,
     setPlaceMode,
     cancelPlaceMode,
-    loadStl,
     loadModel,
     /** Name of a model waiting on "Replace model?", else null. */
     pendingModelName: pendingModelFile?.name ?? null,
@@ -1708,6 +1627,10 @@ export function useAppStore() {
     setStickerSolidFilament,
     nozzleMm,
     setNozzleMm,
+    layerHeightMm,
+    setLayerHeightMm,
+    mixSublayers,
+    setMixSublayers,
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,
@@ -1738,6 +1661,12 @@ export function useAppStore() {
     viewResetToken,
     buildProject,
     loadProject,
+    filamentsNeedSetup,
+    confirmFilaments,
+    newProjectAsked,
+    newProject,
+    requestNewProject,
+    cancelNewProject,
     restoreFilamentSetup,
   }
 }

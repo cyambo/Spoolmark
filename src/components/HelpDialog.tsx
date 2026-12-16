@@ -98,8 +98,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <ol>
             <li>
-              Set up your filaments in the <strong>Filaments</strong> panel. The first time, it
-              has White (the object filament), Black and Red; change them to the spools you have.
+              Set up your filaments in the <strong>Filaments</strong> panel before adding
+              stickers: how a sticker looks depends on the filaments its colours are mixed from.
+              The first time, it has White (the object filament), Black and Red; change them to the
+              spools you have.
             </li>
             <li>
               Pick your slicer, printer and nozzle in the <strong>Printer</strong> panel.
@@ -147,9 +149,23 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
-            <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
+            <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
-            the view.
+            the view. Projects saved as <code>.spoolmark.json</code> by earlier versions still open.
+          </p>
+          <p className="hint">
+            <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in
+            this browser's storage as you work, and opens again next time. The Model panel shows{' '}
+            <strong>Saved in this browser</strong> when it is up to date. Closing the tab only warns
+            if the latest changes aren't saved yet. While an example is open nothing is saved, so
+            your own last session stays. Autosave stays on this computer and browser: use{' '}
+            <strong>Save project</strong> for a file you can move or share. When a session is
+            reopened, a banner at the top of the view says what came back: <strong>Got it</strong>{' '}
+            hides it, <strong>Start fresh</strong> starts a new project.
+          </p>
+          <p className="hint">
+            <strong>New project</strong> starts over with no model and no stickers. Your filaments
+            and printer setup stay. When there is a model or stickers to lose it asks first.
           </p>
           <p className="hint">
             <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}
@@ -240,12 +256,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
-            stamped at; all three settings stay in the sticker's Colour section.{' '}
+            stamped at, as it prints on a face that points up (see Layer height under Printer);
+            all three settings stay in the sticker's Colour section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
             name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>,
             pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
             It goes into the Filaments panel and the
-            previews redo with it.
+            previews redo with it. A card marked{' '}
+            <strong>Nothing prints</strong> matched the whole image to the object filament, so the
+            sticker would not show: add a filament nearer the image's colours (a dark one for
+            black), or change the <strong>Object filament</strong>.
           </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
@@ -312,7 +332,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Wrap</strong> (the default) lays the sticker on the surface like vinyl: it
             follows curves and edges, goes all the way round a cylinder and laps over itself when it
-            is wider than the way round. It runs right to the rim of thin parts and stops there.
+            is wider than the way round. It runs right to the rim of thin parts and stops there,
+            and goes down into grooves and between ribs and back up.
           </li>
           <li>
             Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
@@ -397,7 +418,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Remove specks</strong> works after the match: islands of one colour smaller
             than the area set join the colour they share the longest edge with. The note under it
             gives the area the print check calls a speck for your nozzle; new stickers start there.
-            Separate bits of the sticker (the dot of an i) are its shape and are kept.
+            Separate bits of the sticker (the dot of an i) are its shape and are kept. It also
+            removes halos: a seam one or two cells wide in a colour between the two either side of
+            it (pink where red meets white) takes the nearer of the two. A thin line in a colour of
+            its own (white text on red, a dark outline) stays.
+          </li>
+          <li>
+            How the mixes are chosen: Spoolmark picks the mixes that bring the whole sticker
+            closest to the image, then tries swapping each one for an unused mix and keeps any swap
+            that matches better. A small colour that stands out (a thin outline, a dot of colour
+            in a logo) is kept a mix of its own even when, by area, finer shades of a big area
+            would win the slot.
           </li>
           <li>
             <strong>Colours</strong> lists the colours the match chose, with their share of the
@@ -453,14 +484,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             settings.
           </li>
           <li>
-            <strong>Drop bg</strong> (under More) turns near-white pixels transparent.{' '}
+            <strong>Drop bg</strong> (under More) makes the light background around the image
+            transparent; white inside the artwork, like eyes or highlights, stays.{' '}
+            <strong>Drop all white</strong> clears every near-white pixel, including enclosed ones
+            such as the inside of an O in white-background text.{' '}
             <strong>Flatten</strong> makes solid colours with hard edges, so soft edges don't print
             as an extra colour or a see-through fringe. Best for logos and flat art.
           </li>
           <li>
             Text stickers have a <strong>Text</strong> section instead: change the words, font,
             colour or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
-            flips, Drop bg and Flatten. A font file isn't saved with the project, so after opening a
+            flips, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
           </li>
@@ -474,6 +508,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
+            Set these up first. While they are still the starter White, Black and Red, a note at
+            the top of this panel and of the Stickers panel says so; <strong>Set up filaments</strong>{' '}
+            in the Stickers panel brings you here. Changing a filament, adding one or loading a
+            saved printer clears it, and if the starter set really is what you have, press{' '}
+            <strong>These are my filaments</strong>.
+          </li>
+          <li>
             New projects start with three filaments: White, Black and Red. Add the spools you have
             and remove the rest with <strong>×</strong> (2–16 filaments). When you pick a printer
             and <strong>Filament setup</strong> in the Printer panel, the panel shows how many that
@@ -483,7 +524,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
-            <code>~</code> are approximate. <strong>Trouble connecting?</strong> under the TD-1
+            <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
+            colour and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
+            opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
+            filaments), so scan it or type its TD for an accurate preview.{' '}
+            <strong>Trouble connecting?</strong> under the TD-1
             buttons has tips for the scanner.
           </li>
           <li>
@@ -501,6 +546,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Choose the <strong>object filament</strong>: the colour the model itself prints in.
             Sticker colours are matched as they look over it.
+          </li>
+          <li>
+            Change a filament's colour, name or TD in its row, or remove it with{' '}
+            <strong>×</strong>. Spoolmark needs at least two filaments, so with two loaded the{' '}
+            <strong>×</strong> is off: add the replacement first, then remove the old one.
           </li>
         </ul>
       )
@@ -601,7 +651,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             last chose for it. When you have more filaments than the setup holds,{' '}
             <strong>More filaments than the printer holds</strong> pops up: tick the ones to keep
             and press <strong>Remove</strong>, press <strong>Keep all</strong> to keep them and swap
-            spools by hand during the print (it won't ask again for that setup), or, when a slicer,
+            spools by hand during the print (it won't ask again for that setup, even after a reload,
+            until you pick another printer or setup), or, when a slicer,
             printer or setup change caused it, <strong>Cancel</strong> to go back to the one you
             had. <strong>Custom</strong> is for setups not listed (an AMS HT, for example).
             Spoolmark needs at least two filaments, so a printer on its own still gets two: you
@@ -611,6 +662,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
             (two colour cells per nozzle line). Stickers whose Detail you haven't changed follow it.
+          </dd>
+          <dt>Layer height and Sub-layers</dt>
+          <dd>
+            Orca Slicer and Bambu Studio only: set them as in your slicer. A mix gives each filament
+            a share of the layers, so a sticker only a few layers deep can't show fine mixes. At
+            0.2 mm layers a 0.4 mm sticker on a flat top spans 2 layers: pure filaments and 50/50
+            only. On a wall it spans many layers and every mix prints. Each spot of a sticker is
+            matched only to mixes its layers can print, by how steep it is in the print
+            orientation. For finer mixes on a top, make the sticker thicker, use a lower layer
+            height, or tick <strong>Sub-layers</strong> if your slicer prints mixes in two passes
+            per layer (Orca's Mixed color sublayer). PrusaSlicer prints each mix as its own solid
+            slot, so this doesn't apply there.
           </dd>
           <dt>Saved printers</dt>
           <dd>
@@ -697,8 +760,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Reset Spoolmark</strong> forgets everything Spoolmark has saved in this browser
             (your filaments, My filaments, printers, theme, panel layout, and the welcome and tour
-            flags) and reloads the page, closing the current model. It asks first and cannot be
-            undone.
+            flags) and the autosaved project, then reloads the page, closing the current model. It
+            asks first and cannot be undone.
           </li>
           <li>
             The last line has the licence (<strong>AGPL-3.0-or-later</strong>),{' '}
@@ -720,7 +783,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).
-            Small mesh problems are repaired on load.
+            Small mesh problems are repaired on load. A model that still isn't watertight is
+            exported as-is with a note (slicers repair it on import). If an export stops because a
+            sticker part isn't watertight, that's a Spoolmark bug: please report it with the project
+            file.
           </li>
           <li>
             TD-1S scanning needs Chrome or Edge on desktop and a data USB cable. Close HueForge if it

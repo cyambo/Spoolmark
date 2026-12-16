@@ -10,6 +10,8 @@ import { printRotation, type Vec3 } from './printOrientation'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 import { slotFilamentInfo } from './slicerFilament'
+import { PRINT_ALPHA_MIN } from './limits'
+import { DEFAULT_LAYER_HEIGHT_MM, mixPrintSettingsFor } from './mixLayers'
 
 function escapeXml(s: string): string {
   return s
@@ -456,7 +458,7 @@ export function resolveExportMixSlots(
   const usedIds = new Set<string>()
   for (const layer of resolvedStack) {
     for (const cell of layer.cells) {
-      if (cell && cell.alpha >= 24) usedIds.add(layer.mixes[cell.mixIndex].id)
+      if (cell && cell.alpha >= PRINT_ALPHA_MIN) usedIds.add(layer.mixes[cell.mixIndex].id)
     }
   }
 
@@ -487,6 +489,9 @@ export async function exportPrintable3mf(options: {
   nozzleMm?: number
   /** Direction (file coordinates) to print facing up; null keeps the file's +Z. */
   printUp?: Vec3 | null
+  /** Slicer layer height and sub-layers: the layer limit on mixes (Orca, Bambu). */
+  layerHeightMm?: number
+  mixSublayers?: boolean
   filename?: string
 }): Promise<{
   slotCount: number
@@ -524,6 +529,12 @@ export async function exportPrintable3mf(options: {
     stickers,
     filaments,
     objectFilament,
+    print: mixPrintSettingsFor({
+      slicerTarget: slicer,
+      printUp: options.printUp,
+      layerHeightMm: options.layerHeightMm ?? DEFAULT_LAYER_HEIGHT_MM,
+      sublayers: options.mixSublayers ?? false,
+    }),
   })
 
   const exportSlots = resolveExportMixSlots(filaments, resolvedStack, objectFilament)

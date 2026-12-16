@@ -15,12 +15,14 @@ import {
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
-  selectMixesForImage,
+  rgbToOklab,
   selectMixesForPixels,
 } from './color'
-import { cellColors, mergeSpecks } from './cellColors'
+import { cellColors, cleanLabels, selectionSample } from './cellColors'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from './printCheck'
 import { stickerProjectionRes } from './stickerProjection'
+import { MAX_MIX_COLORS } from './limits'
+import { printableByLayers, UNLIMITED_LAYERS } from './mixLayers'
 
 export type ColourPreviewSettings = {
   maxColors: number
@@ -45,7 +47,7 @@ export type ColourPreview = {
  */
 export function colourPresets(filamentCount: number, paletteSize: number): number[] {
   const min = Math.max(1, filamentCount)
-  const max = Math.max(min, Math.min(32, paletteSize))
+  const max = Math.max(min, Math.min(MAX_MIX_COLORS, paletteSize))
   const out = new Set<number>()
   for (const n of [min, 8, 16, 32]) out.add(Math.max(min, Math.min(max, n)))
   return [...out].sort((a, b) => a - b)
@@ -53,7 +55,6 @@ export function colourPresets(filamentCount: number, paletteSize: number): numbe
 
 export async function colourPreview(options: {
   image: { width: number; height: number; data: ArrayLike<number> }
-  imageDataUrl: string
   filaments: Filament[]
   objectFilament: Filament | null
   thicknessMm: number
@@ -62,6 +63,11 @@ export async function colourPreview(options: {
   cellMm: number
   nozzleMm: number
   settings: ColourPreviewSettings
+  /**
+   * Blend layers every cell has (the sticker isn't on the model yet, so one
+   * count for all: see blendLayersAt). Omit = no limit.
+   */
+  layers?: number
 }): Promise<ColourPreview> {
   const { image, filaments, objectFilament, thicknessMm, widthMm, heightMm, cellMm, settings } =
     options
@@ -72,12 +78,20 @@ export async function colourPreview(options: {
     objectFilament,
     thicknessMm,
   })
-  const k = Math.min(32, Math.max(filaments.length, settings.maxColors))
+  const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, settings.maxColors))
   const cells = cellColors(image, gridW, gridH, settings.smoothing)
-  const mixes: FilamentMix[] =
-    settings.smoothing > 0
-      ? selectMixesForPixels(cells, palette, k)
-      : await selectMixesForImage(options.imageDataUrl, palette, k)
+  const sample = selectionSample(cells, gridW, gridH)
+  const L = Math.max(1, Math.min(UNLIMITED_LAYERS, Math.round(options.layers ?? UNLIMITED_LAYERS)))
+  const limited = L < UNLIMITED_LAYERS
+  const mixes: FilamentMix[] = selectMixesForPixels(
+    sample,
+    palette,
+    k,
+    limited ? new Uint8Array(sample.length / 4).fill(L) : undefined,
+  )
+  // Only mixes the layers can print (all of them if none can).
+  const ok = limited ? printableByLayers(mixes)[L]! : null
+  const canPrint = ok && ok.some(Boolean) ? ok : null
   const looks = mixes.map((m) => {
     const hex = apparentOverBase(m.color, objectColor, mixEffectiveTd(m.components, filaments), thicknessMm)
     return { hex, rgb: hexToRgb(hex) }
@@ -102,6 +116,7 @@ export async function colourPreview(options: {
       let bestDist = Infinity
       best = 0
       for (let mi = 0; mi < looks.length; mi++) {
+        if (canPrint && !canPrint[mi]) continue
         const d = matchDistance(target, looks[mi]!.rgb)
         if (d < bestDist) {
           bestDist = d
@@ -114,7 +129,12 @@ export async function colourPreview(options: {
   }
   const cellW = widthMm / gridW
   const cellH = heightMm / gridH
-  if (settings.speckMm2 > 0) labels = mergeSpecks(labels, gridW, gridH, settings.speckMm2 / (cellW * cellH))
+  labels = cleanLabels(
+    labels,
+    { gridW, gridH, cellW, cellH },
+    settings.speckMm2,
+    looks.map((l) => rgbToOklab(l.rgb)),
+  )
 
   const rgba = new Uint8ClampedArray(n * 4)
   const regions = new Int16Array(n).fill(-1)

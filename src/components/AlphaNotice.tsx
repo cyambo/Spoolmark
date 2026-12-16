@@ -83,7 +83,8 @@ export function AlphaNotice({ onDone }: { onDone?: () => void }) {
           <>
             <p>
               Spoolmark is <strong>alpha software</strong>. Things may break, change or behave
-              unexpectedly, so keep a copy of your models and save your project often.
+              unexpectedly. Your work is saved in this browser as you go, but keep a copy of your
+              models and use Save project for anything you don't want to lose.
             </p>
             <p>
               If something goes wrong, please{' '}

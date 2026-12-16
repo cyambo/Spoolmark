@@ -254,7 +254,11 @@ export function measureProjectorHalfDepth(
       let nearDepth: number | null = null
       for (const cast of casts) {
         if (!cast.point) continue
-        const n = cast.face?.normal?.clone() ?? frame.z.clone()
+        // Flat face normals on purpose, unlike the field's smoothed hitNormal:
+        // the probe only sizes the ray slab, and the lenient facet normal lets
+        // it reach a little further round curves. Smoothed normals here were
+        // tried and lost ~1% of hits on cylinders for no net gain elsewhere.
+        const n = cast.face?.normal ?? frame.z
         if (n.dot(frame.z) < minDot) continue
         const depth = frame.origin.dot(frame.z) - cast.point.dot(frame.z)
         if (depth <= -fallback) continue
@@ -990,7 +994,10 @@ export function cellSolid(
   return count === 4 && cellRenderable(field, a!, b!, c!, d!)
 }
 
-/** A full quad whose corners don't span a groove cliff in 3D. */
+/**
+ * A full quad that isn't torn: its corners neither stretch far apart in 3D
+ * nor step across a groove cliff in depth.
+ */
 function cellRenderable(
   field: ProjectionField,
   a: ProjectedHit,
@@ -998,20 +1005,21 @@ function cellRenderable(
   c: ProjectedHit,
   d: ProjectedHit,
 ): boolean {
-  // Reject cells whose corners span a groove cliff in 3D — those quads become
-  // the floating "shred" triangles on brain-like meshes.
+  // Cells torn like this become the floating "shred" triangles on brain-like
+  // meshes: corners on either side of a sulcus land far apart (stretched) or
+  // at very different depths along the ray (a cliff).
   const pts = [a, b, c, d]
-  let maxSpan = 0
+  let maxCornerDistance = 0
   let maxDepthDelta = 0
   for (let i = 0; i < pts.length; i++) {
     for (let j = i + 1; j < pts.length; j++) {
-      maxSpan = Math.max(maxSpan, pts[i].point.distanceTo(pts[j].point))
+      maxCornerDistance = Math.max(maxCornerDistance, pts[i].point.distanceTo(pts[j].point))
       maxDepthDelta = Math.max(maxDepthDelta, Math.abs(pts[i].dist - pts[j].dist))
     }
   }
-  const cellSpan = Math.hypot(field.cellW, field.cellH)
-  if (maxSpan > cellSpan * 2.8) return false
-  if (maxDepthDelta > Math.max(2.2, cellSpan * 1.1)) return false
+  const cellDiagonal = Math.hypot(field.cellW, field.cellH)
+  if (maxCornerDistance > cellDiagonal * 2.8) return false
+  if (maxDepthDelta > Math.max(2.2, cellDiagonal * 1.1)) return false
   // Wrap: a cell whose corners came out in mirror order has folded over (two
   // columns or rows crossed where the surface pinches) — a crumple, not vinyl.
   if (field.mapping === 'wrap' && cellFolded(a, b, c, d)) return false

@@ -26,6 +26,7 @@ import {
   loadImageData,
   PRINT_ALPHA_MIN,
   resolveFilamentStack,
+  resolveStandardStack,
   sampleImageData,
 } from './stickerStack'
 import type { Filament, Sticker } from '../types'
@@ -514,6 +515,28 @@ async function testSmoothingAndSpeckCleanup() {
   cleaned.cells.forEach((c, i) => assert.equal(indices[i]! >= 0, !!c))
 }
 
+async function testStackedTexturedShellRidesLowerSticker() {
+  // The GLB export resolves the stack once and hands each shell its layer.
+  // A sticker on top of another must ride above it, and stay watertight.
+  const geometry = cylinder()
+  const bottom: Sticker = { ...checkerSticker(checkerUrl), id: 'bottom', name: 'bottom' }
+  const top: Sticker = { ...checkerSticker(checkerUrl), id: 'top', name: 'top', width: 8, height: 8 }
+  const alone = await buildProjectedTexturedShell(geometry, top)
+  const layers = await resolveStandardStack({
+    baseGeometry: geometry,
+    stickers: [bottom, top],
+    objectColorHex: '#ffffff',
+  })
+  const stacked = await buildProjectedTexturedShell(geometry, top, layers[1])
+  assert.ok(alone && stacked, 'no textured shell')
+  await assertManifold(stacked!, 'stacked textured shell')
+  const maxZ = (g: THREE.BufferGeometry) => {
+    g.computeBoundingBox()
+    return g.boundingBox!.max.z
+  }
+  assert.ok(maxZ(stacked!) > maxZ(alone!) + 0.1, `top sticker not lifted: ${maxZ(stacked!)} vs ${maxZ(alone!)}`)
+}
+
 const tests: [string, () => Promise<void>][] = [
   ['checkerReallyStresses', testCheckerReallyStresses],
   ['previewMatchesExportCells', testPreviewMatchesExportCells],
@@ -523,6 +546,7 @@ const tests: [string, () => Promise<void>][] = [
   ['solidFilamentRecolours', testSolidFilamentRecolours],
   ['flushStackDown', testFlushStackDown],
   ['smoothingAndSpeckCleanup', testSmoothingAndSpeckCleanup],
+  ['stackedTexturedShellRidesLowerSticker', testStackedTexturedShellRidesLowerSticker],
 ]
 
 let failed = 0

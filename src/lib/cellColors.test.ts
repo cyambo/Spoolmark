@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict'
-import { cellColors, mergeSpecks, printCheckSpeckMm2, stickerSmoothing, stickerSpeckMm2 } from './cellColors'
+import {
+  cellColors,
+  cleanHalos,
+  cleanLabels,
+  mergeSpecks,
+  printCheckSpeckMm2,
+  selectionSample,
+  stickerSmoothing,
+  stickerSpeckMm2,
+} from './cellColors'
 import { matchDistance, oklabToRgb, rgbToOklab } from './color'
 
 type Px = [number, number, number, number]
@@ -154,6 +163,54 @@ function testMergeSpecksLeavesSeparatePieces() {
   assert.equal(out[30], -1)
 }
 
+const RED = rgbToOklab({ r: 210, g: 30, b: 30 })
+const WHITE = rgbToOklab({ r: 245, g: 245, b: 245 })
+const PINK = rgbToOklab({ r: 228, g: 140, b: 140 })
+const BLUE = rgbToOklab({ r: 30, g: 60, b: 200 })
+
+function testHaloBetweenTwoColoursGoes() {
+  // Red | pink seam | white: the seam is what a soft red/white edge matches to.
+  const colours = [RED, WHITE, PINK]
+  const row = [0, 0, 0, 2, 1, 1, 1]
+  const labels = Int32Array.from([...row, ...row, ...row])
+  const out = cleanHalos(labels, 7, 3, colours)
+  for (let y = 0; y < 3; y++) assert.notEqual(out[y * 7 + 3], 2, 'seam cell removed')
+  // A 2-cell seam goes too; a 3-cell band is a real stripe and stays.
+  const two = Int32Array.from([0, 0, 2, 2, 1, 1])
+  assert.ok(![...cleanHalos(two, 6, 1, colours)].includes(2))
+  const three = Int32Array.from([0, 0, 2, 2, 2, 1, 1])
+  assert.deepEqual([...cleanHalos(three, 7, 1, colours)], [...three])
+}
+
+function testThinStrokeOfItsOwnColourStays() {
+  // White line on red (same colour both sides), and blue between red and
+  // white (not on the way from one to the other): both are real strokes.
+  const colours = [RED, WHITE, PINK, BLUE]
+  const line = Int32Array.from([0, 0, 1, 0, 0])
+  assert.deepEqual([...cleanHalos(line, 5, 1, colours)], [...line])
+  const outline = Int32Array.from([0, 0, 3, 1, 1])
+  assert.deepEqual([...cleanHalos(outline, 5, 1, colours)], [...outline])
+}
+
+function testCleanLabelsOffLeavesAll() {
+  const labels = Int32Array.from([0, 2, 1, 1])
+  assert.deepEqual([...cleanLabels(labels, { gridW: 4, gridH: 1, cellW: 0.4, cellH: 0.4 }, 0, [RED, WHITE, PINK])], [0, 2, 1, 1])
+}
+
+function testSelectionSampleKeepsCellColours() {
+  // Never blends: every sampled cell is one of the grid's own colours.
+  const w = 200
+  const cells = new Uint8ClampedArray(w * w * 4)
+  for (let i = 0; i < w * w; i++) cells.set(i % 7 === 0 ? [0, 0, 255, 255] : [255, 0, 0, 255], i * 4)
+  const sample = selectionSample(cells, w, w)
+  assert.equal(sample.length, 64 * 64 * 4)
+  for (let i = 0; i < sample.length; i += 4) {
+    assert.ok((sample[i] === 255 && sample[i + 2] === 0) || (sample[i] === 0 && sample[i + 2] === 255))
+  }
+  const small = new Uint8ClampedArray(10 * 10 * 4)
+  assert.equal(selectionSample(small, 10, 10), small)
+}
+
 function testSettingsClamp() {
   assert.equal(stickerSmoothing({}), 0)
   assert.equal(stickerSmoothing({ smoothing: 9 }), 4)
@@ -174,6 +231,10 @@ const tests = [
   testMergeSpecksRemovesSmallIslands,
   testMergeSpecksLongestBorderWins,
   testMergeSpecksLeavesSeparatePieces,
+  testHaloBetweenTwoColoursGoes,
+  testThinStrokeOfItsOwnColourStays,
+  testCleanLabelsOffLeavesAll,
+  testSelectionSampleKeepsCellColours,
   testSettingsClamp,
 ]
 for (const t of tests) {

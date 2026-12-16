@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
-import type { StickerCheck } from '../../hooks/useStickerCheck'
+import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
 import {
   MAX_SMOOTHING,
@@ -35,6 +35,7 @@ import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActio
 import { TextStickerForm } from './TextStickerForm'
 import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } from './ui'
 import { MOD_KEY } from './uiState'
+import { MAX_MIX_COLORS } from '../../lib/limits'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -479,13 +480,13 @@ function ColourSection({
 }) {
   const mixPaletteSize = useMemo(
     () =>
-      buildFilamentMixPalette(store.filaments, 32, {
+      buildFilamentMixPalette(store.filaments, MAX_MIX_COLORS, {
         objectFilament,
         thicknessMm: stickerMatchThicknessMm(sticker),
       }).length,
     [store.filaments, objectFilament, sticker],
   )
-  const max = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
+  const max = Math.min(MAX_MIX_COLORS, Math.max(store.filaments.length, mixPaletteSize))
   const min = Math.max(1, store.filaments.length)
   const cellMm = sticker.cellMm ?? DEFAULT_CELL_MM
   const realCell = effectiveCellMm(sticker)
@@ -502,6 +503,7 @@ function ColourSection({
         stickers={store.stickers}
         stickerId={sticker.id}
         geometry={geometry}
+        print={buildDirectionForStore(store).print}
       />
       <SliderField
         label={`Mix colors (${sticker.maxColors})`}
@@ -531,7 +533,7 @@ function ColourSection({
         step={0.02}
         onStart={() => store.checkpointHistory()}
         onChange={(v) => store.updateSticker(sticker.id, { speckMm2: v > 0 ? v : undefined })}
-        note={`After matching: colour islands smaller than this join the colour around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
+        note={`After matching: colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
       />
       <StickerColorPanel
         result={check}
@@ -624,7 +626,7 @@ function ImageSection({
             }
           />
           <p className="hint">
-            Updating redraws the text: flips, Drop bg and Flatten are undone.
+            Updating redraws the text: flips, Drop bg, Drop all white and Flatten are undone.
           </p>
         </>
       )}
@@ -649,15 +651,26 @@ function ImageSection({
           </button>
         )}
       </div>
-      <More id="image" names={isText ? 'Drop bg, Flatten, Replace with image' : 'Drop bg, Flatten'}>
+      <More
+        id="image"
+        names={isText ? 'Drop bg, Drop all white, Flatten, Replace with image' : 'Drop bg, Drop all white, Flatten'}
+      >
         <div className="mode-row">
           <button
             type="button"
             className="btn ghost"
-            onClick={() => void store.dropBackgroundOnSelected().catch(report('Drop bg failed'))}
-            title="Make near-white pixels transparent"
+            onClick={() => void store.dropBackgroundOnSelected('edges').catch(report('Drop bg failed'))}
+            title="Make the light background around the image transparent; white inside it stays"
           >
             Drop bg
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void store.dropBackgroundOnSelected('all').catch(report('Drop all white failed'))}
+            title="Make every near-white pixel transparent, including enclosed ones like the inside of an O"
+          >
+            Drop all white
           </button>
           <button
             type="button"

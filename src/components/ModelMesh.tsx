@@ -1,4 +1,5 @@
 import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
+import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Filament, Sticker } from '../types'
@@ -34,6 +35,7 @@ import { describe3mfImport } from '../lib/load3mf'
 import { describeMeshRepair } from '../lib/meshRepair'
 import { scaleGeometry } from '../lib/modelScale'
 import { PrinterBed, type BedProps } from './PrinterBed'
+import { PRINT_ALPHA_MIN } from '../lib/limits'
 
 export type PlaceHit = {
   position: [number, number, number]
@@ -102,6 +104,7 @@ export function ModelMesh({
   brush,
   filaments,
   objectFilament,
+  mixPrint = null,
   fullColor = false,
   onPlace,
   onSelectSticker,
@@ -127,6 +130,8 @@ export function ModelMesh({
   brush?: StickerBrush
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Layer limit on mixes (Orca, Bambu); null = none. */
+  mixPrint?: MixPrintSettings | null
   /** Show each sticker's own image instead of the filament preview. */
   fullColor?: boolean
   onPlace: (hit: PlaceHit) => void
@@ -152,7 +157,6 @@ export function ModelMesh({
   useEffect(() => {
     let cancelled = false
     let loaded: THREE.BufferGeometry | null = null
-    const loadId = `${kind}:${url}`
     void (async () => {
       try {
         const geo = await loadModelGeometry(url, kind)
@@ -176,8 +180,6 @@ export function ModelMesh({
     return () => {
       cancelled = true
       loaded?.dispose()
-      // Drop stale geometry when url/kind changes (loadId keeps intent clear).
-      void loadId
     }
   }, [url, kind])
 
@@ -344,6 +346,7 @@ export function ModelMesh({
           placeMode={placeMode}
           filaments={filaments}
           objectFilament={objectFilament}
+          mixPrint={mixPrint}
           fullColor={fullColor}
           baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
@@ -367,6 +370,7 @@ export function ModelMesh({
           ghost
           filaments={filaments}
           objectFilament={objectFilament}
+          mixPrint={mixPrint}
           fullColor={fullColor}
           baseColor={color}
           onSelect={() => undefined}
@@ -377,7 +381,6 @@ export function ModelMesh({
 }
 
 /** Image alpha (0–255) from which a cell prints: the export's cutoff (alphaCellMask). */
-const STICKER_ALPHA_CUTOFF = 24
 
 /** Wait before re-resolving the stack under a sticker after a lower one changes. */
 const LIFT_SETTLE_MS = 60
@@ -392,6 +395,7 @@ function ProjectedSticker({
   stackAt,
   filaments,
   objectFilament,
+  mixPrint = null,
   fullColor,
   baseColor,
   onSelect,
@@ -406,6 +410,8 @@ function ProjectedSticker({
   stackAt?: number
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Layer limit on mixes (Orca, Bambu); null = none. */
+  mixPrint?: MixPrintSettings | null
   fullColor?: boolean
   baseColor: string
   onSelect: () => void
@@ -421,7 +427,7 @@ function ProjectedSticker({
     !fullColor,
     objectFilament,
     stickerMatchThicknessMm(sticker),
-    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source } : undefined,
+    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint } : undefined,
   )
 
   // Lower stack layers: the preview lifts each sample exactly as the export
@@ -487,7 +493,7 @@ function ProjectedSticker({
   // Full color shows the whole image, as the full-color GLB has it.
   const useLayerCells = !ghost && !fullColor && filaments.length > 0
   const layerKey = useLayerCells
-    ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}`
+    ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}::${mixPrintKey(mixPrint)}`
     : null
   const [printed, setPrinted] = useState<{
     key: string
@@ -495,7 +501,14 @@ function ProjectedSticker({
     splits: CellSplits
   } | null>(null)
   const resolveLayer = useEffectEvent(() =>
-    cachedStickerLayer({ baseGeometry: source, stickers, stickerId: sticker.id, filaments, objectFilament }),
+    cachedStickerLayer({
+      baseGeometry: source,
+      stickers,
+      stickerId: sticker.id,
+      filaments,
+      objectFilament,
+      print: mixPrint,
+    }),
   )
   useEffect(() => {
     if (!layerKey) return
@@ -504,7 +517,7 @@ function ProjectedSticker({
       void resolveLayer()
         .then((layer) => {
           if (cancelled) return
-          const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= 24 ? 255 : 0 }))
+          const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= PRINT_ALPHA_MIN ? 255 : 0 }))
           setPrinted({ key: layerKey, mask, splits: layerSplits(layer) })
         })
         .catch(() => undefined)
@@ -595,7 +608,7 @@ function ProjectedSticker({
             colorWrite={false}
             depthWrite
             depthTest
-            alphaTest={STICKER_ALPHA_CUTOFF / 255}
+            alphaTest={PRINT_ALPHA_MIN / 255}
             polygonOffset
             polygonOffsetFactor={offsetFactor}
             polygonOffsetUnits={offsetUnits}

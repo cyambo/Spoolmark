@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { buildDirectionFor, useStickerCheck } from '../hooks/useStickerCheck'
+import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
 import { clearSpoolmarkStorage } from '../lib/resetApp'
+import { clearAutosave } from '../lib/autosave'
 import { isWebSerialSupported } from '../lib/td1s'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel } from './sidebar/FilamentsPanel'
@@ -20,6 +21,21 @@ import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 import { BrandLogo } from './BrandLogo'
+import type { AutosaveState } from '../hooks/useAutosave'
+
+/** Scroll the Filaments panel into view and flash it, then focus its first field. */
+function showFilamentsPanel() {
+  const panel = document.querySelector<HTMLElement>('[data-panel="filaments"]')
+  if (!panel) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  panel.classList.remove('panel-flash')
+  // Restart the animation if it is already running.
+  void panel.offsetWidth
+  panel.classList.add('panel-flash')
+  panel.addEventListener('animationend', () => panel.classList.remove('panel-flash'), { once: true })
+  panel.querySelector<HTMLInputElement>('.filament-list .inline-input:not(.meta-input)')?.focus({ preventScroll: true })
+}
 
 const THEME_OPTIONS: [ThemePreference, string, string][] = [
   ['system', 'Auto', 'Follow your browser / system light or dark setting'],
@@ -29,6 +45,7 @@ const THEME_OPTIONS: [ThemePreference, string, string][] = [
 
 export function Sidebar({
   store,
+  autosave,
   geometry,
   onOpenHelp,
   onOpenExamples,
@@ -36,6 +53,8 @@ export function Sidebar({
   onThemePreference,
 }: {
   store: AppStore
+  /** Whether the open project is saved in this browser. */
+  autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
@@ -73,7 +92,13 @@ export function Sidebar({
           </button>
         </header>
 
-        <ModelPanel store={store} geometry={geometry} onHelp={onOpenHelp} onOpenExamples={onOpenExamples} />
+        <ModelPanel
+          store={store}
+          autosave={autosave}
+          geometry={geometry}
+          onHelp={onOpenHelp}
+          onOpenExamples={onOpenExamples}
+        />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <TooManyFilamentsDialog store={store} />
@@ -158,11 +183,14 @@ function SystemPanel({
         onClick={() => {
           if (
             window.confirm(
-              'Reset Spoolmark? This forgets your filaments, printers, theme and every other setting saved in this browser, and closes the current model. This cannot be undone.',
+              'Reset Spoolmark? This forgets your filaments, printers, theme and every other setting saved in this browser, and closes the current model and its autosave. This cannot be undone.',
             )
           ) {
             clearSpoolmarkStorage()
-            window.location.reload()
+            // The autosaved project too, or the reload would reopen it.
+            void clearAutosave()
+              .catch(() => undefined)
+              .finally(() => window.location.reload())
           }
         }}
       >
@@ -183,6 +211,8 @@ function SystemPanel({
             version: __APP_VERSION__,
             commit: __APP_COMMIT__,
             slicerTarget: store.slicerTarget,
+            layerHeightMm: store.layerHeightMm,
+            mixSublayers: store.mixSublayers,
             modelKind: store.modelKind,
             stickerCount: store.stickers.length,
             filamentCount: store.filaments.length,
@@ -229,8 +259,14 @@ function StickersPanel({
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
   const build = useMemo(
-    () => buildDirectionFor(store.printUp, store.slicerTarget),
-    [store.printUp, store.slicerTarget],
+    () =>
+      buildDirectionForStore({
+        printUp: store.printUp,
+        slicerTarget: store.slicerTarget,
+        layerHeightMm: store.layerHeightMm,
+        mixSublayers: store.mixSublayers,
+      }),
+    [store.printUp, store.slicerTarget, store.layerHeightMm, store.mixSublayers],
   )
   const selectedCheck = useStickerCheck({
     sticker: store.selectedSticker,
@@ -256,6 +292,17 @@ function StickersPanel({
 
   return (
     <Panel title="Stickers" help="stickers" onHelp={onHelp}>
+      {store.filamentsNeedSetup && (
+        <div className="setup-callout" role="note">
+          <p>
+            <strong>Set up your filaments first.</strong> How a sticker looks depends on the
+            filaments it is mixed from, and these are still the starter White, Black and Red.
+          </p>
+          <button type="button" className="btn" onClick={showFilamentsPanel}>
+            Set up filaments
+          </button>
+        </div>
+      )}
       <input
         ref={imgInput}
         type="file"

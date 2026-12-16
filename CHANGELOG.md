@@ -25,7 +25,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Sticker mode:** after adding a sticker, every click stamps another copy that inherits the last one's settings. Stamps don't wrap to the back by default. After a run of stamps, the viewer banner offers **Merge into one** or **Keep separate** ([#64], [#65], [#72], [#73]).
 - **Place** controls: move, duplicate, delete, width and height with an aspect lock, and rotate in 15° steps. Alt/⌘/Ctrl+scroll resizes while placing or moving ([#13], [#43], [#71]).
 - **Hide** (H) and **Lock** (L) stickers ([#60]).
-- **Image** options: **Flip H/V**, **Replace image**, **Drop bg** and **Flatten** ([#43], [#79]).
+- **Image** options: **Flip H/V**, **Replace image**, **Drop bg**, **Drop all white** and **Flatten** ([#43], [#79]). **Drop bg** clears only the light background around the image, so white inside the artwork stays; **Drop all white** clears every near-white pixel.
 - **Undo / redo** for sticker changes ([#43], [#58]).
 - Transparent images stack: stickers can overlap, with show-through worked out from each filament's TD ([#7], [#27]).
 - A solid sticker preview, with a hover ghost that matches what gets placed ([#68], [#70], [#77]).
@@ -35,6 +35,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - Stickers are posterized to mixes of your loaded filaments, matched using HueForge-style TD (transmission distance) over the object filament underneath ([#2], [#3], [#26], [#47]).
 - The **Mix colors** slider goes from pure filaments up to 32 blends.
 - **TD-1S** support over Web Serial. An **Imported filament** dialog appears after each scan ([#4], [#12], [#14], [#42], [#48], [#69]).
+- Filaments without a TD get one estimated from their colour and material, fitted to the library's TD readings: dark and grey filaments read as far more opaque than before, vivid colours as more translucent, PETG about 1.4× as translucent as PLA and ABS about 0.77×.
 - **Browse FilamentColors…**: a bundled library of measured filament colours you can browse by brand and material or search, with approximate TD where it is listed. It is licensed CC BY 4.0 ([#30], [#54], [#55], [#95]).
 - The **Colours** panel lists the colours the match chose. Pin any of them to another colour or force a single filament ([#60]).
 - **Sticker colour** / **Change colour…** prints a one-colour sticker in any filament, a TD-1 scan or a library colour ([#89]).
@@ -44,6 +45,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 
 ### Printer and export
 
+- **Layer height** and **Sub-layers** in the Printer panel (Orca and Bambu): colours are matched only to mixes the sticker's layers can print at each spot. A thin sticker on a flat top gets coarse mixes; walls and thicker stickers get fine ones. Saved with the project.
 - **3MF export** for **Orca Slicer**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects. Orca and Bambu get mixed-filament slots; Prusa gets solid extruder slots ([#3], [#6], [#28]).
 - Printer profiles: the 3MF opens with your printer's preset and nozzle selected and the model centred on its bed ([#84]). The printer list is generated from the Orca and Bambu Studio presets: 452 printers from 69 brands ([#98]).
 - **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).
@@ -52,7 +54,11 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Print check** flags detail, gaps and colour specks narrower than one nozzle line, and Flush stickers sunk too deep for a thin part ([#60], [#82]).
 - **Download full-color GLB** writes a textured GLB in glTF units and orientation, for full-colour printers, print services and renders ([#1], [#59], [#87]).
 - Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).
-- **Save / Open project** as `.spoolmark.json`.
+- **Save / Open project** as a `.spoolmark` file: a zip holding `project.json`, the original model and the sticker images, about a third the size of the old `.spoolmark.json` (which still opens).
+- **Autosave:** the open project is kept in the browser as you work and reopens on the next visit. The Model panel shows whether it is saved, and closing the tab warns only while changes aren't saved yet.
+- **New project** starts over with no model and no stickers, keeping filaments and printer setup. A welcome-back banner says what autosave reopened, with **Start fresh**.
+- While the filaments are still the starter White, Black and Red, a note in the Filaments and Stickers panels asks you to set them up before adding stickers; **Set up filaments** jumps to the panel.
+- **Test prints** in `test-prints/`: ready-to-open projects for checking a printer and its filaments (colour swatches, detail and thickness ladders, Flush and chamfer depths, a wrapped cylinder, walls against tops, overlapping stickers, Benchy).
 
 ### Interface
 

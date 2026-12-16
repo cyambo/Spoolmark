@@ -1,4 +1,5 @@
 import { brushSizeAfterWheel } from './lib/stickerBrush'
+import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -6,9 +7,11 @@ import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
+import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
 import { useExampleSession } from './hooks/useExampleSession'
+import { useAutosave } from './hooks/useAutosave'
 import { tourSeen } from './lib/tourSeen'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
@@ -151,6 +154,8 @@ export default function App() {
   const openGallery = useCallback(() => setGalleryOpen(true), [])
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
   const exampleSession = useExampleSession(store)
+  // An open example is not the user's work: keep the last session as it was.
+  const autosave = useAutosave(store, exampleSession.example !== null)
   // First visit: the tour follows the welcome notice.
   const onNoticeDone = useCallback(() => {
     if (!tourSeen()) setTourOpen(true)
@@ -281,6 +286,8 @@ export default function App() {
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
 
   const baseColor = objectFilament?.color ?? '#D8D2C8'
+  // Layer limit on mixes, as the export uses it (see mixLayers.ts).
+  const mixPrint = buildDirectionForStore(store).print
 
   const onDrop = useCallback(
     (e: DragEvent) => {
@@ -293,7 +300,7 @@ export default function App() {
         void store.loadModel(file)
         return
       }
-      if (lower.endsWith('.spoolmark.json') || lower.endsWith('.json')) {
+      if (isProjectFileName(file.name)) {
         void store.loadProject(file).catch((err) =>
           store.setStatus(err instanceof Error ? err.message : 'Could not load project'),
         )
@@ -345,6 +352,18 @@ export default function App() {
         onMoveWheel={store.scaleMove}
         stampTemplate={store.stampTemplate}
         stampCount={store.stampCount}
+        restoredSession={
+          autosave.restored && autosave.restored.modelName === store.modelName
+            ? {
+                ...autosave.restored,
+                onDismiss: autosave.dismissRestored,
+                onStartFresh: () => {
+                  autosave.dismissRestored()
+                  store.requestNewProject()
+                },
+              }
+            : null
+        }
         mergeOffer={
           store.mergeOffer
             ? { count: store.mergeOffer.length, onAnswer: store.resolveMergeOffer }
@@ -358,6 +377,7 @@ export default function App() {
         }
         filaments={store.filaments}
         objectFilament={objectFilament}
+        mixPrint={mixPrint}
         fullColor={fullColor}
         onFullColorChange={setFullColor}
         viewResetToken={store.viewResetToken}
@@ -386,6 +406,7 @@ export default function App() {
       />
       <Sidebar
         store={store}
+        autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
         onOpenExamples={openGallery}

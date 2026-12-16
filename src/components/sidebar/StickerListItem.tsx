@@ -56,7 +56,7 @@ export function StickerListItem({
     true,
     objectFilament,
     stickerMatchThicknessMm(sticker),
-    { stickers, stickerId: sticker.id, baseGeometry: geometry },
+    { stickers, stickerId: sticker.id, baseGeometry: geometry, print: build?.print },
   )
 
   return (

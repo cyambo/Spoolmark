@@ -17,6 +17,15 @@ import type { Filament } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
 import type { Td1Scan } from './filamentActions'
+import { MAX_MIX_COLORS } from '../../lib/limits'
+import { blendLayersAt, type MixPrintSettings } from '../../lib/mixLayers'
+import { buildDirectionForStore } from '../../hooks/useStickerCheck'
+
+/** The print's up direction as a normal (file +Z without a layer limit). */
+function upOf(print: MixPrintSettings | null) {
+  const [x, y, z] = print?.up ?? [0, 0, 1]
+  return { x, y, z }
+}
 
 /** Thickness new stickers start at (On top, 0.4 mm): what the match is for. */
 const NEW_STICKER_THICKNESS_MM = 0.4
@@ -35,6 +44,7 @@ function previewUrl(p: ColourPreview): string {
 }
 
 function badge(p: ColourPreview): string {
+  if (p.colours === 0) return 'Nothing prints'
   if (p.clean) return 'Prints clean'
   const c = p.check
   const parts: string[] = []
@@ -79,7 +89,7 @@ export function ColourPickDialog({
   const filaments = store.filaments
   const paletteSize = useMemo(
     () =>
-      buildFilamentMixPalette(filaments, 32, {
+      buildFilamentMixPalette(filaments, MAX_MIX_COLORS, {
         objectFilament,
         thicknessMm: NEW_STICKER_THICKNESS_MM,
       }).length,
@@ -90,7 +100,7 @@ export function ColourPickDialog({
     [filaments.length, paletteSize],
   )
   // Same starting point as a sticker placed without the pick.
-  const defaultColors = Math.min(32, Math.max(filaments.length, Math.min(16, filaments.length * 4)))
+  const defaultColors = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, Math.min(16, filaments.length * 4)))
   const nearestPreset = presets.reduce(
     (best, n) => (Math.abs(n - defaultColors) < Math.abs(best - defaultColors) ? n : best),
     presets[0] ?? defaultColors,
@@ -116,10 +126,14 @@ export function ColourPickDialog({
   const longEdge = defaultStickerSize(geometry)
   const size = sizeForAspect(longEdge, aspect)
   const cellMm = defaultCellMm(store.nozzleMm)
+  // Not on the model yet: show it as it prints on a face that points up
+  // (the usual place, and the fewest layers for mixes).
+  const print = buildDirectionForStore(store).print
+  const layers = blendLayersAt(NEW_STICKER_THICKNESS_MM, upOf(print), print)
   const requestKey = image
     ? `${image.length}:${image.slice(-64)}|${smoothing}|${speckMm2}|${presets.join(',')}|${filaments
         .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)
-        .join('|')}|${objectFilament?.id ?? ''}|${longEdge}|${cellMm}`
+        .join('|')}|${objectFilament?.id ?? ''}|${longEdge}|${cellMm}|${layers}`
     : null
 
   const build = useEffectEvent(async (key: string, isCancelled: () => boolean) => {
@@ -135,7 +149,6 @@ export function ColourPickDialog({
         const settings: ColourPreviewSettings = { maxColors, smoothing, speckMm2 }
         const preview = await colourPreview({
           image: data,
-          imageDataUrl: image,
           filaments,
           objectFilament,
           thicknessMm: NEW_STICKER_THICKNESS_MM,
@@ -144,6 +157,7 @@ export function ColourPickDialog({
           cellMm,
           nozzleMm: store.nozzleMm,
           settings,
+          layers,
         })
         if (isCancelled()) return
         list.push({ maxColors, preview, url: previewUrl(preview) })
@@ -174,6 +188,9 @@ export function ColourPickDialog({
     store.finishColourPick({ maxColors: chosen, smoothing, speckMm2: Math.round(speckMm2 * 100) / 100 })
   const cancel = () => store.finishColourPick(null)
   const checkMm2 = printCheckSpeckMm2(store.nozzleMm)
+  // Every option matched the whole image to the object filament: the sticker would be invisible.
+  const nothingPrints =
+    !stale && list.length === presets.length && list.every((c) => c.preview.colours === 0)
 
   return (
     <dialog
@@ -244,7 +261,7 @@ export function ColourPickDialog({
                       {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
                     </strong>
                     {card && (
-                      <span className={card.preview.clean ? 'ok' : 'warn'}>
+                      <span className={card.preview.clean && card.preview.colours > 0 ? 'ok' : 'warn'}>
                         {card.preview.colours} used · {badge(card.preview)}
                       </span>
                     )}
@@ -253,6 +270,14 @@ export function ColourPickDialog({
               )
             })}
           </div>
+          {nothingPrints && (
+            <p className="hint warn" role="status">
+              Nothing prints: every colour in the image is closest to{' '}
+              {objectFilament ? objectFilament.name : 'the model colour'}, so the sticker would not
+              show. Add a filament nearer the image’s colours (a dark one for black), or change the{' '}
+              <strong>Object filament</strong> in the Filaments panel.
+            </p>
+          )}
           <div className="colour-pick-sliders">
             <SliderField
               label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}
@@ -270,7 +295,7 @@ export function ColourPickDialog({
               max={MAX_SPECK_MM2}
               step={0.02}
               onChange={setSpeckMm2}
-              note={`Colour islands smaller than this join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
+              note={`Colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
             />
           </div>
           <ColourPickFilaments store={store} td1={td1} onHelp={onHelp} />

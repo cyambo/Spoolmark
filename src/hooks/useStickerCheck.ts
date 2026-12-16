@@ -20,6 +20,13 @@ import {
   POSTERIZE_SETTLE_MS,
   stackRequestKey,
 } from './usePosterizedImage'
+import { PRINT_ALPHA_MIN } from '../lib/limits'
+import {
+  DEFAULT_LAYER_HEIGHT_MM,
+  mixPrintKey,
+  mixPrintSettingsFor,
+  type MixPrintSettings,
+} from '../lib/mixLayers'
 
 /** A colour the automatic match chose for a sticker, and what it prints as. */
 export type StickerColorUse = {
@@ -75,6 +82,8 @@ function flushWallLeft(wallMm: ArrayLike<number>, lifts: ArrayLike<number>): Flo
 export type BuildDirection = {
   up: [number, number, number]
   layeredMixes: boolean
+  /** Layer limit on mixes (layered slicers only): see mixLayers.ts. */
+  print: MixPrintSettings | null
 }
 
 /**
@@ -84,8 +93,29 @@ export type BuildDirection = {
 export function buildDirectionFor(
   printUp: Vec3 | null | undefined,
   slicer: SlicerTarget,
+  layers: { layerHeightMm: number; sublayers: boolean } = {
+    layerHeightMm: DEFAULT_LAYER_HEIGHT_MM,
+    sublayers: false,
+  },
 ): BuildDirection {
-  return { up: effectivePrintUp(printUp), layeredMixes: slicer !== 'prusa' }
+  return {
+    up: effectivePrintUp(printUp),
+    layeredMixes: slicer !== 'prusa',
+    print: mixPrintSettingsFor({ slicerTarget: slicer, printUp, ...layers }),
+  }
+}
+
+/** buildDirectionFor with the store's print orientation, slicer and layer settings. */
+export function buildDirectionForStore(store: {
+  printUp: Vec3 | null
+  slicerTarget: SlicerTarget
+  layerHeightMm: number
+  mixSublayers: boolean
+}): BuildDirection {
+  return buildDirectionFor(store.printUp, store.slicerTarget, {
+    layerHeightMm: store.layerHeightMm,
+    sublayers: store.mixSublayers,
+  })
 }
 
 /** Every sticker's printed cells as surface samples, for scoring print orientations. */
@@ -110,7 +140,7 @@ export async function stickerFaceSamples(options: {
     for (let i = 0; i < field.gridW * field.gridH; i++) {
       const cell = cells[i]
       const normal = field.hits[i]?.normal
-      if (!cell || cell.alpha < 24 || !normal) continue
+      if (!cell || cell.alpha < PRINT_ALPHA_MIN || !normal) continue
       out.push({
         normal: [normal.x, normal.y, normal.z],
         area,
@@ -130,7 +160,7 @@ export function steepMixedCells(layer: ResolvedStackLayer, up: [number, number, 
   const [ux, uy, uz] = [up[0] / len, up[1] / len, up[2] / len]
   for (let i = 0; i < n; i++) {
     const cell = cells[i]
-    if (!cell || cell.alpha < 24) continue
+    if (!cell || cell.alpha < PRINT_ALPHA_MIN) continue
     if (mixes[cell.mixIndex]?.isPure !== false) continue
     const normal = field.hits[i]?.normal
     if (!normal) continue
@@ -160,7 +190,7 @@ export function checkFilamentLayer(
   const finalOf = new Map<number, number>()
   for (let i = 0; i < n; i++) {
     const cell = cells[i]
-    if (!cell || cell.alpha < 24) continue
+    if (!cell || cell.alpha < PRINT_ALPHA_MIN) continue
     regions[i] = cell.mixIndex
     cellRgb[i] = packHex(cell.compositedHex)
     const auto = cell.autoMixIndex ?? cell.mixIndex
@@ -231,6 +261,7 @@ export async function computeStickerCheck(options: CheckOptions): Promise<Sticke
     stickerId: sticker.id,
     filaments,
     objectFilament,
+    print: build?.print,
   })
   // Flush stickers are cut into the model in the 3MF: check what's left behind.
   const wallMm = isInsetSticker(sticker) ? cellWallThicknessMm(geometry, layer.field) : undefined
@@ -268,7 +299,9 @@ export function useStickerCheck(options: {
   build?: BuildDirection
 }): StickerCheck | null {
   const { sticker, stickers, geometry, filaments, objectFilament, nozzleMm, build } = options
-  const buildKey = build ? `${build.up.join(',')}:${build.layeredMixes ? 1 : 0}` : '-'
+  const buildKey = build
+    ? `${build.up.join(',')}:${build.layeredMixes ? 1 : 0}:${mixPrintKey(build.print)}`
+    : '-'
   const key =
     sticker && geometry
       ? `${nozzleMm}::${buildKey}::${stackRequestKey(stickers, sticker.id, geometry)}::${filamentRequestKey(

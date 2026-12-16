@@ -9,6 +9,7 @@ import {
 } from '../../lib/td1s'
 import type { Filament } from '../../types'
 import { findLoadedFilament, type MyFilament } from '../../lib/myFilaments'
+import { MAX_FILAMENTS } from '../../lib/limits'
 
 /** A filament just added from a TD-1 scan, shown in the Imported filament dialog. */
 export type ImportedFilament = {
@@ -38,8 +39,8 @@ export function addLibraryFilament(store: AppStore, filament: Omit<Filament, 'id
     store.setStatus(`${filament.name} is already in your filaments`)
     return existing
   }
-  if (store.filaments.length >= 16) {
-    store.setStatus('Maximum 16 filaments')
+  if (store.filaments.length >= MAX_FILAMENTS) {
+    store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
     return null
   }
   return store.addFilament(filament)
@@ -52,8 +53,8 @@ export function addMyFilament(store: AppStore, entry: MyFilament): Filament | nu
     store.setStatus(`${entry.name} is already in your filaments`)
     return existing
   }
-  if (store.filaments.length >= 16) {
-    store.setStatus('Maximum 16 filaments')
+  if (store.filaments.length >= MAX_FILAMENTS) {
+    store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
     return null
   }
   const { id: _id, ...fields } = entry

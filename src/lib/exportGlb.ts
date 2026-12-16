@@ -3,7 +3,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Sticker } from '../types'
 import { assertManifold, prepareBasePart } from './manifold'
 import { buildProjectedTexturedShell, buildRiserFromResolvedLayer } from './projectedStickers'
-import { resolveStandardStack, stickerLevelsTop } from './stickerStack'
+import { resolveStandardStack, stickerLevelsTop, type ResolvedStackLayer } from './stickerStack'
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -29,9 +29,9 @@ async function buildTexturedSticker(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,
   parent: THREE.Object3D,
-  stack?: { stickers: Sticker[]; objectColorHex: string },
+  layer?: ResolvedStackLayer,
 ) {
-  const geo = await buildProjectedTexturedShell(baseGeometry, sticker, stack)
+  const geo = await buildProjectedTexturedShell(baseGeometry, sticker, layer)
   if (!geo) {
     throw new Error(`Sticker "${sticker.name}" did not project onto the model`)
   }
@@ -121,14 +121,18 @@ export async function exportPrintableGlb(options: {
   base.name = baseLabel
   root.add(base)
 
-  const stack = { stickers, objectColorHex: baseColor }
-  for (const sticker of stickers) {
-    await buildTexturedSticker(baseGeometry, sticker, root, stack)
+  // One stack resolve serves every sticker's shell and the risers. A lone
+  // sticker has nothing to stack on, so its shell skips it.
+  const needsStack = stickers.length > 1 || stickers.some(stickerLevelsTop)
+  const layers = needsStack
+    ? await resolveStandardStack({ baseGeometry, stickers, objectColorHex: baseColor })
+    : null
+  for (let i = 0; i < stickers.length; i++) {
+    await buildTexturedSticker(baseGeometry, stickers[i], root, stickers.length > 1 ? layers?.[i] : undefined)
   }
 
   // Level top: the risers stickers sit on, in the model's colour.
-  if (stickers.some(stickerLevelsTop)) {
-    const layers = await resolveStandardStack({ baseGeometry, stickers, objectColorHex: baseColor })
+  if (layers && stickers.some(stickerLevelsTop)) {
     for (const layer of layers) {
       const geo = buildRiserFromResolvedLayer(layer)
       if (!geo) continue
@@ -161,10 +165,8 @@ export async function exportPrintableGlb(options: {
     onlyVisible: false,
   })
 
-  const blob =
-    result instanceof ArrayBuffer
-      ? new Blob([result], { type: 'model/gltf-binary' })
-      : new Blob([JSON.stringify(result)], { type: 'model/gltf+json' })
+  // binary: true always yields the GLB as an ArrayBuffer.
+  const blob = new Blob([result as ArrayBuffer], { type: 'model/gltf-binary' })
 
   downloadBlob(blob, filename)
 

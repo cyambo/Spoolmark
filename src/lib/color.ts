@@ -1,4 +1,7 @@
 import type { Filament, FilamentMix } from '../types'
+import { materialFamily, type MaterialFamily } from './materials'
+import { PRINT_ALPHA_MIN } from './limits'
+import { printableByLayers, UNLIMITED_LAYERS } from './mixLayers'
 
 export interface Rgb {
   r: number
@@ -6,8 +9,14 @@ export interface Rgb {
   b: number
 }
 
+/** What hexToRgb gives for text that isn't a hex colour (the export's fallback grey, #CCCCCC). */
+const BAD_HEX_RGB: Rgb = { r: 0xcc, g: 0xcc, b: 0xcc }
+
 export function hexToRgb(hex: string): Rgb {
-  const h = hex.replace('#', '').trim()
+  const h = String(hex ?? '').replace('#', '').trim()
+  // Anything else parsed to NaN channels, which turned into "#NANNANNAN"
+  // and NaN distances that broke colour matching.
+  if (!/^[0-9a-fA-F]+$/.test(h)) return { ...BAD_HEX_RGB }
   const full =
     h.length === 3
       ? h
@@ -196,33 +205,54 @@ function normalizeRatios(ratios: number[]): number[] {
   return out
 }
 
+/** CIE L* where the TD estimate's lightness curve has a point. */
+const TD_ESTIMATE_L = [20, 35, 50, 65, 80, 90, 100]
+/** ln(TD mm) of a neutral grey at each of those L*. */
+const TD_ESTIMATE_LOG_TD = [-1.5408, -0.4432, -0.2678, -0.1353, 0.4049, 1.091, 0.6453]
+/** Added to ln(TD) per 100 of chroma (C*), which counts up to TD_ESTIMATE_CHROMA_CAP. */
+const TD_ESTIMATE_LOG_PER_CHROMA = 3.433
+const TD_ESTIMATE_CHROMA_CAP = 40
 /**
- * Estimate TD (mm) when unscanned. Typical TD-1S range is roughly 0.2–8+.
- * Near-black / dark-neutral filaments are treated as opaque (TD-1 often ~0.3–0.5);
- * bright pastels transmit more. Prefer a real TD-1 reading when available.
+ * Added to ln(TD) by material: PETG reads about 1.4× as translucent as PLA of
+ * the same colour, ABS about 0.77×. Other materials had too few library
+ * readings to tell apart from PLA (TPU's factor made cross-validation worse).
  */
-export function estimateTd(colorHex: string): number {
-  const { r, g, b } = hexToRgb(colorHex)
-  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-  const max = Math.max(r, g, b) / 255
-  const min = Math.min(r, g, b) / 255
-  const sat = max === 0 ? 0 : (max - min) / max
+const TD_ESTIMATE_LOG_MATERIAL: Partial<Record<MaterialFamily, number>> = {
+  PETG: 0.3549,
+  ABS: -0.2668,
+}
 
-  // Pure / near-black: old formula gave ~1.15 because (1-sat) fires when sat=0.
-  if (max <= 0.06) return 0.35
-  // Dark neutrals (charcoal / printer blacks) stay opaque — TD-1 often ~0.3–0.6.
-  if (max <= 0.22 && sat <= 0.2) return Math.max(0.3, 0.28 + max * 1.2)
-
-  // Scale the desaturation boost by luma so mid grays don't inflate TD the way
-  // light pastels should.
-  const td = 0.3 + luma * 4.8 + (1 - sat) * 0.9 * luma
-  return Math.max(0.25, Math.min(6, td))
+/**
+ * Estimate TD (mm) from colour and material, for filaments without a TD-1
+ * reading. `material` is the filament's material as typed or listed ("PLA",
+ * "Silk PLA", "PETG-CF"…); missing means PLA.
+ *
+ * Fitted (median regression on ln TD, smoothed) to the 692 FilamentColors.xyz
+ * swatches with a TD in public/data. Darker colours are more opaque, whites a
+ * little less translucent than light tints, and greys far more opaque than
+ * vivid colours of the same lightness (chroma raises TD up to C* 40).
+ * Cross-validated, half of estimates are within 2× of the real TD and the
+ * median error is about 1.3 mm: colour can't see silk, metallic or
+ * translucent filaments. Prefer a real TD-1 reading when available.
+ */
+export function estimateTd(colorHex: string, material?: string): number {
+  const { L, a, b } = rgbToLab(hexToRgb(colorHex))
+  const knots = TD_ESTIMATE_L
+  const l = Math.max(knots[0], Math.min(knots[knots.length - 1], Number.isFinite(L) ? L : 50))
+  let k = 0
+  while (k < knots.length - 2 && l > knots[k + 1]) k++
+  const t = (l - knots[k]) / (knots[k + 1] - knots[k])
+  const logTd = TD_ESTIMATE_LOG_TD[k] * (1 - t) + TD_ESTIMATE_LOG_TD[k + 1] * t
+  const chroma = Math.min(Math.hypot(a, b), TD_ESTIMATE_CHROMA_CAP)
+  const byMaterial = (material && TD_ESTIMATE_LOG_MATERIAL[materialFamily(material)]) || 0
+  const td = Math.exp(logTd + (TD_ESTIMATE_LOG_PER_CHROMA * chroma) / 100 + byMaterial)
+  return Math.max(0.15, Math.min(12, Number.isFinite(td) ? td : 1))
 }
 
 export function filamentTd(filament: Filament): number {
   return filament.td != null && Number.isFinite(filament.td) && filament.td > 0
     ? filament.td
-    : estimateTd(filament.color)
+    : estimateTd(filament.color, filament.material)
 }
 
 /**
@@ -455,13 +485,15 @@ export function selectMixesForPixels(
   rgba: ArrayLike<number>,
   palette: FilamentMix[],
   maxColors: number,
+  /** Per pixel: blend layers the shell has there (see blendLayersAt). Omit = no limit. */
+  layers?: ArrayLike<number>,
 ): FilamentMix[] {
   if (palette.length === 0) return []
   const n = Math.max(1, Math.min(maxColors, palette.length))
   if (n >= palette.length) return palette
   const pureIdx = palette.flatMap((m, i) => (m.isPure ? [i] : []))
   if (n <= pureIdx.length) return pureIdx.slice(0, n).map((i) => palette[i])
-  return selectMixIndicesForPixels(rgba, palette, n).map((i) => palette[i])
+  return selectMixIndicesForPixels(rgba, palette, n, layers).map((i) => palette[i])
 }
 
 /** Small RGBA samples of sticker images, least recently used first (16 KB each). */
@@ -499,6 +531,9 @@ function sampleImagePixels(imageDataUrl: string, size: number): Promise<Uint8Cla
   return entry
 }
 
+/** Distance standing for "can't print here": far beyond any real colour gap. */
+const UNPRINTABLE_DIST = 1e6
+
 /**
  * Greedy mix choice for RGBA pixels (pure, testable core of
  * selectMixesForImage). Returns palette indices in palette order.
@@ -507,6 +542,11 @@ export function selectMixIndicesForPixels(
   rgba: ArrayLike<number>,
   palette: FilamentMix[],
   n: number,
+  /**
+   * Per pixel: blend layers the shell has there (see blendLayersAt). A mix
+   * only counts for pixels that have the layers to print it. Omit = no limit.
+   */
+  layers?: ArrayLike<number>,
 ): number[] {
   const selected = new Set<number>()
   palette.forEach((m, i) => {
@@ -514,24 +554,33 @@ export function selectMixIndicesForPixels(
   })
   if (selected.size >= n || selected.size >= palette.length) return [...selected].sort((a, b) => a - b)
 
-  // Histogram of opaque pixels on a 5-bit grid keeps the work small.
-  const hist = new Map<number, { rgb: Rgb; count: number }>()
+  // Histogram of opaque pixels on a 5-bit grid (and layer count) keeps the work small.
+  const hist = new Map<number, { rgb: Rgb; layers: number; count: number }>()
   for (let o = 0; o + 3 < rgba.length; o += 4) {
     if (rgba[o + 3] < 24) continue
-    const key = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)
+    const L = layers
+      ? Math.max(1, Math.min(UNLIMITED_LAYERS, Math.round(layers[o / 4] ?? UNLIMITED_LAYERS)))
+      : UNLIMITED_LAYERS
+    const key = (((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)) * 16 + L
     const h = hist.get(key)
     if (h) h.count++
-    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, count: 1 })
+    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, layers: L, count: 1 })
   }
   const bins = [...hist.values()]
   const binLab = bins.map((b) => rgbToOklab(b.rgb))
   const palLab = palette.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
+  const printable = layers ? printableByLayers(palette) : null
 
-  // Every greedy round reads the same bin → palette distances: work them out once.
+  // Every greedy round reads the same bin → palette distances: work them out
+  // once. A mix the bin's layers can't print is out of reach there.
   const P = palette.length
   const table = new Float64Array(bins.length * P)
   for (let bi = 0; bi < bins.length; bi++) {
-    for (let pi = 0; pi < P; pi++) table[bi * P + pi] = Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+    const ok = printable?.[bins[bi].layers]
+    for (let pi = 0; pi < P; pi++) {
+      table[bi * P + pi] =
+        ok && !ok[pi] ? UNPRINTABLE_DIST : Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+    }
   }
   const dist = (bi: number, pi: number) => table[bi * P + pi]!
   const best = bins.map((_, bi) => {
@@ -561,7 +610,182 @@ export function selectMixIndicesForPixels(
     for (let bi = 0; bi < bins.length; bi++) best[bi] = Math.min(best[bi], dist(bi, bestIdx))
   }
 
+  const pure = palette.map((m) => m.isPure)
+  const counts = bins.map((b) => b.count)
+  refineBySwaps(selected, pure, counts, dist, P)
+  guardAccents(selected, pure, counts, binLab, dist, P)
   return [...selected].sort((a, b) => a - b)
+}
+
+/** Each bin's nearest and second-nearest chosen mix. */
+function nearestTwo(
+  selected: Set<number>,
+  binCount: number,
+  dist: (bi: number, pi: number) => number,
+) {
+  const near = new Int32Array(binCount)
+  const d1 = new Float64Array(binCount)
+  const d2 = new Float64Array(binCount)
+  // An array, not the Set: iterating a Set per bin was most of the time.
+  const chosen = [...selected]
+  for (let bi = 0; bi < binCount; bi++) {
+    let a = Infinity
+    let b = Infinity
+    let ai = -1
+    for (const pi of chosen) {
+      const d = dist(bi, pi)
+      if (d < a) {
+        b = a
+        a = d
+        ai = pi
+      } else if (d < b) b = d
+    }
+    near[bi] = ai
+    d1[bi] = a
+    d2[bi] = b
+  }
+  return { near, d1, d2 }
+}
+
+/** Unused mixes each swap sweep tries: the ones that would help most if added. */
+const SWAP_CANDIDATES = 32
+
+/**
+ * Swap pass after the greedy choice: for each chosen mix (pures stay, they
+ * are physical slots), try unused mixes in its place and keep the swap that
+ * lowers the image's total error most. The greedy order fixes early picks
+ * that later ones made redundant; two sweeps catch most of it. Each sweep
+ * tries the SWAP_CANDIDATES unused mixes that would lower the error most if
+ * added, not all of them: the rest can't beat those once one is removed
+ * (more than rarely), and trying every one made large palettes slow.
+ */
+function refineBySwaps(
+  selected: Set<number>,
+  pure: boolean[],
+  counts: number[],
+  dist: (bi: number, pi: number) => number,
+  P: number,
+) {
+  const B = counts.length
+  for (let sweep = 0; sweep < 2; sweep++) {
+    let changed = false
+    const { d1: now } = nearestTwo(selected, B, dist)
+    const gains: { c: number; gain: number }[] = []
+    for (let c = 0; c < P; c++) {
+      if (selected.has(c)) continue
+      let gain = 0
+      for (let bi = 0; bi < B; bi++) {
+        const d = dist(bi, c)
+        if (d < now[bi]!) gain += (now[bi]! - d) * counts[bi]!
+      }
+      gains.push({ c, gain })
+    }
+    gains.sort((a, b) => b.gain - a.gain)
+    const candidates = gains.slice(0, SWAP_CANDIDATES).map((g) => g.c)
+    for (const s of [...selected]) {
+      if (pure[s]) continue
+      const { near, d1, d2 } = nearestTwo(selected, B, dist)
+      // Error of each bin once s is gone.
+      const without = new Float64Array(B)
+      for (let bi = 0; bi < B; bi++) without[bi] = near[bi] === s ? d2[bi]! : d1[bi]!
+      let bestDelta = -1e-9
+      let bestC = -1
+      for (const c of candidates) {
+        if (selected.has(c)) continue
+        let delta = 0
+        for (let bi = 0; bi < B; bi++) {
+          const nd = Math.min(without[bi]!, dist(bi, c))
+          delta += (nd - d1[bi]!) * counts[bi]!
+        }
+        if (delta < bestDelta) {
+          bestDelta = delta
+          bestC = c
+        }
+      }
+      if (bestC >= 0) {
+        selected.delete(s)
+        selected.add(bestC)
+        changed = true
+      }
+    }
+    if (!changed) break
+  }
+}
+
+/** Least share of the image (by area) a colour needs to be sure of a slot. */
+export const ACCENT_SHARE = 0.003
+/** How far (OKLab ×100) an accent may be from its nearest chosen mix before it gets its own. */
+export const ACCENT_ERROR = 5
+/** Colours this close (OKLab ×100) to a candidate accent count as around it. */
+export const ACCENT_NEIGHBOURHOOD = 4
+
+/**
+ * Accent colours: total error weights colours by area, so a small but
+ * distinct colour (a thin outline, a logo's dot of colour) can lose its slot
+ * to finer steps in a large area. Any colour bin with at least ACCENT_SHARE
+ * of the image that is still more than ACCENT_ERROR from every chosen mix
+ * gets the mix nearest it, in place of the chosen mix whose loss costs
+ * least. Only colours that stand out count: a bin whose near colours
+ * (within ACCENT_NEIGHBOURHOOD) hold fewer pixels than it does. A solid
+ * accent is such a peak; a step of a gradient, or the in-between colours of
+ * soft edges, have as much colour all round them and don't qualify.
+ */
+function guardAccents(
+  selected: Set<number>,
+  pure: boolean[],
+  counts: number[],
+  binLab: Lab[],
+  dist: (bi: number, pi: number) => number,
+  P: number,
+) {
+  const B = counts.length
+  const total = counts.reduce((a, b) => a + b, 0)
+  if (!total) return
+  const guarded = new Set<number>()
+  const order = counts
+    .map((c, bi) => ({ c, bi }))
+    .filter((x) => x.c / total >= ACCENT_SHARE)
+    .filter(({ c, bi }) => {
+      let around = 0
+      for (let bj = 0; bj < B; bj++) {
+        if (bj !== bi && labDistSq(binLab[bi]!, binLab[bj]!) < ACCENT_NEIGHBOURHOOD ** 2) around += counts[bj]!
+      }
+      return around < c
+    })
+    .sort((a, b) => b.c - a.c)
+  for (const { bi } of order) {
+    const { near, d1, d2 } = nearestTwo(selected, B, dist)
+    if (d1[bi]! <= ACCENT_ERROR) continue
+    let c = -1
+    let cd = Infinity
+    for (let pi = 0; pi < P; pi++) {
+      const d = dist(bi, pi)
+      if (d < cd) {
+        cd = d
+        c = pi
+      }
+    }
+    // Only worth a slot if a mix really is much closer.
+    if (c < 0 || selected.has(c) || cd > d1[bi]! * 0.6) continue
+    let drop = -1
+    let dropCost = Infinity
+    for (const s of selected) {
+      if (pure[s] || guarded.has(s)) continue
+      let cost = 0
+      for (let bj = 0; bj < B; bj++) {
+        if (near[bj] !== s) continue
+        cost += (Math.min(d2[bj]!, dist(bj, c)) - d1[bj]!) * counts[bj]!
+      }
+      if (cost < dropCost) {
+        dropCost = cost
+        drop = s
+      }
+    }
+    if (drop < 0) continue
+    selected.delete(drop)
+    selected.add(c)
+    guarded.add(c)
+  }
 }
 
 /** Posterize an image onto a mix palette; returns a PNG data URL (apparent colors). */
@@ -586,7 +810,7 @@ export async function posterizeImageToMixes(
   const nearest = new Map<number, number>()
 
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 24) continue
+    if (data[i + 3] < PRINT_ALPHA_MIN) continue
     const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
     let idx = nearest.get(key)
     if (idx == null) {

@@ -2,6 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { MIN_FILAMENTS, setupShortName } from '../../lib/printerSetups'
 
+/** The slicer, printer and setup "Keep all" was pressed for, kept in this browser. */
+const ACCEPTED_KEY = 'spoolmark-keep-all-filaments'
+
+function loadAccepted(): string | null {
+  try {
+    return localStorage.getItem(ACCEPTED_KEY)
+  } catch {
+    return null
+  }
+}
+
+function saveAccepted(key: string) {
+  try {
+    localStorage.setItem(ACCEPTED_KEY, key)
+  } catch {
+    // Storage may be unavailable (private mode); it just won't be remembered.
+  }
+}
+
 /**
  * Pops up when more filaments are loaded than the printer's filament setup
  * holds: tick the ones to keep and remove the rest, keep them all (swapped by
@@ -11,9 +30,10 @@ export function TooManyFilamentsDialog({ store }: { store: AppStore }) {
   const over = store.filaments.length > store.filamentCapacity
   /**
    * Printer + setup whose capacity the user chose to go over ("Keep all"):
-   * no more pop-ups for it until another printer or setup is picked.
+   * no more pop-ups for it until another printer or setup is picked, also
+   * after a reload.
    */
-  const [accepted, setAccepted] = useState<string | null>(null)
+  const [accepted, setAccepted] = useState<string | null>(() => loadAccepted())
   const setupKey = `${store.slicerTarget}|${store.printerId}|${store.filamentSetupId}`
   const show = over && accepted !== setupKey
   /** Filaments ticked to keep; null until one is ticked or unticked. */
@@ -41,6 +61,7 @@ export function TooManyFilamentsDialog({ store }: { store: AppStore }) {
   const keepAll = () => {
     setChoice(null)
     setAccepted(setupKey)
+    saveAccepted(setupKey)
     store.setStatus(
       `Keeping all ${store.filaments.length} filaments · more than the ${store.filamentCapacity} the setup holds`,
     )

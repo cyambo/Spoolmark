@@ -10,6 +10,9 @@ export interface BugReportInfo {
   version: string
   commit: string
   slicerTarget: string
+  /** Layer height and Sub-layers: the layer limit on mixes (not Prusa). */
+  layerHeightMm: number
+  mixSublayers: boolean
   modelKind: string | null
   stickerCount: number
   filamentCount: number
@@ -26,6 +29,9 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Browser: ${info.userAgent}`,
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
     `Slicer target: ${info.slicerTarget}`,
+    ...(info.slicerTarget !== 'prusa'
+      ? [`Mix layers: ${info.layerHeightMm} mm, sub-layers ${info.mixSublayers ? 'on' : 'off'}`]
+      : []),
     `Filaments: ${info.filamentCount}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
     `Stickers: ${info.stickerCount}`,

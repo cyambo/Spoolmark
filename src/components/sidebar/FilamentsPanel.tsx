@@ -18,6 +18,7 @@ import {
   myFilamentsFile,
 } from '../../lib/myFilaments'
 import { MyFilamentsPicker } from './MyFilaments'
+import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
 
@@ -191,7 +192,7 @@ export function FilamentsPanel({
   const [manualTd, setManualTd] = useState('')
   const serialOk = isWebSerialSupported()
   const unloadedMine = store.myFilaments.filter((m) => !findLoadedFilament(store.filaments, m))
-  const full = store.filaments.length >= 16
+  const full = store.filaments.length >= MAX_FILAMENTS
   const pickObjectFilament = (value: string) => {
     if (!value.startsWith(MY_OPTION)) {
       store.setBaseFilamentId(value)
@@ -233,7 +234,7 @@ export function FilamentsPanel({
 
   const mixPaletteSize = useMemo(
     () =>
-      buildFilamentMixPalette(store.filaments, 32, {
+      buildFilamentMixPalette(store.filaments, MAX_MIX_COLORS, {
         objectFilament,
         thicknessMm: store.selectedSticker ? stickerMatchThicknessMm(store.selectedSticker) : 0.4,
       }).length,
@@ -241,8 +242,8 @@ export function FilamentsPanel({
   )
 
   const addManual = () => {
-    if (store.filaments.length >= 16) {
-      store.setStatus('Maximum 16 filaments')
+    if (store.filaments.length >= MAX_FILAMENTS) {
+      store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
       return
     }
     const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
@@ -267,6 +268,22 @@ export function FilamentsPanel({
 
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
+      {store.filamentsNeedSetup && (
+        <div className="setup-callout" role="note">
+          <p>
+            <strong>Set these to your spools first.</strong> Sticker colours are mixed from them,
+            so the preview only looks like your print once they match. These are the starter
+            White, Black and Red.
+          </p>
+          <p className="hint">
+            Change a name or colour, add filaments below, or load one of your{' '}
+            <strong>Saved printers</strong>.
+          </p>
+          <button type="button" className="btn ghost" onClick={() => store.confirmFilaments()}>
+            These are my filaments
+          </button>
+        </div>
+      )}
       {store.printer && store.filamentSetup && (
         <p className={`hint${store.filaments.length > store.filamentCapacity ? ' warn' : ''}`}>
           {store.filaments.length > store.filamentCapacity
@@ -341,6 +358,11 @@ export function FilamentsPanel({
               className="btn ghost icon"
               onClick={() => store.removeFilament(f.id)}
               aria-label="Remove filament"
+              title={
+                store.filaments.length <= 2
+                  ? 'Spoolmark needs at least two filaments: add another first, or edit this one'
+                  : 'Remove filament'
+              }
               disabled={store.filaments.length <= 2}
             >
               ×
@@ -365,7 +387,7 @@ export function FilamentsPanel({
         ))}
       </datalist>
 
-      {store.filaments.length < 16 && (
+      {store.filaments.length < MAX_FILAMENTS && (
         <div className="row">
           <input placeholder="Name" value={manualName} onChange={(e) => setManualName(e.target.value)} />
           <input type="color" value={manualColor} onChange={(e) => setManualColor(e.target.value)} />
@@ -384,7 +406,7 @@ export function FilamentsPanel({
       <MyFilamentsPicker
         entries={store.myFilaments}
         loaded={store.filaments}
-        disabled={scanning || store.filaments.length >= 16}
+        disabled={scanning || store.filaments.length >= MAX_FILAMENTS}
         onAdd={(entry) => void addMyFilament(store, entry)}
         onHelp={() => onHelp('myfilaments')}
         manage={{
@@ -419,7 +441,7 @@ export function FilamentsPanel({
       />
 
       <FilamentLibraryPicker
-        disabled={scanning || store.filaments.length >= 16}
+        disabled={scanning || store.filaments.length >= MAX_FILAMENTS}
         addedIds={store.filaments.map((f) => f.libraryId)}
         onAdd={(filament) => void addLibraryFilament(store, filament)}
         onStatus={(message) => store.setStatus(message)}
@@ -435,7 +457,7 @@ export function FilamentsPanel({
         type="button"
         className="btn secondary"
         onClick={() => void scanTd1s()}
-        disabled={!serialOk || scanning || store.filaments.length >= 16}
+        disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
         title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
       >
         {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}

@@ -17,11 +17,11 @@ export type FilamentSetup = {
   slots: number
 }
 
-/** Most filaments a project can have. */
-export const MAX_FILAMENTS = 16
-/** Fewest: the object plus one sticker colour. */
-export const MIN_FILAMENTS = 2
-/** Setup id for "any number of filaments, set with the slider". */
+import { MAX_FILAMENTS, MIN_FILAMENTS } from './limits'
+
+export { MAX_FILAMENTS, MIN_FILAMENTS }
+
+/** Setup id for "any number of filaments", added and removed in the Filaments panel. */
 export const CUSTOM_SETUP = 'custom'
 
 function plural(n: number, word: string) {

@@ -15,8 +15,12 @@
  *   area join the neighbouring colour they share the longest border with.
  *   The same islands the print check calls specks: too small to print as
  *   their colour, and each one still costs a tool change.
+ * - Halo clean-up, with the speck clean-up: a line one or two cells wide of
+ *   a colour that lies between the two colours either side of it (what a
+ *   soft edge between red and white matches to: a pink seam) takes the
+ *   nearer of the two.
  */
-import { oklabToRgb, rgbToOklab } from './color'
+import { oklabToRgb, rgbToOklab, type Lab } from './color'
 
 /** Highest Smoothing setting (passes of the edge-preserving filter). */
 export const MAX_SMOOTHING = 4
@@ -284,6 +288,133 @@ export function mergeSpecks(
       changed = true
     }
     if (!changed) break
+  }
+  return out
+}
+
+/** Widest in-between seam (cells) the halo clean-up removes. */
+export const HALO_MAX_CELLS = 2
+
+/**
+ * Remove halos: cells in a run of at most `maxCells` of one colour, across
+ * which the colour changes from A on one side to B on the other, where the
+ * run's colour lies between A and B (going through it is hardly longer than
+ * going straight from A to B). Each such cell takes A or B, whichever its
+ * colour is nearer. A thin stroke of its own colour (white text on red, a
+ * dark outline between two light colours) isn't between its neighbours and
+ * stays. `colours`: per label, its printed colour in OKLab (×100).
+ */
+export function cleanHalos(
+  labels: ArrayLike<number>,
+  gridW: number,
+  gridH: number,
+  colours: readonly Lab[],
+  maxCells = HALO_MAX_CELLS,
+): Int32Array {
+  const out = Int32Array.from(labels)
+  const d = (p: number, q: number) => {
+    const A = colours[p]
+    const B = colours[q]
+    if (!A || !B) return Infinity
+    return Math.hypot(A.L - B.L, A.a - B.a, A.b - B.b)
+  }
+  for (let y = 0; y < gridH; y++) {
+    for (let x = 0; x < gridW; x++) {
+      const i = y * gridW + x
+      const L = labels[i]!
+      if (L < 0) continue
+      for (const [dx, dy] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        // Walk out both ways along the axis to the first other colour.
+        const side = (sx: number, sy: number) => {
+          let steps = 0
+          let xx = x + sx
+          let yy = y + sy
+          while (xx >= 0 && yy >= 0 && xx < gridW && yy < gridH) {
+            const l = labels[yy * gridW + xx]!
+            if (l !== L) return { label: l, steps }
+            steps++
+            if (steps >= maxCells) return null
+            xx += sx
+            yy += sy
+          }
+          return null
+        }
+        const a = side(-dx, -dy)
+        const b = side(dx, dy)
+        if (!a || !b) continue
+        if (1 + a.steps + b.steps > maxCells) continue
+        if (a.label < 0 || b.label < 0 || a.label === b.label) continue
+        const ab = d(a.label, b.label)
+        const al = d(a.label, L)
+        const lb = d(L, b.label)
+        // A real edge between two distinct colours, with L on the way.
+        if (!(ab >= 10) || al >= ab || lb >= ab || al + lb > 1.2 * ab) continue
+        out[i] = al < lb || (al === lb && a.steps <= b.steps) ? a.label : b.label
+        break
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Remove specks and halos from matched labels (see mergeSpecks and
+ * cleanHalos): what a sticker's Remove specks setting runs. Halos first, so
+ * the bits of seam left behind are merged as specks.
+ */
+export function cleanLabels(
+  labels: ArrayLike<number>,
+  grid: { gridW: number; gridH: number; cellW: number; cellH: number },
+  speckMm2: number,
+  colours: readonly Lab[],
+): Int32Array {
+  if (!(speckMm2 > 0)) return Int32Array.from(labels)
+  const noHalos = cleanHalos(labels, grid.gridW, grid.gridH, colours)
+  return mergeSpecks(noHalos, grid.gridW, grid.gridH, speckMm2 / (grid.cellW * grid.cellH))
+}
+
+/**
+ * Cells to choose a sticker's mixes from: the matched cells themselves (no
+ * blending, so a thin outline keeps its colour), on an even stride of at most
+ * `max` × `max` so huge stickers stay quick.
+ */
+export function selectionSample(
+  cells: Uint8ClampedArray,
+  gridW: number,
+  gridH: number,
+  max = 64,
+): Uint8ClampedArray {
+  if (gridW <= max && gridH <= max) return cells
+  const pick = selectionCells(gridW, gridH, max)
+  const out = new Uint8ClampedArray(pick.length * 4)
+  pick.forEach((i, k) => out.set(cells.subarray(i * 4, i * 4 + 4), k * 4))
+  return out
+}
+
+/** The same cells as selectionSample, for one value per cell (blend layers). */
+export function selectionSampleValues(
+  values: Uint8Array,
+  gridW: number,
+  gridH: number,
+  max = 64,
+): Uint8Array {
+  if (gridW <= max && gridH <= max) return values
+  return Uint8Array.from(selectionCells(gridW, gridH, max), (i) => values[i]!)
+}
+
+/** Cell indices selectionSample reads, row by row. */
+function selectionCells(gridW: number, gridH: number, max: number): number[] {
+  const w = Math.min(gridW, max)
+  const h = Math.min(gridH, max)
+  const out: number[] = []
+  for (let y = 0; y < h; y++) {
+    const gy = Math.min(gridH - 1, Math.floor(((y + 0.5) / h) * gridH))
+    for (let x = 0; x < w; x++) {
+      out.push(gy * gridW + Math.min(gridW - 1, Math.floor(((x + 0.5) / w) * gridW)))
+    }
   }
   return out
 }

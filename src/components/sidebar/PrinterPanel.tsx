@@ -16,7 +16,8 @@ import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import type { SlicerTarget } from '../../types'
 import { CustomPrinters } from './CustomPrinters'
 import { SavedPrinters } from './SavedPrinters'
-import { Panel, type OpenHelp } from './ui'
+import { NumInput, Panel, type OpenHelp } from './ui'
+import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
 
 const SLICERS: { id: SlicerTarget; label: string }[] = [
   { id: 'orca', label: 'Orca' },
@@ -164,6 +165,35 @@ export function PrinterPanel({
         Print check measures against the nozzle, and new stickers print one colour cell per nozzle
         line (Detail).
       </p>
+      {store.slicerTarget !== 'prusa' && (
+        <>
+          <label className="inline-label layer-height">
+            Layer height (mm)
+            <NumInput
+              label="Layer height (mm)"
+              value={store.layerHeightMm}
+              min={MIN_LAYER_HEIGHT_MM}
+              max={MAX_LAYER_HEIGHT_MM}
+              step={0.02}
+              onChange={store.setLayerHeightMm}
+            />
+          </label>
+          <label className="inline-label layer-check">
+            <input
+              type="checkbox"
+              checked={store.mixSublayers}
+              onChange={(e) => store.setMixSublayers(e.target.checked)}
+            />
+            Sub-layers (Orca's Mixed color sublayer)
+          </label>
+          <p className="hint">
+            Set these as in your slicer. A mix gives each filament a share of the layers, so a thin
+            sticker on a flat top only has room for coarse mixes (at 0.2 mm, a 0.4 mm sticker gets
+            pure filaments and 50/50). Colours are matched to what each spot can print; walls,
+            thicker stickers or Sub-layers allow finer mixes.
+          </p>
+        </>
+      )}
 
       <dialog
         ref={tooBigDialog}
