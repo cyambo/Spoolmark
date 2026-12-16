@@ -19,7 +19,7 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 
 ## How Spoolmark is different
 
-Spoolmark builds on ideas other people got working first: decals on a 3D model's surface, colours matched using TD (made popular by HueForge for flat layered pictures), and slicers that mix colours by alternating filaments from layer to layer (started by the OrcaSlicer Full Spectrum fork, and now in Orca, Bambu Studio and PrusaSlicer's ColorMix). What Spoolmark adds is one workflow that puts them together for stickers on 3D models:
+Spoolmark is a new way to put stickers on 3D prints. It builds on ideas other people got working first: decals on a 3D model's surface, colours matched using TD (made popular by HueForge for flat layered pictures), and slicers that mix colours by alternating filaments from layer to layer (started by the OrcaSlicer Full Spectrum fork, and now in Orca, Bambu Studio and PrusaSlicer's ColorMix). What Spoolmark adds is one workflow that puts them together for stickers on 3D models:
 
 - **Matched to what's under it.** A sticker on a curved 3D surface is matched to blends of the filaments you have loaded, using each one's TD as it looks over the object filament underneath, not to an ideal palette.
 - **Solid geometry, not paint.** Stickers stand **On top** of the surface or sit **Flush** in it, wrap round cylinders and stop at the rim of thin parts.
@@ -49,7 +49,7 @@ Spoolmark used to have a separate Standard mode for full-color GLB stickers. It 
 
 **Colours panel** (selected sticker): lists the colours the match chose, with their share of the sticker. Set any of them to print as another colour it uses (merge near-duplicates) or as any single filament (force one the match didn't pick). Pins are saved with the sticker and apply to the preview and the 3MF.
 
-## Sticker editing (parity with Layerpaint / Filafy-style flows)
+## Sticker editing
 
 The selected sticker's settings are in five foldable sections, in the order you work: **Place**, **Surface**, **Height**, **Colour** and **Image** (or **Text** for a text sticker). Rarer settings sit under **More**, which names what it holds, and Spoolmark remembers which sections you leave open. A setting that does nothing for this sticker is greyed out with the reason. Every panel and section heading has a **?** that opens the help on just that part.
 
