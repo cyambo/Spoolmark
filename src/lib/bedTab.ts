@@ -2,6 +2,8 @@ import type { PrinterProfile } from './printerProfiles'
 
 /** What the tab on the front of the drawn build plate says. */
 export type BedTabLabel = {
+  /** The maker; empty for a custom printer. */
+  brand: string
   /** The model without the maker's name, or a custom printer's own name. */
   model: string
   /** The nozzle size, "0.4mm". */
@@ -32,9 +34,10 @@ function nozzleText(mm: number): string {
   return `${Number(mm.toFixed(2))}mm`
 }
 
-/** The tab's text for the chosen printer and nozzle, as "X1 Carbon 0.4mm". */
+/** The tab's text for the chosen printer and nozzle, as "Bambu Lab X1 Carbon 0.4mm". */
 export function bedTabLabel(printer: PrinterProfile, nozzleMm: number): BedTabLabel {
   return {
+    brand: printer.custom ? '' : printer.brand,
     model: printer.custom ? printer.label : modelWithoutBrand(printer.label, printer.brand),
     nozzle: nozzleText(nozzleMm),
   }

@@ -635,7 +635,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             With a printer picked, the 3D view draws its build plate to scale under the model,
             with a 10 mm grid, and its build volume (bed width × depth × max height) as a thin
             wireframe box. A tab on the plate's front edge, towards the right, like the one you lift a
-            real plate by, shows the printer model and the size chosen under <strong>Nozzle</strong>. The
+            real plate by, shows the printer maker, model and the size chosen under <strong>Nozzle</strong>. The
             model sits on the plate as the slicer will place it: centred, in its print orientation.
             The box turns orange when the model doesn't fit. Zoom out to see
             the whole bed under a small model. Untick <strong>Show bed in the 3D view</strong> to
