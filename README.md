@@ -73,7 +73,7 @@ The selected sticker's settings are in five foldable sections, in the order you 
 - **Print check** — warns when a sticker has detail or gaps narrower than one nozzle line, colour areas narrower than a line, colour specks too small to print, and flush stickers sunk so deep that less than a line of the model is left behind them (they could cut through a thin part), and mixed colours on faces tilted more than 60° from flat: Orca and Bambu blend a mix by switching filaments layer by layer, which blends on a top face but shows as horizontal stripes on a wall; turning the part so the sticker faces up (**Auto orient** under Export, or in the slicer) fixes it (not checked for PrusaSlicer, which prints each mix as a solid slot). The panel marks the cells on a small map; the sticker list shows ⚠ and the export status names flagged stickers. Pick the nozzle (0.2 / 0.4 / 0.6 / 0.8 mm) under Printer.
 - **Reset view** — identity rotation and scale
 - Esc cancels placement
-- **Theme** — Auto, Light or Dark, at the bottom of the left column
+- **Theme** — Auto, Light or Dark, in the System panel at the bottom of the right column
 - **Help** — the Help button at the top of the left column (or `?`) opens a help screen: getting started, the 3D view, stickers and each of their sections, filaments, printer, export, keyboard shortcuts and privacy. The **?** on a panel or section opens it at that topic.
 - **Phones and tablets** — Spoolmark is made for desktop browsers. On a small screen or a touch-only device it warns once that it isn't optimized for phones and tablets and that some features may not work.
 
@@ -143,7 +143,7 @@ You do **not** need Spaceship Shared Hosting — this app is a static `dist/` si
 
 ### Versions and releases
 
-Spoolmark uses [Semantic Versioning](https://semver.org/). The version in `package.json` is the one source of truth; it is shown at the bottom of the left column and included in bug reports.
+Spoolmark uses [Semantic Versioning](https://semver.org/). The version in `package.json` is the one source of truth; it is shown in the System panel at the bottom of the right column and included in bug reports.
 
 While Spoolmark is an alpha it stays on `0.x`:
 
