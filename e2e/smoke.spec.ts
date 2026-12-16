@@ -20,9 +20,15 @@ function watchErrors(page: Page) {
 }
 
 async function openApp(page: Page) {
-  // Skip the first-visit alpha notice.
-  await page.addInitScript(() => localStorage.setItem('spoolmark.alphaNoticeSeen', '1'))
+  // Skip the first-visit notices and the tour.
+  await page.addInitScript(() => {
+    for (const key of ['spoolmark.alphaNoticeSeen', 'spoolmark.mobileNoticeSeen', 'spoolmark.tourSeen']) {
+      localStorage.setItem(key, '1')
+    }
+  })
   await page.goto('/')
+  // The keyboard shortcuts are live once the app has drawn.
+  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
 }
 
 async function loadModel(page: Page) {
@@ -34,6 +40,8 @@ async function loadModel(page: Page) {
 /** Pick an image and click the middle of the model with it. */
 async function placeSticker(page: Page) {
   await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  // Choose colours shows the image at a few Mix colors settings first.
+  await page.getByRole('button', { name: 'Place sticker' }).click()
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
   const canvas = page.locator('canvas').first()
   const box = (await canvas.boundingBox())!
@@ -91,14 +99,17 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
 
   // Save, start again, open the saved project: the sticker comes back.
   const saved = await download(page, 'Save project')
-  const project1 = JSON.parse(strFromU8(saved.bytes))
+  expect(saved.name).toMatch(/\.spoolmark$/)
+  const savedZip = unzipSync(saved.bytes)
+  const project1 = JSON.parse(strFromU8(savedZip['project.json']!))
   expect(project1.stickers).toHaveLength(1)
-  fs.writeFileSync(test.info().outputPath('saved.spoolmark.json'), saved.bytes)
+  expect(Object.keys(savedZip).some((f) => f.startsWith('model/'))).toBe(true)
+  fs.writeFileSync(test.info().outputPath('saved.spoolmark'), saved.bytes)
   await page.reload()
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await page
-    .locator('input[type=file][accept^=".json"]')
-    .setInputFiles(test.info().outputPath('saved.spoolmark.json'))
+    .locator('input[type=file][accept^=".spoolmark"]')
+    .setInputFiles(test.info().outputPath('saved.spoolmark'))
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
 
