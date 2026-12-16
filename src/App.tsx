@@ -1,3 +1,4 @@
+import { bedTabLabel } from './lib/bedTab'
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { defaultStickerSize } from './lib/loadModelGeometry'
@@ -394,6 +395,7 @@ export default function App() {
                 bed: store.printer.bed,
                 height: printerPreset(store.printer, store.nozzleMm).height,
                 printUp: store.printUp,
+                tab: bedTabLabel(store.printer, store.nozzleMm),
               }
             : null
         }

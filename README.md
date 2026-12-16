@@ -35,7 +35,7 @@ Spoolmark is a new way to put stickers on 3D prints. It builds on ideas other pe
 3. Choose the **object filament** (what the model itself prints in) — sticker matching uses TD + color as they appear over that base
 4. Place any image (PNG / JPEG / WebP / SVG) or typed **text** — the preview **posterizes** to mixes of those filaments
 5. Use the **mix colors** slider (N … 32) to go from pure filaments up to blended mix colors
-6. In the **Printer** panel, choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target, your printer and the nozzle
+6. In the **Printer** panel, choose **Orca**, **Bambu Studio**, or **PrusaSlicer** as the 3MF target, your printer and the nozzle. The 3D view draws that printer's bed under the model, with a tab on its right edge naming the printer, model and nozzle
 7. Export a **3MF** — Orca/Bambu get mixed-filament slots (shared bbs format); Prusa gets solid extruder slots (recipe RGB) plus project metadata
 
 **Test prints** — [`test-prints/`](test-prints/README.md) has ready-to-open projects for checking your printer and filaments: colour swatches, a detail ladder, a thickness ladder, Flush and chamfer depths, a wrapped cylinder, walls against tops, overlapping translucent stickers, a Benchy, a text legibility ladder, Project against Wrap on a dome, Level top, Smoothing and Remove specks, and a part printed on its side. Its README says what each one tests and what to look for. `npm run test-prints` rebuilds them from `scripts/make-test-prints.ts`.
