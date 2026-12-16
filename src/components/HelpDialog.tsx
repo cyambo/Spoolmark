@@ -764,8 +764,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             asks first and cannot be undone.
           </li>
           <li>
-            The last line has the licence (<strong>AGPL-3.0-or-later</strong>),{' '}
-            <strong>Source code</strong>, <strong>Report a bug</strong>, third-party{' '}
+            The last line has the licence (<strong>AGPL-3.0-or-later</strong>), a note that
+            Spoolmark was built with Claude, <strong>Source code</strong>, <strong>Report a bug</strong>, third-party{' '}
             <strong>Notices</strong> and the version you are running.
           </li>
         </ul>
@@ -780,6 +780,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Besides the app itself and the examples you open (both from Spoolmark's own site), the
             one network request is a Google Font you choose to load for a text sticker.
+          </li>
+          <li>
+            Spoolmark is free and open source under the AGPL-3.0-or-later: there is no paid tier,
+            and anything you make with it is yours to use, commercially or not, without
+            attribution. It was built with AI: Claude, Anthropic's coding agent, wrote most of the
+            code, under human direction and testing. <strong>Source code</strong> in the{' '}
+            <strong>System</strong> panel links to it.
           </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).

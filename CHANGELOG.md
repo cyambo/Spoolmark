@@ -78,6 +78,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - No uploads, no account and no third-party calls: fonts and filament data are bundled. The only exception is a Google Font you choose to load ([#50], [#55]).
 - Licensed under **AGPL-3.0-or-later** ([#49]). Third-party licences are followed in the browser build ([#29]). Anything you make with Spoolmark is yours to use.
 - Hosted at [spoolmark.com](https://spoolmark.com) on GitHub Pages ([#23]).
+- The welcome notice, footer, help screen and README say that Spoolmark is free and open source and was built with AI (Claude).
 
 ### Changed during development
 

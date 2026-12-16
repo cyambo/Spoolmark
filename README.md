@@ -2,7 +2,9 @@
 
 I've been seeing creators releasing their 3d printing utilities that serve a real purpose.  I didn't want to pay to put stickers on my prints, or be hobbled by licensing. So, after a bunch of tokens spent, Spoolmark is here.
 
-The code is licensed with the [AGPL3](LICENSE). Plus anything created with Spoolmark is free to use commercially and non-commercially without attribution.
+**Spoolmark was built with AI.** I directed it, tested it and made the design calls; Claude (Anthropic's coding agent) wrote most of the code. `CLAUDE.md` holds the instructions it works from, and commits it wrote carry a `Co-Authored-By: Claude` line.
+
+**Spoolmark is free and open source.** The code is licensed under the [AGPL-3.0](LICENSE), with no paid tier, no account and no tracking. Plus anything created with Spoolmark is free to use commercially and non-commercially without attribution.
 
 Everything runs in your browser: your models and images are never uploaded anywhere, the app makes no calls to third-party services (fonts and filament data are bundled; the one exception is a Google Font you choose to load for a text sticker), and there's no account or sign-up.
 
@@ -15,7 +17,7 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 - **Surface-aware placement** — **Wrap** lays stickers on like vinyl, all the way round a cylinder and right to the rim of thin parts; **Project** casts them straight on. **On top** or **Flush**, with chamfer and **Level top** options.
 - **Stamp like a brush** — every click stamps another copy that inherits the last one's settings; merge them into one group or keep them separate.
 - **One project, several slicers** — 3MF for **Orca**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects, plus a full-colour **GLB** for full-colour printers, print services and renders.
-- **Private and free** — runs entirely in your browser with no account and no uploads. The code is AGPL-3.0, and anything you make with it is yours to use commercially or not, with no attribution.
+- **Private, free and open source** — runs entirely in your browser with no account and no uploads. The code is AGPL-3.0, and anything you make with it is yours to use commercially or not, with no attribution.
 
 ## How Spoolmark is different
 
@@ -191,7 +193,7 @@ Spoolmark is distributed in the hope that it will be useful, but WITHOUT ANY WAR
 
 If you run a modified version of Spoolmark where other people use it over a network (for example on a public website), the AGPL requires you to offer those users the source code of your version. The app's sidebar links to the source; keep that link pointing at your modified code.
 
-Versions released before this change were MIT-licensed; those copies keep their MIT terms.
+Pre-release builds made between 3 November and 11 December 2026 were MIT-licensed; copies from then keep their MIT terms. Every release from 0.1.0 on is AGPL-3.0-or-later.
 
 Third-party libraries shipped in the browser build are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also published as `/THIRD_PARTY_NOTICES.md` with the static build). Regenerate and verify with:
 

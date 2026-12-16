@@ -197,11 +197,11 @@ function SystemPanel({
         Reset Spoolmark
       </button>
       <p className="system-legal">
-        Free software under{' '}
+        Free and open source under{' '}
         <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">
           AGPL-3.0-or-later
         </a>
-        {' · '}
+        {' · Built with Claude · '}
         <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
           Source code
         </a>
