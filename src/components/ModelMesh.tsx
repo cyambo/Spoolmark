@@ -32,6 +32,8 @@ import {
 } from '../lib/loadModelGeometry'
 import { describe3mfImport } from '../lib/load3mf'
 import { describeMeshRepair } from '../lib/meshRepair'
+import { scaleGeometry } from '../lib/modelScale'
+import { PrinterBed, type BedProps } from './PrinterBed'
 
 export type PlaceHit = {
   position: [number, number, number]
@@ -104,6 +106,8 @@ export function ModelMesh({
   onSelectSticker,
   onGeometry,
   onModelNotice,
+  modelScale = 1,
+  bed,
 }: {
   url: string
   kind: ModelKind
@@ -127,6 +131,10 @@ export function ModelMesh({
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   /** Status-bar message about the model itself (load-time repair). */
   onModelNotice?: (message: string) => void
+  /** Model scale (1 = the file's size). */
+  modelScale?: number
+  /** The chosen printer's bed and build volume to draw under the model; null = none. */
+  bed?: BedProps | null
 }) {
   const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -174,7 +182,12 @@ export function ModelMesh({
     () => (rawGeometry ? prepareModelGeometry(rawGeometry) : null),
     [rawGeometry],
   )
-  const prepared = preparedModel?.geometry ?? null
+  const filePrepared = preparedModel?.geometry ?? null
+  // Model scale: everything below (view, stickers, checks, export) works on the scaled copy.
+  const prepared = useMemo(
+    () => (filePrepared ? scaleGeometry(filePrepared, modelScale) : null),
+    [filePrepared, modelScale],
+  )
 
   useEffect(() => {
     if (!preparedModel || !rawGeometry) return
@@ -202,7 +215,13 @@ export function ModelMesh({
     return () => reportGeometry(null)
   }, [prepared])
 
-  useEffect(() => () => prepared?.dispose(), [prepared])
+  useEffect(() => () => filePrepared?.dispose(), [filePrepared])
+  useEffect(
+    () => () => {
+      if (prepared && prepared !== filePrepared) prepared.dispose()
+    },
+    [prepared, filePrepared],
+  )
 
   const hoverHit = placeMode ? hover : null
   // A grouped sticker lights up its whole group: edits apply to every copy.
@@ -304,6 +323,8 @@ export function ModelMesh({
       >
         <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
       </mesh>
+
+      {bed && <PrinterBed geometry={prepared} {...bed} />}
 
       {/* Hidden stickers aren't drawn, but still stack: the ones above them
           keep the lift and colours they print with. */}

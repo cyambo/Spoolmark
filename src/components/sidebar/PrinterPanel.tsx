@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import * as THREE from 'three'
+import type * as THREE from 'three'
+import { bedPlacement } from '../../lib/modelScale'
 import type { AppStore } from '../../hooks/useAppStore'
 import { NOZZLE_OPTIONS_MM } from '../../lib/printCheck'
 import {
@@ -50,9 +51,8 @@ export function PrinterPanel({
     store.setPrinterId(id)
     const p = findPrinter(id, store.slicerTarget, store.customProfiles)
     if (!p || !geometry) return
-    if (!geometry.boundingBox) geometry.computeBoundingBox()
-    const s = geometry.boundingBox!.getSize(new THREE.Vector3())
-    const over = printerOverflow(p, [s.x, s.y, s.z])
+    // As it prints: in its print orientation, at its current scale.
+    const over = printerOverflow(p, bedPlacement(geometry, store.printUp).size)
     if (over.length) setTooBig({ printer: p, over })
   }
 
@@ -135,6 +135,16 @@ export function PrinterPanel({
               }.`}
         </p>
       )}
+      {store.printer && (
+        <label className="inline-label">
+          <input
+            type="checkbox"
+            checked={store.showBed}
+            onChange={(e) => store.setShowBed(e.target.checked)}
+          />
+          Show bed in the 3D view
+        </label>
+      )}
       <CustomPrinters store={store} />
       <p className="hint">Nozzle</p>
       <div className="mode-row" role="group" aria-label="Nozzle">
@@ -178,7 +188,9 @@ export function PrinterPanel({
                 </div>
               ))}
             </dl>
-            <p className="meta">You can still export it.</p>
+            <p className="meta">
+              Scale it down under Model › Size, or export it as it is.
+            </p>
             <button type="submit" className="btn primary wide" autoFocus>
               OK
             </button>

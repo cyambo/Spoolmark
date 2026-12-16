@@ -983,6 +983,25 @@ input[type='color'] {
   align-items: center;
 }
 
+.model-size {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.model-size-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.model-scale-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
 .num-input {
   width: 100%;
   border: 1px solid var(--line);

@@ -89,7 +89,8 @@ export function dragAction(
   return null
 }
 
-export const MIN_VIEW_SCALE = 0.15
+/** Low enough to zoom out to a big printer's whole bed under a small model. */
+export const MIN_VIEW_SCALE = 0.04
 export const MAX_VIEW_SCALE = 8
 
 /** Zoom factor for a wheel or vertical-drag step in pixels (positive = away / smaller). */

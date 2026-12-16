@@ -16,6 +16,7 @@ import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
 import { isSupportedModelFile } from './lib/loadModelGeometry'
 import { clampSize, wrapRotation } from './lib/stickerSize'
+import { printerPreset } from './lib/printerProfiles'
 import './App.css'
 
 const SIDEBAR_MIN = 240
@@ -362,6 +363,16 @@ export default function App() {
         onGeometry={onGeometry}
         onModelNotice={store.setStatus}
         theme={theme.theme}
+        modelScale={store.modelScale}
+        bed={
+          store.printer && store.showBed
+            ? {
+                bed: store.printer.bed,
+                height: printerPreset(store.printer, store.nozzleMm).height,
+                printUp: store.printUp,
+              }
+            : null
+        }
         history={{
           canUndo: store.canUndo,
           canRedo: store.canRedo,

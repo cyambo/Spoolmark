@@ -58,6 +58,14 @@ const sample: SpoolmarkProject = {
   assert.equal(parseProject(JSON.stringify({ ...sample, printUp: 'up' })).printUp, null)
 }
 
+// Model scale is kept; missing, junk or 1 reads as the file's size.
+{
+  assert.equal(parseProject(serializeProject({ ...sample, modelScale: 2.5 })).modelScale, 2.5)
+  assert.equal(parseProject(serializeProject(sample)).modelScale, undefined)
+  assert.equal(parseProject(JSON.stringify({ ...sample, modelScale: 'big' })).modelScale, undefined)
+  assert.equal(parseProject(JSON.stringify({ ...sample, modelScale: -1 })).modelScale, undefined)
+}
+
 {
   let threw = false
   try {

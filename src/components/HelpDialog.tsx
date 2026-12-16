@@ -133,6 +133,19 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             ends it at any step, and <kbd>←</kbd> <kbd>→</kbd> step back and forward.
           </p>
           <p className="hint">
+            <strong>Size (mm)</strong> in the Model panel shows the model's width × depth × height
+            as it prints (in its print orientation). Type a new width, depth or height, or a{' '}
+            <strong>Scale (%)</strong>, and press <kbd>Enter</kbd> to resize the whole model
+            evenly; <strong>100 %</strong> puts it back to the size in the file. Size matters: the
+            nozzle, sticker Detail and heights are real millimetres, so a smaller model gets fewer
+            colour cells per sticker and finer features become harder to print. Stickers move and
+            resize with the model, so each stays where it was; thicknesses and Detail stay as they
+            are. Resizing can't be undone with <strong>Undo</strong> (type the old size back), and
+            ends a sticker move or stamp run in progress. The scale is saved with the project and
+            used by every export. When a printer is picked and the model is bigger than its build
+            volume, the panel says by how much.
+          </p>
+          <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark.json</code> with the model,
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
@@ -547,7 +560,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. Printers you add
             under <strong>Custom printers</strong> are listed first, under Custom, for every
             slicer. If the model is bigger than the printer you pick, a warning says by how much;
-            press OK and export as usual.
+            press OK and export as usual, or resize it under <strong>Size (mm)</strong> in the
+            Model panel.
+          </dd>
+          <dt>Bed in the 3D view</dt>
+          <dd>
+            With a printer picked, the 3D view draws its build plate to scale under the model,
+            with a 10 mm grid, and its build volume (bed width × depth × max height) as a thin
+            wireframe box. The model sits on the plate as the slicer will place it: centred, in its
+            print orientation. The box turns orange when the model doesn't fit. Zoom out to see
+            the whole bed under a small model. Untick <strong>Show bed in the 3D view</strong> to
+            hide it.
           </dd>
           <dt>Custom printers</dt>
           <dd>
