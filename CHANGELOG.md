@@ -23,10 +23,12 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Height: On top or Flush.** **On top** stands the sticker on the surface. **Flush** sinks it in so its top is level with the surface, and overlapping Flush stickers stack down ([#52], [#81], [#94]).
 - **Chamfer** bevels sticker edges ([#57], [#74]). **Level top** builds an On top sticker up on a riser, so its top stays level over lower stickers ([#90]).
 - **Sticker mode:** after adding a sticker, every click stamps another copy that inherits the last one's settings. Stamps don't wrap to the back by default. After a run of stamps, the viewer banner offers **Merge into one** or **Keep separate** ([#64], [#65], [#72], [#73]).
+- **Group with copies…** groups stickers that were kept separate (stamps or duplicates of the same image) after the fact, as if they had been merged when stamped. The selected sticker's settings win.
 - **Place** controls: move, duplicate, delete, width and height with an aspect lock, and rotate in 15° steps. Alt/⌘/Ctrl+scroll resizes while placing or moving ([#13], [#43], [#71]).
 - **Hide** (H) and **Lock** (L) stickers ([#60]).
+- **Brightness**, **Contrast** and **Saturation** in the Image section change how an image's colours read before the match, in the preview and every export, without changing the image.
 - **Image** options: **Flip H/V**, **Replace image**, **Drop bg**, **Drop all white** and **Flatten** ([#43], [#79]). **Drop bg** clears only the light background around the image, so white inside the artwork stays; **Drop all white** clears every near-white pixel.
-- **Undo / redo** for sticker changes ([#43], [#58]).
+- **Undo / redo** for sticker changes, filaments, the object filament and the printer setup (slicer, printer, nozzle, layer height, print orientation) ([#43], [#58]).
 - Transparent images stack: stickers can overlap, with show-through worked out from each filament's TD ([#7], [#27]).
 - A solid sticker preview, with a hover ghost that matches what gets placed ([#68], [#70], [#77]).
 

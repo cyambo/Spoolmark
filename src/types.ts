@@ -75,6 +75,16 @@ export interface FilamentMix {
   isPure: boolean
 }
 
+/**
+ * Image adjustments, each −100 … 100 (0 or missing = unchanged), applied to
+ * the image's pixels before its colours are read (see imageAdjust.ts).
+ */
+export interface ImageAdjust {
+  brightness?: number
+  contrast?: number
+  saturation?: number
+}
+
 export interface Sticker {
   id: string
   name: string
@@ -140,6 +150,12 @@ export interface Sticker {
    * keeps thin strokes. Missing = off.
    */
   smoothing?: number
+  /**
+   * Brightness, Contrast and Saturation for the image, before Smoothing and
+   * the match, in the preview and every export. The stored image itself is
+   * never changed. Missing = unadjusted.
+   */
+  adjust?: ImageAdjust
   /**
    * Remove specks: colour islands smaller than this area (mm²) merge into the
    * neighbouring colour after the match (see mergeSpecks). Missing or 0 = off.

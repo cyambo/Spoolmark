@@ -26,6 +26,8 @@ assert.match(diag, /Browser: TestBrowser\/1\.0 & co/)
 assert.match(diag, /Slicer target: orca/)
 assert.match(diag, /Filaments: 4/)
 assert.match(diag, /Stickers: 3/)
+assert.doesNotMatch(diag, /image adjustments/, 'no adjusted stickers: nothing extra')
+assert.match(bugReportDiagnostics({ ...info, adjustedStickerCount: 2 }), /Stickers: 3, 2 with image adjustments/)
 
 assert.match(diag, /Mix layers: 0\.2 mm, sub-layers off/)
 assert.match(bugReportDiagnostics({ ...info, mixSublayers: true }), /sub-layers on/)

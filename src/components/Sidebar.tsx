@@ -22,6 +22,7 @@ import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 import { BrandLogo } from './BrandLogo'
 import type { AutosaveState } from '../hooks/useAutosave'
+import { isNeutralAdjust } from '../lib/imageAdjust'
 
 /** Scroll the Filaments panel into view and flash it, then focus its first field. */
 function showFilamentsPanel() {
@@ -215,6 +216,7 @@ function SystemPanel({
             mixSublayers: store.mixSublayers,
             modelKind: store.modelKind,
             stickerCount: store.stickers.length,
+            adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
             filamentCount: store.filaments.length,
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),

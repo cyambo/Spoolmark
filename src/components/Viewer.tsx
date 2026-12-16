@@ -95,7 +95,7 @@ export function Viewer({
   onModelNotice?: (message: string) => void
   /** Light or dark app theme: sets the 3D background and empty-stage disc. */
   theme?: ResolvedTheme
-  /** Undo / Redo for sticker changes, shown at the top left of the view. */
+  /** Undo / Redo for stickers, filaments and printer setup, shown at the top left of the view. */
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }
   /** Model scale (1 = the file's size). */
   modelScale?: number
@@ -217,7 +217,7 @@ export function Viewer({
             className="btn ghost"
             disabled={!history.canUndo}
             onClick={history.onUndo}
-            title={`Undo sticker changes (${MOD}+Z)`}
+            title={`Undo (${MOD}+Z): stickers, filaments and printer`}
           >
             Undo
           </button>

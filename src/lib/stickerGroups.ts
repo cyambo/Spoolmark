@@ -23,6 +23,7 @@ export const GROUP_SHARED_KEYS = [
   'wrapDeg',
   'cellMm',
   'smoothing',
+  'adjust',
   'speckMm2',
   'colorPins',
   'solidFilamentId',
@@ -83,15 +84,21 @@ function wrapAngle(a: number): number {
 }
 
 /**
- * Merge these stickers into one new group. They take the first one's shared
- * settings and name, and move together to where the first one sits in the
- * stack. Fewer than two that exist: nothing changes.
+ * Merge these stickers into one new group. They take the shared settings and
+ * name of `leadId` (by default the first of them in the stack), and move
+ * together to where the first one sits in the stack. Fewer than two that
+ * exist: nothing changes.
  */
-export function mergeIntoGroup(stickers: Sticker[], ids: string[], groupId: string): Sticker[] {
+export function mergeIntoGroup(
+  stickers: Sticker[],
+  ids: string[],
+  groupId: string,
+  leadId?: string,
+): Sticker[] {
   const wanted = new Set(ids)
   const members = stickers.filter((s) => wanted.has(s.id))
   if (members.length < 2) return stickers
-  const lead = members[0]!
+  const lead = members.find((s) => s.id === leadId) ?? members[0]!
   const shared: Partial<Sticker> = {}
   for (const k of GROUP_SHARED_KEYS) (shared as Record<string, unknown>)[k] = lead[k]
   // Groups the copies came from lose them; one left on its own is ungrouped.
@@ -181,4 +188,21 @@ export function moveRow(stickers: Sticker[], id: string, delta: number): Sticker
 export function lastInGroup(stickers: Sticker[], id: string): string {
   const ids = groupMemberIds(stickers, id)
   return ids[ids.length - 1] ?? id
+}
+
+/**
+ * The rows a sticker can be grouped with: other stickers and groups showing
+ * the same image (copies stamped and kept separate, or duplicated). A group
+ * shares one image, so different images can't be grouped. Locked ones are
+ * left out: grouping changes their settings.
+ */
+export function groupCandidates(stickers: Sticker[], id: string): StickerRow[] {
+  const s = stickers.find((x) => x.id === id)
+  if (!s) return []
+  return stickerRows(stickers).filter(
+    (row) =>
+      !row.members.some((m) => m.id === id) &&
+      !row.lead.locked &&
+      row.lead.imageDataUrl === s.imageDataUrl,
+  )
 }

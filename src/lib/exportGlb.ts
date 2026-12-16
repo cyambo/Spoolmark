@@ -3,7 +3,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Sticker } from '../types'
 import { assertManifold, prepareBasePart } from './manifold'
 import { buildProjectedTexturedShell, buildRiserFromResolvedLayer } from './projectedStickers'
-import { resolveStandardStack, stickerLevelsTop, type ResolvedStackLayer } from './stickerStack'
+import { adjustedImageDataUrl, resolveStandardStack, stickerLevelsTop, type ResolvedStackLayer } from './stickerStack'
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -36,9 +36,11 @@ async function buildTexturedSticker(
     throw new Error(`Sticker "${sticker.name}" did not project onto the model`)
   }
 
+  // The image as the sticker's Brightness / Contrast / Saturation leave it.
+  const imageUrl = await adjustedImageDataUrl(sticker)
   const texture = await new Promise<THREE.Texture>((resolve, reject) => {
     new THREE.TextureLoader().load(
-      sticker.imageDataUrl,
+      imageUrl,
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace
         t.flipY = false

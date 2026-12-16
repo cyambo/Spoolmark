@@ -36,6 +36,8 @@ import { TextStickerForm } from './TextStickerForm'
 import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } from './ui'
 import { MOD_KEY } from './uiState'
 import { MAX_MIX_COLORS } from '../../lib/limits'
+import { groupCandidates } from '../../lib/stickerGroups'
+import { ADJUST_MAX, isNeutralAdjust, normalizeAdjust, stickerAdjust } from '../../lib/imageAdjust'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -98,6 +100,7 @@ export function StickerEditor({
           </div>
         </div>
       )}
+      {!locked && <GroupWithBar store={store} sticker={sticker} />}
       <label>
         Name
         <input
@@ -651,6 +654,7 @@ function ImageSection({
           </button>
         )}
       </div>
+      <AdjustSliders store={store} sticker={sticker} />
       <More
         id="image"
         names={isText ? 'Drop bg, Drop all white, Flatten, Replace with image' : 'Drop bg, Drop all white, Flatten'}
@@ -693,5 +697,129 @@ function ImageSection({
         </div>
       </More>
     </Section>
+  )
+}
+
+/**
+ * Group with copies: other stickers showing the same image (stamps kept
+ * separate, duplicates) can join this one's group afterwards, as if they had
+ * been merged when stamped. Every candidate starts ticked.
+ */
+function GroupWithBar({ store, sticker }: { store: AppStore; sticker: Sticker }) {
+  const candidates = useMemo(() => groupCandidates(store.stickers, sticker.id), [store.stickers, sticker.id])
+  const [open, setOpen] = useState(false)
+  const [skipped, setSkipped] = useState<Set<string>>(() => new Set())
+  if (!candidates.length) return null
+  const copies = candidates.reduce((n, r) => n + r.members.length, 0)
+  const picked = candidates.filter((r) => !skipped.has(r.lead.id))
+  if (!open) {
+    return (
+      <div className="group-bar group-with-bar">
+        <span className="meta">
+          {copies === 1 ? '1 other sticker uses' : `${copies} other stickers use`} this image.
+        </span>
+        <div className="mode-row">
+          <button type="button" className="btn ghost" onClick={() => setOpen(true)}>
+            Group with copies…
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="group-bar group-with-bar">
+      <span className="meta">
+        Group with these copies. They take this sticker's settings and keep their own place.
+      </span>
+      {candidates.map((r) => (
+        <label key={r.lead.id} className="inline-label">
+          <input
+            type="checkbox"
+            checked={!skipped.has(r.lead.id)}
+            onChange={(e) =>
+              setSkipped((prev) => {
+                const next = new Set(prev)
+                if (e.target.checked) next.delete(r.lead.id)
+                else next.add(r.lead.id)
+                return next
+              })
+            }
+          />
+          {r.lead.name}
+          {r.members.length > 1 ? ` ×${r.members.length}` : ''}
+        </label>
+      ))}
+      <div className="mode-row">
+        <button
+          type="button"
+          className="btn"
+          disabled={!picked.length}
+          onClick={() => {
+            store.groupStickerWith(
+              sticker.id,
+              picked.map((r) => r.lead.id),
+            )
+            setOpen(false)
+          }}
+        >
+          Group
+        </button>
+        <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Brightness, Contrast and Saturation: change how the image's colours read
+ * before the match, without changing the image itself. A drag is one undo step.
+ */
+function AdjustSliders({ store, sticker }: { store: AppStore; sticker: Sticker }) {
+  const adjust = stickerAdjust(sticker)
+  const set = (key: keyof typeof adjust) => (v: number) =>
+    store.updateSticker(sticker.id, { adjust: normalizeAdjust({ ...adjust, [key]: v }) })
+  const label = (name: string, v: number) => `${name} (${v > 0 ? `+${v}` : v === 0 ? 'off' : v})`
+  return (
+    <>
+      <SliderField
+        label={label('Brightness', adjust.brightness)}
+        value={adjust.brightness}
+        min={-ADJUST_MAX}
+        max={ADJUST_MAX}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={set('brightness')}
+      />
+      <SliderField
+        label={label('Contrast', adjust.contrast)}
+        value={adjust.contrast}
+        min={-ADJUST_MAX}
+        max={ADJUST_MAX}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={set('contrast')}
+      />
+      <SliderField
+        label={label('Saturation', adjust.saturation)}
+        value={adjust.saturation}
+        min={-ADJUST_MAX}
+        max={ADJUST_MAX}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={set('saturation')}
+        note="Before matching: changes how the image's colours read, not the image itself."
+      />
+      {!isNeutralAdjust(sticker.adjust) && (
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => store.updateSticker(sticker.id, { adjust: undefined }, { record: true })}
+        >
+          Reset adjustments
+        </button>
+      )}
+    </>
   )
 }
