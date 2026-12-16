@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { buildDirectionFor, useStickerCheck } from '../hooks/useStickerCheck'
+import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
@@ -189,6 +189,8 @@ function SystemPanel({
             version: __APP_VERSION__,
             commit: __APP_COMMIT__,
             slicerTarget: store.slicerTarget,
+            layerHeightMm: store.layerHeightMm,
+            mixSublayers: store.mixSublayers,
             modelKind: store.modelKind,
             stickerCount: store.stickers.length,
             filamentCount: store.filaments.length,
@@ -235,8 +237,14 @@ function StickersPanel({
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
   const build = useMemo(
-    () => buildDirectionFor(store.printUp, store.slicerTarget),
-    [store.printUp, store.slicerTarget],
+    () =>
+      buildDirectionForStore({
+        printUp: store.printUp,
+        slicerTarget: store.slicerTarget,
+        layerHeightMm: store.layerHeightMm,
+        mixSublayers: store.mixSublayers,
+      }),
+    [store.printUp, store.slicerTarget, store.layerHeightMm, store.mixSublayers],
   )
   const selectedCheck = useStickerCheck({
     sticker: store.selectedSticker,

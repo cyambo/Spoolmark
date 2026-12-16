@@ -22,6 +22,7 @@ import { cellColors, cleanLabels, selectionSample } from './cellColors'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from './printCheck'
 import { stickerProjectionRes } from './stickerProjection'
 import { MAX_MIX_COLORS } from './limits'
+import { printableByLayers, UNLIMITED_LAYERS } from './mixLayers'
 
 export type ColourPreviewSettings = {
   maxColors: number
@@ -62,6 +63,11 @@ export async function colourPreview(options: {
   cellMm: number
   nozzleMm: number
   settings: ColourPreviewSettings
+  /**
+   * Blend layers every cell has (the sticker isn't on the model yet, so one
+   * count for all: see blendLayersAt). Omit = no limit.
+   */
+  layers?: number
 }): Promise<ColourPreview> {
   const { image, filaments, objectFilament, thicknessMm, widthMm, heightMm, cellMm, settings } =
     options
@@ -74,7 +80,18 @@ export async function colourPreview(options: {
   })
   const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, settings.maxColors))
   const cells = cellColors(image, gridW, gridH, settings.smoothing)
-  const mixes: FilamentMix[] = selectMixesForPixels(selectionSample(cells, gridW, gridH), palette, k)
+  const sample = selectionSample(cells, gridW, gridH)
+  const L = Math.max(1, Math.min(UNLIMITED_LAYERS, Math.round(options.layers ?? UNLIMITED_LAYERS)))
+  const limited = L < UNLIMITED_LAYERS
+  const mixes: FilamentMix[] = selectMixesForPixels(
+    sample,
+    palette,
+    k,
+    limited ? new Uint8Array(sample.length / 4).fill(L) : undefined,
+  )
+  // Only mixes the layers can print (all of them if none can).
+  const ok = limited ? printableByLayers(mixes)[L]! : null
+  const canPrint = ok && ok.some(Boolean) ? ok : null
   const looks = mixes.map((m) => {
     const hex = apparentOverBase(m.color, objectColor, mixEffectiveTd(m.components, filaments), thicknessMm)
     return { hex, rgb: hexToRgb(hex) }
@@ -99,6 +116,7 @@ export async function colourPreview(options: {
       let bestDist = Infinity
       best = 0
       for (let mi = 0; mi < looks.length; mi++) {
+        if (canPrint && !canPrint[mi]) continue
         const d = matchDistance(target, looks[mi]!.rgb)
         if (d < bestDist) {
           bestDist = d

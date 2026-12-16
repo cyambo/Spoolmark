@@ -256,7 +256,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
-            stamped at; all three settings stay in the sticker's Colour section.{' '}
+            stamped at, as it prints on a face that points up (see Layer height under Printer);
+            all three settings stay in the sticker's Colour section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
             name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>,
             pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
@@ -661,6 +662,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
             (two colour cells per nozzle line). Stickers whose Detail you haven't changed follow it.
+          </dd>
+          <dt>Layer height and Sub-layers</dt>
+          <dd>
+            Orca Slicer and Bambu Studio only: set them as in your slicer. A mix gives each filament
+            a share of the layers, so a sticker only a few layers deep can't show fine mixes. At
+            0.2 mm layers a 0.4 mm sticker on a flat top spans 2 layers: pure filaments and 50/50
+            only. On a wall it spans many layers and every mix prints. Each spot of a sticker is
+            matched only to mixes its layers can print, by how steep it is in the print
+            orientation. For finer mixes on a top, make the sticker thicker, use a lower layer
+            height, or tick <strong>Sub-layers</strong> if your slicer prints mixes in two passes
+            per layer (Orca's Mixed color sublayer). PrusaSlicer prints each mix as its own solid
+            slot, so this doesn't apply there.
           </dd>
           <dt>Saved printers</dt>
           <dd>

@@ -62,6 +62,13 @@ const sample: SpoolmarkProject = {
 {
   assert.equal(parseProject(serializeProject({ ...sample, modelScale: 2.5 })).modelScale, 2.5)
   assert.equal(parseProject(serializeProject(sample)).modelScale, undefined)
+  // Layer settings: kept when set, clamped, absent in older projects.
+  const layered = parseProject(serializeProject({ ...sample, layerHeightMm: 0.12, mixSublayers: true }))
+  assert.equal(layered.layerHeightMm, 0.12)
+  assert.equal(layered.mixSublayers, true)
+  assert.equal(parseProject(JSON.stringify({ ...sample, layerHeightMm: 9 })).layerHeightMm, 0.6)
+  assert.equal(parseProject(serializeProject(sample)).layerHeightMm, undefined)
+  assert.equal(parseProject(JSON.stringify({ ...sample, mixSublayers: 'yes' })).mixSublayers, undefined)
   assert.equal(parseProject(JSON.stringify({ ...sample, modelScale: 'big' })).modelScale, undefined)
   assert.equal(parseProject(JSON.stringify({ ...sample, modelScale: -1 })).modelScale, undefined)
 }

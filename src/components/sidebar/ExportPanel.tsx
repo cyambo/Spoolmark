@@ -2,7 +2,7 @@ import { useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import {
-  buildDirectionFor,
+  buildDirectionForStore,
   stickerFaceSamples,
   stickersWithPrintIssues,
 } from '../../hooks/useStickerCheck'
@@ -42,7 +42,7 @@ export function ExportPanel({
       filaments: store.filaments,
       objectFilament,
       nozzleMm: store.nozzleMm,
-      build: buildDirectionFor(store.printUp, store.slicerTarget),
+      build: buildDirectionForStore(store),
     })
     if (!names.length) return ''
     const list =
@@ -74,6 +74,8 @@ export function ExportPanel({
         printer: store.printer,
         nozzleMm: store.nozzleMm,
         printUp: store.printUp,
+        layerHeightMm: store.layerHeightMm,
+        mixSublayers: store.mixSublayers,
         filename: `${baseName}-stickers.3mf`,
       })
       const warn =

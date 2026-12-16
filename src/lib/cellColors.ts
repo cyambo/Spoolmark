@@ -388,15 +388,32 @@ export function selectionSample(
   max = 64,
 ): Uint8ClampedArray {
   if (gridW <= max && gridH <= max) return cells
+  const pick = selectionCells(gridW, gridH, max)
+  const out = new Uint8ClampedArray(pick.length * 4)
+  pick.forEach((i, k) => out.set(cells.subarray(i * 4, i * 4 + 4), k * 4))
+  return out
+}
+
+/** The same cells as selectionSample, for one value per cell (blend layers). */
+export function selectionSampleValues(
+  values: Uint8Array,
+  gridW: number,
+  gridH: number,
+  max = 64,
+): Uint8Array {
+  if (gridW <= max && gridH <= max) return values
+  return Uint8Array.from(selectionCells(gridW, gridH, max), (i) => values[i]!)
+}
+
+/** Cell indices selectionSample reads, row by row. */
+function selectionCells(gridW: number, gridH: number, max: number): number[] {
   const w = Math.min(gridW, max)
   const h = Math.min(gridH, max)
-  const out = new Uint8ClampedArray(w * h * 4)
+  const out: number[] = []
   for (let y = 0; y < h; y++) {
     const gy = Math.min(gridH - 1, Math.floor(((y + 0.5) / h) * gridH))
     for (let x = 0; x < w; x++) {
-      const gx = Math.min(gridW - 1, Math.floor(((x + 0.5) / w) * gridW))
-      const o = (gy * gridW + gx) * 4
-      out.set(cells.subarray(o, o + 4), (y * w + x) * 4)
+      out.push(gy * gridW + Math.min(gridW - 1, Math.floor(((x + 0.5) / w) * gridW)))
     }
   }
   return out

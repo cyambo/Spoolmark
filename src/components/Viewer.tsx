@@ -1,4 +1,5 @@
 import type { StickerBrush } from '../lib/stickerBrush'
+import type { MixPrintSettings } from '../lib/mixLayers'
 import { Component, Suspense, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -37,6 +38,7 @@ export function Viewer({
   onMoveWheel,
   filaments,
   objectFilament,
+  mixPrint = null,
   fullColor = false,
   onFullColorChange,
   viewResetToken,
@@ -78,6 +80,8 @@ export function Viewer({
   onBrushWheel?: (deltaY: number) => void
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Layer limit on mixes (Orca, Bambu); null = none. */
+  mixPrint?: MixPrintSettings | null
   /** Show stickers in their own image colours instead of the filament preview. */
   fullColor?: boolean
   onFullColorChange?: (fullColor: boolean) => void
@@ -140,6 +144,7 @@ export function Viewer({
                 brush={brush}
                 filaments={filaments}
                 objectFilament={objectFilament}
+                mixPrint={mixPrint}
                 fullColor={fullColor}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}

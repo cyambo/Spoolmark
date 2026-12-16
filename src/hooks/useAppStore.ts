@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { clampLayerHeight, DEFAULT_LAYER_HEIGHT_MM } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
 import {
@@ -105,6 +106,8 @@ const FILAMENT_KEY = 'spoolmark-filaments'
 const SLICER_KEY = 'spoolmark-slicer-target'
 const OBJECT_FILAMENT_KEY = 'spoolmark-object-filament'
 const NOZZLE_KEY = 'spoolmark-nozzle-mm'
+const LAYER_HEIGHT_KEY = 'spoolmark-layer-height-mm'
+const SUBLAYERS_KEY = 'spoolmark-mix-sublayers'
 /** Set once the user says the starter filaments are the ones they have. */
 const FILAMENTS_CONFIRMED_KEY = 'spoolmark.filamentsConfirmed'
 const PRINTER_KEY = 'spoolmark-printer'
@@ -173,6 +176,11 @@ function resolveSetup(printer: PrinterProfile, choice: SetupChoice, count: numbe
 function loadNozzle(): number {
   const v = Number(localStorage.getItem(NOZZLE_KEY))
   return (NOZZLE_OPTIONS_MM as readonly number[]).includes(v) ? v : DEFAULT_NOZZLE_MM
+}
+
+function loadLayerHeight(): number {
+  const raw = localStorage.getItem(LAYER_HEIGHT_KEY)
+  return raw == null ? DEFAULT_LAYER_HEIGHT_MM : clampLayerHeight(Number(raw))
 }
 
 function loadFilaments(): Filament[] {
@@ -362,6 +370,14 @@ export function useAppStore() {
   const [viewResetToken, setViewResetToken] = useState(0)
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
+  /**
+   * Slicer layer height, and whether it prints mixes in two passes per layer
+   * (Orca's "Mixed color sublayer"): how many layers a thin shell has for a
+   * mix's ratios (see mixLayers.ts). Orca and Bambu only.
+   */
+  const [layerHeightMm, setLayerHeightState] = useState(() => loadLayerHeight())
+  const [mixSublayers, setMixSublayers] = useState(() => localStorage.getItem(SUBLAYERS_KEY) === '1')
+  const setLayerHeightMm = useCallback((mm: number) => setLayerHeightState(clampLayerHeight(mm)), [])
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
   /** Printers the user made by hand (bed size and filament count). */
   const [customPrinters, setCustomPrinters] = useState<CustomPrinter[]>(() => loadCustomPrinters())
@@ -548,6 +564,14 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
   }, [nozzleMm])
+
+  useEffect(() => {
+    localStorage.setItem(LAYER_HEIGHT_KEY, String(layerHeightMm))
+  }, [layerHeightMm])
+
+  useEffect(() => {
+    localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
+  }, [mixSublayers])
 
   useEffect(() => {
     localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
@@ -1554,8 +1578,12 @@ export function useAppStore() {
       modelDataUrl,
       printUp,
       ...(modelScale !== 1 ? { modelScale } : {}),
+      layerHeightMm,
+      mixSublayers,
     }
   }, [
+    layerHeightMm,
+    mixSublayers,
     modelScale,
     slicerTarget,
     resolvedBaseFilamentId,
@@ -1624,6 +1652,9 @@ export function useAppStore() {
       setModelUrl(nextUrl)
       setModelKind(nextKind)
       setPrintUpState(project.printUp ?? null)
+      // Older projects have no layer settings: keep the ones in use.
+      if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
+      if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
       modelScaleRef.current = project.modelScale ?? 1
       setModelScaleState(project.modelScale ?? 1)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
@@ -1734,6 +1765,10 @@ export function useAppStore() {
     setStickerSolidFilament,
     nozzleMm,
     setNozzleMm,
+    layerHeightMm,
+    setLayerHeightMm,
+    mixSublayers,
+    setMixSublayers,
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,

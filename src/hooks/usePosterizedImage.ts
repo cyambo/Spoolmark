@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import type { BufferGeometry } from 'three'
 import type { Filament, Sticker } from '../types'
 import { afterInputSettles } from '../lib/inputSettle'
@@ -123,8 +124,10 @@ export function cachedStickerLayer(options: {
   stickerId: string
   filaments: Filament[]
   objectFilament: Filament | null
+  /** Layer limit on mixes (Orca, Bambu); null or omitted = none. */
+  print?: MixPrintSettings | null
 }): Promise<ResolvedStackLayer> {
-  const key = `${stackRequestKey(options.stickers, options.stickerId, options.baseGeometry)}::${filamentRequestKey(options.filaments, options.objectFilament)}`
+  const key = `${stackRequestKey(options.stickers, options.stickerId, options.baseGeometry)}::${filamentRequestKey(options.filaments, options.objectFilament)}::${mixPrintKey(options.print)}`
   const hit = layerCache.get(key)
   if (hit) {
     layerCache.delete(key)
@@ -158,10 +161,12 @@ export function usePosterizedImage(
     stickerId: string
     /** The model the stack is resolved on (null until it has loaded). */
     baseGeometry: BufferGeometry | null
+    /** Layer limit on mixes (Orca, Bambu); null or omitted = none. */
+    print?: MixPrintSettings | null
   },
 ): string {
   const stackKey = stack
-    ? stackRequestKey(stack.stickers, stack.stickerId, stack.baseGeometry)
+    ? `${stackRequestKey(stack.stickers, stack.stickerId, stack.baseGeometry)}::${mixPrintKey(stack.print)}`
     : 'nostack'
   const requestKey = enabled
     ? `${imageKey(imageDataUrl)}::${maxColors}::${filamentRequestKey(filaments, objectFilament)}::${thicknessMm}::${stackKey}`
@@ -186,6 +191,7 @@ export function usePosterizedImage(
         stickerId: stack.stickerId,
         filaments,
         objectFilament,
+        print: stack.print,
       })
       return stackLayerPreviewDataUrl(layer)
     }

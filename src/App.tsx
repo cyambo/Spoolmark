@@ -1,4 +1,5 @@
 import { brushSizeAfterWheel } from './lib/stickerBrush'
+import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -285,6 +286,8 @@ export default function App() {
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
 
   const baseColor = objectFilament?.color ?? '#D8D2C8'
+  // Layer limit on mixes, as the export uses it (see mixLayers.ts).
+  const mixPrint = buildDirectionForStore(store).print
 
   const onDrop = useCallback(
     (e: DragEvent) => {
@@ -374,6 +377,7 @@ export default function App() {
         }
         filaments={store.filaments}
         objectFilament={objectFilament}
+        mixPrint={mixPrint}
         fullColor={fullColor}
         onFullColorChange={setFullColor}
         viewResetToken={store.viewResetToken}

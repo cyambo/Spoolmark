@@ -45,6 +45,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 
 ### Printer and export
 
+- **Layer height** and **Sub-layers** in the Printer panel (Orca and Bambu): colours are matched only to mixes the sticker's layers can print at each spot. A thin sticker on a flat top gets coarse mixes; walls and thicker stickers get fine ones. Saved with the project.
 - **3MF export** for **Orca Slicer**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects. Orca and Bambu get mixed-filament slots; Prusa gets solid extruder slots ([#3], [#6], [#28]).
 - Printer profiles: the 3MF opens with your printer's preset and nozzle selected and the model centred on its bed ([#84]). The printer list is generated from the Orca and Bambu Studio presets: 452 printers from 69 brands ([#98]).
 - **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).

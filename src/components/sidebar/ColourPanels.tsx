@@ -24,6 +24,7 @@ import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { MyFilamentsPicker } from './MyFilaments'
 import type { MyFilament } from '../../lib/myFilaments'
 import { MAX_FILAMENTS } from '../../lib/limits'
+import type { MixPrintSettings } from '../../lib/mixLayers'
 
 export function PosterizePreview({
   imageDataUrl,
@@ -34,6 +35,7 @@ export function PosterizePreview({
   stickers,
   stickerId,
   geometry,
+  print,
 }: {
   imageDataUrl: string
   filaments: AppStore['filaments']
@@ -43,6 +45,8 @@ export function PosterizePreview({
   stickers: AppStore['stickers']
   stickerId: string
   geometry: THREE.BufferGeometry | null
+  /** Layer limit on mixes (Orca, Bambu); null = none. */
+  print: MixPrintSettings | null
 }) {
   const poster = usePosterizedImage(
     imageDataUrl,
@@ -51,7 +55,7 @@ export function PosterizePreview({
     true,
     objectFilament,
     thicknessMm,
-    { stickers, stickerId, baseGeometry: geometry },
+    { stickers, stickerId, baseGeometry: geometry, print },
   )
 
   return (

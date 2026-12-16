@@ -2535,3 +2535,26 @@ button.colour-pick-card:hover {
     animation-timing-function: steps(1, end);
   }
 }
+
+.panel label.layer-height {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.layer-height .num-input {
+  width: 5rem;
+}
+
+.panel label.layer-check {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  text-align: left;
+}
+
+.layer-check input {
+  width: auto;
+  margin: 0;
+}

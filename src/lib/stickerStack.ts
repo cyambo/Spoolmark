@@ -20,6 +20,7 @@ import {
   cellColors,
   cleanLabels,
   selectionSample,
+  selectionSampleValues,
   stickerSmoothing,
   stickerSpeckMm2,
 } from './cellColors'
@@ -39,6 +40,12 @@ import {
 import { applyColorPins, solidFilamentMix } from './colorPins'
 import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
 import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
+import {
+  blendLayersAt,
+  printableByLayers,
+  UNLIMITED_LAYERS,
+  type MixPrintSettings,
+} from './mixLayers'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -516,8 +523,13 @@ export async function resolveFilamentStack(options: {
   stickers: Sticker[]
   filaments: Filament[]
   objectFilament: Filament | null
+  /**
+   * How the slicer lays a mix's layers (Orca, Bambu). Cells only match mixes
+   * their shell has the layers to print. Omit or null = no limit (Prusa).
+   */
+  print?: MixPrintSettings | null
 }): Promise<ResolvedStackLayer[]> {
-  const { baseGeometry, stickers, filaments, objectFilament } = options
+  const { baseGeometry, stickers, filaments, objectFilament, print } = options
   const objectColor = objectFilament?.color ?? '#CCCCCC'
   const resolved: ResolvedStackLayer[] = []
 
@@ -538,9 +550,25 @@ export async function resolveFilamentStack(options: {
     // match reads (and, smoothed, what the mixes are chosen for).
     const smoothing = solid ? 0 : stickerSmoothing(sticker)
     const cellRgba = cellColors(image, field.gridW, field.gridH, smoothing)
+    const centers = fieldCellCenters(field)
+    // Blend layers the shell spans at each cell (all of them without a limit).
+    const cellLayers = new Uint8Array(field.gridW * field.gridH).fill(UNLIMITED_LAYERS)
+    if (print) {
+      for (let i = 0; i < cellLayers.length; i++) {
+        const center = centers[i]
+        if (center) cellLayers[i] = blendLayersAt(thicknessMm, center.n, print)
+      }
+    }
+    // Mixes are chosen from the cells as they print: a blend only earns a
+    // slot where the shell has the layers for it.
     const chosen = solid
       ? [solid]
-      : selectMixesForPixels(selectionSample(cellRgba, field.gridW, field.gridH), basePalette, k)
+      : selectMixesForPixels(
+          selectionSample(cellRgba, field.gridW, field.gridH),
+          basePalette,
+          k,
+          print ? selectionSampleValues(cellLayers, field.gridW, field.gridH) : undefined,
+        )
     // Colour pins: cells matched to a pinned colour print in its target.
     // Matching still runs over the automatic choice only.
     const { mixes, target: pinTarget } = applyColorPins(
@@ -564,8 +592,8 @@ export async function resolveFilamentStack(options: {
 
     const mixTds = mixes.map((m) => mixTd(m, filaments))
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
-    const centers = fieldCellCenters(field)
     const below = layersUnder(sticker, resolved)
+    const printableAt = print ? printableByLayers(mixes.slice(0, autoMixCount)) : null
 
     // Cells mostly sit over a handful of undercolours and repeat pixel
     // colours: work out each mix's printed look per undercolour once, and the
@@ -604,14 +632,19 @@ export async function resolveFilamentStack(options: {
       // no partial coverage on the part. So match what the artist sees (the
       // pixel over the undercolour, by its alpha) against what the shell
       // really prints (the mix over the undercolour at full coverage).
-      const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}`
+      const L = cellLayers[i]!
+      const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}|${L}`
       let match = matchMemo.get(memoKey)
       if (!match) {
         const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
         const options = apparentOver(under)
+        // Only mixes this cell's layers can print; any mix if none can.
+        const ok = printableAt?.[L]
+        const canPrint = ok && ok.some(Boolean) ? ok : null
         let best = 0
         let bestDist = Infinity
         for (let mi = 0; mi < autoMixCount; mi++) {
+          if (canPrint && !canPrint[mi]) continue
           const d = matchDistance(target, options[mi]!.rgb)
           if (d < bestDist) {
             bestDist = d
@@ -713,8 +746,9 @@ export async function resolveStickerLayerInStack(options: {
   stickerId: string
   filaments: Filament[]
   objectFilament: Filament | null
+  print?: MixPrintSettings | null
 }): Promise<ResolvedStackLayer> {
-  const { baseGeometry, stickers, stickerId, filaments, objectFilament } = options
+  const { baseGeometry, stickers, stickerId, filaments, objectFilament, print } = options
   const index = stickerIndex(stickers, stickerId)
   if (index < 0) throw new Error('Sticker not in stack')
   const layers = await resolveFilamentStack({
@@ -722,6 +756,7 @@ export async function resolveStickerLayerInStack(options: {
     stickers: stickers.slice(0, stackResolveEnd(stickers, index) + 1),
     filaments,
     objectFilament,
+    print,
   })
   return layers[index]!
 }

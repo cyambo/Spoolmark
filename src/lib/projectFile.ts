@@ -1,5 +1,6 @@
 import type { Filament, SlicerTarget, Sticker, StickerText } from '../types'
 import { clampModelScale } from './modelScale'
+import { clampLayerHeight } from './mixLayers'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 
 /**
@@ -22,6 +23,10 @@ export interface SpoolmarkProject {
   printUp?: [number, number, number] | null
   /** Model scale (1 or missing = the file's size); the stickers are stored at this scale. */
   modelScale?: number
+  /** Slicer layer height the mixes were matched for (Orca, Bambu). */
+  layerHeightMm?: number
+  /** Two passes per layer for mixes (Orca's "Mixed color sublayer"). */
+  mixSublayers?: boolean
 }
 
 /** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
@@ -193,6 +198,10 @@ export function parseProjectValue(value: unknown): ParsedProject {
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
     printUp: parsePrintUp(raw.printUp),
     ...(parseModelScale(raw.modelScale) !== 1 ? { modelScale: parseModelScale(raw.modelScale) } : {}),
+    ...(typeof raw.layerHeightMm === 'number' && Number.isFinite(raw.layerHeightMm)
+      ? { layerHeightMm: clampLayerHeight(raw.layerHeightMm) }
+      : {}),
+    ...(typeof raw.mixSublayers === 'boolean' ? { mixSublayers: raw.mixSublayers } : {}),
   }
 }
 

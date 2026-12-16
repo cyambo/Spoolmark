@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
-import type { StickerCheck } from '../../hooks/useStickerCheck'
+import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
 import {
   MAX_SMOOTHING,
@@ -503,6 +503,7 @@ function ColourSection({
         stickers={store.stickers}
         stickerId={sticker.id}
         geometry={geometry}
+        print={buildDirectionForStore(store).print}
       />
       <SliderField
         label={`Mix colors (${sticker.maxColors})`}

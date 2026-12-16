@@ -1,6 +1,7 @@
 import type { Filament, FilamentMix } from '../types'
 import { materialFamily, type MaterialFamily } from './materials'
 import { PRINT_ALPHA_MIN } from './limits'
+import { printableByLayers, UNLIMITED_LAYERS } from './mixLayers'
 
 export interface Rgb {
   r: number
@@ -484,13 +485,15 @@ export function selectMixesForPixels(
   rgba: ArrayLike<number>,
   palette: FilamentMix[],
   maxColors: number,
+  /** Per pixel: blend layers the shell has there (see blendLayersAt). Omit = no limit. */
+  layers?: ArrayLike<number>,
 ): FilamentMix[] {
   if (palette.length === 0) return []
   const n = Math.max(1, Math.min(maxColors, palette.length))
   if (n >= palette.length) return palette
   const pureIdx = palette.flatMap((m, i) => (m.isPure ? [i] : []))
   if (n <= pureIdx.length) return pureIdx.slice(0, n).map((i) => palette[i])
-  return selectMixIndicesForPixels(rgba, palette, n).map((i) => palette[i])
+  return selectMixIndicesForPixels(rgba, palette, n, layers).map((i) => palette[i])
 }
 
 /** Small RGBA samples of sticker images, least recently used first (16 KB each). */
@@ -528,6 +531,9 @@ function sampleImagePixels(imageDataUrl: string, size: number): Promise<Uint8Cla
   return entry
 }
 
+/** Distance standing for "can't print here": far beyond any real colour gap. */
+const UNPRINTABLE_DIST = 1e6
+
 /**
  * Greedy mix choice for RGBA pixels (pure, testable core of
  * selectMixesForImage). Returns palette indices in palette order.
@@ -536,6 +542,11 @@ export function selectMixIndicesForPixels(
   rgba: ArrayLike<number>,
   palette: FilamentMix[],
   n: number,
+  /**
+   * Per pixel: blend layers the shell has there (see blendLayersAt). A mix
+   * only counts for pixels that have the layers to print it. Omit = no limit.
+   */
+  layers?: ArrayLike<number>,
 ): number[] {
   const selected = new Set<number>()
   palette.forEach((m, i) => {
@@ -543,24 +554,33 @@ export function selectMixIndicesForPixels(
   })
   if (selected.size >= n || selected.size >= palette.length) return [...selected].sort((a, b) => a - b)
 
-  // Histogram of opaque pixels on a 5-bit grid keeps the work small.
-  const hist = new Map<number, { rgb: Rgb; count: number }>()
+  // Histogram of opaque pixels on a 5-bit grid (and layer count) keeps the work small.
+  const hist = new Map<number, { rgb: Rgb; layers: number; count: number }>()
   for (let o = 0; o + 3 < rgba.length; o += 4) {
     if (rgba[o + 3] < 24) continue
-    const key = ((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)
+    const L = layers
+      ? Math.max(1, Math.min(UNLIMITED_LAYERS, Math.round(layers[o / 4] ?? UNLIMITED_LAYERS)))
+      : UNLIMITED_LAYERS
+    const key = (((rgba[o] >> 3) << 10) | ((rgba[o + 1] >> 3) << 5) | (rgba[o + 2] >> 3)) * 16 + L
     const h = hist.get(key)
     if (h) h.count++
-    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, count: 1 })
+    else hist.set(key, { rgb: { r: rgba[o], g: rgba[o + 1], b: rgba[o + 2] }, layers: L, count: 1 })
   }
   const bins = [...hist.values()]
   const binLab = bins.map((b) => rgbToOklab(b.rgb))
   const palLab = palette.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
+  const printable = layers ? printableByLayers(palette) : null
 
-  // Every greedy round reads the same bin → palette distances: work them out once.
+  // Every greedy round reads the same bin → palette distances: work them out
+  // once. A mix the bin's layers can't print is out of reach there.
   const P = palette.length
   const table = new Float64Array(bins.length * P)
   for (let bi = 0; bi < bins.length; bi++) {
-    for (let pi = 0; pi < P; pi++) table[bi * P + pi] = Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+    const ok = printable?.[bins[bi].layers]
+    for (let pi = 0; pi < P; pi++) {
+      table[bi * P + pi] =
+        ok && !ok[pi] ? UNPRINTABLE_DIST : Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
+    }
   }
   const dist = (bi: number, pi: number) => table[bi * P + pi]!
   const best = bins.map((_, bi) => {

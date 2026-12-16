@@ -5,6 +5,8 @@ const info: BugReportInfo = {
   version: '0.1.0+abc1234',
   commit: 'abc1234',
   slicerTarget: 'orca',
+  layerHeightMm: 0.2,
+  mixSublayers: false,
   modelKind: 'stl',
   stickerCount: 3,
   filamentCount: 4,
@@ -24,6 +26,14 @@ assert.match(diag, /Browser: TestBrowser\/1\.0 & co/)
 assert.match(diag, /Slicer target: orca/)
 assert.match(diag, /Filaments: 4/)
 assert.match(diag, /Stickers: 3/)
+
+assert.match(diag, /Mix layers: 0\.2 mm, sub-layers off/)
+assert.match(bugReportDiagnostics({ ...info, mixSublayers: true }), /sub-layers on/)
+assert.doesNotMatch(
+  bugReportDiagnostics({ ...info, slicerTarget: 'prusa' }),
+  /Mix layers/,
+  'Prusa prints mixes as solid slots: no layer limit to report',
+)
 
 const noModel = bugReportDiagnostics({ ...info, modelKind: null })
 assert.match(noModel, /Model: none loaded/)

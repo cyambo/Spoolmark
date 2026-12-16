@@ -18,6 +18,14 @@ import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
 import type { Td1Scan } from './filamentActions'
 import { MAX_MIX_COLORS } from '../../lib/limits'
+import { blendLayersAt, type MixPrintSettings } from '../../lib/mixLayers'
+import { buildDirectionForStore } from '../../hooks/useStickerCheck'
+
+/** The print's up direction as a normal (file +Z without a layer limit). */
+function upOf(print: MixPrintSettings | null) {
+  const [x, y, z] = print?.up ?? [0, 0, 1]
+  return { x, y, z }
+}
 
 /** Thickness new stickers start at (On top, 0.4 mm): what the match is for. */
 const NEW_STICKER_THICKNESS_MM = 0.4
@@ -118,10 +126,14 @@ export function ColourPickDialog({
   const longEdge = defaultStickerSize(geometry)
   const size = sizeForAspect(longEdge, aspect)
   const cellMm = defaultCellMm(store.nozzleMm)
+  // Not on the model yet: show it as it prints on a face that points up
+  // (the usual place, and the fewest layers for mixes).
+  const print = buildDirectionForStore(store).print
+  const layers = blendLayersAt(NEW_STICKER_THICKNESS_MM, upOf(print), print)
   const requestKey = image
     ? `${image.length}:${image.slice(-64)}|${smoothing}|${speckMm2}|${presets.join(',')}|${filaments
         .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)
-        .join('|')}|${objectFilament?.id ?? ''}|${longEdge}|${cellMm}`
+        .join('|')}|${objectFilament?.id ?? ''}|${longEdge}|${cellMm}|${layers}`
     : null
 
   const build = useEffectEvent(async (key: string, isCancelled: () => boolean) => {
@@ -145,6 +157,7 @@ export function ColourPickDialog({
           cellMm,
           nozzleMm: store.nozzleMm,
           settings,
+          layers,
         })
         if (isCancelled()) return
         list.push({ maxColors, preview, url: previewUrl(preview) })
