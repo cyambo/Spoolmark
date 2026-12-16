@@ -4,6 +4,7 @@ import {
   applyStickerPatch,
   dropSingletonGroups,
   groupMemberIds,
+  groupCandidates,
   mergeIntoGroup,
   moveRow,
   stickerRows,
@@ -98,6 +99,35 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   const one = dropSingletonGroups([sticker('a', { groupId: 'g' }), sticker('b', { groupId: 'h' }), sticker('c', { groupId: 'h' })])
   assert.equal(one[0]!.groupId, undefined)
   assert.equal(one[1]!.groupId, 'h')
+}
+
+// Grouping separate stickers: the lead's settings win, copies of the same image only.
+{
+  const list = [
+    sticker('a', { mode: 'raise', position: [1, 0, 0] }),
+    sticker('x', { imageDataUrl: 'data:other' }),
+    sticker('b', { mode: 'inset', name: 'Logo', position: [2, 0, 0] }),
+    sticker('c', { locked: true }),
+  ]
+  const led = mergeIntoGroup(list, ['a', 'b'], 'g', 'b')
+  assert.deepEqual(ids(led), ['a', 'b', 'x', 'c'], 'the group sits where its first copy was')
+  assert.ok(led.filter((s) => s.groupId === 'g').every((s) => s.mode === 'inset' && s.name === 'Logo'), 'the picked sticker’s settings win')
+  assert.deepEqual(led.find((s) => s.id === 'a')!.position, [1, 0, 0], 'each copy keeps its place')
+
+  assert.deepEqual(
+    groupCandidates(list, 'a').map((r) => r.lead.id),
+    ['b'],
+    'same image only, and not locked ones',
+  )
+  // A group already holding copies is offered as one row; the sticker's own group is not.
+  const grouped = mergeIntoGroup([...list, sticker('d')], ['b', 'd'], 'h')
+  assert.deepEqual(groupCandidates(grouped, 'a').map((r) => r.members.map((m) => m.id)), [['b', 'd']])
+  assert.deepEqual(groupCandidates(grouped, 'd').map((r) => r.lead.id), ['a'])
+  assert.deepEqual(groupCandidates(list, 'gone'), [])
+  // Adding a sticker to an existing group: one group, the old one gone.
+  const joined = mergeIntoGroup(grouped, ['b', 'd', 'a'], 'k', 'b')
+  assert.ok(joined.filter((s) => ['a', 'b', 'd'].includes(s.id)).every((s) => s.groupId === 'k'))
+  assert.ok(!joined.some((s) => s.groupId === 'h'))
 }
 
 console.log('stickerGroups tests passed')

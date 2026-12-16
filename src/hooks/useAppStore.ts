@@ -57,6 +57,7 @@ import {
   dropSingletonGroups,
   groupMemberIds,
   lastInGroup,
+  groupCandidates,
   mergeIntoGroup,
   moveRow,
   ungroup,
@@ -1357,6 +1358,26 @@ export function useAppStore() {
     [commitStickers],
   )
 
+  /**
+   * Group a sticker with other copies of its image (rows picked by any of
+   * their ids), as if they had been merged when stamped. The sticker's own
+   * settings and name win; each copy keeps its place on the model.
+   */
+  const groupStickerWith = useCallback(
+    (id: string, otherIds: string[]) => {
+      const list = stickersRef.current
+      const sticker = list.find((s) => s.id === id)
+      if (!sticker) return
+      const rows = groupCandidates(list, id).filter((r) => r.members.some((m) => otherIds.includes(m.id)))
+      if (!rows.length) return
+      const ids = [...groupMemberIds(list, id), ...rows.flatMap((r) => r.members.map((m) => m.id))]
+      commitStickers((prev) => mergeIntoGroup(prev, ids, crypto.randomUUID(), id))
+      setSelectedStickerId(id)
+      setStatus(`Grouped ${ids.length} copies of ${sticker.name}`)
+    },
+    [commitStickers],
+  )
+
   /** Answer the merge offer from the last stamp run. */
   const resolveMergeOffer = useCallback(
     (merge: boolean, remember = false) => {
@@ -1583,6 +1604,7 @@ export function useAppStore() {
     setStampGrouping,
     mergeStickers,
     ungroupSticker,
+    groupStickerWith,
     brush,
     setBrush,
     baseFilamentId: resolvedBaseFilamentId,

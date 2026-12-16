@@ -281,7 +281,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             or <strong>Keep separate</strong>. Tick <strong>Do this every time</strong> to stop
             asking; <strong>Ask each time</strong> in the brush panel turns the question back on. A
             group is one row in the list: edits apply to every copy. <strong>Ungroup</strong> splits
-            it again.
+            it again. Kept them separate? Select one and click <strong>Group with copies…</strong>{' '}
+            to group it with the other stickers that use the same image; they take its settings and
+            keep their own places.
           </li>
           <li>
             Stickers stack in list order, bottom to top; the ↓ ↑ buttons on a row move it. Where a
