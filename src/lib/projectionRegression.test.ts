@@ -1,7 +1,7 @@
 /**
  * Projection regression snapshot.
  *
- * Projects stickers onto the Benchy fixture and a few primitives,
+ * Projects stickers onto the Benchy and brain fixtures and a few primitives,
  * at seeded placements, sizes, cell sizes, both mappings and two wrap angles,
  * and compares what comes out with `projectionRegression.snap.json`:
  * how many grid samples hit the model, how many cells print, the shell's
@@ -65,6 +65,7 @@ const round = (n: number, step: number) => Math.round(n / step) * step
 function runCases(): Record<string, CaseResult> {
   const models: [string, THREE.BufferGeometry][] = [
     ['benchy', loadStl('public/fixtures/benchy.stl')],
+    ['brain', loadStl('public/fixtures/BrainV3.stl')],
     ['sphere', new THREE.SphereGeometry(30, 64, 48)],
     ['box', new THREE.BoxGeometry(40, 30, 20, 4, 4, 4)],
     ['knot', new THREE.TorusKnotGeometry(25, 7, 160, 24)],

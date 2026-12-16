@@ -24,6 +24,15 @@ browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 - Used unmodified as a test model.
 - CC0 text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
+### Human brain (`public/fixtures/BrainV3.stl`)
+
+- License: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0 International)
+- Author: Jan Vejtasa (@JanVejtasa), "Human brain", a brain scan from MRI
+- Source: https://www.printables.com/model/230891-human-brain
+- Used unmodified as a test model. This file stays under CC BY-SA 4.0; the license
+  covers this model only, not the rest of Spoolmark.
+- License text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
 ## Bundled packages
 
 ### @babel/runtime@7.29.13
