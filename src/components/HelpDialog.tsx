@@ -695,6 +695,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that look on this browser.
           </li>
           <li>
+            <strong>Reset Spoolmark</strong> forgets everything Spoolmark has saved in this browser
+            (your filaments, My filaments, printers, theme, panel layout, and the welcome and tour
+            flags) and reloads the page, closing the current model. It asks first and cannot be
+            undone.
+          </li>
+          <li>
             The last line has the licence (<strong>AGPL-3.0-or-later</strong>),{' '}
             <strong>Source code</strong>, <strong>Report a bug</strong>, third-party{' '}
             <strong>Notices</strong> and the version you are running.
