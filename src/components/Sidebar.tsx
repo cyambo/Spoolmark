@@ -21,6 +21,20 @@ import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 import { BrandLogo } from './BrandLogo'
 import type { AutosaveState } from '../hooks/useAutosave'
 
+/** Scroll the Filaments panel into view and flash it, then focus its first field. */
+function showFilamentsPanel() {
+  const panel = document.querySelector<HTMLElement>('[data-panel="filaments"]')
+  if (!panel) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  panel.classList.remove('panel-flash')
+  // Restart the animation if it is already running.
+  void panel.offsetWidth
+  panel.classList.add('panel-flash')
+  panel.addEventListener('animationend', () => panel.classList.remove('panel-flash'), { once: true })
+  panel.querySelector<HTMLInputElement>('.filament-list .inline-input:not(.meta-input)')?.focus({ preventScroll: true })
+}
+
 const THEME_OPTIONS: [ThemePreference, string, string][] = [
   ['system', 'Auto', 'Follow your browser / system light or dark setting'],
   ['light', 'Light', 'Always use the light theme'],
@@ -248,6 +262,17 @@ function StickersPanel({
 
   return (
     <Panel title="Stickers" help="stickers" onHelp={onHelp}>
+      {store.filamentsNeedSetup && (
+        <div className="setup-callout" role="note">
+          <p>
+            <strong>Set up your filaments first.</strong> How a sticker looks depends on the
+            filaments it is mixed from, and these are still the starter White, Black and Red.
+          </p>
+          <button type="button" className="btn" onClick={showFilamentsPanel}>
+            Set up filaments
+          </button>
+        </div>
+      )}
       <input
         ref={imgInput}
         type="file"

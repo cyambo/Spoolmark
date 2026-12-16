@@ -268,6 +268,22 @@ export function FilamentsPanel({
 
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
+      {store.filamentsNeedSetup && (
+        <div className="setup-callout" role="note">
+          <p>
+            <strong>Set these to your spools first.</strong> Sticker colours are mixed from them,
+            so the preview only looks like your print once they match. These are the starter
+            White, Black and Red.
+          </p>
+          <p className="hint">
+            Change a name or colour, add filaments below, or load one of your{' '}
+            <strong>Saved printers</strong>.
+          </p>
+          <button type="button" className="btn ghost" onClick={() => store.confirmFilaments()}>
+            These are my filaments
+          </button>
+        </div>
+      )}
       {store.printer && store.filamentSetup && (
         <p className={`hint${store.filaments.length > store.filamentCapacity ? ' warn' : ''}`}>
           {store.filaments.length > store.filamentCapacity

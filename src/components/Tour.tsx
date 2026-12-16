@@ -63,8 +63,10 @@ const STEPS: Step[] = [
     title: 'Your filaments',
     body: (
       <p>
-        Set these to the spools you have and choose the <strong>object filament</strong> the model
-        prints in. Sticker colours are matched to these filaments; the panel shows how many your
+        Do this before adding stickers: set these to the spools you have and choose the{' '}
+        <strong>object filament</strong> the model prints in. Sticker colours are mixed from these
+        filaments, so the preview only looks like your print once they match (until then a note
+        here and in the Stickers panel reminds you). The panel shows how many your
         printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
         in <strong>My filaments</strong> and add it to any project later.
       </p>
