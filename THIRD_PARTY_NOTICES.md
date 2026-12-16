@@ -14,6 +14,16 @@ with the MIT no-op stub in `licenses/stubs/sharp-stub` because only the
 browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 `lightningcss` (MPL-2.0) are not redistributed in `dist/`.
 
+## Bundled assets
+
+### 3DBenchy (`public/fixtures/benchy.stl`)
+
+- License: CC0 1.0 Universal (public domain dedication)
+- Author: Creative Tools AB; rights now held by NTI Group, who released it under CC0 in February 2025
+- Homepage: https://www.3dbenchy.com/
+- Used unmodified as a test model.
+- CC0 text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
 ## Bundled packages
 
 ### @babel/runtime@7.29.13
