@@ -20,23 +20,23 @@
   ]
  },
  "benchy#0 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 84,
-  "solid": 14,
-  "tris": 108,
+  "hits": 341,
+  "solid": 199,
+  "tris": 1124,
   "centroid": [
-   -8.46,
-   -4.35,
-   15.21
+   -8.18,
+   -5.4,
+   15.25
   ]
  },
  "benchy#0 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 28,
-  "solid": 4,
-  "tris": 32,
+  "hits": 185,
+  "solid": 148,
+  "tris": 700,
   "centroid": [
-   -8,
-   -4.64,
-   16.28
+   -7.8,
+   -4.82,
+   16.41
   ]
  },
  "benchy#0 8mm 1.2mm-cells project wrap110": {
@@ -60,23 +60,23 @@
   ]
  },
  "benchy#0 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 4,
-  "solid": 0,
-  "tris": 0,
+  "hits": 30,
+  "solid": 16,
+  "tris": 108,
   "centroid": [
-   -8.08,
-   -4.94,
-   16.42
+   -7.98,
+   -4.59,
+   16.16
   ]
  },
  "benchy#0 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 10,
-  "solid": 0,
-  "tris": 0,
+  "hits": 39,
+  "solid": 21,
+  "tris": 124,
   "centroid": [
-   -8.24,
-   -4.91,
-   15.07
+   -7.89,
+   -4.43,
+   15.71
   ]
  },
  "benchy#0 25mm 0.4mm-cells project wrap110": {
@@ -100,23 +100,23 @@
   ]
  },
  "benchy#0 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 387,
-  "solid": 288,
-  "tris": 1444,
+  "hits": 3152,
+  "solid": 2372,
+  "tris": 10624,
   "centroid": [
-   -5.22,
-   -4.19,
-   14.6
+   -5.89,
+   -4,
+   13.16
   ]
  },
  "benchy#0 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 2322,
-  "solid": 1960,
-  "tris": 8632,
+  "hits": 3130,
+  "solid": 2597,
+  "tris": 11092,
   "centroid": [
-   -6.38,
-   -4.9,
-   12.47
+   -5.26,
+   -3.99,
+   13.32
   ]
  },
  "benchy#0 25mm 1.2mm-cells project wrap110": {
@@ -140,23 +140,23 @@
   ]
  },
  "benchy#0 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 11,
-  "solid": 0,
-  "tris": 0,
+  "hits": 218,
+  "solid": 148,
+  "tris": 744,
   "centroid": [
-   -5.55,
-   -5.85,
-   16.49
+   -4.86,
+   -2.9,
+   14.76
   ]
  },
  "benchy#0 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 4,
-  "solid": 1,
-  "tris": 12,
+  "hits": 310,
+  "solid": 176,
+  "tris": 900,
   "centroid": [
-   -8.72,
-   -4.4,
-   15.43
+   -3.28,
+   -4.22,
+   15.46
   ]
  },
  "benchy#0 70mm 0.4mm-cells project wrap110": {
@@ -236,7 +236,7 @@
   "centroid": [
    15.49,
    12.08,
-   18.53
+   18.54
   ]
  },
  "benchy#1 8mm 1.2mm-cells project wrap110": {
@@ -301,22 +301,22 @@
  },
  "benchy#1 25mm 0.4mm-cells wrap wrap110": {
   "hits": 3264,
-  "solid": 2515,
-  "tris": 11244,
+  "solid": 2559,
+  "tris": 11320,
   "centroid": [
-   13.16,
-   9.26,
-   19.02
+   13.24,
+   9.02,
+   19.18
   ]
  },
  "benchy#1 25mm 0.4mm-cells wrap wrap50": {
   "hits": 3264,
-  "solid": 2397,
-  "tris": 10876,
+  "solid": 2421,
+  "tris": 10944,
   "centroid": [
-   12.62,
-   9.81,
-   17.32
+   12.64,
+   9.79,
+   17.16
   ]
  },
  "benchy#1 25mm 1.2mm-cells project wrap110": {
@@ -341,22 +341,22 @@
  },
  "benchy#1 25mm 1.2mm-cells wrap wrap110": {
   "hits": 396,
-  "solid": 267,
-  "tris": 1340,
+  "solid": 275,
+  "tris": 1364,
   "centroid": [
-   12.34,
-   9.29,
-   17.63
+   12.46,
+   9.2,
+   17.57
   ]
  },
  "benchy#1 25mm 1.2mm-cells wrap wrap50": {
   "hits": 396,
-  "solid": 236,
+  "solid": 240,
   "tris": 1252,
   "centroid": [
-   13.64,
-   8.8,
-   18.34
+   13.79,
+   8.42,
+   18.57
   ]
  },
  "benchy#1 70mm 0.4mm-cells project wrap110": {
@@ -420,23 +420,23 @@
   ]
  },
  "benchy#2 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 82,
-  "solid": 38,
-  "tris": 236,
+  "hits": 207,
+  "solid": 161,
+  "tris": 776,
   "centroid": [
-   -38.64,
-   -1.99,
-   -22.53
+   -39.09,
+   -1.56,
+   -21.35
   ]
  },
  "benchy#2 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 183,
-  "solid": 143,
-  "tris": 700,
+  "hits": 202,
+  "solid": 148,
+  "tris": 772,
   "centroid": [
-   -38.98,
-   -1.38,
-   -21.56
+   -38.9,
+   -1.61,
+   -21.81
   ]
  },
  "benchy#2 8mm 1.2mm-cells project wrap110": {
@@ -460,23 +460,23 @@
   ]
  },
  "benchy#2 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 22,
-  "solid": 11,
-  "tris": 76,
+  "hits": 35,
+  "solid": 18,
+  "tris": 112,
   "centroid": [
-   -38.68,
-   -2.42,
-   -22.42
+   -38.87,
+   -2.05,
+   -21.96
   ]
  },
  "benchy#2 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 22,
-  "solid": 11,
-  "tris": 76,
+  "hits": 35,
+  "solid": 18,
+  "tris": 112,
   "centroid": [
-   -38.68,
-   -2.42,
-   -22.42
+   -38.86,
+   -2.09,
+   -21.98
   ]
  },
  "benchy#2 25mm 0.4mm-cells project wrap110": {
@@ -500,23 +500,23 @@
   ]
  },
  "benchy#2 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 359,
-  "solid": 284,
-  "tris": 1432,
+  "hits": 814,
+  "solid": 678,
+  "tris": 3088,
   "centroid": [
-   -39.25,
-   -0.53,
-   -20.76
+   -38.94,
+   -2.77,
+   -20.08
   ]
  },
  "benchy#2 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 319,
-  "solid": 260,
-  "tris": 1260,
+  "hits": 921,
+  "solid": 760,
+  "tris": 3492,
   "centroid": [
-   -39.31,
-   -3.76,
-   -20.64
+   -39,
+   -1.65,
+   -19.85
   ]
  },
  "benchy#2 25mm 1.2mm-cells project wrap110": {
@@ -540,23 +540,23 @@
   ]
  },
  "benchy#2 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 15,
-  "solid": 5,
-  "tris": 48,
+  "hits": 105,
+  "solid": 79,
+  "tris": 412,
   "centroid": [
-   -38.65,
-   -1.9,
-   -22.52
+   -39.5,
+   -1.72,
+   -19.84
   ]
  },
  "benchy#2 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 68,
-  "solid": 39,
-  "tris": 232,
+  "hits": 126,
+  "solid": 87,
+  "tris": 492,
   "centroid": [
-   -39.03,
-   -2.62,
-   -21.3
+   -39.43,
+   -1.69,
+   -19.9
   ]
  },
  "benchy#2 70mm 0.4mm-cells project wrap110": {
@@ -625,7 +625,7 @@
   "tris": 1280,
   "centroid": [
    -37.77,
-   1.35,
+   1.34,
    -17.08
   ]
  },
@@ -635,7 +635,7 @@
   "tris": 1288,
   "centroid": [
    -37.66,
-   0.97,
+   0.98,
    -16.6
   ]
  },
@@ -664,9 +664,9 @@
   "solid": 38,
   "tris": 220,
   "centroid": [
-   -37.46,
-   1.47,
-   -17.32
+   -37.45,
+   1.46,
+   -17.31
   ]
  },
  "benchy#3 8mm 1.2mm-cells wrap wrap50": {
@@ -674,7 +674,7 @@
   "solid": 40,
   "tris": 212,
   "centroid": [
-   -37.52,
+   -37.53,
    0.94,
    -16.83
   ]
@@ -700,23 +700,23 @@
   ]
  },
  "benchy#3 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 2243,
-  "solid": 1743,
-  "tris": 7940,
+  "hits": 2538,
+  "solid": 1914,
+  "tris": 8680,
   "centroid": [
-   -36.24,
-   -0.89,
-   -19.46
+   -36.25,
+   -1.23,
+   -19.37
   ]
  },
  "benchy#3 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 1936,
-  "solid": 1068,
-  "tris": 5244,
+  "hits": 2159,
+  "solid": 1134,
+  "tris": 5700,
   "centroid": [
-   -36.51,
-   0.4,
-   -18.34
+   -36.4,
+   0.3,
+   -18.44
   ]
  },
  "benchy#3 25mm 1.2mm-cells project wrap110": {
@@ -740,23 +740,23 @@
   ]
  },
  "benchy#3 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 265,
-  "solid": 119,
-  "tris": 712,
+  "hits": 276,
+  "solid": 178,
+  "tris": 944,
   "centroid": [
-   -36.25,
-   -0.13,
-   -18.87
+   -35.89,
+   0.58,
+   -19.62
   ]
  },
  "benchy#3 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 306,
-  "solid": 214,
-  "tris": 1072,
+  "hits": 317,
+  "solid": 206,
+  "tris": 1056,
   "centroid": [
-   -35.62,
-   0.02,
-   -19.73
+   -35.51,
+   0.23,
+   -19.9
   ]
  },
  "benchy#3 70mm 0.4mm-cells project wrap110": {
@@ -820,23 +820,23 @@
   ]
  },
  "brain#0 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 136,
-  "solid": 100,
-  "tris": 520,
+  "hits": 139,
+  "solid": 104,
+  "tris": 528,
   "centroid": [
-   -13.95,
-   5.26,
+   -13.96,
+   5.24,
    -15
   ]
  },
  "brain#0 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 120,
-  "solid": 84,
-  "tris": 452,
+  "hits": 113,
+  "solid": 78,
+  "tris": 436,
   "centroid": [
-   -14.09,
-   5.52,
-   -14.95
+   -14.25,
+   5.54,
+   -14.96
   ]
  },
  "brain#0 8mm 1.2mm-cells project wrap110": {
@@ -862,21 +862,21 @@
  "brain#0 8mm 1.2mm-cells wrap wrap110": {
   "hits": 22,
   "solid": 11,
-  "tris": 76,
+  "tris": 80,
   "centroid": [
-   -14.16,
-   5.89,
-   -14.99
+   -14.06,
+   5.81,
+   -14.91
   ]
  },
  "brain#0 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 13,
+  "hits": 14,
   "solid": 5,
   "tris": 44,
   "centroid": [
-   -14.5,
-   6.09,
-   -15.08
+   -14.55,
+   6.13,
+   -15.16
   ]
  },
  "brain#0 25mm 0.4mm-cells project wrap110": {
@@ -900,23 +900,23 @@
   ]
  },
  "brain#0 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 113,
-  "solid": 55,
-  "tris": 332,
+  "hits": 210,
+  "solid": 93,
+  "tris": 508,
   "centroid": [
-   -13.33,
-   5.15,
-   -14.8
+   -12.11,
+   4.88,
+   -14.43
   ]
  },
  "brain#0 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 431,
-  "solid": 331,
-  "tris": 1600,
+  "hits": 483,
+  "solid": 312,
+  "tris": 1596,
   "centroid": [
-   -10.41,
-   5.7,
-   -14.58
+   -10.77,
+   5.48,
+   -14.25
   ]
  },
  "brain#0 25mm 1.2mm-cells project wrap110": {
@@ -940,23 +940,23 @@
   ]
  },
  "brain#0 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 58,
-  "solid": 36,
-  "tris": 208,
+  "hits": 82,
+  "solid": 35,
+  "tris": 220,
   "centroid": [
-   -11.2,
-   5.9,
-   -14.79
+   -10.46,
+   6.25,
+   -14.53
   ]
  },
  "brain#0 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 61,
-  "solid": 37,
-  "tris": 220,
+  "hits": 81,
+  "solid": 44,
+  "tris": 268,
   "centroid": [
-   -11.29,
-   6.06,
-   -14.8
+   -10.33,
+   6.75,
+   -14.58
   ]
  },
  "brain#0 70mm 0.4mm-cells project wrap110": {
@@ -1020,23 +1020,23 @@
   ]
  },
  "brain#1 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 322,
-  "solid": 232,
-  "tris": 1216,
+  "hits": 347,
+  "solid": 219,
+  "tris": 1192,
   "centroid": [
-   -25.6,
-   31.12,
-   0.33
+   -25.61,
+   30.98,
+   0.22
   ]
  },
  "brain#1 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 315,
-  "solid": 211,
-  "tris": 1108,
+  "hits": 347,
+  "solid": 216,
+  "tris": 1156,
   "centroid": [
-   -25.48,
-   31.3,
-   0.24
+   -25.58,
+   30.94,
+   0.14
   ]
  },
  "brain#1 8mm 1.2mm-cells project wrap110": {
@@ -1060,23 +1060,23 @@
   ]
  },
  "brain#1 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 55,
-  "solid": 37,
-  "tris": 216,
+  "hits": 56,
+  "solid": 35,
+  "tris": 200,
   "centroid": [
-   -25.67,
-   31.07,
-   0.61
+   -25.55,
+   31.49,
+   0.79
   ]
  },
  "brain#1 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 52,
-  "solid": 31,
-  "tris": 176,
+  "hits": 56,
+  "solid": 33,
+  "tris": 196,
   "centroid": [
    -25.46,
-   31.71,
-   0.81
+   31.63,
+   0.86
   ]
  },
  "brain#1 25mm 0.4mm-cells project wrap110": {
@@ -1100,23 +1100,23 @@
   ]
  },
  "brain#1 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 3060,
-  "solid": 1597,
-  "tris": 8692,
+  "hits": 3149,
+  "solid": 1459,
+  "tris": 7948,
   "centroid": [
-   -24.23,
-   30.24,
-   -0.66
+   -24.42,
+   29.8,
+   -0.85
   ]
  },
  "brain#1 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 2930,
-  "solid": 1433,
-  "tris": 7660,
+  "hits": 3205,
+  "solid": 1539,
+  "tris": 8136,
   "centroid": [
-   -24.19,
-   30.59,
-   -0.59
+   -23.97,
+   30.95,
+   0.1
   ]
  },
  "brain#1 25mm 1.2mm-cells project wrap110": {
@@ -1140,23 +1140,23 @@
   ]
  },
  "brain#1 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 373,
-  "solid": 153,
-  "tris": 972,
+  "hits": 396,
+  "solid": 208,
+  "tris": 1180,
   "centroid": [
-   -23.23,
-   32.26,
-   -0.41
+   -22.87,
+   32.11,
+   -2.63
   ]
  },
  "brain#1 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 305,
-  "solid": 116,
-  "tris": 736,
+  "hits": 390,
+  "solid": 169,
+  "tris": 1004,
   "centroid": [
-   -24.25,
-   30.71,
-   0.96
+   -24.07,
+   29.61,
+   -2.81
   ]
  },
  "brain#1 70mm 0.4mm-cells project wrap110": {
@@ -1220,23 +1220,23 @@
   ]
  },
  "brain#2 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 137,
-  "solid": 87,
-  "tris": 496,
+  "hits": 356,
+  "solid": 233,
+  "tris": 1280,
   "centroid": [
-   12.15,
-   -24.53,
-   19.94
+   12.11,
+   -24.31,
+   20.02
   ]
  },
  "brain#2 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 121,
-  "solid": 69,
-  "tris": 396,
+  "hits": 299,
+  "solid": 182,
+  "tris": 960,
   "centroid": [
-   11.99,
-   -24.68,
-   19.9
+   12.1,
+   -24.38,
+   20.02
   ]
  },
  "brain#2 8mm 1.2mm-cells project wrap110": {
@@ -1260,23 +1260,23 @@
   ]
  },
  "brain#2 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 28,
-  "solid": 11,
-  "tris": 80,
+  "hits": 52,
+  "solid": 28,
+  "tris": 188,
   "centroid": [
-   12.25,
-   -24.77,
-   19.85
+   12.2,
+   -24.44,
+   20.24
   ]
  },
  "brain#2 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 31,
-  "solid": 16,
-  "tris": 108,
+  "hits": 56,
+  "solid": 32,
+  "tris": 212,
   "centroid": [
-   12.09,
-   -24.26,
-   20.05
+   12.23,
+   -24.25,
+   20.08
   ]
  },
  "brain#2 25mm 0.4mm-cells project wrap110": {
@@ -1300,23 +1300,23 @@
   ]
  },
  "brain#2 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 1038,
-  "solid": 517,
-  "tris": 2832,
+  "hits": 1825,
+  "solid": 1023,
+  "tris": 5380,
   "centroid": [
-   11.78,
-   -26.47,
-   21.68
+   13.87,
+   -27.44,
+   19.9
   ]
  },
  "brain#2 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 862,
-  "solid": 497,
-  "tris": 2648,
+  "hits": 1435,
+  "solid": 516,
+  "tris": 3200,
   "centroid": [
-   15.31,
-   -27.29,
-   19.42
+   12.04,
+   -26.31,
+   21.24
   ]
  },
  "brain#2 25mm 1.2mm-cells project wrap110": {
@@ -1340,23 +1340,23 @@
   ]
  },
  "brain#2 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 59,
-  "solid": 25,
-  "tris": 160,
+  "hits": 248,
+  "solid": 141,
+  "tris": 792,
   "centroid": [
-   13.15,
-   -27.18,
-   20.28
+   11.95,
+   -26.84,
+   21.22
   ]
  },
  "brain#2 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 137,
-  "solid": 65,
-  "tris": 420,
+  "hits": 310,
+  "solid": 147,
+  "tris": 864,
   "centroid": [
-   11.85,
-   -26.26,
-   21.78
+   14.1,
+   -26.48,
+   20.05
   ]
  },
  "brain#2 70mm 0.4mm-cells project wrap110": {
@@ -1420,23 +1420,23 @@
   ]
  },
  "brain#3 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 248,
-  "solid": 171,
-  "tris": 872,
+  "hits": 353,
+  "solid": 264,
+  "tris": 1320,
   "centroid": [
-   -14.25,
-   15.19,
-   7.06
+   -14.19,
+   15.1,
+   7.64
   ]
  },
  "brain#3 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 244,
-  "solid": 169,
-  "tris": 876,
+  "hits": 355,
+  "solid": 274,
+  "tris": 1320,
   "centroid": [
-   -14.12,
-   15.2,
-   7.22
+   -13.66,
+   15.37,
+   6.99
   ]
  },
  "brain#3 8mm 1.2mm-cells project wrap110": {
@@ -1460,23 +1460,23 @@
   ]
  },
  "brain#3 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 40,
-  "solid": 21,
-  "tris": 124,
+  "hits": 56,
+  "solid": 36,
+  "tris": 216,
   "centroid": [
-   -13.83,
-   15.13,
-   7.28
+   -13.71,
+   15.37,
+   6.93
   ]
  },
  "brain#3 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 43,
-  "solid": 25,
-  "tris": 148,
+  "hits": 56,
+  "solid": 33,
+  "tris": 188,
   "centroid": [
-   -14.07,
-   15.03,
-   7.07
+   -14.13,
+   14.93,
+   7.7
   ]
  },
  "brain#3 25mm 0.4mm-cells project wrap110": {
@@ -1500,23 +1500,23 @@
   ]
  },
  "brain#3 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 402,
-  "solid": 196,
-  "tris": 1064,
+  "hits": 2064,
+  "solid": 773,
+  "tris": 4472,
   "centroid": [
-   -15.01,
-   15.68,
-   5.94
+   -15,
+   15.69,
+   8.19
   ]
  },
  "brain#3 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 421,
-  "solid": 195,
-  "tris": 1036,
+  "hits": 2119,
+  "solid": 667,
+  "tris": 3824,
   "centroid": [
-   -14.86,
-   15.53,
-   6.55
+   -14.75,
+   15.2,
+   7.88
   ]
  },
  "brain#3 25mm 1.2mm-cells project wrap110": {
@@ -1540,23 +1540,23 @@
   ]
  },
  "brain#3 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 62,
-  "solid": 22,
-  "tris": 136,
+  "hits": 308,
+  "solid": 108,
+  "tris": 696,
   "centroid": [
-   -14.56,
-   15.2,
-   6.94
+   -13.43,
+   14.14,
+   6.93
   ]
  },
  "brain#3 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 100,
-  "solid": 56,
-  "tris": 352,
+  "hits": 330,
+  "solid": 94,
+  "tris": 668,
   "centroid": [
-   -14.53,
-   14.99,
-   8.4
+   -15.02,
+   15.45,
+   7.4
   ]
  },
  "brain#3 70mm 0.4mm-cells project wrap110": {
@@ -1625,7 +1625,7 @@
   "tris": 1424,
   "centroid": [
    -5.37,
-   11.4,
+   11.41,
    27.01
   ]
  },
@@ -1665,7 +1665,7 @@
   "tris": 220,
   "centroid": [
    -5.37,
-   11.39,
+   11.4,
    26.98
   ]
  },
@@ -1674,8 +1674,8 @@
   "solid": 42,
   "tris": 220,
   "centroid": [
-   -5.36,
-   11.39,
+   -5.37,
+   11.4,
    26.98
   ]
  },
@@ -1704,9 +1704,9 @@
   "solid": 3150,
   "tris": 13052,
   "centroid": [
-   -5.13,
-   10.91,
-   25.85
+   -5.15,
+   10.92,
+   25.84
   ]
  },
  "sphere#0 25mm 0.4mm-cells wrap wrap50": {
@@ -1715,8 +1715,8 @@
   "tris": 13052,
   "centroid": [
    -5.14,
-   10.91,
-   25.85
+   10.93,
+   25.84
   ]
  },
  "sphere#0 25mm 1.2mm-cells project wrap110": {
@@ -1754,8 +1754,8 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   -5.13,
-   10.87,
+   -5.12,
+   10.89,
    25.76
   ]
  },
@@ -1825,7 +1825,7 @@
   "tris": 1424,
   "centroid": [
    -7.99,
-   -11.41,
+   -11.4,
    -26.35
   ]
  },
@@ -1836,7 +1836,7 @@
   "centroid": [
    -7.99,
    -11.41,
-   -26.35
+   -26.36
   ]
  },
  "sphere#1 8mm 1.2mm-cells project wrap110": {
@@ -1864,8 +1864,8 @@
   "solid": 42,
   "tris": 220,
   "centroid": [
-   -7.98,
-   -11.4,
+   -7.99,
+   -11.39,
    -26.33
   ]
  },
@@ -1904,8 +1904,8 @@
   "solid": 3150,
   "tris": 13052,
   "centroid": [
-   -7.64,
-   -10.92,
+   -7.66,
+   -10.91,
    -25.22
   ]
  },
@@ -2025,7 +2025,7 @@
   "tris": 1424,
   "centroid": [
    22.9,
-   -11.4,
+   -11.41,
    -15.3
   ]
  },
@@ -2035,7 +2035,7 @@
   "tris": 1424,
   "centroid": [
    22.9,
-   -11.4,
+   -11.41,
    -15.3
   ]
  },
@@ -2065,8 +2065,8 @@
   "tris": 220,
   "centroid": [
    22.88,
-   -11.39,
-   -15.29
+   -11.4,
+   -15.28
   ]
  },
  "sphere#2 8mm 1.2mm-cells wrap wrap50": {
@@ -2074,9 +2074,9 @@
   "solid": 42,
   "tris": 220,
   "centroid": [
-   22.88,
-   -11.39,
-   -15.28
+   22.87,
+   -11.4,
+   -15.29
   ]
  },
  "sphere#2 25mm 0.4mm-cells project wrap110": {
@@ -2104,9 +2104,9 @@
   "solid": 3150,
   "tris": 13052,
   "centroid": [
-   21.92,
+   21.91,
    -10.92,
-   -14.63
+   -14.65
   ]
  },
  "sphere#2 25mm 0.4mm-cells wrap wrap50": {
@@ -2115,8 +2115,8 @@
   "tris": 13052,
   "centroid": [
    21.91,
-   -10.92,
-   -14.63
+   -10.91,
+   -14.65
   ]
  },
  "sphere#2 25mm 1.2mm-cells project wrap110": {
@@ -2144,8 +2144,8 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   21.84,
-   -10.87,
+   21.83,
+   -10.89,
    -14.59
   ]
  },
@@ -2154,9 +2154,9 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   21.85,
+   21.83,
    -10.88,
-   -14.58
+   -14.6
   ]
  },
  "sphere#2 70mm 0.4mm-cells project wrap110": {
@@ -2344,9 +2344,9 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   -15.59,
+   -15.58,
    -21.38,
-   -10.41
+   -10.42
   ]
  },
  "sphere#3 25mm 1.2mm-cells wrap wrap50": {
@@ -2420,23 +2420,23 @@
   ]
  },
  "box#0 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 21,
-  "solid": 0,
-  "tris": 0,
+  "hits": 357,
+  "solid": 255,
+  "tris": 1204,
   "centroid": [
-   -18.95,
-   -15,
-   8.95
+   -18.56,
+   -13.5,
+   9.15
   ]
  },
  "box#0 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 21,
-  "solid": 0,
-  "tris": 0,
+  "hits": 357,
+  "solid": 258,
+  "tris": 1216,
   "centroid": [
-   -18.95,
-   -15,
-   8.95
+   -19.14,
+   -13.75,
+   8.4
   ]
  },
  "box#0 8mm 1.2mm-cells project wrap110": {
@@ -2460,23 +2460,23 @@
   ]
  },
  "box#0 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 8,
-  "solid": 0,
-  "tris": 0,
+  "hits": 56,
+  "solid": 35,
+  "tris": 196,
   "centroid": [
-   -18.86,
-   -15,
-   8.86
+   -18.96,
+   -13.91,
+   8.21
   ]
  },
  "box#0 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 8,
-  "solid": 0,
-  "tris": 0,
+  "hits": 56,
+  "solid": 34,
+  "tris": 192,
   "centroid": [
-   -18.86,
-   -15,
-   8.86
+   -19.02,
+   -13.79,
+   8.22
   ]
  },
  "box#0 25mm 0.4mm-cells project wrap110": {
@@ -2500,23 +2500,23 @@
   ]
  },
  "box#0 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 64,
-  "solid": 0,
-  "tris": 0,
+  "hits": 3264,
+  "solid": 2503,
+  "tris": 10572,
   "centroid": [
-   -16.83,
-   -15,
-   6.83
+   -15.58,
+   -12.45,
+   5.52
   ]
  },
  "box#0 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 64,
-  "solid": 0,
-  "tris": 0,
+  "hits": 3264,
+  "solid": 2503,
+  "tris": 10572,
   "centroid": [
-   -16.83,
-   -15,
-   6.83
+   -17.44,
+   -10.37,
+   5.76
   ]
  },
  "box#0 25mm 1.2mm-cells project wrap110": {
@@ -2540,23 +2540,23 @@
   ]
  },
  "box#0 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 0,
-  "solid": 0,
-  "tris": 0,
+  "hits": 396,
+  "solid": 288,
+  "tris": 1344,
   "centroid": [
-   0,
-   0,
-   0
+   -17.33,
+   -10.08,
+   5.85
   ]
  },
  "box#0 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 0,
-  "solid": 0,
-  "tris": 0,
+  "hits": 396,
+  "solid": 287,
+  "tris": 1340,
   "centroid": [
-   0,
-   0,
-   0
+   -17.17,
+   -11.58,
+   4.89
   ]
  },
  "box#0 70mm 0.4mm-cells project wrap110": {
@@ -2820,23 +2820,23 @@
   ]
  },
  "box#2 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 21,
-  "solid": 0,
-  "tris": 0,
+  "hits": 357,
+  "solid": 260,
+  "tris": 1220,
   "centroid": [
-   -18.95,
-   -13.95,
-   -10
+   -18.94,
+   -14.07,
+   -8.36
   ]
  },
  "box#2 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 21,
-  "solid": 0,
-  "tris": 0,
+  "hits": 357,
+  "solid": 259,
+  "tris": 1216,
   "centroid": [
-   -18.95,
-   -13.95,
-   -10
+   -18.37,
+   -13.83,
+   -9.11
   ]
  },
  "box#2 8mm 1.2mm-cells project wrap110": {
@@ -2860,23 +2860,23 @@
   ]
  },
  "box#2 8mm 1.2mm-cells wrap wrap110": {
-  "hits": 8,
-  "solid": 0,
-  "tris": 0,
+  "hits": 56,
+  "solid": 35,
+  "tris": 196,
   "centroid": [
-   -18.86,
-   -13.86,
-   -10
+   -18.21,
+   -13.91,
+   -8.95
   ]
  },
  "box#2 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 8,
-  "solid": 0,
-  "tris": 0,
+  "hits": 56,
+  "solid": 33,
+  "tris": 192,
   "centroid": [
-   -18.86,
-   -13.86,
-   -10
+   -18.71,
+   -14.04,
+   -8.23
   ]
  },
  "box#2 25mm 0.4mm-cells project wrap110": {
@@ -2900,23 +2900,23 @@
   ]
  },
  "box#2 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 64,
-  "solid": 0,
-  "tris": 0,
+  "hits": 3264,
+  "solid": 2503,
+  "tris": 10572,
   "centroid": [
-   -16.83,
-   -11.83,
-   -10
+   -17.32,
+   -11.53,
+   -5.07
   ]
  },
  "box#2 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 64,
-  "solid": 0,
-  "tris": 0,
+  "hits": 3264,
+  "solid": 2503,
+  "tris": 10572,
   "centroid": [
-   -16.83,
-   -11.83,
-   -10
+   -15.64,
+   -12.45,
+   -5.47
   ]
  },
  "box#2 25mm 1.2mm-cells project wrap110": {
@@ -2940,23 +2940,23 @@
   ]
  },
  "box#2 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 0,
-  "solid": 0,
-  "tris": 0,
+  "hits": 396,
+  "solid": 283,
+  "tris": 1328,
   "centroid": [
-   0,
-   0,
-   0
+   -15.19,
+   -10.67,
+   -7.35
   ]
  },
  "box#2 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 0,
-  "solid": 0,
-  "tris": 0,
+  "hits": 396,
+  "solid": 287,
+  "tris": 1344,
   "centroid": [
-   0,
-   0,
-   0
+   -17.32,
+   -10.98,
+   -5.03
   ]
  },
  "box#2 70mm 0.4mm-cells project wrap110": {
@@ -3275,7 +3275,7 @@
   "tris": 220,
   "centroid": [
    -8.6,
-   -13.48,
+   -13.49,
    -8.76
   ]
  },
@@ -3304,9 +3304,9 @@
   "solid": 3150,
   "tris": 13052,
   "centroid": [
-   -6.3,
+   -6.32,
    -13.46,
-   -7.29
+   -7.28
   ]
  },
  "knot#0 25mm 0.4mm-cells wrap wrap50": {
@@ -3314,7 +3314,7 @@
   "solid": 3150,
   "tris": 13052,
   "centroid": [
-   -6.23,
+   -6.24,
    -13.49,
    -7.25
   ]
@@ -3344,8 +3344,8 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   -6.72,
-   -13.43,
+   -6.73,
+   -13.44,
    -7.22
   ]
  },
@@ -3355,7 +3355,7 @@
   "tris": 1580,
   "centroid": [
    -6.01,
-   -13.59,
+   -13.58,
    -7.03
   ]
  },
@@ -3424,8 +3424,8 @@
   "solid": 320,
   "tris": 1424,
   "centroid": [
-   -15.94,
-   0.3,
+   -15.91,
+   0.31,
    -8.49
   ]
  },
@@ -3434,9 +3434,9 @@
   "solid": 320,
   "tris": 1424,
   "centroid": [
-   -15.94,
-   0.32,
-   -8.5
+   -15.92,
+   0.33,
+   -8.48
   ]
  },
  "knot#1 8mm 1.2mm-cells project wrap110": {
@@ -3464,9 +3464,9 @@
   "solid": 42,
   "tris": 220,
   "centroid": [
-   -15.87,
+   -15.85,
    0.16,
-   -8.41
+   -8.43
   ]
  },
  "knot#1 8mm 1.2mm-cells wrap wrap50": {
@@ -3504,9 +3504,9 @@
   "solid": 3150,
   "tris": 13052,
   "centroid": [
-   -16.59,
-   1.46,
-   -8.69
+   -16.6,
+   1.48,
+   -8.7
   ]
  },
  "knot#1 25mm 0.4mm-cells wrap wrap50": {
@@ -3544,9 +3544,9 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   -16.05,
-   0.57,
-   -8.34
+   -16,
+   0.6,
+   -8.4
   ]
  },
  "knot#1 25mm 1.2mm-cells wrap wrap50": {
@@ -3554,9 +3554,9 @@
   "solid": 357,
   "tris": 1580,
   "centroid": [
-   -16.55,
-   1.31,
-   -8.61
+   -16.56,
+   1.32,
+   -8.62
   ]
  },
  "knot#1 70mm 0.4mm-cells project wrap110": {
