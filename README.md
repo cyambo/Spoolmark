@@ -17,6 +17,15 @@ Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + c
 - **One project, several slicers** — 3MF for **Orca**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects, plus a full-colour **GLB** for full-colour printers, print services and renders.
 - **Private and free** — runs entirely in your browser with no account and no uploads. The code is AGPL-3.0, and anything you make with it is yours to use commercially or not, with no attribution.
 
+## How Spoolmark is different
+
+Spoolmark builds on ideas other people got working first: decals on a 3D model's surface, colours matched using TD (made popular by HueForge for flat layered pictures), and slicers that mix colours by alternating filaments from layer to layer (started by the OrcaSlicer Full Spectrum fork, and now in Orca, Bambu Studio and PrusaSlicer's ColorMix). What Spoolmark adds is one workflow that puts them together for stickers on 3D models:
+
+- **Matched to what's under it.** A sticker on a curved 3D surface is matched to blends of the filaments you have loaded, using each one's TD as it looks over the object filament underneath, not to an ideal palette.
+- **Solid geometry, not paint.** Stickers stand **On top** of the surface or sit **Flush** in it, wrap round cylinders and stop at the rim of thin parts.
+- **Checked against how mixes print.** Layer-by-layer blends only look right on faces that point up; on a wall they show as stripes. **Print check** flags that along with detail too fine for the nozzle, and **Auto orient** turns the print so the stickers face up.
+- **One project, each slicer's format.** Mix slots for Orca and Bambu Studio, solid slots for PrusaSlicer, and a full-colour GLB.
+
 ## How it works
 
 1. Upload an **STL**, **OBJ** or **3MF**
