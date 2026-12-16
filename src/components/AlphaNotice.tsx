@@ -88,8 +88,9 @@ export function AlphaNotice({ onDone }: { onDone?: () => void }) {
             </p>
             <p>
               Spoolmark is <strong>free and open source</strong> (AGPL-3.0), with no account and no
-              tracking. It was <strong>built with AI</strong>: Claude wrote most of the code, under
-              human direction and testing.
+              tracking. Anything you make with it is yours, for any use, with no attribution. It
+              was <strong>built with AI</strong>: Claude wrote most of the code, under human
+              direction and testing.
             </p>
             <p>
               If something goes wrong, please{' '}
