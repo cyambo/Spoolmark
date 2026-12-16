@@ -227,45 +227,52 @@ function PlateTab({
 }
 
 /**
- * Writes the tab's one line centred on a clear canvas: the maker in a regular
- * weight, the model in bold and the nozzle in a thin weight, shrunk together
- * to fit the width.
+ * Writes the tab's one line on a clear canvas: the maker in a regular weight
+ * and the model in bold at the left, the nozzle in a thin weight at the
+ * right, shrunk together if they don't fit.
  */
 function drawTabText(canvas: HTMLCanvasElement, label: BedTabLabel, color: string) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const { width: cw, height: ch } = canvas
   ctx.clearRect(0, 0, cw, ch)
-  const parts = [
+  const left = [
     { text: label.brand, weight: 500 },
     { text: label.model, weight: 700 },
-    { text: label.nozzle, weight: 300 },
   ].filter((p) => p.text)
+  const right = { text: label.nozzle, weight: 300 }
   const font = (weight: number, px: number) => `${weight} ${px}px "Sora Variable", system-ui, sans-serif`
   const measure = (px: number) => {
-    const widths = parts.map((p) => {
+    const width = (p: { text: string; weight: number }) => {
       ctx.font = font(p.weight, px)
       return ctx.measureText(p.text).width
-    })
-    // A space's width at the bold weight between each part.
+    }
+    const widths = left.map(width)
+    // A space's width at the bold weight, between the maker and model.
     ctx.font = font(700, px)
     const space = ctx.measureText(' ').width
-    return { widths, space, total: widths.reduce((a, w) => a + w, 0) + space * (parts.length - 1) }
+    const leftWidth = widths.reduce((a, w) => a + w, 0) + space * (left.length - 1)
+    // Half a letter in from each end, and at least two spaces between the sides.
+    const margin = px * 0.5
+    return { widths, space, margin, need: leftWidth + width(right) + space * 2 + margin * 2 }
   }
   // Most of the tab's height: the tab is only as deep as the line needs.
   let size = ch * 0.62
   let m = measure(size)
-  if (m.total > cw * 0.98) {
-    size *= (cw * 0.98) / m.total
+  if (m.need > cw) {
+    size *= cw / m.need
     m = measure(size)
   }
   ctx.fillStyle = color
-  ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  let x = (cw - m.total) / 2
-  for (const [i, p] of parts.entries()) {
+  ctx.textAlign = 'left'
+  let x = m.margin
+  for (const [i, p] of left.entries()) {
     ctx.font = font(p.weight, size)
     ctx.fillText(p.text, x, ch / 2)
     x += m.widths[i] + m.space
   }
+  ctx.textAlign = 'right'
+  ctx.font = font(right.weight, size)
+  ctx.fillText(right.text, cw - m.margin, ch / 2)
 }
