@@ -51,7 +51,7 @@ export function StickerBrushPanel({
           className={`chip ${store.brush.wrapBack ? '' : 'on'}`}
           aria-pressed={!store.brush.wrapBack}
           onClick={() => store.setBrush({ wrapBack: !store.brush.wrapBack })}
-          title="New stamps stop where the surface turns away instead of wrapping round onto the back"
+          title="New stamps stop where the surface turns away, and at the rim of a hollow, instead of wrapping round onto the back"
         >
           Don't wrap to back
         </button>
@@ -59,7 +59,7 @@ export function StickerBrushPanel({
       <span className="meta">
         {store.brush.wrapBack
           ? 'Off — a stamp bigger than the part wraps round it and laps over itself, each lap a shell higher.'
-          : 'On — a stamp bigger than the part is trimmed where the surface turns away.'}
+          : 'On — a stamp bigger than the part is trimmed where the surface turns away, and at the rim of a hollow.'}
       </span>
       {store.stampGrouping === 'ask' ? (
         <span className="meta">

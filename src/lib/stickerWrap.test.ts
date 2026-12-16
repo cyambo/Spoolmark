@@ -290,6 +290,122 @@ function testReachesRimOfCurvedShell() {
   }
 }
 
+
+/**
+ * Inside a box (a tray): a sticker bigger than the floor climbs the walls,
+ * and in each inside corner the sheet coming up from the floor and the one
+ * coming round from the next wall used to meet on the same wall, both on the
+ * model, and print as specks of both. The part laid first stays.
+ */
+function testInsideCornerDoesNotDoubleUp() {
+  // The inside of a 20 mm box: flip the winding so the faces look inwards.
+  const box = asStl(new THREE.BoxGeometry(20, 20, 20, 40, 40, 40))
+  const pos = box.getAttribute('position')
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = pos.getX(i + 1), y = pos.getY(i + 1), z = pos.getZ(i + 1)
+    pos.setXYZ(i + 1, pos.getX(i + 2), pos.getY(i + 2), pos.getZ(i + 2))
+    pos.setXYZ(i + 2, x, y, z)
+  }
+  box.computeVertexNormals()
+  const sticker = wrapSticker({ position: [2, 1, -10], normal: [0, 0, 1], rotation: 0.3, width: 44, height: 44 })
+  const field = projectStickerField(box, sticker, 88, 88)
+  const cols = field.gridW + 1
+  type Cell = { gx: number; gy: number; c: THREE.Vector3; n: THREE.Vector3 }
+  const cells: Cell[] = []
+  let onFloor = 0
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      if (!cellSolid(field, gx, gy)) continue
+      const corners = [gy * cols + gx, gy * cols + gx + 1, (gy + 1) * cols + gx, (gy + 1) * cols + gx + 1]
+      const c = new THREE.Vector3()
+      const n = new THREE.Vector3()
+      for (const k of corners) {
+        c.add(field.hits[k]!.point)
+        n.add(field.hits[k]!.normal)
+      }
+      c.multiplyScalar(0.25)
+      n.normalize()
+      if (n.z > 0.9) onFloor++
+      cells.push({ gx, gy, c, n })
+    }
+  }
+  // The whole floor (20 × 20 mm of 0.5 mm cells) is still covered.
+  assert.ok(onFloor >= 0.95 * 40 * 40, `floor cells ${onFloor}`)
+  // No two parts of the image share a spot.
+  const key = (v: THREE.Vector3) => `${Math.round(v.x / 0.5)},${Math.round(v.y / 0.5)},${Math.round(v.z / 0.5)}`
+  const at = new Map<string, Cell[]>()
+  for (const cell of cells) {
+    const k = key(cell.c)
+    const list = at.get(k)
+    if (list) list.push(cell)
+    else at.set(k, [cell])
+  }
+  let doubled = 0
+  for (const list of at.values()) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i]!
+        const b = list[j]!
+        if (Math.abs(a.gx - b.gx) <= 3 && Math.abs(a.gy - b.gy) <= 3) continue
+        // A lap lifted onto the layer below is fine; two sheets on one layer are not.
+        if (field.overlapLayer![a.gy * field.gridW + a.gx] !== field.overlapLayer![b.gy * field.gridW + b.gx]) continue
+        if (a.n.dot(b.n) > 0.5 && a.c.distanceTo(b.c) < 0.3) doubled++
+      }
+    }
+  }
+  assert.equal(doubled, 0, `${doubled} cells lie on another part of the sticker`)
+  assert.ok(field.crumpled, 'expected the corners to crumple')
+}
+
+
+/**
+ * A tray: with "Don't wrap to back" a sticker bigger than the floor climbs the
+ * walls and stops at the rim, instead of going over it and down the outside.
+ * Without it, it still goes over. A low ridge is draped over either way.
+ */
+function testStopsAtRimOfHollow() {
+  // Floor at z = 2, walls 3 mm thick up to z = 10, ground outside at z = 0.
+  const tray = new THREE.PlaneGeometry(40, 40, 160, 160)
+  const pos = tray.getAttribute('position')
+  const wall = (x: number, y: number) => {
+    const r = Math.max(Math.abs(x), Math.abs(y))
+    return r <= 12 + 1e-6 ? 2 : r <= 15 + 1e-6 ? 10 : 0
+  }
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, wall(pos.getX(i), pos.getY(i)))
+  const g = tray.toNonIndexed()
+  g.computeVertexNormals()
+  const sticker = (noWrapBack: boolean) =>
+    wrapSticker({ position: [0, 0, 2], normal: [0, 0, 1], rotation: 0, width: 50, height: 50, noWrapBack })
+  const inside = projectStickerField(g, sticker(true), 100, 100)
+  let climbed = 0
+  for (const hit of inside.hits) {
+    if (!hit) continue
+    const r = Math.max(Math.abs(hit.point.x), Math.abs(hit.point.y))
+    assert.ok(r < 12.3, `over the rim at ${hit.point.toArray().map((v) => v.toFixed(2))}`)
+    if (hit.point.z > 9) climbed++
+  }
+  assert.ok(climbed > 0, 'should climb the walls to the rim')
+  const over = projectStickerField(g, sticker(false), 100, 100)
+  assert.ok(
+    over.hits.some((hit) => hit && Math.max(Math.abs(hit.point.x), Math.abs(hit.point.y)) > 15),
+    'without "Don\'t wrap to back" the sticker goes over the rim',
+  )
+
+  // A 2 mm high, 6 mm wide ridge across a plate is still draped over, back to the plate beyond.
+  const plate = new THREE.PlaneGeometry(40, 20, 160, 80)
+  const pp = plate.getAttribute('position')
+  for (let i = 0; i < pp.count; i++) pp.setZ(i, Math.abs(pp.getX(i) - 7) < 3 ? 2 : 0)
+  const pg = plate.toNonIndexed()
+  pg.computeVertexNormals()
+  const ridge = projectStickerField(
+    pg,
+    wrapSticker({ position: [0, 0, 0], normal: [0, 0, 1], rotation: 0, width: 30, height: 10, noWrapBack: true }),
+    75,
+    25,
+  )
+  assert.ok(ridge.hits.some((hit) => hit && hit.point.x > 11 && hit.point.z < 0.1), 'stopped at a low ridge')
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],
@@ -301,6 +417,8 @@ const tests: [string, () => void | Promise<void>][] = [
   ['stopsAtThinRim', testStopsAtThinRim],
   ['noWrapBackStopsAtSides', testNoWrapBackStopsAtSides],
   ['crumpleIsNotALap', testCrumpleIsNotALap],
+  ['insideCornerDoesNotDoubleUp', testInsideCornerDoesNotDoubleUp],
+  ['stopsAtRimOfHollow', testStopsAtRimOfHollow],
   ['reachesRimOfCurvedShell', testReachesRimOfCurvedShell],
 ]
 

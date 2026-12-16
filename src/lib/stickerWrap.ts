@@ -28,7 +28,13 @@ type WalkState = {
   bends: { at: number; n: THREE.Vector3 }[]
   /** "Don't wrap to back" let this walk past 90°: a thin rim is just ahead. */
   pastFront?: boolean
+  /** How far the surface has turned over convex edges lately (radians), and from where. */
+  rimTurn: number
+  rimFrom: number
 }
+
+/** The placement point and normal, for telling how high up a walk is. */
+type RimCheck = { origin: THREE.Vector3; up: THREE.Vector3 }
 
 /**
  * A wrap stops where the surface folds back on itself within a short
@@ -39,6 +45,18 @@ type WalkState = {
 export const FOLD_BACK_DEG = 120
 export const FOLD_BACK_WINDOW_MM = 3
 const FOLD_BACK_DOT = Math.cos((FOLD_BACK_DEG * Math.PI) / 180)
+
+/**
+ * With "Don't wrap to back", a wrap also stops at the rim of a hollow (a tray,
+ * a box, a bowl) instead of going down its outside: where, having climbed a
+ * wall, the surface turns over an edge this high or more above the placement
+ * point. Lower edges (embossed text, ridges, ribs) are still
+ * draped over, and a convex part lies wholly below its placement point.
+ */
+export const RIM_HEIGHT_MM = 3
+/** How far the surface must turn over an edge, within FOLD_BACK_WINDOW_MM, to be a rim. */
+export const RIM_TURN_DEG = 30
+const RIM_TURN = (RIM_TURN_DEG * Math.PI) / 180
 
 /** A stopped walk rests this far short of the edge it could not cross (mm). */
 const EDGE_BACKOFF_MM = 1e-3
@@ -72,6 +90,8 @@ function cloneState(s: WalkState): WalkState {
     travelled: s.travelled,
     bends: s.bends.slice(),
     pastFront: s.pastFront,
+    rimTurn: s.rimTurn,
+    rimFrom: s.rimFrom,
   }
 }
 
@@ -123,7 +143,8 @@ function intoPlane(graph: SurfaceGraph, face: number, v: THREE.Vector3) {
  * exactly how a strip of tape bends over it. Returns false at an open edge,
  * where the surface folds back on itself (see FOLD_BACK_DEG), and — when
  * `front` is given — onto a face turned more than 90° away from it, unless a
- * rim lies within FRONT_RIM_MM ahead. A walk
+ * rim lies within FRONT_RIM_MM ahead; and, with `rim`, at the rim of a hollow
+ * (see RIM_HEIGHT_MM). A walk
  * that stops at such an edge leaves `state` just short of it, on the last face
  * it could walk on, so the caller can end the sticker there.
  */
@@ -134,6 +155,7 @@ function walk(
   sign: 1 | -1,
   length: number,
   front: THREE.Vector3 | null = null,
+  rim: RimCheck | null = null,
 ): boolean {
   let remaining = length
   const dir = new THREE.Vector3()
@@ -243,13 +265,31 @@ function walk(
     if (drop) state.bends.splice(0, drop)
     state.bends.push({ at: state.travelled, n: left })
     for (const bend of state.bends) if (bend.n.dot(now) < FOLD_BACK_DOT) return stop()
+    if (rim) {
+      // Convex edges (the surface turns away from the sticker) add up over a
+      // short run, so a rounded rim counts as well as a sharp one; a concave
+      // edge (the foot of a wall) starts the count again.
+      const turn = Math.acos(Math.min(1, Math.max(-1, left.dot(now))))
+      if (now.dot(mf) < 0) {
+        if (state.rimTurn === 0 || state.travelled - state.rimFrom > FOLD_BACK_WINDOW_MM) {
+          state.rimTurn = 0
+          state.rimFrom = state.travelled
+        }
+        state.rimTurn += turn
+        if (state.rimTurn >= RIM_TURN && _m.subVectors(state.p, rim.origin).dot(rim.up) >= RIM_HEIGHT_MM) {
+          return stop()
+        }
+      } else if (turn > 1e-3) {
+        state.rimTurn = 0
+      }
+    }
     if (front && !state.pastFront && now.dot(front) < -1e-6) {
       // Turning away from the front. On a thin part (a nail, a plate) that
       // happens just before the rim, where the fold-back check ends the walk
       // anyway: go on to the rim instead of cutting a strip off the edge.
       // Anything else (the side of a cylinder or a box) is cut here.
       const probe = cloneState(state)
-      if (walk(graph, probe, axis, sign, FRONT_RIM_MM)) return stop()
+      if (walk(graph, probe, axis, sign, FRONT_RIM_MM, null, rim)) return stop()
       state.pastFront = true
     }
   }
@@ -324,6 +364,8 @@ export function wrapGrid(
     entry: -1,
     travelled: 0,
     bends: [],
+    rimTurn: 0,
+    rimFrom: 0,
   }
   intoPlane(graph, start.face, start.tx)
   if (start.tx.lengthSq() < 1e-12) {
@@ -345,13 +387,15 @@ export function wrapGrid(
 
   // "Don't wrap to back": stop where the surface faces away from the placement.
   const front = options?.stopAtBack ? frame.z.clone().normalize() : null
-  const out = walkGrid(graph, start, xs, ys, 'x', front)
+  // ...and at the rim of a hollow, rather than going down its outside.
+  const rim: RimCheck | null = front ? { origin: start.p.clone(), up: front } : null
+  const out = walkGrid(graph, start, xs, ys, 'x', front, rim)
   // Ribs run along y, so where a rim crosses the grid at a slant they end a
   // column at a time and leave a staircase of missing corners along it. The
   // same walk with the axes swapped (spine along y, ribs along x) ends rows
   // there instead: it fills those corners, and nothing the first walk reached.
   if (out.every(Boolean)) return out
-  const across = walkGrid(graph, start, xs, ys, 'y', front)
+  const across = walkGrid(graph, start, xs, ys, 'y', front, rim)
   for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
   return out
 }
@@ -376,6 +420,7 @@ function walkGrid(
   ys: number[],
   spineAxis: 'x' | 'y',
   front: THREE.Vector3 | null,
+  rim: RimCheck | null,
 ): (WrapSample | null)[] {
   const out: (WrapSample | null)[] = new Array(xs.length * ys.length).fill(null)
   const ribAxis = spineAxis === 'x' ? 'y' : 'x'
@@ -400,7 +445,7 @@ function walkGrid(
     for (const { v, i } of offsets) {
       const was = state.p.clone()
       const step = Math.abs(v) - at
-      if (!walk(graph, state, axis, positive ? 1 : -1, step, front)) {
+      if (!walk(graph, state, axis, positive ? 1 : -1, step, front, rim)) {
         if (state.p.distanceTo(was) > MIN_CLAMP_STEP * step) visit(i, cloneState(state))
         return
       }
@@ -425,6 +470,7 @@ function walkGrid(
     rib.entry = -1
     rib.travelled = 0
     rib.bends = []
+    rib.rimTurn = 0
     for (const positive of [true, false]) {
       run(rib, ribAxis, positive, outward(across, positive), (b, state) => {
         out[index(a, b)] = sampleOf(state)
@@ -437,6 +483,8 @@ function walkGrid(
 /** How far a sheet's normal must turn between two cells for one to lap the other. */
 const MIN_LAP_TURN = 1.5 * Math.PI
 
+type LayoutHit = { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null
+
 /**
  * Overlap layer per cell (0 = on the model, 1 = lapping over one layer of
  * itself, …). Cells are laid in order of how far the wrap travelled to reach
@@ -444,13 +492,34 @@ const MIN_LAP_TURN = 1.5 * Math.PI
  * at the same spot facing the same way.
  */
 export function wrapOverlapLayers(
-  hits: ({ point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null)[],
+  hits: LayoutHit[],
   gridW: number,
   gridH: number,
   width: number,
   height: number,
 ): Uint8Array {
+  return wrapLayout(hits, gridW, gridH, width, height).layers
+}
+
+/**
+ * How a wrap lies on the model, per cell: `layers` as in wrapOverlapLayers,
+ * and `crumpled` = 1 where the cell lands on an earlier part of the same
+ * sticker without going round the part to get there. That happens in inside
+ * corners (a tray, a box): a sheet climbs one wall from the floor and also
+ * comes round the corner from the next wall, so two parts of the image meet on
+ * the same face. Vinyl would crease there; printed, the two sheets cut into
+ * each other and show as specks of both colours. The part laid first (nearer
+ * the placement point) stays and the crumpled cells are left out.
+ */
+export function wrapLayout(
+  hits: LayoutHit[],
+  gridW: number,
+  gridH: number,
+  width: number,
+  height: number,
+): { layers: Uint8Array; crumpled: Uint8Array } {
   const layers = new Uint8Array(gridW * gridH)
+  const crumpled = new Uint8Array(gridW * gridH)
   const cols = gridW + 1
   const cellW = width / gridW
   const cellH = height / gridH
@@ -482,7 +551,7 @@ export function wrapOverlapLayers(
       cells.push({ index: gy * gridW + gx, gx, gy, c, n, order })
     }
   }
-  if (!cells.length) return layers
+  if (!cells.length) return { layers, crumpled }
 
   // A lap means the sheet went round the part between the two cells, so its
   // normal turned all the way round on the way. Where a wrap bunches up on a
@@ -530,6 +599,7 @@ export function wrapOverlapLayers(
     const hy = Math.floor(cell.c.y / hashSize)
     const hz = Math.floor(cell.c.z / hashSize)
     let layer = 0
+    let crumple = false
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         for (let dz = -1; dz <= 1; dz++) {
@@ -541,15 +611,24 @@ export function wrapOverlapLayers(
             }
             if (other.n.dot(cell.n) < 0.5) continue
             if (other.c.distanceToSquared(cell.c) > radius * radius) continue
+            if (!turnsRound(other, cell)) {
+              // Same layer, same spot, no lap: a crumple (see wrapLayout).
+              if (layers[other.index] === layer) crumple = true
+              continue
+            }
             if (layers[other.index] + 1 <= layer) continue
-            if (!turnsRound(other, cell)) continue
             layer = layers[other.index] + 1
           }
         }
       }
     }
+    if (crumple && layer === 0) {
+      // Left out, and not placed: later cells meet the part that stays.
+      crumpled[cell.index] = 1
+      continue
+    }
     layers[cell.index] = Math.min(255, layer)
     placed(cell)
   }
-  return layers
+  return { layers, crumpled }
 }

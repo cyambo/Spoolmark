@@ -235,7 +235,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The brush panel sets <strong>Size</strong> and <strong>Rotate</strong> for the next
-            stamps. <strong>Don't wrap to back</strong> trims a stamp where the surface turns away.
+            stamps. <strong>Don't wrap to back</strong> trims a stamp where the surface turns away and at the rim of a hollow.
           </li>
           <li>
             After two or more stamps, the view asks whether to <strong>Merge into one</strong> group
@@ -296,8 +296,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             is wider than the way round. It runs right to the rim of thin parts and stops there.
           </li>
           <li>
+            Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
+            and with <strong>Don't wrap to back</strong> stops at the rim. In the inside corners two
+            parts of the image would land on the same wall: the part nearer where you placed it
+            stays and the other is left out. To keep a sticker on the floor only, make it no bigger
+            than the floor or use <strong>Project</strong>.
+          </li>
+          <li>
             <strong>Don't wrap to back</strong> (Wrap) cuts the sticker where the surface turns more
-            than 90° away. It is greyed out on stickers that don't run that far round the model.
+            than 90° away, and stops it at the rim of a hollow (a tray, a box, a bowl) instead of
+            going over and down the outside. Edges lower than 3 mm above where you placed it, such as
+            raised text or a ridge, are still wrapped over. It is greyed out on stickers that don't
+            run that far round the model.
           </li>
           <li>
             <strong>Project</strong> casts the sticker straight along its direction, best on rough,

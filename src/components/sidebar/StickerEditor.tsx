@@ -315,7 +315,7 @@ function SurfaceSection({
               className={`chip ${sticker.noWrapBack ? 'on' : ''}`}
               aria-pressed={!!sticker.noWrapBack}
               disabled={!canCutBack}
-              title="Stop the sticker where the surface turns more than 90° away, instead of wrapping round onto the back"
+              title="Stop the sticker where the surface turns more than 90° away, and at the rim of a hollow, instead of wrapping round onto the back or down the outside"
               onClick={() =>
                 store.updateSticker(
                   sticker.id,
