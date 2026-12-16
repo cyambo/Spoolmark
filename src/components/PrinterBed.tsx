@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { bedPlacement } from '../lib/modelScale'
-import { plateTabSize, type BedTabLabel } from '../lib/bedTab'
+import { plateTabOffset, plateTabSize, type BedTabLabel } from '../lib/bedTab'
 import type { Vec3 } from '../lib/printOrientation'
 import type { ResolvedTheme } from '../hooks/useTheme'
 
@@ -124,9 +124,9 @@ export function PrinterBed({
 const TAB_TEXTURE_WIDTH = 1024
 
 /**
- * The trapezoidal tab on the plate's right edge (+X), the plate's colour,
- * with the printer's name, model and nozzle printed on it. The text runs
- * along the edge, reading from front to back.
+ * The trapezoidal tab on the plate's front edge (the slicer's front is -Y),
+ * towards the right, the plate's colour, with the printer's name, model and
+ * nozzle printed on it. The text reads from the front with the plate's back as up.
  */
 function PlateTab({
   bed,
@@ -142,11 +142,11 @@ function PlateTab({
   z: number
 }) {
   const [w, d] = bed
-  // Laid out as if on the front edge (pointing -Y), then the group turns it
-  // a quarter turn onto the right edge: so the edge it runs along is the
-  // plate's depth, and it sits half the plate's width out from the centre.
-  const edge = w / 2
-  const { width, depth } = plateTabSize(d, w)
+  // On the front edge (-Y, the bottom in the top view), near the right
+  // corner like the tabs on many real plates.
+  const edge = d / 2
+  const { width, depth } = plateTabSize(w, d)
+  const x = plateTabOffset(w, width)
   // Narrower at the outer edge than at the plate, like a real plate's tab.
   const inset = depth * 0.5
   const outer = width - 2 * inset
@@ -206,9 +206,7 @@ function PlateTab({
   }, [texture, name, model, nozzle, textColor])
 
   return (
-    // A quarter turn takes -Y to +X: the tab onto the right edge, its text
-    // running front to back with its top toward the plate.
-    <group position={[0, 0, z]} rotation={[0, 0, Math.PI / 2]}>
+    <group position={[x, 0, z]}>
       <mesh geometry={shape} raycast={noRaycast} receiveShadow>
         <meshStandardMaterial
           color={color}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { bedTabLabel, modelWithoutBrand, plateTabSize } from './bedTab'
+import { bedTabLabel, modelWithoutBrand, plateTabOffset, plateTabSize } from './bedTab'
 import { printersFor } from './printerProfiles'
 import { customPrinterProfile } from './customPrinters'
 
@@ -35,5 +35,14 @@ for (const [len, across] of [[180, 180], [256, 256], [350, 350], [40, 40], [1000
   assert.ok(t.depth > 0 && t.depth <= across * 0.2, `depth ${across}`)
   assert.ok(t.width - t.depth > t.width * 0.5, `outer ${len}×${across}`)
 }
+
+// Towards the right corner, never past it; a tab as wide as the plate stays centred.
+for (const w of [40, 180, 256, 350, 1000]) {
+  const t = plateTabSize(w, w)
+  const x = plateTabOffset(w, t.width)
+  assert.ok(x >= 0 && x + t.width / 2 <= w / 2, `offset ${w}`)
+}
+assert.equal(plateTabOffset(256, plateTabSize(256, 256).width), 256 / 2 - 7.68 - plateTabSize(256, 256).width / 2)
+assert.equal(plateTabOffset(40, 40), 0)
 
 console.log('bedTab tests passed')

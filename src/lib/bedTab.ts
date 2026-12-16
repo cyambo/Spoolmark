@@ -55,3 +55,12 @@ export function plateTabSize(length: number, across: number): { width: number; d
   const width = Math.min(Math.max(length * 0.34, 50), 150, length)
   return { width, depth: Math.min(width * 0.3, across * 0.2) }
 }
+
+/**
+ * How far right of the plate's centre the tab's middle sits (mm): its wide
+ * end stops a little short of the right corner, as on a real plate.
+ */
+export function plateTabOffset(plateWidth: number, tabWidth: number): number {
+  const margin = Math.min(10, plateWidth * 0.03)
+  return Math.max(0, plateWidth / 2 - margin - tabWidth / 2)
+}
