@@ -14,6 +14,7 @@ import {
   stackLayerPreviewDataUrl,
   type ResolvedStackLayer,
 } from '../lib/stickerStack'
+import { MAX_MIX_COLORS } from '../lib/limits'
 
 const geometryIds = new WeakMap<BufferGeometry, number>()
 let nextGeometryId = 1
@@ -192,7 +193,7 @@ export function usePosterizedImage(
       objectFilament,
       thicknessMm,
     })
-    const k = Math.min(32, Math.max(filaments.length, maxColors))
+    const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, maxColors))
     const mixes = await selectMixesForImage(imageDataUrl, palette, k)
     return posterizeImageToMixes(imageDataUrl, mixes)
   })

@@ -21,6 +21,7 @@ import {
 import { cellColors, cleanLabels, selectionSample } from './cellColors'
 import { checkPrintability, hasPrintIssues, type PrintCheck } from './printCheck'
 import { stickerProjectionRes } from './stickerProjection'
+import { MAX_MIX_COLORS } from './limits'
 
 export type ColourPreviewSettings = {
   maxColors: number
@@ -45,7 +46,7 @@ export type ColourPreview = {
  */
 export function colourPresets(filamentCount: number, paletteSize: number): number[] {
   const min = Math.max(1, filamentCount)
-  const max = Math.max(min, Math.min(32, paletteSize))
+  const max = Math.max(min, Math.min(MAX_MIX_COLORS, paletteSize))
   const out = new Set<number>()
   for (const n of [min, 8, 16, 32]) out.add(Math.max(min, Math.min(max, n)))
   return [...out].sort((a, b) => a - b)
@@ -71,7 +72,7 @@ export async function colourPreview(options: {
     objectFilament,
     thicknessMm,
   })
-  const k = Math.min(32, Math.max(filaments.length, settings.maxColors))
+  const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, settings.maxColors))
   const cells = cellColors(image, gridW, gridH, settings.smoothing)
   const mixes: FilamentMix[] = selectMixesForPixels(selectionSample(cells, gridW, gridH), palette, k)
   const looks = mixes.map((m) => {

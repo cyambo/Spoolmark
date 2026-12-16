@@ -27,6 +27,7 @@ import {
   type ShellChamfer,
   type ProjectionTarget,
 } from './stickerProjection'
+import { PRINT_ALPHA_MIN } from './limits'
 
 /**
  * Alpha masks by (image, grid, threshold), least recently used first. The
@@ -180,7 +181,7 @@ export async function buildProjectedPreviewParts(
       mask = undefined
     }
   }
-  const printed = (i: number) => !mask || mask[i].alpha >= 24
+  const printed = (i: number) => !mask || mask[i].alpha >= PRINT_ALPHA_MIN
   // A raise chamfer slopes the top the viewer draws; an inset's is under the
   // surface.
   let vertexDrop: Float32Array | undefined
@@ -244,7 +245,7 @@ export function buildRiserFromResolvedLayer(layer: ResolvedStackLayer): THREE.Bu
   if (!layer.riser) return null
   return buildRiserShell(layer.field, layer.sticker, layer.lifts, layer.riser, (i) => {
     const cell = layer.cells[i]
-    return !!cell && cell.alpha >= 24
+    return !!cell && cell.alpha >= PRINT_ALPHA_MIN
   })
 }
 
@@ -360,7 +361,7 @@ export async function buildProjectedTexturedShell(
   if (!layer) {
     const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
-    const cells = Int16Array.from(mask, (m) => (m.alpha >= 24 ? 0 : -1))
+    const cells = Int16Array.from(mask, (m) => (m.alpha >= PRINT_ALPHA_MIN ? 0 : -1))
     const chamfer = chamferForCells(field, sticker, cells)
     return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
   }

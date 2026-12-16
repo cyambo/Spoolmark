@@ -10,6 +10,7 @@ import { printRotation, type Vec3 } from './printOrientation'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 import { slotFilamentInfo } from './slicerFilament'
+import { PRINT_ALPHA_MIN } from './limits'
 
 function escapeXml(s: string): string {
   return s
@@ -456,7 +457,7 @@ export function resolveExportMixSlots(
   const usedIds = new Set<string>()
   for (const layer of resolvedStack) {
     for (const cell of layer.cells) {
-      if (cell && cell.alpha >= 24) usedIds.add(layer.mixes[cell.mixIndex].id)
+      if (cell && cell.alpha >= PRINT_ALPHA_MIN) usedIds.add(layer.mixes[cell.mixIndex].id)
     }
   }
 

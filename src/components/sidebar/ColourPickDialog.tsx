@@ -17,6 +17,7 @@ import type { Filament } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
 import type { Td1Scan } from './filamentActions'
+import { MAX_MIX_COLORS } from '../../lib/limits'
 
 /** Thickness new stickers start at (On top, 0.4 mm): what the match is for. */
 const NEW_STICKER_THICKNESS_MM = 0.4
@@ -80,7 +81,7 @@ export function ColourPickDialog({
   const filaments = store.filaments
   const paletteSize = useMemo(
     () =>
-      buildFilamentMixPalette(filaments, 32, {
+      buildFilamentMixPalette(filaments, MAX_MIX_COLORS, {
         objectFilament,
         thicknessMm: NEW_STICKER_THICKNESS_MM,
       }).length,
@@ -91,7 +92,7 @@ export function ColourPickDialog({
     [filaments.length, paletteSize],
   )
   // Same starting point as a sticker placed without the pick.
-  const defaultColors = Math.min(32, Math.max(filaments.length, Math.min(16, filaments.length * 4)))
+  const defaultColors = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, Math.min(16, filaments.length * 4)))
   const nearestPreset = presets.reduce(
     (best, n) => (Math.abs(n - defaultColors) < Math.abs(best - defaultColors) ? n : best),
     presets[0] ?? defaultColors,

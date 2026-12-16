@@ -1,5 +1,6 @@
 import type { Filament, FilamentMix } from '../types'
 import { materialFamily, type MaterialFamily } from './materials'
+import { PRINT_ALPHA_MIN } from './limits'
 
 export interface Rgb {
   r: number
@@ -789,7 +790,7 @@ export async function posterizeImageToMixes(
   const nearest = new Map<number, number>()
 
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 24) continue
+    if (data[i + 3] < PRINT_ALPHA_MIN) continue
     const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
     let idx = nearest.get(key)
     if (idx == null) {

@@ -35,6 +35,7 @@ import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActio
 import { TextStickerForm } from './TextStickerForm'
 import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } from './ui'
 import { MOD_KEY } from './uiState'
+import { MAX_MIX_COLORS } from '../../lib/limits'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -479,13 +480,13 @@ function ColourSection({
 }) {
   const mixPaletteSize = useMemo(
     () =>
-      buildFilamentMixPalette(store.filaments, 32, {
+      buildFilamentMixPalette(store.filaments, MAX_MIX_COLORS, {
         objectFilament,
         thicknessMm: stickerMatchThicknessMm(sticker),
       }).length,
     [store.filaments, objectFilament, sticker],
   )
-  const max = Math.min(32, Math.max(store.filaments.length, mixPaletteSize))
+  const max = Math.min(MAX_MIX_COLORS, Math.max(store.filaments.length, mixPaletteSize))
   const min = Math.max(1, store.filaments.length)
   const cellMm = sticker.cellMm ?? DEFAULT_CELL_MM
   const realCell = effectiveCellMm(sticker)

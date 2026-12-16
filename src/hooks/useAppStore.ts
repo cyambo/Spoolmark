@@ -98,6 +98,7 @@ import {
 } from '../lib/myFilaments'
 import { clampSize } from '../lib/stickerSize'
 import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
+import { MAX_MIX_COLORS } from '../lib/limits'
 
 const FILAMENT_KEY = 'spoolmark-filaments'
 const SLICER_KEY = 'spoolmark-slicer-target'
@@ -177,7 +178,7 @@ function loadFilaments(): Filament[] {
     if (!raw) return defaultFilaments()
     const parsed = sanitizeFilaments(JSON.parse(raw))
     if (parsed.length < 2) return defaultFilaments()
-    return resizeFilaments(parsed, Math.min(16, Math.max(2, parsed.length)))
+    return resizeFilaments(parsed, Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, parsed.length)))
   } catch {
     return defaultFilaments()
   }
@@ -204,7 +205,7 @@ function loadSlicerTarget(): SlicerTarget {
 }
 
 function resizeFilaments(prev: Filament[], n: number): Filament[] {
-  const target = Math.min(16, Math.max(2, Math.round(n)))
+  const target = Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, Math.round(n)))
   if (prev.length === target) return prev
   if (prev.length > target) return prev.slice(0, target)
   const next = [...prev]
@@ -231,7 +232,7 @@ function resizeFilaments(prev: Filament[], n: number): Filament[] {
 }
 
 function clampMaxColors(maxColors: number, filamentCount: number) {
-  return Math.min(32, Math.max(filamentCount, maxColors))
+  return Math.min(MAX_MIX_COLORS, Math.max(filamentCount, maxColors))
 }
 
 function cloneStickers(stickers: Sticker[]): Sticker[] {
@@ -262,7 +263,7 @@ function defaultStickerFields(
     mode: 'raise',
     raiseMm: 0.4,
     shellMm: 0.4,
-    maxColors: Math.min(32, Math.max(n, Math.min(16, n * 4))),
+    maxColors: Math.min(MAX_MIX_COLORS, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,
     cellMm: defaultCellMm(nozzleMm),
@@ -938,14 +939,14 @@ export function useAppStore() {
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
     setFilaments((prev) => {
-      if (prev.length >= 16) return prev
+      if (prev.length >= MAX_FILAMENTS) return prev
       return [...prev, next]
     })
     commitStickers(
       (prev) =>
         prev.map((s) => ({
           ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(16, filamentSlotCount + 1)),
+          maxColors: clampMaxColors(s.maxColors, Math.min(MAX_FILAMENTS, filamentSlotCount + 1)),
         })),
       { record: false },
     )
@@ -1588,7 +1589,7 @@ export function useAppStore() {
       setFilaments(
         resizeFilaments(
           loadedFilaments.length ? loadedFilaments : defaultFilaments(),
-          Math.min(16, Math.max(2, loadedFilaments.length || 3)),
+          Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, loadedFilaments.length || 3)),
         ),
       )
       setBaseFilamentIdState(project.baseFilamentId)
