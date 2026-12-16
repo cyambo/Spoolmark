@@ -1,0 +1,27 @@
+name: Stranded branches
+
+# Once a week, look for commits that sit on a branch but never reached main:
+# pushed after the branch's PR merged, on a PR that was closed unmerged, or
+# on a branch that never got a PR. The findings go in one open issue
+# labelled stranded-branches, which is closed again once nothing is left.
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-stranded-branches.mjs --issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

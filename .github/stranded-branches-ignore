@@ -1,0 +1,7 @@
+# Branches the weekly stranded-branches check (scripts/check-stranded-branches.mjs)
+# leaves alone: work that was looked at and deliberately not taken into main.
+# One branch name per line; a trailing * matches every branch starting with
+# what comes before it. Lines starting with # are comments.
+#
+# Prefer deleting a branch whose work is done with: a branch listed here is
+# never checked again, even if new commits land on it.
