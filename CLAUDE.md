@@ -47,6 +47,13 @@ CI (`.github/workflows/ci.yml`) runs build, test, lint, the e2e smoke specs and 
 slicer specs on every branch and PR. Pushing to `main` deploys to GitHub
 Pages (spoolmark.com) through `pages.yml`, so `main` must always build.
 
+`stranded-branches.yml` runs `scripts/check-stranded-branches.mjs` every
+Monday. It lists commits that never reached `main`: pushed after the
+branch's PR merged, on a PR closed unmerged, or on a branch with no PR. It
+keeps them in one open issue labelled `stranded-branches`. Don't push to a
+branch after its PR has merged: start a new PR for further work. Delete a branch once its work is
+in `main`, or list it in `.github/stranded-branches-ignore`.
+
 ## Layout
 
 - `src/App.tsx`: page shell, the viewer and the sidebars.

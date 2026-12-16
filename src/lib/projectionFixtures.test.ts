@@ -11,7 +11,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
-import { buildProjectedPreviewPatch } from './projectedStickers'
+import { prepareModelGeometry } from './loadModelGeometry'
+import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
 import {
   ensureBoundsTree,
   measureProjectorHalfDepth,
@@ -398,6 +399,43 @@ async function testBrain20mmFollowsSulciNotStarved() {
   preview!.dispose()
 }
 
+/**
+ * Sealed pinholes sit on the model. A ray that slips through a crack is filled
+ * from its neighbours; their average, between a ridge and a groove, used to lie
+ * up to ~2 mm off the surface here (the sticker is 0.4 mm thick), so the
+ * printed sticker floated or sank at those spots. Found by the placement sweep.
+ */
+function testFilledPinholesSitOnSurface() {
+  const file = path.join(root, BRAIN)
+  const buf = fs.readFileSync(file)
+  const { geometry } = prepareModelGeometry(
+    new STLLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)),
+  )
+  const bvh = ensureBoundsTree(geometry)
+  const sticker = asSticker({
+    position: [121.018, 112.659, 29.131],
+    normal: [0.3087, -0.2843, -0.9077],
+    w: 80,
+    h: 60,
+    rot: 0.785,
+    wrapDeg: 110,
+  })
+  sticker.mapping = 'project'
+  const field = projectFieldForSticker(geometry, sticker)
+  const closest = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
+  let worst = 0
+  let hits = 0
+  for (const hit of field.hits) {
+    if (!hit) continue
+    hits++
+    bvh.closestPointToPoint(hit.point, closest)
+    worst = Math.max(worst, closest.distance)
+  }
+  assert.ok(hits > 500, `expected a real field, got ${hits} hits`)
+  assert.ok(worst < 0.05, `a sample sits ${worst.toFixed(2)} mm off the surface`)
+  geometry.dispose()
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['benchyCabinStaysExterior', testBenchyCabinStaysExterior],
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
@@ -405,6 +443,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['brainTopRot90StillCovers', testBrainTopRot90StillCovers],
   ['firstTry96mmBrainTop', testFirstTry96mmBrainTop],
   ['brain20mmFollowsSulciNotStarved', testBrain20mmFollowsSulciNotStarved],
+  ['filledPinholesSitOnSurface', testFilledPinholesSitOnSurface],
 ]
 
 async function main() {
