@@ -21,7 +21,7 @@ import { MAX_FILAMENTS, MIN_FILAMENTS } from './limits'
 
 export { MAX_FILAMENTS, MIN_FILAMENTS }
 
-/** Setup id for "any number of filaments, set with the slider". */
+/** Setup id for "any number of filaments", added and removed in the Filaments panel. */
 export const CUSTOM_SETUP = 'custom'
 
 function plural(n: number, word: string) {

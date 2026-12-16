@@ -10,6 +10,7 @@ import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
 import { useExampleSession } from './hooks/useExampleSession'
+import { useAutosave } from './hooks/useAutosave'
 import { tourSeen } from './lib/tourSeen'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
@@ -152,6 +153,8 @@ export default function App() {
   const openGallery = useCallback(() => setGalleryOpen(true), [])
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
   const exampleSession = useExampleSession(store)
+  // An open example is not the user's work: keep the last session as it was.
+  const autosave = useAutosave(store, exampleSession.example !== null)
   // First visit: the tour follows the welcome notice.
   const onNoticeDone = useCallback(() => {
     if (!tourSeen()) setTourOpen(true)
@@ -387,6 +390,7 @@ export default function App() {
       />
       <Sidebar
         store={store}
+        autosave={autosave}
         geometry={geometry}
         onOpenHelp={openHelp}
         onOpenExamples={openGallery}

@@ -105,7 +105,24 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   expect(project1.stickers).toHaveLength(1)
   expect(Object.keys(savedZip).some((f) => f.startsWith('model/'))).toBe(true)
   fs.writeFileSync(test.info().outputPath('saved.spoolmark'), saved.bytes)
+  // Autosave: a reload brings the session back.
+  await expect(page.getByText('Saved in this browser')).toBeVisible()
   await page.reload()
+  await expect(page.locator('.sticker-list > li')).toHaveCount(1)
+  await expect(page.locator('p.status')).toContainText('Restored your last session')
+  // Without the autosave, the saved file opens it.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        // Runs in the page; e2e is type-checked without the DOM library.
+        type Req = { onsuccess: unknown; onerror: unknown; onblocked: unknown }
+        const idb = (globalThis as unknown as { indexedDB: { deleteDatabase(name: string): Req } }).indexedDB
+        const req = idb.deleteDatabase('spoolmark')
+        req.onsuccess = req.onerror = req.onblocked = () => resolve(null)
+      }),
+  )
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await page
     .locator('input[type=file][accept^=".spoolmark"]')

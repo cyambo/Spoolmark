@@ -26,8 +26,8 @@ const STEPS: Step[] = [
       <p>
         <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
         Once it's open, <strong>Size (mm)</strong> resizes it: the nozzle doesn't shrink, so size
-        changes how stickers print. <strong>Save project</strong> and <strong>Open…</strong> keep your work for
-        later.{' '}
+        changes how stickers print. Your work is kept in this browser as you go;{' '}
+        <strong>Save project</strong> and <strong>Open…</strong> give you a file to keep or share.{' '}
         <strong>Examples…</strong> opens real prints to compare with their 3D preview.
       </p>
     ),

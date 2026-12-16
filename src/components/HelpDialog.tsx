@@ -152,6 +152,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             the view. Projects saved as <code>.spoolmark.json</code> by earlier versions still open.
           </p>
           <p className="hint">
+            <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in
+            this browser's storage as you work, and opens again next time. The Model panel shows{' '}
+            <strong>Saved in this browser</strong> when it is up to date. Closing the tab only warns
+            if the latest changes aren't saved yet. While an example is open nothing is saved, so
+            your own last session stays. Autosave stays on this computer and browser: use{' '}
+            <strong>Save project</strong> for a file you can move or share.
+          </p>
+          <p className="hint">
             <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}
             <strong>Open in 3D</strong> loads one with its model, stickers and filaments, and pins
             photos of the print to the top right of the 3D view, so you can turn the preview to

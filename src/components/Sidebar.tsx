@@ -19,6 +19,7 @@ import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 import { BrandLogo } from './BrandLogo'
+import type { AutosaveState } from '../hooks/useAutosave'
 
 const THEME_OPTIONS: [ThemePreference, string, string][] = [
   ['system', 'Auto', 'Follow your browser / system light or dark setting'],
@@ -28,6 +29,7 @@ const THEME_OPTIONS: [ThemePreference, string, string][] = [
 
 export function Sidebar({
   store,
+  autosave,
   geometry,
   onOpenHelp,
   onOpenExamples,
@@ -35,6 +37,8 @@ export function Sidebar({
   onThemePreference,
 }: {
   store: AppStore
+  /** Whether the open project is saved in this browser. */
+  autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
@@ -72,7 +76,13 @@ export function Sidebar({
           </button>
         </header>
 
-        <ModelPanel store={store} geometry={geometry} onHelp={onOpenHelp} onOpenExamples={onOpenExamples} />
+        <ModelPanel
+          store={store}
+          autosave={autosave}
+          geometry={geometry}
+          onHelp={onOpenHelp}
+          onOpenExamples={onOpenExamples}
+        />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <TooManyFilamentsDialog store={store} />
