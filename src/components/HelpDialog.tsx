@@ -486,6 +486,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             settings.
           </li>
           <li>
+            <strong>Brightness</strong>, <strong>Contrast</strong> and <strong>Saturation</strong>{' '}
+            change how the image's colours read before they are matched to your filaments, in the
+            preview and every export. The image itself is kept, so <strong>Reset adjustments</strong>{' '}
+            always goes back. Raise Contrast or Saturation when a faded photo matches to too few
+            colours; lower Saturation for a greyscale print.
+          </li>
+          <li>
             <strong>Drop bg</strong> (under More) makes the light background around the image
             transparent; white inside the artwork, like eyes or highlights, stays.{' '}
             <strong>Drop all white</strong> clears every near-white pixel, including enclosed ones

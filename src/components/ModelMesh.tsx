@@ -7,6 +7,7 @@ import {
   cachedStickerLayer,
   filamentRequestKey,
   stackRequestKey,
+  useAdjustedImageUrl,
   usePosterizedImage,
 } from '../hooks/usePosterizedImage'
 import {
@@ -417,7 +418,8 @@ function ProjectedSticker({
   onSelect: () => void
 }) {
   const stackIndex = ghost ? (stackAt ?? stickers.length) : stickers.findIndex((s) => s.id === sticker.id)
-  const displayUrl = usePosterizedImage(
+  const adjustedUrl = useAdjustedImageUrl(fullColor && !ghost ? sticker : { imageDataUrl: sticker.imageDataUrl })
+  const posterizedUrl = usePosterizedImage(
     sticker.imageDataUrl,
     filaments,
     sticker.maxColors,
@@ -429,6 +431,8 @@ function ProjectedSticker({
     stickerMatchThicknessMm(sticker),
     !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint } : undefined,
   )
+  // Full color draws the image itself, as adjusted (as the GLB prints it).
+  const displayUrl = fullColor ? adjustedUrl : posterizedUrl
 
   // Lower stack layers: the preview lifts each sample exactly as the export
   // lifts that cell. Lift only depends on which lower cells are opaque and how

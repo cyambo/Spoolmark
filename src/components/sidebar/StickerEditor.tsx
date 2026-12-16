@@ -37,6 +37,7 @@ import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } fr
 import { MOD_KEY } from './uiState'
 import { MAX_MIX_COLORS } from '../../lib/limits'
 import { groupCandidates } from '../../lib/stickerGroups'
+import { ADJUST_MAX, isNeutralAdjust, normalizeAdjust, stickerAdjust } from '../../lib/imageAdjust'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -653,6 +654,7 @@ function ImageSection({
           </button>
         )}
       </div>
+      <AdjustSliders store={store} sticker={sticker} />
       <More
         id="image"
         names={isText ? 'Drop bg, Drop all white, Flatten, Replace with image' : 'Drop bg, Drop all white, Flatten'}
@@ -767,5 +769,57 @@ function GroupWithBar({ store, sticker }: { store: AppStore; sticker: Sticker })
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Brightness, Contrast and Saturation: change how the image's colours read
+ * before the match, without changing the image itself. A drag is one undo step.
+ */
+function AdjustSliders({ store, sticker }: { store: AppStore; sticker: Sticker }) {
+  const adjust = stickerAdjust(sticker)
+  const set = (key: keyof typeof adjust) => (v: number) =>
+    store.updateSticker(sticker.id, { adjust: normalizeAdjust({ ...adjust, [key]: v }) })
+  const label = (name: string, v: number) => `${name} (${v > 0 ? `+${v}` : v === 0 ? 'off' : v})`
+  return (
+    <>
+      <SliderField
+        label={label('Brightness', adjust.brightness)}
+        value={adjust.brightness}
+        min={-ADJUST_MAX}
+        max={ADJUST_MAX}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={set('brightness')}
+      />
+      <SliderField
+        label={label('Contrast', adjust.contrast)}
+        value={adjust.contrast}
+        min={-ADJUST_MAX}
+        max={ADJUST_MAX}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={set('contrast')}
+      />
+      <SliderField
+        label={label('Saturation', adjust.saturation)}
+        value={adjust.saturation}
+        min={-ADJUST_MAX}
+        max={ADJUST_MAX}
+        step={1}
+        onStart={() => store.checkpointHistory()}
+        onChange={set('saturation')}
+        note="Before matching: changes how the image's colours read, not the image itself."
+      />
+      {!isNeutralAdjust(sticker.adjust) && (
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => store.updateSticker(sticker.id, { adjust: undefined }, { record: true })}
+        >
+          Reset adjustments
+        </button>
+      )}
+    </>
   )
 }

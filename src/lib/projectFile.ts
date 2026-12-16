@@ -1,7 +1,8 @@
-import type { Filament, SlicerTarget, Sticker, StickerText } from '../types'
+import type { Filament, ImageAdjust, SlicerTarget, Sticker, StickerText } from '../types'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
+import { normalizeAdjust } from './imageAdjust'
 
 /**
  * 2: stickers are stored in model file coordinates (mm).
@@ -175,6 +176,7 @@ export function parseProjectValue(value: unknown): ParsedProject {
       cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
       smoothing: typeof s.smoothing === 'number' && s.smoothing > 0 ? s.smoothing : undefined,
       speckMm2: typeof s.speckMm2 === 'number' && s.speckMm2 > 0 ? s.speckMm2 : undefined,
+      adjust: normalizeAdjust(s.adjust && typeof s.adjust === 'object' ? (s.adjust as ImageAdjust) : undefined),
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
       colorPins: sanitizeColorPins(s.colorPins),

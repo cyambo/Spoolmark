@@ -15,6 +15,8 @@ export interface BugReportInfo {
   mixSublayers: boolean
   modelKind: string | null
   stickerCount: number
+  /** Stickers with Brightness / Contrast / Saturation set. */
+  adjustedStickerCount?: number
   filamentCount: number
   userAgent: string
   webSerial: boolean
@@ -34,7 +36,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
       : []),
     `Filaments: ${info.filamentCount}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
-    `Stickers: ${info.stickerCount}`,
+    `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}`,
   ]
   return lines.join('\n')
 }

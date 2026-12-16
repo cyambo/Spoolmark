@@ -26,6 +26,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Group with copies…** groups stickers that were kept separate (stamps or duplicates of the same image) after the fact, as if they had been merged when stamped. The selected sticker's settings win.
 - **Place** controls: move, duplicate, delete, width and height with an aspect lock, and rotate in 15° steps. Alt/⌘/Ctrl+scroll resizes while placing or moving ([#13], [#43], [#71]).
 - **Hide** (H) and **Lock** (L) stickers ([#60]).
+- **Brightness**, **Contrast** and **Saturation** in the Image section change how an image's colours read before the match, in the preview and every export, without changing the image.
 - **Image** options: **Flip H/V**, **Replace image**, **Drop bg**, **Drop all white** and **Flatten** ([#43], [#79]). **Drop bg** clears only the light background around the image, so white inside the artwork stays; **Drop all white** clears every near-white pixel.
 - **Undo / redo** for sticker changes ([#43], [#58]).
 - Transparent images stack: stickers can overlap, with show-through worked out from each filament's TD ([#7], [#27]).

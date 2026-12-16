@@ -3,6 +3,7 @@ import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import type { BufferGeometry } from 'three'
 import type { Filament, Sticker } from '../types'
 import { afterInputSettles } from '../lib/inputSettle'
+import { adjustKey } from '../lib/imageAdjust'
 import {
   buildFilamentMixPalette,
   MIX_CANDIDATE_LIMIT,
@@ -13,6 +14,7 @@ import {
   resolveStickerLayerInStack,
   stackResolveEnd,
   stackLayerPreviewDataUrl,
+  adjustedImageDataUrl,
   type ResolvedStackLayer,
 } from '../lib/stickerStack'
 import { MAX_MIX_COLORS } from '../lib/limits'
@@ -105,7 +107,7 @@ export function stackRequestKey(
     .slice(0, end + 1)
     .map(
       (s) =>
-        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.levelTop ? 'lt' : ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.smoothing ?? ''}:${s.speckMm2 ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}:${s.solidFilamentId ?? ''}`,
+        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.shellMm}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.levelTop ? 'lt' : ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.smoothing ?? ''}:${adjustKey(s.adjust)}:${s.speckMm2 ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}:${s.solidFilamentId ?? ''}`,
     )
     .join('|')}`
 }
@@ -243,4 +245,37 @@ export function usePosterizedImage(
   // than flashing back to the unposterized original (e.g. during a drag).
   if (result?.imageId === imageId) return result.url
   return imageDataUrl
+}
+
+/**
+ * The sticker's image with its Brightness / Contrast / Saturation applied, for
+ * views that draw the image itself (full color). The stored image until the
+ * adjusted one is ready, and always when there are no adjustments.
+ */
+export function useAdjustedImageUrl(sticker: Pick<Sticker, 'imageDataUrl' | 'adjust'>): string {
+  const key = adjustKey(sticker.adjust)
+  const imageId = imageKey(sticker.imageDataUrl)
+  const [result, setResult] = useState<{ key: string; imageId: number; url: string } | null>(null)
+  const requestKey = key ? `${key}|${imageId}` : ''
+  const load = useEffectEvent(() => adjustedImageDataUrl(sticker))
+  useEffect(() => {
+    if (!requestKey) return
+    let cancelled = false
+    const cancelTimer = afterInputSettles(() => {
+      void load()
+        .then((url) => {
+          if (!cancelled) setResult({ key: requestKey, imageId, url })
+        })
+        .catch(() => {
+          // keep showing the stored image
+        })
+    }, POSTERIZE_SETTLE_MS)
+    return () => {
+      cancelled = true
+      cancelTimer()
+    }
+  }, [requestKey, imageId])
+  if (!requestKey) return sticker.imageDataUrl
+  // While a slider moves, keep the last adjusted look of this image.
+  return result?.key === requestKey || result?.imageId === imageId ? result.url : sticker.imageDataUrl
 }

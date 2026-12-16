@@ -38,6 +38,7 @@ import {
   stickerMatchThicknessMm,
 } from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'
+import { adjustKey, adjustPixels } from './imageAdjust'
 import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
 import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
 import {
@@ -131,6 +132,78 @@ function finishLayer(
  */
 const imageDataCache = new Map<string, Promise<ImageData>>()
 const IMAGE_DATA_CACHE_SIZE = 12
+
+/** Adjusted copies of decoded images (see imageAdjust), least recently used first. */
+const adjustedCache = new Map<string, Promise<ImageData>>()
+
+/**
+ * A sticker's image as its colours are read: decoded, then with its
+ * Brightness / Contrast / Saturation applied. Every path that reads a
+ * sticker's colours (stack resolve, full-colour GLB) goes through this.
+ */
+export async function loadStickerImageData(sticker: Pick<Sticker, 'imageDataUrl' | 'adjust'>): Promise<ImageData> {
+  const key = adjustKey(sticker.adjust)
+  if (!key) return loadImageData(sticker.imageDataUrl)
+  const cacheKey = `${key}|${sticker.imageDataUrl}`
+  let pending = adjustedCache.get(cacheKey)
+  if (pending) {
+    adjustedCache.delete(cacheKey)
+    adjustedCache.set(cacheKey, pending)
+    return pending
+  }
+  pending = loadImageData(sticker.imageDataUrl).then((src) => {
+    const copy = new ImageData(new Uint8ClampedArray(src.data), src.width, src.height)
+    adjustPixels(copy.data, sticker.adjust)
+    return copy
+  })
+  const entry = pending
+  entry.catch(() => {
+    if (adjustedCache.get(cacheKey) === entry) adjustedCache.delete(cacheKey)
+  })
+  adjustedCache.set(cacheKey, entry)
+  while (adjustedCache.size > IMAGE_DATA_CACHE_SIZE) {
+    const oldest = adjustedCache.keys().next().value
+    if (oldest === undefined) break
+    adjustedCache.delete(oldest)
+  }
+  return entry
+}
+
+const adjustedUrlCache = new Map<string, Promise<string>>()
+
+/**
+ * The sticker's image as a data URL with its adjustments applied, for what
+ * draws the image itself (the full-colour GLB texture and view). The image
+ * unchanged when it has none.
+ */
+export async function adjustedImageDataUrl(sticker: Pick<Sticker, 'imageDataUrl' | 'adjust'>): Promise<string> {
+  const key = adjustKey(sticker.adjust)
+  if (!key) return sticker.imageDataUrl
+  const cacheKey = `${key}|${sticker.imageDataUrl}`
+  let pending = adjustedUrlCache.get(cacheKey)
+  if (!pending) {
+    pending = loadStickerImageData(sticker).then((data) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = data.width
+      canvas.height = data.height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Canvas unavailable')
+      ctx.putImageData(data, 0, 0)
+      return canvas.toDataURL('image/png')
+    })
+    const entry = pending
+    entry.catch(() => {
+      if (adjustedUrlCache.get(cacheKey) === entry) adjustedUrlCache.delete(cacheKey)
+    })
+    adjustedUrlCache.set(cacheKey, entry)
+    while (adjustedUrlCache.size > IMAGE_DATA_CACHE_SIZE) {
+      const oldest = adjustedUrlCache.keys().next().value
+      if (oldest === undefined) break
+      adjustedUrlCache.delete(oldest)
+    }
+  }
+  return pending
+}
 
 export async function loadImageData(dataUrl: string): Promise<ImageData> {
   let pending = imageDataCache.get(dataUrl)
@@ -537,7 +610,7 @@ export async function resolveFilamentStack(options: {
     const sticker = stickers[si]
     const thicknessMm = stickerMatchThicknessMm(sticker)
     const field = await projectField(baseGeometry, sticker)
-    const image = await loadImageData(sticker.imageDataUrl)
+    const image = await loadStickerImageData(sticker)
 
     const basePalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
       objectFilament,
@@ -882,7 +955,7 @@ export async function resolveStandardStack(options: {
   for (const sticker of stickers) {
     const thicknessMm = stickerMatchThicknessMm(sticker)
     const field = await projectField(baseGeometry, sticker)
-    const image = await loadImageData(sticker.imageDataUrl)
+    const image = await loadStickerImageData(sticker)
     const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
     const centers = fieldCellCenters(field)
     const mixes: FilamentMix[] = []
