@@ -153,7 +153,7 @@ function PlateTab({
   const textWidth = outer * 0.96
   const textDepth = depth * 0.86
   // The label is a new object each render: key the texture on its text.
-  const { model, nozzle } = label
+  const { brand, model, nozzle } = label
 
   const shape = useMemo(() => {
     // Runs 1 mm under the plate's edge so no seam shows, rounded at the outer corners.
@@ -188,22 +188,22 @@ function PlateTab({
     const tex = new THREE.CanvasTexture(canvas)
     tex.colorSpace = THREE.SRGBColorSpace
     tex.anisotropy = 8
-    drawTabText(canvas, { model, nozzle }, textColor)
+    drawTabText(canvas, { brand, model, nozzle }, textColor)
     return tex
-  }, [textWidth, textDepth, model, nozzle, textColor])
+  }, [textWidth, textDepth, brand, model, nozzle, textColor])
   useEffect(() => {
     // The UI font may still be loading the first time: draw again once it is.
     let live = true
     document.fonts?.ready.then(() => {
       if (!live) return
-      drawTabText(texture.image as HTMLCanvasElement, { model, nozzle }, textColor)
+      drawTabText(texture.image as HTMLCanvasElement, { brand, model, nozzle }, textColor)
       texture.needsUpdate = true
     })
     return () => {
       live = false
       texture.dispose()
     }
-  }, [texture, model, nozzle, textColor])
+  }, [texture, brand, model, nozzle, textColor])
 
   return (
     <group position={[x, 0, z]}>
@@ -227,8 +227,9 @@ function PlateTab({
 }
 
 /**
- * Writes the tab's one line centred on a clear canvas: the model in bold and
- * the nozzle in a thin weight after it, shrunk together to fit the width.
+ * Writes the tab's one line centred on a clear canvas: the maker in a regular
+ * weight, the model in bold and the nozzle in a thin weight, shrunk together
+ * to fit the width.
  */
 function drawTabText(canvas: HTMLCanvasElement, label: BedTabLabel, color: string) {
   const ctx = canvas.getContext('2d')
@@ -236,30 +237,32 @@ function drawTabText(canvas: HTMLCanvasElement, label: BedTabLabel, color: strin
   const { width: cw, height: ch } = canvas
   ctx.clearRect(0, 0, cw, ch)
   const parts = [
+    { text: label.brand, weight: 500 },
     { text: label.model, weight: 700 },
     { text: label.nozzle, weight: 300 },
-  ]
+  ].filter((p) => p.text)
   const font = (weight: number, px: number) => `${weight} ${px}px "Sora Variable", system-ui, sans-serif`
   const measure = (px: number) => {
     const widths = parts.map((p) => {
       ctx.font = font(p.weight, px)
       return ctx.measureText(p.text).width
     })
-    // A space's width at the bold weight between the two.
+    // A space's width at the bold weight between each part.
     ctx.font = font(700, px)
-    return { widths, space: ctx.measureText(' ').width }
+    const space = ctx.measureText(' ').width
+    return { widths, space, total: widths.reduce((a, w) => a + w, 0) + space * (parts.length - 1) }
   }
-  let size = ch * 0.62
+  // About a third of the tab's height: small, like the print on a real plate.
+  let size = ch * 0.31
   let m = measure(size)
-  const total = () => m.widths[0] + m.space + m.widths[1]
-  if (total() > cw * 0.98) {
-    size *= (cw * 0.98) / total()
+  if (m.total > cw * 0.98) {
+    size *= (cw * 0.98) / m.total
     m = measure(size)
   }
   ctx.fillStyle = color
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  let x = (cw - total()) / 2
+  let x = (cw - m.total) / 2
   for (const [i, p] of parts.entries()) {
     ctx.font = font(p.weight, size)
     ctx.fillText(p.text, x, ch / 2)

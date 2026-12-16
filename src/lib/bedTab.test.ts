@@ -14,13 +14,13 @@ assert.equal(modelWithoutBrand('Voron', 'Voron'), 'Voron')
 assert.equal(modelWithoutBrand('Construct 1', 'CONSTRUCT3D'), 'Construct 1')
 
 const x1 = { id: 'x', brand: 'Bambu Lab', label: 'Bambu X1 Carbon', model: 'Bambu Lab X1 Carbon', bed: [256, 256] as [number, number], origin: [0, 0] as [number, number], height: 250, nozzles: [0.4], presets: null }
-assert.deepEqual(bedTabLabel(x1, 0.4), { model: 'X1 Carbon', nozzle: '0.4mm' })
+assert.deepEqual(bedTabLabel(x1, 0.4), { brand: 'Bambu Lab', model: 'X1 Carbon', nozzle: '0.4mm' })
 assert.equal(bedTabLabel(x1, 0.25).nozzle, '0.25mm')
 assert.equal(bedTabLabel(x1, 0.6000000001).nozzle, '0.6mm')
 
-// A custom printer is named by its own name, not "Custom".
+// A custom printer is named by its own name, with no maker (not "Custom").
 const custom = customPrinterProfile({ id: 'custom-1', name: 'My Voron', bed: [300, 300], height: 280, filaments: 1 })
-assert.deepEqual(bedTabLabel(custom, 0.4), { model: 'My Voron', nozzle: '0.4mm' })
+assert.deepEqual(bedTabLabel(custom, 0.4), { brand: '', model: 'My Voron', nozzle: '0.4mm' })
 
 // Every catalog printer gets a non-empty model line.
 for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
