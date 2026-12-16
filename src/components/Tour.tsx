@@ -38,7 +38,8 @@ const STEPS: Step[] = [
         Drag to turn the model, scroll to zoom and right-drag to pan. The{' '}
         <strong>Controls</strong> box (bottom right) lists every mouse, scroll and numpad control,
         the view cube (bottom left) jumps to a view, the axes (top right) show X, Y and Z, and <strong>Undo</strong> / <strong>Redo</strong> sit at
-        the top left. Click a sticker on the model to select it.
+        the top left, with <strong>Full color</strong> to switch the stickers between the filament
+        preview and their own colours. Click a sticker on the model to select it.
       </p>
     ),
   },

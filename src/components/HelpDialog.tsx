@@ -203,6 +203,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             changes.
           </li>
           <li>
+            <strong>Full color</strong>, next to Undo and Redo, shows every sticker in its own image
+            colours, as the full-color GLB prints it. Click it again to go back to the filament
+            preview, which shows the colours your filaments will print. It only changes the view,
+            not the stickers or the exports.
+          </li>
+          <li>
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
           </li>
           <li>
