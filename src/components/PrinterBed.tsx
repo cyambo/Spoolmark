@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { bedPlacement } from '../lib/modelScale'
+import { plateTabOffset, plateTabSize, type BedTabLabel } from '../lib/bedTab'
 import type { Vec3 } from '../lib/printOrientation'
 import type { ResolvedTheme } from '../hooks/useTheme'
 
@@ -11,6 +12,8 @@ export type BedProps = {
   height: number
   /** Direction (file coordinates) printed facing up; null = the file's +Z. */
   printUp: Vec3 | null
+  /** The printer, model and nozzle written on the plate's front tab; null = no tab. */
+  tab?: BedTabLabel | null
   theme: ResolvedTheme
 }
 
@@ -18,8 +21,8 @@ export type BedProps = {
 const GRID_MM = 10
 
 const COLORS = {
-  light: { plate: '#d4ccbd', grid: '#bdb3a2', major: '#a89d8a', box: '#8a8172' },
-  dark: { plate: '#2e2a25', grid: '#3b3630', major: '#4a443c', box: '#7d7366' },
+  light: { plate: '#d4ccbd', grid: '#bdb3a2', major: '#a89d8a', box: '#8a8172', text: '#3d372f' },
+  dark: { plate: '#2e2a25', grid: '#3b3630', major: '#4a443c', box: '#7d7366', text: '#cfc5b4' },
 } as const
 const OVER_COLOR = '#d9822b'
 
@@ -38,6 +41,7 @@ export function PrinterBed({
   bed,
   height,
   printUp,
+  tab = null,
   theme,
 }: BedProps & { geometry: THREE.BufferGeometry }) {
   const [w, d] = bed
@@ -107,10 +111,158 @@ export function PrinterBed({
         <lineSegments geometry={grid.major} position={[0, 0, -gap]} raycast={noRaycast}>
           <lineBasicMaterial color={c.major} />
         </lineSegments>
+        {tab && <PlateTab bed={bed} label={tab} color={c.plate} textColor={c.text} z={-gap * 2} />}
         <lineSegments geometry={box} position={[0, 0, -gap * 2]} raycast={noRaycast}>
           <lineBasicMaterial color={over ? OVER_COLOR : c.box} transparent opacity={over ? 1 : 0.8} />
         </lineSegments>
       </group>
     </group>
   )
+}
+
+/** Canvas pixels per mm of tab, capped so a big bed doesn't make a huge texture. */
+const TAB_TEXTURE_WIDTH = 1024
+
+/**
+ * The trapezoidal tab on the plate's front edge (the slicer's front is -Y),
+ * towards the right, the plate's colour, with the printer's name, model and
+ * nozzle printed on it. The text reads from the front with the plate's back as up.
+ */
+function PlateTab({
+  bed,
+  label,
+  color,
+  textColor,
+  z,
+}: {
+  bed: [number, number]
+  label: BedTabLabel
+  color: string
+  textColor: string
+  z: number
+}) {
+  const [w, d] = bed
+  // On the front edge (-Y, the bottom in the top view), near the right
+  // corner like the tabs on many real plates.
+  const edge = d / 2
+  const { width, depth } = plateTabSize(w, d)
+  const x = plateTabOffset(w, width)
+  // Narrower at the outer edge than at the plate, like a real plate's tab.
+  const inset = depth * 0.5
+  const outer = width - 2 * inset
+  const textWidth = outer * 0.96
+  const textDepth = depth * 0.86
+  // The label is a new object each render: key the texture on its text.
+  const { model, nozzle } = label
+
+  const shape = useMemo(() => {
+    // Runs 1 mm under the plate's edge so no seam shows, rounded at the outer corners.
+    const r = depth * 0.25
+    const x0 = width / 2
+    const x1 = outer / 2
+    const y0 = -edge + 1
+    const yb = -edge
+    const y1 = -edge - depth
+    // Unit vector along the slanted side, from the outer corner back toward the plate.
+    const len = Math.hypot(x0 - x1, y1 - yb)
+    const ux = (x0 - x1) / len
+    const uy = (yb - y1) / len
+    const s = new THREE.Shape()
+    s.moveTo(-x0, y0)
+    s.lineTo(-x0, yb)
+    s.lineTo(-x1 - ux * r, y1 + uy * r)
+    s.quadraticCurveTo(-x1, y1, -x1 + r, y1)
+    s.lineTo(x1 - r, y1)
+    s.quadraticCurveTo(x1, y1, x1 + ux * r, y1 + uy * r)
+    s.lineTo(x0, yb)
+    s.lineTo(x0, y0)
+    s.closePath()
+    return new THREE.ShapeGeometry(s, 8)
+  }, [width, outer, depth, edge])
+  useEffect(() => () => shape.dispose(), [shape])
+
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = TAB_TEXTURE_WIDTH
+    canvas.height = Math.round((TAB_TEXTURE_WIDTH * textDepth) / textWidth)
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8
+    drawTabText(canvas, { model, nozzle }, textColor)
+    return tex
+  }, [textWidth, textDepth, model, nozzle, textColor])
+  useEffect(() => {
+    // The UI font may still be loading the first time: draw again once it is.
+    let live = true
+    document.fonts?.ready.then(() => {
+      if (!live) return
+      drawTabText(texture.image as HTMLCanvasElement, { model, nozzle }, textColor)
+      texture.needsUpdate = true
+    })
+    return () => {
+      live = false
+      texture.dispose()
+    }
+  }, [texture, model, nozzle, textColor])
+
+  return (
+    <group position={[x, 0, z]}>
+      <mesh geometry={shape} raycast={noRaycast} receiveShadow>
+        <meshStandardMaterial
+          color={color}
+          roughness={0.9}
+          metalness={0}
+          side={THREE.DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={1}
+          polygonOffsetUnits={1}
+        />
+      </mesh>
+      <mesh position={[0, -edge - depth * 0.5, 0]} raycast={noRaycast}>
+        <planeGeometry args={[textWidth, textDepth]} />
+        <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+/**
+ * Writes the tab's one line centred on a clear canvas: the model in bold and
+ * the nozzle in a thin weight after it, shrunk together to fit the width.
+ */
+function drawTabText(canvas: HTMLCanvasElement, label: BedTabLabel, color: string) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const { width: cw, height: ch } = canvas
+  ctx.clearRect(0, 0, cw, ch)
+  const parts = [
+    { text: label.model, weight: 700 },
+    { text: label.nozzle, weight: 300 },
+  ]
+  const font = (weight: number, px: number) => `${weight} ${px}px "Sora Variable", system-ui, sans-serif`
+  const measure = (px: number) => {
+    const widths = parts.map((p) => {
+      ctx.font = font(p.weight, px)
+      return ctx.measureText(p.text).width
+    })
+    // A space's width at the bold weight between the two.
+    ctx.font = font(700, px)
+    return { widths, space: ctx.measureText(' ').width }
+  }
+  let size = ch * 0.62
+  let m = measure(size)
+  const total = () => m.widths[0] + m.space + m.widths[1]
+  if (total() > cw * 0.98) {
+    size *= (cw * 0.98) / total()
+    m = measure(size)
+  }
+  ctx.fillStyle = color
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  let x = (cw - total()) / 2
+  for (const [i, p] of parts.entries()) {
+    ctx.font = font(p.weight, size)
+    ctx.fillText(p.text, x, ch / 2)
+    x += m.widths[i] + m.space
+  }
 }

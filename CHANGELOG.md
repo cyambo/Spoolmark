@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- The bed in the 3D view has a tab on its front edge, towards the right like a real build plate's, showing the printer model and nozzle size, e.g. "X1 Carbon 0.4mm".
 - **Buy me a coffee** link at the bottom of the System panel, to support Spoolmark.
 
 ## [0.1.0] — 2026-12-16 — first public release
