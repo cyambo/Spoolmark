@@ -87,12 +87,19 @@ export function AlphaNotice({ onDone }: { onDone?: () => void }) {
               models and use Save project for anything you don't want to lose.
             </p>
             <p>
+              Spoolmark is <strong>free and open source</strong> (AGPL-3.0), with no account and no
+              tracking. Anything you make with it is yours, for any use, with no attribution. It
+              was <strong>built with AI</strong>: Claude wrote most of the code, under human
+              direction and testing.
+            </p>
+            <p>
               If something goes wrong, please{' '}
               <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
                 submit a bug report
               </a>{' '}
-              on GitHub. You can also use <strong>Report a bug</strong> at the bottom of the left
-              column, which fills in details about your setup for you.
+              on GitHub. You can also use <strong>Report a bug</strong> in the{' '}
+              <strong>System</strong> panel at the bottom of the right column, which fills in
+              details about your setup for you.
             </p>
           </>
         )}
