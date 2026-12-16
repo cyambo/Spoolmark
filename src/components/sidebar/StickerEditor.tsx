@@ -714,7 +714,7 @@ function GroupWithBar({ store, sticker }: { store: AppStore; sticker: Sticker })
   const picked = candidates.filter((r) => !skipped.has(r.lead.id))
   if (!open) {
     return (
-      <div className="group-bar">
+      <div className="group-bar group-with-bar">
         <span className="meta">
           {copies === 1 ? '1 other sticker uses' : `${copies} other stickers use`} this image.
         </span>
@@ -727,7 +727,7 @@ function GroupWithBar({ store, sticker }: { store: AppStore; sticker: Sticker })
     )
   }
   return (
-    <div className="group-bar">
+    <div className="group-bar group-with-bar">
       <span className="meta">
         Group with these copies. They take this sticker's settings and keep their own place.
       </span>

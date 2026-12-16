@@ -90,7 +90,7 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
   await page.getByRole('button', { name: 'Merge into one' }).click()
   await expect(page.locator('.group-bar')).toContainText('Group of 2')
   await page.getByRole('button', { name: 'Ungroup', exact: true }).click()
-  await expect(page.locator('.group-bar')).toHaveCount(0)
+  await expect(page.locator('.group-bar:not(.group-with-bar)')).toHaveCount(0)
   expect(await stickerCount(page)).toBe(2)
 
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
@@ -135,5 +135,54 @@ test('new project asks first, then clears the model and stickers', async ({ page
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'New project' })).toBeDisabled()
+  expect(errors).toEqual([])
+})
+
+test('group separate copies, adjust the image, undo a printer change', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page, 2)
+  await page.getByRole('button', { name: 'Keep separate' }).click()
+  const groups = () =>
+    page.evaluate(() =>
+      (globalThis as unknown as { __spoolmark: { getStickers(): { groupId?: string }[] } }).__spoolmark
+        .getStickers()
+        .map((s) => s.groupId ?? null),
+    )
+  expect(await groups()).toEqual([null, null])
+
+  // Kept separate: the selected stamp can still be grouped with the other one.
+  await page.getByRole('button', { name: 'Group with copies…' }).click()
+  await page.getByRole('button', { name: 'Group', exact: true }).click()
+  await expect(page.locator('.group-bar')).toContainText('Group of 2')
+  const [a, b] = await groups()
+  expect(a).toBeTruthy()
+  expect(b).toBe(a)
+
+  // Brightness is saved on the sticker (and its group) and resets.
+  const brightness = page.getByRole('spinbutton', { name: /Brightness/ })
+  await brightness.fill('40')
+  await brightness.press('Enter')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (globalThis as unknown as { __spoolmark: { getStickers(): { adjust?: { brightness?: number } }[] } }).__spoolmark
+          .getStickers()
+          .map((s) => s.adjust?.brightness ?? 0),
+      ),
+    )
+    .toEqual([40, 40])
+  await page.getByRole('button', { name: 'Reset adjustments' }).click()
+  await expect(page.getByRole('button', { name: 'Reset adjustments' })).toHaveCount(0)
+
+  // A printer change undoes and redoes like a sticker change.
+  const nozzle = page.getByRole('group', { name: 'Nozzle' })
+  await nozzle.getByRole('button', { name: '0.6 mm' }).click()
+  await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(nozzle.getByRole('button', { name: '0.4 mm' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })

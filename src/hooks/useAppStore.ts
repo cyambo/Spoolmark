@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
@@ -50,7 +50,16 @@ import {
   wrapSpinDeg,
   type StickerBrush,
 } from '../lib/stickerBrush'
-import { hasDistinct, popDistinct, pushSnapshot, sameStickers } from '../lib/stickerHistory'
+import { sameStickers } from '../lib/stickerHistory'
+import {
+  describeChange,
+  hasDistinctEntry,
+  joinsLastStep,
+  popDistinctEntry,
+  pushEntry,
+  type HistoryEntry,
+  type UndoSettings,
+} from '../lib/undoHistory'
 import { withColorPin } from '../lib/colorPins'
 import {
   applyStickerPatch,
@@ -240,7 +249,19 @@ export function useAppStore() {
    */
   const [layerHeightMm, setLayerHeightState] = useState(() => loadLayerHeight())
   const [mixSublayers, setMixSublayers] = useState(() => localStorage.getItem(SUBLAYERS_KEY) === '1')
-  const setLayerHeightMm = useCallback((mm: number) => setLayerHeightState(clampLayerHeight(mm)), [])
+  /** recordSettings, for setters declared before it. */
+  const recordSettingsRef = useRef<(key: string) => void>(() => {})
+  const setLayerHeightMm = useCallback(
+    (mm: number) => {
+      recordSettingsRef.current('layerHeight')
+      setLayerHeightState(clampLayerHeight(mm))
+    },
+    [],
+  )
+  const setMixSublayersSetting = useCallback((on: boolean) => {
+    recordSettingsRef.current('sublayers')
+    setMixSublayers(on)
+  }, [])
   const [printerChoice, setPrinterChoice] = useState<PrinterChoice>(() => loadPrinterChoice())
   /** Printers the user made by hand (bed size and filament count). */
   const [customPrinters, setCustomPrinters] = useState<CustomPrinter[]>(() => loadCustomPrinters())
@@ -286,8 +307,33 @@ export function useAppStore() {
   const [savedPrinters, setSavedPrinters] = useState<SavedPrinter[]>(() => loadSavedPrinters())
   const [myFilaments, setMyFilaments] = useState<MyFilament[]>(() => loadMyFilaments())
 
-  const pastRef = useRef<Sticker[][]>([])
-  const futureRef = useRef<Sticker[][]>([])
+  /**
+   * Undo / redo: each entry is the stickers and the settings undo covers
+   * (see undoHistory.ts).
+   */
+  const pastRef = useRef<HistoryEntry[]>([])
+  const futureRef = useRef<HistoryEntry[]>([])
+  const settings: UndoSettings = useMemo(
+    () => ({
+      filaments,
+      baseFilamentId,
+      slicerTarget,
+      printerChoice,
+      setupChoice,
+      nozzleMm,
+      layerHeightMm,
+      mixSublayers,
+      printUp,
+    }),
+    [filaments, baseFilamentId, slicerTarget, printerChoice, setupChoice, nozzleMm, layerHeightMm, mixSublayers, printUp],
+  )
+  /** The settings as of the last render, or as undo / redo just set them. */
+  const settingsRef = useRef<UndoSettings>(settings)
+  useLayoutEffect(() => {
+    settingsRef.current = settings
+  }, [settings])
+  /** The setting edited last and when, so a run of edits to it is one undo step. */
+  const lastSettingsStepRef = useRef<{ key: string; at: number } | null>(null)
   /**
    * The current stickers, updated in the same call as every change. Edits and
    * history read this rather than React's pending state, so the history is
@@ -297,10 +343,48 @@ export function useAppStore() {
 
   const filamentSlotCount = filaments.length
 
+  const currentEntry = useCallback(
+    (): HistoryEntry => ({ stickers: stickersRef.current, settings: settingsRef.current }),
+    [],
+  )
+  /** The current state as an entry to keep: stickers copied so later edits can't reach it. */
+  const snapshotEntry = useCallback(
+    (stickers: Sticker[] = stickersRef.current): HistoryEntry => ({
+      stickers: cloneStickers(stickers),
+      settings: settingsRef.current,
+    }),
+    [],
+  )
+
   const syncHistoryFlags = useCallback(() => {
-    setCanUndo(hasDistinct(pastRef.current, stickersRef.current))
-    setCanRedo(hasDistinct(futureRef.current, stickersRef.current))
-  }, [])
+    setCanUndo(hasDistinctEntry(pastRef.current, currentEntry()))
+    setCanRedo(hasDistinctEntry(futureRef.current, currentEntry()))
+  }, [currentEntry])
+
+  /**
+   * Save the state before a settings edit as an undo step. `key` names the
+   * control: further edits to it within a second join the same step (colour
+   * pickers, typing, number fields), so they undo at once.
+   */
+  const recordSettings = useCallback(
+    (key: string) => {
+      const now = Date.now()
+      const join = joinsLastStep(lastSettingsStepRef.current, key, now)
+      lastSettingsStepRef.current = { key, at: now }
+      if (!join) pastRef.current = pushEntry(pastRef.current, snapshotEntry())
+      futureRef.current = []
+    },
+    [snapshotEntry],
+  )
+
+  useLayoutEffect(() => {
+    recordSettingsRef.current = recordSettings
+  }, [recordSettings])
+
+  // A settings change shows in the undo buttons once it has rendered.
+  useEffect(() => {
+    syncHistoryFlags()
+  }, [settings, syncHistoryFlags])
 
   const setStickersNow = useCallback((next: Sticker[]) => {
     stickersRef.current = next
@@ -312,6 +396,7 @@ export function useAppStore() {
     (next: Sticker[]) => {
       pastRef.current = []
       futureRef.current = []
+      lastSettingsStepRef.current = null
       setStickersNow(next)
       syncHistoryFlags()
     },
@@ -328,12 +413,15 @@ export function useAppStore() {
       const prev = stickersRef.current
       const next = updater(prev)
       if (next === prev || sameStickers(prev, next)) return
-      if (opts?.record !== false) pastRef.current = pushSnapshot(pastRef.current, cloneStickers(prev))
+      if (opts?.record !== false) {
+        pastRef.current = pushEntry(pastRef.current, snapshotEntry(prev))
+        lastSettingsStepRef.current = null
+      }
       futureRef.current = []
       setStickersNow(next)
       syncHistoryFlags()
     },
-    [setStickersNow, syncHistoryFlags],
+    [setStickersNow, syncHistoryFlags, snapshotEntry],
   )
 
   const setStampSource = useCallback((sticker: Sticker | null, count = 0) => {
@@ -382,39 +470,51 @@ export function useAppStore() {
     }
   }, [setStampSource])
 
-  const undo = useCallback(() => {
-    const current = stickersRef.current
-    const { snapshot, rest } = popDistinct(pastRef.current, current)
-    pastRef.current = rest
-    if (!snapshot) {
-      syncHistoryFlags()
-      return
-    }
-    futureRef.current = pushSnapshot(futureRef.current, cloneStickers(current))
-    const restored = cloneStickers(snapshot)
-    setStickersNow(restored)
-    setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
-    dropStalePlacement(restored)
-    syncHistoryFlags()
-    setStatus('Undo')
-  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
+  /** Put an undo / redo entry back: its stickers and its settings. */
+  const applyEntry = useCallback(
+    (entry: HistoryEntry) => {
+      const restored = cloneStickers(entry.stickers)
+      setStickersNow(restored)
+      const next = entry.settings
+      settingsRef.current = next
+      lastSettingsStepRef.current = null
+      setFilaments(next.filaments)
+      setBaseFilamentIdState(next.baseFilamentId)
+      setSlicerTargetState(next.slicerTarget)
+      setPrinterChoice(next.printerChoice)
+      setSetupChoice(next.setupChoice)
+      setNozzleMmState(next.nozzleMm)
+      setLayerHeightState(next.layerHeightMm)
+      setMixSublayers(next.mixSublayers)
+      setPrintUpState(next.printUp)
+      setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
+      dropStalePlacement(restored)
+    },
+    [setStickersNow, dropStalePlacement, setSetupChoice],
+  )
 
-  const redo = useCallback(() => {
-    const current = stickersRef.current
-    const { snapshot, rest } = popDistinct(futureRef.current, current)
-    futureRef.current = rest
-    if (!snapshot) {
+  const stepHistory = useCallback(
+    (direction: 'undo' | 'redo') => {
+      const from = direction === 'undo' ? pastRef : futureRef
+      const to = direction === 'undo' ? futureRef : pastRef
+      const current = currentEntry()
+      const { entry, rest } = popDistinctEntry(from.current, current)
+      from.current = rest
+      if (!entry) {
+        syncHistoryFlags()
+        return
+      }
+      to.current = pushEntry(to.current, snapshotEntry())
+      const what = describeChange(current, entry)
+      applyEntry(entry)
       syncHistoryFlags()
-      return
-    }
-    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(current))
-    const restored = cloneStickers(snapshot)
-    setStickersNow(restored)
-    setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
-    dropStalePlacement(restored)
-    syncHistoryFlags()
-    setStatus('Redo')
-  }, [setStickersNow, syncHistoryFlags, dropStalePlacement])
+      setStatus(`${direction === 'undo' ? 'Undo' : 'Redo'}${what ? ` · ${what}` : ''}`)
+    },
+    [currentEntry, snapshotEntry, applyEntry, syncHistoryFlags],
+  )
+
+  const undo = useCallback(() => stepHistory('undo'), [stepHistory])
+  const redo = useCallback(() => stepHistory('redo'), [stepHistory])
 
   useEffect(() => {
     localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
@@ -450,6 +550,7 @@ export function useAppStore() {
    * the smallest that holds the filaments loaded now.
    */
   const setPrinterId = (id: string) => {
+    recordSettings('printer')
     rememberPrinterUndo()
     setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
     const p = findPrinter(id, slicerTarget, customProfiles)
@@ -465,6 +566,7 @@ export function useAppStore() {
   /** Pick the filament setup (AMS, MMU3, …) of the chosen printer. */
   const setFilamentSetupId = (setupId: string) => {
     if (!printer) return
+    recordSettings('setup')
     rememberPrinterUndo()
     setSetupChoice((prev) => ({ ...prev, [printer.id]: setupId }))
     const setup = findSetup(printer, setupId)
@@ -477,6 +579,7 @@ export function useAppStore() {
   const canUndoPrinterChange = printerUndo != null && printerUndo.filaments === filaments
   const undoPrinterChange = () => {
     if (!printerUndo || !canUndoPrinterChange) return
+    recordSettings('printerUndo')
     setSlicerTargetState(printerUndo.slicerTarget)
     setPrinterChoice(printerUndo.printerChoice)
     setSetupChoice(printerUndo.setupChoice)
@@ -517,6 +620,7 @@ export function useAppStore() {
       setStatus(`Updated custom printer: ${entry.name}`)
       return
     }
+    recordSettings('printer')
     rememberPrinterUndo()
     setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: entry.id }))
     setSetupChoice((prev) => ({ ...prev, [entry.id]: 'own' }))
@@ -545,6 +649,7 @@ export function useAppStore() {
   const setNozzleMm = useCallback(
     (mm: number) => {
       const old = nozzleMm
+      recordSettings('nozzle')
       setNozzleMmState(mm)
       // Detail follows the nozzle: stickers still at the old nozzle's
       // default (half a line, or a whole line in older projects) move to the
@@ -566,7 +671,7 @@ export function useAppStore() {
         `Nozzle ${mm} mm${followed ? ` · Detail follows it on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
       )
     },
-    [nozzleMm, commitStickers],
+    [nozzleMm, commitStickers, recordSettings],
   )
 
   const resolvedBaseFilamentId =
@@ -579,6 +684,7 @@ export function useAppStore() {
   }, [resolvedBaseFilamentId])
 
   const setBaseFilamentId = useCallback((id: string | null) => {
+    recordSettings('objectFilament')
     setBaseFilamentIdState(id)
     if (id) {
       const f = filaments.find((x) => x.id === id)
@@ -588,7 +694,7 @@ export function useAppStore() {
           : 'Object filament updated',
       )
     }
-  }, [filaments])
+  }, [filaments, recordSettings])
 
   /** The merge offer, minus stamps since deleted or undone; null below two. */
   const liveMergeOffer = useMemo(() => {
@@ -603,6 +709,7 @@ export function useAppStore() {
   )
 
   const setSlicerTarget = (target: SlicerTarget) => {
+    recordSettings('slicer')
     if (target !== slicerTarget) rememberPrinterUndo()
     setSlicerTargetState(target)
     setStatus(
@@ -623,6 +730,7 @@ export function useAppStore() {
     const kept = filaments.filter((f) => keep.has(f.id))
     if (kept.length < MIN_FILAMENTS || kept.length === filaments.length) return
     const removed = filaments.length - kept.length
+    recordSettings('keepFilaments')
     setFilaments(kept)
     commitStickers(
       (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, kept.length) })),
@@ -674,6 +782,7 @@ export function useAppStore() {
       const saved = savedPrinters.find((p) => p.id === id)
       if (!saved) return
       const next = saved.filaments.map((f) => ({ ...f }))
+      recordSettings(`savedPrinter:${id}`)
       setSlicerTargetState(saved.slicerTarget)
       setPrinterChoice((prev) => ({ ...prev, [saved.slicerTarget]: saved.printerId }))
       if (saved.filamentSetupId) {
@@ -689,7 +798,7 @@ export function useAppStore() {
       )
       setStatus(`Printer: ${saved.name} · ${next.length} filaments`)
     },
-    [savedPrinters, commitStickers, setNozzleMm, setSetupChoice],
+    [savedPrinters, commitStickers, setNozzleMm, setSetupChoice, recordSettings],
   )
 
   const deleteSavedPrinter = useCallback((id: string) => {
@@ -735,8 +844,8 @@ export function useAppStore() {
       if (!Number.isFinite(factor) || Math.abs(factor - 1) < 1e-9) return
       modelScaleRef.current = scale
       setModelScaleState(scale)
-      pastRef.current = pastRef.current.map((snap) => scaleStickers(snap, factor))
-      futureRef.current = futureRef.current.map((snap) => scaleStickers(snap, factor))
+      pastRef.current = pastRef.current.map((e) => ({ ...e, stickers: scaleStickers(e.stickers, factor) }))
+      futureRef.current = futureRef.current.map((e) => ({ ...e, stickers: scaleStickers(e.stickers, factor) }))
       setStickersNow(scaleStickers(stickersRef.current, factor))
       // A sticker held for a move or a stamp run would land at the old size.
       clearPlacement()
@@ -851,6 +960,7 @@ export function useAppStore() {
 
   const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
     const next: Filament = { ...filament, id: crypto.randomUUID() }
+    recordSettings(`addFilament:${next.id}`)
     setFilaments((prev) => {
       if (prev.length >= MAX_FILAMENTS) return prev
       return [...prev, next]
@@ -864,14 +974,20 @@ export function useAppStore() {
       { record: false },
     )
     return next
-  }, [filamentSlotCount, commitStickers])
+  }, [filamentSlotCount, commitStickers, recordSettings])
 
-  const updateFilament = useCallback((id: string, patch: Partial<Filament>) => {
-    setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
-  }, [])
+  const updateFilament = useCallback(
+    (id: string, patch: Partial<Filament>) => {
+      // Typing a name or dragging a colour is one undo step per field.
+      recordSettings(`filament:${id}:${Object.keys(patch).sort().join(',')}`)
+      setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
+    },
+    [recordSettings],
+  )
 
   const removeFilament = useCallback((id: string) => {
     if (filamentSlotCount <= 2) return
+    recordSettings(`removeFilament:${id}`)
     setFilaments((prev) => {
       if (prev.length <= 2) return prev
       return prev.filter((f) => f.id !== id)
@@ -885,7 +1001,7 @@ export function useAppStore() {
       { record: false },
     )
     setBaseFilamentIdState((cur) => (cur === id ? null : cur))
-  }, [filamentSlotCount, commitStickers])
+  }, [filamentSlotCount, commitStickers, recordSettings])
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
     pendingImageRef.current = imageDataUrl
@@ -1020,9 +1136,10 @@ export function useAppStore() {
    * costs nothing. Redo is kept until something actually changes.
    */
   const checkpointHistory = useCallback(() => {
-    pastRef.current = pushSnapshot(pastRef.current, cloneStickers(stickersRef.current))
+    pastRef.current = pushEntry(pastRef.current, snapshotEntry())
+    lastSettingsStepRef.current = null
     syncHistoryFlags()
-  }, [syncHistoryFlags])
+  }, [syncHistoryFlags, snapshotEntry])
 
   const removeSticker = useCallback(
     (id: string) => {
@@ -1441,9 +1558,10 @@ export function useAppStore() {
 
   /** Set (or clear, with null) the print orientation, and show it in the view. */
   const setPrintUp = useCallback((up: Vec3 | null) => {
+    recordSettings('printUp')
     setPrintUpState(up)
     setPrintViewToken((t) => t + 1)
-  }, [])
+  }, [recordSettings])
 
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
@@ -1652,7 +1770,7 @@ export function useAppStore() {
     layerHeightMm,
     setLayerHeightMm,
     mixSublayers,
-    setMixSublayers,
+    setMixSublayers: setMixSublayersSetting,
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,

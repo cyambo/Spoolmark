@@ -41,7 +41,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 const MOD = isMac ? '⌘' : 'Ctrl'
 
 const SHORTCUTS: { keys: string[]; what: string }[] = [
-  { keys: [`${MOD}+Z`], what: 'Undo (sticker changes)' },
+  { keys: [`${MOD}+Z`], what: 'Undo (stickers, filaments and printer)' },
   { keys: [`${MOD}+Y`, `${MOD}+Shift+Z`], what: 'Redo' },
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
@@ -228,8 +228,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>Click a sticker on the model to select it.</li>
           <li>
             <strong>Undo</strong> and <strong>Redo</strong> are at the top left of the 3D view. They
-            undo sticker changes (placing, moving, settings, deleting), not filament or printer
-            changes.
+            cover sticker changes (placing, moving, settings, deleting) and the setup they print
+            with: filaments, the object filament, slicer, printer, nozzle, layer height and print
+            orientation. A run of edits to one control, such as dragging a filament's colour, undoes
+            at once. Opening a model or project starts a fresh history.
           </li>
           <li>
             <strong>Full color</strong>, next to Undo and Redo, shows every sticker in its own image
