@@ -565,9 +565,11 @@ export function projectStickerField(
   const cellW = frame.width / gridW
   const cellH = frame.height / gridH
   // Multiple passes: sealing one crack can enclose the next.
-  fillGridPinholes(hits, gridW, gridH)
-  fillGridPinholes(hits, gridW, gridH)
-  fillGridPinholes(hits, gridW, gridH)
+  const filled = [
+    ...fillGridPinholes(hits, gridW, gridH),
+    ...fillGridPinholes(hits, gridW, gridH),
+    ...fillGridPinholes(hits, gridW, gridH),
+  ]
   const connected = keepConnectedHits(
     hits,
     gridW,
@@ -579,6 +581,19 @@ export function projectStickerField(
     !!oversized,
     bvh,
   )
+  // A filled sample is its neighbours' average, which between a ridge and a
+  // groove or over a corner lies off the model (in the air or inside it) by
+  // about the sticker's thickness: the sticker floated or sank there. Put it
+  // on the surface. Only now, after keepConnectedHits: the average is what
+  // keeps a crack from splitting the grid, and moving it sideways onto a wall
+  // could cut a piece off.
+  for (const hit of filled) {
+    if (!connected[hit.index]) continue
+    const snap = bvh.closestPointToPoint(hit.hit.point, _closest)
+    if (!snap) continue
+    hit.hit.point.copy(snap.point)
+    hit.hit.dist = frame.origin.distanceTo(snap.point)
+  }
   const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
   return {
@@ -708,12 +723,14 @@ export function projectStickerFieldCached(
 /**
  * Interpolate isolated null samples from their hit neighbors.
  * Seals single-cell ray cracks that jitter/closest-point still missed.
+ * Returns the samples it filled (see projectStickerField, which puts them on
+ * the surface).
  */
 function fillGridPinholes(
   hits: (ProjectedHit | null)[],
   gridW: number,
   gridH: number,
-) {
+): { index: number; hit: ProjectedHit }[] {
   const patches: { index: number; hit: ProjectedHit }[] = []
   for (let j = 0; j <= gridH; j++) {
     for (let i = 0; i <= gridW; i++) {
@@ -772,6 +789,7 @@ function fillGridPinholes(
     }
   }
   for (const { index, hit } of patches) hits[index] = hit
+  return patches
 }
 
 function keepConnectedHits(
