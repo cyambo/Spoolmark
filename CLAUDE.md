@@ -47,6 +47,14 @@ CI (`.github/workflows/ci.yml`) runs build, test, lint, the e2e smoke specs and 
 slicer specs on every branch and PR. Pushing to `main` deploys to GitHub
 Pages (spoolmark.com) through `pages.yml`, so `main` must always build.
 
+**Before the first public release (0.1.0):** the GitHub repo is private on
+purpose and GitHub Pages is not set up yet. Until then, the `deploy` job in
+`pages.yml` fails on every push to `main`, and links to the repo (the
+footer's Source code and Report a bug, the PR links in `CHANGELOG.md`) don't
+work for anyone else. That is expected: don't treat it as a bug or try to fix
+it in code. When 0.1.0 is released (the repo goes public and Pages is turned
+on), delete this paragraph in the same change.
+
 `stranded-branches.yml` runs `scripts/check-stranded-branches.mjs` every
 Monday. It lists commits that never reached `main`: pushed after the
 branch's PR merged, on a PR closed unmerged, or on a branch with no PR. It
