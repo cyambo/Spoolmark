@@ -4,6 +4,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **Buy me a coffee** link at the bottom of the System panel, to support Spoolmark.
+
 ## [0.1.0] — 2026-12-16 — first public release
 
 Spoolmark is an alpha. It puts image and text stickers on 3D models and exports them as real geometry, with colours matched to the filaments you actually have. Everything runs in your browser.

@@ -776,7 +776,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The last line has the licence (<strong>AGPL-3.0-or-later</strong>), a note that
-            Spoolmark was built with Claude, <strong>Source code</strong>, <strong>Report a bug</strong>, third-party{' '}
+            Spoolmark was built with Claude, <strong>Source code</strong>, <strong>Report a bug</strong>,{' '}
+            <strong>Buy me a coffee</strong> (to support Spoolmark), third-party{' '}
             <strong>Notices</strong> and the version you are running.
           </li>
         </ul>
