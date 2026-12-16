@@ -10,7 +10,7 @@
  */
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import {
   BENCHY,
@@ -68,22 +68,48 @@ function partsOf(threeMf: Uint8Array): Part[] {
   return parts
 }
 
+/**
+ * A bed far larger than any fixture, centred on the origin: these specs check
+ * that every part prints, not that the model fits a printer. Newer
+ * PrusaSlicer (2.9) writes no G-code for an object outside the bed (the
+ * 300 mm huge_block on the default one), without failing.
+ */
+const BED_MM = 1000
+const BED_ARGS = [
+  '--bed-shape',
+  [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]
+    .map(([x, y]) => `${(x! * BED_MM) / 2}x${(y! * BED_MM) / 2}`)
+    .join(','),
+  '--max-print-height',
+  String(BED_MM),
+]
+
 /** Slice with one 0.4 mm nozzle per extruder; plastic used per extruder (mm³). */
 function slice(file: string, extruders: number): number[] {
   const gcode = file.replace(/\.3mf$/, '.gcode')
-  execFileSync(
+  const run = spawnSync(
     SLICER,
     [
       '--export-gcode',
       '--nozzle-diameter',
       Array(extruders).fill('0.4').join(','),
       '--use-relative-e-distances',
+      ...BED_ARGS,
       '-o',
       gcode,
       file,
     ],
-    { stdio: 'pipe', timeout: 240_000 },
+    { encoding: 'utf8', timeout: 240_000 },
   )
+  if (run.status !== 0 || !fs.existsSync(gcode)) {
+    const said = `${run.stdout ?? ''}\n${run.stderr ?? ''}`.trim().split('\n').slice(-15).join('\n')
+    throw new Error(`${SLICER} wrote no G-code (exit ${run.status ?? run.signal}):\n${said}`)
+  }
   const used = fs.readFileSync(gcode, 'utf8').match(/^; filament used \[mm\] = (.+)$/m)
   expect(used, 'G-code reports filament used').toBeTruthy()
   return used![1]!.split(',').map((mm) => Number(mm) * FILAMENT_MM2)
