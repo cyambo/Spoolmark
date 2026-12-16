@@ -1,5 +1,131 @@
 # Spoolmark
 
+Spoolmark puts image and text stickers on 3D-print models (STL / OBJ / 3MF)
+and exports them: a multi-filament 3MF for Orca Slicer, Bambu Studio or
+PrusaSlicer, with colours matched to the user's filaments, or a full-colour
+GLB. The README explains each feature as a user sees it, and its Notes
+section explains how projection, wrap, stacking and export work. Read it
+before changing behaviour.
+
+## Ground rules
+
+- **Everything runs in the browser.** There is no backend, account or
+  analytics, and models and images are never uploaded. The README promises
+  this. The only call to an outside service is a Google Font the user
+  chooses to load (`src/lib/textFonts.ts`). Don't add calls to outside
+  services, telemetry, or anything that sends user files off the machine.
+- **Preview and export must agree.** The viewer, the print check, the
+  sticker thumbnails and the 3MF / GLB exports all read the same projection
+  cells (`stickerProjection.ts`) and the same resolved filament stack
+  (`stickerStack.ts`, cached by `cachedStickerLayer` in
+  `hooks/usePosterizedImage.ts`). Change sampling or matching in that shared
+  code, never in one path only, and pass any new input (as the layer limit's
+  `print` setting is) to every caller and into the cache keys.
+- **License:** AGPL-3.0-or-later. A new runtime dependency must have a
+  compatible license, and `npm run licenses` must be run so
+  `THIRD_PARTY_NOTICES.md` (root and `public/`) is regenerated. `npm test`
+  runs `licenses:check` first.
+
+## Commands
+
+```bash
+npm ci                 # install
+npm run dev            # Vite dev server
+npm run build          # tsc -b + vite build (type errors fail the build)
+npm test               # license check + every src/**/*.test.ts
+npm run lint           # oxlint
+npx tsx src/lib/<name>.test.ts      # one unit test file
+npm run test:e2e -- --trace off     # Playwright, in Chromium
+npm run test:slicer -- --trace off  # exports sliced by the PrusaSlicer CLI
+```
+
+`scripts/run-tests.mjs` finds every `src/**/*.test.ts` itself: a new test
+file needs no registering. The slicer specs need `prusa-slicer` on the PATH
+(CI installs it in its `slicer` job) and skip without it.
+
+CI (`.github/workflows/ci.yml`) runs build, test, lint, the e2e smoke specs and the
+slicer specs on every branch and PR. Pushing to `main` deploys to GitHub
+Pages (spoolmark.com) through `pages.yml`, so `main` must always build.
+
+## Layout
+
+- `src/App.tsx`: page shell, the viewer and the sidebars.
+- `src/hooks/`:
+  - `useAppStore.ts`: all app state in one hook (no Redux or Zustand):
+    stickers with undo history, filaments, slicer, printer, print
+    orientation, the model, and settings saved in `localStorage` (keys
+    `spoolmark-*`; one-off flags are `spoolmark.*`). The UI gets it as
+    `store`.
+  - `usePosterizedImage.ts` (thumbnails, the shared layer cache),
+    `useStickerCheck.ts` (print check, build direction),
+    `useAutosave.ts` (the project in IndexedDB), `useExampleSession.ts`.
+- `src/components/`: `Sidebar.tsx` and its panels in `sidebar/`;
+  `Viewer.tsx` and `ModelMesh.tsx` (the react-three-fiber scene);
+  `HelpDialog.tsx`, `Tour.tsx`, `AlphaNotice.tsx`; `ExampleGallery.tsx`.
+- `src/lib/`: pure logic, free of React so it is tested in Node.
+  - Models: `loadModelGeometry.ts`, `load3mf.ts`, `meshRepair.ts`,
+    `modelScale.ts`, `printOrientation.ts` (print up, Auto orient).
+  - Placing: `stickerProjection.ts` (Project, and the shared cell field),
+    `stickerWrap.ts` and `surfaceGraph.ts` (Wrap, by geodesics),
+    `projectionPolicy.ts`, `stickerFrame.ts` (On top / Flush heights).
+  - Stacking and shells: `stickerStack.ts` (overlaps, lift, the resolved
+    filament stack), `projectedStickers.ts` (shell meshes), `cellSplits.ts`.
+  - Colour: `color.ts` (mix palette, OKLab matching with TD),
+    `cellColors.ts` (Smoothing, Remove specks), `colorPins.ts`,
+    `mixLayers.ts` (which mixes a shell's layers can print),
+    `colourPreview.ts` (Choose colours), `filamentColors.ts` and
+    `materials.ts` (bundled library, TD estimates).
+  - Checks and export: `printCheck.ts`, `export3mf.ts` (Orca/Bambu mixed
+    slots, Prusa solid slots), `exportGlb.ts`, `manifold.ts` (Manifold WASM
+    makes exported meshes watertight).
+  - Projects: `projectArchive.ts` (the `.spoolmark` zip: `project.json`,
+    `model/`, `images/`), `projectFile.ts` (parsing, defaults for older
+    files), `autosave.ts`.
+  - Shared numbers: `limits.ts` (filament and mix counts, the print alpha
+    cutoff). Use them rather than repeating the values.
+- `src/types.ts`: `Sticker`, `Filament`, `FilamentMix`. Fields have doc
+  comments: read them before adding new ones.
+- `e2e/`: Playwright specs and `helpers.ts`. `public/fixtures/`: models
+  and images for tests (see its README).
+
+## Conventions
+
+- **Tests** are plain `node:assert` scripts next to their module
+  (`src/lib/foo.ts` → `src/lib/foo.test.ts`), printing a line when they
+  pass. Put logic in `src/lib/` so it can be tested there, and add a
+  regression test with every bug fix. `projectionRegression.test.ts`
+  compares projection output with a snapshot: when a change to it is
+  intended, check the reported cases make sense, then rewrite it with
+  `UPDATE_SNAPSHOT=1 npx tsx src/lib/projectionRegression.test.ts`.
+- **Units:** model coordinates are millimetres. STL and 3MF are Z-up, OBJ
+  is Y-up (`modelUpAxis`). The 3MF prints file +Z up unless a print
+  orientation is set (`effectivePrintUp`). The camera never moves: changing
+  the view rotates the model group (`viewOrientation.ts`).
+- **New settings** that change matching or export go into the project
+  (`buildProject` / `loadProject` in `useAppStore.ts`, parsed with defaults
+  in `projectFile.ts`), and into the bug report diagnostics (below).
+- **New sticker fields** need four things:
+  - make the field optional in `Sticker`
+  - default it in `parseProject` (`projectFile.ts`) so older projects open
+  - if it is an array or object, deep-copy it in `cloneStickers`
+    (`useAppStore.ts`) so undo snapshots don't share it
+  - keep it when a sticker is duplicated or stamped, and add it to
+    `stackRequestKey` if matching reads it
+
+  Bump `PROJECT_VERSION` only if the old format can no longer be read.
+- **Undo:** each discrete edit records one undo step. Live slider drags pass
+  `{ record: false }` after the first step, so a whole drag undoes at once.
+- **Slow work** (posterize, stack resolve, print check) waits for input to
+  settle (`inputSettle.ts`) so it doesn't block the page mid-drag.
+- **Comments** explain *why* in plain sentences, as the existing code does.
+  UI text is short and plain; prose and UI say "colour".
+- **Commits:** short imperative sentence-case subjects that describe the
+  behaviour change (for example "Run wrapped stickers right to the rim of
+  thin parts"), with no `feat:` prefixes.
+- **README:** update it when a user-visible feature, shortcut or export
+  format changes. It doubles as the user manual, and `CHANGELOG.md` lists
+  each change under its release.
+
 ## Keep the help screen up to date
 
 The in-app help screen lives in `src/components/HelpDialog.tsx` (opened by the Help button at the top of the left column, or `?`).
