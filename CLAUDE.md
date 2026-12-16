@@ -53,9 +53,10 @@ Pages (spoolmark.com) through `pages.yml`, so `main` must always build.
 - `src/hooks/`:
   - `useAppStore.ts`: all app state in one hook (no Redux or Zustand):
     stickers with undo history, filaments, slicer, printer, print
-    orientation, the model, and settings saved in `localStorage` (keys
-    `spoolmark-*`; one-off flags are `spoolmark.*`). The UI gets it as
-    `store`.
+    orientation and the model. The UI gets it as `store`. Settings kept in
+    `localStorage` (keys `spoolmark-*`; one-off flags are `spoolmark.*`)
+    and their loaders are in `appSettingsStorage.ts`; new-sticker defaults
+    and copies in `lib/stickerDefaults.ts`.
   - `usePosterizedImage.ts` (thumbnails, the shared layer cache),
     `useStickerCheck.ts` (print check, build direction),
     `useAutosave.ts` (the project in IndexedDB), `useExampleSession.ts`.
@@ -108,7 +109,7 @@ Pages (spoolmark.com) through `pages.yml`, so `main` must always build.
   - make the field optional in `Sticker`
   - default it in `parseProject` (`projectFile.ts`) so older projects open
   - if it is an array or object, deep-copy it in `cloneStickers`
-    (`useAppStore.ts`) so undo snapshots don't share it
+    (`lib/stickerDefaults.ts`) so undo snapshots don't share it
   - keep it when a sticker is duplicated or stamped, and add it to
     `stackRequestKey` if matching reads it
 
