@@ -263,6 +263,99 @@ function circleImage(dMm: number): Img {
   return img
 }
 
+/**
+ * A 5 × 7 block font, enough for the legibility rows: each glyph is 7 rows of
+ * 5 bits, top row first. Drawn as squares so stroke width is exactly 1/7 of
+ * the cap height, whatever the font a browser would pick.
+ */
+const GLYPHS: Record<string, string[]> = {
+  S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+}
+
+/** A line of block text, capHeightMm tall, in one colour on a clear ground. */
+function textImage(text: string, capHeightMm: number, colour: Rgba): { img: Img; wMm: number } {
+  const modulePx = Math.max(1, Math.round((capHeightMm / 7) * PX * 2)) / 2
+  const cols = text.length * 6 - 1
+  const img = new Img(Math.ceil(cols * modulePx), Math.ceil(7 * modulePx))
+  ;[...text].forEach((ch, i) => {
+    const g = GLYPHS[ch]
+    if (!g) throw new Error(`No glyph for ${ch}`)
+    g.forEach((row, r) => {
+      for (let c = 0; c < 5; c++) {
+        if (row[c] === '1') img.rect((i * 6 + c) * modulePx, r * modulePx, modulePx, modulePx, colour)
+      }
+    })
+  })
+  return { img, wMm: img.w / PX }
+}
+
+/** Grid lines every stepMm: squares that should stay square on the surface. */
+function gridImage(wMm: number, hMm: number, stepMm: number, lineMm = 0.8): Img {
+  const img = new Img(wMm * PX, hMm * PX)
+  const colours = [hex('#00A3E0'), hex('#D6007E')]
+  for (let x = 0; x <= wMm + 1e-6; x += stepMm) {
+    img.rect(Math.min(x, wMm - lineMm) * PX, 0, lineMm * PX, img.h, colours[0]!)
+  }
+  for (let y = 0; y <= hMm + 1e-6; y += stepMm) {
+    img.rect(0, Math.min(y, hMm - lineMm) * PX, img.w, lineMm * PX, colours[1]!)
+  }
+  return img
+}
+
+/** The three filaments over the two-filament 50/50 mixes, 6 mm squares: pure colours and mixes to compare. */
+function filamentMixImage(): Img {
+  const [c, m, y] = ['#00A3E0', '#D6007E', '#F7D117'].map((h) => hex(h))
+  const avg = (a: Rgba, b: Rgba): Rgba => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 255]
+  const cells = [c!, m!, y!, avg(m!, y!), avg(c!, y!), avg(c!, m!)]
+  const cell = 6
+  const img = new Img(3 * cell * PX, 2 * cell * PX)
+  cells.forEach((col, i) => img.rect((i % 3) * cell * PX + 5, Math.floor(i / 3) * cell * PX + 5, cell * PX - 10, cell * PX - 10, col))
+  return img
+}
+
+/** Small deterministic random numbers, so rebuilding gives the same files. */
+function rng(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** A hue gradient with photo-like grain and stray specks, for Smoothing and Remove specks. */
+function noisyGradientImage(wMm: number, hMm: number): Img {
+  const img = new Img(wMm * PX, hMm * PX)
+  const rand = rng(7)
+  img.paint((u, v) => {
+    const [R, G, B] = hsv(200 + u * 140, 0.85, 0.95 - v * 0.25)
+    const n = (rand() - 0.5) * 70
+    return [R + n, G + n, B + n, 255]
+  })
+  // Specks about 0.3–0.6 mm across: the size Remove specks is for.
+  for (let k = 0; k < 120; k++) {
+    const c: Rgba = rand() < 0.5 ? hex('#F7D117') : BLACK
+    img.circle(rand() * img.w, rand() * img.h, (0.15 + rand() * 0.15) * PX, c)
+  }
+  return img
+}
+
 // --- Models ---
 
 function stlUrl(geometry: THREE.BufferGeometry): string {
@@ -278,6 +371,48 @@ function box(w: number, d: number, h: number): THREE.BufferGeometry {
 /** An upright cylinder (axis z) standing on z = 0. */
 function cylinder(r: number, h: number): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(r, r, h, 160, 1).rotateX(Math.PI / 2).translate(0, 0, h / 2)
+}
+
+/**
+ * A solid dome (half sphere) standing on z = 0: a quarter circle turned
+ * round the z axis, closed by its flat base.
+ */
+function dome(r: number): THREE.BufferGeometry {
+  const steps = 64
+  const profile = [new THREE.Vector2(0, 0)]
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * (Math.PI / 2)
+    profile.push(new THREE.Vector2(Math.max(1e-4, r * Math.cos(a)), r * Math.sin(a)))
+  }
+  profile[profile.length - 1]!.x = 0
+  const g = new THREE.LatheGeometry(profile, 160).rotateX(Math.PI / 2)
+  return outward(g)
+}
+
+/** Flip the winding if the mesh is inside out (negative signed volume). */
+function outward(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geo = g.index ? g.toNonIndexed() : g
+  const p = geo.getAttribute('position')
+  let vol = 0
+  const a = new THREE.Vector3()
+  const b = new THREE.Vector3()
+  const c = new THREE.Vector3()
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i)
+    b.fromBufferAttribute(p, i + 1)
+    c.fromBufferAttribute(p, i + 2)
+    vol += a.dot(b.clone().cross(c)) / 6
+  }
+  if (vol < 0) {
+    for (let i = 0; i < p.count; i += 3) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1))
+      p.setXYZ(i + 1, x, y, z)
+    }
+  }
+  geo.deleteAttribute('normal')
+  geo.computeVertexNormals()
+  return geo
 }
 
 const fixtureUrl = (file: string) =>
@@ -312,7 +447,12 @@ const top = (x: number, y: number, z: number) => ({
   normal: [0, 0, 1] as [number, number, number],
 })
 
-function project(modelName: string, modelDataUrl: string, stickers: Sticker[]): SpoolmarkProject {
+function project(
+  modelName: string,
+  modelDataUrl: string,
+  stickers: Sticker[],
+  printUp: [number, number, number] | null = null,
+): SpoolmarkProject {
   return {
     version: PROJECT_VERSION,
     slicerTarget: 'orca',
@@ -321,7 +461,7 @@ function project(modelName: string, modelDataUrl: string, stickers: Sticker[]): 
     stickers,
     modelName,
     modelDataUrl,
-    printUp: null,
+    printUp,
     layerHeightMm: 0.2,
     mixSublayers: false,
   }
@@ -465,6 +605,127 @@ const prints: { file: string; build: () => SpoolmarkProject }[] = [
           { ...thick(0.4), mapping: 'wrap', rotation: Math.PI / 2, maxColors: 8 },
         ),
       ])
+    },
+  },
+  {
+    file: '09-text-legibility',
+    build: () => {
+      const heights = [2, 3, 4, 5, 6, 8]
+      const stickers: Sticker[] = []
+      // On top (magenta) in the upper half, Flush (cyan) in the lower half, smallest in the middle.
+      const rows = (mode: 'raise' | 'inset', colour: Rgba, filament: string, sign: number) => {
+        let y = sign * 3
+        for (const h of heights) {
+          const { img, wMm } = textImage(`${h} SPOOLMARK`, h, colour)
+          y += sign * (h / 2)
+          const patch: Partial<Sticker> =
+            mode === 'raise'
+              ? { ...thick(0.6), solidFilamentId: filament, speckMm2: 0 }
+              : { mode: 'inset', insetMm: 0.6, solidFilamentId: filament, speckMm2: 0 }
+          stickers.push(
+            sticker(`${mode === 'raise' ? 'On top' : 'Flush'} ${h} mm`, pngUrl(img), top(0, y, 3), [wMm, h], patch),
+          )
+          y += sign * (h / 2 + 2)
+        }
+      }
+      rows('raise', hex('#D6007E'), 'magenta', 1)
+      rows('inset', hex('#00A3E0'), 'cyan', -1)
+      return project('text-legibility.stl', stlUrl(box(85, 108, 3)), stickers)
+    },
+  },
+  {
+    file: '10-dome-project-vs-wrap',
+    build: () => {
+      const r = 25
+      const ring = (deg: number, elev: number) => {
+        const a = (deg * Math.PI) / 180
+        const e = (elev * Math.PI) / 180
+        const n: [number, number, number] = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)]
+        return { position: n.map((v) => v * r) as [number, number, number], normal: n }
+      }
+      return project('dome.stl', stlUrl(dome(r)), [
+        // Straight down from above, wider than the angle limit lets through:
+        // squares stretch toward the edge, and the grid stops where the dome
+        // turns more than 60° from the projector.
+        sticker('Project grid', pngUrl(gridImage(48, 48, 6)), top(0, 0, r), [48, 48], {
+          ...thick(0.4),
+          mapping: 'project',
+          wrapDeg: 60,
+          maxColors: 6,
+        }),
+        // Low on the side, clear of the top grid: Wrap keeps the squares square.
+        sticker('Wrap grid', pngUrl(gridImage(30, 10, 5)), ring(0, 14), [30, 10], {
+          ...thick(0.4),
+          mapping: 'wrap',
+          rotation: Math.PI / 2,
+          maxColors: 6,
+        }),
+      ])
+    },
+  },
+  {
+    file: '11-level-top',
+    build: () => {
+      const strip = pngUrl(hueBandImage(56, 10))
+      const badge = pngUrl(badgeImage(14, hex('#D6007E')))
+      // The strip is first, so it is lowest; each badge lies half over it.
+      return project('level-top.stl', stlUrl(box(70, 40, 2)), [
+        sticker('Strip 0.6 mm', strip, top(0, -3, 2), [56, 10], { ...thick(0.6), maxColors: 8 }),
+        sticker('Stepped', badge, top(-15, 3, 2), [14, 14], { ...thick(0.8), solidFilamentId: 'magenta' }),
+        sticker('Level top', badge, top(15, 3, 2), [14, 14], {
+          ...thick(0.8),
+          solidFilamentId: 'magenta',
+          levelTop: true,
+        }),
+      ])
+    },
+  },
+  {
+    file: '12-smoothing-and-specks',
+    build: () => {
+      const url = pngUrl(noisyGradientImage(40, 16))
+      const settings: [string, number, number][] = [
+        ['Raw', 0, 0],
+        ['Smoothing 2', 2, 2 * NOZZLE_MM * NOZZLE_MM],
+        ['Smoothing 4, specks 2 mm²', 4, 2],
+      ]
+      return project(
+        'smoothing-and-specks.stl',
+        stlUrl(box(50, 66, 2)),
+        settings.map(([name, smoothing, speckMm2], i) =>
+          sticker(name, url, top(0, 20 - i * 20, 2), [40, 16], {
+            ...thick(0.6),
+            maxColors: 10,
+            smoothing,
+            speckMm2,
+          }),
+        ),
+      )
+    },
+  },
+  {
+    file: '13-print-on-side',
+    build: () => {
+      // A 70 × 34 plaque standing on its long edge in the file; the print
+      // orientation lays it on its back so the stickered face prints up,
+      // where Orca and Bambu can blend mixes layer by layer.
+      const url = pngUrl(filamentMixImage())
+      const groupId = 'group-side'
+      const at = (x: number, z: number) => ({
+        position: [x, -3, z] as [number, number, number],
+        normal: [0, -1, 0] as [number, number, number],
+      })
+      const copies = [
+        [-22, 25],
+        [0, 25],
+        [22, 25],
+        [-22, 9],
+        [0, 9],
+        [22, 9],
+      ].map(([x, z]) =>
+        sticker('Mix stamp', url, at(x!, z!), [18, 12], { ...thick(0.6), maxColors: 8, mapping: 'project', rotation: Math.PI / 2, groupId }),
+      )
+      return project('print-on-side.stl', stlUrl(box(70, 6, 34)), copies, [0, -1, 0])
     },
   },
 ]

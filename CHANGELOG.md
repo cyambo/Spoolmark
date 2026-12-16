@@ -58,7 +58,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Autosave:** the open project is kept in the browser as you work and reopens on the next visit. The Model panel shows whether it is saved, and closing the tab warns only while changes aren't saved yet.
 - **New project** starts over with no model and no stickers, keeping filaments and printer setup. A welcome-back banner says what autosave reopened, with **Start fresh**.
 - While the filaments are still the starter White, Black and Red, a note in the Filaments and Stickers panels asks you to set them up before adding stickers; **Set up filaments** jumps to the panel.
-- **Test prints** in `test-prints/`: ready-to-open projects for checking a printer and its filaments (colour swatches, detail and thickness ladders, Flush and chamfer depths, a wrapped cylinder, walls against tops, overlapping stickers, Benchy).
+- **Test prints** in `test-prints/`: ready-to-open projects for checking a printer and its filaments (colour swatches, detail and thickness ladders, Flush and chamfer depths, a wrapped cylinder, walls against tops, overlapping stickers, Benchy, text legibility, Project against Wrap on a dome, Level top, Smoothing and Remove specks, a part printed on its side).
 
 ### Interface
 
