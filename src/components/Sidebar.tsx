@@ -229,6 +229,10 @@ function SystemPanel({
           Report a bug
         </a>
         {' · '}
+        <a href="https://buymeacoffee.com/_cristiana" target="_blank" rel="noreferrer">
+          Buy me a coffee
+        </a>
+        {' · '}
         <a
           href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`}
           target="_blank"
