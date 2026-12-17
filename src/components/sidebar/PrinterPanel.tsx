@@ -22,6 +22,7 @@ import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
 const SLICERS: { id: SlicerTarget; label: string }[] = [
   { id: 'orca', label: 'Orca' },
   { id: 'bambu', label: 'Bambu' },
+  { id: 'snapmaker', label: 'Snapmaker Orca' },
   { id: 'prusa', label: 'Prusa' },
 ]
 
@@ -178,19 +179,21 @@ export function PrinterPanel({
               onChange={store.setLayerHeightMm}
             />
           </label>
-          <label className="inline-label layer-check">
-            <input
-              type="checkbox"
-              checked={store.mixSublayers}
-              onChange={(e) => store.setMixSublayers(e.target.checked)}
-            />
-            Sub-layers (Orca's Mixed color sublayer)
-          </label>
+          {store.slicerTarget !== 'snapmaker' && (
+            <label className="inline-label layer-check">
+              <input
+                type="checkbox"
+                checked={store.mixSublayers}
+                onChange={(e) => store.setMixSublayers(e.target.checked)}
+              />
+              Sub-layers (Orca's Mixed color sublayer)
+            </label>
+          )}
           <p className="hint">
             Set these as in your slicer. A mix gives each filament a share of the layers, so a thin
             sticker on a flat top only has room for coarse mixes (at 0.2 mm, a 0.4 mm sticker gets
             pure filaments and 50/50). Colours are matched to what each spot can print; walls,
-            thicker stickers or Sub-layers allow finer mixes.
+            thicker stickers{store.slicerTarget !== 'snapmaker' ? ' or Sub-layers' : ''} allow finer mixes.
           </p>
         </>
       )}

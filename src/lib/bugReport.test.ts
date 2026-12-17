@@ -37,6 +37,13 @@ assert.doesNotMatch(
   'Prusa prints mixes as solid slots: no layer limit to report',
 )
 
+// Snapmaker Orca has no Sub-layers setting: the line leaves it out.
+{
+  const snap = bugReportDiagnostics({ ...info, slicerTarget: 'snapmaker', mixSublayers: true })
+  assert.match(snap, /Slicer target: snapmaker/)
+  assert.match(snap, /Mix layers: 0\.2 mm$/m)
+}
+
 const noModel = bugReportDiagnostics({ ...info, modelKind: null })
 assert.match(noModel, /Model: none loaded/)
 

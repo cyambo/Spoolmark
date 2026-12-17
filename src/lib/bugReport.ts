@@ -32,7 +32,11 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
     `Slicer target: ${info.slicerTarget}`,
     ...(info.slicerTarget !== 'prusa'
-      ? [`Mix layers: ${info.layerHeightMm} mm, sub-layers ${info.mixSublayers ? 'on' : 'off'}`]
+      ? [
+          info.slicerTarget === 'snapmaker'
+            ? `Mix layers: ${info.layerHeightMm} mm`
+            : `Mix layers: ${info.layerHeightMm} mm, sub-layers ${info.mixSublayers ? 'on' : 'off'}`,
+        ]
       : []),
     `Filaments: ${info.filamentCount}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,

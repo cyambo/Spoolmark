@@ -15,8 +15,13 @@ import { modelUpAxis } from '../../lib/stickerFrame'
 import type { Filament } from '../../types'
 import { Panel, type OpenHelp } from './ui'
 
-const SLICER_LABEL = { orca: 'Orca Slicer', bambu: 'Bambu Studio', prusa: 'PrusaSlicer' } as const
-const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', prusa: 'Prusa' } as const
+const SLICER_LABEL = {
+  orca: 'Orca Slicer',
+  bambu: 'Bambu Studio',
+  snapmaker: 'Snapmaker Orca',
+  prusa: 'PrusaSlicer',
+} as const
+const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
 export function ExportPanel({
   store,
@@ -83,8 +88,8 @@ export function ExportPanel({
           ? result.slotCount > 5
             ? ` · note: ${result.slotCount} solid slots (MMU often has 5; XL has 5 tools)`
             : ' · open as project'
-          : result.warnedOver16
-            ? ` · note: ${result.slotCount} slots (mixed-filament prefers ≤16)`
+          : result.overSlotLimit
+            ? ` · note: ${result.slotCount} slots (more than ${slicerLabel} takes)`
             : ''
       const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
       const mixLabel =
@@ -226,7 +231,9 @@ export function ExportPanel({
       <p className="hint">
         {store.slicerTarget === 'prusa'
           ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
-          : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
+          : store.slicerTarget === 'snapmaker'
+            ? 'Snapmaker Orca project: your filaments, with each mix as one of its mixed filaments.'
+            : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
         Change the slicer under Printer.
       </p>
       <button

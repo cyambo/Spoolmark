@@ -3,7 +3,7 @@
  * `spoolmark-*`; one-off flags are `spoolmark.*`), and the safe loaders that
  * fall back to defaults when a value is missing or broken.
  */
-import type { Filament, SlicerTarget } from '../types'
+import { isSlicerTarget, SLICER_TARGETS, type Filament, type SlicerTarget } from '../types'
 import { clampLayerHeight, DEFAULT_LAYER_HEIGHT_MM } from '../lib/mixLayers'
 import { sanitizeFilaments } from '../lib/projectFile'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
@@ -49,7 +49,7 @@ export function loadPrinterChoice(): PrinterChoice {
     const raw = JSON.parse(localStorage.getItem(PRINTER_KEY) ?? '{}') as unknown
     if (!raw || typeof raw !== 'object') return {}
     const out: PrinterChoice = {}
-    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+    for (const slicer of SLICER_TARGETS) {
       const id = (raw as Record<string, unknown>)[slicer]
       if (typeof id === 'string') out[slicer] = id
     }
@@ -107,8 +107,7 @@ export function loadFilaments(): Filament[] {
 
 export function loadSlicerTarget(): SlicerTarget {
   const v = localStorage.getItem(SLICER_KEY)
-  if (v === 'bambu' || v === 'prusa' || v === 'orca') return v
-  return 'orca'
+  return isSlicerTarget(v) ? v : 'orca'
 }
 
 export function resizeFilaments(prev: Filament[], n: number): Filament[] {

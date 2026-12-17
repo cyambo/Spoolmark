@@ -94,7 +94,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p>
             Spoolmark puts image and text stickers on 3D models for printing. Sticker colours are
             matched to the filaments your printer has, and the export is a 3MF for Orca, Bambu
-            Studio or PrusaSlicer.
+            Studio, Snapmaker Orca or PrusaSlicer.
           </p>
           <ol>
             <li>
@@ -465,7 +465,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             tops or floors smoothed over a groove or ridge, and mixed colours on steep faces.
           </li>
           <li>
-            Tops and walls print colour differently. For Orca and Bambu Studio, a mixed colour is
+            Tops and walls print colour differently. For Orca, Bambu Studio and Snapmaker Orca, a mixed colour is
             printed by switching filaments layer by layer. On a top face you look down through
             those layers and they blend. On a wall, or any face tilted more than 60° from flat,
             you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
@@ -550,8 +550,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Each filament has a <strong>Material</strong> and a <strong>Brand</strong> under its
             name. FilamentColors fills them in; for a TD-1S scan, type them in the{' '}
-            <strong>Imported filament</strong> box or in the list later. They go into the Orca and
-            Bambu Studio 3MF as the slot's filament type and vendor, so the slicer opens with the
+            <strong>Imported filament</strong> box or in the list later. They go into the Orca,
+            Bambu Studio and Snapmaker Orca 3MF as the slot's filament type and vendor, so the slicer opens with the
             matching generic preset (Generic PETG, Generic ABS…). Empty means PLA and Generic.
           </li>
           <li>
@@ -612,14 +612,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <dl className="help-defs">
           <dt>Slicer</dt>
           <dd>
-            Orca, Bambu or Prusa: the slicer the 3MF is made for. Orca and Bambu Studio get
-            physical filaments plus mixed-filament slots; PrusaSlicer gets a solid extruder slot
-            per colour.
+            Orca, Bambu, Snapmaker Orca or Prusa: the slicer the 3MF is made for. Orca and Bambu
+            Studio get physical filaments plus mixed-filament slots. Snapmaker Orca (for the
+            Snapmaker U1) keeps its own list of mixed filaments, so it gets your filaments plus
+            each mix as one of its mixed filaments, numbered after them. PrusaSlicer gets a solid
+            extruder slot per colour.
           </dd>
           <dt>Printer</dt>
           <dd>
             Lists every printer Orca or Bambu Studio ships a preset for (several hundred, grouped by
-            maker; type a name to jump to it). Orca and Bambu Studio open the 3MF with that
+            maker; type a name to jump to it). Snapmaker Orca lists Orca's printers. Orca, Bambu
+            Studio and Snapmaker Orca open the 3MF with that
             printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
             preset for it), and the model is centred on its bed. Each slicer lists only the printers
             it has presets for. PrusaSlicer only gets the model centred on the bed; pick the printer
@@ -678,15 +681,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Layer height and Sub-layers</dt>
           <dd>
-            Orca Slicer and Bambu Studio only: set them as in your slicer. A mix gives each filament
+            Orca Slicer, Bambu Studio and Snapmaker Orca only: set them as in your slicer. A mix gives each filament
             a share of the layers, so a sticker only a few layers deep can't show fine mixes. At
             0.2 mm layers a 0.4 mm sticker on a flat top spans 2 layers: pure filaments and 50/50
             only. On a wall it spans many layers and every mix prints. Each spot of a sticker is
             matched only to mixes its layers can print, by how steep it is in the print
             orientation. For finer mixes on a top, make the sticker thicker, use a lower layer
             height, or tick <strong>Sub-layers</strong> if your slicer prints mixes in two passes
-            per layer (Orca's Mixed color sublayer). PrusaSlicer prints each mix as its own solid
-            slot, so this doesn't apply there.
+            per layer (Orca's Mixed color sublayer). Snapmaker Orca has no Sub-layers setting: it
+            gives each filament whole layers. PrusaSlicer prints each mix as its own solid slot, so
+            this doesn't apply there.
           </dd>
           <dt>Saved printers</dt>
           <dd>
@@ -719,12 +723,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Download 3MF</dt>
           <dd>
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
-            asked about multiple parts, load them as separate objects. The status message in the{' '}
+            asked about multiple parts, load them as separate objects. In Snapmaker Orca the mixes
+            are listed under its mixed filaments; when you send the print, map only your physical
+            filaments to toolheads. The status message in the{' '}
             <strong>System</strong> panel names any sticker Print check flags.
           </dd>
           <dt>What the 3MF says about each filament</dt>
           <dd>
-            For Orca and Bambu Studio, each slot gets its colour, its filament type and vendor from{' '}
+            For Orca, Bambu Studio and Snapmaker Orca, each slot gets its colour, its filament type and vendor from{' '}
             <strong>Material</strong> and <strong>Brand</strong> (a mix takes the material of its
             biggest part), and a matching generic preset. Check temperatures in the slicer before
             printing. Each slot's TD is also written as <code>filament_transmission_distance</code>,

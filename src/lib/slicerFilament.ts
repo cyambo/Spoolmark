@@ -3,7 +3,7 @@
  * vendor, the generic preset to start from, and its TD.
  */
 
-import type { Filament, FilamentMix } from '../types'
+import type { BbsSlicer, Filament, FilamentMix } from '../types'
 import { filamentTd, mixEffectiveTd } from './color'
 
 /**
@@ -90,8 +90,10 @@ export function slicerFilamentType(material: string | undefined): string {
 }
 
 /** The generic filament preset to name for a type in this slicer. */
-export function genericFilamentPreset(type: string, slicer: 'orca' | 'bambu'): string {
-  return `Generic ${GENERIC_PRESETS[slicer].has(type) ? type : 'PLA'}`
+export function genericFilamentPreset(type: string, slicer: BbsSlicer): string {
+  // Snapmaker Orca is an Orca fork with Orca's filament library.
+  const presets = GENERIC_PRESETS[slicer === 'snapmaker' ? 'orca' : slicer]
+  return `Generic ${presets.has(type) ? type : 'PLA'}`
 }
 
 export function filamentVendor(f: Filament | undefined): string {
@@ -120,7 +122,7 @@ export interface SlotFilamentInfo {
 export function slotFilamentInfo(
   slots: FilamentMix[],
   filaments: Filament[],
-  slicer: 'orca' | 'bambu',
+  slicer: BbsSlicer,
 ): SlotFilamentInfo[] {
   return slots.map((m) => {
     const comps = m.components.filter((c) => filaments[c.filamentIndex])

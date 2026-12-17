@@ -1,4 +1,4 @@
-import type { Filament, SlicerTarget } from '../types'
+import { isSlicerTarget, type Filament, type SlicerTarget } from '../types'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from './printCheck'
 import { NO_PRINTER } from './printerProfiles'
 import { sanitizeFilaments } from './projectFile'
@@ -24,16 +24,12 @@ export type SavedPrinter = {
 
 export const SAVED_PRINTERS_KEY = 'spoolmark-saved-printers'
 
-const SLICERS = new Set<SlicerTarget>(['orca', 'bambu', 'prusa'])
-
 function sanitizeOne(raw: unknown): SavedPrinter | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const name = typeof r.name === 'string' ? r.name.trim() : ''
   if (!name) return null
-  const slicerTarget = SLICERS.has(r.slicerTarget as SlicerTarget)
-    ? (r.slicerTarget as SlicerTarget)
-    : 'orca'
+  const slicerTarget = isSlicerTarget(r.slicerTarget) ? r.slicerTarget : 'orca'
   const filaments = sanitizeFilaments(r.filaments).slice(0, MAX_FILAMENTS)
   if (filaments.length < 2) return null
   const nozzle = Number(r.nozzleMm)
