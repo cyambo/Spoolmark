@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
-import { SLICER_TARGETS, type Filament, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
+import { SLICER_NAMES, SLICER_TARGETS, type Filament, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
 import {
   copyStickerName,
   nextStickerName,
@@ -73,7 +73,7 @@ import {
 } from '../lib/stickerGroups'
 import type { Vec3 } from '../lib/printOrientation'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
-import { findPrinter, NO_PRINTER, type PrinterProfile } from '../lib/printerProfiles'
+import { findPrinter, NO_PRINTER, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
   defaultSetup,
@@ -545,22 +545,30 @@ export function useAppStore() {
   }, [setupChoice])
 
   /**
-   * Pick the printer for the current slicer target; NO_PRINTER keeps the
-   * slicer's own. A printer keeps the setup last chosen for it, or starts on
-   * the smallest that holds the filaments loaded now.
+   * Pick the printer, and switch to its maker's slicer (Bambu Studio for a
+   * Bambu Lab printer, Orca for one whose maker has no slicer Spoolmark
+   * writes for; see printerSlicer). NO_PRINTER and custom printers keep the
+   * slicer. A printer keeps the setup last chosen for it, or starts on the
+   * smallest that holds the filaments loaded now.
    */
   const setPrinterId = (id: string) => {
     recordSettings('printer')
     rememberPrinterUndo()
-    setPrinterChoice((prev) => ({ ...prev, [slicerTarget]: id }))
-    const p = findPrinter(id, slicerTarget, customProfiles)
+    const slicer = printerSlicer(id, slicerTarget, customProfiles)
+    setSlicerTargetState(slicer)
+    setPrinterChoice((prev) => ({ ...prev, [slicer]: id }))
+    const p = findPrinter(id, slicer, customProfiles)
     if (!p) {
       setStatus("Printer: keep the slicer's printer")
       return
     }
     const setup = resolveSetup(p, setupChoice, filaments.length)
     setSetupChoice((prev) => ({ ...prev, [p.id]: setup?.id ?? CUSTOM_SETUP }))
-    setStatus(`Printer: ${p.label} · ${setup ? setup.label : 'custom filament count'}`)
+    setStatus(
+      `Printer: ${p.label}${slicer !== slicerTarget ? ` · ${SLICER_NAMES[slicer]}` : ''} · ${
+        setup ? setup.label : 'custom filament count'
+      }`,
+    )
   }
 
   /** Pick the filament setup (AMS, MMU3, …) of the chosen printer. */
@@ -708,18 +716,20 @@ export function useAppStore() {
     [stickers, selectedStickerId],
   )
 
+  /**
+   * Switch the 3MF's slicer. The printer comes along when the new slicer has
+   * a preset for it (an X1 Carbon moves from Bambu Studio to Orca); else the
+   * slicer gets the printer last picked for it.
+   */
   const setSlicerTarget = (target: SlicerTarget) => {
     recordSettings('slicer')
     if (target !== slicerTarget) rememberPrinterUndo()
     setSlicerTargetState(target)
+    if (printer && findPrinter(printer.id, target, customProfiles)) {
+      setPrinterChoice((prev) => ({ ...prev, [target]: printer.id }))
+    }
     setStatus(
-      target === 'orca'
-        ? '3MF target: Orca Slicer'
-        : target === 'bambu'
-          ? '3MF target: Bambu Studio'
-          : target === 'snapmaker'
-            ? '3MF target: Snapmaker Orca'
-            : '3MF target: PrusaSlicer (solid mix slots)',
+      `3MF target: ${SLICER_NAMES[target]}${target === 'prusa' ? ' (solid mix slots)' : ''}`,
     )
   }
 
