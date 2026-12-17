@@ -621,7 +621,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Printer</dt>
           <dd>
             Lists every printer Orca or Bambu Studio ships a preset for (several hundred, grouped by
-            maker; type a name to jump to it). Snapmaker Orca lists Orca's printers. Orca, Bambu
+            maker). Type in <strong>Search printers</strong> to narrow the list: every word must
+            appear in the maker or model, in any order, and spaces don't matter
+            (<code>kobra2</code> finds Kobra 2). Snapmaker Orca lists Orca's printers. Orca, Bambu
             Studio and Snapmaker Orca open the 3MF with that
             printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
             preset for it), and the model is centred on its bed. Each slicer lists only the printers

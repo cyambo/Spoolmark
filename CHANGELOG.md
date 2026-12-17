@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **Search printers** box above the Printer menu in the Printer panel narrows the several hundred printers to the ones matching what you type.
 - The bed in the 3D view has a tab on its front edge, towards the right like a real build plate's, showing the maker, model and nozzle size, e.g. "Bambu Lab X1 Carbon 0.4mm".
 - **Buy me a coffee** link at the bottom of the System panel, to support Spoolmark.
 - The tagline under the Spoolmark wordmark is gone.
