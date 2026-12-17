@@ -1,5 +1,7 @@
 import type { Filament } from '../types'
 import { sanitizeFilaments } from './projectFile'
+import { starterColor, starterName } from './starterFilaments'
+import { MAX_FILAMENTS } from './limits'
 
 /**
  * My filaments: the user's own spools, kept in this browser across projects,
@@ -135,4 +137,33 @@ export function myFilamentSummary(f: MyFilament): string {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+/**
+ * A filament Spoolmark made up itself and nobody touched (White, Black, Red,
+ * "Filament 4" … in their starter colours): nothing to lose by dropping it.
+ */
+function isUntouchedStarter(f: Filament): boolean {
+  if (f.source !== 'manual' || f.td != null || f.libraryId != null) return false
+  if (f.material != null || f.brand != null) return false
+  const color = f.color.toUpperCase()
+  for (let i = 0; i < MAX_FILAMENTS; i++) {
+    if (f.name === starterName(i) && color === starterColor(i)) return true
+  }
+  return false
+}
+
+/**
+ * The filaments about to be dropped (a project opened over them, slots
+ * removed) that would be lost: named, not saved in My filaments as they are,
+ * and not one of the made-up starter filaments. Asking to save these first
+ * keeps a user's spools from vanishing with the project they were set up in.
+ */
+export function filamentsToSave(
+  list: readonly MyFilament[],
+  dropping: readonly Filament[],
+): Filament[] {
+  return dropping.filter(
+    (f) => f.name.trim() && !isUntouchedStarter(f) && myFilamentState(list, f) !== 'saved',
+  )
 }

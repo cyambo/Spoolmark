@@ -522,8 +522,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Set these up first. While they are still the starter White, Black and Red, a note at
             the top of this panel and of the Stickers panel says so; <strong>Set up filaments</strong>{' '}
-            in the Stickers panel brings you here. Changing a filament, adding one or loading a
-            saved printer clears it, and if the starter set really is what you have, press{' '}
+            in the Stickers panel brings you here. Changing a filament or adding one clears it, and
+            if the starter set really is what you have, press{' '}
             <strong>These are my filaments</strong>.
           </li>
           <li>
@@ -584,6 +584,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             tick <strong>Save to My filaments</strong> in the <strong>Imported filament</strong>{' '}
             box. <strong>Save all</strong> saves every filament in the project. Spools are matched
             by name, so saving one under a name already saved replaces it.
+          </dd>
+          <dt>Before filaments are replaced</dt>
+          <dd>
+            Opening a project replaces your filaments with its own, and{' '}
+            <strong>Remove</strong> in the too-many-filaments box drops some. If any of the
+            filaments going away aren't in My filaments yet, Spoolmark asks first:{' '}
+            <strong>Save to My filaments</strong> saves them and goes on,{' '}
+            <strong>Don't save</strong> goes on without them, and <strong>Cancel</strong> stops.
+            The starter White, Black and Red don't count.
           </dd>
           <dt>Adding to a project</dt>
           <dd>
@@ -699,9 +708,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Saved printers</dt>
           <dd>
             Keeps your printers for next time, at the top of the Printer panel. Type a name and
-            press <strong>Save current</strong> to save the slicer, Printer, Filament setup, Nozzle
-            and your filaments (with the object filament) as they are now. <strong>Load</strong> puts them
-            all back; <strong>×</strong> deletes a saved printer. Saving under a name already in
+            press <strong>Save current</strong> to save the slicer, Printer, Filament setup and
+            Nozzle as they are now. <strong>Load</strong> puts them back and leaves your filaments
+            as they are: spools are kept in My filaments, not with a printer. <strong>×</strong>{' '}
+            deletes a saved printer. Saving under a name already in
             the list shows <strong>Update</strong> and replaces it. Saved printers are kept in this
             browser.
           </dd>

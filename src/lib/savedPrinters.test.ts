@@ -16,18 +16,19 @@ const fil = [
   assert.equal(rest[1]!.slicerTarget, 'snapmaker')
   assert.equal(p!.name, 'X1C')
   assert.equal(p!.slicerTarget, 'bambu')
-  assert.equal(p!.baseFilamentIndex, 1)
-  assert.equal(p!.filaments[1]!.td, 0.5)
+  // Filaments saved by older versions are not kept with the printer.
+  assert.ok(!('filaments' in p!))
+  assert.ok(!('baseFilamentIndex' in p!))
   const bad = rest[0]!
   assert.equal(bad.slicerTarget, 'orca')
   assert.equal(bad.printerId, 'none')
-  assert.equal(bad.baseFilamentIndex, 0)
   assert.ok([0.2, 0.4, 0.6, 0.8].includes(bad.nozzleMm))
 }
 
-// Entries without a name or with fewer than two filaments are dropped; not an array → empty.
+// Entries without a name are dropped, with or without filaments; not an array → empty.
 {
-  assert.equal(sanitizeSavedPrinters([{ name: '', filaments: fil }, { name: 'One', filaments: [fil[0]] }]).length, 0)
+  assert.equal(sanitizeSavedPrinters([{ name: '', filaments: fil }, { name: ' ' }]).length, 0)
+  assert.equal(sanitizeSavedPrinters([{ name: 'One' }]).length, 1)
   assert.deepEqual(sanitizeSavedPrinters({}), [])
 }
 
@@ -44,7 +45,6 @@ const fil = [
 {
   const base: SavedPrinter = {
     id: '1', name: 'Prusa', slicerTarget: 'prusa', printerId: 'prusa-xl', nozzleMm: 0.4,
-    filaments: sanitizeSavedPrinters([{ name: 't', filaments: fil }])[0]!.filaments, baseFilamentIndex: 0,
   }
   let list = upsertSavedPrinter([], base)
   list = upsertSavedPrinter(list, { ...base, id: '2', name: 'prusa', nozzleMm: 0.6 })

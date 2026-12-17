@@ -215,6 +215,41 @@ test('Snapmaker Orca 3MF lists the physical filaments and numbers mixes after th
   expect(errors).toEqual([])
 })
 
+test('opening a project asks to save filaments that are not in My filaments', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  const saved = await download(page, 'Save project')
+  const file = test.info().outputPath('saved.spoolmark')
+  fs.writeFileSync(file, saved.bytes)
+  const projectInput = page.locator('input[type=file][accept^=".spoolmark"]')
+  const dialog = page.getByRole('dialog', { name: 'Save your filaments first?' })
+
+  // The starter filaments are nothing to lose: the project opens straight away.
+  await projectInput.setInputFiles(file)
+  await expect(page.locator('p.status')).toContainText('Loaded project')
+  await expect(dialog).toHaveCount(0)
+
+  // A renamed spool would be lost: Cancel keeps it and doesn't open the project.
+  await page.getByLabel('Filament name').first().fill('Jayo Ivory')
+  await page.getByLabel('Filament name').first().blur()
+  await projectInput.setInputFiles(file)
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Jayo Ivory')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByLabel('Filament name').first()).toHaveValue('Jayo Ivory')
+
+  // Save to My filaments: the spool is kept there and the project opens.
+  await projectInput.setInputFiles(file)
+  await dialog.getByRole('button', { name: 'Save to My filaments' }).click()
+  await expect(page.locator('p.status')).toContainText('Loaded project')
+  await expect(page.getByLabel('Filament name').first()).toHaveValue('White')
+  await expect(page.getByRole('button', { name: 'My filaments (1)…' })).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
 test("picking a printer switches to its maker's slicer, and the printer stays on a slicer change", async ({
   page,
 }) => {

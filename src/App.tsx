@@ -302,9 +302,7 @@ export default function App() {
         return
       }
       if (isProjectFileName(file.name)) {
-        void store.loadProject(file).catch((err) =>
-          store.setStatus(err instanceof Error ? err.message : 'Could not load project'),
-        )
+        store.openProjectFile(file)
         return
       }
       if (

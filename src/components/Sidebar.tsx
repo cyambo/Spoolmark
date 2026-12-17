@@ -17,6 +17,7 @@ import { StickerEditor } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
+import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
@@ -102,6 +103,7 @@ export function Sidebar({
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
         <TooManyFilamentsDialog store={store} />
+        <SaveFilamentsDialog store={store} />
         <ColourPickDialog
           store={store}
           geometry={geometry}

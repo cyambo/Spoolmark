@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Filament } from '../types'
 import {
+  filamentsToSave,
   findLoadedFilament,
   myFilamentState,
   myFilamentsFile,
@@ -60,6 +61,24 @@ assert.equal(upsertMyFilaments([], [{ ...white, name: '  ' }]).length, 0)
   const [entry] = upsertMyFilaments([], [white])
   assert.equal(findLoadedFilament([black, white], entry!)?.id, 'a')
   assert.equal(findLoadedFilament([{ ...white, color: '#EEEEEE' }], entry!), undefined)
+}
+
+// Filaments about to be dropped: only named ones not saved as they are, and
+// never the untouched starter filaments.
+{
+  const saved = upsertMyFilaments([], [white])
+  const starterRed: Filament = { id: 'r', name: 'Red', color: '#c0392b', source: 'manual' }
+  const extra: Filament = { id: 'x', name: 'Filament 4', color: '#2471A3', source: 'manual' }
+  const renamedStarter: Filament = { ...starterRed, id: 'r2', color: '#AA0000' }
+  const unnamed: Filament = { id: 'u', name: ' ', color: '#123456', source: 'manual' }
+  const changedWhite: Filament = { ...white, id: 'w2', td: 5 }
+  assert.deepEqual(
+    filamentsToSave(saved, [white, black, starterRed, extra, renamedStarter, unnamed, changedWhite]).map(
+      (f) => f.id,
+    ),
+    ['b', 'r2', 'w2'],
+  )
+  assert.deepEqual(filamentsToSave(upsertMyFilaments(saved, [black]), [white, black]), [])
 }
 
 console.log('myFilaments tests passed')

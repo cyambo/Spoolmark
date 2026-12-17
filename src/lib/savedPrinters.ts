@@ -1,12 +1,12 @@
-import { isSlicerTarget, type Filament, type SlicerTarget } from '../types'
+import { isSlicerTarget, type SlicerTarget } from '../types'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from './printCheck'
 import { NO_PRINTER } from './printerProfiles'
-import { sanitizeFilaments } from './projectFile'
-import { MAX_FILAMENTS } from './limits'
 
 /**
- * A printer the user saved for later: the slicer, printer preset, nozzle and
- * the filaments loaded in it, so switching between machines is one click.
+ * A printer the user saved for later: the slicer, printer preset, filament
+ * setup and nozzle, so switching between machines is one click. Filaments are
+ * not part of it: spools move between printers, and My filaments is where
+ * they are kept.
  */
 export type SavedPrinter = {
   id: string
@@ -17,9 +17,6 @@ export type SavedPrinter = {
   /** The printer's filament setup (AMS, MMU3, …, or "custom"); missing = as last chosen. */
   filamentSetupId?: string
   nozzleMm: number
-  filaments: Filament[]
-  /** Index into `filaments` of the object filament. */
-  baseFilamentIndex: number
 }
 
 export const SAVED_PRINTERS_KEY = 'spoolmark-saved-printers'
@@ -30,13 +27,10 @@ function sanitizeOne(raw: unknown): SavedPrinter | null {
   const name = typeof r.name === 'string' ? r.name.trim() : ''
   if (!name) return null
   const slicerTarget = isSlicerTarget(r.slicerTarget) ? r.slicerTarget : 'orca'
-  const filaments = sanitizeFilaments(r.filaments).slice(0, MAX_FILAMENTS)
-  if (filaments.length < 2) return null
   const nozzle = Number(r.nozzleMm)
   const nozzleMm = (NOZZLE_OPTIONS_MM as readonly number[]).includes(nozzle)
     ? nozzle
     : DEFAULT_NOZZLE_MM
-  const base = Number(r.baseFilamentIndex)
   return {
     id: typeof r.id === 'string' && r.id ? r.id : crypto.randomUUID(),
     name,
@@ -45,10 +39,9 @@ function sanitizeOne(raw: unknown): SavedPrinter | null {
     ...(typeof r.filamentSetupId === 'string' && r.filamentSetupId
       ? { filamentSetupId: r.filamentSetupId }
       : {}),
+    // Entries saved before printers stopped keeping filaments still have
+    // `filaments` and `baseFilamentIndex`: they are dropped here.
     nozzleMm,
-    filaments,
-    baseFilamentIndex:
-      Number.isInteger(base) && base >= 0 && base < filaments.length ? base : 0,
   }
 }
 

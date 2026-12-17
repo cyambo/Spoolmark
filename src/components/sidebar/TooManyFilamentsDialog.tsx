@@ -77,8 +77,11 @@ export function TooManyFilamentsDialog({ store }: { store: AppStore }) {
   }
   const remove = () => {
     if (!keep) return
-    setChoice(null)
-    store.keepFilaments(keep)
+    const dropping = store.filaments.filter((f) => !keep.includes(f.id))
+    store.guardFilaments(dropping, 'Removing filaments drops them from this project.', () => {
+      setChoice(null)
+      store.keepFilaments(keep)
+    })
   }
 
   const setupName =

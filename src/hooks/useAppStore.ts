@@ -102,6 +102,7 @@ import {
   MY_FILAMENTS_KEY,
   sanitizeMyFilaments,
   upsertMyFilaments,
+  filamentsToSave,
   type MyFilament,
 } from '../lib/myFilaments'
 import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
@@ -754,14 +755,14 @@ export function useAppStore() {
   }
 
   /**
-   * Save the current slicer, printer, nozzle and filaments under a name. A
-   * printer already saved under that name is updated.
+   * Save the current slicer, printer, filament setup and nozzle under a name.
+   * A printer already saved under that name is updated. Filaments are not
+   * saved with it: they belong in My filaments.
    */
   const saveCurrentPrinter = useCallback(
     (name: string) => {
       const trimmed = name.trim()
       if (!trimmed) return
-      const baseIndex = Math.max(0, filaments.findIndex((f) => f.id === resolvedBaseFilamentId))
       const entry: SavedPrinter = {
         id: crypto.randomUUID(),
         name: trimmed,
@@ -769,53 +770,72 @@ export function useAppStore() {
         printerId: printerChoice[slicerTarget] ?? NO_PRINTER,
         ...(printer ? { filamentSetupId } : {}),
         nozzleMm,
-        filaments: filaments.map((f) => ({ ...f })),
-        baseFilamentIndex: baseIndex,
       }
       const existed = savedPrinters.some((p) => p.name.trim().toLowerCase() === trimmed.toLowerCase())
       setSavedPrinters((prev) => upsertSavedPrinter(prev, entry))
       setStatus(existed ? `Updated saved printer: ${trimmed}` : `Saved printer: ${trimmed}`)
     },
-    [
-      filaments,
-      resolvedBaseFilamentId,
-      slicerTarget,
-      printerChoice,
-      printer,
-      filamentSetupId,
-      nozzleMm,
-      savedPrinters,
-    ],
+    [slicerTarget, printerChoice, printer, filamentSetupId, nozzleMm, savedPrinters],
   )
 
-  /** Load a saved printer: slicer, printer preset, nozzle and filaments. */
-  const applySavedPrinter = useCallback(
-    (id: string) => {
-      const saved = savedPrinters.find((p) => p.id === id)
-      if (!saved) return
-      const next = saved.filaments.map((f) => ({ ...f }))
-      recordSettings(`savedPrinter:${id}`)
-      setSlicerTargetState(saved.slicerTarget)
-      setPrinterChoice((prev) => ({ ...prev, [saved.slicerTarget]: saved.printerId }))
-      if (saved.filamentSetupId) {
-        const setupId = saved.filamentSetupId
-        setSetupChoice((prev) => ({ ...prev, [saved.printerId]: setupId }))
-      }
-      setNozzleMm(saved.nozzleMm)
-      setFilaments(next)
-      setBaseFilamentIdState(next[saved.baseFilamentIndex]?.id ?? next[0]?.id ?? null)
-      commitStickers(
-        (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, next.length) })),
-        { record: false },
-      )
-      setStatus(`Printer: ${saved.name} · ${next.length} filaments`)
-    },
-    [savedPrinters, commitStickers, setNozzleMm, setSetupChoice, recordSettings],
-  )
+  /**
+   * Load a saved printer: slicer, printer preset, filament setup and nozzle.
+   * The loaded filaments stay; like picking the printer by hand, a setup too
+   * small for them opens the too-many-filaments pop-up, whose Cancel undoes this.
+   */
+  const applySavedPrinter = (id: string) => {
+    const saved = savedPrinters.find((p) => p.id === id)
+    if (!saved) return
+    recordSettings(`savedPrinter:${id}`)
+    rememberPrinterUndo()
+    setSlicerTargetState(saved.slicerTarget)
+    setPrinterChoice((prev) => ({ ...prev, [saved.slicerTarget]: saved.printerId }))
+    if (saved.filamentSetupId) {
+      const setupId = saved.filamentSetupId
+      setSetupChoice((prev) => ({ ...prev, [saved.printerId]: setupId }))
+    }
+    setNozzleMm(saved.nozzleMm)
+    setStatus(`Printer: ${saved.name}`)
+  }
 
   const deleteSavedPrinter = useCallback((id: string) => {
     setSavedPrinters((prev) => prev.filter((p) => p.id !== id))
   }, [])
+
+  /**
+   * "Save your filaments first?": filaments an action is about to drop that
+   * aren't in My filaments, and the action to run once the user has answered.
+   */
+  const [filamentSaveAsk, setFilamentSaveAsk] = useState<{
+    filaments: Filament[]
+    reason: string
+    run: () => void
+  } | null>(null)
+
+  /**
+   * Run an action that drops these filaments, asking first to save the ones
+   * that would be lost to My filaments. `reason` finishes "… replaces your
+   * filaments" style text in the dialog, e.g. "Opening a project replaces them".
+   */
+  const guardFilaments = (dropping: readonly Filament[], reason: string, run: () => void) => {
+    const toSave = filamentsToSave(myFilaments, dropping)
+    if (!toSave.length) run()
+    else setFilamentSaveAsk({ filaments: toSave, reason, run })
+  }
+
+  /** Answer "Save your filaments first?": save them and go on, go on, or cancel. */
+  const answerFilamentSave = (answer: 'save' | 'skip' | 'cancel') => {
+    const ask = filamentSaveAsk
+    setFilamentSaveAsk(null)
+    if (!ask || answer === 'cancel') return
+    if (answer === 'save') {
+      setMyFilaments((prev) => upsertMyFilaments(prev, ask.filaments))
+      const n = ask.filaments.length
+      // The action's own status (e.g. "Loaded project") replaces this one.
+      setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
+    }
+    ask.run()
+  }
 
   /** Save filaments to My filaments; one already saved under that name is updated. */
   const saveToMyFilaments = useCallback((list: readonly Filament[]) => {
@@ -1689,6 +1709,18 @@ export function useAppStore() {
   )
 
   /**
+   * Open a project file the user chose or dropped. It replaces the loaded
+   * filaments, so first ask to save any that aren't in My filaments.
+   */
+  const openProjectFile = (file: File) => {
+    guardFilaments(filaments, 'Opening a project replaces your filaments with its own.', () => {
+      void loadProject(file).catch((err) =>
+        setStatus(err instanceof Error ? err.message : 'Could not load project'),
+      )
+    })
+  }
+
+  /**
    * Put back filaments, object filament and slicer saved before an example
    * project replaced them (opening an example must not cost the user their spools).
    */
@@ -1813,6 +1845,10 @@ export function useAppStore() {
     viewResetToken,
     buildProject,
     loadProject,
+    openProjectFile,
+    guardFilaments,
+    filamentSaveAsk,
+    answerFilamentSave,
     filamentsNeedSetup,
     confirmFilaments,
     newProjectAsked,
