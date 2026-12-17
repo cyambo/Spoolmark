@@ -28,7 +28,6 @@ export const SUBLAYERS_KEY = 'spoolmark-mix-sublayers'
 export const FILAMENTS_CONFIRMED_KEY = 'spoolmark.filamentsConfirmed'
 export const PRINTER_KEY = 'spoolmark-printer'
 export const SETUP_KEY = 'spoolmark-printer-setup'
-export const SHOW_BED_KEY = 'spoolmark-show-bed'
 export const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
 
 /** After a stamp run of two or more: ask, always merge, or always keep separate. */

@@ -172,16 +172,6 @@ export function PrinterPanel({
               }.`}
         </p>
       )}
-      {store.printer && (
-        <label className="inline-label">
-          <input
-            type="checkbox"
-            checked={store.showBed}
-            onChange={(e) => store.setShowBed(e.target.checked)}
-          />
-          Show bed in the 3D view
-        </label>
-      )}
       <CustomPrinters store={store} />
       <p className="hint">Nozzle</p>
       <div className="mode-row" role="group" aria-label="Nozzle">

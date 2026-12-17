@@ -117,7 +117,6 @@ import {
   FILAMENTS_CONFIRMED_KEY,
   PRINTER_KEY,
   SETUP_KEY,
-  SHOW_BED_KEY,
   STAMP_GROUP_KEY,
   type StampGrouping,
   loadStampGrouping,
@@ -151,22 +150,6 @@ export function useAppStore() {
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
   /** Direction (file coordinates) the 3MF prints facing up; null = the file's +Z. */
   const [printUp, setPrintUpState] = useState<Vec3 | null>(null)
-  /** Draw the chosen printer's bed and build volume in the 3D view. */
-  const [showBed, setShowBedState] = useState(() => {
-    try {
-      return localStorage.getItem(SHOW_BED_KEY) !== '0'
-    } catch {
-      return true
-    }
-  })
-  const setShowBed = useCallback((on: boolean) => {
-    setShowBedState(on)
-    try {
-      localStorage.setItem(SHOW_BED_KEY, on ? '1' : '0')
-    } catch {
-      /* ignore */
-    }
-  }, [])
   /** Model scale (1 = the file's size); stickers are stored at this scale. */
   const [modelScale, setModelScaleState] = useState(1)
   const modelScaleRef = useRef(1)
@@ -1743,8 +1726,6 @@ export function useAppStore() {
     setPrintUp,
     modelScale,
     setModelScale,
-    showBed,
-    setShowBed,
     printViewToken,
     filamentSlotCount,
     filaments,
