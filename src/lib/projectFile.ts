@@ -1,4 +1,4 @@
-import type { Filament, ImageAdjust, SlicerTarget, Sticker, StickerText } from '../types'
+import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerText } from '../types'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
@@ -191,8 +191,7 @@ export function parseProjectValue(value: unknown): ParsedProject {
   return {
     version: PROJECT_VERSION,
     legacyNormalized: version === 1,
-    slicerTarget:
-      raw.slicerTarget === 'bambu' || raw.slicerTarget === 'prusa' ? raw.slicerTarget : 'orca',
+    slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
     filaments: sanitizeFilaments(raw.filaments),
     stickers,

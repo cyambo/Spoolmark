@@ -52,7 +52,9 @@ export function mixPrintSettingsFor(options: {
   return {
     up: effectivePrintUp(options.printUp),
     layerHeightMm: clampLayerHeight(options.layerHeightMm),
-    sublayers: options.sublayers,
+    // Sub-layers are Orca's and Bambu's: Snapmaker Orca gives each mix
+    // filament whole layers, so the coarser limit is the one that prints.
+    sublayers: options.slicerTarget !== 'snapmaker' && options.sublayers,
   }
 }
 

@@ -4,10 +4,12 @@ import { strFromU8, unzipSync } from 'fflate'
 import {
   buildBbsProjectSettings,
   buildPrusaFullSpectrumJson,
+  buildSnapmakerMixedDefinitions,
   buildPrusaModelConfig,
   filamentColorHex,
   package3mf,
   resolveExportMixSlots,
+  slicerSlotLimit,
 } from './export3mf'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import type { ResolvedStackLayer, StackLayerCell } from './stickerStack'
@@ -295,6 +297,161 @@ function testPrintUpTurnsTheExport() {
   geometry.dispose()
 }
 
+/**
+ * Snapmaker Orca's reading of `mixed_filament_definitions`, cut down from its
+ * MixedFilamentManager (load_custom_entries, mixed_index_from_filament_id):
+ * mixes are numbered after the physical filaments, counting enabled rows that
+ * aren't deleted, in order; a row naming a filament past the physical ones is
+ * dropped.
+ */
+function snapmakerVirtualFilaments(definitions: string, physicalCount: number) {
+  const out: { a: number; b: number; percentB: number; ids: number[]; weights: number[]; mode: number }[] = []
+  for (const row of definitions.split(';').filter(Boolean)) {
+    const t = row.split(',')
+    const [a, b, enabled, , mix] = t.slice(0, 5).map(Number)
+    assert.ok(Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0, `row ${row}`)
+    const tag = (k: string) => t.slice(5).find((x) => x.startsWith(k))?.slice(k.length) ?? ''
+    const g = tag('g')
+    const ids = g.includes('/') ? g.split('/').map(Number) : [...g].map(Number)
+    const w = tag('w')
+    const deleted = tag('d') === '1'
+    if (a > physicalCount || b > physicalCount || a === b) continue
+    if (ids.some((id) => id > physicalCount)) continue
+    if (!enabled || deleted) continue
+    out.push({
+      a,
+      b,
+      percentB: mix!,
+      ids,
+      weights: w ? w.split('/').map(Number) : [],
+      mode: Number(tag('m')),
+    })
+  }
+  return out
+}
+
+function testSnapmakerMixedDefinitions() {
+  const mixes = [
+    sampleMix({
+      id: 'm01',
+      color: '#888888',
+      isPure: false,
+      components: [
+        { filamentIndex: 0, ratio: 0.625 },
+        { filamentIndex: 1, ratio: 0.375 },
+      ],
+    }),
+    sampleMix({
+      id: 'm012',
+      color: '#777777',
+      isPure: false,
+      components: [
+        { filamentIndex: 0, ratio: 0.5 },
+        { filamentIndex: 1, ratio: 0.25 },
+        { filamentIndex: 2, ratio: 0.25 },
+      ],
+    }),
+    sampleMix({
+      id: 'm23',
+      color: '#666666',
+      isPure: false,
+      components: [
+        { filamentIndex: 2, ratio: 1 / 3 },
+        { filamentIndex: 3, ratio: 2 / 3 },
+      ],
+    }),
+  ]
+  const defs = buildSnapmakerMixedDefinitions(4, mixes)
+  const rows = defs.split(';')
+  // Snapmaker Orca's own six 50/50 pairs, deleted, then the three mixes.
+  assert.equal(rows.length, 6 + 3)
+  for (const r of rows.slice(0, 6)) assert.match(r, /^\d,\d,0,0,50,.*,d1,o1,/)
+  // Every row has a stable id of its own.
+  const uids = rows.map((r) => r.match(/,u(\d+)/)?.[1])
+  assert.equal(new Set(uids).size, rows.length)
+
+  // Filament 5 is the first mix, 6 the second, 7 the third: the slots the
+  // parts are given (physical filaments first, then mixes in order).
+  const virt = snapmakerVirtualFilaments(defs, 4)
+  assert.equal(virt.length, 3)
+  assert.deepEqual([virt[0]!.a, virt[0]!.b, virt[0]!.percentB, virt[0]!.mode], [1, 2, 38, 2])
+  assert.deepEqual(virt[0]!.ids, [1, 2])
+  assert.deepEqual([virt[1]!.ids, virt[1]!.weights, virt[1]!.mode], [[1, 2, 3], [2, 1, 1], 0])
+  assert.deepEqual([virt[2]!.a, virt[2]!.b, virt[2]!.percentB], [3, 4, 67])
+  assert.match(rows[6]!, /,cm2$/)
+
+  // Ten or more filaments: ids separated by '/'.
+  const wide = buildSnapmakerMixedDefinitions(12, [
+    sampleMix({
+      id: 'w',
+      color: '#555555',
+      isPure: false,
+      components: [
+        { filamentIndex: 1, ratio: 1 / 3 },
+        { filamentIndex: 9, ratio: 1 / 3 },
+        { filamentIndex: 11, ratio: 1 / 3 },
+      ],
+    }),
+  ])
+  const wideVirt = snapmakerVirtualFilaments(wide, 12)
+  assert.deepEqual([wideVirt[0]!.ids, wideVirt[0]!.weights], [[2, 10, 12], [1, 1, 1]])
+}
+
+/** Snapmaker Orca: physical filaments only in the filament lists; mixes as its own definitions. */
+function testSnapmakerProjectSettings() {
+  const filaments: Filament[] = [
+    { id: 'a', name: 'White', color: '#F2F2F0', source: 'manual' },
+    { id: 'b', name: 'Cyan', color: '#00A0E0', source: 'manual', material: 'PETG' },
+    { id: 'c', name: 'Magenta', color: '#D0006F', source: 'manual' },
+  ]
+  const slots = [
+    sampleMix({ id: 'p0', color: '#F2F2F0' }),
+    sampleMix({ id: 'p1', color: '#00A0E0', components: [{ filamentIndex: 1, ratio: 1 }] }),
+    sampleMix({ id: 'p2', color: '#D0006F', components: [{ filamentIndex: 2, ratio: 1 }] }),
+    sampleMix({
+      id: 'm12',
+      color: '#6050A0',
+      isPure: false,
+      components: [
+        { filamentIndex: 1, ratio: 0.5 },
+        { filamentIndex: 2, ratio: 0.5 },
+      ],
+    }),
+  ]
+  const u1 = findPrinter('snapmaker-u1', 'snapmaker')!
+  assert.ok(u1, 'Snapmaker Orca lists the U1')
+  const s = buildBbsProjectSettings(filaments, slots, 'snapmaker', u1, 0.4)
+  assert.deepEqual(s.filament_colour, ['#F2F2F0', '#00A0E0', '#D0006F'])
+  assert.deepEqual(s.filament_type, ['PLA', 'PETG', 'PLA'])
+  assert.deepEqual(s.filament_settings_id, ['Generic PLA', 'Generic PETG', 'Generic PLA'])
+  // The Orca / Bambu mix slots would read as more physical filaments here.
+  assert.equal(s.filament_is_mixed, undefined)
+  assert.equal(s.filament_mixed_components, undefined)
+  const virt = snapmakerVirtualFilaments(s.mixed_filament_definitions as string, 3)
+  assert.deepEqual(virt.map((v) => [v.a, v.b, v.percentB]), [[2, 3, 50]])
+  assert.equal(s.printer_settings_id, 'Snapmaker U1 (0.4 nozzle)')
+  assert.equal((s.different_settings_to_system as string[]).length, 3 + 2)
+
+  // Mixes before a physical filament would number the parts wrongly.
+  assert.throws(() => buildBbsProjectSettings(filaments, [slots[3]!, ...slots.slice(0, 3)], 'snapmaker'))
+
+  assert.equal(slicerSlotLimit('snapmaker'), 64)
+  assert.equal(slicerSlotLimit('orca'), 16)
+}
+
+/** Snapmaker Orca opens the 3MF as a project only for its own (or Bambu's) Application tag. */
+function testSnapmakerApplicationTag() {
+  const geometry = new THREE.BoxGeometry(10, 10, 10)
+  const files = unzipSync(
+    package3mf({ objectName: 'Cube', parts: [{ name: 'Cube', extruder: 5, geometry }], slicer: 'snapmaker' }),
+  )
+  const model = strFromU8(files['3D/3dmodel.model'])
+  assert.match(model, /<metadata name="Application">Snapmaker_Orca-\d+\.\d+\.\d+<\/metadata>/)
+  assert.doesNotMatch(model, /OrcaSlicer-/)
+  assert.match(strFromU8(files['Metadata/model_settings.config']), /key="extruder" value="5"/)
+  geometry.dispose()
+}
+
 function testPrinterOverflow() {
   const mini = findPrinter('bambu-lab-a1-mini', 'bambu')!
   assert.deepEqual(printerOverflow(mini, [180, 180, 180]), [])
@@ -383,6 +540,9 @@ const tests: [string, () => void][] = [
   ['bbsFilamentMaterialBrandTd', testBbsFilamentMaterialBrandTd],
   ['printerCatalogKeepsIds', testPrinterCatalogKeepsIds],
   ['snapmakerU1Preset', testSnapmakerU1Preset],
+  ['snapmakerMixedDefinitions', testSnapmakerMixedDefinitions],
+  ['snapmakerProjectSettings', testSnapmakerProjectSettings],
+  ['snapmakerApplicationTag', testSnapmakerApplicationTag],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],
   ['printUpTurnsTheExport', testPrintUpTurnsTheExport],
   ['insetPartFollowsBase', testInsetPartFollowsBase],

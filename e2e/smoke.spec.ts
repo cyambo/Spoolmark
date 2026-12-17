@@ -186,3 +186,31 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })
+
+test('Snapmaker Orca 3MF lists the physical filaments and numbers mixes after them', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await page.getByRole('button', { name: 'Snapmaker Orca', exact: true }).click()
+  await placeSticker(page)
+
+  const threeMf = await download(page, /^Download 3MF for Snapmaker Orca/)
+  const zip = unzipSync(threeMf.bytes)
+  expect(strFromU8(zip['3D/3dmodel.model']!)).toContain('<metadata name="Application">Snapmaker_Orca-')
+  const settings = JSON.parse(strFromU8(zip['Metadata/project_settings.config']!)) as Record<string, unknown>
+  const physical = (settings.filament_colour as string[]).length
+  expect(physical).toBe(3)
+  expect(settings.filament_is_mixed).toBeUndefined()
+  // Mixes Snapmaker Orca numbers: enabled rows that aren't deleted.
+  const rows = (settings.mixed_filament_definitions as string).split(';').filter(Boolean)
+  const mixes = rows.filter((r) => r.split(',')[2] === '1' && !/,d1(,|$)/.test(r)).length
+  const extruders = [
+    ...strFromU8(zip['Metadata/model_settings.config']!).matchAll(/key="extruder" value="(\d+)"/g),
+  ].map((m) => Number(m[1]))
+  expect(extruders.length).toBeGreaterThan(1)
+  for (const e of extruders) {
+    expect(e).toBeGreaterThanOrEqual(1)
+    expect(e).toBeLessThanOrEqual(physical + mixes)
+  }
+  expect(errors).toEqual([])
+})

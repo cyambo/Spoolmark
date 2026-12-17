@@ -7,6 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The bed in the 3D view has a tab on its front edge, towards the right like a real build plate's, showing the maker, model and nozzle size, e.g. "Bambu Lab X1 Carbon 0.4mm".
 - **Buy me a coffee** link at the bottom of the System panel, to support Spoolmark.
 - The tagline under the Spoolmark wordmark is gone.
+- **Snapmaker Orca** 3MF target in the Printer panel, for the Snapmaker U1. Mixes now print as mixes there: they are written as Snapmaker Orca's own mixed filaments. The Orca export had listed each mix as one more filament to give a toolhead.
 
 ## [0.1.0] — 2026-12-16 — first public release
 

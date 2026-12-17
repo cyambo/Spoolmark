@@ -62,7 +62,9 @@ function areaBox(area: string[]): { origin: [number, number]; bed: [number, numb
 /** The catalog printer as one slicer sees it; null if that slicer has no preset for it. */
 function profileFor(p: CatalogPrinter, slicer: SlicerTarget): PrinterProfile | null {
   // PrusaSlicer only gets the model centred: any printer with a known bed will do.
-  const presets = slicer === 'prusa' ? null : (p.presets[slicer] ?? null)
+  // Snapmaker Orca is an Orca fork and names printers as Orca does.
+  const presets =
+    slicer === 'prusa' ? null : (p.presets[slicer === 'snapmaker' ? 'orca' : slicer] ?? null)
   const geometry = presets ?? p.presets.orca ?? p.presets.bambu
   if (!geometry || (slicer !== 'prusa' && !presets)) return null
   return {
@@ -116,6 +118,7 @@ export function findPrinter(
 const DEFAULT_BED_CENTER: Record<SlicerTarget, [number, number]> = {
   bambu: [128, 128],
   orca: [128, 128],
+  snapmaker: [128, 128],
   prusa: [125, 105],
 }
 

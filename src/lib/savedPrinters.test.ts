@@ -11,7 +11,9 @@ const fil = [
   const [p, ...rest] = sanitizeSavedPrinters([
     { id: 'x', name: ' X1C ', slicerTarget: 'bambu', printerId: 'bambu-lab-x1-carbon', nozzleMm: 0.4, filaments: fil, baseFilamentIndex: 1 },
     { id: 'y', name: 'Bad', slicerTarget: 'cura', nozzleMm: 7, filaments: fil, baseFilamentIndex: 9 },
+    { id: 'z', name: 'U1', slicerTarget: 'snapmaker', printerId: 'snapmaker-u1', nozzleMm: 0.4, filaments: fil, baseFilamentIndex: 0 },
   ])
+  assert.equal(rest[1]!.slicerTarget, 'snapmaker')
   assert.equal(p!.name, 'X1C')
   assert.equal(p!.slicerTarget, 'bambu')
   assert.equal(p!.baseFilamentIndex, 1)

@@ -125,6 +125,12 @@ function testSettings() {
   const orca = mixPrintSettingsFor({ ...base, slicerTarget: 'orca' })
   assert.deepEqual(orca, { up: [0, 0, 1], layerHeightMm: 0.2, sublayers: false })
   assert.equal(mixPrintSettingsFor({ ...base, slicerTarget: 'bambu', layerHeightMm: 5 })!.layerHeightMm, 0.6)
+  assert.equal(
+    mixPrintSettingsFor({ ...base, slicerTarget: 'snapmaker', sublayers: true })!.sublayers,
+    false,
+    'Snapmaker Orca gives each mix filament whole layers',
+  )
+  assert.equal(mixPrintSettingsFor({ ...base, slicerTarget: 'orca', sublayers: true })!.sublayers, true)
   const keys = new Set([
     mixPrintKey(null),
     mixPrintKey(orca),

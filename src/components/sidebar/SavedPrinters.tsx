@@ -3,7 +3,7 @@ import type { AppStore } from '../../hooks/useAppStore'
 import { findPrinter, type PrinterProfile } from '../../lib/printerProfiles'
 import type { SavedPrinter } from '../../lib/savedPrinters'
 
-const SLICER_LABEL = { orca: 'Orca', bambu: 'Bambu', prusa: 'Prusa' } as const
+const SLICER_LABEL = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
 function summary(p: SavedPrinter, custom: readonly PrinterProfile[]): string {
   const preset = findPrinter(p.printerId, p.slicerTarget, custom)

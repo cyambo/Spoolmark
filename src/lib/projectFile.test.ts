@@ -43,6 +43,8 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.legacyNormalized, false)
   assert.equal('colorMode' in parsed, false)
   assert.equal(parsed.slicerTarget, 'prusa')
+  assert.equal(parseProject(serializeProject({ ...sample, slicerTarget: 'snapmaker' })).slicerTarget, 'snapmaker')
+  assert.equal(parseProject(JSON.stringify({ ...sample, slicerTarget: 'cura' })).slicerTarget, 'orca')
   assert.equal(parsed.stickers.length, 1)
   assert.equal(parsed.stickers[0]!.name, 'Logo')
   assert.equal(parsed.stickers[0]!.wrapDeg, 100)

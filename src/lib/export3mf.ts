@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
+import type { BbsSlicer, Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import { downloadBlob } from './exportGlb'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
@@ -129,16 +129,90 @@ function physicalFilamentMeta(f: Filament) {
   }
 }
 
+/** Snapmaker Orca's version, as its 3MF `Application` tag and project settings name it. */
+const SNAPMAKER_ORCA_VERSION = '2.4.2'
+
 /**
- * Build bbs project_settings with physical + mixed filaments (Orca / Bambu).
+ * Most filament slots each slicer takes, mixes included: Bambu Studio and
+ * Orca's mixed slots stop at about 16; Snapmaker Orca numbers up to 64
+ * filaments, physical and virtual together.
+ */
+export function slicerSlotLimit(slicer: SlicerTarget): number {
+  return slicer === 'snapmaker' ? 64 : 16
+}
+
+/** A Snapmaker Orca layer pattern weight: small whole numbers in the ratios' proportion. */
+function mixWeights(ratios: number[]): number[] {
+  // Palette ratios are eighths or thirds; 24 covers both exactly.
+  const w = ratios.map((r) => Math.max(1, Math.round(r * 24)))
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+  const g = w.reduce(gcd)
+  return w.map((v) => v / g)
+}
+
+/**
+ * Snapmaker Orca's `mixed_filament_definitions`: one row per mix, `;` between
+ * rows. Snapmaker Orca doesn't read the `filament_is_mixed` slots the Orca and
+ * Bambu exports use. It lists only physical filaments and numbers its mixes
+ * after them (the first mix of 4 filaments is filament 5), counting the
+ * enabled rows here in order, so the export's slot order holds as long as
+ * every row it writes is enabled.
+ *
+ * Rows are written the way Snapmaker Orca's own colour match (MATCH mode,
+ * `cm2`) writes them, so they open editable there: a two-filament mix is
+ * component A, component B and B's percentage; three or more list every
+ * component and its weight and alternate layer by layer (`m0`).
+ *
+ * Snapmaker Orca also adds every pair of physical filaments as a 50/50 mix
+ * of its own. Those rows come first here, marked deleted: they're not ours,
+ * a deleted row takes no number, and Snapmaker Orca keeps it deleted instead
+ * of adding the pair back.
+ */
+export function buildSnapmakerMixedDefinitions(physicalCount: number, mixes: FilamentMix[]): string {
+  const rows: string[] = []
+  let stableId = 1
+  const row = (fields: (string | number)[]) => rows.push(fields.join(','))
+  const common = (custom: boolean, deleted: boolean) => [
+    'xa0',
+    'xb0',
+    `d${deleted ? 1 : 0}`,
+    `o${custom ? 0 : 1}`,
+    `u${stableId++}`,
+  ]
+  for (let a = 1; a <= physicalCount; a++) {
+    for (let b = a + 1; b <= physicalCount; b++) {
+      row([a, b, 0, 0, 50, 0, 'g', 'w', 'm2', 'z0', ...common(false, true)])
+    }
+  }
+  for (const mix of mixes) {
+    const comps = mix.components.filter((c) => c.ratio > 0)
+    const ids = comps.map((c) => c.filamentIndex + 1)
+    const extended = ids.some((id) => id > 9)
+    const encodedIds = ids.map(String).join(extended ? '/' : '')
+    if (comps.length < 2) throw new Error('A Snapmaker Orca mix needs two filaments')
+    if (comps.length === 2) {
+      const percentB = Math.round((comps[1]!.ratio / (comps[0]!.ratio + comps[1]!.ratio)) * 100)
+      row([ids[0]!, ids[1]!, 1, 1, percentB, 0, `g${encodedIds}`, 'w', 'm2', 'z0', ...common(true, false), 'cm2'])
+    } else {
+      const weights = mixWeights(comps.map((c) => c.ratio)).join('/')
+      row([ids[0]!, ids[1]!, 1, 1, 50, 0, `g${encodedIds}`, `w${weights}`, 'm0', 'z0', ...common(true, false), 'cm2'])
+    }
+  }
+  return rows.join(';')
+}
+
+/**
+ * Build bbs project_settings with physical + mixed filaments (Orca / Bambu),
+ * or physical filaments + Snapmaker Orca's mix definitions.
  */
 export function buildBbsProjectSettings(
   filaments: Filament[],
   exportSlots: FilamentMix[],
-  slicer: 'orca' | 'bambu',
+  slicer: BbsSlicer,
   printer: PrinterProfile | null = null,
   nozzleMm = 0.4,
 ): Record<string, unknown> {
+  if (slicer === 'snapmaker') return buildSnapmakerProjectSettings(filaments, exportSlots, printer, nozzleMm)
   const n = exportSlots.length
   const filament_colour = exportSlots.map((m) => filamentColorHex(m.color))
   const filament_is_mixed = exportSlots.map((m) => (m.isPure ? '0' : '1'))
@@ -182,6 +256,38 @@ export function buildBbsProjectSettings(
     spoolmark_physical_filaments: filaments.map(physicalFilamentMeta),
     spoolmark_slicer_target: slicer,
     ...(printer ? bbsPrinterSettings(printer, nozzleMm, n) : {}),
+  }
+}
+
+/**
+ * Snapmaker Orca project_settings: the filament lists hold the physical
+ * filaments only (the slot list starts with them, in order), and the mixes
+ * after them go into `mixed_filament_definitions`.
+ */
+function buildSnapmakerProjectSettings(
+  filaments: Filament[],
+  exportSlots: FilamentMix[],
+  printer: PrinterProfile | null,
+  nozzleMm: number,
+): Record<string, unknown> {
+  const physical = exportSlots.slice(0, filaments.length)
+  const mixes = exportSlots.slice(filaments.length)
+  if (physical.some((m) => !m.isPure) || mixes.some((m) => m.isPure)) {
+    throw new Error('Export slots must list the physical filaments first')
+  }
+  const info = slotFilamentInfo(physical, filaments, 'snapmaker')
+  return {
+    version: SNAPMAKER_ORCA_VERSION,
+    from: 'project',
+    filament_colour: physical.map((m) => filamentColorHex(m.color)),
+    filament_type: info.map((s) => s.type),
+    filament_settings_id: info.map((s) => s.settingsId),
+    filament_vendor: info.map((s) => s.vendor),
+    filament_transmission_distance: info.map((s) => s.td),
+    mixed_filament_definitions: buildSnapmakerMixedDefinitions(physical.length, mixes),
+    spoolmark_physical_filaments: filaments.map(physicalFilamentMeta),
+    spoolmark_slicer_target: 'snapmaker',
+    ...(printer ? bbsPrinterSettings(printer, nozzleMm, physical.length) : {}),
   }
 }
 
@@ -302,6 +408,13 @@ function build3dModel(
     xmlnsExtra = `\n  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"`
     appMeta = `  <metadata name="Application">OrcaSlicer-2.3.5</metadata>
   <metadata name="OrcaSlicer">2.3.5</metadata>
+  <metadata name="BambuStudio:3mfVersion">1</metadata>`
+  } else if (slicer === 'snapmaker') {
+    // Snapmaker Orca reads a 3MF as its own project (filament and part
+    // settings) only when Application starts with Snapmaker_Orca- or
+    // BambuStudio-; it doesn't know OrcaSlicer-.
+    xmlnsExtra = `\n  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"`
+    appMeta = `  <metadata name="Application">Snapmaker_Orca-${SNAPMAKER_ORCA_VERSION}</metadata>
   <metadata name="BambuStudio:3mfVersion">1</metadata>`
   } else {
     xmlnsExtra = `\n  xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"`
@@ -496,7 +609,7 @@ export async function exportPrintable3mf(options: {
 }): Promise<{
   slotCount: number
   mixCount: number
-  warnedOver16: boolean
+  overSlotLimit: boolean
   slicer: SlicerTarget
   objectFilamentIndex: number
   /** Why the uploaded model failed the watertight check; it was exported as-is. */
@@ -609,7 +722,7 @@ export async function exportPrintable3mf(options: {
     parts.push({ name, extruder, geometry })
   }
 
-  const warnedOver16 = exportSlots.length > 16
+  const overSlotLimit = exportSlots.length > slicerSlotLimit(slicer)
   const extraMetadata: Record<string, string> = {}
   if (slicer === 'prusa') {
     extraMetadata['Prusa_Slicer_full_spectrum.json'] = buildPrusaFullSpectrumJson(exportSlots)
@@ -657,7 +770,7 @@ export async function exportPrintable3mf(options: {
   return {
     slotCount: exportSlots.length,
     mixCount: exportSlots.filter((m) => !m.isPure).length,
-    warnedOver16,
+    overSlotLimit,
     slicer,
     objectFilamentIndex,
     baseNotWatertight,

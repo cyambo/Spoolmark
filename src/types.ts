@@ -29,10 +29,22 @@ export interface StickerText {
 
 /**
  * 3MF project target.
- * Orca/Bambu share bbs mixed-filament slots; Prusa uses solid slots
- * (recipe RGB) + Slic3r_PE_model.config extruders.
+ * Orca/Bambu share bbs mixed-filament slots; Snapmaker Orca keeps the same
+ * bbs package but lists only the physical filaments and writes the mixes as
+ * its own virtual filaments (`mixed_filament_definitions`); Prusa uses solid
+ * slots (recipe RGB) + Slic3r_PE_model.config extruders.
  */
-export type SlicerTarget = 'orca' | 'bambu' | 'prusa'
+export type SlicerTarget = 'orca' | 'bambu' | 'snapmaker' | 'prusa'
+
+/** Every target, in the order the Printer panel lists them. */
+export const SLICER_TARGETS: readonly SlicerTarget[] = ['orca', 'bambu', 'snapmaker', 'prusa']
+
+export function isSlicerTarget(v: unknown): v is SlicerTarget {
+  return typeof v === 'string' && (SLICER_TARGETS as readonly string[]).includes(v)
+}
+
+/** Targets that write a bbs (Bambu Studio / Orca family) project. */
+export type BbsSlicer = Exclude<SlicerTarget, 'prusa'>
 
 export interface Filament {
   id: string

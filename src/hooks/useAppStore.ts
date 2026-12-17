@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
-import type { Filament, SlicerTarget, Sticker, StickerMode, StickerText } from '../types'
+import { SLICER_TARGETS, type Filament, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
 import {
   copyStickerName,
   nextStickerName,
@@ -275,7 +275,7 @@ export function useAppStore() {
     // A printer chosen before setups existed starts on the smallest setup
     // that holds the filaments loaded now.
     const choice = loadSetupChoice()
-    for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+    for (const slicer of SLICER_TARGETS) {
       const p = findPrinter(printerChoice[slicer], slicer, customProfiles)
       if (p && !choice[p.id]) choice[p.id] = defaultSetup(p, filaments.length).id
     }
@@ -633,7 +633,7 @@ export function useAppStore() {
     setCustomPrinters((prev) => prev.filter((p) => p.id !== id))
     setPrinterChoice((prev) => {
       const next = { ...prev }
-      for (const slicer of ['orca', 'bambu', 'prusa'] as const) {
+      for (const slicer of SLICER_TARGETS) {
         if (next[slicer] === id) next[slicer] = NO_PRINTER
       }
       return next
@@ -717,7 +717,9 @@ export function useAppStore() {
         ? '3MF target: Orca Slicer'
         : target === 'bambu'
           ? '3MF target: Bambu Studio'
-          : '3MF target: PrusaSlicer (solid mix slots)',
+          : target === 'snapmaker'
+            ? '3MF target: Snapmaker Orca'
+            : '3MF target: PrusaSlicer (solid mix slots)',
     )
   }
 
