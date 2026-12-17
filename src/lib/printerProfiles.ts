@@ -1,4 +1,4 @@
-import type { SlicerTarget } from '../types'
+import { SLICER_TARGETS, type SlicerTarget } from '../types'
 import { PRINTER_CATALOG } from './printerCatalog.generated'
 import type { CatalogPrinter, CatalogSlicerPresets } from './printerCatalogTypes'
 import type { FilamentSetup } from './printerSetups'
@@ -90,10 +90,20 @@ export function printersFor(slicer: SlicerTarget): PrinterProfile[] {
   return list
 }
 
-/** Printers for the slicer grouped by brand, in catalog order. */
-export function printersByBrand(slicer: SlicerTarget): { brand: string; printers: PrinterProfile[] }[] {
+/**
+ * Every printer in the catalog, whichever slicer has it. PrusaSlicer takes any
+ * printer with a known bed, so its list is the whole catalog.
+ */
+export function allPrinters(): PrinterProfile[] {
+  return printersFor('prusa')
+}
+
+/** Printers grouped by brand, in catalog order: the slicer's, or every printer. */
+export function printersByBrand(
+  slicer: SlicerTarget | 'all',
+): { brand: string; printers: PrinterProfile[] }[] {
   const groups: { brand: string; printers: PrinterProfile[] }[] = []
-  for (const p of printersFor(slicer)) {
+  for (const p of slicer === 'all' ? allPrinters() : printersFor(slicer)) {
     const last = groups[groups.length - 1]
     if (last?.brand === p.brand) last.printers.push(p)
     else groups.push({ brand: p.brand, printers: [p] })
@@ -112,6 +122,36 @@ export function findPrinter(
 ): PrinterProfile | null {
   if (!id || id === NO_PRINTER) return null
   return custom.find((p) => p.id === id) ?? printersFor(slicer).find((p) => p.id === id) ?? null
+}
+
+/**
+ * The maker's own slicer for printers whose maker has one Spoolmark writes
+ * for. Every other printer opens in Orca, which ships presets for nearly all
+ * of them.
+ */
+const MAKER_SLICER: Record<string, SlicerTarget> = {
+  'Bambu Lab': 'bambu',
+  Prusa: 'prusa',
+  Snapmaker: 'snapmaker',
+}
+
+/**
+ * The slicer to switch to when this printer is picked: its maker's own, else
+ * Orca, else the first slicer that has a preset for it. A custom printer, or
+ * "keep the slicer's printer", works in every slicer, so `current` stays.
+ */
+export function printerSlicer(
+  id: string,
+  current: SlicerTarget,
+  custom: readonly PrinterProfile[] = [],
+): SlicerTarget {
+  if (id === NO_PRINTER || custom.some((p) => p.id === id)) return current
+  const entry = PRINTER_CATALOG.find((p) => p.id === id)
+  if (!entry) return current
+  const has = (s: SlicerTarget) => printersFor(s).some((p) => p.id === id)
+  const own = MAKER_SLICER[entry.brand] ?? 'orca'
+  if (has(own)) return own
+  return SLICER_TARGETS.find(has) ?? current
 }
 
 /** Bed centre (mm) when no printer is chosen: a 256 mm Bambu plate, or a Prusa MK4. */

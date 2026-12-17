@@ -12,6 +12,7 @@ import {
   printerMatches,
   printerPresetName,
   printersByBrand,
+  printerSlicer,
   type PrinterProfile,
 } from '../../lib/printerProfiles'
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
@@ -53,7 +54,7 @@ export function PrinterPanel({
 
   /** Search typed above the Printer menu; it narrows the menu to matching printers. */
   const [printerQuery, setPrinterQuery] = useState('')
-  const shownGroups = filterPrinterGroups(printersByBrand(store.slicerTarget), printerQuery)
+  const shownGroups = filterPrinterGroups(printersByBrand('all'), printerQuery)
   const shownCustom = store.customProfiles.filter((p) => printerMatches(p, printerQuery))
   const shownCount =
     shownCustom.length + shownGroups.reduce((n, g) => n + g.printers.length, 0)
@@ -66,7 +67,8 @@ export function PrinterPanel({
 
   const choosePrinter = (id: string) => {
     store.setPrinterId(id)
-    const p = findPrinter(id, store.slicerTarget, store.customProfiles)
+    const slicer = printerSlicer(id, store.slicerTarget, store.customProfiles)
+    const p = findPrinter(id, slicer, store.customProfiles)
     if (!p || !geometry) return
     // As it prints: in its print orientation, at its current scale.
     const over = printerOverflow(p, bedPlacement(geometry, store.printUp).size)
@@ -76,20 +78,6 @@ export function PrinterPanel({
   return (
     <Panel title="Printer" help="printer" onHelp={onHelp}>
       <SavedPrinters store={store} />
-      <p className="hint">Slicer (the 3MF opens as a project there)</p>
-      <div className="mode-row" role="group" aria-label="Slicer">
-        {SLICERS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className={`chip ${store.slicerTarget === s.id ? 'on' : ''}`}
-            aria-pressed={store.slicerTarget === s.id}
-            onClick={() => store.setSlicerTarget(s.id)}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
       <label className="hint" htmlFor="export-printer">
         Printer
       </label>
@@ -137,6 +125,20 @@ export function PrinterPanel({
             : `No printer matches “${printerQuery.trim()}”.`}
         </p>
       )}
+      <p className="hint">Slicer (the 3MF opens as a project there; picking a printer picks its maker's, else Orca)</p>
+      <div className="mode-row" role="group" aria-label="Slicer">
+        {SLICERS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`chip ${store.slicerTarget === s.id ? 'on' : ''}`}
+            aria-pressed={store.slicerTarget === s.id}
+            onClick={() => store.setSlicerTarget(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
       {store.printer && (
         <>
           <label className="hint" htmlFor="printer-filament-setup">

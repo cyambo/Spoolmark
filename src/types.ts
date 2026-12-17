@@ -39,6 +39,14 @@ export type SlicerTarget = 'orca' | 'bambu' | 'snapmaker' | 'prusa'
 /** Every target, in the order the Printer panel lists them. */
 export const SLICER_TARGETS: readonly SlicerTarget[] = ['orca', 'bambu', 'snapmaker', 'prusa']
 
+/** Each target's full name, as status lines and the Export panel spell it. */
+export const SLICER_NAMES: Record<SlicerTarget, string> = {
+  orca: 'Orca Slicer',
+  bambu: 'Bambu Studio',
+  snapmaker: 'Snapmaker Orca',
+  prusa: 'PrusaSlicer',
+}
+
 export function isSlicerTarget(v: unknown): v is SlicerTarget {
   return typeof v === 'string' && (SLICER_TARGETS as readonly string[]).includes(v)
 }

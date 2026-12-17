@@ -50,7 +50,8 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        Pick your slicer, printer and nozzle (for Orca, Bambu and Snapmaker Orca, the{' '}
+        Pick your printer (it picks its maker's slicer, or Orca), the slicer you use and the
+        nozzle (for Orca, Bambu and Snapmaker Orca, the{' '}
         <strong>Layer height</strong> you slice with too), and under{' '}
         <strong>Filament setup</strong> how it's fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
         size. The 3D view draws its bed and build volume under the model.{' '}

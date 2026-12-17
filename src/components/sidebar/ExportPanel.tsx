@@ -12,15 +12,9 @@ import { exportPrintableGlb } from '../../lib/exportGlb'
 import { modelBaseName } from '../../lib/loadModelGeometry'
 import { printerPresetName } from '../../lib/printerProfiles'
 import { modelUpAxis } from '../../lib/stickerFrame'
-import type { Filament } from '../../types'
+import { SLICER_NAMES, type Filament } from '../../types'
 import { Panel, type OpenHelp } from './ui'
 
-const SLICER_LABEL = {
-  orca: 'Orca Slicer',
-  bambu: 'Bambu Studio',
-  snapmaker: 'Snapmaker Orca',
-  prusa: 'PrusaSlicer',
-} as const
 const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
 export function ExportPanel({
@@ -67,7 +61,7 @@ export function ExportPanel({
         store.setStatus('Add at least one filament')
         return
       }
-      const slicerLabel = SLICER_LABEL[store.slicerTarget]
+      const slicerLabel = SLICER_NAMES[store.slicerTarget]
       store.setStatus(`Building 3MF for ${slicerLabel}…`)
       const result = await exportPrintable3mf({
         baseGeometry: geometry,
