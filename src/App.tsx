@@ -388,7 +388,7 @@ export default function App() {
         theme={theme.theme}
         modelScale={store.modelScale}
         bed={
-          store.printer && store.showBed
+          store.printer
             ? {
                 bed: store.printer.bed,
                 height: printerPreset(store.printer, store.nozzleMm).height,

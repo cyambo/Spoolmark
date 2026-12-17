@@ -656,8 +656,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             real plate by, shows the printer maker, model and the size chosen under <strong>Nozzle</strong>. The
             model sits on the plate as the slicer will place it: centred, in its print orientation.
             The box turns orange when the model doesn't fit. Zoom out to see
-            the whole bed under a small model. Untick <strong>Show bed in the 3D view</strong> to
-            hide it.
+            the whole bed under a small model.
           </dd>
           <dt>Custom printers</dt>
           <dd>
