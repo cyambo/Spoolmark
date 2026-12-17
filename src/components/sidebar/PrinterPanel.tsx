@@ -4,10 +4,12 @@ import { bedPlacement } from '../../lib/modelScale'
 import type { AppStore } from '../../hooks/useAppStore'
 import { NOZZLE_OPTIONS_MM } from '../../lib/printCheck'
 import {
+  filterPrinterGroups,
   findPrinter,
   NO_PRINTER,
   presetNozzle,
   printerOverflow,
+  printerMatches,
   printerPresetName,
   printersByBrand,
   printerSlicer,
@@ -50,6 +52,19 @@ export function PrinterPanel({
     else if (!tooBig && d.open) d.close()
   }, [tooBig])
 
+  /** Search typed above the Printer menu; it narrows the menu to matching printers. */
+  const [printerQuery, setPrinterQuery] = useState('')
+  const shownGroups = filterPrinterGroups(printersByBrand('all'), printerQuery)
+  const shownCustom = store.customProfiles.filter((p) => printerMatches(p, printerQuery))
+  const shownCount =
+    shownCustom.length + shownGroups.reduce((n, g) => n + g.printers.length, 0)
+  // The picked printer stays in the menu while a search hides it, so the menu
+  // still shows what is picked rather than falling back to the first option.
+  const pickedHidden =
+    !!store.printer &&
+    !shownCustom.some((p) => p.id === store.printer!.id) &&
+    !shownGroups.some((g) => g.printers.some((p) => p.id === store.printer!.id))
+
   const choosePrinter = (id: string) => {
     store.setPrinterId(id)
     const slicer = printerSlicer(id, store.slicerTarget, store.customProfiles)
@@ -66,6 +81,14 @@ export function PrinterPanel({
       <label className="hint" htmlFor="export-printer">
         Printer
       </label>
+      <input
+        type="search"
+        className="printer-search"
+        placeholder="Search printers"
+        aria-label="Search printers"
+        value={printerQuery}
+        onChange={(e) => setPrinterQuery(e.target.value)}
+      />
       <select
         id="export-printer"
         className="select-input"
@@ -73,16 +96,19 @@ export function PrinterPanel({
         onChange={(e) => choosePrinter(e.target.value)}
       >
         <option value={NO_PRINTER}>Keep the slicer's printer</option>
-        {store.customProfiles.length ? (
+        {pickedHidden && store.printer ? (
+          <option value={store.printer.id}>{store.printer.label}</option>
+        ) : null}
+        {shownCustom.length ? (
           <optgroup label="Custom">
-            {store.customProfiles.map((p) => (
+            {shownCustom.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>
             ))}
           </optgroup>
         ) : null}
-        {printersByBrand('all').map((g) => (
+        {shownGroups.map((g) => (
           <optgroup key={g.brand} label={g.brand}>
             {g.printers.map((p) => (
               <option key={p.id} value={p.id}>
@@ -92,6 +118,13 @@ export function PrinterPanel({
           </optgroup>
         ))}
       </select>
+      {printerQuery.trim() && (
+        <p className="hint" aria-live="polite">
+          {shownCount
+            ? `${shownCount} ${shownCount === 1 ? 'printer matches' : 'printers match'} “${printerQuery.trim()}”.`
+            : `No printer matches “${printerQuery.trim()}”.`}
+        </p>
+      )}
       <p className="hint">Slicer (the 3MF opens as a project there; picking a printer picks its maker's, else Orca)</p>
       <div className="mode-row" role="group" aria-label="Slicer">
         {SLICERS.map((s) => (

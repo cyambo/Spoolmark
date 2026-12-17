@@ -242,3 +242,29 @@ export function printerOverflow(
     .map((axis, i) => ({ axis, model: size[i], max: max[i] }))
     .filter((o) => o.model > o.max + 0.01)
 }
+
+/** Lower case with spaces and punctuation dropped, so "kobra2" finds "Kobra 2" and "mk4" "MK4S". */
+const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
+/**
+ * Whether the printer matches a search typed in the Printer panel: every word
+ * of the query must appear somewhere in its maker and name, in any order.
+ * An empty query matches everything.
+ */
+export function printerMatches(p: Pick<PrinterProfile, 'brand' | 'label'>, query: string): boolean {
+  const words = query.split(/\s+/).map(compact).filter(Boolean)
+  if (!words.length) return true
+  const hay = compact(`${p.brand} ${p.label}`)
+  return words.every((w) => hay.includes(w))
+}
+
+/** Brand groups with only the printers matching the query; groups left empty are dropped. */
+export function filterPrinterGroups(
+  groups: { brand: string; printers: PrinterProfile[] }[],
+  query: string,
+): { brand: string; printers: PrinterProfile[] }[] {
+  if (!query.trim()) return groups
+  return groups
+    .map((g) => ({ brand: g.brand, printers: g.printers.filter((p) => printerMatches(p, query)) }))
+    .filter((g) => g.printers.length > 0)
+}

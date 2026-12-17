@@ -395,6 +395,7 @@ body.resizing-sidebar {
 input[type='text'],
 input:not([type]),
 .inline-input,
+.printer-search,
 .sticker-editor input[type='text'],
 .sticker-editor input:not([type]),
 .row input {
@@ -410,6 +411,10 @@ input:not([type]),
 
 .td-input {
   width: 3.2rem;
+}
+
+.printer-search {
+  margin-bottom: 0.35rem;
 }
 
 .select-input {
