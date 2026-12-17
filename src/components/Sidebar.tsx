@@ -76,7 +76,6 @@ export function Sidebar({
           <BrandLogo className="brand-logo" />
           <div className="brand-text">
             <div className="brand-mark">Spoolmark</div>
-            <div className="brand-sub">Model → filament mixes → 3MF</div>
           </div>
           <button
             type="button"
