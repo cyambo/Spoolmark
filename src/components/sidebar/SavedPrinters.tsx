@@ -11,13 +11,13 @@ function summary(p: SavedPrinter, custom: readonly PrinterProfile[]): string {
     SLICER_LABEL[p.slicerTarget],
     preset?.label ?? "slicer's printer",
     `${p.nozzleMm} mm`,
-    `${p.filaments.length} filaments`,
   ].join(' · ')
 }
 
 /**
- * Printers saved for later: each keeps the slicer, printer preset, nozzle and
- * filaments, so switching machines is one click.
+ * Printers saved for later: each keeps the slicer, printer preset, filament
+ * setup and nozzle, so switching machines is one click. Filaments stay out of
+ * it (My filaments keeps those).
  */
 export function SavedPrinters({ store }: { store: AppStore }) {
   const [name, setName] = useState('')
@@ -38,11 +38,6 @@ export function SavedPrinters({ store }: { store: AppStore }) {
         <ul className="saved-printer-list">
           {store.savedPrinters.map((p) => (
             <li key={p.id}>
-              <div className="saved-printer-swatches" aria-hidden="true">
-                {p.filaments.map((f) => (
-                  <span key={f.id} style={{ background: f.color }} title={f.name} />
-                ))}
-              </div>
               <div className="filament-info">
                 <strong className="saved-printer-name">{p.name}</strong>
                 <span className="meta">{summary(p, store.customProfiles)}</span>
@@ -88,8 +83,8 @@ export function SavedPrinters({ store }: { store: AppStore }) {
         </button>
       </form>
       <p className="hint">
-        Saves the slicer target, printer, filament setup, nozzle and filaments as they are now. Load
-        puts them all back.
+        Saves the slicer target, printer, filament setup and nozzle as they are now. Load puts them
+        back and keeps your filaments; save spools to My filaments in the Filaments panel.
       </p>
     </div>
   )

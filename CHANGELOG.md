@@ -4,6 +4,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **Saved printers** keep only the slicer, printer, filament setup and nozzle. Loading one no longer replaces your filaments: keep spools in **My filaments**. Filaments in printers saved before are dropped from them.
+- Opening a project, or removing filaments when there are more than the printer holds, first asks to save the filaments that would go and aren't in **My filaments** yet.
 - The bed in the 3D view has a tab on its front edge, towards the right like a real build plate's, showing the maker, model and nozzle size, e.g. "Bambu Lab X1 Carbon 0.4mm".
 - **Buy me a coffee** link at the bottom of the System panel, to support Spoolmark.
 - The tagline under the Spoolmark wordmark is gone.

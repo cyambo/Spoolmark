@@ -509,7 +509,7 @@ input[type='color'] {
 
 .filament-library-results li {
   display: grid;
-  grid-template-columns: 1.5rem 1fr auto auto;
+  grid-template-columns: 1fr auto auto;
   gap: 0.4rem;
   align-items: center;
 }
@@ -721,24 +721,9 @@ input[type='color'] {
 
 .saved-printer-list li {
   display: grid;
-  grid-template-columns: 1.5rem 1fr auto auto;
+  grid-template-columns: 1fr auto auto;
   gap: 0.45rem;
   align-items: center;
-}
-
-.saved-printer-swatches {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1px;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-}
-
-.saved-printer-swatches span {
-  min-height: 0;
 }
 
 .saved-printer-name {
@@ -1414,7 +1399,8 @@ input[type='color'] {
   text-align: left;
 }
 
-.trim-list label {
+.trim-list label,
+.trim-list .filament-row {
   display: flex;
   align-items: center;
   gap: 0.5rem;

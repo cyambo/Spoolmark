@@ -74,9 +74,7 @@ export function ModelPanel({
         onChange={(e) => {
           const file = e.target.files?.[0]
           if (!file) return
-          void store.loadProject(file).catch((err) =>
-            store.setStatus(err instanceof Error ? err.message : 'Could not load project'),
-          )
+          store.openProjectFile(file)
           e.target.value = ''
         }}
       />
