@@ -220,7 +220,6 @@ body.resizing-sidebar {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   column-gap: 0.5rem;
-  row-gap: 0.4rem;
   container-type: inline-size;
 }
 
@@ -230,7 +229,7 @@ body.resizing-sidebar {
   color: var(--accent);
 }
 
-/* The wordmark sits beside the logo; the tagline runs under both. */
+/* The wordmark sits beside the logo. */
 .brand-text {
   display: contents;
 }
@@ -255,13 +254,6 @@ body.resizing-sidebar {
   .help-button {
     padding: 0.35rem;
   }
-}
-
-.brand-sub {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  color: var(--muted);
-  font-size: 0.8rem;
 }
 
 .theme-toggle {
