@@ -32,6 +32,12 @@ const FILAMENTS: Filament[] = [
   { id: 'yellow', name: 'Yellow', color: '#F7D117', material: 'PLA', source: 'manual' },
 ]
 
+/** The same set plus Black, for pictures: CMY over white cannot reach a painting's darks. */
+const FILAMENTS_WITH_BLACK: Filament[] = [
+  ...FILAMENTS,
+  { id: 'black', name: 'Black', color: '#1A1A1A', material: 'PLA', source: 'manual' },
+]
+
 // --- PNG images ---
 
 type Rgba = [number, number, number, number]
@@ -452,12 +458,13 @@ function project(
   modelDataUrl: string,
   stickers: Sticker[],
   printUp: [number, number, number] | null = null,
+  filaments: Filament[] = FILAMENTS,
 ): SpoolmarkProject {
   return {
     version: PROJECT_VERSION,
     slicerTarget: 'orca',
     baseFilamentId: 'white',
-    filaments: FILAMENTS,
+    filaments,
     stickers,
     modelName,
     modelDataUrl,
@@ -726,6 +733,23 @@ const prints: { file: string; build: () => SpoolmarkProject }[] = [
         sticker('Mix stamp', url, at(x!, z!), [18, 12], { ...thick(0.6), maxColors: 8, mapping: 'project', rotation: Math.PI / 2, groupId }),
       )
       return project('print-on-side.stl', stlUrl(box(70, 6, 34)), copies, [0, -1, 0])
+    },
+  },
+  {
+    file: '14-the-harbor',
+    build: () => {
+      // A real picture rather than a drawn pattern: The Harbor by Josef
+      // Presser (about 1943), public domain from the Met's Open Access
+      // collection. Cropped inside its frame in test-prints/images/.
+      const url = `data:image/jpeg;base64,${fs.readFileSync(path.join(OUT, 'images/the-harbor.jpg')).toString('base64')}`
+      return project(
+        'the-harbor.stl',
+        stlUrl(box(130, 88, 2)),
+        // 1.2 mm is 6 layers: enough for the finer mixes a painting needs.
+        [sticker('The Harbor', url, top(0, 0, 2), [120, 77.5], { ...thick(1.2), maxColors: 16 })],
+        null,
+        FILAMENTS_WITH_BLACK,
+      )
     },
   },
 ]

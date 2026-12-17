@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- A new test print, `14-the-harbor`, puts a real picture on a plaque: *The Harbor*, a public-domain painting by Josef Presser from the Met's Open Access collection, matched to White, Cyan, Magenta, Yellow and Black.
 - The **Show bed in the 3D view** checkbox is gone: with a printer picked, the bed is always drawn.
 - **Saved printers** keep only the slicer, printer, filament setup and nozzle. Loading one no longer replaces your filaments: keep spools in **My filaments**. Filaments in printers saved before are dropped from them.
 - Opening a project, or removing filaments when there are more than the printer holds, first asks to save the filaments that would go and aren't in **My filaments** yet.
