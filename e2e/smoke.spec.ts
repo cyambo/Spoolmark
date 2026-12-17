@@ -249,3 +249,27 @@ test('opening a project asks to save filaments that are not in My filaments', as
 
   expect(errors).toEqual([])
 })
+
+test("picking a printer switches to its maker's slicer, and the printer stays on a slicer change", async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const printerMenu = page.locator('#export-printer')
+  const slicers = page.getByRole('group', { name: 'Slicer' })
+  const chip = (name: string) => slicers.getByRole('button', { name, exact: true })
+
+  await printerMenu.selectOption({ label: 'Bambu X1 Carbon' })
+  await expect(chip('Bambu')).toHaveAttribute('aria-pressed', 'true')
+  // Orca has an X1 Carbon preset too, so the printer stays.
+  await chip('Orca').click()
+  await expect(printerMenu.locator('option:checked')).toHaveText('Bambu X1 Carbon')
+
+  await printerMenu.selectOption({ label: 'Snapmaker U1' })
+  await expect(chip('Snapmaker Orca')).toHaveAttribute('aria-pressed', 'true')
+  // A maker without its own slicer opens in Orca.
+  const creality = await printerMenu.locator('optgroup[label="Creality"] option').first().getAttribute('value')
+  await printerMenu.selectOption(creality!)
+  await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
