@@ -36,9 +36,10 @@ the app's own project code. Change a print there and rerun it rather than editin
 
 `08-benchy` carries 3DBenchy, unmodified, by Creative Tools AB, now NTI Group
 (<https://www.3dbenchy.com/>), under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-`14-the-harbor`, `15-the-harbor-cylinder` and `16-the-harbor-dome` carry *The Harbor* (about 1943, oil on wood) by Josef Presser, from the Metropolitan Museum
-of Art's Open Access collection (<https://www.metmuseum.org/art/collection/search/488108>), public domain under
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `images/the-harbor.jpg` is the Met's photograph
+`14-the-harbor`, `15-the-harbor-cylinder` and `16-the-harbor-dome` carry *The Harbor* (about 1943, oil on wood) by Josef Presser (American, born Poland, 1907–1967):
+The Metropolitan Museum of Art, Gift of Pennsylvania W. P. A., 1943, accession number 43.46.2
+(<https://www.metmuseum.org/art/collection/search/488108>). The Met's Open Access programme makes the
+image public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `images/the-harbor.jpg` is the Met's photograph
 cropped inside the frame and scaled to 1200 px wide; the script reads it from there.
 
 The other models and every other sticker image are made by the script and are under the same licence as Spoolmark.
