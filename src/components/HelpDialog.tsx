@@ -104,7 +104,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               spools you have.
             </li>
             <li>
-              Pick your slicer, printer and nozzle in the <strong>Printer</strong> panel.
+              Pick your printer, slicer and nozzle in the <strong>Printer</strong> panel (picking
+              the printer picks its maker's slicer).
             </li>
             <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
@@ -612,7 +613,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <dl className="help-defs">
           <dt>Slicer</dt>
           <dd>
-            Orca, Bambu, Snapmaker Orca or Prusa: the slicer the 3MF is made for. Orca and Bambu
+            Orca, Bambu, Snapmaker Orca or Prusa: the slicer the 3MF is made for. Picking a printer
+            switches to its maker's slicer: Bambu for Bambu Lab printers, Prusa for Prusa, Snapmaker
+            Orca for Snapmaker, and Orca for every other maker. Pick another slicer afterwards if
+            you use one (an X1 Carbon in Orca, say): the printer stays when that slicer has a
+            preset for it. Orca and Bambu
             Studio get physical filaments plus mixed-filament slots. Snapmaker Orca (for the
             Snapmaker U1) keeps its own list of mixed filaments, so it gets your filaments plus
             each mix as one of its mixed filaments, numbered after them. PrusaSlicer gets a solid
@@ -621,12 +626,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Printer</dt>
           <dd>
             Lists every printer Orca or Bambu Studio ships a preset for (several hundred, grouped by
-            maker; type a name to jump to it). Snapmaker Orca lists Orca's printers. Orca, Bambu
-            Studio and Snapmaker Orca open the 3MF with that
+            maker; type a name to jump to it), whichever slicer is picked. Snapmaker Orca uses
+            Orca's printers. Orca, Bambu Studio and Snapmaker Orca open the 3MF with that
             printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
-            preset for it), and the model is centred on its bed. Each slicer lists only the printers
-            it has presets for. PrusaSlicer only gets the model centred on the bed; pick the printer
-            there.{' '}
+            preset for it), and the model is centred on its bed. PrusaSlicer only gets the model
+            centred on the bed; pick the printer there.{' '}
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. Printers you add
             under <strong>Custom printers</strong> are listed first, under Custom, for every
             slicer. If the model is bigger than the printer you pick, a warning says by how much;

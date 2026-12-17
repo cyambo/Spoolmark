@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- Picking a printer in the Printer panel switches to its maker's slicer: Bambu Studio for Bambu Lab, PrusaSlicer for Prusa, Snapmaker Orca for Snapmaker, and Orca for every other maker. The Printer menu now lists every printer whichever slicer is picked, and changing slicer keeps the printer when the new slicer has a preset for it.
 - The bed in the 3D view has a tab on its front edge, towards the right like a real build plate's, showing the maker, model and nozzle size, e.g. "Bambu Lab X1 Carbon 0.4mm".
 - **Buy me a coffee** link at the bottom of the System panel, to support Spoolmark.
 - The tagline under the Spoolmark wordmark is gone.
