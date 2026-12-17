@@ -256,20 +256,26 @@ test("picking a printer switches to its maker's slicer, and the printer stays on
   const errors = watchErrors(page)
   await openApp(page)
   const printerMenu = page.locator('#export-printer')
+  // The Printer menu is a combo box: type to filter, then click the printer.
+  const pick = async (search: string, label?: string) => {
+    await printerMenu.click()
+    await printerMenu.fill(search)
+    const options = page.getByRole('listbox', { name: 'Printers' }).getByRole('option')
+    await (label ? options.filter({ hasText: new RegExp(`^${label}$`) }) : options).first().click()
+  }
   const slicers = page.getByRole('group', { name: 'Slicer' })
   const chip = (name: string) => slicers.getByRole('button', { name, exact: true })
 
-  await printerMenu.selectOption({ label: 'Bambu X1 Carbon' })
+  await pick('x1 carbon', 'Bambu X1 Carbon')
   await expect(chip('Bambu')).toHaveAttribute('aria-pressed', 'true')
   // Orca has an X1 Carbon preset too, so the printer stays.
   await chip('Orca').click()
-  await expect(printerMenu.locator('option:checked')).toHaveText('Bambu X1 Carbon')
+  await expect(printerMenu).toHaveValue('Bambu X1 Carbon')
 
-  await printerMenu.selectOption({ label: 'Snapmaker U1' })
+  await pick('snapmaker u1', 'Snapmaker U1')
   await expect(chip('Snapmaker Orca')).toHaveAttribute('aria-pressed', 'true')
   // A maker without its own slicer opens in Orca.
-  const creality = await printerMenu.locator('optgroup[label="Creality"] option').first().getAttribute('value')
-  await printerMenu.selectOption(creality!)
+  await pick('creality')
   await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })

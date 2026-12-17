@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import { bedPlacement } from '../../lib/modelScale'
 import type { AppStore } from '../../hooks/useAppStore'
 import { NOZZLE_OPTIONS_MM } from '../../lib/printCheck'
 import {
-  filterPrinterGroups,
   findPrinter,
-  NO_PRINTER,
   presetNozzle,
   printerOverflow,
-  printerMatches,
   printerPresetName,
   printersByBrand,
   printerSlicer,
@@ -18,6 +15,7 @@ import {
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import type { SlicerTarget } from '../../types'
 import { CustomPrinters } from './CustomPrinters'
+import { PrinterPicker } from './PrinterPicker'
 import { SavedPrinters } from './SavedPrinters'
 import { NumInput, Panel, type OpenHelp } from './ui'
 import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
@@ -52,18 +50,8 @@ export function PrinterPanel({
     else if (!tooBig && d.open) d.close()
   }, [tooBig])
 
-  /** Search typed above the Printer menu; it narrows the menu to matching printers. */
-  const [printerQuery, setPrinterQuery] = useState('')
-  const shownGroups = filterPrinterGroups(printersByBrand('all'), printerQuery)
-  const shownCustom = store.customProfiles.filter((p) => printerMatches(p, printerQuery))
-  const shownCount =
-    shownCustom.length + shownGroups.reduce((n, g) => n + g.printers.length, 0)
-  // The picked printer stays in the menu while a search hides it, so the menu
-  // still shows what is picked rather than falling back to the first option.
-  const pickedHidden =
-    !!store.printer &&
-    !shownCustom.some((p) => p.id === store.printer!.id) &&
-    !shownGroups.some((g) => g.printers.some((p) => p.id === store.printer!.id))
+  // The catalog doesn't change, so the picker's filtering can rely on one list.
+  const allGroups = useMemo(() => printersByBrand('all'), [])
 
   const choosePrinter = (id: string) => {
     store.setPrinterId(id)
@@ -81,50 +69,14 @@ export function PrinterPanel({
       <label className="hint" htmlFor="export-printer">
         Printer
       </label>
-      <input
-        type="search"
-        className="printer-search"
-        placeholder="Search printers"
-        aria-label="Search printers"
-        value={printerQuery}
-        onChange={(e) => setPrinterQuery(e.target.value)}
-      />
-      <select
+      <PrinterPicker
         id="export-printer"
-        className="select-input"
         value={store.printerId}
-        onChange={(e) => choosePrinter(e.target.value)}
-      >
-        <option value={NO_PRINTER}>Keep the slicer's printer</option>
-        {pickedHidden && store.printer ? (
-          <option value={store.printer.id}>{store.printer.label}</option>
-        ) : null}
-        {shownCustom.length ? (
-          <optgroup label="Custom">
-            {shownCustom.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-        {shownGroups.map((g) => (
-          <optgroup key={g.brand} label={g.brand}>
-            {g.printers.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-      {printerQuery.trim() && (
-        <p className="hint" aria-live="polite">
-          {shownCount
-            ? `${shownCount} ${shownCount === 1 ? 'printer matches' : 'printers match'} “${printerQuery.trim()}”.`
-            : `No printer matches “${printerQuery.trim()}”.`}
-        </p>
-      )}
+        selected={store.printer}
+        custom={store.customProfiles}
+        groups={allGroups}
+        onChange={choosePrinter}
+      />
       <p className="hint">Slicer (the 3MF opens as a project there; picking a printer picks its maker's, else Orca)</p>
       <div className="mode-row" role="group" aria-label="Slicer">
         {SLICERS.map((s) => (

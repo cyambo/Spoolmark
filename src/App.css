@@ -395,7 +395,6 @@ body.resizing-sidebar {
 input[type='text'],
 input:not([type]),
 .inline-input,
-.printer-search,
 .sticker-editor input[type='text'],
 .sticker-editor input:not([type]),
 .row input {
@@ -413,8 +412,73 @@ input:not([type]),
   width: 3.2rem;
 }
 
-.printer-search {
-  margin-bottom: 0.35rem;
+.printer-picker {
+  position: relative;
+}
+
+.printer-picker-input {
+  padding-right: 1.6rem;
+  text-overflow: ellipsis;
+}
+
+.printer-picker-arrow {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+.printer-picker-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 18rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--field-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+}
+
+.printer-picker-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.printer-picker-group {
+  padding: 0.35rem 0.6rem 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.printer-picker-option {
+  padding: 0.3rem 0.6rem 0.3rem 1rem;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.printer-picker-option[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.printer-picker-option.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.printer-picker-empty {
+  padding: 0.4rem 0.6rem;
+  color: var(--muted);
 }
 
 .select-input {
