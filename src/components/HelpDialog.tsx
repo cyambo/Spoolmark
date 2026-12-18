@@ -436,6 +436,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             would win the slot.
           </li>
           <li>
+            Colours your filaments can't reach keep their hue: a dark navy with only a light cyan
+            loaded prints as a lighter blue, not a dark purple. Colours within reach match as
+            closely as they can. Add a darker filament (Black, a navy) to print dark colours dark.
+          </li>
+          <li>
             <strong>Colours</strong> lists the colours the match chose, with their share of the
             sticker. Set any of them to print as another colour it uses (merge near-duplicates) or
             as any single filament.

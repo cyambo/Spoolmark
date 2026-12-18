@@ -125,14 +125,116 @@ function labDistSq(A: Lab, B: Lab): number {
   return dL * dL + da * da + db * db
 }
 
-/** Nearest palette entry to a colour, with the palette already in Lab. */
-export function nearestLabIndex(target: Lab, paletteLab: Lab[]): number {
+/*
+ * Colours the filaments can't reach keep their hue. Plain nearest distance
+ * gives up hue before lightness: with no dark blue to hand, a navy matched a
+ * dark purple rather than the cyan that is loaded, and a whole wave printed
+ * purple. So once even the best match is off by more than HUE_KEEP_GAP_START,
+ * the match weighs hue error up and lightness error down, fully so from
+ * HUE_KEEP_GAP_FULL. Only chromatic colours: hue means nothing near grey.
+ * Colours within reach (the best match closer than HUE_KEEP_GAP_START) match
+ * by plain OKLab distance, as before.
+ */
+/** Best-match distance (OKLab ×100) from which a colour counts as out of reach. */
+export const HUE_KEEP_GAP_START = 6
+/** Best-match distance at which out-of-reach weighting is at full strength. */
+export const HUE_KEEP_GAP_FULL = 10
+/** OKLab chroma (×100) below which a colour counts as neutral: no hue to keep. */
+export const HUE_KEEP_CHROMA_START = 1.5
+/** Chroma from which a colour's hue counts in full. */
+export const HUE_KEEP_CHROMA_FULL = 4
+/** Lightness error weight at full strength (1 = plain distance). */
+export const HUE_KEEP_LIGHTNESS_WEIGHT = 0.25
+/** Hue error weight at full strength (1 = plain distance). */
+export const HUE_KEEP_HUE_WEIGHT = 1.5
+
+function ramp(x: number, from: number, to: number): number {
+  return Math.max(0, Math.min(1, (x - from) / (to - from)))
+}
+
+/**
+ * How strongly (0–1) matching a colour keeps its hue, given its gap: the
+ * plain distance to the best printable match. 0 = plain OKLab distance.
+ */
+export function hueKeepStrength(target: Lab, gap: number): number {
+  const chroma = Math.hypot(target.a, target.b)
+  return ramp(gap, HUE_KEEP_GAP_START, HUE_KEEP_GAP_FULL) *
+    ramp(chroma, HUE_KEEP_CHROMA_START, HUE_KEEP_CHROMA_FULL)
+}
+
+/**
+ * Squared OKLab distance with lightness and hue weighed by `strength`
+ * (hueKeepStrength): at 0 exactly labDistSq. The usual ΔH shrinks with the
+ * smaller chroma, so a dark, dull colour (a deep navy) would hardly mind
+ * which hue it got. At full strength the hue error is measured on the more
+ * colourful of the two instead: a hue turned by some angle costs as much as
+ * that turn looks on the brighter colour.
+ */
+function hueKeepDistSq(T: Lab, P: Lab, strength: number): number {
+  const dL = T.L - P.L
+  const da = T.a - P.a
+  const db = T.b - P.b
+  if (strength <= 0) return dL * dL + da * da + db * db
+  const ct = Math.hypot(T.a, T.b)
+  const cp = Math.hypot(P.a, P.b)
+  const dC = ct - cp
+  const dH2 = Math.max(0, da * da + db * db - dC * dC)
+  // 2·(1 − cos Δh)·C² is ΔH² at chroma C; dH2 is the same at √(ct·cp).
+  const cmax = Math.max(ct, cp)
+  const keptH2 = ct > 1e-6 && cp > 1e-6 ? 2 * (1 - (T.a * P.a + T.b * P.b) / (ct * cp)) * cmax * cmax : dH2
+  const hue2 = dH2 + (keptH2 - dH2) * strength
+  const wL = 1 - (1 - HUE_KEEP_LIGHTNESS_WEIGHT) * strength
+  const wH = 1 + (HUE_KEEP_HUE_WEIGHT - 1) * strength
+  return wL * wL * dL * dL + dC * dC + wH * wH * hue2
+}
+
+/**
+ * Match distances from a colour to each option (all in OKLab ×100), the one
+ * colour matcher every path shares: the mix choice, the resolved stack, the
+ * Choose colours preview and posterized thumbnails. Plain OKLab distance
+ * while some option is close; hue-keeping (see HUE_KEEP_GAP_START) when none
+ * is. Options with `allowed[i]` false are left out (Infinity) and don't
+ * count towards the gap.
+ */
+export function matchDistancesLab(
+  target: Lab,
+  options: Lab[],
+  allowed?: ArrayLike<boolean> | null,
+  out: Float64Array = new Float64Array(options.length),
+): Float64Array {
+  let gapSq = Infinity
+  for (let i = 0; i < options.length; i++) {
+    if (allowed && !allowed[i]) {
+      out[i] = Infinity
+      continue
+    }
+    const d = labDistSq(target, options[i]!)
+    out[i] = d
+    if (d < gapSq) gapSq = d
+  }
+  const strength = Number.isFinite(gapSq) ? hueKeepStrength(target, Math.sqrt(gapSq)) : 0
+  for (let i = 0; i < options.length; i++) {
+    if (!Number.isFinite(out[i]!)) continue
+    out[i] = Math.sqrt(strength > 0 ? hueKeepDistSq(target, options[i]!, strength) : out[i]!)
+  }
+  return out
+}
+
+/**
+ * Best match for a colour among options already in OKLab (matchDistancesLab),
+ * skipping options with `allowed[i]` false. 0 if none is allowed.
+ */
+export function nearestLabIndex(
+  target: Lab,
+  paletteLab: Lab[],
+  allowed?: ArrayLike<boolean> | null,
+): number {
+  const d = matchDistancesLab(target, paletteLab, allowed)
   let best = 0
   let bestDist = Infinity
-  for (let i = 0; i < paletteLab.length; i++) {
-    const d = labDistSq(target, paletteLab[i])
-    if (d < bestDist) {
-      bestDist = d
+  for (let i = 0; i < d.length; i++) {
+    if (d[i]! < bestDist) {
+      bestDist = d[i]!
       best = i
     }
   }
@@ -573,14 +675,15 @@ export function selectMixIndicesForPixels(
 
   // Every greedy round reads the same bin → palette distances: work them out
   // once. A mix the bin's layers can't print is out of reach there.
+  // Matched as cells will be (matchDistancesLab), so a colour out of reach
+  // makes the mixes that keep its hue worth a slot.
   const P = palette.length
   const table = new Float64Array(bins.length * P)
   for (let bi = 0; bi < bins.length; bi++) {
-    const ok = printable?.[bins[bi].layers]
-    for (let pi = 0; pi < P; pi++) {
-      table[bi * P + pi] =
-        ok && !ok[pi] ? UNPRINTABLE_DIST : Math.sqrt(labDistSq(binLab[bi], palLab[pi]))
-    }
+    const ok = printable?.[bins[bi].layers] ?? null
+    const row = table.subarray(bi * P, (bi + 1) * P)
+    matchDistancesLab(binLab[bi]!, palLab, ok, row)
+    for (let pi = 0; pi < P; pi++) if (!Number.isFinite(row[pi]!)) row[pi] = UNPRINTABLE_DIST
   }
   const dist = (bi: number, pi: number) => table[bi * P + pi]!
   const best = bins.map((_, bi) => {
