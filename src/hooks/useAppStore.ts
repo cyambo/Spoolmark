@@ -6,7 +6,6 @@ import {
   copyStickerName,
   nextStickerName,
   normalizeStickerMode,
-  rotationAfterMove,
   sizeForAspect,
   stickerThicknessMm,
   thicknessPatch,
@@ -45,6 +44,7 @@ import {
   clampBrushSize,
   DEFAULT_BRUSH,
   moveScaleAfterWheel,
+  movedSticker,
   scaledSize,
   stampPlacement,
   wrapSpinDeg,
@@ -1053,6 +1053,21 @@ export function useAppStore() {
     setStatus('Click the model to move the sticker')
   }, [setStampSource])
 
+  /**
+   * Drop a sticker dragged across the view onto a new spot: one undo step.
+   * Only this sticker moves, as with Move, even when it is in a group.
+   */
+  const dropSticker = useCallback(
+    (id: string, hit: { position: [number, number, number]; normal: [number, number, number]; up?: [number, number, number] }) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker || sticker.locked) return
+      commitStickers((prev) => prev.map((s) => (s.id === id ? movedSticker(s, hit, hit.up) : s)))
+      setSelectedStickerId(id)
+      setStatus('Sticker moved')
+    },
+    [commitStickers],
+  )
+
   const placeStickerAt = useCallback(
     (hit: {
       position: [number, number, number]
@@ -1067,17 +1082,7 @@ export function useAppStore() {
       const movingId = repositionIdRef.current
       if (movingId) {
         commitStickers((prev) =>
-          prev.map((s) =>
-            s.id === movingId
-              ? {
-                  ...s,
-                  position: hit.position,
-                  normal: hit.normal,
-                  rotation: hit.up ? rotationAfterMove(s, hit.normal, hit.up) : s.rotation,
-                  ...scaledSize(s, moveScaleRef.current),
-                }
-              : s,
-          ),
+          prev.map((s) => (s.id === movingId ? movedSticker(s, hit, hit.up, moveScaleRef.current) : s)),
         )
         setSelectedStickerId(movingId)
         clearPlacement()
@@ -1771,6 +1776,7 @@ export function useAppStore() {
     finishColourPick,
     beginPlaceTextSticker,
     beginRepositionSticker,
+    dropSticker,
     placeStickerAt,
     updateSticker,
     checkpointHistory,

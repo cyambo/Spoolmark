@@ -1,4 +1,4 @@
-import { DEFAULT_BRUSH, scaledSize, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
+import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -12,7 +12,6 @@ import {
 } from '../hooks/usePosterizedImage'
 import {
   modelUpAxis,
-  rotationAfterMove,
   stickerMatchThicknessMm,
 } from '../lib/stickerFrame'
 import { loadImage } from '../lib/color'
@@ -109,6 +108,8 @@ export function ModelMesh({
   fullColor = false,
   onPlace,
   onSelectSticker,
+  onDropSticker,
+  onStickerDrag,
   onGeometry,
   onModelNotice,
   modelScale = 1,
@@ -137,6 +138,13 @@ export function ModelMesh({
   fullColor?: boolean
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
+  /** The selected sticker was dragged across the model and dropped here. */
+  onDropSticker?: (id: string, hit: PlaceHit) => void
+  /**
+   * A sticker drag takes (true) or lets go of (false) the pointer, so the
+   * view doesn't also turn with it.
+   */
+  onStickerDrag?: (dragging: boolean) => void
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   /** Status-bar message about the model itself (load-time repair). */
   onModelNotice?: (message: string) => void
@@ -149,6 +157,13 @@ export function ModelMesh({
   const [loadError, setLoadError] = useState<string | null>(null)
   const meshRef = useRef<THREE.Mesh>(null)
   const [hover, setHover] = useState<PlaceHit | null>(null)
+  const hoverRef = useRef<PlaceHit | null>(null)
+  useEffect(() => {
+    hoverRef.current = hover
+  }, [hover])
+  // Dragging the selected sticker: the id once the press has moved past a
+  // click, so the ghost follows the cursor; the drop moves it there.
+  const [draggingId, setDraggingId] = useState<string | null>(null)
 
   // Status-bar notes about the model: load failures and what the load-time
   // repair did. useEffectEvent reads the latest onModelNotice without
@@ -229,12 +244,14 @@ export function ModelMesh({
     [prepared, filePrepared],
   )
 
-  const hoverHit = placeMode ? hover : null
+  const hoverHit = placeMode || draggingId ? hover : null
   // A grouped sticker lights up its whole group: edits apply to every copy.
   const selectedGroupId = stickers.find((s) => s.id === selectedStickerId)?.groupId ?? null
   const movingSticker = repositioning
     ? (stickers.find((s) => s.id === selectedStickerId) ?? null)
-    : null
+    : draggingId
+      ? (stickers.find((s) => s.id === draggingId) ?? null)
+      : null
   // Sticker mode: later stamps copy the last one's settings.
   const stampBase: Sticker | null =
     !repositioning && pendingImage
@@ -259,18 +276,14 @@ export function ModelMesh({
       : null
   // The ghost shows exactly where and how the click will place the sticker.
   const ghostSticker: Sticker | null =
-    placeMode && pendingImage && hoverHit
-      ? movingSticker
-        ? {
-            ...movingSticker,
-            id: 'ghost',
-            imageDataUrl: pendingImage,
-            position: hoverHit.position,
-            normal: hoverHit.normal,
-            rotation: rotationAfterMove(movingSticker, hoverHit.normal, up),
-            ...scaledSize(movingSticker, moveScale),
-          }
-        : stampBase
+    hoverHit && movingSticker
+      ? {
+          ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1),
+          id: 'ghost',
+          hidden: undefined,
+        }
+      : placeMode && pendingImage && hoverHit
+        ? stampBase
           ? {
               ...stampBase,
               id: 'ghost',
@@ -283,7 +296,50 @@ export function ModelMesh({
               ),
             }
           : null
-      : null
+        : null
+
+  /**
+   * Press on the selected sticker: a drag from here moves it (the ghost shows
+   * where it lands) instead of turning the view. A press that doesn't move is
+   * still a click. Releasing off the model, or Esc, leaves it where it was.
+   */
+  const beginStickerDrag = (id: string, e: { clientX: number; clientY: number }) => {
+    onStickerDrag?.(true)
+    const start = { x: e.clientX, y: e.clientY }
+    let moved = false
+    const end = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      onStickerDrag?.(false)
+      document.body.style.cursor = 'default'
+      setDraggingId(null)
+      setHover(null)
+    }
+    const onMove = (ev: PointerEvent) => {
+      if (moved || Math.hypot(ev.clientX - start.x, ev.clientY - start.y) <= DRAG_PX) return
+      moved = true
+      document.body.style.cursor = 'grabbing'
+      setDraggingId(id)
+    }
+    const onUp = () => {
+      const hit = hoverRef.current
+      end()
+      if (moved && hit) onDropSticker?.(id, { ...hit, up })
+    }
+    const onCancel = () => end()
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return
+      // Esc ends the drag only, not whatever else Esc does on the page.
+      ev.stopPropagation()
+      end()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+  }
 
   if (loadError) {
     return null
@@ -316,7 +372,7 @@ export function ModelMesh({
           })
         }}
         onPointerMove={(e) => {
-          if (!placeMode || !e.face) return
+          if (!(placeMode || draggingId) || !e.face) return
           setHover(localHit(e))
         }}
         onPointerOver={() => {
@@ -344,13 +400,20 @@ export function ModelMesh({
             sticker.id === selectedStickerId ||
             (!!sticker.groupId && sticker.groupId === selectedGroupId)
           }
-          placeMode={placeMode}
+          // Mid-drag the cursor is over the sticker itself: let the model
+          // under it take the pointer, so the ghost follows the surface.
+          placeMode={placeMode || !!draggingId}
           filaments={filaments}
           objectFilament={objectFilament}
           mixPrint={mixPrint}
           fullColor={fullColor}
           baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
+          onDragStart={
+            onDropSticker && !placeMode && sticker.id === selectedStickerId && !sticker.locked
+              ? (e) => beginStickerDrag(sticker.id, e)
+              : undefined
+          }
         />
       ))}
 
@@ -400,6 +463,7 @@ function ProjectedSticker({
   fullColor,
   baseColor,
   onSelect,
+  onDragStart,
 }: {
   source: THREE.BufferGeometry
   sticker: Sticker
@@ -416,6 +480,8 @@ function ProjectedSticker({
   fullColor?: boolean
   baseColor: string
   onSelect: () => void
+  /** The selected sticker: a plain left press may start dragging it. */
+  onDragStart?: (e: { clientX: number; clientY: number }) => void
 }) {
   const stackIndex = ghost ? (stackAt ?? stickers.length) : stickers.findIndex((s) => s.id === sticker.id)
   const adjustedUrl = useAdjustedImageUrl(fullColor && !ghost ? sticker : { imageDataUrl: sticker.imageDataUrl })
@@ -631,6 +697,15 @@ function ProjectedSticker({
         onClick={(e) => {
           e.stopPropagation()
           if (!ghost) onSelect()
+        }}
+        onPointerDown={(e) => {
+          if (!onDragStart || ghost) return
+          const ev = e.nativeEvent
+          // Only a plain left press: modifier and other-button drags still
+          // pan, zoom and turn the view as usual.
+          if (ev.button !== 0 || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return
+          e.stopPropagation()
+          onDragStart(ev)
         }}
         renderOrder={renderOrder}
       >

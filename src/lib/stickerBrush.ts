@@ -1,5 +1,5 @@
 import type { Sticker } from '../types'
-import { sizeForAspect, uprightRotation } from './stickerFrame'
+import { rotationAfterMove, sizeForAspect, uprightRotation } from './stickerFrame'
 
 /**
  * Sticker mode's brush: what the next click stamps. `size` is the long edge in
@@ -63,6 +63,26 @@ export function scaledSize(
 ): Pick<Sticker, 'width' | 'height'> {
   if (scale === 1) return { width: sticker.width, height: sticker.height }
   return { width: sticker.width * scale, height: sticker.height * scale }
+}
+
+/**
+ * A sticker moved to a new spot on the surface (Move, or dragging it in the
+ * view): it keeps its spin relative to upright, so it doesn't turn as it
+ * crosses from a top onto a wall, and takes the size scale from Alt+scroll.
+ */
+export function movedSticker<S extends Pick<Sticker, 'position' | 'normal' | 'rotation' | 'width' | 'height'>>(
+  sticker: S,
+  hit: { position: [number, number, number]; normal: [number, number, number] },
+  up: [number, number, number] | undefined,
+  scale = 1,
+): S {
+  return {
+    ...sticker,
+    position: hit.position,
+    normal: hit.normal,
+    rotation: up ? rotationAfterMove(sticker, hit.normal, up) : sticker.rotation,
+    ...scaledSize(sticker, scale),
+  }
 }
 
 /**

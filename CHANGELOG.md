@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- Drag the selected sticker in the 3D view to move it. A see-through copy shows where it will land, and the move undoes in one step. Before, the only way to move a sticker was **Move** (R) and then a click on the model.
 - Clicking a sticker in the 3D view selects it in the Stickers panel again. Stickers placed in Sticker mode had stayed unclickable until the page was reloaded.
 - Six new test prints put real pictures on a plaque, a cylinder and a dome: *The Harbor*, a painting by Josef Presser, and *The Great Wave*, a woodblock print by Hokusai, both public domain from the Met's Open Access collection and matched to White, Cyan, Magenta, Yellow and Black.
 - The **Show bed in the 3D view** checkbox is gone: with a printer picked, the bed is always drawn.
