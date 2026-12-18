@@ -226,6 +226,15 @@ function SystemPanel({
         </a>
         {' · '}
         <a
+          href="https://github.com/cyambo/Spoolmark/discussions"
+          target="_blank"
+          rel="noreferrer"
+          title="Ask a question, share a print or suggest an idea on GitHub"
+        >
+          Discussions
+        </a>
+        {' · '}
+        <a
           href={bugReportUrl({
             version: __APP_VERSION__,
             commit: __APP_COMMIT__,
