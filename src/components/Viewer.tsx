@@ -18,8 +18,6 @@ import type { Filament, Sticker } from '../types'
 import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
 
-const MOD =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 export function Viewer({
   modelUrl,
@@ -40,7 +38,6 @@ export function Viewer({
   objectFilament,
   mixPrint = null,
   fullColor = false,
-  onFullColorChange,
   viewResetToken,
   printView,
   onPlace,
@@ -51,7 +48,7 @@ export function Viewer({
   mergeOffer,
   restoredSession,
   theme = 'light',
-  history,
+  menu,
   modelScale = 1,
   bed = null,
 }: {
@@ -85,7 +82,6 @@ export function Viewer({
   mixPrint?: MixPrintSettings | null
   /** Show stickers in their own image colours instead of the filament preview. */
   fullColor?: boolean
-  onFullColorChange?: (fullColor: boolean) => void
   viewResetToken: number
   /** Print orientation to show (file coordinates); each new token turns the view to it. */
   printView?: { up: [number, number, number]; token: number }
@@ -98,8 +94,8 @@ export function Viewer({
   onModelNotice?: (message: string) => void
   /** Light or dark app theme: sets the 3D background and empty-stage disc. */
   theme?: ResolvedTheme
-  /** Undo / Redo for stickers, filaments and printer setup, shown at the top left of the view. */
-  history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }
+  /** The File / Edit / View / Help menu pills, floating at the top left of the view. */
+  menu?: ReactNode
   /** Model scale (1 = the file's size). */
   modelScale?: number
   /** The chosen printer's bed and build volume, drawn under the model; null = none. */
@@ -220,43 +216,7 @@ export function Viewer({
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
-      {history && (
-        <div className="viewer-toolbar" role="toolbar" aria-label="History">
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={!history.canUndo}
-            onClick={history.onUndo}
-            title={`Undo (${MOD}+Z): stickers, filaments and printer`}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={!history.canRedo}
-            onClick={history.onRedo}
-            title={`Redo (${MOD}+Y)`}
-          >
-            Redo
-          </button>
-          {onFullColorChange && (
-            <button
-              type="button"
-              className={`btn ghost${fullColor ? ' on' : ''}`}
-              aria-pressed={fullColor}
-              onClick={() => onFullColorChange(!fullColor)}
-              title={
-                fullColor
-                  ? 'Showing the stickers in full color — click for the filament preview'
-                  : 'Showing the filament preview — click for the stickers in full color'
-              }
-            >
-              Full color
-            </button>
-          )}
-        </div>
-      )}
+      {menu && <div className="viewer-top">{menu}</div>}
     </div>
   )
 }

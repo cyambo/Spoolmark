@@ -8,6 +8,8 @@ import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
+import { AppMenu } from './components/AppMenu'
+import { PreferencesDialog } from './components/PreferencesDialog'
 import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
@@ -151,6 +153,9 @@ export default function App() {
     setTourOpen(true)
   }, [])
   const closeTour = useCallback(() => setTourOpen(false), [])
+  const [preferencesOpen, setPreferencesOpen] = useState(false)
+  const openPreferences = useCallback(() => setPreferencesOpen(true), [])
+  const closePreferences = useCallback(() => setPreferencesOpen(false), [])
   const [galleryOpen, setGalleryOpen] = useState(false)
   const openGallery = useCallback(() => setGalleryOpen(true), [])
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
@@ -185,6 +190,8 @@ export default function App() {
   // effect dependency the listener was removed and re-added on every render.)
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (isEditableTarget(e.target)) return
+    // An open menu owns its keys: Delete or H there must not edit the sticker.
+    if (e.target instanceof Element && e.target.closest('[role="menu"]')) return
     // A modal (help, imported filament) owns the keyboard while it is open.
     if (document.querySelector('dialog[open]')) return
     // Numpad keys move the 3D view (ModelRotator), like Blender; Numpad Enter still merges.
@@ -379,7 +386,6 @@ export default function App() {
         objectFilament={objectFilament}
         mixPrint={mixPrint}
         fullColor={fullColor}
-        onFullColorChange={setFullColor}
         viewResetToken={store.viewResetToken}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         onPlace={store.placeStickerAt}
@@ -398,12 +404,19 @@ export default function App() {
               }
             : null
         }
-        history={{
-          canUndo: store.canUndo,
-          canRedo: store.canRedo,
-          onUndo: store.undo,
-          onRedo: store.redo,
-        }}
+        menu={
+          <AppMenu
+            store={store}
+            fullColor={fullColor}
+            onFullColorChange={setFullColor}
+            themePreference={theme.preference}
+            onThemePreference={theme.setPreference}
+            onOpenHelp={openHelp}
+            onStartTour={startTour}
+            onOpenExamples={openGallery}
+            onOpenPreferences={openPreferences}
+          />
+        }
       />
       <Sidebar
         store={store}
@@ -430,6 +443,7 @@ export default function App() {
             : null
         }
       />
+      <PreferencesDialog open={preferencesOpen} onClose={closePreferences} />
       <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} onStartTour={startTour} />
       <AlphaNotice onDone={onNoticeDone} />
       <Tour open={tourOpen} onClose={closeTour} />

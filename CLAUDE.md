@@ -12,7 +12,8 @@ before changing behaviour.
 - **Everything runs in the browser.** There is no backend, account or
   analytics, and models and images are never uploaded. The README promises
   this. The only call to an outside service is a Google Font the user
-  chooses to load (`src/lib/textFonts.ts`). Don't add calls to outside
+  chooses to load (`src/lib/textFonts.ts`), and **Allow Google Fonts** in
+  Preferences (`src/lib/preferences.ts`) turns even that off. Don't add calls to outside
   services, telemetry, or anything that sends user files off the machine.
 - **Preview and export must agree.** The viewer, the print check, the
   sticker thumbnails and the 3MF / GLB exports all read the same projection

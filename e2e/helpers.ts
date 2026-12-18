@@ -30,7 +30,7 @@ export async function openApp(page: Page) {
 }
 
 export async function loadModel(page: Page, file = BENCHY) {
-  await page.locator('input[type=file][accept^=".stl"]').setInputFiles(file)
+  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles(file)
   const name = file.split('/').pop()!.replace(/\.\w+$/, '')
   await expect(page.locator('.sidebar-left .meta', { hasText: name })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add sticker image' })).toBeEnabled()
@@ -102,4 +102,11 @@ export async function updateAllStickers(page: Page, patch: Record<string, unknow
     const api = (globalThis as unknown as { __spoolmark: DevApi }).__spoolmark
     for (const s of api.getStickers()) api.updateSticker(s.id, p)
   }, patch)
+}
+
+/** Run a command from the menu bar, e.g. menuCommand(page, 'Edit', 'Undo'). */
+export async function menuCommand(page: Page, menu: string, item: string) {
+  await page.getByRole('menuitem', { name: menu, exact: true }).click()
+  // An item's name includes its shortcut ("Undo Ctrl+Z"), so match the start.
+  await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
 }

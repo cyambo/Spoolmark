@@ -4,8 +4,13 @@ import type { AppStore } from '../../hooks/useAppStore'
 import type { AutosaveState } from '../../hooks/useAutosave'
 import { bedPlacement, MODEL_SCALE_MAX, MODEL_SCALE_MIN, scalePercent } from '../../lib/modelScale'
 import { printerOverflow } from '../../lib/printerProfiles'
-import { downloadProject } from '../../lib/projectArchive'
-import { isSupportedModelFile, modelBaseName } from '../../lib/loadModelGeometry'
+import {
+  canSaveProject,
+  MODEL_ACCEPT,
+  openModelFile,
+  PROJECT_ACCEPT,
+  saveProject,
+} from '../appActions'
 import { ConfirmDialog, Panel, type OpenHelp } from './ui'
 
 const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
@@ -37,31 +42,16 @@ export function ModelPanel({
   const count = store.stickers.length
   const stickerCount = `${count} sticker${count === 1 ? '' : 's'}`
 
-  const onModel = (file: File | undefined) => {
-    if (!file) return
-    if (!isSupportedModelFile(file)) {
-      store.setStatus('Please choose an .stl, .obj or .3mf file')
-      return
-    }
-    void store.loadModel(file)
-  }
-
-  const saveProject = () => {
-    const project = store.buildProject()
-    const base = modelBaseName(store.modelName, 'project')
-    downloadProject(project, `${base}-stickers`)
-    store.setStatus('Project saved (.spoolmark)')
-  }
 
   return (
     <Panel title="Model" help="start" onHelp={onHelp}>
       <input
         ref={modelInput}
         type="file"
-        accept=".stl,.obj,.3mf,model/stl,model/obj,model/3mf,text/plain"
+        accept={MODEL_ACCEPT}
         hidden
         onChange={(e) => {
-          onModel(e.target.files?.[0])
+          openModelFile(store, e.target.files?.[0])
           // Clear so choosing the same file again still fires onChange.
           e.target.value = ''
         }}
@@ -69,7 +59,7 @@ export function ModelPanel({
       <input
         ref={projectInput}
         type="file"
-        accept=".spoolmark,.json,.spoolmark.json,application/json,application/vnd.spoolmark+zip"
+        accept={PROJECT_ACCEPT}
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -93,8 +83,8 @@ export function ModelPanel({
         <button
           type="button"
           className="btn ghost"
-          onClick={saveProject}
-          disabled={!store.modelUrl && !store.stickers.length}
+          onClick={() => saveProject(store)}
+          disabled={!canSaveProject(store)}
         >
           Save project
         </button>
@@ -105,7 +95,7 @@ export function ModelPanel({
           type="button"
           className="btn ghost"
           onClick={() => store.requestNewProject()}
-          disabled={!store.modelUrl && !store.stickers.length}
+          disabled={!canSaveProject(store)}
           title="Start over with no model and no stickers. Filaments and printer setup stay."
         >
           New project

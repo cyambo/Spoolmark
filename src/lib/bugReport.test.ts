@@ -50,6 +50,14 @@ assert.match(bugReportDiagnostics({ ...info, changeSeconds: 45 }), /Seconds per 
   assert.match(snap, /Mix layers: 0\.2 mm$/m)
 }
 
+// Google Fonts: on unless turned off in Preferences.
+assert.match(diag, /Google Fonts: on/)
+assert.match(bugReportDiagnostics({ ...info, googleFonts: false }), /Google Fonts: off/)
+
+// Hidden slicers only when there are some.
+assert.doesNotMatch(diag, /Hidden slicers/)
+assert.match(bugReportDiagnostics({ ...info, hiddenSlicers: ['bambu', 'prusa'] }), /Hidden slicers: bambu, prusa/)
+
 const noModel = bugReportDiagnostics({ ...info, modelKind: null })
 assert.match(noModel, /Model: none loaded/)
 

@@ -154,6 +154,25 @@ export function printerSlicer(
   return SLICER_TARGETS.find(has) ?? current
 }
 
+/**
+ * The slicer to use for this printer when some slicers are hidden in
+ * Preferences: its own (printerSlicer) if shown, else the current slicer,
+ * then Orca, then any shown slicer that has a preset for it. Falls back to
+ * its own slicer if no shown one can take it.
+ */
+export function shownPrinterSlicer(
+  id: string,
+  current: SlicerTarget,
+  custom: readonly PrinterProfile[] = [],
+  hidden: readonly SlicerTarget[] = [],
+): SlicerTarget {
+  const own = printerSlicer(id, current, custom)
+  if (!hidden.includes(own)) return own
+  const has = (s: SlicerTarget) => printersFor(s).some((p) => p.id === id)
+  const order: SlicerTarget[] = [current, 'orca', ...SLICER_TARGETS]
+  return order.find((s) => !hidden.includes(s) && has(s)) ?? own
+}
+
 /** Bed centre (mm) when no printer is chosen: a 256 mm Bambu plate, or a Prusa MK4. */
 const DEFAULT_BED_CENTER: Record<SlicerTarget, [number, number]> = {
   bambu: [128, 128],
