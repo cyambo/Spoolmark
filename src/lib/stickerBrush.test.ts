@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  movedSticker,
   brushSizeAfterWheel,
   clampBrushSize,
   moveScaleAfterWheel,
@@ -71,4 +72,20 @@ console.log('stickerBrush tests passed')
   assert.ok(Math.abs(scaledSize(s, scale).width - BRUSH_MAX_MM) < 1e-6)
   for (let i = 0; i < 200; i++) scale = moveScaleAfterWheel(s, scale, 500)
   assert.ok(Math.abs(scaledSize(s, scale).width - BRUSH_MIN_MM) < 1e-6)
+}
+
+// Moving (Move or a drag): the new spot keeps the spin relative to upright.
+{
+  const s = { position: [0, 0, 5] as [number, number, number], normal: [0, 0, 1] as [number, number, number], rotation: 0.3, width: 20, height: 10, name: 'keep' }
+  const up: [number, number, number] = [0, 0, 1]
+  const moved = movedSticker(s, { position: [5, 0, 0], normal: [1, 0, 0] }, up)
+  assert.deepEqual(moved.position, [5, 0, 0])
+  assert.deepEqual(moved.normal, [1, 0, 0])
+  assert.equal(moved.name, 'keep', 'other fields are kept')
+  assert.equal(moved.width, 20)
+  const spinBefore = s.rotation - uprightRotation(s.normal, up)
+  const spinAfter = moved.rotation - uprightRotation(moved.normal, up)
+  assert.ok(Math.abs(Math.atan2(Math.sin(spinAfter - spinBefore), Math.cos(spinAfter - spinBefore))) < 1e-9)
+  assert.equal(movedSticker(s, { position: [1, 1, 1], normal: [0, 1, 0] }, undefined).rotation, 0.3)
+  assert.equal(movedSticker(s, { position: [1, 1, 1], normal: [0, 0, 1] }, up, 2).height, 20)
 }

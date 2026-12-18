@@ -45,6 +45,7 @@ export function Viewer({
   printView,
   onPlace,
   onSelectSticker,
+  onDropSticker,
   onGeometry,
   onModelNotice,
   mergeOffer,
@@ -90,6 +91,8 @@ export function Viewer({
   printView?: { up: [number, number, number]; token: number }
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
+  /** The selected sticker was dragged to a new spot on the model. */
+  onDropSticker?: (id: string, hit: PlaceHit) => void
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   onModelNotice?: (message: string) => void
@@ -103,6 +106,8 @@ export function Viewer({
   bed?: Omit<BedProps, 'theme'> | null
 }) {
   const modelGroup = useRef<THREE.Group>(null)
+  // A sticker drag holds the pointer: the view must not turn with it.
+  const stickerDrag = useRef(false)
   const kind = modelKind ?? 'stl'
 
   return (
@@ -148,6 +153,10 @@ export function Viewer({
                 fullColor={fullColor}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
+                onDropSticker={onDropSticker}
+                onStickerDrag={(dragging) => {
+                  stickerDrag.current = dragging
+                }}
                 onGeometry={onGeometry}
                 onModelNotice={onModelNotice}
                 modelScale={modelScale}
@@ -172,6 +181,7 @@ export function Viewer({
             return true
           }}
           modelKey={modelUrl}
+          dragClaim={stickerDrag}
           standUp={
             printView && printView.token
               ? { up: fileToDisplayDir(printView.up, kind), token: printView.token }
@@ -254,6 +264,7 @@ export function Viewer({
 /** The mouse, scroll and numpad controls, at the bottom right of the view. */
 const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: 'Drag / Middle-drag', what: 'Turn' },
+  { keys: 'Drag the selected sticker', what: 'Move it' },
   { keys: 'Right-drag / Shift+Middle-drag', what: 'Pan' },
   { keys: 'Scroll / Ctrl+Middle-drag', what: 'Zoom' },
   { keys: `${PAN_MOD}+Scroll`, what: 'Pan left / right' },

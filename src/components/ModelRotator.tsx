@@ -57,6 +57,7 @@ export function ModelRotator({
   onModifierWheel,
   modelKey = null,
   standUp = null,
+  dragClaim,
 }: {
   group: RefObject<THREE.Group | null>
   enabled?: boolean
@@ -73,6 +74,12 @@ export function ModelRotator({
    * screen: the model as it sits on the bed.
    */
   standUp?: { up: [number, number, number]; token: number } | null
+  /**
+   * True while something in the scene (dragging a sticker) has taken the
+   * press. This handler sees the press before the scene's own handlers, so it
+   * starts a turn, then drops it at the first move once the claim is set.
+   */
+  dragClaim?: { current: boolean }
 }) {
   const { gl, size, camera } = useThree()
   const drag = useRef<DragAction | null>(null)
@@ -170,6 +177,11 @@ export function ModelRotator({
 
     const onPointerMove = (e: PointerEvent) => {
       if (!drag.current || !group.current || !enabled) return
+      if (dragClaim?.current) {
+        drag.current = null
+        el.style.cursor = ''
+        return
+      }
       const dx = e.clientX - last.current.x
       const dy = e.clientY - last.current.y
       last.current = { x: e.clientX, y: e.clientY }
@@ -276,7 +288,7 @@ export function ModelRotator({
       el.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [gl, camera, group, enabled, size])
+  }, [gl, camera, group, enabled, size, dragClaim])
 
   return null
 }

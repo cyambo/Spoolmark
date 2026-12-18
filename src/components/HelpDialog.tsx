@@ -46,6 +46,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
+  { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
@@ -312,6 +313,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'place':
       return (
         <ul>
+          <li>
+            Drag the selected sticker across the model to move it: a see-through copy shows where it
+            will land. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
+            anywhere else still turns the view.
+          </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
             <kbd>Alt</kbd>+scroll resizes it while you move it.

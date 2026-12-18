@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- Drag the selected sticker in the 3D view to move it. A see-through copy shows where it will land, and the move undoes in one step. Before, the only way to move a sticker was **Move** (R) and then a click on the model.
 - Parts of a sticker that match the object filament now print nothing only where they reach the sticker's edge or a clear part of the image. Enclosed ones (white foam, a highlight) print in the object filament at full height, so they no longer leave pits in the sticker's top.
 - Colours your filaments can't reach keep their hue. A dark navy with only a light cyan loaded used to match a dark purple, so *The Great Wave* printed purple; it now prints blue. Colours the filaments can reach match exactly as before.
 - Clicking a sticker in the 3D view selects it in the Stickers panel again. Stickers placed in Sticker mode had stayed unclickable until the page was reloaded.
