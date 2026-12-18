@@ -11,7 +11,7 @@ import {
   buildFilamentMixPalette,
   coverOver,
   hexToRgb,
-  matchDistance,
+  matchDistancesLab,
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
@@ -101,6 +101,7 @@ export async function colourPreview(options: {
     (m) => objectIndex >= 0 && m.isPure && m.components[0]!.filamentIndex === objectIndex,
   )
 
+  const lookLabs = looks.map((l) => rgbToOklab(l.rgb))
   let labels: Int32Array<ArrayBufferLike> = new Int32Array(n).fill(-1)
   const memo = new Map<number, number>()
   for (let i = 0; i < n; i++) {
@@ -110,16 +111,15 @@ export async function colourPreview(options: {
     const key = ((cells[o]! << 24) | (cells[o + 1]! << 16) | (cells[o + 2]! << 8) | a) >>> 0
     let best = memo.get(key)
     if (best == null) {
-      const target = hexToRgb(
-        coverOver(rgbToHex({ r: cells[o]!, g: cells[o + 1]!, b: cells[o + 2]! }), objectColor, a),
+      const target = rgbToOklab(
+        hexToRgb(coverOver(rgbToHex({ r: cells[o]!, g: cells[o + 1]!, b: cells[o + 2]! }), objectColor, a)),
       )
+      const dists = matchDistancesLab(target, lookLabs, canPrint)
       let bestDist = Infinity
       best = 0
       for (let mi = 0; mi < looks.length; mi++) {
-        if (canPrint && !canPrint[mi]) continue
-        const d = matchDistance(target, looks[mi]!.rgb)
-        if (d < bestDist) {
-          bestDist = d
+        if (dists[mi]! < bestDist) {
+          bestDist = dists[mi]!
           best = mi
         }
       }
@@ -133,7 +133,7 @@ export async function colourPreview(options: {
     labels,
     { gridW, gridH, cellW, cellH },
     settings.speckMm2,
-    looks.map((l) => rgbToOklab(l.rgb)),
+    lookLabs,
   )
 
   const rgba = new Uint8ClampedArray(n * 4)

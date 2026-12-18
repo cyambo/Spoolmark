@@ -8,12 +8,13 @@ import {
   filamentTd,
   hexToRgb,
   loadImage,
-  matchDistance,
+  matchDistancesLab,
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
   rgbToOklab,
   selectMixesForPixels,
+  type Lab,
   type Rgb,
 } from './color'
 import {
@@ -588,6 +589,65 @@ function mixTd(mix: FilamentMix, filaments: Filament[]): number {
 }
 
 /**
+ * Which object-filament cells to leave empty (1) on a gridW × gridH cell grid.
+ *
+ * A cell that would print the object filament straight on the model adds
+ * only a raised step in the model's own colour, so around the picture
+ * (white background, pale fringes) it is better left out: the sticker then
+ * stands up from the model with clean edges. Inside the picture (white foam,
+ * a highlight) leaving it out sinks a pit into the sticker's top, so there it
+ * prints. The difference is reach: an object cell is left out when it
+ * connects, through other object cells, to a cell that doesn't print or to
+ * the grid's edge.
+ *
+ * `objectCell` marks the object-filament cells; `printing` marks every cell
+ * that prints something (object cells included).
+ */
+export function objectCellsToLeaveOut(
+  objectCell: Uint8Array,
+  printing: Uint8Array,
+  gridW: number,
+  gridH: number,
+): Uint8Array {
+  const n = gridW * gridH
+  const out = new Uint8Array(n)
+  const stack: number[] = []
+  const reach = (i: number) => {
+    if (objectCell[i] && !out[i]) {
+      out[i] = 1
+      stack.push(i)
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (!objectCell[i]) continue
+    const x = i % gridW
+    const y = (i - x) / gridW
+    const open = (j: number) => !printing[j]
+    if (
+      x === 0 ||
+      y === 0 ||
+      x === gridW - 1 ||
+      y === gridH - 1 ||
+      open(i - 1) ||
+      open(i + 1) ||
+      open(i - gridW) ||
+      open(i + gridW)
+    ) {
+      reach(i)
+    }
+  }
+  while (stack.length) {
+    const i = stack.pop()!
+    const x = i % gridW
+    if (x > 0) reach(i - 1)
+    if (x < gridW - 1) reach(i + 1)
+    if (i >= gridW) reach(i - gridW)
+    if (i < n - gridW) reach(i + gridW)
+  }
+  return out
+}
+
+/**
  * Resolve filament stickers bottom→top with TD/alpha compositing and per-cell data
  * for offset-stack export.
  */
@@ -653,7 +713,7 @@ export async function resolveFilamentStack(options: {
     const autoMixCount = chosen.length
     // Mixes that are just the object filament: printed straight on the model
     // they add a raised step in the model's own colour and no colour at all,
-    // so those cells print nothing (see the cell loop).
+    // so around the picture those cells print nothing (see the cell loop).
     const objectIndex = objectFilament ? filaments.findIndex((f) => f.id === objectFilament.id) : -1
     const objectOnly = mixes.map(
       (m) =>
@@ -671,17 +731,28 @@ export async function resolveFilamentStack(options: {
     // Cells mostly sit over a handful of undercolours and repeat pixel
     // colours: work out each mix's printed look per undercolour once, and the
     // best match per (undercolour, pixel) once. Same arithmetic as before.
-    const apparentByUnder = new Map<string, { hex: string; rgb: Rgb }[]>()
+    const apparentByUnder = new Map<string, { hex: string; rgb: Rgb; lab: Lab }[]>()
     const apparentOver = (under: string) => {
       let list = apparentByUnder.get(under)
       if (!list) {
         list = mixes.map((m, mi) => {
           const hex = apparentOverBase(m.color, under, mixTds[mi], thicknessMm)
-          return { hex, rgb: hexToRgb(hex) }
+          const rgb = hexToRgb(hex)
+          return { hex, rgb, lab: rgbToOklab(rgb) }
         })
         apparentByUnder.set(under, list)
       }
       return list
+    }
+    // The automatic mixes' looks over an undercolour, in OKLab, for matching.
+    const autoLabsByUnder = new Map<string, Lab[]>()
+    const autoLabs = (under: string) => {
+      let labs = autoLabsByUnder.get(under)
+      if (!labs) {
+        labs = apparentOver(under).slice(0, autoMixCount).map((o) => o.lab)
+        autoLabsByUnder.set(under, labs)
+      }
+      return labs
     }
     const matchMemo = new Map<string, { best: number; final: number }>()
 
@@ -709,18 +780,17 @@ export async function resolveFilamentStack(options: {
       const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}|${L}`
       let match = matchMemo.get(memoKey)
       if (!match) {
-        const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
-        const options = apparentOver(under)
+        const target = rgbToOklab(hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a)))
+        const options = autoLabs(under)
         // Only mixes this cell's layers can print; any mix if none can.
         const ok = printableAt?.[L]
         const canPrint = ok && ok.some(Boolean) ? ok : null
+        const dists = matchDistancesLab(target, options, canPrint)
         let best = 0
         let bestDist = Infinity
         for (let mi = 0; mi < autoMixCount; mi++) {
-          if (canPrint && !canPrint[mi]) continue
-          const d = matchDistance(target, options[mi]!.rgb)
-          if (d < bestDist) {
-            bestDist = d
+          if (dists[mi]! < bestDist) {
+            bestDist = dists[mi]!
             best = mi
           }
         }
@@ -764,18 +834,28 @@ export async function resolveFilamentStack(options: {
       }
     }
 
-    // Pass 3: the cells as they print.
+    // Pass 3: the cells as they print. Object-filament cells straight on the
+    // model are left empty only where they reach the sticker's outside
+    // (see objectCellsToLeaveOut); enclosed ones print, so the top stays flat.
+    const objectOnModel = new Uint8Array(n)
+    for (let i = 0; i < n; i++) {
+      const final = finals[i]!
+      if (final < 0 || unders[i] == null || !objectOnly[final]) continue
+      const center = centers[i]!
+      // Over a lower sticker it always prints: there it covers that sticker's colour.
+      if (!below.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) objectOnModel[i] = 1
+    }
+    const leaveOut = objectCellsToLeaveOut(
+      objectOnModel,
+      Uint8Array.from(finals, (f, i) => (f >= 0 && unders[i] != null ? 1 : 0)),
+      field.gridW,
+      field.gridH,
+    )
     for (let i = 0; i < n; i++) {
       const final = finals[i]!
       const under = unders[i]
       if (final < 0 || under == null) continue
-      const center = centers[i]!
-      // The object filament straight on the model leaves the model as it
-      // is: leave the cell empty. Over a lower sticker it still prints, as
-      // there it covers that sticker's colour.
-      if (objectOnly[final] && !below.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) {
-        continue
-      }
+      if (leaveOut[i]) continue
       const mix = mixes[final]
       const td = mixTds[final]
       cells[i] = {

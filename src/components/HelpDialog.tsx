@@ -377,6 +377,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             the object filament shows through.
           </li>
           <li>
+            Parts of the image that match the object filament print nothing where they reach the
+            sticker's edge or a clear part of the image, so a white background drops away and the
+            sticker stands up from the model. Enclosed ones, like a white highlight inside the
+            picture, print in the object filament at full height, so the top stays flat.
+          </li>
+          <li>
             <strong>Flush</strong> sinks the sticker into the model so its top is level with the
             surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
             deep.
@@ -440,6 +446,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that matches better. A small colour that stands out (a thin outline, a dot of colour
             in a logo) is kept a mix of its own even when, by area, finer shades of a big area
             would win the slot.
+          </li>
+          <li>
+            Colours your filaments can't reach keep their hue: a dark navy with only a light cyan
+            loaded prints as a lighter blue, not a dark purple. Colours within reach match as
+            closely as they can. Add a darker filament (Black, a navy) to print dark colours dark.
           </li>
           <li>
             <strong>Colours</strong> lists the colours the match chose, with their share of the

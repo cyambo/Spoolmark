@@ -18,6 +18,9 @@ import {
   selectMixIndicesForPixels,
   matchColorHex,
   matchDistance,
+  nearestLabIndex,
+  rgbToOklab,
+  HUE_KEEP_GAP_START,
   transmissionThrough,
 } from './color'
 import type { Filament } from '../types'
@@ -299,6 +302,107 @@ function testSwapPassReachesLocalBest() {
   }
 }
 
+/** The Great Wave case: a dark-blue image, filaments with only a light cyan for blue. */
+const WAVE_WHITE: Filament = { id: 'w', name: 'White', color: '#FFFFFF', td: 3.0, source: 'manual' }
+const WAVE_FILAMENTS: Filament[] = [
+  WAVE_WHITE,
+  { id: 'm', name: 'Berry', color: '#9D3575', td: 3.1, source: 'manual' },
+  { id: 'c', name: 'Cyan', color: '#30BBFF', td: 0.6, source: 'manual' },
+  { id: 'y', name: 'Yellow', color: '#FFFF81', td: 4.4, source: 'manual' },
+]
+const WAVE_BLACK: Filament = { id: 'k', name: 'Black', color: '#1A1A1A', td: 0.5, source: 'manual' }
+
+function wavePalette(filaments: Filament[]) {
+  return buildFilamentMixPalette(filaments, 512, { objectFilament: WAVE_WHITE, thicknessMm: 0.45 })
+}
+
+function share(mix: ReturnType<typeof buildFilamentMixPalette>[number], filamentIndex: number) {
+  return mix.components.find((c) => c.filamentIndex === filamentIndex)?.ratio ?? 0
+}
+
+/** Plain nearest by OKLab distance: how every colour matched before hue keeping. */
+function plainNearest(hex: string, palette: ReturnType<typeof buildFilamentMixPalette>) {
+  let best = 0
+  let bestD = Infinity
+  palette.forEach((m, i) => {
+    const d = matchDistance(hexToRgb(hex), hexToRgb(matchColorHex(m)))
+    if (d < bestD) {
+      bestD = d
+      best = i
+    }
+  })
+  return { index: best, dist: bestD }
+}
+
+function hueDeg(hex: string) {
+  const { a, b } = rgbToOklab(hexToRgb(hex))
+  return (Math.atan2(b, a) * 180) / Math.PI
+}
+
+function assertBlue(mix: ReturnType<typeof buildFilamentMixPalette>[number], target: string) {
+  const what = `${target} → ${matchColorHex(mix)} (${mix.id})`
+  // Cyan (2) leads, magenta (1) doesn't: a blue, not a purple.
+  assert.ok(share(mix, 2) >= share(mix, 1), `should be a blue, not magenta-heavy: ${what}`)
+  assert.ok(Math.abs(hueDeg(matchColorHex(mix)) - hueDeg(target)) < 10, `should keep the hue: ${what}`)
+}
+
+function testOutOfReachColoursKeepTheirHue() {
+  const palette = wavePalette(WAVE_FILAMENTS)
+  const labs = palette.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
+  const match = (hex: string) => palette[nearestLabIndex(rgbToOklab(hexToRgb(hex)), labs)]!
+  // Plain distance kept the navy's lightness and gave up its hue: a dark purple.
+  const before = palette[plainNearest('#30497B', palette).index]!
+  assert.ok(share(before, 1) > 0.8, `plain match was magenta-heavy: ${before.id}`)
+  assertBlue(match('#30497B'), '#30497B')
+  assertBlue(match('#4172A9'), '#4172A9')
+  // Within reach: the white/cyan mix, as before.
+  const pale = match('#B3D7F1')
+  assert.equal(pale.id, palette[plainNearest('#B3D7F1', palette).index]!.id)
+  assert.ok(share(pale, 0) > 0 && share(pale, 2) > 0 && share(pale, 1) === 0, pale.id)
+  // A wine red keeps the berry rather than drifting to a dusty pink.
+  assert.equal(match('#7B3049').id, palette[1]!.id)
+}
+
+function testInReachMatchingUnchanged() {
+  // With a Black spool the blues are within reach: exactly the old matches.
+  const palette = wavePalette([...WAVE_FILAMENTS, WAVE_BLACK])
+  const labs = palette.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
+  for (const hex of ['#30497B', '#4172A9', '#B3D7F1']) {
+    const plain = plainNearest(hex, palette)
+    assert.ok(plain.dist < HUE_KEEP_GAP_START, `${hex} should be in reach (${plain.dist})`)
+    assert.equal(nearestLabIndex(rgbToOklab(hexToRgb(hex)), labs), plain.index, hex)
+  }
+  // And any colour, with any filaments, whose best plain match is close.
+  for (const pal of [palette, wavePalette(WAVE_FILAMENTS)]) {
+    const palLabs = pal.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
+    for (let r = 0; r < 256; r += 17) {
+      for (let g = 0; g < 256; g += 17) {
+        for (let b = 0; b < 256; b += 17) {
+          const hex = rgbToHex({ r, g, b })
+          const plain = plainNearest(hex, pal)
+          if (plain.dist >= HUE_KEEP_GAP_START) continue
+          assert.equal(nearestLabIndex(rgbToOklab({ r, g, b }), palLabs), plain.index, hex)
+        }
+      }
+    }
+  }
+}
+
+function testMixChoiceKeepsHueOutOfReach() {
+  // The mix choice must give the blues a slot, or cells can't match them.
+  const palette = wavePalette(WAVE_FILAMENTS)
+  const hexes: string[] = []
+  for (let i = 0; i < 400; i++) hexes.push('#30497B')
+  for (let i = 0; i < 300; i++) hexes.push('#4172A9')
+  for (let i = 0; i < 300; i++) hexes.push('#B3D7F1')
+  for (let i = 0; i < 200; i++) hexes.push('#F4EBD6')
+  const picked = selectMixIndicesForPixels(rgbaOf(hexes), palette, 8).map((i) => palette[i]!)
+  const labs = picked.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
+  for (const hex of ['#30497B', '#4172A9']) {
+    assertBlue(picked[nearestLabIndex(rgbToOklab(hexToRgb(hex)), labs)]!, hex)
+  }
+}
+
 const tests: [string, () => void][] = [
   ['cappedPaletteKeepsBothDirectionsOfEachPair', testCappedPaletteKeepsBothDirectionsOfEachPair],
   ['greedySelectionCoversImageColors', testGreedySelectionCoversImageColors],
@@ -318,6 +422,9 @@ const tests: [string, () => void][] = [
   ['apparentWithAlpha', testApparentWithAlpha],
   ['transmissionUsesHueForgeHidingDistance', testTransmissionUsesHueForgeHidingDistance],
   ['mixesInLinearLight', testMixesInLinearLight],
+  ['outOfReachColoursKeepTheirHue', testOutOfReachColoursKeepTheirHue],
+  ['inReachMatchingUnchanged', testInReachMatchingUnchanged],
+  ['mixChoiceKeepsHueOutOfReach', testMixChoiceKeepsHueOutOfReach],
 ]
 
 let failed = 0

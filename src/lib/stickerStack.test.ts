@@ -11,6 +11,7 @@ import {
   riserCells,
   stickerLifts,
   cellWallThicknessMm,
+  objectCellsToLeaveOut,
   sampleResolvedLayerAt,
   stackLiftAtPoint,
   undercolorAtPoint,
@@ -234,7 +235,42 @@ function testStackResolveEnd() {
   assert.equal(stackResolveEnd(stack, 3), 3)
 }
 
+/**
+ * Object-filament cells: left out where they reach the sticker's outside,
+ * printed where the picture encloses them, so the top has no pits.
+ */
+function testObjectCellsLeftOutOnlyOutside() {
+  // 7 × 5 grid, from a picture with a white background and a white highlight:
+  //   . . . . . . .    . clear (prints nothing)
+  //   . W W W W W .    W object filament (white)
+  //   . W B B B W .    B blue
+  //   . W B W B W .
+  //   . . B B B . .
+  const rows = ['.......', '.WWWWW.', '.WBBBW.', '.WBWBW.', '..BBB..']
+  const W = 7
+  const H = rows.length
+  const at = (ch: string) => Uint8Array.from(rows.join(''), (c) => (c === ch ? 1 : 0))
+  const object = at('W')
+  const printing = Uint8Array.from(rows.join(''), (c) => (c === '.' ? 0 : 1))
+  const out = objectCellsToLeaveOut(object, printing, W, H)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x
+      // The highlight in the middle of the blue is enclosed: it prints.
+      const expected = rows[y]![x] === 'W' && !(x === 3 && y === 3) ? 1 : 0
+      assert.equal(out[i], expected, `cell ${x},${y}`)
+    }
+  }
+  // A white cell on the grid's edge counts as outside, with no clear cell next to it.
+  const edge = objectCellsToLeaveOut(Uint8Array.from([1, 0, 0]), Uint8Array.from([1, 1, 1]), 3, 1)
+  assert.deepEqual([...edge], [1, 0, 0])
+  // A wholly white sticker is all background: none of it prints.
+  const all = objectCellsToLeaveOut(new Uint8Array(9).fill(1), new Uint8Array(9).fill(1), 3, 3)
+  assert.ok(all.every((v) => v === 1))
+}
+
 const tests: [string, () => void][] = [
+  ['objectCellsLeftOutOnlyOutside', testObjectCellsLeftOutOnlyOutside],
   ['levelTopRiser', testLevelTopRiser],
   ['insetNeverLifts', testInsetNeverLifts],
   ['insetShellIsSunk', testInsetShellIsSunk],
