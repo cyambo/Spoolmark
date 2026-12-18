@@ -24,6 +24,8 @@ export interface BugReportInfo {
   unusedFilamentCount?: number
   userAgent: string
   webSerial: boolean
+  /** Whether the user allows Google Fonts for text stickers. */
+  googleFonts?: boolean
   location: string
 }
 
@@ -34,6 +36,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
+    ...(info.googleFonts != null ? [`Google Fonts: ${info.googleFonts ? 'allowed' : 'off'}`] : []),
     `Slicer target: ${info.slicerTarget}`,
     ...(info.slicerTarget !== 'prusa'
       ? [

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { StickerText, TextFontSource } from '../../types'
+import { useGoogleFonts } from '../../hooks/useGoogleFonts'
 import {
   BUILTIN_TEXT_FONTS,
   builtinFontLabel,
@@ -58,6 +59,7 @@ export function TextStickerForm({
         : null,
   )
   const [busy, setBusy] = useState(false)
+  const [googleAllowed, setGoogleAllowed] = useGoogleFonts()
   const fontFileInput = useRef<HTMLInputElement>(null)
   const systemFontFamily = cleanFontFamily(systemFont)
   const googleFontFamily = cleanFontFamily(googleFont)
@@ -203,7 +205,18 @@ export function TextStickerForm({
           )}
         </>
       )}
-      {fontSource === 'google' && (
+      {fontSource === 'google' && !googleAllowed && (
+        <div className="setup-callout" role="note">
+          <p>
+            Google Fonts is off. Loading a font downloads it from Google's servers; Spoolmark
+            contacts no one else.
+          </p>
+          <button type="button" className="btn ghost" onClick={() => setGoogleAllowed(true)}>
+            Allow Google Fonts
+          </button>
+        </div>
+      )}
+      {fontSource === 'google' && googleAllowed && (
         <>
           <div className="font-name-row">
             <input
@@ -308,6 +321,7 @@ export function TextStickerForm({
             busy ||
             !textValue.trim() ||
             googleLoading ||
+            (fontSource === 'google' && !googleAllowed) ||
             (fontSource === 'system' && !systemFontFamily) ||
             (fontSource === 'upload' && !uploadedFont)
           }

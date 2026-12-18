@@ -4,6 +4,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- A first visit now has a short **Set up** between the welcome notice and the tour. It asks for your printer and slicer (picking the printer picks its maker's slicer), filament setup, nozzle and layer height, then your filaments and object filament, then whether Google Fonts may be used. It ends with **Take the tour**, **Open a model** or **Try an example**. Every step can be skipped, it uses the panels' own controls, and **Set up** in Help opens it again. Anyone who has used Spoolmark before skips it.
+- Google Fonts are off until you allow them: in the setup, with **Allow Google Fonts** when you pick Google Fonts for a text sticker, or in the **System** panel. Until then Spoolmark never contacts Google. Bug reports say whether they are on.
 - The bed in the 3D view has a hole exactly the model's shape when you look from below, so you can see the model's bottom and place stickers on it. From above the bed is whole.
 - In dark mode the bed in the 3D view is lighter, so it stands out from the background.
 - Filaments that neither the model nor any sticker prints with are tagged **Not used** in the Filaments panel, with a count above the list, so you can free their slot in the AMS or MMU.

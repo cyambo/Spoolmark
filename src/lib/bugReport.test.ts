@@ -50,6 +50,11 @@ assert.match(bugReportDiagnostics({ ...info, changeSeconds: 45 }), /Seconds per 
   assert.match(snap, /Mix layers: 0\.2 mm$/m)
 }
 
+// Whether Google Fonts may be loaded, when the app passes it.
+assert.doesNotMatch(diag, /Google Fonts/)
+assert.match(bugReportDiagnostics({ ...info, googleFonts: true }), /Google Fonts: allowed/)
+assert.match(bugReportDiagnostics({ ...info, googleFonts: false }), /Google Fonts: off/)
+
 const noModel = bugReportDiagnostics({ ...info, modelKind: null })
 assert.match(noModel, /Model: none loaded/)
 

@@ -107,7 +107,8 @@ const STEPS: Step[] = [
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
         next to each heading opens help on just that part. Status messages, the theme and <strong>Reset Spoolmark</strong> are in{' '}
         <strong>System</strong>, folded at the bottom of the right column. To see this tour again,
-        press <strong>Take the tour</strong> in Help.
+        press <strong>Take the tour</strong> in Help; <strong>Set up</strong> there goes through
+        the printer, filaments and fonts again.
       </p>
     ),
   },

@@ -4,6 +4,7 @@ import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import type { ThemePreference } from '../hooks/useTheme'
+import { useGoogleFonts } from '../hooks/useGoogleFonts'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
 import { clearSpoolmarkStorage } from '../lib/resetApp'
@@ -180,6 +181,7 @@ function SystemPanel({
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
 }) {
+  const [googleFonts, setGoogleFonts] = useGoogleFonts()
   return (
     <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
       {store.status ? (
@@ -205,6 +207,14 @@ function SystemPanel({
           </button>
         ))}
       </div>
+      <label className="inline-label layer-check">
+        <input
+          type="checkbox"
+          checked={googleFonts}
+          onChange={(e) => setGoogleFonts(e.target.checked)}
+        />
+        Allow Google Fonts (for text stickers)
+      </label>
       <button
         type="button"
         className="btn ghost danger tiny system-reset"
@@ -212,7 +222,7 @@ function SystemPanel({
         onClick={() => {
           if (
             window.confirm(
-              'Reset Spoolmark? This forgets your filaments, printers, theme and every other setting saved in this browser, and closes the current model and its autosave. This cannot be undone.',
+              'Reset Spoolmark? This forgets your filaments, printers, theme, the Google Fonts choice and every other setting saved in this browser, and closes the current model and its autosave. This cannot be undone.',
             )
           ) {
             clearSpoolmarkStorage()
@@ -250,6 +260,7 @@ function SystemPanel({
             unusedFilamentCount,
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
+            googleFonts,
             location: window.location.origin + window.location.pathname,
           })}
           target="_blank"

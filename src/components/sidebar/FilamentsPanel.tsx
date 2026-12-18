@@ -193,6 +193,39 @@ export function FilamentsPanel({
   unusedIds: readonly string[]
   onHelp: OpenHelp
 }) {
+  return (
+    <Panel title="Filaments" help="filament" onHelp={onHelp}>
+      <FilamentSettings
+        store={store}
+        objectFilament={objectFilament}
+        td1={td1}
+        unusedIds={unusedIds}
+        onHelp={onHelp}
+      />
+    </Panel>
+  )
+}
+
+/**
+ * The Filaments panel's controls. The first-visit setup shows them too,
+ * without the TD-1 scanner (its dialog belongs to the panel's copy) and
+ * without the "set these up first" note, which the setup step replaces.
+ */
+export function FilamentSettings({
+  store,
+  objectFilament,
+  td1,
+  unusedIds,
+  onHelp,
+}: {
+  store: AppStore
+  objectFilament: Filament | null
+  /** The TD-1 scanner; leave it out to hide scanning. */
+  td1?: Td1Scan
+  /** Filaments neither the model nor any sticker prints with. */
+  unusedIds: readonly string[]
+  onHelp: OpenHelp
+}) {
   const listRef = useFilamentListHeight(store.filaments.length)
   const [manualName, setManualName] = useState('')
   const [manualColor, setManualColor] = useState('#C45C26')
@@ -212,7 +245,9 @@ export function FilamentsPanel({
     store.setBaseFilamentId(f.id)
     store.setStatus(`Added ${f.name} from My filaments as the object filament`)
   }
-  const { scanning, imported, setImported } = td1
+  const scanning = td1?.scanning ?? false
+  const imported = td1?.imported ?? null
+  const setImported = (next: typeof imported) => td1?.setImported(next)
   const [saveImported, setSaveImported] = useState(false)
   const importedDialog = useRef<HTMLDialogElement>(null)
   const closeImported = () => {
@@ -266,7 +301,7 @@ export function FilamentsPanel({
   }
 
   const scanTd1s = () =>
-    td1.scan({
+    td1?.scan({
       // The Add row's name and colour (TD-0 has no colour sensor) are used for the scan.
       name: manualName,
       fallbackColor: manualColor,
@@ -274,8 +309,8 @@ export function FilamentsPanel({
     })
 
   return (
-    <Panel title="Filaments" help="filament" onHelp={onHelp}>
-      {store.filamentsNeedSetup && (
+    <>
+      {td1 && store.filamentsNeedSetup && (
         <div className="setup-callout" role="note">
           <p>
             <strong>Set these to your spools first.</strong> Sticker colours are mixed from them,
@@ -465,127 +500,133 @@ export function FilamentsPanel({
         onStatus={(message) => store.setStatus(message)}
       />
 
-      {!serialOk && (
-        <p className="hint warn" role="note">
-          TD-1 scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
-          devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead.
-        </p>
-      )}
-      <button
-        type="button"
-        className="btn secondary"
-        onClick={() => void scanTd1s()}
-        disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
-        title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
-      >
-        {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
-      </button>
-      {scanning && (
-        <button type="button" className="btn ghost" onClick={td1.cancel}>
-          Cancel scan
-        </button>
-      )}
-      {serialOk && (
-        <details className="trouble">
-          <summary>Trouble connecting?</summary>
-          <p className="hint">
-            Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
-            <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
-            Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
-            <strong>Scan with TD-1 (USB)</strong> (no dialog). First time, Scan asks for the port:
-            pick <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. If a
-            remembered port won't open, Scan asks again; if it stays silent, click Scan again to
-            pick another. Close
-            HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
-            is reused without asking.
-          </p>
-        </details>
+      {td1 && (
+        <>
+          {!serialOk && (
+            <p className="hint warn" role="note">
+              TD-1 scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
+              devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead.
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => void scanTd1s()}
+            disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
+            title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
+          >
+            {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
+          </button>
+          {scanning && (
+            <button type="button" className="btn ghost" onClick={td1.cancel}>
+              Cancel scan
+            </button>
+          )}
+          {serialOk && (
+            <details className="trouble">
+              <summary>Trouble connecting?</summary>
+              <p className="hint">
+                Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
+                <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
+                Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
+                <strong>Scan with TD-1 (USB)</strong> (no dialog). First time, Scan asks for the port:
+                pick <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. If a
+                remembered port won't open, Scan asks again; if it stays silent, click Scan again to
+                pick another. Close
+                HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
+                is reused without asking.
+              </p>
+            </details>
+          )}
+        </>
       )}
 
-      <dialog
-        ref={importedDialog}
-        className="import-dialog"
-        aria-labelledby="import-dialog-title"
-        onClose={() => closeImported()}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closeImported()
-        }}
-      >
-        {imported ? (
-          <form method="dialog" className="import-dialog-body">
-            <h2 id="import-dialog-title">Imported filament</h2>
-            <div className="import-dialog-swatch" style={{ background: imported.color }} />
-            <label className="import-dialog-name">
-              <span className="meta">Name</span>
-              <input
-                type="text"
-                value={imported.name}
-                placeholder={imported.defaultName}
-                autoFocus
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => {
-                  const name = e.target.value
-                  setImported({ ...imported, name })
-                  store.updateFilament(imported.id, { name: name.trim() || imported.defaultName })
-                }}
-              />
-            </label>
-            <div className="import-dialog-material">
+      {td1 && (
+        <dialog
+          ref={importedDialog}
+          className="import-dialog"
+          aria-labelledby="import-dialog-title"
+          onClose={() => closeImported()}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeImported()
+          }}
+        >
+          {imported ? (
+            <form method="dialog" className="import-dialog-body">
+              <h2 id="import-dialog-title">Imported filament</h2>
+              <div className="import-dialog-swatch" style={{ background: imported.color }} />
               <label className="import-dialog-name">
-                <span className="meta">Material</span>
+                <span className="meta">Name</span>
                 <input
                   type="text"
-                  list={MATERIAL_LIST_ID}
-                  placeholder="PLA"
-                  value={imported.material}
+                  value={imported.name}
+                  placeholder={imported.defaultName}
+                  autoFocus
+                  onFocus={(e) => e.currentTarget.select()}
                   onChange={(e) => {
-                    const material = e.target.value
-                    setImported({ ...imported, material })
-                    store.updateFilament(imported.id, { material: optionalText(material) })
+                    const name = e.target.value
+                    setImported({ ...imported, name })
+                    store.updateFilament(imported.id, { name: name.trim() || imported.defaultName })
                   }}
                 />
               </label>
-              <label className="import-dialog-name">
-                <span className="meta">Brand</span>
+              <div className="import-dialog-material">
+                <label className="import-dialog-name">
+                  <span className="meta">Material</span>
+                  <input
+                    type="text"
+                    list={MATERIAL_LIST_ID}
+                    placeholder="PLA"
+                    value={imported.material}
+                    onChange={(e) => {
+                      const material = e.target.value
+                      setImported({ ...imported, material })
+                      store.updateFilament(imported.id, { material: optionalText(material) })
+                    }}
+                  />
+                </label>
+                <label className="import-dialog-name">
+                  <span className="meta">Brand</span>
+                  <input
+                    type="text"
+                    placeholder="Generic"
+                    value={imported.brand}
+                    onChange={(e) => {
+                      const brand = e.target.value
+                      setImported({ ...imported, brand })
+                      store.updateFilament(imported.id, { brand: optionalText(brand) })
+                    }}
+                  />
+                </label>
+              </div>
+              <dl className="import-dialog-stats">
+                <div>
+                  <dt>Color</dt>
+                  <dd>{imported.color}</dd>
+                </div>
+                <div>
+                  <dt>TD</dt>
+                  <dd>{imported.td}</dd>
+                </div>
+              </dl>
+              <label className="inline-label filament-library-check">
                 <input
-                  type="text"
-                  placeholder="Generic"
-                  value={imported.brand}
-                  onChange={(e) => {
-                    const brand = e.target.value
-                    setImported({ ...imported, brand })
-                    store.updateFilament(imported.id, { brand: optionalText(brand) })
-                  }}
+                  type="checkbox"
+                  checked={saveImported}
+                  onChange={(e) => setSaveImported(e.target.checked)}
                 />
+                Save to My filaments
               </label>
-            </div>
-            <dl className="import-dialog-stats">
-              <div>
-                <dt>Color</dt>
-                <dd>{imported.color}</dd>
-              </div>
-              <div>
-                <dt>TD</dt>
-                <dd>{imported.td}</dd>
-              </div>
-            </dl>
-            <label className="inline-label filament-library-check">
-              <input
-                type="checkbox"
-                checked={saveImported}
-                onChange={(e) => setSaveImported(e.target.checked)}
-              />
-              Save to My filaments
-            </label>
-            {!imported.hasColor ? (
-              <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
-            ) : null}
-            <button type="submit" className="btn primary wide">
-              OK
-            </button>
-          </form>
-        ) : null}
-      </dialog>
-    </Panel>
+              {!imported.hasColor ? (
+                <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
+              ) : null}
+              <button type="submit" className="btn primary wide">
+                OK
+              </button>
+            </form>
+          ) : null}
+        </dialog>
+      )}
+    </>
   )
 }

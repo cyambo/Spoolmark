@@ -37,6 +37,27 @@ export function PrinterPanel({
   geometry: THREE.BufferGeometry | null
   onHelp: OpenHelp
 }) {
+  return (
+    <Panel title="Printer" help="printer" onHelp={onHelp}>
+      <PrinterSettings store={store} geometry={geometry} />
+    </Panel>
+  )
+}
+
+/** The Printer panel's controls, also shown in the first-visit setup. */
+export function PrinterSettings({
+  store,
+  geometry,
+  idPrefix = '',
+  showSaved = true,
+}: {
+  store: AppStore
+  geometry: THREE.BufferGeometry | null
+  /** Keeps field ids unique while the setup shows a second copy. */
+  idPrefix?: string
+  /** Saved printers; the first-visit setup leaves them out, as there are none yet. */
+  showSaved?: boolean
+}) {
   /** Printer just picked that the model doesn't fit; shown as a warning only. */
   const [tooBig, setTooBig] = useState<{
     printer: PrinterProfile
@@ -64,13 +85,13 @@ export function PrinterPanel({
   }
 
   return (
-    <Panel title="Printer" help="printer" onHelp={onHelp}>
-      <SavedPrinters store={store} />
-      <label className="hint" htmlFor="export-printer">
+    <>
+      {showSaved && <SavedPrinters store={store} />}
+      <label className="hint" htmlFor={`${idPrefix}export-printer`}>
         Printer
       </label>
       <PrinterPicker
-        id="export-printer"
+        id={`${idPrefix}export-printer`}
         value={store.printerId}
         selected={store.printer}
         custom={store.customProfiles}
@@ -93,11 +114,11 @@ export function PrinterPanel({
       </div>
       {store.printer && (
         <>
-          <label className="hint" htmlFor="printer-filament-setup">
+          <label className="hint" htmlFor={`${idPrefix}printer-filament-setup`}>
             Filament setup
           </label>
           <select
-            id="printer-filament-setup"
+            id={`${idPrefix}printer-filament-setup`}
             className="select-input"
             value={store.filamentSetupId}
             onChange={(e) => store.setFilamentSetupId(e.target.value)}
@@ -209,6 +230,6 @@ export function PrinterPanel({
           </form>
         ) : null}
       </dialog>
-    </Panel>
+    </>
   )
 }

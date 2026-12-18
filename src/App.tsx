@@ -8,12 +8,15 @@ import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
+import { SetupDialog, type SetupNext } from './components/SetupDialog'
 import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
-import { tourSeen } from './lib/tourSeen'
+import { markTourSeen, tourSeen } from './lib/tourSeen'
+import { markSetupSeen, shouldOfferSetup } from './lib/setupSeen'
+import { isMobileDevice } from './lib/mobileDevice'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
@@ -157,9 +160,28 @@ export default function App() {
   const exampleSession = useExampleSession(store)
   // An open example is not the user's work: keep the last session as it was.
   const autosave = useAutosave(store, exampleSession.example !== null)
-  // First visit: the tour follows the welcome notice.
+  const [setupOpen, setSetupOpen] = useState(false)
+  // First visit: the welcome notice, then the setup (printer, filaments,
+  // fonts; not on phones and tablets, which the notice warns off), then the tour.
   const onNoticeDone = useCallback(() => {
-    if (!tourSeen()) setTourOpen(true)
+    if (shouldOfferSetup() && !isMobileDevice()) setSetupOpen(true)
+    else if (!tourSeen()) setTourOpen(true)
+  }, [])
+  const startSetup = useCallback(() => {
+    setHelpOpen(false)
+    setSetupOpen(true)
+  }, [])
+  const closeSetup = useCallback((next: SetupNext) => {
+    setSetupOpen(false)
+    markSetupSeen()
+    if (next === 'tour') {
+      setTourOpen(true)
+      return
+    }
+    // They chose where to start instead: the tour stays in Help.
+    markTourSeen()
+    if (next === 'example') setGalleryOpen(true)
+    else document.querySelector<HTMLInputElement>('[data-panel="model"] input[type=file][accept^=".stl"]')?.click()
   }, [])
 
   // Dev-only helpers for automated placement tests.
@@ -430,8 +452,21 @@ export default function App() {
             : null
         }
       />
-      <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} onStartTour={startTour} />
+      <HelpDialog
+        open={helpOpen}
+        topic={helpTopic}
+        onClose={closeHelp}
+        onStartTour={startTour}
+        onStartSetup={startSetup}
+      />
       <AlphaNotice onDone={onNoticeDone} />
+      <SetupDialog
+        open={setupOpen}
+        store={store}
+        geometry={geometry}
+        onHelp={openHelp}
+        onClose={closeSetup}
+      />
       <Tour open={tourOpen} onClose={closeTour} />
       {(['left', 'right'] as const).map((side) => (
         <div
