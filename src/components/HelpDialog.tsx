@@ -659,7 +659,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             switches to its maker's slicer: Bambu for Bambu Lab printers, Prusa for Prusa, Snapmaker
             Orca for Snapmaker, and Orca for every other maker. Pick another slicer afterwards if
             you use one (an X1 Carbon in Orca, say): the printer stays when that slicer has a
-            preset for it. Orca and Bambu
+            preset for it. Slicers you don't use can be hidden in <strong>Preferences…</strong>{' '}
+            (File menu); picking a printer whose maker's slicer is hidden asks whether to turn it on
+            or use one of yours. Orca and Bambu
             Studio get physical filaments plus mixed-filament slots. Snapmaker Orca (for the
             Snapmaker U1) keeps its own list of mixed filaments, so it gets your filaments plus
             each mix as one of its mixed filaments, numbered after them. PrusaSlicer gets a solid

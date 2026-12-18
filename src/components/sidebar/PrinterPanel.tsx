@@ -10,14 +10,17 @@ import {
   printerPresetName,
   printersByBrand,
   printerSlicer,
+  shownPrinterSlicer,
   type PrinterProfile,
 } from '../../lib/printerProfiles'
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
-import type { SlicerTarget } from '../../types'
+import { SLICER_NAMES, type SlicerTarget } from '../../types'
+import { useHiddenSlicers } from '../../hooks/usePreferences'
+import { setSlicerShown } from '../../lib/preferences'
 import { CustomPrinters } from './CustomPrinters'
 import { PrinterPicker } from './PrinterPicker'
 import { SavedPrinters } from './SavedPrinters'
-import { NumInput, Panel, type OpenHelp } from './ui'
+import { ConfirmDialog, NumInput, Panel, type OpenHelp } from './ui'
 import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
 
 const SLICERS: { id: SlicerTarget; label: string }[] = [
@@ -53,9 +56,28 @@ export function PrinterPanel({
   // The catalog doesn't change, so the picker's filtering can rely on one list.
   const allGroups = useMemo(() => printersByBrand('all'), [])
 
+  const hidden = useHiddenSlicers()
+  /** A printer whose maker's slicer is hidden in Preferences: ask before using it. */
+  const [askSlicer, setAskSlicer] = useState<{
+    id: string
+    brand: string
+    own: SlicerTarget
+    fallback: SlicerTarget
+  } | null>(null)
+
   const choosePrinter = (id: string) => {
-    store.setPrinterId(id)
-    const slicer = printerSlicer(id, store.slicerTarget, store.customProfiles)
+    const own = printerSlicer(id, store.slicerTarget, store.customProfiles)
+    if (own !== store.slicerTarget && hidden.includes(own)) {
+      const fallback = shownPrinterSlicer(id, store.slicerTarget, store.customProfiles, hidden)
+      const brand = findPrinter(id, own, store.customProfiles)?.brand ?? 'This'
+      setAskSlicer({ id, brand, own, fallback })
+      return
+    }
+    applyPrinter(id, own)
+  }
+
+  const applyPrinter = (id: string, slicer: SlicerTarget) => {
+    store.setPrinterId(id, slicer)
     const p = findPrinter(id, slicer, store.customProfiles)
     if (!p || !geometry) return
     // As it prints: in its print orientation, at its current scale.
@@ -79,7 +101,8 @@ export function PrinterPanel({
       />
       <p className="hint">Slicer (the 3MF opens as a project there; picking a printer picks its maker's, else Orca)</p>
       <div className="mode-row" role="group" aria-label="Slicer">
-        {SLICERS.map((s) => (
+        {/* The slicer in use stays, even if hidden (an older project, a saved printer). */}
+        {SLICERS.filter((s) => !hidden.includes(s.id) || s.id === store.slicerTarget).map((s) => (
           <button
             key={s.id}
             type="button"
@@ -124,6 +147,40 @@ export function PrinterPanel({
               }.`}
         </p>
       )}
+      <ConfirmDialog
+        open={!!askSlicer}
+        title={askSlicer ? `Turn on ${SLICER_NAMES[askSlicer.own]}?` : ''}
+        confirmLabel={askSlicer ? `Turn on ${SLICER_NAMES[askSlicer.own]}` : ''}
+        onConfirm={() => {
+          if (!askSlicer) return
+          setSlicerShown(askSlicer.own, true)
+          setAskSlicer(null)
+          applyPrinter(askSlicer.id, askSlicer.own)
+        }}
+        onCancel={() => setAskSlicer(null)}
+        alternative={
+          askSlicer && askSlicer.fallback !== askSlicer.own
+            ? {
+                label: `Use ${SLICER_NAMES[askSlicer.fallback]}`,
+                onSelect: () => {
+                  setAskSlicer(null)
+                  applyPrinter(askSlicer.id, askSlicer.fallback)
+                },
+              }
+            : undefined
+        }
+      >
+        {askSlicer && (
+          <p>
+            {askSlicer.brand} printers open in {SLICER_NAMES[askSlicer.own]}, which is hidden in
+            Preferences. Turn it on and use it for this printer
+            {askSlicer.fallback !== askSlicer.own
+              ? `, or use ${SLICER_NAMES[askSlicer.fallback]} instead`
+              : ''}
+            ?
+          </p>
+        )}
+      </ConfirmDialog>
       <CustomPrinters store={store} />
       <p className="hint">Nozzle</p>
       <div className="mode-row" role="group" aria-label="Nozzle">

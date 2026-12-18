@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
-import { useGoogleFontsAllowed } from '../hooks/usePreferences'
-import { setGoogleFontsAllowed } from '../lib/preferences'
+import { useGoogleFontsAllowed, useHiddenSlicers } from '../hooks/usePreferences'
+import { setGoogleFontsAllowed, setSlicerShown } from '../lib/preferences'
+import { SLICER_NAMES, SLICER_TARGETS } from '../types'
 
 /**
  * File › Preferences…: choices for this browser that aren't part of a
@@ -10,6 +11,8 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const googleFonts = useGoogleFontsAllowed()
+  const hidden = useHiddenSlicers()
+  const shownCount = SLICER_TARGETS.length - hidden.length
 
   useEffect(() => {
     const d = ref.current
@@ -40,6 +43,28 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
           }}
         >
           <h2 id={titleId}>Preferences</h2>
+          <fieldset className="plain-fieldset preferences-group">
+            <legend>Slicers</legend>
+            {SLICER_TARGETS.map((t) => {
+              const shown = !hidden.includes(t)
+              return (
+                <label key={t} className="inline-label">
+                  <input
+                    type="checkbox"
+                    checked={shown}
+                    // One slicer always stays, or there would be nothing to export for.
+                    disabled={shown && shownCount === 1}
+                    onChange={(e) => setSlicerShown(t, e.target.checked)}
+                  />
+                  {SLICER_NAMES[t]}
+                </label>
+              )
+            })}
+            <p className="hint">
+              Untick the slicers you don't use to hide them in the Printer panel. Picking a printer
+              whose maker's slicer is hidden asks whether to turn it on.
+            </p>
+          </fieldset>
           <fieldset className="plain-fieldset preferences-group">
             <legend>Privacy</legend>
             <label className="inline-label">

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { allPrinters, filterPrinterGroups, findPrinter, NO_PRINTER, PRINTER_CATALOG, printerMatches, printerSlicer, printersByBrand } from './printerProfiles'
+import { allPrinters, filterPrinterGroups, findPrinter, NO_PRINTER, PRINTER_CATALOG, printerMatches, printerSlicer, printersByBrand, shownPrinterSlicer } from './printerProfiles'
 import type { PrinterProfile } from './printerProfiles'
 import { SLICER_TARGETS } from '../types'
 
@@ -21,6 +21,27 @@ for (const current of SLICER_TARGETS) {
   assert.equal(printerSlicer('no-such-printer', current), current)
   const custom = { id: 'custom-1' } as PrinterProfile
   assert.equal(printerSlicer('custom-1', current, [custom]), current)
+}
+
+// Slicers hidden in Preferences: a printer whose own slicer is hidden goes to
+// the current slicer when that has a preset for it, else Orca, else any shown one.
+{
+  const x1 = idOf('Bambu X1 Carbon')
+  assert.equal(shownPrinterSlicer(x1, 'orca', [], []), 'bambu', 'nothing hidden: its own')
+  assert.equal(shownPrinterSlicer(x1, 'orca', [], ['bambu']), 'orca')
+  assert.equal(shownPrinterSlicer(x1, 'prusa', [], ['bambu']), 'prusa', 'the current one first')
+  assert.equal(shownPrinterSlicer(x1, 'prusa', [], ['bambu', 'prusa']), 'orca')
+  // The fallback always has a preset for the printer.
+  for (const s of SLICER_TARGETS) {
+    const hidden = SLICER_TARGETS.filter((t) => t !== s)
+    const got = shownPrinterSlicer(x1, 'orca', [], hidden)
+    if (got !== 'bambu') assert.ok(findPrinter(x1, got), `X1 Carbon in ${got}`)
+  }
+  // A maker without its own slicer, with Orca hidden: a shown slicer that has it.
+  const creality = PRINTER_CATALOG.find((c) => c.brand === 'Creality')!.id
+  const got = shownPrinterSlicer(creality, 'bambu', [], ['orca'])
+  assert.notEqual(got, 'orca')
+  assert.ok(findPrinter(creality, got), `Creality in ${got}`)
 }
 
 // Every printer in the menu is found in the slicer picking it switches to,

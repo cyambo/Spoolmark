@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {
   GOOGLE_FONTS_KEY,
+  HIDDEN_SLICERS_KEY,
+  hiddenSlicers,
+  setSlicerShown,
   googleFontsAllowed,
   setGoogleFontsAllowed,
   subscribePreferences,
@@ -51,5 +54,31 @@ setGoogleFontsAllowed(false, null)
 assert.equal(googleFontsAllowed(null), false)
 setGoogleFontsAllowed(true, null)
 assert.equal(googleFontsAllowed(null), true)
+
+// Slicers: all shown by default; hiding keeps the catalog order.
+{
+  const st = memoryStorage()
+  assert.deepEqual(hiddenSlicers(st), [])
+  assert.equal(setSlicerShown('prusa', false, st), true)
+  assert.equal(setSlicerShown('bambu', false, st), true)
+  assert.deepEqual(hiddenSlicers(st), ['bambu', 'prusa'])
+  // The same value gives the same array (a stable snapshot for React).
+  assert.equal(hiddenSlicers(st), hiddenSlicers(st))
+  // The last shown slicer can't be hidden.
+  assert.equal(setSlicerShown('snapmaker', false, st), true)
+  assert.equal(setSlicerShown('orca', false, st), false)
+  assert.deepEqual(hiddenSlicers(st), ['bambu', 'snapmaker', 'prusa'])
+  // Showing them again; with none hidden the key goes.
+  for (const t of ['bambu', 'snapmaker', 'prusa'] as const) setSlicerShown(t, true, st)
+  assert.deepEqual(hiddenSlicers(st), [])
+  assert.equal(st.getItem(HIDDEN_SLICERS_KEY), null)
+  // Broken or impossible values hide nothing.
+  st.setItem(HIDDEN_SLICERS_KEY, '{nope')
+  assert.deepEqual(hiddenSlicers(st), [])
+  st.setItem(HIDDEN_SLICERS_KEY, JSON.stringify(['orca', 'bambu', 'snapmaker', 'prusa']))
+  assert.deepEqual(hiddenSlicers(st), [])
+  st.setItem(HIDDEN_SLICERS_KEY, JSON.stringify(['cura', 'bambu']))
+  assert.deepEqual(hiddenSlicers(st), ['bambu'])
+}
 
 console.log('preferences: ok')

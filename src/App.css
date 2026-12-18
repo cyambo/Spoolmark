@@ -1432,7 +1432,11 @@ input[type='color'] {
 }
 
 .preferences-group .hint {
-  margin: 0 0 0 1.6rem;
+  margin: 0.15rem 0 0 1.6rem;
+}
+
+.preferences-group + .preferences-group {
+  margin-top: 0.4rem;
 }
 
 .preferences-group legend {

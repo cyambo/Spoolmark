@@ -444,3 +444,63 @@ test('Preferences can turn Google Fonts off for text stickers', async ({ page })
   expect(google).toEqual([])
   expect(errors).toEqual([])
 })
+
+test('hiding a slicer in Preferences, and picking a printer that uses it', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const printerMenu = page.locator('#export-printer')
+  const pick = async (search: string, label: string) => {
+    await printerMenu.click()
+    await printerMenu.fill(search)
+    await page
+      .getByRole('listbox', { name: 'Printers' })
+      .getByRole('option')
+      .filter({ hasText: new RegExp(`^${label}$`) })
+      .first()
+      .click()
+  }
+  const slicers = page.getByRole('group', { name: 'Slicer' })
+  const chip = (name: string) => slicers.getByRole('button', { name, exact: true })
+
+  // Hide Bambu Studio and PrusaSlicer; their chips go.
+  await menuCommand(page, 'File', 'Preferences')
+  const prefs = page.getByRole('dialog', { name: 'Preferences' })
+  await prefs.getByRole('checkbox', { name: 'Bambu Studio' }).uncheck()
+  await prefs.getByRole('checkbox', { name: 'PrusaSlicer' }).uncheck()
+  await prefs.getByRole('button', { name: 'Done' }).click()
+  await expect(chip('Bambu')).toHaveCount(0)
+  await expect(chip('Prusa')).toHaveCount(0)
+  await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
+
+  // A Bambu printer asks; keeping Orca picks the printer in Orca.
+  await pick('x1 carbon', 'Bambu X1 Carbon')
+  const ask = page.getByRole('dialog', { name: 'Turn on Bambu Studio?' })
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Use Orca Slicer' }).click()
+  await expect(ask).toBeHidden()
+  await expect(printerMenu).toHaveValue('Bambu X1 Carbon')
+  await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
+  await expect(chip('Bambu')).toHaveCount(0)
+
+  // Cancel leaves everything as it was.
+  await pick('a1 mini', 'Bambu A1 mini')
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(printerMenu).toHaveValue('Bambu X1 Carbon')
+
+  // Turning it on brings the chip back and switches to it.
+  await pick('a1 mini', 'Bambu A1 mini')
+  await ask.getByRole('button', { name: 'Turn on Bambu Studio' }).click()
+  await expect(chip('Bambu')).toHaveAttribute('aria-pressed', 'true')
+  await expect(printerMenu).toHaveValue('Bambu A1 mini')
+  await menuCommand(page, 'File', 'Preferences')
+  await expect(prefs.getByRole('checkbox', { name: 'Bambu Studio' })).toBeChecked()
+  await expect(prefs.getByRole('checkbox', { name: 'PrusaSlicer' })).not.toBeChecked()
+
+  // The last slicer shown can't be hidden.
+  await prefs.getByRole('checkbox', { name: 'Orca Slicer', exact: true }).uncheck()
+  await prefs.getByRole('checkbox', { name: 'Snapmaker Orca' }).uncheck()
+  await expect(prefs.getByRole('checkbox', { name: 'Bambu Studio' })).toBeDisabled()
+  await prefs.getByRole('button', { name: 'Done' }).click()
+
+  expect(errors).toEqual([])
+})

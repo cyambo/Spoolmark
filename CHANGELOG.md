@@ -4,7 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
-- **Preferences…** in the File menu. Its first setting, **Allow Google Fonts**, turns off the Google Fonts option for text stickers, so Spoolmark never contacts Google (the one outside service it can reach). It is on unless you turn it off.
+- **Preferences…** in the File menu. Its first setting, **Allow Google Fonts**, turns off the Google Fonts option for text stickers, so Spoolmark never contacts Google (the one outside service it can reach). It is on unless you turn it off. Under **Slicers**, untick the ones you don't use to hide them in the Printer panel; picking a printer whose maker's slicer is hidden (a Bambu Lab printer with Bambu Studio hidden) asks whether to turn it on or use one of yours.
 - **File**, **Edit**, **View** and **Help** menus float as pills at the top left of the 3D view. They hold the project, sticker, view and help commands with the shortcuts those already have; on a Mac, Redo shows as ⇧⌘Z. **Undo**, **Redo** and **Full color** moved into them (Edit and View), so their buttons over the view are gone; the sidebar keeps its buttons for now.
 - The bed in the 3D view has a hole exactly the model's shape when you look from below, so you can see the model's bottom and place stickers on it. From above the bed is whole.
 - In dark mode the bed in the 3D view is lighter, so it stands out from the background.

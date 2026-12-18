@@ -326,7 +326,7 @@ export function Reason({ children }: { children: ReactNode }) {
 
 /**
  * A modal yes / no question. Cancel (focused first), Esc and a click outside
- * all answer no.
+ * all answer no. `alternative` adds a third answer between the two.
  */
 export function ConfirmDialog({
   open,
@@ -334,6 +334,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCancel,
+  alternative,
   children,
 }: {
   open: boolean
@@ -341,6 +342,7 @@ export function ConfirmDialog({
   confirmLabel: string
   onConfirm: () => void
   onCancel: () => void
+  alternative?: { label: string; onSelect: () => void }
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -378,6 +380,11 @@ export function ConfirmDialog({
             <button type="button" className="btn ghost" autoFocus onClick={onCancel}>
               Cancel
             </button>
+            {alternative && (
+              <button type="button" className="btn ghost" onClick={alternative.onSelect}>
+                {alternative.label}
+              </button>
+            )}
             <button type="submit" className="btn primary">
               {confirmLabel}
             </button>
