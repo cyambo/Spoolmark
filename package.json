@@ -20,7 +20,8 @@
     "test:e2e": "playwright test",
     "test:slicer": "playwright test e2e/slicer.spec.ts",
     "fixtures:models": "tsx scripts/make-test-models.ts",
-    "test-prints": "tsx scripts/make-test-prints.ts"
+    "test-prints": "tsx scripts/make-test-prints.ts",
+    "share-image": "tsx scripts/make-share-image.ts"
   },
   "dependencies": {
     "@fontsource-variable/sora": "^5.3.1",
