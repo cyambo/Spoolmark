@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- Filaments that neither the model nor any sticker prints with are tagged **Not used** in the Filaments panel, with a count above the list, so you can free their slot in the AMS or MMU.
 - Links to spoolmark.com shared in chat apps and social sites show a preview card: the Spoolmark logo and wordmark, with a one-line description.
 - Drag the selected sticker in the 3D view to move it. A see-through copy shows where it will land, and the move undoes in one step. Before, the only way to move a sticker was **Move** (R) and then a click on the model.
 - Parts of a sticker that match the object filament now print nothing only where they reach the sticker's edge or a clear part of the image. Enclosed ones (white foam, a highlight) print in the object filament at full height, so they no longer leave pits in the sticker's top.

@@ -20,6 +20,8 @@ export interface BugReportInfo {
   /** Stickers with Brightness / Contrast / Saturation set. */
   adjustedStickerCount?: number
   filamentCount: number
+  /** Filaments neither the model nor any sticker prints with. */
+  unusedFilamentCount?: number
   userAgent: string
   webSerial: boolean
   location: string
@@ -41,7 +43,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
         ]
       : [`Layer height: ${info.layerHeightMm} mm`]),
     ...(info.changeSeconds != null ? [`Seconds per change: ${info.changeSeconds} (set by user)`] : []),
-    `Filaments: ${info.filamentCount}`,
+    `Filaments: ${info.filamentCount}${info.unusedFilamentCount ? `, ${info.unusedFilamentCount} not used` : ''}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
     `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}`,
   ]

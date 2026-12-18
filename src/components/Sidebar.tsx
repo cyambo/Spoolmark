@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
+import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
@@ -69,6 +70,23 @@ export function Sidebar({
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
   const td1 = useTd1Scan(store)
+  const print = useMemo(
+    () =>
+      buildDirectionForStore({
+        printUp: store.printUp,
+        slicerTarget: store.slicerTarget,
+        layerHeightMm: store.layerHeightMm,
+        mixSublayers: store.mixSublayers,
+      }).print,
+    [store.printUp, store.slicerTarget, store.layerHeightMm, store.mixSublayers],
+  )
+  const unusedFilaments = useUnusedFilaments({
+    stickers: store.stickers,
+    geometry,
+    filaments: store.filaments,
+    objectFilament,
+    print,
+  })
 
   return (
     <>
@@ -101,7 +119,13 @@ export function Sidebar({
           onOpenExamples={onOpenExamples}
         />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
-        <FilamentsPanel store={store} objectFilament={objectFilament} td1={td1} onHelp={onOpenHelp} />
+        <FilamentsPanel
+          store={store}
+          objectFilament={objectFilament}
+          td1={td1}
+          unusedIds={unusedFilaments}
+          onHelp={onOpenHelp}
+        />
         <TooManyFilamentsDialog store={store} />
         <SaveFilamentsDialog store={store} />
         <ColourPickDialog
@@ -129,6 +153,7 @@ export function Sidebar({
         />
         <SystemPanel
           store={store}
+          unusedFilamentCount={unusedFilaments.length}
           onHelp={onOpenHelp}
           themePreference={themePreference}
           onThemePreference={onThemePreference}
@@ -144,11 +169,13 @@ export function Sidebar({
  */
 function SystemPanel({
   store,
+  unusedFilamentCount,
   onHelp,
   themePreference,
   onThemePreference,
 }: {
   store: AppStore
+  unusedFilamentCount: number
   onHelp: OpenHelp
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
@@ -220,6 +247,7 @@ function SystemPanel({
             stickerCount: store.stickers.length,
             adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
             filamentCount: store.filaments.length,
+            unusedFilamentCount,
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
             location: window.location.origin + window.location.pathname,
