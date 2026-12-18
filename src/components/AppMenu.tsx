@@ -26,6 +26,7 @@ export function AppMenu({
   onThemePreference,
   onOpenHelp,
   onStartTour,
+  onStartSetup,
   onOpenExamples,
   onOpenPreferences,
 }: {
@@ -36,6 +37,8 @@ export function AppMenu({
   onThemePreference: (next: ThemePreference) => void
   onOpenHelp: (topic?: HelpTopicId) => void
   onStartTour: () => void
+  /** Opens the first-visit setup again (printer, filaments, fonts). */
+  onStartSetup: () => void
   onOpenExamples: () => void
   onOpenPreferences: () => void
 }) {
@@ -175,6 +178,7 @@ export function AppMenu({
         { kind: 'action', label: 'Help', shortcut: shortcut('help'), onSelect: () => onOpenHelp() },
         { kind: 'action', label: 'Shortcuts', onSelect: () => onOpenHelp('keys') },
         { kind: 'action', label: 'Take the tour', onSelect: onStartTour },
+        { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
         { kind: 'separator' },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
         {

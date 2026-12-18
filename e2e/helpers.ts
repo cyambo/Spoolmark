@@ -18,9 +18,14 @@ export function watchErrors(page: Page) {
 }
 
 export async function openApp(page: Page) {
-  // Skip the first-visit notices and the tour.
+  // Skip the first-visit notices, the setup and the tour.
   await page.addInitScript(() => {
-    for (const key of ['spoolmark.alphaNoticeSeen', 'spoolmark.mobileNoticeSeen', 'spoolmark.tourSeen']) {
+    for (const key of [
+      'spoolmark.alphaNoticeSeen',
+      'spoolmark.mobileNoticeSeen',
+      'spoolmark.setupSeen',
+      'spoolmark.tourSeen',
+    ]) {
       localStorage.setItem(key, '1')
     }
   })

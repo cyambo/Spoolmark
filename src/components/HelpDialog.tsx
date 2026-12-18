@@ -133,9 +133,19 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             open on this browser.
           </p>
           <p className="hint">
+            <strong>Set up</strong> (at the top of this screen) asks for your printer and slicer,
+            your filaments and whether Google Fonts may be used, one step at a time, with the same
+            controls as the Printer and Filaments panels. It runs on your first visit, after the
+            welcome notice. <strong>Next</strong> going on from the filaments step counts them as
+            yours, as <strong>These are my filaments</strong> does. <strong>Skip setup</strong> or{' '}
+            <kbd>Esc</kbd> goes straight to the tour. The last step offers{' '}
+            <strong>Take the tour</strong>, <strong>Open a model</strong> or{' '}
+            <strong>Try an example</strong>.
+          </p>
+          <p className="hint">
             <strong>Take the tour</strong> (at the top of this screen) walks through the panels one
-            at a time. It runs on your first visit; <strong>Skip tour</strong> or <kbd>Esc</kbd>{' '}
-            ends it at any step, and <kbd>←</kbd> <kbd>→</kbd> step back and forward.
+            at a time. It runs on your first visit, after the setup; <strong>Skip tour</strong> or{' '}
+            <kbd>Esc</kbd> ends it at any step, and <kbd>←</kbd> <kbd>→</kbd> step back and forward.
           </p>
           <p className="hint">
             <strong>Size (mm)</strong> in the Model panel shows the model's width × depth × height
@@ -538,8 +548,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Fonts for new text stickers: built-in, any font installed on your computer, a font file
-            you pick, or a Google Font loaded on request (unless Google Fonts are turned off in{' '}
-            <strong>Preferences</strong>).
+            you pick, or a Google Font loaded on request (unless Google Fonts are turned off in the
+            setup or in <strong>Preferences</strong>).
           </li>
         </ul>
       )
@@ -846,8 +856,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Reset Spoolmark</strong> forgets everything Spoolmark has saved in this browser
-            (your filaments, My filaments, printers, theme, panel layout, and the welcome and tour
-            flags) and the autosaved project, then reloads the page, closing the current model. It
+            (your filaments, My filaments, printers, theme, panel layout, Preferences, and the
+            welcome, setup and tour flags) and the autosaved project, then reloads the page, closing the current model. It
             asks first and cannot be undone.
           </li>
           <li>
@@ -914,6 +924,7 @@ export function HelpDialog({
   topic: openAt,
   onClose,
   onStartTour,
+  onStartSetup,
 }: {
   open: boolean
   /** The topic to show when it opens (Getting started if not given). */
@@ -921,6 +932,8 @@ export function HelpDialog({
   onClose: () => void
   /** Closes help and starts the guided tour. */
   onStartTour?: () => void
+  /** Closes help and opens the setup (printer, filaments, fonts). */
+  onStartSetup?: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [topic, setTopic] = useState<HelpTopicId>(openAt ?? 'start')
@@ -952,6 +965,11 @@ export function HelpDialog({
         <div className="help-dialog-body">
           <header className="help-dialog-head">
             <h2 id="help-dialog-title">Help</h2>
+            {onStartSetup && (
+              <button type="button" className="btn ghost help-tour-button" onClick={onStartSetup}>
+                Set up
+              </button>
+            )}
             {onStartTour && (
               <button type="button" className="btn ghost help-tour-button" onClick={onStartTour}>
                 Take the tour
