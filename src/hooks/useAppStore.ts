@@ -547,12 +547,14 @@ export function useAppStore() {
    * Bambu Lab printer, Orca for one whose maker has no slicer Spoolmark
    * writes for; see printerSlicer). NO_PRINTER and custom printers keep the
    * slicer. A printer keeps the setup last chosen for it, or starts on the
-   * smallest that holds the filaments loaded now.
+   * smallest that holds the filaments loaded now. `slicer` overrides that
+   * choice: the user kept a shown slicer rather than turn on the maker's
+   * hidden one (Preferences).
    */
-  const setPrinterId = (id: string) => {
+  const setPrinterId = (id: string, slicerOverride?: SlicerTarget) => {
     recordSettings('printer')
     rememberPrinterUndo()
-    const slicer = printerSlicer(id, slicerTarget, customProfiles)
+    const slicer = slicerOverride ?? printerSlicer(id, slicerTarget, customProfiles)
     setSlicerTargetState(slicer)
     setPrinterChoice((prev) => ({ ...prev, [slicer]: id }))
     const p = findPrinter(id, slicer, customProfiles)

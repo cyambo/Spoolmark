@@ -1,11 +1,9 @@
 /**
  * A first visit: the welcome notice, the setup (printer and slicer,
- * filaments, Google Fonts, where to start), then the tour. And the Google
- * Fonts switch, which keeps the text sticker form from reaching Google until
- * the user allows it.
+ * filaments, Google Fonts, where to start), then the tour.
  */
 import { expect, test } from '@playwright/test'
-import { loadModel, openApp, watchErrors } from './helpers.ts'
+import { menuCommand, watchErrors } from './helpers.ts'
 
 test('first visit: notice, setup, then the tour', async ({ page }) => {
   const errors = watchErrors(page)
@@ -34,8 +32,7 @@ test('first visit: notice, setup, then the tour', async ({ page }) => {
   await expect(page.locator('.sidebar .setup-callout')).toHaveCount(0)
 
   const fonts = page.getByRole('dialog', { name: 'Fonts from Google' })
-  await expect(fonts.getByRole('radio', { name: /Don't use Google Fonts/ })).toBeChecked()
-  await fonts.getByRole('radio', { name: /Allow Google Fonts/ }).check()
+  await fonts.getByRole('radio', { name: /Don't use Google Fonts/ }).check()
   await fonts.getByRole('button', { name: 'Next' }).click()
 
   await page.getByRole('dialog', { name: "You're set up" }).getByRole('button', { name: 'Take the tour' }).click()
@@ -44,7 +41,7 @@ test('first visit: notice, setup, then the tour', async ({ page }) => {
 
   const saved = await page.evaluate(() => ({ ...localStorage }))
   expect(saved['spoolmark.setupSeen']).toBe('1')
-  expect(saved['spoolmark-google-fonts']).toBe('1')
+  expect(saved['spoolmark-google-fonts']).toBe('off')
 
   // Next visit: none of it again.
   await page.reload()
@@ -82,29 +79,32 @@ test('returning users skip the setup; Help can open it', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Your printer and slicer' })).toBeVisible()
   await page.getByRole('button', { name: 'Skip setup' }).click()
   await expect(page.getByRole('dialog', { name: 'Welcome to Spoolmark' })).toBeVisible()
+  await page.getByRole('button', { name: 'Skip tour' }).click()
+
+  // And from the Help menu.
+  await menuCommand(page, 'Help', 'Set up')
+  await expect(page.getByRole('dialog', { name: 'Your printer and slicer' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
-test('Google Fonts stay off until allowed', async ({ page }) => {
+test('the setup asks about Google Fonts with the Preferences switch', async ({ page }) => {
   const errors = watchErrors(page)
-  const googleRequests: string[] = []
-  page.on('request', (r) => {
-    if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) googleRequests.push(r.url())
-  })
-  await openApp(page)
-  await loadModel(page)
-  await page.getByRole('button', { name: 'Add text sticker' }).click()
-  await page.getByRole('combobox', { name: 'Font', exact: true }).selectOption('google')
-  await expect(page.getByLabel('Google Fonts family')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Allow Google Fonts' }).click()
-  await expect(page.getByLabel('Google Fonts family')).toBeVisible()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Got it' }).click()
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next' }).click()
+  const fonts = page.getByRole('dialog', { name: 'Fonts from Google' })
+  // On unless turned off, as in Preferences.
+  await expect(fonts.getByRole('radio', { name: /Allow Google Fonts/ })).toBeChecked()
+  await fonts.getByRole('radio', { name: /Don't use Google Fonts/ }).check()
+  expect(await page.evaluate(() => localStorage.getItem('spoolmark-google-fonts'))).toBe('off')
+  await fonts.getByRole('button', { name: 'Next' }).click()
+  // Open a model goes straight to the file picker.
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open a model' }).click()
+  await chooser
 
-  // The System panel shows the same switch, and turning it off there hides the field.
-  await page.locator('[data-panel="system"] .panel-toggle').click()
-  const toggle = page.getByRole('checkbox', { name: /Allow Google Fonts/ })
-  await expect(toggle).toBeChecked()
-  await toggle.uncheck()
-  await expect(page.getByLabel('Google Fonts family')).toHaveCount(0)
-  expect(googleRequests).toEqual([])
+  await menuCommand(page, 'File', 'Preferences')
+  const prefs = page.getByRole('dialog', { name: 'Preferences' })
+  await expect(prefs.getByRole('checkbox', { name: 'Allow Google Fonts' })).not.toBeChecked()
   expect(errors).toEqual([])
 })

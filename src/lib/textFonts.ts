@@ -3,12 +3,12 @@
  * system, and Google Fonts fetched on demand.
  *
  * Google Fonts are the only part of the app that reaches a third-party
- * server, and only when the user has allowed them (googleFontsSetting.ts)
- * and asks to load one.
+ * server, and only when the user asks to load one and hasn't turned them off
+ * in Preferences.
  */
 
 import type { TextFontSource } from '../types'
-import { readGoogleFontsAllowed } from './googleFontsSetting'
+import { googleFontsAllowed } from './preferences'
 
 export type { TextFontSource }
 
@@ -186,9 +186,11 @@ function appendStylesheet(href: string): Promise<HTMLLinkElement> {
  * until the browser can draw with it. Rejects if Google has no such family.
  */
 export function loadGoogleFont(name: string): Promise<void> {
-  // The form hides Load while they are off; this keeps any other caller from
-  // reaching Google without the user's say-so.
-  if (!readGoogleFontsAllowed()) return Promise.reject(new Error('Google Fonts are turned off'))
+  // Checked here, where the request is made, so no caller can reach Google
+  // while the user has it turned off.
+  if (!googleFontsAllowed()) {
+    return Promise.reject(new Error('Google Fonts are turned off in Preferences (File menu)'))
+  }
   const family = cleanFontFamily(name)
   if (!family) return Promise.reject(new Error('Enter a font name'))
   const cached = googleLoads.get(family)

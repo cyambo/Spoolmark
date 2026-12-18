@@ -4,12 +4,10 @@ import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import type { ThemePreference } from '../hooks/useTheme'
-import { useGoogleFonts } from '../hooks/useGoogleFonts'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
-import { clearSpoolmarkStorage } from '../lib/resetApp'
-import { clearAutosave } from '../lib/autosave'
 import { isWebSerialSupported } from '../lib/td1s'
+import { useGoogleFontsAllowed, useHiddenSlicers } from '../hooks/usePreferences'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel } from './sidebar/FilamentsPanel'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -24,6 +22,7 @@ import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
 import { BrandLogo } from './BrandLogo'
+import { resetSpoolmark } from './appActions'
 import type { AutosaveState } from '../hooks/useAutosave'
 import { isNeutralAdjust } from '../lib/imageAdjust'
 
@@ -181,7 +180,8 @@ function SystemPanel({
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
 }) {
-  const [googleFonts, setGoogleFonts] = useGoogleFonts()
+  const googleFonts = useGoogleFontsAllowed()
+  const hiddenSlicers = useHiddenSlicers()
   return (
     <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
       {store.status ? (
@@ -207,31 +207,11 @@ function SystemPanel({
           </button>
         ))}
       </div>
-      <label className="inline-label layer-check">
-        <input
-          type="checkbox"
-          checked={googleFonts}
-          onChange={(e) => setGoogleFonts(e.target.checked)}
-        />
-        Allow Google Fonts (for text stickers)
-      </label>
       <button
         type="button"
         className="btn ghost danger tiny system-reset"
         title="Forget every saved setting, filament and printer in this browser and start fresh"
-        onClick={() => {
-          if (
-            window.confirm(
-              'Reset Spoolmark? This forgets your filaments, printers, theme, the Google Fonts choice and every other setting saved in this browser, and closes the current model and its autosave. This cannot be undone.',
-            )
-          ) {
-            clearSpoolmarkStorage()
-            // The autosaved project too, or the reload would reopen it.
-            void clearAutosave()
-              .catch(() => undefined)
-              .finally(() => window.location.reload())
-          }
-        }}
+        onClick={resetSpoolmark}
       >
         Reset Spoolmark
       </button>
@@ -243,6 +223,15 @@ function SystemPanel({
         {' · Built with Claude · '}
         <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
           Source code
+        </a>
+        {' · '}
+        <a
+          href="https://github.com/cyambo/Spoolmark/discussions"
+          target="_blank"
+          rel="noreferrer"
+          title="Ask a question, share a print or suggest an idea on GitHub"
+        >
+          Discussions
         </a>
         {' · '}
         <a
@@ -261,6 +250,7 @@ function SystemPanel({
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
             googleFonts,
+            hiddenSlicers,
             location: window.location.origin + window.location.pathname,
           })}
           target="_blank"

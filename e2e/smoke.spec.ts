@@ -6,7 +6,16 @@
 import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
-import { clickModel, download, loadModel, openApp, placeSticker, stickerCount, watchErrors } from './helpers.ts'
+import {
+  clickModel,
+  download,
+  loadModel,
+  menuCommand,
+  openApp,
+  placeSticker,
+  stickerCount,
+  watchErrors,
+} from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
   const errors = watchErrors(page)
@@ -20,7 +29,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
   await project.click()
   await expect(project).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
 
   // 3MF: the model plus at least one sticker part.
@@ -71,7 +80,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await page
-    .locator('input[type=file][accept^=".spoolmark"]')
+    .locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
     .setInputFiles(test.info().outputPath('saved.spoolmark'))
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
@@ -97,9 +106,9 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
   await expect.poll(() => stickerCount(page)).toBe(3)
   await page.getByRole('button', { name: 'Delete sticker' }).click()
   await expect.poll(() => stickerCount(page)).toBe(2)
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(() => stickerCount(page)).toBe(3)
-  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Redo')
   await expect.poll(() => stickerCount(page)).toBe(2)
   expect(errors).toEqual([])
 })
@@ -198,9 +207,9 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   const nozzle = page.getByRole('group', { name: 'Nozzle' })
   await nozzle.getByRole('button', { name: '0.6 mm' }).click()
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect(nozzle.getByRole('button', { name: '0.4 mm' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Redo')
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })
@@ -240,7 +249,7 @@ test('opening a project asks to save filaments that are not in My filaments', as
   const saved = await download(page, 'Save project')
   const file = test.info().outputPath('saved.spoolmark')
   fs.writeFileSync(file, saved.bytes)
-  const projectInput = page.locator('input[type=file][accept^=".spoolmark"]')
+  const projectInput = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
   const dialog = page.getByRole('dialog', { name: 'Save your filaments first?' })
 
   // The starter filaments are nothing to lose: the project opens straight away.
@@ -319,7 +328,7 @@ test('drag the selected sticker to move it, and undo the move in one step', asyn
   await page.mouse.up()
   await expect.poll(position).not.toBe(before)
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(position).toBe(before)
   expect(errors).toEqual([])
 })
@@ -362,5 +371,136 @@ test('a filament nothing prints with is tagged Not used', async ({ page }) => {
   await red.getByRole('button', { name: 'Remove filament' }).click()
   await expect(page.locator('.filament-unused')).toHaveCount(0)
   await expect(page.locator('.filament-unused-hint')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the menu bar runs sticker commands and works from the keyboard', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  expect(await stickerCount(page)).toBe(1)
+
+  // Edit › Duplicate sticker, then Undo, by the mouse.
+  const edit = page.getByRole('menuitem', { name: 'Edit', exact: true })
+  await edit.click()
+  await page.getByRole('menuitem', { name: /^Duplicate sticker/ }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  expect(await stickerCount(page)).toBe(2)
+  await menuCommand(page, 'Edit', 'Undo')
+  expect(await stickerCount(page)).toBe(1)
+
+  // Keyboard: ↓ opens Edit at its first item, → moves to View, Esc closes it
+  // without leaving anything else (Delete in a menu must not delete the sticker).
+  await edit.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menu')).toHaveCount(1)
+  await page.keyboard.press('Delete')
+  expect(await stickerCount(page)).toBe(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'View', exact: true })).toBeFocused()
+
+  // View › Dark sets the theme; a click outside closes an open menu.
+  await page.getByRole('menuitem', { name: 'View', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click()
+  await page.getByRole('menuitem', { name: 'View', exact: true }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
+  await page.locator('.sidebar-right').click({ position: { x: 20, y: 600 } })
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  expect(errors).toEqual([])
+})
+
+test('Preferences can turn Google Fonts off for text stickers', async ({ page }) => {
+  const errors = watchErrors(page)
+  const google: string[] = []
+  page.on('request', (r) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) google.push(r.url())
+  })
+  await openApp(page)
+  await loadModel(page)
+  await page.getByRole('button', { name: 'Add text sticker' }).click()
+  const fontSource = page.getByRole('combobox', { name: 'Font', exact: true })
+  await expect(fontSource.locator('option[value="google"]')).toHaveCount(1)
+
+  await menuCommand(page, 'File', 'Preferences')
+  const dialog = page.getByRole('dialog', { name: 'Preferences' })
+  const allow = dialog.getByRole('checkbox', { name: 'Allow Google Fonts' })
+  await expect(allow).toBeChecked()
+  await allow.uncheck()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+
+  // The option is gone from the open form, and the choice survives a reload.
+  await expect(fontSource.locator('option[value="google"]')).toHaveCount(0)
+  await page.reload()
+  await menuCommand(page, 'File', 'Preferences')
+  await expect(dialog.getByRole('checkbox', { name: 'Allow Google Fonts' })).not.toBeChecked()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+
+  expect(google).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('hiding a slicer in Preferences, and picking a printer that uses it', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const printerMenu = page.locator('#export-printer')
+  const pick = async (search: string, label: string) => {
+    await printerMenu.click()
+    await printerMenu.fill(search)
+    await page
+      .getByRole('listbox', { name: 'Printers' })
+      .getByRole('option')
+      .filter({ hasText: new RegExp(`^${label}$`) })
+      .first()
+      .click()
+  }
+  const slicers = page.getByRole('group', { name: 'Slicer' })
+  const chip = (name: string) => slicers.getByRole('button', { name, exact: true })
+
+  // Hide Bambu Studio and PrusaSlicer; their chips go.
+  await menuCommand(page, 'File', 'Preferences')
+  const prefs = page.getByRole('dialog', { name: 'Preferences' })
+  await prefs.getByRole('checkbox', { name: 'Bambu Studio' }).uncheck()
+  await prefs.getByRole('checkbox', { name: 'PrusaSlicer' }).uncheck()
+  await prefs.getByRole('button', { name: 'Done' }).click()
+  await expect(chip('Bambu')).toHaveCount(0)
+  await expect(chip('Prusa')).toHaveCount(0)
+  await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
+
+  // A Bambu printer asks; keeping Orca picks the printer in Orca.
+  await pick('x1 carbon', 'Bambu X1 Carbon')
+  const ask = page.getByRole('dialog', { name: 'Turn on Bambu Studio?' })
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Use Orca Slicer' }).click()
+  await expect(ask).toBeHidden()
+  await expect(printerMenu).toHaveValue('Bambu X1 Carbon')
+  await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
+  await expect(chip('Bambu')).toHaveCount(0)
+
+  // Cancel leaves everything as it was.
+  await pick('a1 mini', 'Bambu A1 mini')
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(printerMenu).toHaveValue('Bambu X1 Carbon')
+
+  // Turning it on brings the chip back and switches to it.
+  await pick('a1 mini', 'Bambu A1 mini')
+  await ask.getByRole('button', { name: 'Turn on Bambu Studio' }).click()
+  await expect(chip('Bambu')).toHaveAttribute('aria-pressed', 'true')
+  await expect(printerMenu).toHaveValue('Bambu A1 mini')
+  await menuCommand(page, 'File', 'Preferences')
+  await expect(prefs.getByRole('checkbox', { name: 'Bambu Studio' })).toBeChecked()
+  await expect(prefs.getByRole('checkbox', { name: 'PrusaSlicer' })).not.toBeChecked()
+
+  // The last slicer shown can't be hidden.
+  await prefs.getByRole('checkbox', { name: 'Orca Slicer', exact: true }).uncheck()
+  await prefs.getByRole('checkbox', { name: 'Snapmaker Orca' }).uncheck()
+  await expect(prefs.getByRole('checkbox', { name: 'Bambu Studio' })).toBeDisabled()
+  await prefs.getByRole('button', { name: 'Done' }).click()
+
   expect(errors).toEqual([])
 })

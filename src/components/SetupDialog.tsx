@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { useGoogleFonts } from '../hooks/useGoogleFonts'
+import { useGoogleFontsAllowed } from '../hooks/usePreferences'
+import { setGoogleFontsAllowed } from '../lib/preferences'
 import { FilamentSettings } from './sidebar/FilamentsPanel'
 import { PrinterSettings } from './sidebar/PrinterPanel'
 import type { OpenHelp } from './sidebar/ui'
@@ -136,8 +137,8 @@ export function SetupDialog({
             {step === 'start' && (
               <>
                 <p className="setup-lead">
-                  Everything here is in the Printer and Filaments panels, and Google Fonts is in the{' '}
-                  <strong>System</strong> panel, so you can change it any time. Where would you like
+                  Everything here is in the Printer and Filaments panels, and Google Fonts is in{' '}
+                  <strong>Preferences…</strong> (File menu), so you can change it any time. Where would you like
                   to start?
                 </p>
                 <div className="setup-start">
@@ -186,9 +187,13 @@ export function SetupDialog({
   )
 }
 
-/** Ask once whether Spoolmark may download fonts from Google Fonts. */
+/**
+ * Ask once whether Spoolmark may download fonts from Google Fonts: the same
+ * switch as Allow Google Fonts in Preferences, shown with its current value.
+ */
 function FontsStep() {
-  const [allowed, setAllowed] = useGoogleFonts()
+  const allowed = useGoogleFontsAllowed()
+  const setAllowed = setGoogleFontsAllowed
   return (
     <>
       <p className="setup-lead">
@@ -202,7 +207,9 @@ function FontsStep() {
           <input type="radio" name="setup-google-fonts" checked={!allowed} onChange={() => setAllowed(false)} />
           <span>
             <strong>Don't use Google Fonts</strong>
-            <span className="hint">Spoolmark never contacts Google. You can turn it on later.</span>
+            <span className="hint">
+              Spoolmark never contacts Google. Preferences (File menu) can turn it on later.
+            </span>
           </span>
         </label>
         <label className="setup-choice">

@@ -1,0 +1,225 @@
+import { useRef } from 'react'
+import type { AppStore } from '../hooks/useAppStore'
+import type { ThemePreference } from '../hooks/useTheme'
+import { shortcut } from '../lib/shortcuts'
+import {
+  canSaveProject,
+  MODEL_ACCEPT,
+  openModelFile,
+  PROJECT_ACCEPT,
+  resetSpoolmark,
+  saveProject,
+} from './appActions'
+import type { HelpTopicId } from './HelpDialog'
+import { MenuBar, type Menu } from './MenuBar'
+
+/**
+ * The app's File / Edit / View / Help menus. Every item runs a command the
+ * sidebar or a shortcut already has, and shows only shortcuts the app
+ * already handles.
+ */
+export function AppMenu({
+  store,
+  fullColor,
+  onFullColorChange,
+  themePreference,
+  onThemePreference,
+  onOpenHelp,
+  onStartTour,
+  onStartSetup,
+  onOpenExamples,
+  onOpenPreferences,
+}: {
+  store: AppStore
+  fullColor: boolean
+  onFullColorChange: (fullColor: boolean) => void
+  themePreference: ThemePreference
+  onThemePreference: (next: ThemePreference) => void
+  onOpenHelp: (topic?: HelpTopicId) => void
+  onStartTour: () => void
+  /** Opens the first-visit setup again (printer, filaments, fonts). */
+  onStartSetup: () => void
+  onOpenExamples: () => void
+  onOpenPreferences: () => void
+}) {
+  const modelInput = useRef<HTMLInputElement>(null)
+  const projectInput = useRef<HTMLInputElement>(null)
+  const sel = store.selectedSticker
+  const hasProject = canSaveProject(store)
+
+  const menus: Menu[] = [
+    {
+      id: 'file',
+      label: 'File',
+      items: [
+        {
+          kind: 'action',
+          label: 'New project…',
+          disabled: !hasProject,
+          title: 'Start over with no model and no stickers. Filaments and printer setup stay.',
+          onSelect: () => store.requestNewProject(),
+        },
+        { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
+        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
+        { kind: 'separator' },
+        { kind: 'action', label: 'Open project…', onSelect: () => projectInput.current?.click() },
+        {
+          kind: 'action',
+          label: 'Save project',
+          disabled: !hasProject,
+          onSelect: () => saveProject(store),
+        },
+        { kind: 'separator' },
+        { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
+        {
+          kind: 'action',
+          label: 'Reset Spoolmark…',
+          title: 'Forget every saved setting, filament and printer in this browser and start fresh',
+          onSelect: resetSpoolmark,
+        },
+      ],
+    },
+    {
+      id: 'edit',
+      label: 'Edit',
+      items: [
+        {
+          kind: 'action',
+          label: 'Undo',
+          shortcut: shortcut('undo'),
+          disabled: !store.canUndo,
+          onSelect: store.undo,
+        },
+        {
+          kind: 'action',
+          label: 'Redo',
+          shortcut: shortcut('redo'),
+          disabled: !store.canRedo,
+          onSelect: store.redo,
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          label: 'Duplicate sticker',
+          shortcut: shortcut('duplicate'),
+          disabled: !sel,
+          onSelect: () => sel && store.duplicateSticker(sel.id),
+        },
+        {
+          kind: 'action',
+          label: 'Move sticker',
+          shortcut: shortcut('reposition'),
+          disabled: !sel || !store.modelUrl || store.placeMode,
+          onSelect: () => sel && store.beginRepositionSticker(sel.id),
+        },
+        {
+          kind: 'action',
+          label: sel?.hidden ? 'Show sticker' : 'Hide sticker',
+          shortcut: shortcut('hide'),
+          disabled: !sel,
+          onSelect: () => sel && store.setStickerHidden(sel.id, !sel.hidden),
+        },
+        {
+          kind: 'action',
+          label: sel?.locked ? 'Unlock sticker' : 'Lock sticker',
+          shortcut: shortcut('lock'),
+          disabled: !sel,
+          onSelect: () => sel && store.setStickerLocked(sel.id, !sel.locked),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          label: 'Delete sticker',
+          shortcut: shortcut('delete'),
+          disabled: !sel || !!sel.locked,
+          onSelect: () => sel && store.removeSticker(sel.id),
+        },
+      ],
+    },
+    {
+      id: 'view',
+      label: 'View',
+      items: [
+        { kind: 'action', label: 'Reset view', onSelect: () => store.resetView() },
+        {
+          kind: 'check',
+          label: 'Full color',
+          checked: fullColor,
+          title: 'Show the stickers in their own colours instead of the filament preview',
+          onSelect: () => onFullColorChange(!fullColor),
+        },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Theme' },
+        {
+          kind: 'radio',
+          label: 'Auto',
+          checked: themePreference === 'system',
+          title: 'Follow your browser / system light or dark setting',
+          onSelect: () => onThemePreference('system'),
+        },
+        {
+          kind: 'radio',
+          label: 'Light',
+          checked: themePreference === 'light',
+          onSelect: () => onThemePreference('light'),
+        },
+        {
+          kind: 'radio',
+          label: 'Dark',
+          checked: themePreference === 'dark',
+          onSelect: () => onThemePreference('dark'),
+        },
+      ],
+    },
+    {
+      id: 'help',
+      label: 'Help',
+      items: [
+        { kind: 'action', label: 'Help', shortcut: shortcut('help'), onSelect: () => onOpenHelp() },
+        { kind: 'action', label: 'Shortcuts', onSelect: () => onOpenHelp('keys') },
+        { kind: 'action', label: 'Take the tour', onSelect: onStartTour },
+        { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
+        { kind: 'separator' },
+        { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
+        {
+          kind: 'link',
+          label: 'Discussions',
+          href: 'https://github.com/cyambo/Spoolmark/discussions',
+        },
+        {
+          kind: 'link',
+          label: 'Notices',
+          href: `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`,
+        },
+      ],
+    },
+  ]
+
+  return (
+    <>
+      <MenuBar menus={menus} />
+      <input
+        ref={modelInput}
+        type="file"
+        accept={MODEL_ACCEPT}
+        hidden
+        onChange={(e) => {
+          openModelFile(store, e.target.files?.[0])
+          // Clear so choosing the same file again still fires onChange.
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={projectInput}
+        type="file"
+        accept={PROJECT_ACCEPT}
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) store.openProjectFile(file)
+          e.target.value = ''
+        }}
+      />
+    </>
+  )
+}
