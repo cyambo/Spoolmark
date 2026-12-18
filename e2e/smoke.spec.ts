@@ -298,6 +298,32 @@ test("picking a printer switches to its maker's slicer, and the printer stays on
   expect(errors).toEqual([])
 })
 
+test('drag the selected sticker to move it, and undo the move in one step', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  const position = () =>
+    page.evaluate(() =>
+      (globalThis as unknown as { __spoolmark: { getStickers(): { position: number[] }[] } }).__spoolmark
+        .getStickers()[0]!
+        .position.join(','),
+    )
+  const before = await position()
+  // The stamp just placed is selected: press on it and drag along the hull.
+  const box = (await page.locator('canvas').first().boundingBox())!
+  const y = box.y + box.height * 0.5
+  await page.mouse.move(box.x + box.width * 0.45, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width * (0.45 + i * 0.01), y)
+  await page.mouse.up()
+  await expect.poll(position).not.toBe(before)
+  await expect(page.locator('.sticker-list > li')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(position).toBe(before)
+  expect(errors).toEqual([])
+})
+
 test('Export panel estimates colour changes once a sticker is placed', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)

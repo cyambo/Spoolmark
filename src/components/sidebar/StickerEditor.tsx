@@ -190,7 +190,7 @@ function PlaceSection({
           className="btn ghost"
           disabled={!store.modelUrl}
           onClick={() => store.beginRepositionSticker(sticker.id)}
-          title="Move: click the model where it should go (R)"
+          title="Move: click the model where it should go (R). You can also drag the sticker in the 3D view."
         >
           Move
         </button>

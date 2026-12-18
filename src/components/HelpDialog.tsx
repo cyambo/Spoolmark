@@ -46,6 +46,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
+  { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
@@ -313,6 +314,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
+            Drag the selected sticker across the model to move it: a see-through copy shows where it
+            will land. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
+            anywhere else still turns the view.
+          </li>
+          <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
             <kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
@@ -369,6 +375,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>On top</strong> stands the sticker on the surface. <strong>Thickness</strong> is
             how far it stands off the model; it sinks a hair in so it fuses. Thicker means less of
             the object filament shows through.
+          </li>
+          <li>
+            Parts of the image that match the object filament print nothing where they reach the
+            sticker's edge or a clear part of the image, so a white background drops away and the
+            sticker stands up from the model. Enclosed ones, like a white highlight inside the
+            picture, print in the object filament at full height, so the top stays flat.
           </li>
           <li>
             <strong>Flush</strong> sinks the sticker into the model so its top is level with the
