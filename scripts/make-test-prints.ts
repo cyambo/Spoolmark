@@ -474,11 +474,76 @@ function project(
   }
 }
 
-/** The Harbor painting (see test-prints/README.md), for the picture prints. */
-const harborUrl = () =>
-  `data:image/jpeg;base64,${fs.readFileSync(path.join(OUT, 'images/the-harbor.jpg')).toString('base64')}`
-/** The painting's width over its height, as cropped. */
-const HARBOR_ASPECT = 1200 / 775
+// --- Pictures: real artworks on a plaque, a cylinder and a dome ---
+
+/**
+ * One picture as three prints: flat on a plaque, wrapped round a cylinder
+ * (curved one way) and on the side of a dome (curved both ways, so Wrap
+ * has to bend it). The image is in test-prints/images/; see the README for
+ * where each comes from.
+ */
+function picturePrints(
+  first: number,
+  slug: string,
+  short: string,
+  name: string,
+  aspect: number,
+  filaments: Filament[],
+): { file: string; build: () => SpoolmarkProject }[] {
+  const url = () => `data:image/jpeg;base64,${fs.readFileSync(path.join(OUT, `images/${slug}.jpg`)).toString('base64')}`
+  const num = (k: number) => String(first + k).padStart(2, '0')
+  // 1.2 mm is 6 layers: enough for the finer mixes a picture needs.
+  const look: Partial<Sticker> = { ...thick(1.2), maxColors: 16 }
+  const wrapped: Partial<Sticker> = { ...look, mapping: 'wrap', rotation: Math.PI / 2 }
+  return [
+    {
+      file: `${num(0)}-${slug}`,
+      build: () => {
+        const w = 120
+        return project(
+          `${slug}.stl`,
+          stlUrl(box(130, Math.ceil(w / aspect + 10), 2)),
+          [sticker(name, url(), top(0, 0, 2), [w, w / aspect], look)],
+          null,
+          filaments,
+        )
+      },
+    },
+    {
+      file: `${num(1)}-${slug}-cylinder`,
+      build: () => {
+        // A 50 mm cylinder is 157 mm round, so the 100 mm picture wraps a
+        // bit under two thirds of the way round, upright.
+        const w = 100
+        return project(
+          `${short}-cylinder.stl`,
+          stlUrl(cylinder(25, 70)),
+          [sticker(name, url(), { position: [25, 0, 35], normal: [1, 0, 0] }, [w, w / aspect], wrapped)],
+          null,
+          filaments,
+        )
+      },
+    },
+    {
+      file: `${num(2)}-${slug}-dome`,
+      build: () => {
+        const r = 30
+        // 40° up keeps the picture's lower edge clear of the base.
+        const e = (40 * Math.PI) / 180
+        const n: [number, number, number] = [Math.cos(e), 0, Math.sin(e)]
+        const w = 45
+        return project(
+          `${short}-dome.stl`,
+          stlUrl(dome(r)),
+          [sticker(name, url(), { position: n.map((v) => v * r) as [number, number, number], normal: n }, [w, w / aspect], wrapped)],
+          null,
+          filaments,
+        )
+      },
+    },
+  ]
+}
+
 
 const prints: { file: string; build: () => SpoolmarkProject }[] = [
   {
@@ -741,71 +806,11 @@ const prints: { file: string; build: () => SpoolmarkProject }[] = [
       return project('print-on-side.stl', stlUrl(box(70, 6, 34)), copies, [0, -1, 0])
     },
   },
-  {
-    file: '14-the-harbor',
-    build: () => {
-      // A real picture rather than a drawn pattern: The Harbor by Josef
-      // Presser (about 1943), public domain from the Met's Open Access
-      // collection. Cropped inside its frame in test-prints/images/.
-      const url = harborUrl()
-      return project(
-        'the-harbor.stl',
-        stlUrl(box(130, 88, 2)),
-        // 1.2 mm is 6 layers: enough for the finer mixes a painting needs.
-        [sticker('The Harbor', url, top(0, 0, 2), [120, 77.5], { ...thick(1.2), maxColors: 16 })],
-        null,
-        FILAMENTS_WITH_BLACK,
-      )
-    },
-  },
-  {
-    file: '15-the-harbor-cylinder',
-    build: () => {
-      // Curved one way: a 50 mm cylinder is 157 mm round, so the 100 mm
-      // picture wraps a bit under two thirds of the way round, upright.
-      const w = 100
-      return project(
-        'harbor-cylinder.stl',
-        stlUrl(cylinder(25, 70)),
-        [
-          sticker('The Harbor', harborUrl(), { position: [25, 0, 35], normal: [1, 0, 0] }, [w, w / HARBOR_ASPECT], {
-            ...thick(1.2),
-            mapping: 'wrap',
-            rotation: Math.PI / 2,
-            maxColors: 16,
-          }),
-        ],
-        null,
-        FILAMENTS_WITH_BLACK,
-      )
-    },
-  },
-  {
-    file: '16-the-harbor-dome',
-    build: () => {
-      // Curved both ways: a picture can't lie on a dome without stretching,
-      // so Wrap has to bend it, most toward its corners.
-      const r = 30
-      // 40° up keeps the picture's lower edge clear of the base.
-      const e = (40 * Math.PI) / 180
-      const n: [number, number, number] = [Math.cos(e), 0, Math.sin(e)]
-      const w = 45
-      return project(
-        'harbor-dome.stl',
-        stlUrl(dome(r)),
-        [
-          sticker('The Harbor', harborUrl(), { position: n.map((v) => v * r) as [number, number, number], normal: n }, [w, w / HARBOR_ASPECT], {
-            ...thick(1.2),
-            mapping: 'wrap',
-            rotation: Math.PI / 2,
-            maxColors: 16,
-          }),
-        ],
-        null,
-        FILAMENTS_WITH_BLACK,
-      )
-    },
-  },
+  // The Harbor by Josef Presser: dark and busy, so it needs Black.
+  ...picturePrints(14, 'the-harbor', 'harbor', 'The Harbor', 1200 / 775, FILAMENTS_WITH_BLACK),
+  // The Great Wave by Hokusai: deep blues, a graded sky and fine foam. The
+  // image is colour-corrected so the paper is white, and Black gives the navy.
+  ...picturePrints(17, 'the-great-wave', 'great-wave', 'The Great Wave', 1400 / 943, FILAMENTS_WITH_BLACK),
 ]
 
 fs.mkdirSync(OUT, { recursive: true })
