@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
+import { AppMenu } from './components/AppMenu'
 import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
@@ -185,6 +186,8 @@ export default function App() {
   // effect dependency the listener was removed and re-added on every render.)
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (isEditableTarget(e.target)) return
+    // An open menu owns its keys: Delete or H there must not edit the sticker.
+    if (e.target instanceof Element && e.target.closest('[role="menu"]')) return
     // A modal (help, imported filament) owns the keyboard while it is open.
     if (document.querySelector('dialog[open]')) return
     // Numpad keys move the 3D view (ModelRotator), like Blender; Numpad Enter still merges.
@@ -397,6 +400,18 @@ export default function App() {
                 tab: bedTabLabel(store.printer, store.nozzleMm),
               }
             : null
+        }
+        menu={
+          <AppMenu
+            store={store}
+            fullColor={fullColor}
+            onFullColorChange={setFullColor}
+            themePreference={theme.preference}
+            onThemePreference={theme.setPreference}
+            onOpenHelp={openHelp}
+            onStartTour={startTour}
+            onOpenExamples={openGallery}
+          />
         }
         history={{
           canUndo: store.canUndo,

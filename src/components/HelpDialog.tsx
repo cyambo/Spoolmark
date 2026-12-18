@@ -42,7 +42,8 @@ const MOD = isMac ? '⌘' : 'Ctrl'
 
 const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+Z`], what: 'Undo (stickers, filaments and printer)' },
-  { keys: [`${MOD}+Y`, `${MOD}+Shift+Z`], what: 'Redo' },
+  // Each platform's usual Redo first: ⌘Y opens History in Chrome on a Mac.
+  { keys: isMac ? [`${MOD}+Shift+Z`, `${MOD}+Y`] : [`${MOD}+Y`, `${MOD}+Shift+Z`], what: 'Redo' },
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
@@ -188,6 +189,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'view':
       return (
         <ul>
+          <li>
+            The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong> and{' '}
+            <strong>Help</strong> menus float at the top left of the view. File opens and saves
+            models and projects; Edit has Undo, Redo and the selected sticker's commands, with their
+            shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong> and the
+            theme. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
+          </li>
           <li>
             The view moves like Blender's. <strong>Drag</strong> (or middle-drag) to turn the
             model. <strong>Scroll</strong> (or <kbd>Ctrl</kbd>+middle-drag, or pinch on a trackpad)

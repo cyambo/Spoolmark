@@ -16,10 +16,9 @@ import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
 import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
+import { shortcut } from '../lib/shortcuts'
 import type { ResolvedTheme } from '../hooks/useTheme'
 
-const MOD =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 export function Viewer({
   modelUrl,
@@ -52,6 +51,7 @@ export function Viewer({
   restoredSession,
   theme = 'light',
   history,
+  menu,
   modelScale = 1,
   bed = null,
 }: {
@@ -100,6 +100,8 @@ export function Viewer({
   theme?: ResolvedTheme
   /** Undo / Redo for stickers, filaments and printer setup, shown at the top left of the view. */
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }
+  /** The File / Edit / View / Help menu pills, floating at the top left of the view. */
+  menu?: ReactNode
   /** Model scale (1 = the file's size). */
   modelScale?: number
   /** The chosen printer's bed and build volume, drawn under the model; null = none. */
@@ -220,40 +222,45 @@ export function Viewer({
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
-      {history && (
-        <div className="viewer-toolbar" role="toolbar" aria-label="History">
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={!history.canUndo}
-            onClick={history.onUndo}
-            title={`Undo (${MOD}+Z): stickers, filaments and printer`}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={!history.canRedo}
-            onClick={history.onRedo}
-            title={`Redo (${MOD}+Y)`}
-          >
-            Redo
-          </button>
-          {onFullColorChange && (
-            <button
-              type="button"
-              className={`btn ghost${fullColor ? ' on' : ''}`}
-              aria-pressed={fullColor}
-              onClick={() => onFullColorChange(!fullColor)}
-              title={
-                fullColor
-                  ? 'Showing the stickers in full color — click for the filament preview'
-                  : 'Showing the filament preview — click for the stickers in full color'
-              }
-            >
-              Full color
-            </button>
+      {(menu || history) && (
+        <div className="viewer-top">
+          {menu}
+          {history && (
+            <div className="viewer-toolbar" role="toolbar" aria-label="History">
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!history.canUndo}
+                onClick={history.onUndo}
+                title={`Undo (${shortcut('undo')}): stickers, filaments and printer`}
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!history.canRedo}
+                onClick={history.onRedo}
+                title={`Redo (${shortcut('redo')})`}
+              >
+                Redo
+              </button>
+              {onFullColorChange && (
+                <button
+                  type="button"
+                  className={`btn ghost${fullColor ? ' on' : ''}`}
+                  aria-pressed={fullColor}
+                  onClick={() => onFullColorChange(!fullColor)}
+                  title={
+                    fullColor
+                      ? 'Showing the stickers in full color — click for the filament preview'
+                      : 'Showing the filament preview — click for the stickers in full color'
+                  }
+                >
+                  Full color
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

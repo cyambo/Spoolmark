@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **File**, **Edit**, **View** and **Help** menus float as pills at the top left of the 3D view, next to Undo and Redo. They hold the project, sticker, view and help commands with the shortcuts those already have; on a Mac, Redo shows as ⇧⌘Z. The sidebar keeps its buttons for now.
 - The bed in the 3D view has a hole exactly the model's shape when you look from below, so you can see the model's bottom and place stickers on it. From above the bed is whole.
 - In dark mode the bed in the 3D view is lighter, so it stands out from the background.
 - Filaments that neither the model nor any sticker prints with are tagged **Not used** in the Filaments panel, with a count above the list, so you can free their slot in the AMS or MMU.

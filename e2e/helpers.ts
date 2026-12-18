@@ -30,7 +30,7 @@ export async function openApp(page: Page) {
 }
 
 export async function loadModel(page: Page, file = BENCHY) {
-  await page.locator('input[type=file][accept^=".stl"]').setInputFiles(file)
+  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles(file)
   const name = file.split('/').pop()!.replace(/\.\w+$/, '')
   await expect(page.locator('.sidebar-left .meta', { hasText: name })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add sticker image' })).toBeEnabled()

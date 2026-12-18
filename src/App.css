@@ -1883,17 +1883,158 @@ input[type='color'] {
 }
 
 /* Undo / Redo over the 3D view */
-.viewer-toolbar {
+/* The menu pills and Undo / Redo over the 3D view. Clear of the axis gizmo
+   at the top right; clicks between the pills reach the model. */
+.viewer-top {
   position: absolute;
   top: 1.25rem;
   left: 0.9rem;
+  right: calc(108px + 1.8rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.35rem 1rem;
+  pointer-events: none;
+}
+
+.viewer-top > * {
+  pointer-events: auto;
+}
+
+.viewer-toolbar {
   display: flex;
   gap: 0.35rem;
+}
+
+/* Menu bar: each title is its own pill, like the toolbar buttons. */
+.menubar {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.menubar-entry {
+  position: relative;
+}
+
+.menubar-title {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  border-radius: 999px;
+  padding: 0.5rem 0.95rem;
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.menubar-title:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.menubar-title.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.menubar-title:focus-visible,
+.menubar-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.menubar-menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 20;
+  min-width: 15rem;
+  padding: 0.35rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+
+.menubar-item {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 1.1rem 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  font-size: 0.86rem;
+  padding: 0.42rem 0.6rem 0.42rem 0.35rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.menubar-item:hover:not(:disabled),
+.menubar-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.menubar-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menubar-label,
+.menubar-shortcut {
+  white-space: nowrap;
+}
+
+.menubar-check {
+  text-align: center;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.menubar-shortcut {
+  color: var(--muted);
+  font-size: 0.8rem;
+  padding-left: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.menubar-separator {
+  height: 1px;
+  margin: 0.3rem 0.4rem;
+  background: var(--line);
+}
+
+.menubar-heading {
+  padding: 0.35rem 0.6rem 0.15rem 1.85rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menubar-title {
+    transition: none;
+  }
 }
 
 .viewer-toolbar .btn {
   background: var(--panel);
   box-shadow: var(--shadow);
+  border-radius: 999px;
 }
 
 .viewer-toolbar .btn.on {

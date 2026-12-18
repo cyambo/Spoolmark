@@ -71,7 +71,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await page
-    .locator('input[type=file][accept^=".spoolmark"]')
+    .locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
     .setInputFiles(test.info().outputPath('saved.spoolmark'))
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
@@ -240,7 +240,7 @@ test('opening a project asks to save filaments that are not in My filaments', as
   const saved = await download(page, 'Save project')
   const file = test.info().outputPath('saved.spoolmark')
   fs.writeFileSync(file, saved.bytes)
-  const projectInput = page.locator('input[type=file][accept^=".spoolmark"]')
+  const projectInput = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
   const dialog = page.getByRole('dialog', { name: 'Save your filaments first?' })
 
   // The starter filaments are nothing to lose: the project opens straight away.
@@ -362,5 +362,46 @@ test('a filament nothing prints with is tagged Not used', async ({ page }) => {
   await red.getByRole('button', { name: 'Remove filament' }).click()
   await expect(page.locator('.filament-unused')).toHaveCount(0)
   await expect(page.locator('.filament-unused-hint')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the menu bar runs sticker commands and works from the keyboard', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  expect(await stickerCount(page)).toBe(1)
+
+  // Edit › Duplicate sticker, then Undo, by the mouse.
+  const edit = page.getByRole('menuitem', { name: 'Edit', exact: true })
+  await edit.click()
+  await page.getByRole('menuitem', { name: /^Duplicate sticker/ }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  expect(await stickerCount(page)).toBe(2)
+  await edit.click()
+  await page.getByRole('menuitem', { name: /^Undo/ }).click()
+  expect(await stickerCount(page)).toBe(1)
+
+  // Keyboard: ↓ opens Edit at its first item, → moves to View, Esc closes it
+  // without leaving anything else (Delete in a menu must not delete the sticker).
+  await edit.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menu')).toHaveCount(1)
+  await page.keyboard.press('Delete')
+  expect(await stickerCount(page)).toBe(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'View', exact: true })).toBeFocused()
+
+  // View › Dark sets the theme; a click outside closes an open menu.
+  await page.getByRole('menuitem', { name: 'View', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click()
+  await page.getByRole('menuitem', { name: 'View', exact: true }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
+  await page.locator('.sidebar-right').click({ position: { x: 20, y: 600 } })
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
   expect(errors).toEqual([])
 })
