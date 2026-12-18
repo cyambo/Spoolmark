@@ -4,7 +4,7 @@ Ready-to-open Spoolmark projects for checking a printer, its filaments and Spool
 matching on real prints. Open one with **Open project** in the Model panel, check it in the 3D
 view, then export the 3MF as usual.
 
-Every project uses a **White, Cyan, Magenta, Yellow** PLA set (the painting prints, 14 to 16, add Black) with White as the object filament,
+Every project uses a **White, Cyan, Magenta, Yellow** PLA set (the picture prints, 14 to 19, add Black) with White as the object filament,
 **Orca** as the slicer and **0.2 mm** layers. Opening a project replaces your filaments with these.
 Change them in the Filaments panel to the spools you actually have (or load your saved printer):
 the colours re-match straight away. Set **Layer height** under Printer to the one you slice with.
@@ -27,9 +27,12 @@ the colours re-match straight away. Set **Layer height** under Printer to the on
 | `14-the-harbor` | 130 × 88 × 2 mm plaque | A real picture: *The Harbor*, a 1943 painting by Josef Presser, 120 × 77.5 mm at 1.2 mm with up to 16 colours. This one adds a **Black** spool to the set | How a busy, dark painting matches: the cranes' yellows, the reds and the navy shadows against the preview, and how much fine brushwork survives at 0.4 mm. Take Black out in the Filaments panel to see why it's there: Cyan, Magenta and Yellow over White can't reach the darks, so the whole picture turns magenta. |
 | `15-the-harbor-cylinder` | 50 mm × 70 mm cylinder | The same painting, 100 mm wide, upright, with **Wrap** about two thirds of the way round | Curved one way: the picture should keep its proportions round the curve, with nothing stretched toward its sides. On a wall the mixes alternate layer by layer, so expect fine horizontal stripes, and the print check warns about them (see `06`). |
 | `16-the-harbor-dome` | 60 mm dome | The same painting, 45 mm wide, with **Wrap** on the side of the dome, 40° up | Curved both ways: a flat picture can't lie on a dome without stretching, so its edges bow, most at the corners. The middle should stay true to the preview. The top has few layers and the sides many, so the mixes get finer from top to bottom. |
+| `17-the-great-wave` | 130 × 91 × 2 mm plaque | A woodblock print: *The Great Wave* by Hokusai, 120 × 81 mm at 1.2 mm with up to 16 colours, colour-corrected so the paper is white. Adds **Black** | How deep blue matches (Cyan, Magenta and Black), the graded grey behind Mount Fuji, and how much of the foam's claws and spray survives at 0.4 mm. The sky and foam match White, so they print nothing and the blue stands up as islands. The pale blue in the troughs is a known weak spot: the preview gives it White or grey rather than a light Cyan mix. |
+| `18-the-great-wave-cylinder` | 50 mm × 70 mm cylinder | The same print, 100 mm wide, with **Wrap** round the cylinder | As `15`: the wave should keep its shape round the curve; expect fine stripes in the mixes on the wall. |
+| `19-the-great-wave-dome` | 60 mm dome | The same print, 45 mm wide, with **Wrap** on the side of the dome, 40° up | As `16`: the edges bow where Wrap bends the picture. The raised islands of blue show the bend clearly. |
 
 The files are built by `scripts/make-test-prints.ts` (`npm run test-prints`): the models with
-three.js (Benchy comes from `public/fixtures/`) and the images drawn pixel by pixel (the painting comes from `images/`), packed with
+three.js (Benchy comes from `public/fixtures/`) and the images drawn pixel by pixel (the paintings and prints come from `images/`), packed with
 the app's own project code. Change a print there and rerun it rather than editing the files.
 
 ## Credits
@@ -41,5 +44,13 @@ The Metropolitan Museum of Art, Gift of Pennsylvania W. P. A., 1943, accession n
 (<https://www.metmuseum.org/art/collection/search/488108>). The Met's Open Access programme makes the
 image public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `images/the-harbor.jpg` is the Met's photograph
 cropped inside the frame and scaled to 1200 px wide; the script reads it from there.
+
+`17-the-great-wave`, `18-the-great-wave-cylinder` and `19-the-great-wave-dome` carry *Under the Wave off Kanagawa
+(Kanagawa oki nami ura)*, or *The Great Wave*, from the series *Thirty-six Views of Mount Fuji* (about 1830–32,
+woodblock print) by Katsushika Hokusai (Japanese, 1760–1849): The Metropolitan Museum of Art, The Howard Mansfield
+Collection, Purchase, Rogers Fund, 1936, accession number JP2569
+(<https://www.metmuseum.org/art/collection/search/39799>), public domain under the Met's Open Access programme
+([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). `images/the-great-wave.jpg` is the Met's photograph
+cropped inside the sheet, scaled to 1400 px wide and colour-corrected so the aged paper reads as white.
 
 The other models and every other sticker image are made by the script and are under the same licence as Spoolmark.
