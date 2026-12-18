@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
-import { download, loadModel, openApp, placeSticker, stickerCount, watchErrors } from './helpers.ts'
+import { clickModel, download, loadModel, openApp, placeSticker, stickerCount, watchErrors } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
   const errors = watchErrors(page)
@@ -101,6 +101,24 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
   await expect.poll(() => stickerCount(page)).toBe(3)
   await page.getByRole('button', { name: 'Redo', exact: true }).click()
   await expect.poll(() => stickerCount(page)).toBe(2)
+  expect(errors).toEqual([])
+})
+
+test('clicking a sticker in the view selects it in the list', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  // Stamped at 0.45 and 0.55 across the view; the camera never moves.
+  await placeSticker(page, 2)
+  await page.getByRole('button', { name: 'Keep separate' }).click()
+  const rows = page.locator('.sticker-list .sticker-item')
+  await rows.nth(0).click()
+  await expect(rows.nth(0)).toHaveClass(/\bactive\b/)
+
+  // Stickers placed in Sticker mode used to stay unclickable after it ended.
+  await clickModel(page, 0.55, 0.5)
+  await expect(rows.nth(1)).toHaveClass(/\bactive\b/)
+  await expect(rows.nth(0)).not.toHaveClass(/\bactive\b/)
   expect(errors).toEqual([])
 })
 
