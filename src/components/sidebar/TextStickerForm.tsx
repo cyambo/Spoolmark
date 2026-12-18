@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useGoogleFontsAllowed } from '../../hooks/usePreferences'
 import type { StickerText, TextFontSource } from '../../types'
 import {
   BUILTIN_TEXT_FONTS,
@@ -58,6 +59,7 @@ export function TextStickerForm({
         : null,
   )
   const [busy, setBusy] = useState(false)
+  const googleAllowed = useGoogleFontsAllowed()
   const fontFileInput = useRef<HTMLInputElement>(null)
   const systemFontFamily = cleanFontFamily(systemFont)
   const googleFontFamily = cleanFontFamily(googleFont)
@@ -146,7 +148,12 @@ export function TextStickerForm({
         >
           <option value="builtin">Built-in</option>
           <option value="system">Installed on this computer</option>
-          <option value="google">Google Fonts</option>
+          {/* Kept for a sticker that already uses one, so the form still says so. */}
+          {(googleAllowed || fontSource === 'google') && (
+            <option value="google" disabled={!googleAllowed}>
+              {googleAllowed ? 'Google Fonts' : 'Google Fonts (off in Preferences)'}
+            </option>
+          )}
           <option value="upload">Font file…</option>
         </select>
       </label>
@@ -223,7 +230,12 @@ export function TextStickerForm({
             <button
               type="button"
               className="btn ghost"
-              disabled={googleLoading || !googleFontFamily || googleLoaded === googleFontFamily}
+              disabled={
+                !googleAllowed ||
+                googleLoading ||
+                !googleFontFamily ||
+                googleLoaded === googleFontFamily
+              }
               onClick={() => void fetchGoogleFont()}
             >
               {googleLoading ? 'Loading…' : 'Load'}
@@ -234,9 +246,17 @@ export function TextStickerForm({
               <option key={f} value={f} />
             ))}
           </datalist>
-          <p className="hint">
-            Any family from fonts.google.com. Loading one downloads it from Google's servers.
-          </p>
+          {googleAllowed ? (
+            <p className="hint">
+              Any family from fonts.google.com. Loading one downloads it from Google's servers.
+              Preferences (File menu) can turn Google Fonts off.
+            </p>
+          ) : (
+            <p className="hint warn">
+              Google Fonts are turned off in Preferences (File menu). Turn them on to load this
+              font, or choose another kind of font above.
+            </p>
+          )}
         </>
       )}
       {fontSource === 'upload' && (

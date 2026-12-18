@@ -103,3 +103,10 @@ export async function updateAllStickers(page: Page, patch: Record<string, unknow
     for (const s of api.getStickers()) api.updateSticker(s.id, p)
   }, patch)
 }
+
+/** Run a command from the menu bar, e.g. menuCommand(page, 'Edit', 'Undo'). */
+export async function menuCommand(page: Page, menu: string, item: string) {
+  await page.getByRole('menuitem', { name: menu, exact: true }).click()
+  // An item's name includes its shortcut ("Undo Ctrl+Z"), so match the start.
+  await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
+}

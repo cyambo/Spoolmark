@@ -27,6 +27,7 @@ export function AppMenu({
   onOpenHelp,
   onStartTour,
   onOpenExamples,
+  onOpenPreferences,
 }: {
   store: AppStore
   fullColor: boolean
@@ -36,6 +37,7 @@ export function AppMenu({
   onOpenHelp: (topic?: HelpTopicId) => void
   onStartTour: () => void
   onOpenExamples: () => void
+  onOpenPreferences: () => void
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
@@ -65,6 +67,7 @@ export function AppMenu({
           onSelect: () => saveProject(store),
         },
         { kind: 'separator' },
+        { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
         {
           kind: 'action',
           label: 'Reset Spoolmark…',

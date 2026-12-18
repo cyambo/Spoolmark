@@ -192,7 +192,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong> and{' '}
             <strong>Help</strong> menus float at the top left of the view. File opens and saves
-            models and projects; Edit has Undo, Redo and the selected sticker's commands, with their
+            models and projects and opens <strong>Preferences…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong> and the
             theme. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
           </li>
@@ -237,15 +237,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>Click a sticker on the model to select it.</li>
           <li>
-            <strong>Undo</strong> and <strong>Redo</strong> are at the top left of the 3D view. They
+            <strong>Undo</strong> and <strong>Redo</strong> are in the <strong>Edit</strong> menu. They
             cover sticker changes (placing, moving, settings, deleting) and the setup they print
             with: filaments, the object filament, slicer, printer, nozzle, layer height and print
             orientation. A run of edits to one control, such as dragging a filament's colour, undoes
             at once. Opening a model or project starts a fresh history.
           </li>
           <li>
-            <strong>Full color</strong>, next to Undo and Redo, shows every sticker in its own image
-            colours, as the full-color GLB prints it. Click it again to go back to the filament
+            <strong>Full color</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
+            colours, as the full-color GLB prints it. Choose it again to go back to the filament
             preview, which shows the colours your filaments will print. It only changes the view,
             not the stickers or the exports.
           </li>
@@ -537,7 +537,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Fonts for new text stickers: built-in, any font installed on your computer, a font file
-            you pick, or a Google Font loaded on request.
+            you pick, or a Google Font loaded on request (unless Google Fonts are turned off in{' '}
+            <strong>Preferences</strong>).
           </li>
         </ul>
       )
@@ -863,7 +864,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Besides the app itself and the examples you open (both from Spoolmark's own site), the
-            one network request is a Google Font you choose to load for a text sticker.
+            one network request is a Google Font you choose to load for a text sticker. Google sees
+            that request (your IP address and browser) and can log it. To rule it out, open{' '}
+            <strong>Preferences…</strong> in the <strong>File</strong> menu and untick{' '}
+            <strong>Allow Google Fonts</strong>; the other fonts still work.
           </li>
           <li>
             Spoolmark is free and open source under the AGPL-3.0-or-later: there is no paid tier,

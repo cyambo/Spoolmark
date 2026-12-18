@@ -24,6 +24,8 @@ export interface BugReportInfo {
   unusedFilamentCount?: number
   userAgent: string
   webSerial: boolean
+  /** Preferences › Google Fonts; missing = on. */
+  googleFonts?: boolean
   location: string
 }
 
@@ -34,6 +36,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
+    `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
     ...(info.slicerTarget !== 'prusa'
       ? [

@@ -131,7 +131,7 @@ body,
 .viewer-banner {
   position: absolute;
   left: 50%;
-  /* Below the Undo / Redo / Full color toolbar, so the two never overlap. */
+  /* Below the menu pills, so the two never overlap. */
   top: 4.25rem;
   max-width: calc(100% - 2rem);
   transform: translateX(-50%);
@@ -1409,6 +1409,41 @@ input[type='color'] {
   width: min(320px, calc(100vw - 2rem));
 }
 
+.preferences-dialog {
+  width: min(420px, calc(100vw - 2rem));
+}
+
+/* Two classes: the shared dialog body (centred) comes later in this file. */
+.import-dialog-body.preferences-body {
+  justify-items: stretch;
+  text-align: left;
+}
+
+.preferences-group {
+  gap: 0.4rem;
+}
+
+/* The box sits right before its label, not across the row from it. */
+.preferences-group .inline-label {
+  justify-content: flex-start;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.preferences-group .hint {
+  margin: 0 0 0 1.6rem;
+}
+
+.preferences-group legend {
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+
 .import-dialog::backdrop {
   background: rgba(28, 25, 21, 0.35);
 }
@@ -1883,8 +1918,8 @@ input[type='color'] {
 }
 
 /* Undo / Redo over the 3D view */
-/* The menu pills and Undo / Redo over the 3D view. Clear of the axis gizmo
-   at the top right; clicks between the pills reach the model. */
+/* The menu pills over the 3D view. Clear of the axis gizmo at the top
+   right; clicks between the pills reach the model. */
 .viewer-top {
   position: absolute;
   top: 1.25rem;
@@ -1893,17 +1928,12 @@ input[type='color'] {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0.35rem 1rem;
+  gap: 0.35rem;
   pointer-events: none;
 }
 
 .viewer-top > * {
   pointer-events: auto;
-}
-
-.viewer-toolbar {
-  display: flex;
-  gap: 0.35rem;
 }
 
 /* Menu bar: each title is its own pill, like the toolbar buttons. */
@@ -2029,18 +2059,6 @@ input[type='color'] {
   .menubar-title {
     transition: none;
   }
-}
-
-.viewer-toolbar .btn {
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  border-radius: 999px;
-}
-
-.viewer-toolbar .btn.on {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--on-ink);
 }
 
 /* Help: the selected sticker's sections sit under Stickers */

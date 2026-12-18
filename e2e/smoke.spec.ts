@@ -6,7 +6,16 @@
 import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
-import { clickModel, download, loadModel, openApp, placeSticker, stickerCount, watchErrors } from './helpers.ts'
+import {
+  clickModel,
+  download,
+  loadModel,
+  menuCommand,
+  openApp,
+  placeSticker,
+  stickerCount,
+  watchErrors,
+} from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
   const errors = watchErrors(page)
@@ -20,7 +29,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
   await project.click()
   await expect(project).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
 
   // 3MF: the model plus at least one sticker part.
@@ -97,9 +106,9 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
   await expect.poll(() => stickerCount(page)).toBe(3)
   await page.getByRole('button', { name: 'Delete sticker' }).click()
   await expect.poll(() => stickerCount(page)).toBe(2)
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(() => stickerCount(page)).toBe(3)
-  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Redo')
   await expect.poll(() => stickerCount(page)).toBe(2)
   expect(errors).toEqual([])
 })
@@ -198,9 +207,9 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   const nozzle = page.getByRole('group', { name: 'Nozzle' })
   await nozzle.getByRole('button', { name: '0.6 mm' }).click()
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect(nozzle.getByRole('button', { name: '0.4 mm' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await menuCommand(page, 'Edit', 'Redo')
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })
@@ -319,7 +328,7 @@ test('drag the selected sticker to move it, and undo the move in one step', asyn
   await page.mouse.up()
   await expect.poll(position).not.toBe(before)
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(position).toBe(before)
   expect(errors).toEqual([])
 })
@@ -378,8 +387,7 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.getByRole('menuitem', { name: /^Duplicate sticker/ }).click()
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(await stickerCount(page)).toBe(2)
-  await edit.click()
-  await page.getByRole('menuitem', { name: /^Undo/ }).click()
+  await menuCommand(page, 'Edit', 'Undo')
   expect(await stickerCount(page)).toBe(1)
 
   // Keyboard: ↓ opens Edit at its first item, → moves to View, Esc closes it
@@ -403,5 +411,36 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.locator('.sidebar-right').click({ position: { x: 20, y: 600 } })
   await expect(page.getByRole('menu')).toHaveCount(0)
 
+  expect(errors).toEqual([])
+})
+
+test('Preferences can turn Google Fonts off for text stickers', async ({ page }) => {
+  const errors = watchErrors(page)
+  const google: string[] = []
+  page.on('request', (r) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) google.push(r.url())
+  })
+  await openApp(page)
+  await loadModel(page)
+  await page.getByRole('button', { name: 'Add text sticker' }).click()
+  const fontSource = page.getByRole('combobox', { name: 'Font', exact: true })
+  await expect(fontSource.locator('option[value="google"]')).toHaveCount(1)
+
+  await menuCommand(page, 'File', 'Preferences')
+  const dialog = page.getByRole('dialog', { name: 'Preferences' })
+  const allow = dialog.getByRole('checkbox', { name: 'Allow Google Fonts' })
+  await expect(allow).toBeChecked()
+  await allow.uncheck()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+
+  // The option is gone from the open form, and the choice survives a reload.
+  await expect(fontSource.locator('option[value="google"]')).toHaveCount(0)
+  await page.reload()
+  await menuCommand(page, 'File', 'Preferences')
+  await expect(dialog.getByRole('checkbox', { name: 'Allow Google Fonts' })).not.toBeChecked()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+
+  expect(google).toEqual([])
   expect(errors).toEqual([])
 })

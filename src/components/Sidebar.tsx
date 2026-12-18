@@ -7,6 +7,7 @@ import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
 import { isWebSerialSupported } from '../lib/td1s'
+import { useGoogleFontsAllowed } from '../hooks/usePreferences'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel } from './sidebar/FilamentsPanel'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -179,6 +180,7 @@ function SystemPanel({
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
 }) {
+  const googleFonts = useGoogleFontsAllowed()
   return (
     <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
       {store.status ? (
@@ -237,6 +239,7 @@ function SystemPanel({
             unusedFilamentCount,
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
+            googleFonts,
             location: window.location.origin + window.location.pathname,
           })}
           target="_blank"

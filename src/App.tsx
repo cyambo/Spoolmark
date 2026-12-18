@@ -9,6 +9,7 @@ import { AlphaNotice } from './components/AlphaNotice'
 import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
 import { AppMenu } from './components/AppMenu'
+import { PreferencesDialog } from './components/PreferencesDialog'
 import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
 import { PrintPhotoPanel } from './components/PrintPhotoPanel'
@@ -152,6 +153,9 @@ export default function App() {
     setTourOpen(true)
   }, [])
   const closeTour = useCallback(() => setTourOpen(false), [])
+  const [preferencesOpen, setPreferencesOpen] = useState(false)
+  const openPreferences = useCallback(() => setPreferencesOpen(true), [])
+  const closePreferences = useCallback(() => setPreferencesOpen(false), [])
   const [galleryOpen, setGalleryOpen] = useState(false)
   const openGallery = useCallback(() => setGalleryOpen(true), [])
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
@@ -382,7 +386,6 @@ export default function App() {
         objectFilament={objectFilament}
         mixPrint={mixPrint}
         fullColor={fullColor}
-        onFullColorChange={setFullColor}
         viewResetToken={store.viewResetToken}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         onPlace={store.placeStickerAt}
@@ -411,14 +414,9 @@ export default function App() {
             onOpenHelp={openHelp}
             onStartTour={startTour}
             onOpenExamples={openGallery}
+            onOpenPreferences={openPreferences}
           />
         }
-        history={{
-          canUndo: store.canUndo,
-          canRedo: store.canRedo,
-          onUndo: store.undo,
-          onRedo: store.redo,
-        }}
       />
       <Sidebar
         store={store}
@@ -445,6 +443,7 @@ export default function App() {
             : null
         }
       />
+      <PreferencesDialog open={preferencesOpen} onClose={closePreferences} />
       <HelpDialog open={helpOpen} topic={helpTopic} onClose={closeHelp} onStartTour={startTour} />
       <AlphaNotice onDone={onNoticeDone} />
       <Tour open={tourOpen} onClose={closeTour} />
