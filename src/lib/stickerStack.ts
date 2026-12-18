@@ -8,12 +8,13 @@ import {
   filamentTd,
   hexToRgb,
   loadImage,
-  matchDistance,
+  matchDistancesLab,
   MIX_CANDIDATE_LIMIT,
   mixEffectiveTd,
   rgbToHex,
   rgbToOklab,
   selectMixesForPixels,
+  type Lab,
   type Rgb,
 } from './color'
 import {
@@ -671,17 +672,28 @@ export async function resolveFilamentStack(options: {
     // Cells mostly sit over a handful of undercolours and repeat pixel
     // colours: work out each mix's printed look per undercolour once, and the
     // best match per (undercolour, pixel) once. Same arithmetic as before.
-    const apparentByUnder = new Map<string, { hex: string; rgb: Rgb }[]>()
+    const apparentByUnder = new Map<string, { hex: string; rgb: Rgb; lab: Lab }[]>()
     const apparentOver = (under: string) => {
       let list = apparentByUnder.get(under)
       if (!list) {
         list = mixes.map((m, mi) => {
           const hex = apparentOverBase(m.color, under, mixTds[mi], thicknessMm)
-          return { hex, rgb: hexToRgb(hex) }
+          const rgb = hexToRgb(hex)
+          return { hex, rgb, lab: rgbToOklab(rgb) }
         })
         apparentByUnder.set(under, list)
       }
       return list
+    }
+    // The automatic mixes' looks over an undercolour, in OKLab, for matching.
+    const autoLabsByUnder = new Map<string, Lab[]>()
+    const autoLabs = (under: string) => {
+      let labs = autoLabsByUnder.get(under)
+      if (!labs) {
+        labs = apparentOver(under).slice(0, autoMixCount).map((o) => o.lab)
+        autoLabsByUnder.set(under, labs)
+      }
+      return labs
     }
     const matchMemo = new Map<string, { best: number; final: number }>()
 
@@ -709,18 +721,17 @@ export async function resolveFilamentStack(options: {
       const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}|${L}`
       let match = matchMemo.get(memoKey)
       if (!match) {
-        const target = hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a))
-        const options = apparentOver(under)
+        const target = rgbToOklab(hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a)))
+        const options = autoLabs(under)
         // Only mixes this cell's layers can print; any mix if none can.
         const ok = printableAt?.[L]
         const canPrint = ok && ok.some(Boolean) ? ok : null
+        const dists = matchDistancesLab(target, options, canPrint)
         let best = 0
         let bestDist = Infinity
         for (let mi = 0; mi < autoMixCount; mi++) {
-          if (canPrint && !canPrint[mi]) continue
-          const d = matchDistance(target, options[mi]!.rgb)
-          if (d < bestDist) {
-            bestDist = d
+          if (dists[mi]! < bestDist) {
+            bestDist = dists[mi]!
             best = mi
           }
         }
