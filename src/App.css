@@ -720,6 +720,35 @@ input[type='color'] {
   text-overflow: ellipsis;
 }
 
+/* A filament the print doesn't use: tint its row and tag its meta line. */
+.filament-list li.unused {
+  padding: 0.35rem 0.4rem 0.45rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.filament-unused {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--accent-deep);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.filament-unused-hint {
+  color: var(--accent-deep);
+}
+
+/* The deep accent is too dark to read on the dark panel. */
+:root[data-theme='dark'] .filament-unused,
+:root[data-theme='dark'] .filament-unused-hint {
+  color: var(--accent);
+}
+
 .swatch {
   width: 1.5rem;
   height: 1.5rem;

@@ -111,6 +111,10 @@ function MyFilamentStar({ store, filament }: { store: AppStore; filament: Filame
   )
 }
 
+/** Tooltip of a filament's Not used tag. */
+const UNUSED_TITLE =
+  'Not used: no sticker prints with this filament with the current images and Mix colors, and it is not the object filament. It still takes a slot in the 3MF.'
+
 /** Object filament options for My filaments entries not in the project. */
 const MY_OPTION = 'my:'
 
@@ -178,12 +182,15 @@ export function FilamentsPanel({
   store,
   objectFilament,
   td1,
+  unusedIds,
   onHelp,
 }: {
   store: AppStore
   objectFilament: Filament | null
   /** The app's TD-1 scanner (shared with a sticker's Change colour…). */
   td1: Td1Scan
+  /** Filaments neither the model nor any sticker prints with. */
+  unusedIds: readonly string[]
   onHelp: OpenHelp
 }) {
   const listRef = useFilamentListHeight(store.filaments.length)
@@ -326,9 +333,16 @@ export function FilamentsPanel({
         The model prints in this filament. Sticker mixes are matched using TD + color as they
         appear over it ({mixPaletteSize} mix colors available).
       </p>
+      {unusedIds.length > 0 && (
+        <p className="hint filament-unused-hint">
+          {unusedIds.length === 1
+            ? '1 filament is not used by the model or any sticker. It still takes a slot in the 3MF.'
+            : `${unusedIds.length} filaments are not used by the model or any sticker. They still take a slot each in the 3MF.`}
+        </p>
+      )}
       <ul className="filament-list" ref={listRef}>
         {store.filaments.map((f, i) => (
-          <li key={f.id}>
+          <li key={f.id} className={unusedIds.includes(f.id) ? 'unused' : undefined}>
             <button
               type="button"
               className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
@@ -369,8 +383,12 @@ export function FilamentsPanel({
             </button>
             <span
               className="meta filament-meta"
-              title={filamentMeta(f, i, store.baseFilamentId === f.id)}
+              title={
+                (unusedIds.includes(f.id) ? `${UNUSED_TITLE}\n` : '') +
+                filamentMeta(f, i, store.baseFilamentId === f.id)
+              }
             >
+              {unusedIds.includes(f.id) && <span className="filament-unused">Not used</span>}
               {filamentMeta(f, i, store.baseFilamentId === f.id)}
             </span>
             <MaterialBrandInputs

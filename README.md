@@ -52,6 +52,8 @@ Spoolmark used to have a separate Standard mode for full-color GLB stickers. It 
 
 **Choose colours** — adding an image first shows it as it prints, side by side at a few **Mix colors** settings with the print check's verdict on each, plus **Smoothing** and **Remove specks** sliders. **Place sticker** places the one picked. Colours are matched in OKLab, and colours your filaments can't reach keep their hue (see Notes). Mixes are chosen greedily, then refined by swaps, and a small colour that stands out (a thin outline) keeps a slot of its own.
 
+**Not used** — a filament in the Filaments panel that neither the model nor any sticker prints with is tagged **Not used**, with a count above the list. It still takes a slot in the 3MF: remove it to free an AMS or MMU slot, or raise a sticker's **Mix colors** so the match can use it. It reads the same colours the 3MF gets, counting hidden stickers, and appears once a sticker is placed.
+
 **Colours panel** (selected sticker): lists the colours the match chose, with their share of the sticker. Set any of them to print as another colour it uses (merge near-duplicates) or as any single filament (force one the match didn't pick). Pins are saved with the sticker and apply to the preview and the 3MF.
 
 ## Sticker editing

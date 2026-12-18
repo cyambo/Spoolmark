@@ -342,3 +342,25 @@ test('Export panel estimates colour changes once a sticker is placed', async ({ 
   await page.locator('[data-panel="export"]').screenshot({ path: 'test-results/change-estimate.png' })
   expect(errors).toEqual([])
 })
+
+test('a filament nothing prints with is tagged Not used', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  const rows = page.locator('.filament-list li')
+  // No sticker yet: nothing is reported.
+  await expect(page.locator('.filament-unused')).toHaveCount(0)
+
+  // A black and white checker on White uses Black; the starter Red is left over.
+  await placeSticker(page)
+  const red = rows.filter({ has: page.locator('input[aria-label="Filament name"][value="Red"]') })
+  await expect(red.locator('.filament-unused')).toHaveText('Not used')
+  await expect(page.locator('.filament-unused')).toHaveCount(1)
+  await expect(page.locator('.filament-unused-hint')).toContainText('1 filament is not used')
+
+  // Removing it clears the tag.
+  await red.getByRole('button', { name: 'Remove filament' }).click()
+  await expect(page.locator('.filament-unused')).toHaveCount(0)
+  await expect(page.locator('.filament-unused-hint')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

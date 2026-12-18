@@ -581,6 +581,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>×</strong>. Spoolmark needs at least two filaments, so with two loaded the{' '}
             <strong>×</strong> is off: add the replacement first, then remove the old one.
           </li>
+          <li>
+            <strong>Not used</strong> on a filament means neither the model nor any sticker prints
+            with it, with the stickers' images and <strong>Mix colors</strong> as they are now. It
+            still takes a slot in the 3MF, so you can remove it to free a slot in your AMS or MMU,
+            or add more mix colours to a sticker so the match can use it. It shows once a sticker
+            is placed, and updates a moment after each change.
+          </li>
         </ul>
       )
     case 'myfilaments':
