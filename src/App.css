@@ -720,10 +720,11 @@ input[type='color'] {
   text-overflow: ellipsis;
 }
 
-/* A filament the print doesn't use: dim its swatch and tag its meta line. */
-.filament-list li.unused .swatch,
-.filament-list li.unused input[type='color'] {
-  opacity: 0.45;
+/* A filament the print doesn't use: tint its row and tag its meta line. */
+.filament-list li.unused {
+  padding: 0.35rem 0.4rem 0.45rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .filament-unused {
