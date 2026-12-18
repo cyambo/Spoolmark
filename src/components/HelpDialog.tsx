@@ -681,7 +681,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             real plate by, shows the printer maker, model and the size chosen under <strong>Nozzle</strong>. The
             model sits on the plate as the slicer will place it: centred, in its print orientation.
             The box turns orange when the model doesn't fit. Zoom out to see
-            the whole bed under a small model.
+            the whole bed under a small model. Turn the view to look from below (<strong>Bottom</strong>{' '}
+            on the view cube) and the bed has a hole the shape of the model, so you can see its
+            bottom and place stickers there.
           </dd>
           <dt>Custom printers</dt>
           <dd>
