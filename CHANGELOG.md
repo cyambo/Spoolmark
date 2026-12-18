@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **Colour changes** in the Export panel estimates how many filament changes the print needs and how long they take, counted layer by layer from the colours the 3MF gets. **Seconds per change** starts at a typical time for your filament setup and can be set. **Layer height** now shows for PrusaSlicer too, for the estimate.
 - Colours your filaments can't reach keep their hue. A dark navy with only a light cyan loaded used to match a dark purple, so *The Great Wave* printed purple; it now prints blue. Colours the filaments can reach match exactly as before.
 - Clicking a sticker in the 3D view selects it in the Stickers panel again. Stickers placed in Sticker mode had stayed unclickable until the page was reloaded.
 - Six new test prints put real pictures on a plaque, a cylinder and a dome: *The Harbor*, a painting by Josef Presser, and *The Great Wave*, a woodblock print by Hokusai, both public domain from the Met's Open Access collection and matched to White, Cyan, Magenta, Yellow and Black.

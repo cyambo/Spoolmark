@@ -73,6 +73,7 @@ import {
 } from '../lib/stickerGroups'
 import type { Vec3 } from '../lib/printOrientation'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
+import { defaultChangeSeconds } from '../lib/printTime'
 import { findPrinter, NO_PRINTER, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -116,6 +117,8 @@ import {
   SUBLAYERS_KEY,
   FILAMENTS_CONFIRMED_KEY,
   PRINTER_KEY,
+  CHANGE_SECONDS_KEY,
+  loadChangeSeconds,
   SETUP_KEY,
   STAMP_GROUP_KEY,
   type StampGrouping,
@@ -233,6 +236,11 @@ export function useAppStore() {
    */
   const [layerHeightMm, setLayerHeightState] = useState(() => loadLayerHeight())
   const [mixSublayers, setMixSublayers] = useState(() => localStorage.getItem(SUBLAYERS_KEY) === '1')
+  /**
+   * Seconds per filament change for the Export panel's estimate, or null for
+   * the printer setup's typical time. Only the estimate reads it.
+   */
+  const [changeSecondsSetting, setChangeSecondsSetting] = useState<number | null>(() => loadChangeSeconds())
   /** recordSettings, for setters declared before it. */
   const recordSettingsRef = useRef<(key: string) => void>(() => {})
   const setLayerHeightMm = useCallback(
@@ -275,6 +283,7 @@ export function useAppStore() {
    * be loaded (swapped by hand): the sidebar warns.
    */
   const filamentCapacity = setupCapacity(filamentSetup)
+  const changeSeconds = changeSecondsSetting ?? defaultChangeSeconds(filamentSetupId, filamentSetup?.slots ?? 1)
   /**
    * The slicer, printer and setup before the last change to them, and the
    * filaments then: Cancel in the too-many-filaments pop-up puts them back,
@@ -519,6 +528,11 @@ export function useAppStore() {
   useEffect(() => {
     localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
   }, [mixSublayers])
+
+  useEffect(() => {
+    if (changeSecondsSetting == null) localStorage.removeItem(CHANGE_SECONDS_KEY)
+    else localStorage.setItem(CHANGE_SECONDS_KEY, String(changeSecondsSetting))
+  }, [changeSecondsSetting])
 
   useEffect(() => {
     localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
@@ -1796,6 +1810,10 @@ export function useAppStore() {
     setLayerHeightMm,
     mixSublayers,
     setMixSublayers: setMixSublayersSetting,
+    /** Seconds per filament change: the user's, or the printer setup's typical time. */
+    changeSeconds,
+    changeSecondsCustom: changeSecondsSetting != null,
+    setChangeSeconds: setChangeSecondsSetting,
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,

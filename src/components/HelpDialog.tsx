@@ -701,7 +701,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Layer height and Sub-layers</dt>
           <dd>
-            Orca Slicer, Bambu Studio and Snapmaker Orca only: set them as in your slicer. A mix gives each filament
+            Set them as in your slicer (Sub-layers is for Orca Slicer and Bambu Studio). A mix gives each filament
             a share of the layers, so a sticker only a few layers deep can't show fine mixes. At
             0.2 mm layers a 0.4 mm sticker on a flat top spans 2 layers: pure filaments and 50/50
             only. On a wall it spans many layers and every mix prints. Each spot of a sticker is
@@ -710,7 +710,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             height, or tick <strong>Sub-layers</strong> if your slicer prints mixes in two passes
             per layer (Orca's Mixed color sublayer). Snapmaker Orca has no Sub-layers setting: it
             gives each filament whole layers. PrusaSlicer prints each mix as its own solid slot, so
-            this doesn't apply there.
+            this doesn't apply there; there Layer height is only used for the colour change
+            estimate under Export.
           </dd>
           <dt>Saved printers</dt>
           <dd>
@@ -740,6 +741,19 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that again, and <strong>Use file orientation</strong> goes back to the file's own way
             up. Print check measures steep faces against this orientation. It is saved with the
             project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
+          </dd>
+          <dt>Colour changes</dt>
+          <dd>
+            An estimate of how often the printer has to swap filament, and how long that takes.
+            Every layer that prints more than one filament needs a change for each extra one, and
+            on an AMS or MMU each change (unload, load, purge) can take longer than printing the
+            layer. It counts layers at the <strong>Layer height</strong> set in the Printer panel,
+            in the print orientation, from the same colours the 3MF gets. In Orca and Bambu Studio
+            a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
+            each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
+            for the Filament setup (about 90 s for an AMS, 20 s for toolheads); set your own if you
+            know it, and <strong>Reset</strong> goes back. It is only the swapping: your slicer
+            shows the full print time, and it may order filaments differently.
           </dd>
           <dt>Download 3MF</dt>
           <dd>

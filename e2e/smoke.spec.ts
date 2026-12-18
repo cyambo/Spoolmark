@@ -297,3 +297,22 @@ test("picking a printer switches to its maker's slicer, and the printer stays on
   await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })
+
+test('Export panel estimates colour changes once a sticker is placed', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  const estimate = page.getByTestId('change-estimate')
+  await expect(estimate).toContainText('None: every layer prints one filament.', { timeout: 20_000 })
+  await placeSticker(page)
+  await expect(estimate).toContainText(/About \d+ changes? · /, { timeout: 30_000 })
+  const before = await estimate.locator('.change-estimate-value').textContent()
+  // A slower change time scales the time, not the count.
+  const seconds = estimate.getByRole('spinbutton', { name: 'Seconds per change' })
+  await seconds.fill('180')
+  await seconds.press('Enter')
+  await expect(estimate.getByRole('button', { name: 'Reset' })).toBeVisible()
+  await expect(estimate.locator('.change-estimate-value')).not.toHaveText(before ?? '')
+  await page.locator('[data-panel="export"]').screenshot({ path: 'test-results/change-estimate.png' })
+  expect(errors).toEqual([])
+})

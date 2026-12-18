@@ -13,7 +13,9 @@ import { modelBaseName } from '../../lib/loadModelGeometry'
 import { printerPresetName } from '../../lib/printerProfiles'
 import { modelUpAxis } from '../../lib/stickerFrame'
 import { SLICER_NAMES, type Filament } from '../../types'
-import { Panel, type OpenHelp } from './ui'
+import { useFilamentChanges } from '../../hooks/useFilamentChanges'
+import { clampChangeSeconds, formatDuration, MAX_CHANGE_SECONDS, MIN_CHANGE_SECONDS } from '../../lib/printTime'
+import { NumInput, Panel, type OpenHelp } from './ui'
 
 const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
@@ -32,6 +34,14 @@ export function ExportPanel({
   const [orienting, setOrienting] = useState(false)
   // GLB export turns the model to glTF's +Y up from the file's own up axis.
   const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
+  const changes = useFilamentChanges({
+    stickers: store.stickers,
+    geometry,
+    filaments: store.filaments,
+    objectFilament,
+    layerHeightMm: store.layerHeightMm,
+    build: buildDirectionForStore(store),
+  })
 
   /** " · …" note naming stickers the print check flags, or "". */
   const printIssueNote = async (g: THREE.BufferGeometry) => {
@@ -213,6 +223,40 @@ export function ExportPanel({
           Turned for the stickers only. It may not be the best way up for strength, supports or bed
           adhesion: check it in the slicer before printing.
         </p>
+      )}
+      {geometry && (
+        <div className="change-estimate" data-testid="change-estimate">
+          <p className="hint">Colour changes</p>
+          <p className="change-estimate-value" aria-live="polite">
+            {!changes
+              ? 'Estimating…'
+              : changes.changes === 0
+                ? 'None: every layer prints one filament.'
+                : `About ${changes.changes} ${changes.changes === 1 ? 'change' : 'changes'} · ${formatDuration(changes.changes * store.changeSeconds)}`}
+          </p>
+          <label className="inline-label change-seconds">
+            Seconds per change
+            <NumInput
+              label="Seconds per change"
+              value={store.changeSeconds}
+              min={MIN_CHANGE_SECONDS}
+              max={MAX_CHANGE_SECONDS}
+              step={5}
+              onChange={(v) => store.setChangeSeconds(clampChangeSeconds(v))}
+            />
+            {store.changeSecondsCustom && (
+              <button type="button" className="btn ghost" onClick={() => store.setChangeSeconds(null)}>
+                Reset
+              </button>
+            )}
+          </label>
+          <p className="hint">
+            {changes && changes.multiFilamentLayers > 0
+              ? `${changes.multiFilamentLayers} of ${changes.layers} layers print more than one filament (at ${store.layerHeightMm} mm). `
+              : ''}
+            Only the time spent swapping filament: your slicer shows the full print time.
+          </p>
+        </div>
       )}
       <button
         type="button"

@@ -143,19 +143,21 @@ export function PrinterPanel({
         Print check measures against the nozzle, and new stickers print one colour cell per nozzle
         line (Detail).
       </p>
-      {store.slicerTarget !== 'prusa' && (
+      <label className="inline-label layer-height">
+        Layer height (mm)
+        <NumInput
+          label="Layer height (mm)"
+          value={store.layerHeightMm}
+          min={MIN_LAYER_HEIGHT_MM}
+          max={MAX_LAYER_HEIGHT_MM}
+          step={0.02}
+          onChange={store.setLayerHeightMm}
+        />
+      </label>
+      {store.slicerTarget === 'prusa' ? (
+        <p className="hint">Set it as in your slicer: the colour change estimate under Export counts layers.</p>
+      ) : (
         <>
-          <label className="inline-label layer-height">
-            Layer height (mm)
-            <NumInput
-              label="Layer height (mm)"
-              value={store.layerHeightMm}
-              min={MIN_LAYER_HEIGHT_MM}
-              max={MAX_LAYER_HEIGHT_MM}
-              step={0.02}
-              onChange={store.setLayerHeightMm}
-            />
-          </label>
           {store.slicerTarget !== 'snapmaker' && (
             <label className="inline-label layer-check">
               <input
