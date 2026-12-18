@@ -624,7 +624,10 @@ function ProjectedSticker({
         geometry={patch}
         frustumCulled={false}
         // Locked stickers let clicks through to the model and stickers below.
-        raycast={placeMode || ghost || sticker.locked ? () => undefined : undefined}
+        // Hand back three's own raycast, not undefined: react-three-fiber
+        // keeps the no-op it set while placing, so a sticker placed in
+        // Sticker mode could never be clicked to select it afterwards.
+        raycast={placeMode || ghost || sticker.locked ? () => undefined : THREE.Mesh.prototype.raycast}
         onClick={(e) => {
           e.stopPropagation()
           if (!ghost) onSelect()

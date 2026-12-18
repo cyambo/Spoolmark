@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- Clicking a sticker in the 3D view selects it in the Stickers panel again. Stickers placed in Sticker mode had stayed unclickable until the page was reloaded.
 - Six new test prints put real pictures on a plaque, a cylinder and a dome: *The Harbor*, a painting by Josef Presser, and *The Great Wave*, a woodblock print by Hokusai, both public domain from the Met's Open Access collection and matched to White, Cyan, Magenta, Yellow and Black.
 - The **Show bed in the 3D view** checkbox is gone: with a printer picked, the bed is always drawn.
 - **Saved printers** keep only the slicer, printer, filament setup and nozzle. Loading one no longer replaces your filaments: keep spools in **My filaments**. Filaments in printers saved before are dropped from them.
