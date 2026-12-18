@@ -24,7 +24,8 @@ const GRID_MM = 10
 
 const COLORS = {
   light: { plate: '#d4ccbd', grid: '#bdb3a2', major: '#a89d8a', box: '#8a8172', text: '#3d372f' },
-  dark: { plate: '#2e2a25', grid: '#3b3630', major: '#4a443c', box: '#7d7366', text: '#cfc5b4' },
+  // Lighter than the dark background (#1b1916) so the plate stands out from it.
+  dark: { plate: '#5d554a', grid: '#6e665a', major: '#82796b', box: '#a39886', text: '#e6ddcc' },
 } as const
 const OVER_COLOR = '#d9822b'
 

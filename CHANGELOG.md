@@ -5,6 +5,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ## [Unreleased]
 
 - The bed in the 3D view has a hole under the model when you look from below, so you can see the model's bottom and place stickers on it. From above the bed is whole.
+- In dark mode the bed in the 3D view is lighter, so it stands out from the background.
 - Filaments that neither the model nor any sticker prints with are tagged **Not used** in the Filaments panel, with a count above the list, so you can free their slot in the AMS or MMU.
 - Links to spoolmark.com shared in chat apps and social sites show a preview card: the Spoolmark logo and wordmark, with a one-line description.
 - Drag the selected sticker in the 3D view to move it. A see-through copy shows where it will land, and the move undoes in one step. Before, the only way to move a sticker was **Move** (R) and then a click on the model.
