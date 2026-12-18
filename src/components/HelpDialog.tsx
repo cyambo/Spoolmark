@@ -194,7 +194,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects and opens <strong>Preferences…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong> and the
-            theme. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
+            theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
+            <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
           </li>
           <li>
             The view moves like Blender's. <strong>Drag</strong> (or middle-drag) to turn the
@@ -851,7 +852,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The last line has the licence (<strong>AGPL-3.0-or-later</strong>), a note that
-            Spoolmark was built with Claude, <strong>Source code</strong>, <strong>Report a bug</strong>,{' '}
+            Spoolmark was built with Claude, <strong>Source code</strong>,{' '}
+            <strong>Discussions</strong> (questions, prints and ideas), <strong>Report a bug</strong>,{' '}
             <strong>Buy me a coffee</strong> (to support Spoolmark), third-party{' '}
             <strong>Notices</strong> and the version you are running.
           </li>

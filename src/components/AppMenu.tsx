@@ -179,6 +179,11 @@ export function AppMenu({
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
         {
           kind: 'link',
+          label: 'Discussions',
+          href: 'https://github.com/cyambo/Spoolmark/discussions',
+        },
+        {
+          kind: 'link',
           label: 'Notices',
           href: `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`,
         },
