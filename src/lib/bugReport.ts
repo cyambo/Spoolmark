@@ -13,6 +13,8 @@ export interface BugReportInfo {
   /** Layer height and Sub-layers: the layer limit on mixes (not Prusa). */
   layerHeightMm: number
   mixSublayers: boolean
+  /** Seconds per filament change for the Export estimate, when the user set their own. */
+  changeSeconds?: number | null
   modelKind: string | null
   stickerCount: number
   /** Stickers with Brightness / Contrast / Saturation set. */
@@ -37,7 +39,8 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
             ? `Mix layers: ${info.layerHeightMm} mm`
             : `Mix layers: ${info.layerHeightMm} mm, sub-layers ${info.mixSublayers ? 'on' : 'off'}`,
         ]
-      : []),
+      : [`Layer height: ${info.layerHeightMm} mm`]),
+    ...(info.changeSeconds != null ? [`Seconds per change: ${info.changeSeconds} (set by user)`] : []),
     `Filaments: ${info.filamentCount}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
     `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}`,

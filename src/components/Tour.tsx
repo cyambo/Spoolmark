@@ -51,8 +51,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         Pick your printer (it picks its maker's slicer, or Orca), the slicer you use and the
-        nozzle (for Orca, Bambu and Snapmaker Orca, the{' '}
-        <strong>Layer height</strong> you slice with too), and under{' '}
+        nozzle and the <strong>Layer height</strong> you slice with, and under{' '}
         <strong>Filament setup</strong> how it's fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
         size. The 3D view draws its bed and build volume under the model.{' '}
         <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
@@ -95,7 +94,8 @@ const STEPS: Step[] = [
       <p>
         <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-colour
         GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
-        strength and supports in the slicer.
+        strength and supports in the slicer. <strong>Colour changes</strong> estimates the time
+        spent swapping filament.
       </p>
     ),
   },

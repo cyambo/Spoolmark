@@ -215,6 +215,7 @@ function SystemPanel({
             slicerTarget: store.slicerTarget,
             layerHeightMm: store.layerHeightMm,
             mixSublayers: store.mixSublayers,
+            changeSeconds: store.changeSecondsCustom ? store.changeSeconds : null,
             modelKind: store.modelKind,
             stickerCount: store.stickers.length,
             adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,

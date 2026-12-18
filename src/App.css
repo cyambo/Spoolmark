@@ -2610,3 +2610,30 @@ button.colour-pick-card:hover {
   width: auto;
   margin: 0;
 }
+
+/* Export panel: the colour change estimate above the downloads. */
+.change-estimate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.change-estimate-value {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.panel label.change-seconds {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.change-seconds .num-input {
+  width: 4.5rem;
+  margin-left: auto;
+}
+
+.change-seconds .btn {
+  padding: 0.2rem 0.5rem;
+}

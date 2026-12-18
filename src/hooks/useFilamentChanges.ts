@@ -1,0 +1,103 @@
+import { useEffect, useEffectEvent, useState } from 'react'
+import type { BufferGeometry } from 'three'
+import type { Filament, Sticker } from '../types'
+import { afterInputSettles } from '../lib/inputSettle'
+import { mixPrintKey } from '../lib/mixLayers'
+import {
+  estimateFilamentChanges,
+  extentAlong,
+  stickerPrintSpans,
+  type FilamentChangeEstimate,
+  type PrintSpan,
+} from '../lib/printTime'
+import type { BuildDirection } from './useStickerCheck'
+import {
+  cachedStickerLayer,
+  filamentRequestKey,
+  POSTERIZE_SETTLE_MS,
+  stackRequestKey,
+} from './usePosterizedImage'
+
+type Options = {
+  stickers: Sticker[]
+  geometry: BufferGeometry
+  filaments: Filament[]
+  objectFilament: Filament | null
+  layerHeightMm: number
+  build: BuildDirection
+}
+
+/**
+ * Filament changes the print needs, from the same resolved sticker layers the
+ * 3MF export writes (see printTime.ts).
+ */
+export async function computeFilamentChanges(options: Options): Promise<FilamentChangeEstimate> {
+  const { stickers, geometry, filaments, objectFilament, build } = options
+  const spans: PrintSpan[] = []
+  for (const sticker of stickers) {
+    try {
+      const layer = await cachedStickerLayer({
+        baseGeometry: geometry,
+        stickers,
+        stickerId: sticker.id,
+        filaments,
+        objectFilament,
+        print: build.print,
+      })
+      spans.push(...stickerPrintSpans(layer, build.up))
+    } catch {
+      // A sticker that can't resolve is left out, as the export reports it.
+    }
+  }
+  return estimateFilamentChanges({
+    modelRange: extentAlong(geometry, build.up),
+    spans,
+    objectFilamentIndex: Math.max(0, filaments.findIndex((f) => f.id === objectFilament?.id)),
+    layerHeightMm: options.layerHeightMm,
+    layeredMixes: build.layeredMixes,
+    sublayers: build.print?.sublayers ?? false,
+  })
+}
+
+/**
+ * The filament change estimate for the Export panel, once input settles.
+ * Null until a model is loaded and the first result is in.
+ */
+export function useFilamentChanges(options: Omit<Options, 'geometry'> & { geometry: BufferGeometry | null }): FilamentChangeEstimate | null {
+  const { stickers, geometry, filaments, objectFilament, layerHeightMm, build } = options
+  const key = geometry
+    ? [
+        layerHeightMm,
+        build.up.join(','),
+        build.layeredMixes ? 1 : 0,
+        mixPrintKey(build.print),
+        filamentRequestKey(filaments, objectFilament),
+        // The last sticker's key covers every sticker's print settings.
+        stickers.length ? stackRequestKey(stickers, stickers[stickers.length - 1]!.id, geometry) : 'none',
+      ].join('::')
+    : null
+  const [result, setResult] = useState<{ key: string; value: FilamentChangeEstimate } | null>(null)
+
+  const run = useEffectEvent(async () =>
+    geometry ? computeFilamentChanges({ ...options, geometry }) : null,
+  )
+
+  useEffect(() => {
+    if (!key) return
+    let cancelled = false
+    const cancelTimer = afterInputSettles(() => {
+      void run()
+        .then((value) => {
+          if (!cancelled && value) setResult({ key, value })
+        })
+        .catch(() => undefined)
+    }, POSTERIZE_SETTLE_MS)
+    return () => {
+      cancelled = true
+      cancelTimer()
+    }
+  }, [key])
+
+  // Keep the last estimate on screen while a new one is on its way.
+  return key ? (result?.value ?? null) : null
+}
