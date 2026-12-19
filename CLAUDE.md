@@ -63,6 +63,13 @@ keeps them in one open issue labelled `stranded-branches`. Don't push to a
 branch after its PR has merged: start a new PR for further work. Delete a branch once its work is
 in `main`, or list it in `.github/stranded-branches-ignore`.
 
+**Branch names** say what the branch does, in short lower-case words
+joined by hyphens, for example `wrap-to-thin-rims` or
+`fix-prusa-slot-colours`. Agent branches keep their required prefix and
+put the description after it (`claude/fix-prusa-slot-colours`), not a
+random or generated name. Name a branch for one piece of work; when the
+work changes, start a new branch with a new name.
+
 ## Layout
 
 - `src/App.tsx`: page shell, the viewer and the sidebars.
