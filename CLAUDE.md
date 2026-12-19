@@ -104,7 +104,8 @@ work changes, start a new branch with a new name.
     makes exported meshes watertight).
   - Projects: `projectArchive.ts` (the `.spoolmark` zip: `project.json`,
     `model/`, `images/`), `projectFile.ts` (parsing, defaults for older
-    files), `autosave.ts`.
+    files), `autosave.ts`. The file format is described in
+    `docs/project-format.md`.
   - Shared numbers: `limits.ts` (filament and mix counts, the print alpha
     cutoff). Use them rather than repeating the values.
 - `src/types.ts`: `Sticker`, `Filament`, `FilamentMix`. Fields have doc
@@ -137,6 +138,10 @@ work changes, start a new branch with a new name.
     `stackRequestKey` if matching reads it
 
   Bump `PROJECT_VERSION` only if the old format can no longer be read.
+- **Project file format:** `docs/project-format.md` describes the
+  `.spoolmark` file. Any change to what a project file holds or how it is
+  read (a new, renamed or removed field, a new default, a change to the zip
+  layout, a new `PROJECT_VERSION`) updates that page in the same change.
 - **Undo:** each discrete edit records one undo step. Live slider drags pass
   `{ record: false }` after the first step, so a whole drag undoes at once.
 - **Slow work** (posterize, stack resolve, print check) waits for input to
