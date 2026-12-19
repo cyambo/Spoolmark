@@ -4,6 +4,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import {
   bytesToDataUrl,
   dataUrlToBytes,
+  isProjectFileName,
   isZip,
   packProject,
   readProjectBytes,
@@ -108,12 +109,14 @@ const zip = packProject(project)
   assert.equal('modelFile' in back, false)
 }
 
-// readProjectBytes opens both kinds; old .spoolmark.json files still work.
+// readProjectBytes opens the zip and refuses old plain-JSON .spoolmark.json files.
 {
   assert.equal(readProjectBytes(zip).stickers.length, 4)
-  const legacy = readProjectBytes(strToU8(serializeProject(project)))
-  assert.equal(legacy.stickers.length, 4)
-  assert.equal(legacy.modelDataUrl, project.modelDataUrl)
+  assert.throws(() => readProjectBytes(strToU8(serializeProject(project))), /Not a Spoolmark project/)
+  assert.equal(isProjectFileName('box.spoolmark'), true)
+  assert.equal(isProjectFileName('Box.SPOOLMARK'), true)
+  assert.equal(isProjectFileName('box.spoolmark.json'), false)
+  assert.equal(isProjectFileName('my-filaments.json'), false)
 }
 
 // No model: no model/ entry, modelDataUrl stays null.
@@ -144,6 +147,9 @@ const zip = packProject(project)
 assert.throws(() => unpackProject(zip.slice(0, 40)), /damaged/)
 assert.throws(() => unpackProject(zipSync({ 'other.txt': strToU8('hi') })), /no project.json/)
 assert.throws(() => unpackProject(zipSync({ 'project.json': strToU8('{bad') })), /Invalid project/)
-assert.throws(() => readProjectBytes(strToU8('{"version":99}')), /Unsupported project version/)
+assert.throws(
+  () => readProjectBytes(zipSync({ 'project.json': strToU8('{"version":99}') })),
+  /Unsupported project version/,
+)
 
 console.log('projectArchive tests passed')

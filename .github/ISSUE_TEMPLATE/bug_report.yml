@@ -27,7 +27,7 @@ body:
     attributes:
       label: Files (optional)
       description: |
-        Drag in screenshots, the model, or your project (**Save project** in the app downloads a `.spoolmark.json`). Only attach files you're happy to make public.
+        Drag in screenshots, the model, or your project (**Save project** in the app downloads a `.spoolmark` file). Only attach files you're happy to make public.
   - type: textarea
     id: diagnostics
     attributes:

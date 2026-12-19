@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import { parseProject, parseProjectValue, type ParsedProject, type SpoolmarkProject } from './projectFile'
+import { parseProjectValue, type SpoolmarkProject } from './projectFile'
 
 /**
  * The `.spoolmark` project file: a zip holding the project JSON with the
@@ -13,8 +13,8 @@ import { parseProject, parseProjectValue, type ParsedProject, type SpoolmarkProj
  * A ref is `{ "path": "images/0.png", "type": "image/png" }`, at
  * `project.modelFile` and at each sticker's `imageFile`.
  *
- * Old `.spoolmark.json` files (plain JSON) still open: readProjectBytes
- * tells the two apart by the zip signature.
+ * The format is described in docs/project-format.md. Older plain-JSON
+ * `.spoolmark.json` files no longer open: readProjectBytes refuses them.
  */
 
 export const ARCHIVE_EXTENSION = '.spoolmark'
@@ -127,7 +127,7 @@ export function isZip(bytes: Uint8Array): boolean {
 }
 
 /** A `.spoolmark` zip, back to a project with data URLs, checked like any project. */
-export function unpackProject(zip: Uint8Array): ParsedProject {
+export function unpackProject(zip: Uint8Array): SpoolmarkProject {
   let files: Record<string, Uint8Array>
   try {
     files = unzipSync(zip)
@@ -166,15 +166,18 @@ export function unpackProject(zip: Uint8Array): ParsedProject {
   return parseProjectValue(project)
 }
 
-/** A project file of either kind: `.spoolmark` zip or `.spoolmark.json`. */
-export function readProjectBytes(bytes: Uint8Array): ParsedProject {
-  return isZip(bytes) ? unpackProject(bytes) : parseProject(strFromU8(bytes))
+/** A `.spoolmark` project file the user opened. */
+export function readProjectBytes(bytes: Uint8Array): SpoolmarkProject {
+  if (!isZip(bytes)) {
+    // Most likely an old `.spoolmark.json` save, which is no longer read.
+    throw new Error('Not a Spoolmark project (open a .spoolmark file)')
+  }
+  return unpackProject(bytes)
 }
 
-/** Whether a file name looks like a Spoolmark project of either kind. */
+/** Whether a file name looks like a Spoolmark project. */
 export function isProjectFileName(name: string): boolean {
-  const lower = name.toLowerCase()
-  return lower.endsWith(ARCHIVE_EXTENSION) || lower.endsWith('.json')
+  return name.toLowerCase().endsWith(ARCHIVE_EXTENSION)
 }
 
 export function downloadProject(project: SpoolmarkProject, filename: string) {

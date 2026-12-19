@@ -11,7 +11,6 @@ import {
   thicknessPatch,
 } from '../lib/stickerFrame'
 import {
-  convertLegacyStickers,
   dataUrlToObjectUrl,
   fileToDataUrl,
   PROJECT_VERSION,
@@ -20,8 +19,6 @@ import {
 import {
   detectModelKind,
   isSupportedModelFile,
-  legacyNormalizedFrame,
-  loadModelGeometry,
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
@@ -1483,8 +1480,7 @@ export function useAppStore() {
 
   const setStickerMode = useCallback(
     (id: string, mode: StickerMode) => {
-      // Colour and raise share one thickness: carry it across the switch
-      // (older stickers may still hold two different values).
+      // Raise and the TD match share one thickness: keep both fields equal.
       const sticker = stickersRef.current.find((s) => s.id === id)
       updateSticker(
         id,
@@ -1631,34 +1627,22 @@ export function useAppStore() {
     printUp,
   ])
 
-  /** Opens a project; resolves with the object URL of its model (null when it has none). */
-  const loadProject = useCallback(
-    async (file: File): Promise<string | null> => {
-      const project = readProjectBytes(new Uint8Array(await file.arrayBuffer()))
+  /**
+   * Opens a parsed project (a `.spoolmark` file, or the autosave, which is
+   * kept as plain JSON); resolves with the object URL of its model (null
+   * when it has none).
+   */
+  const openProject = useCallback(
+    async (project: SpoolmarkProject): Promise<string | null> => {
 
       let nextUrl: string | null = null
       let nextKind: ModelKind | null = null
-      let stickers = project.stickers
-      // Everything that can fail happens before the current model is touched:
-      // a project that won't open leaves the open one as it was.
-      try {
-        if (project.modelDataUrl) {
-          nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
-          nextKind = detectModelKind(project.modelName) ?? 'stl'
-        }
-        if (project.legacyNormalized && stickers.length > 0) {
-          if (!nextUrl || !nextKind) {
-            throw new Error(
-              'This older project has no embedded model, so its stickers cannot be placed',
-            )
-          }
-          const geometry = await loadModelGeometry(nextUrl, nextKind)
-          stickers = convertLegacyStickers(stickers, legacyNormalizedFrame(geometry))
-          geometry.dispose()
-        }
-      } catch (err) {
-        if (nextUrl) URL.revokeObjectURL(nextUrl)
-        throw err
+      const stickers = project.stickers
+      // Read the model before the current one is touched: a project that won't
+      // open leaves the open one as it was.
+      if (project.modelDataUrl) {
+        nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
+        nextKind = detectModelKind(project.modelName) ?? 'stl'
       }
 
       // Library filaments saved before FilamentColors TD was imported: fill it
@@ -1710,6 +1694,13 @@ export function useAppStore() {
       return nextUrl
     },
     [modelUrl, clearPlacement, resetStickers],
+  )
+
+  /** Opens a `.spoolmark` file; resolves with the object URL of its model (null when it has none). */
+  const loadProject = useCallback(
+    async (file: File): Promise<string | null> =>
+      openProject(readProjectBytes(new Uint8Array(await file.arrayBuffer()))),
+    [openProject],
   )
 
   /**
@@ -1851,6 +1842,7 @@ export function useAppStore() {
     resetView,
     viewResetToken,
     buildProject,
+    openProject,
     loadProject,
     openProjectFile,
     guardFilaments,

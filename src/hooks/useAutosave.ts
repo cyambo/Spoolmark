@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { clearAutosave, readAutosave, writeAutosave } from '../lib/autosave'
-import { serializeProject } from '../lib/projectFile'
+import { parseProjectValue, serializeProject } from '../lib/projectFile'
 import type { AppStore } from './useAppStore'
 
 /** Wait after the last change before saving, so a slider drag is one write. */
@@ -59,8 +59,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
       if (!saved) return
       const project = JSON.parse(saved.projectJson) as { modelName?: string | null; stickers?: unknown[] }
       const model = saved.model && saved.model.name === project.modelName ? saved.model : null
-      const json = JSON.stringify({ ...project, modelDataUrl: model?.dataUrl ?? null })
-      await store.loadProject(new File([json], 'autosave.spoolmark.json'))
+      await store.openProject(parseProjectValue({ ...project, modelDataUrl: model?.dataUrl ?? null }))
       savedModel.current = model?.dataUrl ?? null
       const n = project.stickers?.length ?? 0
       setRestored({ modelName: project.modelName ?? null, stickers: n })

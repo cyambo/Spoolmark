@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import {
-  convertLegacyStickers,
   parseProject,
   sanitizeFilaments,
   serializeProject,
@@ -40,8 +39,6 @@ const sample: SpoolmarkProject = {
   const json = serializeProject(sample)
   const parsed = parseProject(json)
   assert.equal(parsed.version, 2)
-  assert.equal(parsed.legacyNormalized, false)
-  assert.equal('colorMode' in parsed, false)
   assert.equal(parsed.slicerTarget, 'prusa')
   assert.equal(parseProject(serializeProject({ ...sample, slicerTarget: 'snapmaker' })).slicerTarget, 'snapmaker')
   assert.equal(parseProject(JSON.stringify({ ...sample, slicerTarget: 'cura' })).slicerTarget, 'orca')
@@ -86,17 +83,15 @@ const sample: SpoolmarkProject = {
 }
 
 {
-  const legacy = {
-    version: 1,
-    colorMode: 'standard',
+  const minimal = {
+    version: 2,
     slicerTarget: 'orca',
-    baseColor: '#111',
     baseFilamentId: null,
     filaments: [],
     stickers: [
       {
         id: 'x',
-        name: 'old',
+        name: 'minimal',
         imageDataUrl: 'data:image/png;base64,x',
         position: [0, 0, 0],
         normal: [0, 0, 1],
@@ -108,26 +103,15 @@ const sample: SpoolmarkProject = {
     modelName: null,
     modelDataUrl: null,
   }
-  const parsed = parseProject(JSON.stringify(legacy))
-  assert.equal(parsed.legacyNormalized, true)
-  // Projects saved with the old Standard mode still open; the mode and base colour are dropped.
-  assert.equal('colorMode' in parsed, false)
-  assert.equal('baseColor' in parsed, false)
+  // A sticker with only the required fields gets the defaults.
+  const parsed = parseProject(JSON.stringify(minimal))
+  assert.equal(parsed.stickers[0]!.raiseMm, 0.4)
   assert.equal(parsed.stickers[0]!.shellMm, 0.4)
   assert.equal(parsed.stickers[0]!.cellMm, undefined)
 }
 
-{
-  // v1 stored stickers in a centered space scaled to 80 mm; map back to file mm.
-  const [s] = convertLegacyStickers(
-    [{ ...sample.stickers[0]!, position: [8, 0, -4], width: 16, height: 8 }],
-    { center: { x: 100, y: 50, z: 10 }, scale: 0.4 },
-  )
-  assert.deepEqual(s!.position, [120, 50, 0])
-  assert.equal(s!.width, 40)
-  assert.equal(s!.height, 20)
-  assert.equal(s!.shellMm, 0.4)
-}
+// Version 1 was never released: it is refused like any unknown version.
+assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Unsupported project version: 1/)
 
 {
   // Malformed filaments used to reach the palette code and crash the app.
@@ -201,19 +185,18 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.stickers[1]!.locked, undefined)
 }
 
-// Old colour stickers open as On top (raise). An old project with two
-// different thicknesses keeps the one its mode printed with.
+// Unknown modes open as On top (raise), and shellMm is set from raiseMm.
 {
   const stickers = [
     { ...sample.stickers[0]!, id: 'c', mode: 'color' as never, shellMm: 0.6, raiseMm: 2 },
-    { ...sample.stickers[0]!, id: 'r', mode: 'raise', shellMm: 0.6, raiseMm: 2 },
+    { ...sample.stickers[0]!, id: 'i', mode: 'inset', insetMm: 0.8 },
   ]
   const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
   assert.equal(parsed.stickers[0]!.mode, 'raise')
-  assert.equal(parsed.stickers[0]!.shellMm, 0.6)
-  assert.equal(parsed.stickers[0]!.raiseMm, 0.6)
-  assert.equal(parsed.stickers[1]!.shellMm, 2)
-  assert.equal(parsed.stickers[1]!.raiseMm, 2)
+  assert.equal(parsed.stickers[0]!.shellMm, 2)
+  assert.equal(parsed.stickers[0]!.raiseMm, 2)
+  assert.equal(parsed.stickers[1]!.mode, 'inset')
+  assert.equal(parsed.stickers[1]!.insetMm, 0.8)
 }
 
 // Text stickers keep their text and font so they can be redrawn; junk is dropped.

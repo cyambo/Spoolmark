@@ -70,9 +70,8 @@ function testShellOffsetsRaiseVsColor() {
   assert.equal(raise.outer, 1.2)
   assert.ok(raise.inner < 0, 'On top overshoots into the mesh so it fuses')
   assert.equal(thin.inner, raise.inner)
-  assert.equal(stickerDepthMm('raise', 1.2, 0.25), 1.2)
-  // Old colour stickers kept their thickness in shellMm.
-  assert.equal(stickerDepthMm('color', 1.2, 0.25), 0.25)
+  assert.equal(stickerDepthMm('raise', 1.2), 1.2)
+  assert.equal(stickerDepthMm('inset', 1.2, 0.3), 0.3)
 }
 
 function testAlphaMaskDropsClearCells() {

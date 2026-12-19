@@ -26,7 +26,7 @@ export interface Example {
   id: string
   title: string
   description?: string
-  /** Path of the `.spoolmark` (or older `.spoolmark.json`), relative to the examples folder. */
+  /** Path of the `.spoolmark` file, relative to the examples folder. */
   project: string
   photos: ExamplePhoto[]
   printer?: string
