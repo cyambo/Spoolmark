@@ -95,29 +95,31 @@ export function ColourPickFilaments({
               </button>
             </div>
           )}
-          <div className="mode-row">
-            {td1.scanning ? (
-              <button type="button" className="btn ghost" onClick={td1.cancel}>
-                Cancel scan
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn secondary"
-                disabled={full || !serialOk}
-                title={
-                  !serialOk
-                    ? 'TD-1 scanning needs Chrome or Edge on desktop'
-                    : 'Scan a spool and add it to your filaments'
-                }
-                onClick={() =>
-                  void td1.scan({ name, fallbackColor: color, onAdded: () => setName('') })
-                }
-              >
-                Scan with TD-1 (USB)
-              </button>
-            )}
-          </div>
+          {(td1.enabled || td1.scanning) && (
+            <div className="mode-row">
+              {td1.scanning ? (
+                <button type="button" className="btn ghost" onClick={td1.cancel}>
+                  Cancel scan
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn secondary"
+                  disabled={full || !serialOk}
+                  title={
+                    !serialOk
+                      ? 'TD-1 scanning needs Chrome or Edge on desktop'
+                      : 'Scan a spool and add it to your filaments'
+                  }
+                  onClick={() =>
+                    void td1.scan({ name, fallbackColor: color, onAdded: () => setName('') })
+                  }
+                >
+                  Scan with TD-1 (USB)
+                </button>
+              )}
+            </div>
+          )}
           <MyFilamentsPicker
             entries={store.myFilaments}
             loaded={filaments}

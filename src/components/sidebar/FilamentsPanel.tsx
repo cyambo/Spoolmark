@@ -500,7 +500,7 @@ export function FilamentSettings({
         onStatus={(message) => store.setStatus(message)}
       />
 
-      {td1 && (
+      {td1 && (td1.enabled || scanning) && (
         <>
           {!serialOk && (
             <p className="hint warn" role="note">

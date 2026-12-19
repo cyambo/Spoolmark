@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { googleFontsAllowed, hiddenSlicers, subscribePreferences } from '../lib/preferences'
+import { googleFontsAllowed, hiddenSlicers, subscribePreferences, td1sEnabled } from '../lib/preferences'
 import type { SlicerTarget } from '../types'
 
 /** Whether text stickers may load Google Fonts; follows the Preferences dialog live. */
@@ -10,6 +10,11 @@ export function useGoogleFontsAllowed(): boolean {
 /** Slicers hidden from the Printer panel in Preferences. */
 export function useHiddenSlicers(): readonly SlicerTarget[] {
   return useSyncExternalStore(subscribePreferences, () => hiddenSlicers(), () => NONE)
+}
+
+/** Whether the TD-1S scan buttons show (Preferences › TD-1S scanner). */
+export function useTd1sEnabled(): boolean {
+  return useSyncExternalStore(subscribePreferences, () => td1sEnabled(), () => false)
 }
 
 const NONE: readonly SlicerTarget[] = []

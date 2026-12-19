@@ -7,7 +7,7 @@ import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
 import { isWebSerialSupported } from '../lib/td1s'
-import { useGoogleFontsAllowed, useHiddenSlicers } from '../hooks/usePreferences'
+import { useGoogleFontsAllowed, useHiddenSlicers, useTd1sEnabled } from '../hooks/usePreferences'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel } from './sidebar/FilamentsPanel'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -182,6 +182,7 @@ function SystemPanel({
 }) {
   const googleFonts = useGoogleFontsAllowed()
   const hiddenSlicers = useHiddenSlicers()
+  const td1s = useTd1sEnabled()
   return (
     <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
       {store.status ? (
@@ -249,6 +250,7 @@ function SystemPanel({
             unusedFilamentCount,
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
+            td1s,
             googleFonts,
             hiddenSlicers,
             location: window.location.origin + window.location.pathname,

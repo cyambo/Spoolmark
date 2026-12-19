@@ -43,7 +43,7 @@ const STEPS: Step[] = [
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
         are in Edit, <strong>Full color</strong> in View switches the stickers between the
         filament preview and their own colours, and <strong>Preferences…</strong> in File sets the
-        slicers you use and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
+        slicers you use, whether you have a TD-1S scanner and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
       </p>
     ),
   },

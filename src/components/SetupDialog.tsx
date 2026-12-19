@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { useGoogleFontsAllowed } from '../hooks/usePreferences'
-import { setGoogleFontsAllowed } from '../lib/preferences'
+import { useGoogleFontsAllowed, useTd1sEnabled } from '../hooks/usePreferences'
+import { isWebSerialSupported } from '../lib/td1s'
+import { setGoogleFontsAllowed, setTd1sEnabled } from '../lib/preferences'
 import { FilamentSettings } from './sidebar/FilamentsPanel'
 import { PrinterSettings } from './sidebar/PrinterPanel'
 import type { OpenHelp } from './sidebar/ui'
@@ -22,7 +23,7 @@ const TITLES: Record<StepId, string> = {
 
 /**
  * First-visit setup, between the welcome notice and the tour: the printer and
- * slicer, the filaments, whether Google Fonts may be used, and where to
+ * slicer, the filaments (and whether the user has a TD-1S), whether Google Fonts may be used, and where to
  * start. Each step shows the same controls as its panel, so nothing here is
  * a separate setting, and every step can be skipped and changed later.
  */
@@ -123,7 +124,7 @@ export function SetupDialog({
                   preview only looks like your print once they match. Choose the{' '}
                   <strong>object filament</strong> the model prints in, and add the others from{' '}
                   <strong>Browse FilamentColors…</strong>, your <strong>My filaments</strong> or by
-                  hand. A TD-1 scanner works from the Filaments panel.
+                  hand.
                 </p>
                 <FilamentSettings
                   store={store}
@@ -131,14 +132,16 @@ export function SetupDialog({
                   unusedIds={[]}
                   onHelp={onHelp}
                 />
+                <Td1sChoice />
               </>
             )}
             {step === 'fonts' && <FontsStep />}
             {step === 'start' && (
               <>
                 <p className="setup-lead">
-                  Everything here is in the Printer and Filaments panels, and Google Fonts is in{' '}
-                  <strong>Preferences…</strong> (File menu), so you can change it any time. Where would you like
+                  Everything here is in the Printer and Filaments panels, and the TD-1S scanner and
+                  Google Fonts are in <strong>Preferences…</strong> (File menu), so you can change it
+                  any time. Where would you like
                   to start?
                 </p>
                 <div className="setup-start">
@@ -184,6 +187,28 @@ export function SetupDialog({
         </div>
       ) : null}
     </dialog>
+  )
+}
+
+/**
+ * Whether the user has a TD-1S: the same switch as Use a TD-1S scanner in
+ * Preferences. Ticking it shows Scan with TD-1 (USB) in the Filaments panel.
+ */
+function Td1sChoice() {
+  const enabled = useTd1sEnabled()
+  return (
+    <label className="setup-choice">
+      <input type="checkbox" checked={enabled} onChange={(e) => setTd1sEnabled(e.target.checked)} />
+      <span>
+        <strong>I have a TD-1S scanner</strong>
+        <span className="hint">
+          Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel, to read a spool's
+          colour and TD over USB.
+          {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
+          Preferences (File menu) can change it later.
+        </span>
+      </span>
+    </label>
   )
 }
 

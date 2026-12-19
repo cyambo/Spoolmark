@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
-import { useGoogleFontsAllowed, useHiddenSlicers } from '../hooks/usePreferences'
-import { setGoogleFontsAllowed, setSlicerShown } from '../lib/preferences'
+import { useGoogleFontsAllowed, useHiddenSlicers, useTd1sEnabled } from '../hooks/usePreferences'
+import { setGoogleFontsAllowed, setSlicerShown, setTd1sEnabled } from '../lib/preferences'
+import { isWebSerialSupported } from '../lib/td1s'
 import { SLICER_NAMES, SLICER_TARGETS } from '../types'
 
 /**
@@ -12,6 +13,7 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
   const titleId = useId()
   const googleFonts = useGoogleFontsAllowed()
   const hidden = useHiddenSlicers()
+  const td1s = useTd1sEnabled()
   const shownCount = SLICER_TARGETS.length - hidden.length
 
   useEffect(() => {
@@ -63,6 +65,24 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
             <p className="hint">
               Untick the slicers you don't use to hide them in the Printer panel. Picking a printer
               whose maker's slicer is hidden asks whether to turn it on.
+            </p>
+          </fieldset>
+          <fieldset className="plain-fieldset preferences-group">
+            <legend>Filaments</legend>
+            <label className="inline-label">
+              <input
+                type="checkbox"
+                checked={td1s}
+                onChange={(e) => setTd1sEnabled(e.target.checked)}
+              />
+              Use a TD-1S scanner
+            </label>
+            <p className="hint">
+              Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel and wherever you
+              add or change a filament, to read a spool's colour and TD over USB.
+              {isWebSerialSupported()
+                ? ''
+                : ' This browser can’t connect to USB devices: scanning needs Chrome or Edge on a desktop computer.'}
             </p>
           </fieldset>
           <fieldset className="plain-fieldset preferences-group">

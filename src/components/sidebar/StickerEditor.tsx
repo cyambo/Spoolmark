@@ -528,8 +528,10 @@ function ColourSection({
         baseFilamentId={store.baseFilamentId}
         scanning={td1.scanning}
         onPick={(filamentId) => store.setStickerSolidFilament(sticker.id, filamentId)}
-        onScan={() =>
-          void td1.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })
+        onScan={
+          td1.enabled
+            ? () => void td1.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })
+            : undefined
         }
         onCancelScan={td1.cancel}
         onAddLibrary={(filament) => {
