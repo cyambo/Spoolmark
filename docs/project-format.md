@@ -11,16 +11,16 @@ back. This page describes that file. The code is the reference:
 Keep this page in step with them: any change to what a project file holds or
 how it is read updates this page in the same change.
 
-## Two forms
+## The file
 
-| Form | Extension | What it is |
-| --- | --- | --- |
-| Archive (current) | `.spoolmark` | A zip: `project.json` plus the model and images as files. MIME type `application/vnd.spoolmark+zip`. |
-| Plain JSON (older) | `.spoolmark.json` | One JSON object, with the model and images inline as base64 data URLs. |
+A `.spoolmark` file is a zip (MIME type `application/vnd.spoolmark+zip`):
+`project.json` plus the model and images as files. `readProjectBytes` checks
+for the zip signature (`PK\3\4`) at the start and refuses anything else.
 
-Spoolmark saves only the archive, but opens both. `readProjectBytes` tells them
-apart by the zip signature (`PK\3\4`) at the start of the file, not by the
-extension.
+Early versions saved plain-JSON `.spoolmark.json` files, with the model and
+images inline as base64 data URLs. Those no longer open. The autosave in
+IndexedDB (`src/lib/autosave.ts`) still keeps the project object as plain JSON,
+with the model stored beside it, but it is never a file the user opens.
 
 ## The archive
 
@@ -61,7 +61,7 @@ missing is dropped, and a missing model entry leaves the project with no model.
 
 ## The project object
 
-The top level of `project.json` (or of a `.spoolmark.json` file):
+The top level of `project.json`:
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ The top level of `project.json` (or of a `.spoolmark.json` file):
 | `filaments` | `Filament[]` | Required (may be empty). See [Filaments](#filaments). |
 | `stickers` | `Sticker[]` | Required (may be empty). See [Stickers](#stickers). |
 | `modelName` | string or `null` | The original model file name. It decides how the model is read (by extension, STL if unknown). |
-| `modelDataUrl` | string or `null` | Plain JSON form only: the model as a base64 data URL. `null` means the user has to load the model again. |
+| `modelDataUrl` | `null` | Always `null` in the file: the model is at `modelFile`. With no model the user has to load one again. |
 | `printUp` | `[x, y, z]` or `null` | The direction, in model file coordinates, that faces up when printed. Normalised on open. `null`, missing or zero length means the file's +Z. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Sticker positions and sizes are stored at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
@@ -167,7 +167,7 @@ don't need a new version.
 | Version | Change |
 | --- | --- |
 | 2 | Sticker positions and sizes are in model file coordinates (mm). |
-| 1 | Stickers were stored in a model space centred on the model's bounding box and scaled so its longest side was 80 units. On open, they are converted to version 2 using the model's bounding box (`convertLegacyStickers`), so a version 1 project with stickers but no embedded model can't be opened. |
+| 1 | Stickers were stored in a model space centred on the model's bounding box and scaled so its longest side was 80 units. Only `.spoolmark.json` files were ever saved at version 1, so no file the app opens has it now. The parser still converts it (`convertLegacyStickers`). |
 
 ## Example
 

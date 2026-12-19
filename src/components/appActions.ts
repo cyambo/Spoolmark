@@ -47,5 +47,4 @@ export function resetSpoolmark() {
 }
 
 export const MODEL_ACCEPT = '.stl,.obj,.3mf,model/stl,model/obj,model/3mf,text/plain'
-export const PROJECT_ACCEPT =
-  '.spoolmark,.json,.spoolmark.json,application/json,application/vnd.spoolmark+zip'
+export const PROJECT_ACCEPT = '.spoolmark,application/vnd.spoolmark+zip'

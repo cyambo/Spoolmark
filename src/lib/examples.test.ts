@@ -8,11 +8,11 @@ const list = parseExampleManifest(
       {
         id: 'a',
         title: ' Benchy ',
-        project: 'a/a.spoolmark.json',
+        project: 'a/a.spoolmark',
         photos: ['a/front.jpg', { src: 'a/side.jpg', caption: 'Side' }, { caption: 'no src' }],
         printer: 'X1C',
       },
-      { id: 'b', title: 'No photos', project: 'b.spoolmark.json' },
+      { id: 'b', title: 'No photos', project: 'b.spoolmark' },
     ],
   }),
 )
@@ -53,6 +53,6 @@ assert.deepEqual(filtered[0].photos, [{ src: 'fine.jpg' }])
 assert.equal(exampleAssetUrl('a/front photo.jpg'), '/examples/a/front%20photo.jpg')
 assert.equal(exampleAssetUrl('a.json', '/app'), '/app/examples/a.json')
 assert.equal(exampleAssetUrl('a.json', './'), './examples/a.json')
-assert.equal(exampleFileName('a/b/c.spoolmark.json'), 'c.spoolmark.json')
+assert.equal(exampleFileName('a/b/c.spoolmark'), 'c.spoolmark')
 
 console.log('examples tests passed')

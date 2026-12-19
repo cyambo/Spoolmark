@@ -104,7 +104,7 @@ That goes from about 30 controls showing at once to about 15, with no features r
 Spoolmark has no analytics, on purpose. That should stay the case: there's no fair way to measure use without it. Instead:
 
 1. Ask users (a pinned GitHub Discussion or a short poll) which settings they change and which ones confused them.
-2. Bug reports and shared `.spoolmark.json` files show which settings aren't at their defaults. A small script could count them across any projects people choose to share.
+2. Bug reports and shared `.spoolmark` files show which settings aren't at their defaults. A small script could count them across any projects people choose to share.
 3. Until then, don't add new sticker settings. Each new one goes into one of the sections above, or it waits.
 
 ## Suggested order of work

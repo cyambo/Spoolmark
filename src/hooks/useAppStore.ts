@@ -15,6 +15,7 @@ import {
   dataUrlToObjectUrl,
   fileToDataUrl,
   PROJECT_VERSION,
+  type ParsedProject,
   type SpoolmarkProject,
 } from '../lib/projectFile'
 import {
@@ -1631,10 +1632,13 @@ export function useAppStore() {
     printUp,
   ])
 
-  /** Opens a project; resolves with the object URL of its model (null when it has none). */
-  const loadProject = useCallback(
-    async (file: File): Promise<string | null> => {
-      const project = readProjectBytes(new Uint8Array(await file.arrayBuffer()))
+  /**
+   * Opens a parsed project (a `.spoolmark` file, or the autosave, which is
+   * kept as plain JSON); resolves with the object URL of its model (null
+   * when it has none).
+   */
+  const openProject = useCallback(
+    async (project: ParsedProject): Promise<string | null> => {
 
       let nextUrl: string | null = null
       let nextKind: ModelKind | null = null
@@ -1710,6 +1714,13 @@ export function useAppStore() {
       return nextUrl
     },
     [modelUrl, clearPlacement, resetStickers],
+  )
+
+  /** Opens a `.spoolmark` file; resolves with the object URL of its model (null when it has none). */
+  const loadProject = useCallback(
+    async (file: File): Promise<string | null> =>
+      openProject(readProjectBytes(new Uint8Array(await file.arrayBuffer()))),
+    [openProject],
   )
 
   /**
@@ -1851,6 +1862,7 @@ export function useAppStore() {
     resetView,
     viewResetToken,
     buildProject,
+    openProject,
     loadProject,
     openProjectFile,
     guardFilaments,
