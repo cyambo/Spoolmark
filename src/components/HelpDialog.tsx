@@ -345,9 +345,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy on top of the stack.
           </li>
           <li>
-            <strong>Width</strong> and <strong>Height</strong> are in mm, measured before the
-            sticker bends round curves. <strong>Aspect locked</strong> keeps their proportions.{' '}
-            <kbd>[</kbd> <kbd>]</kbd> shrink and grow the selected sticker.
+            <strong>W</strong> and <strong>H</strong> (width and height) are in mm, measured
+            before the sticker bends round curves. Type a size, or step it by 1 mm with the ▲ ▼
+            buttons or the arrow keys (<kbd>Shift</kbd> for 10 mm). The padlock between them locks
+            the aspect, so changing one scales the other. <kbd>[</kbd> <kbd>]</kbd> shrink and
+            grow the selected sticker.
           </li>
           <li>
             <strong>Rotate</strong>, with <strong>−15°</strong>, <strong>Snap 15°</strong> and{' '}

@@ -33,7 +33,15 @@ import type { Filament, Sticker, StickerMode } from '../../types'
 import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
 import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActions'
 import { TextStickerForm } from './TextStickerForm'
-import { More, Reason, RotationControl, Section, SliderField, type OpenHelp } from './ui'
+import {
+  More,
+  Reason,
+  RotationControl,
+  Section,
+  SliderField,
+  WidthHeightFields,
+  type OpenHelp,
+} from './ui'
 import { MOD_KEY } from './uiState'
 import { MAX_MIX_COLORS } from '../../lib/limits'
 import { groupCandidates } from '../../lib/stickerGroups'
@@ -203,45 +211,20 @@ function PlaceSection({
           Duplicate
         </button>
       </div>
-      <div className="inline-label">
-        <span>Size</span>
-        <button
-          type="button"
-          className={`chip ${lockAspect ? 'on' : ''}`}
-          aria-pressed={lockAspect}
-          title={
-            lockAspect
-              ? 'Width and height are locked — change either to scale both'
-              : 'Lock width and height to the same aspect'
-          }
-          onClick={() => setLockAspect((v) => !v)}
-        >
-          {lockAspect ? 'Aspect locked' : 'Lock aspect'}
-        </button>
-      </div>
-      <SliderField
-        label="Width (mm)"
-        value={sticker.width}
+      <WidthHeightFields
+        width={sticker.width}
+        height={sticker.height}
         min={SIZE_MIN}
         max={SIZE_MAX}
-        step={0.5}
+        unit="mm"
+        locked={lockAspect}
+        onToggleLock={() => setLockAspect((v) => !v)}
         onStart={record}
-        onChange={(v) => setSize(v, 'width')}
+        onChange={setSize}
       />
-      <SliderField
-        label="Height (mm)"
-        value={sticker.height}
-        min={SIZE_MIN}
-        max={SIZE_MAX}
-        step={0.5}
-        onStart={record}
-        onChange={(v) => setSize(v, 'height')}
-        note={
-          <>
-            Before wrapping round curves. <kbd>[</kbd> <kbd>]</kbd> resize the selected sticker.
-          </>
-        }
-      />
+      <span className="meta">
+        Before wrapping round curves. <kbd>[</kbd> <kbd>]</kbd> resize the selected sticker.
+      </span>
       <RotationControl
         label="Rotate (°)"
         deg={(sticker.rotation * 180) / Math.PI}

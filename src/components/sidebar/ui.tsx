@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
 import { SLIDER_KEYS, useNumericDraft, useRememberedOpen, type OpenHelp } from './uiState'
 
@@ -167,6 +167,8 @@ export function NumInput({
   label,
   onFocus,
   onChange,
+  onKeyDown,
+  className,
 }: {
   value: number
   min: number
@@ -175,6 +177,9 @@ export function NumInput({
   label: string
   onFocus?: () => void
   onChange: (v: number) => void
+  /** Runs before the field's own key handling; call preventDefault to replace it. */
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  className?: string
 }) {
   const draft = useNumericDraft(value)
   const parse = (text: string) => {
@@ -183,7 +188,7 @@ export function NumInput({
   }
   return (
     <input
-      className="num-input"
+      className={className ? `num-input ${className}` : 'num-input'}
       type="number"
       aria-label={label}
       min={min}
@@ -191,6 +196,11 @@ export function NumInput({
       step={step}
       value={draft.text(String(Math.round(value * 100) / 100))}
       onFocus={onFocus}
+      onKeyDown={(e) => {
+        onKeyDown?.(e)
+        // A stepped value replaces whatever was being typed.
+        if (e.defaultPrevented) draft.clear()
+      }}
       onChange={(e) => {
         const v = parse(e.target.value)
         if (v != null && v >= min && v <= max && v !== value) {
@@ -211,6 +221,188 @@ export function NumInput({
         draft.clear()
       }}
     />
+  )
+}
+
+/**
+ * Number field with ▲ ▼ buttons that step it by one, as in drawing apps.
+ * Holding a button keeps stepping; the arrow keys step by one too, and with
+ * Shift by ten. A press or key saves one undo step through `onStart`.
+ */
+export function StepperNumber({
+  label,
+  value,
+  min,
+  max,
+  onStart,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onStart?: () => void
+  onChange: (v: number) => void
+}) {
+  // The repeat timer reads the latest value, which arrives after each step re-renders.
+  const latest = useRef({ value, onChange })
+  useEffect(() => {
+    latest.current = { value, onChange }
+  })
+  const timer = useRef<number | null>(null)
+  const stop = () => {
+    if (timer.current != null) window.clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => stop, [])
+  const stepBy = (d: number) => {
+    const { value: v, onChange: set } = latest.current
+    const next = clampTo(Math.round((v + d) * 100) / 100, min, max)
+    if (next !== v) set(next)
+  }
+  const press = (d: number) => {
+    onStart?.()
+    stepBy(d)
+    stop()
+    const repeat = (delay: number) => {
+      timer.current = window.setTimeout(() => {
+        stepBy(d)
+        repeat(60)
+      }, delay)
+    }
+    repeat(400)
+  }
+  const button = (d: 1 | -1) => (
+    <button
+      type="button"
+      className="stepper-btn"
+      tabIndex={-1}
+      aria-label={`${d > 0 ? 'Increase' : 'Decrease'} ${label} by 1`}
+      title={d > 0 ? '+1' : '−1'}
+      disabled={d > 0 ? value >= max : value <= min}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        press(d)
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+    >
+      <svg viewBox="0 0 10 6" aria-hidden="true">
+        <path d={d > 0 ? 'M1 5 L5 1 L9 5' : 'M1 1 L5 5 L9 1'} fill="none" stroke="currentColor" strokeWidth="1.4" />
+      </svg>
+    </button>
+  )
+  return (
+    <div className="stepper-number">
+      <NumInput
+        className="no-spin"
+        value={value}
+        min={min}
+        max={max}
+        step={1}
+        label={label}
+        onFocus={onStart}
+        onChange={onChange}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+          e.preventDefault()
+          onStart?.()
+          stepBy((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1))
+        }}
+      />
+      <div className="stepper-btns">
+        {button(1)}
+        {button(-1)}
+      </div>
+    </div>
+  )
+}
+
+/** Padlock drawn shut or open. */
+function LockIcon({ locked }: { locked: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor" />
+      <path
+        // Open: the shackle's right leg lifts clear of the body.
+        d={locked ? 'M5 7 V5 a3 3 0 0 1 6 0 V7' : 'M5 7 V3.5 a3 3 0 0 1 6 0 V4.5'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Width and height on one line, with the aspect lock between them, as
+ * drawing apps lay them out. Each field steps by one with ▲ ▼ or takes a
+ * typed value; with the lock shut, changing one scales the other.
+ */
+export function WidthHeightFields({
+  width,
+  height,
+  min,
+  max,
+  unit,
+  locked,
+  onToggleLock,
+  onStart,
+  onChange,
+}: {
+  width: number
+  height: number
+  min: number
+  max: number
+  /** Shown after W and H, e.g. "mm". */
+  unit: string
+  locked: boolean
+  onToggleLock: () => void
+  onStart?: () => void
+  onChange: (v: number, axis: 'width' | 'height') => void
+}) {
+  return (
+    <div className="width-height" role="group" aria-label="Sticker size">
+      <label className="width-height-field">
+        <span>W ({unit})</span>
+        <StepperNumber
+          label={`Width (${unit})`}
+          value={width}
+          min={min}
+          max={max}
+          onStart={onStart}
+          onChange={(v) => onChange(v, 'width')}
+        />
+      </label>
+      <button
+        type="button"
+        className={`aspect-lock${locked ? ' on' : ''}`}
+        aria-pressed={locked}
+        aria-label="Lock aspect ratio"
+        title={
+          locked
+            ? 'Aspect locked: changing width or height scales both. Click to unlock.'
+            : 'Lock width and height to the same aspect'
+        }
+        onClick={onToggleLock}
+      >
+        <LockIcon locked={locked} />
+      </button>
+      <label className="width-height-field">
+        <span>H ({unit})</span>
+        <StepperNumber
+          label={`Height (${unit})`}
+          value={height}
+          min={min}
+          max={max}
+          onStart={onStart}
+          onChange={(v) => onChange(v, 'height')}
+        />
+      </label>
+    </div>
   )
 }
 

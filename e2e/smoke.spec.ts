@@ -131,6 +131,50 @@ test('clicking a sticker in the view selects it in the list', async ({ page }) =
   expect(errors).toEqual([])
 })
 
+test('sticker width and height step, take typed values and keep the aspect when locked', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  const size = () =>
+    page.evaluate(() => {
+      const s = (
+        globalThis as unknown as {
+          __spoolmark: { getStickers(): { width: number; height: number }[] }
+        }
+      ).__spoolmark.getStickers()[0]
+      return [s.width, s.height]
+    })
+  const place = page.getByRole('group', { name: 'Sticker size' })
+  const width = place.getByRole('spinbutton', { name: 'Width (mm)' })
+  const height = place.getByRole('spinbutton', { name: 'Height (mm)' })
+  const lock = place.getByRole('button', { name: 'Lock aspect ratio' })
+  await expect(lock).toHaveAttribute('aria-pressed', 'true')
+
+  // Locked: a step on the width scales the height with it.
+  await width.fill('20')
+  await expect.poll(size).toEqual([20, 20])
+  await place.getByRole('button', { name: 'Increase Width (mm) by 1' }).click()
+  await expect.poll(size).toEqual([21, 21])
+  await height.press('ArrowDown')
+  await expect.poll(size).toEqual([20, 20])
+
+  // Unlocked: each edge moves alone.
+  await lock.click()
+  await expect(lock).toHaveAttribute('aria-pressed', 'false')
+  await place.getByRole('button', { name: 'Increase Height (mm) by 1' }).click()
+  await expect.poll(size).toEqual([20, 21])
+  await width.press('Shift+ArrowUp')
+  await expect.poll(size).toEqual([30, 21])
+
+  // One undo step per press.
+  await menuCommand(page, 'Edit', 'Undo')
+  await expect.poll(size).toEqual([20, 21])
+  expect(errors).toEqual([])
+})
+
 test('help opens from the keyboard and from a section', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
