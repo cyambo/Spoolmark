@@ -231,7 +231,7 @@ async function buildScene(label: string, base: Filament): Promise<Scene> {
 
 /** The colour a region should be: each of its circles over the last, bottom → top. */
 function expectedColour(base: Filament, inks: Ink[]): string {
-  const t = stickerMatchThicknessMm({ mode: 'raise', raiseMm: LAYER_MM, shellMm: LAYER_MM })
+  const t = stickerMatchThicknessMm({ mode: 'raise', raiseMm: LAYER_MM })
   let hex = base.color
   for (const ink of INKS) {
     if (!inks.includes(ink)) continue

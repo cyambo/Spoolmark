@@ -39,7 +39,6 @@ const sample: SpoolmarkProject = {
   const json = serializeProject(sample)
   const parsed = parseProject(json)
   assert.equal(parsed.version, 2)
-  assert.equal('colorMode' in parsed, false)
   assert.equal(parsed.slicerTarget, 'prusa')
   assert.equal(parseProject(serializeProject({ ...sample, slicerTarget: 'snapmaker' })).slicerTarget, 'snapmaker')
   assert.equal(parseProject(JSON.stringify({ ...sample, slicerTarget: 'cura' })).slicerTarget, 'orca')
@@ -84,17 +83,15 @@ const sample: SpoolmarkProject = {
 }
 
 {
-  const legacy = {
+  const minimal = {
     version: 2,
-    colorMode: 'standard',
     slicerTarget: 'orca',
-    baseColor: '#111',
     baseFilamentId: null,
     filaments: [],
     stickers: [
       {
         id: 'x',
-        name: 'old',
+        name: 'minimal',
         imageDataUrl: 'data:image/png;base64,x',
         position: [0, 0, 0],
         normal: [0, 0, 1],
@@ -106,10 +103,9 @@ const sample: SpoolmarkProject = {
     modelName: null,
     modelDataUrl: null,
   }
-  const parsed = parseProject(JSON.stringify(legacy))
-  // Projects saved with the old Standard mode still open; the mode and base colour are dropped.
-  assert.equal('colorMode' in parsed, false)
-  assert.equal('baseColor' in parsed, false)
+  // A sticker with only the required fields gets the defaults.
+  const parsed = parseProject(JSON.stringify(minimal))
+  assert.equal(parsed.stickers[0]!.raiseMm, 0.4)
   assert.equal(parsed.stickers[0]!.shellMm, 0.4)
   assert.equal(parsed.stickers[0]!.cellMm, undefined)
 }
@@ -189,19 +185,18 @@ assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Un
   assert.equal(parsed.stickers[1]!.locked, undefined)
 }
 
-// Old colour stickers open as On top (raise). An old project with two
-// different thicknesses keeps the one its mode printed with.
+// Unknown modes open as On top (raise), and shellMm is set from raiseMm.
 {
   const stickers = [
     { ...sample.stickers[0]!, id: 'c', mode: 'color' as never, shellMm: 0.6, raiseMm: 2 },
-    { ...sample.stickers[0]!, id: 'r', mode: 'raise', shellMm: 0.6, raiseMm: 2 },
+    { ...sample.stickers[0]!, id: 'i', mode: 'inset', insetMm: 0.8 },
   ]
   const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
   assert.equal(parsed.stickers[0]!.mode, 'raise')
-  assert.equal(parsed.stickers[0]!.shellMm, 0.6)
-  assert.equal(parsed.stickers[0]!.raiseMm, 0.6)
-  assert.equal(parsed.stickers[1]!.shellMm, 2)
-  assert.equal(parsed.stickers[1]!.raiseMm, 2)
+  assert.equal(parsed.stickers[0]!.shellMm, 2)
+  assert.equal(parsed.stickers[0]!.raiseMm, 2)
+  assert.equal(parsed.stickers[1]!.mode, 'inset')
+  assert.equal(parsed.stickers[1]!.insetMm, 0.8)
 }
 
 // Text stickers keep their text and font so they can be redrawn; junk is dropped.

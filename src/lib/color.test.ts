@@ -118,16 +118,9 @@ function testLabDistancePreferPerceptual() {
   assert.ok(dGreen > dMuddy, `red↔green (${dGreen}) should exceed red↔muddy (${dMuddy})`)
 }
 
-function testMatchThicknessUsesRaiseOrShell() {
-  // Old colour stickers (now On top) matched with their shell thickness.
-  assert.equal(
-    stickerMatchThicknessMm({ mode: 'color', raiseMm: 0.8, shellMm: 0.4 }),
-    0.4,
-  )
-  assert.equal(
-    stickerMatchThicknessMm({ mode: 'raise', raiseMm: 0.8, shellMm: 0.4 }),
-    0.8,
-  )
+function testMatchThicknessUsesRaiseOrInset() {
+  assert.equal(stickerMatchThicknessMm({ mode: 'raise', raiseMm: 0.8, insetMm: 0.3 }), 0.8)
+  assert.equal(stickerMatchThicknessMm({ mode: 'inset', raiseMm: 0.8, insetMm: 0.3 }), 0.3)
 }
 
 function testDefaultShellLessTransmissiveThanOld02() {
@@ -417,7 +410,7 @@ const tests: [string, () => void][] = [
   ['swapPassReachesLocalBest', testSwapPassReachesLocalBest],
   ['labRoundTripSanity', testLabRoundTripSanity],
   ['labDistancePreferPerceptual', testLabDistancePreferPerceptual],
-  ['matchThicknessUsesRaiseOrShell', testMatchThicknessUsesRaiseOrShell],
+  ['matchThicknessUsesRaiseOrInset', testMatchThicknessUsesRaiseOrInset],
   ['defaultShellLessTransmissiveThanOld02', testDefaultShellLessTransmissiveThanOld02],
   ['apparentWithAlpha', testApparentWithAlpha],
   ['transmissionUsesHueForgeHidingDistance', testTransmissionUsesHueForgeHidingDistance],

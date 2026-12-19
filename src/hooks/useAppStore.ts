@@ -1480,8 +1480,7 @@ export function useAppStore() {
 
   const setStickerMode = useCallback(
     (id: string, mode: StickerMode) => {
-      // Colour and raise share one thickness: carry it across the switch
-      // (older stickers may still hold two different values).
+      // Raise and the TD match share one thickness: keep both fields equal.
       const sticker = stickersRef.current.find((s) => s.id === id)
       updateSticker(
         id,

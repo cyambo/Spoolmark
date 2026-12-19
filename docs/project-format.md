@@ -119,9 +119,9 @@ Positions and sizes are in millimetres, in model file coordinates at
 | `normal` | `[x, y, z]` | required | The surface normal there: the direction the sticker faces. |
 | `rotation` | number | `0` | Spin around the normal, in radians. |
 | `width`, `height` | number | required | Size in mm. |
-| `mode` | `"raise"` or `"inset"` | `"raise"` | `raise` is **On top**, `inset` is **Flush**. Older modes open as follows: `"recess"` as `inset`, `"color"` and anything else as `raise`. |
-| `raiseMm`, `shellMm` | number | `0.4` | Thickness in mm. Both are always written with the same value. Older `color` stickers kept their thickness in `shellMm`, other modes in `raiseMm`; on open, the one that mode used is copied to both. |
-| `insetMm` | number | 0.6 when used | Flush depth in mm. Older recess stickers stored it as `recessMm`, which is read in its place. |
+| `mode` | `"raise"` or `"inset"` | `"raise"` | `raise` is **On top**, `inset` is **Flush**. Any other value opens as `raise`. |
+| `raiseMm`, `shellMm` | number | `0.4` | Thickness in mm. Both are always written with the same value. On open, `shellMm` is set from `raiseMm`. |
+| `insetMm` | number | 0.6 when used | Flush depth in mm. |
 | `chamferMm` | number > 0 | none | Bevel width along the outline, in mm. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
 | `maxColors` | number | `8` | Most colours the match may use. |

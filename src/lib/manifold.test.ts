@@ -63,13 +63,11 @@ async function testUnionJoinsSolids() {
 }
 
 function testNormalizeModes() {
-  // Old colour stickers open as On top (raise).
-  assert.equal(normalizeStickerMode('color'), 'raise')
   assert.equal(normalizeStickerMode('raise'), 'raise')
   assert.equal(normalizeStickerMode('inset'), 'inset')
-  // The old recess mode was a shell sunk into the surface: that is inset now.
-  assert.equal(normalizeStickerMode('recess'), 'inset')
-  assert.equal(normalizeStickerMode('combined'), 'raise')
+  // Unknown or missing modes open as On top (raise).
+  assert.equal(normalizeStickerMode('recess'), 'raise')
+  assert.equal(normalizeStickerMode(undefined), 'raise')
 }
 
 async function main() {

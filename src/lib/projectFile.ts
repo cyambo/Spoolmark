@@ -1,7 +1,7 @@
 import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerText } from '../types'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
-import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
+import { normalizeStickerMode, thicknessPatch } from './stickerFrame'
 import { normalizeAdjust } from './imageAdjust'
 
 /** Stickers are stored in model file coordinates (mm). See docs/project-format.md. */
@@ -99,12 +99,6 @@ export function serializeProject(project: SpoolmarkProject): string {
   return JSON.stringify(project, null, 2)
 }
 
-/** Depth an old recess-mode sticker stored as `recessMm`, if any. */
-function legacyRecessMm(s: object): number | undefined {
-  const d = (s as { recessMm?: unknown }).recessMm
-  return typeof d === 'number' ? d : undefined
-}
-
 /** String → string pins only; anything else (or an empty map) is dropped. */
 function sanitizeColorPins(raw: unknown): Record<string, string> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
@@ -148,20 +142,15 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
   }
   const stickers = raw.stickers.filter(isSticker).map((s, i) => {
     const mode = normalizeStickerMode(s.mode)
-    // Colour and raise share one thickness now: keep the one this mode used.
-    const thickness = stickerThicknessMm({
-      mode: typeof s.mode === 'string' ? s.mode : mode,
-      raiseMm: typeof s.raiseMm === 'number' ? s.raiseMm : 0.4,
-      shellMm: typeof s.shellMm === 'number' ? s.shellMm : 0.4,
-    })
+    // shellMm always equals raiseMm: both are set from raiseMm.
+    const thickness = typeof s.raiseMm === 'number' ? s.raiseMm : 0.4
     return {
       ...s,
       name: typeof s.name === 'string' ? s.name : `Sticker ${i + 1}`,
       mode,
       rotation: typeof s.rotation === 'number' && Number.isFinite(s.rotation) ? s.rotation : 0,
       ...thicknessPatch(thickness),
-      // Old recess projects stored their depth as recessMm.
-      insetMm: typeof s.insetMm === 'number' ? s.insetMm : legacyRecessMm(s),
+      insetMm: typeof s.insetMm === 'number' ? s.insetMm : undefined,
       maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
       wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
       mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),

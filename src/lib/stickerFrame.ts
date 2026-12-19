@@ -21,14 +21,9 @@ export const RAISE_OVERSHOOT_MM = 0.08
 /** Default inset depth (mm) when a sticker has none stored. */
 export const DEFAULT_INSET_MM = 0.6
 
-/**
- * Coerce legacy modes: the old recess (a shell sunk into the surface) becomes
- * inset. Everything else is raise ("On top" in the UI): the old colour mode was
- * a raise without a chamfer, 0.1 mm off the surface, so it opens as a raise.
- */
-export function normalizeStickerMode(mode: string): StickerMode {
-  if (mode === 'inset' || mode === 'recess') return 'inset'
-  return 'raise'
+/** A mode read from a project file: anything but inset is raise ("On top"). */
+export function normalizeStickerMode(mode: unknown): StickerMode {
+  return mode === 'inset' ? 'inset' : 'raise'
 }
 
 /** Inset depth (mm), defaulted and clamped like the other depths. */
@@ -38,16 +33,8 @@ export function stickerInsetMm(sticker: { insetMm?: number }): number {
 }
 
 /** Printed sticker depth (mm) — also the optical thickness for TD matching. */
-export function stickerDepthMm(
-  mode: StickerMode | string,
-  raiseMm: number,
-  shellMm: number,
-  insetMm: number = DEFAULT_INSET_MM,
-) {
-  const m = normalizeStickerMode(mode)
-  if (m === 'inset') return Math.max(0.05, insetMm)
-  // Legacy colour stickers kept their thickness in shellMm.
-  return Math.max(0.05, mode === 'color' ? shellMm : raiseMm)
+export function stickerDepthMm(mode: StickerMode, raiseMm: number, insetMm: number = DEFAULT_INSET_MM) {
+  return Math.max(0.05, mode === 'inset' ? insetMm : raiseMm)
 }
 
 /** Thinnest and thickest the Thickness slider (colour and raise) goes, mm. */
@@ -55,16 +42,11 @@ export const MIN_THICKNESS_MM = 0.1
 export const MAX_THICKNESS_MM = 3
 
 /**
- * Colour and raise share one thickness: the Thickness slider sets both
- * stored fields. This is the value it shows (an inset has its own depth).
+ * The value the Thickness slider shows; it sets raiseMm and shellMm together
+ * (an inset has its own depth).
  */
-export function stickerThicknessMm(sticker: {
-  mode: StickerMode | string
-  raiseMm: number
-  shellMm: number
-}): number {
-  // Legacy colour stickers kept their thickness in shellMm.
-  return sticker.mode === 'color' ? sticker.shellMm : sticker.raiseMm
+export function stickerThicknessMm(sticker: { raiseMm: number }): number {
+  return sticker.raiseMm
 }
 
 /** The fields to store for a thickness: colour and raise both carry it. */
@@ -72,19 +54,18 @@ export function thicknessPatch(mm: number): { raiseMm: number; shellMm: number }
   return { raiseMm: mm, shellMm: mm }
 }
 
-/** TD-matching thickness: raise uses raiseMm, inset insetMm, color shellMm. */
+/** TD-matching thickness: raise uses raiseMm, inset insetMm. */
 export function stickerMatchThicknessMm(sticker: {
-  mode: StickerMode | string
+  mode: StickerMode
   raiseMm: number
-  shellMm: number
   insetMm?: number
 }): number {
-  return stickerDepthMm(sticker.mode, sticker.raiseMm, sticker.shellMm, stickerInsetMm(sticker))
+  return stickerDepthMm(sticker.mode, sticker.raiseMm, stickerInsetMm(sticker))
 }
 
 /** Inset stickers sit in the model: they never lift over, or lift, other stickers. */
-export function isInsetSticker(sticker: { mode: StickerMode | string }): boolean {
-  return normalizeStickerMode(sticker.mode) === 'inset'
+export function isInsetSticker(sticker: { mode: StickerMode }): boolean {
+  return sticker.mode === 'inset'
 }
 
 /**

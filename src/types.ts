@@ -10,7 +10,7 @@ export type StickerMapping = 'wrap' | 'project'
  */
 /**
  * `raise`: on top of the surface ("On top" in the UI). `inset`: sunk flush
- * into the model ("Flush"). Older projects' `color` mode opens as raise.
+ * into the model ("Flush").
  */
 export type StickerMode = 'raise' | 'inset'
 
@@ -119,8 +119,8 @@ export interface Sticker {
   height: number
   mode: StickerMode
   /**
-   * Outward extrusion for raise emboss (mm). Colour and raise share one
-   * Thickness slider, which keeps this equal to shellMm.
+   * Outward extrusion for raise emboss (mm), also the TD match thickness.
+   * The Thickness slider keeps shellMm equal to it.
    */
   raiseMm: number
   /** Depth below the surface for inset (mm). Missing = DEFAULT_INSET_MM. */
@@ -138,7 +138,7 @@ export interface Sticker {
    * whole top is level instead of stepping up over them. Missing = off.
    */
   levelTop?: boolean
-  /** Shell thickness for color mode (mm), equal to raiseMm; also the TD match thickness */
+  /** Always equal to raiseMm (the Thickness slider sets both). */
   shellMm: number
   /**
    * How many mix/palette colors to use (N … 32).
