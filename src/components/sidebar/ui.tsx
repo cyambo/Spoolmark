@@ -234,6 +234,7 @@ export function CommitNumber({
   value,
   label,
   onCommit,
+  onFocus,
   onKeyDown,
   className,
 }: {
@@ -241,6 +242,7 @@ export function CommitNumber({
   value: number
   label: string
   onCommit: (v: number) => void
+  onFocus?: () => void
   /** Runs before the field's own key handling; call preventDefault to replace it. */
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
   className?: string
@@ -263,6 +265,7 @@ export function CommitNumber({
       min={0}
       step="any"
       value={draft ?? String(value)}
+      onFocus={onFocus}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
@@ -289,6 +292,10 @@ export function CommitNumber({
  * Shift by ten. A press or key saves one undo step through `onStart`. With
  * `applyOnCommit`, typed values apply on Enter or leaving the field, for
  * fields where each change is slow (the model's size rebuilds every sticker).
+ *
+ * Focusing the typed part pops a slider out below it (the ▲ ▼ buttons don't
+ * take focus, so they don't open it). It applies as it moves, or on release
+ * with `applyOnCommit`.
  */
 export function StepperNumber({
   id,
@@ -296,6 +303,7 @@ export function StepperNumber({
   value,
   min,
   max,
+  slider,
   applyOnCommit = false,
   onStart,
   onChange,
@@ -305,10 +313,14 @@ export function StepperNumber({
   value: number
   min: number
   max: number
+  slider: SliderRange
   applyOnCommit?: boolean
   onStart?: () => void
   onChange: (v: number) => void
 }) {
+  const [open, setOpen] = useState(false)
+  /** Where the slider is while it is dragged, with applyOnCommit. */
+  const [sliding, setSliding] = useState<number | null>(null)
   // The repeat timer reads the latest value, which arrives after each step re-renders.
   const latest = useRef({ value, onChange })
   useEffect(() => {
@@ -360,41 +372,128 @@ export function StepperNumber({
     </button>
   )
   const arrowKeys = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') setOpen(false)
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
     onStart?.()
     stepBy((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1))
   }
+  const commitSlide = () => {
+    if (sliding != null && sliding !== value) onChange(sliding)
+    setSliding(null)
+  }
+  const shown = sliding ?? value
+  const wrap = useRef<HTMLDivElement>(null)
+  // Shut on a press outside. Not on blur alone: Safari doesn't focus a slider
+  // when it is clicked, so the field's blur would shut it as it is grabbed.
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
   return (
-    <div className="stepper-number">
-      {applyOnCommit ? (
-        <CommitNumber
-          id={id}
-          className="no-spin"
-          value={value}
-          label={label}
-          onCommit={(v) => onChange(clampTo(v, min, max))}
-          onKeyDown={arrowKeys}
-        />
-      ) : (
-        <NumInput
-          className="no-spin"
-          value={value}
-          min={min}
-          max={max}
-          step={1}
-          label={label}
-          onFocus={onStart}
-          onChange={onChange}
-          onKeyDown={arrowKeys}
-        />
-      )}
-      <div className="stepper-btns">
-        {button(1)}
-        {button(-1)}
+    <div
+      ref={wrap}
+      className="stepper-wrap"
+      onBlur={(e) => {
+        // Tabbing on to another control shuts it.
+        const to = e.relatedTarget as Node | null
+        if (to && !e.currentTarget.contains(to)) {
+          commitSlide()
+          setOpen(false)
+        }
+      }}
+    >
+      <div
+        className="stepper-number"
+        onClick={(e) => {
+          // A click on a field that kept focus after its slider shut opens it again.
+          if ((e.target as HTMLElement).tagName === 'INPUT') setOpen(true)
+        }}
+      >
+        {applyOnCommit ? (
+          <CommitNumber
+            id={id}
+            className="no-spin"
+            value={shown}
+            label={label}
+            onFocus={() => setOpen(true)}
+            onCommit={(v) => onChange(clampTo(v, min, max))}
+            onKeyDown={arrowKeys}
+          />
+        ) : (
+          <NumInput
+            className="no-spin"
+            value={value}
+            min={min}
+            max={max}
+            step={1}
+            label={label}
+            onFocus={() => {
+              onStart?.()
+              setOpen(true)
+            }}
+            onChange={onChange}
+            onKeyDown={arrowKeys}
+          />
+        )}
+        <div className="stepper-btns">
+          {button(1)}
+          {button(-1)}
+        </div>
       </div>
+      {open && (
+        <div className="stepper-pop">
+          <input
+            type="range"
+            aria-label={`${label} slider`}
+            min={0}
+            max={SLIDER_TICKS}
+            step={1}
+            value={toTick(slider, shown)}
+            onPointerDown={applyOnCommit ? undefined : onStart}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setOpen(false)
+              else if (SLIDER_KEYS.has(e.key) && !applyOnCommit) onStart?.()
+            }}
+            onChange={(e) => {
+              const v = clampTo(fromTick(slider, Number(e.target.value)), min, max)
+              if (applyOnCommit) setSliding(v)
+              else if (v !== value) onChange(v)
+            }}
+            onPointerUp={applyOnCommit ? commitSlide : undefined}
+            onKeyUp={applyOnCommit ? commitSlide : undefined}
+          />
+        </div>
+      )}
     </div>
   )
+}
+
+/**
+ * What a StepperNumber's slider covers. `log` spaces it by ratio, for ranges
+ * over several powers of ten; values snap to `step`.
+ */
+export type SliderRange = { min: number; max: number; step: number; log?: boolean }
+
+/** Slider positions: fine enough that every step of a linear range has one. */
+const SLIDER_TICKS = 1000
+
+function toTick(r: SliderRange, v: number): number {
+  const c = clampTo(v, r.min, r.max)
+  const t = r.log
+    ? Math.log(c / r.min) / Math.log(r.max / r.min)
+    : (c - r.min) / (r.max - r.min)
+  return Math.round(t * SLIDER_TICKS)
+}
+
+function fromTick(r: SliderRange, tick: number): number {
+  const t = tick / SLIDER_TICKS
+  const v = r.log ? r.min * Math.pow(r.max / r.min, t) : r.min + t * (r.max - r.min)
+  return Math.round(v / r.step) * r.step
 }
 
 /** Padlock drawn shut or open. */
@@ -416,14 +515,16 @@ function LockIcon({ locked }: { locked: boolean }) {
 
 /**
  * Width and height on one line, with the aspect lock between them, as
- * drawing apps lay them out. Each field steps by one with ▲ ▼ or takes a
- * typed value; with the lock shut, changing one scales the other.
+ * drawing apps lay them out. Each field steps by one with ▲ ▼, takes a
+ * typed value, or pops out a slider when clicked; with the lock shut,
+ * changing one scales the other.
  */
 export function WidthHeightFields({
   width,
   height,
   min,
   max,
+  step,
   unit,
   locked,
   onToggleLock,
@@ -434,6 +535,8 @@ export function WidthHeightFields({
   height: number
   min: number
   max: number
+  /** Step of the slider that pops out under a field. */
+  step: number
   /** Shown after W and H, e.g. "mm". */
   unit: string
   locked: boolean
@@ -450,6 +553,7 @@ export function WidthHeightFields({
           value={width}
           min={min}
           max={max}
+          slider={{ min, max, step }}
           onStart={onStart}
           onChange={(v) => onChange(v, 'width')}
         />
@@ -475,6 +579,7 @@ export function WidthHeightFields({
           value={height}
           min={min}
           max={max}
+          slider={{ min, max, step }}
           onStart={onStart}
           onChange={(v) => onChange(v, 'height')}
         />
