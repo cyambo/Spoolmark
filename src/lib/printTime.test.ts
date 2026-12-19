@@ -124,7 +124,7 @@ assert.equal(formatDuration(65 * 60), '1 h 05 min')
   const cell = { recipeHex: '#000', compositedHex: '#000', td: 1, thicknessMm: 0.4, alpha: 255, mixIndex: 0, autoMixIndex: 0 }
   const layer = (mode: 'raise' | 'inset') =>
     ({
-      sticker: { mode, raiseMm: 0.4, shellMm: 0.4, insetMm: 0.6 } as Sticker,
+      sticker: { mode, raiseMm: 0.4, insetMm: 0.6 } as Sticker,
       field: { gridW: 3, gridH: 1, cellW: 1, cellH: 1, hits: [hit(10, [0, 0, 1]), hit(5, [1, 0, 0]), null] },
       mixes: [black],
       cells: [cell, cell, cell],

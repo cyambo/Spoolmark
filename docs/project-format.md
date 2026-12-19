@@ -1,31 +1,26 @@
-# The Spoolmark project file
+# The Spoolmark project file, format 1.0
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
-back. This page describes that file. The code is the reference:
+back. This page is the specification of that file, written so that other
+tools can read and write it too. The code is the reference implementation:
 
 - `src/lib/projectArchive.ts` packs and unpacks the zip.
-- `src/lib/projectFile.ts` defines `SpoolmarkProject` and checks it on open
-  (`parseProjectValue`), giving missing fields their defaults.
+- `src/lib/projectFile.ts` turns the app's project into file form
+  (`projectToJson`) and checks a file on open (`parseProjectValue`), giving
+  missing fields their defaults.
 - `src/types.ts` defines `Sticker`, `Filament` and the types they use.
+- `src/lib/stickerFrame.ts` and `src/lib/stickerProjection.ts` place stickers.
 
 Keep this page in step with them: any change to what a project file holds or
 how it is read updates this page in the same change.
 
 ## The file
 
-A `.spoolmark` file is a zip (MIME type `application/vnd.spoolmark+zip`):
-`project.json` plus the model and images as files. `readProjectBytes` checks
-for the zip signature (`PK\3\4`) at the start and refuses anything else.
-
-Early versions saved plain-JSON `.spoolmark.json` files, with the model and
-images inline as base64 data URLs. Those no longer open. The autosave in
-IndexedDB (`src/lib/autosave.ts`) still keeps the project object as plain JSON,
-with the model stored beside it, but it is never a file the user opens.
-
-## The archive
+A `.spoolmark` file is a zip (MIME type `application/vnd.spoolmark+zip`)
+holding `project.json` and the model and images as files:
 
 ```
-project.json        the project (below), with files replaced by refs
+project.json        the project (below)
 model/<name>        the model file exactly as it was loaded (STL, OBJ or 3MF)
 images/<n>.<ext>    sticker images, numbered from 0
 ```
@@ -40,24 +35,109 @@ images/<n>.<ext>    sticker images, numbered from 0
 - PNG, JPEG, WebP and GIF are stored uncompressed, because they are
   compressed already. Everything else is deflated.
 
-A **file ref** points at an entry in the zip:
+`project.json` points at the model and images with **file refs**:
 
 ```json
 { "path": "images/0.png", "type": "image/png" }
 ```
 
-`project.json` is the project object described below, with these differences:
+A sticker whose image entry is missing is dropped. A missing model entry
+leaves the project with no model, and the user has to load one.
 
-| Field | Archive form |
+Spoolmark's autosave (`src/lib/autosave.ts`) keeps the same project object in
+the browser, with the model and images inline as data URLs (`modelDataUrl`,
+`imageDataUrl`) instead of file refs. That form is internal: files the user
+opens are always the zip. Early plain-JSON `.spoolmark.json` files don't open.
+
+## Versions and compatibility
+
+`project.json` starts with:
+
+| Field | Value |
 | --- | --- |
-| `format` | `"spoolmark-archive"`. Marks the archive form. Ignored on open. |
-| `modelDataUrl` | Always `null`. |
-| `modelFile` | A file ref to the model, or missing when there is none. |
-| `stickers[].imageDataUrl` | Left out. |
-| `stickers[].imageFile` | A file ref to the sticker's image. |
+| `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
+| `version` | `"1.0"`: the format version, `"<major>.<minor>"`. Required. |
 
-On open, each ref is read back into a data URL. A sticker whose image entry is
-missing is dropped, and a missing model entry leaves the project with no model.
+The format version is separate from the app version. `FORMAT_VERSION` in
+`src/lib/projectFile.ts` is the one Spoolmark writes.
+
+- A **minor** version only adds optional fields with defaults. A reader opens
+  any minor version of the major versions it knows, and ignores the fields
+  it doesn't know.
+- A **major** version changes or removes something. A reader refuses a major
+  version it doesn't know, saying the file needs a newer version.
+- Spoolmark keeps reading every released major version: a new major version
+  comes with a migration from the earlier ones in `parseProjectValue`, and a
+  row here.
+
+| Version | Change |
+| --- | --- |
+| 1.0 | First public format. |
+
+## Extensions
+
+Other tools can store their own data in an `extensions` object, at the top
+level of the project and on each sticker. Its keys are tool names (for
+example `"extensions": { "mytool": { … } }`), and each value is up to that
+tool.
+
+- A reader keeps the extensions it doesn't understand and writes them back
+  unchanged when it saves.
+- Fields outside `extensions` that the format doesn't define may be dropped
+  on save. A tool's own data belongs in its extension, not beside the
+  format's fields.
+
+Spoolmark itself writes no extensions: everything it stores is part of the
+format.
+
+## Coordinates and placement
+
+Every position and length is in model units, taken to be millimetres, in the
+model file's own coordinates after scaling by `modelScale`. STL and 3MF are
+Z-up and OBJ is Y-up, but the format doesn't depend on that: directions are
+plain vectors in the file's frame.
+
+Each sticker is placed by three vectors:
+
+- `position`: the point on the model where the sticker's centre sits.
+- `normal`: the direction the sticker faces, out of the surface. Needs not be
+  unit length, but must not be zero.
+- `up`: the direction the top edge of the image points, across the surface.
+  Writers write a unit vector at right angles to `normal`. Readers project it
+  onto the plane at right angles to `normal` and normalise it. If it is
+  missing, or (nearly) parallel to `normal`, the reader chooses.
+
+From these, the sticker's frame is: **z** = `normal` (normalised), **y** = `up`
+(as projected), **x** = **y** × **z**. Looking at the sticker from outside the
+model (against **z**), **x** points right and **y** points up, and the image
+reads the right way round: its left edge is at −**x**, its right edge at +**x**,
+its top row at +**y**. The image is `widthMm` wide along **x** and `heightMm`
+tall along **y**, centred on `position`.
+
+How the image reaches the surface depends on `mapping`:
+
+- **`project`**: the image lies on the plane through `position` at right
+  angles to **z**, and each point is cast straight along −**z** onto the model,
+  to the first surface it meets. `widthMm` and `heightMm` are measured on
+  that plane. Surfaces facing more than `wrapDeg` degrees away from **z** get
+  no colour.
+- **`wrap`**: the image is laid on the surface like vinyl. Its horizontal
+  centre line follows the straightest path along the surface from `position`
+  in direction **x**, and each column follows the straightest path from that
+  line in direction **y**. `widthMm` and `heightMm` are measured along the
+  surface. On surfaces that unroll flat (cylinders, cones, folded box faces)
+  this is exact. On others, tools may differ slightly: Spoolmark's
+  implementation (`stickerWrap.ts`) is the reference. With `noWrapBack`, the
+  sticker stops where the surface turns more than 90° away from **z**.
+
+The image is then printed as a thin shell over that area:
+
+- **`raise`** (On top): `raiseMm` thick, standing on the surface. Where
+  stickers overlap, a later sticker in the `stickers` list stands on the
+  earlier ones.
+- **`inset`** (Flush): `insetMm` deep, sunk into the model with its top
+  level with the surface. Flush stickers never stand on other stickers;
+  where two overlap, the later one wins.
 
 ## The project object
 
@@ -65,19 +145,18 @@ The top level of `project.json`:
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `version` | `2` | Required. Any other value is refused. See [Versions](#versions). |
+| `format`, `version` | string | See [Versions](#versions-and-compatibility). |
 | `slicerTarget` | `"orca"`, `"bambu"`, `"snapmaker"` or `"prusa"` | The 3MF target. Default `"orca"`. |
 | `baseFilamentId` | string or `null` | The object filament (the model's own colour), by filament `id`. If it doesn't match a filament, the first filament is used. |
 | `filaments` | `Filament[]` | Required (may be empty). See [Filaments](#filaments). |
-| `stickers` | `Sticker[]` | Required (may be empty). See [Stickers](#stickers). |
+| `stickers` | `Sticker[]` | Required (may be empty). Listed bottom to top. See [Stickers](#stickers). |
 | `modelName` | string or `null` | The original model file name. It decides how the model is read (by extension, STL if unknown). |
-| `modelDataUrl` | `null` | Always `null` in the file: the model is at `modelFile`. With no model the user has to load one again. |
-| `printUp` | `[x, y, z]` or `null` | The direction, in model file coordinates, that faces up when printed. Normalised on open. `null`, missing or zero length means the file's +Z. |
-| `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Sticker positions and sizes are stored at this scale. |
+| `modelFile` | file ref | The model. Missing when the project has none. |
+| `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalised on open. `null`, missing or zero length means the file's +Z. |
+| `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
 | `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. |
-
-Unknown top-level fields are ignored.
+| `extensions` | object | Other tools' data. See [Extensions](#extensions). |
 
 ### Filaments
 
@@ -102,42 +181,39 @@ An empty list opens with the starter filaments.
 
 ### Stickers
 
-A sticker is dropped unless it has a string `id`, an image (`imageDataUrl`,
-or `imageFile` in the archive), `position` and `normal` as three finite
-numbers, and `width` and `height` greater than 0. Every other field is
-optional in the file and gets the default shown here.
-
-Positions and sizes are in millimetres, in model file coordinates at
-`modelScale`.
+A sticker is dropped unless it has a string `id`, an image, `position` and
+`normal` as three finite numbers (the normal not zero), and `widthMm` and
+`heightMm` greater than 0. Every other field is optional and gets the default
+shown here.
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `id` | string | required | |
 | `name` | string | `Sticker <n>` | |
-| `imageDataUrl` | string | required | The image as a data URL (`imageFile` in the archive). Text stickers store their rendered image here too. |
-| `position` | `[x, y, z]` | required | The point on the model where the sticker is placed. |
-| `normal` | `[x, y, z]` | required | The surface normal there: the direction the sticker faces. |
-| `rotation` | number | `0` | Spin around the normal, in radians. |
-| `width`, `height` | number | required | Size in mm. |
+| `imageFile` | file ref | required | The image. Text stickers store their rendered image here too, so a tool without the font can still show them. |
+| `position` | `[x, y, z]` | required | See [Coordinates and placement](#coordinates-and-placement). |
+| `normal` | `[x, y, z]` | required | |
+| `up` | `[x, y, z]` | reader's choice | The direction of the image's top. |
+| `widthMm`, `heightMm` | number | required | Size of the image on the model. |
+| `mapping` | `"project"` or `"wrap"` | `"project"` | **Project** or **Wrap**. |
+| `wrapDeg` | number | `110` | Project only: the steepest surface angle, in degrees, that still gets colour. |
+| `noWrapBack` | `true` | off | Wrap only: **Don't wrap to back**. |
 | `mode` | `"raise"` or `"inset"` | `"raise"` | `raise` is **On top**, `inset` is **Flush**. Any other value opens as `raise`. |
-| `raiseMm`, `shellMm` | number | `0.4` | Thickness in mm. Both are always written with the same value. On open, `shellMm` is set from `raiseMm`. |
-| `insetMm` | number | 0.6 when used | Flush depth in mm. |
+| `raiseMm` | number > 0 | `0.4` | On top thickness, in mm. Also the thickness colours are matched for. |
+| `insetMm` | number > 0 | 0.6 when used | Flush depth, in mm. |
 | `chamferMm` | number > 0 | none | Bevel width along the outline, in mm. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
 | `maxColors` | number | `8` | Most colours the match may use. |
-| `mapping` | `"project"` or `"wrap"` | `"project"` | **Project** shoots the image along the normal; **Wrap** lays it on the surface. |
-| `noWrapBack` | `true` | off | Wrap only: Don't wrap to back. |
-| `wrapDeg` | number | `110` | Project only: the steepest surface angle, in degrees, that still gets colour. |
 | `cellMm` | number | 0.4 when used | Printed detail: the size of one colour cell, in mm. |
 | `smoothing` | number > 0 | off | Smoothing passes, 0 … 4. |
 | `speckMm2` | number > 0 | off | Remove specks: colour islands smaller than this area (mm²) are merged into their neighbours. |
 | `adjust` | `{ brightness?, contrast?, saturation? }` | none | Each −100 … 100. Values are clamped, zeros are dropped, and an all-zero adjust is dropped. |
 | `colorPins` | object | none | Colour pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament. |
-| `hidden` | `true` | off | Not drawn in the view, but still exported. |
-| `locked` | `true` | off | |
-| `groupId` | string | none | Stickers with the same id form a group. A group with one sticker is ungrouped on open. |
+| `groupId` | string | none | Stickers with the same id form a group, merged into one part per colour in the 3MF. A group with one sticker is ungrouped on open. |
 | `text` | object | none | Text stickers only (see below). Missing means an image sticker. |
+| `editor` | `{ hidden?, locked? }` | none | Editing state that doesn't change the print: `hidden: true` (not drawn in the view, but still exported) and `locked: true` (can't be selected or changed). |
+| `extensions` | object | none | Other tools' data. See [Extensions](#extensions). |
 
 A **mix key** names a colour by its recipe, using filament ids rather than slot
 numbers so it survives reordering: each component written as `<filament
@@ -155,31 +231,24 @@ ignored once one of its filaments is gone.
 | `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
 | `fontName` | string | Required. The built-in font's label, or the font family name. |
 
-Fields not listed here are kept as they are on open but have no effect.
+**`text`** keeps what a text sticker was drawn from, so it can be edited:
 
-## Versions
-
-`PROJECT_VERSION` in `src/lib/projectFile.ts` is the version that files are
-saved as. It is separate from the app version and goes up only when older
-files can no longer be read as they are. New optional fields with defaults
-don't need a new version.
-
-| Version | Change |
-| --- | --- |
-| 2 | Sticker positions and sizes are in model file coordinates (mm). The only version that opens. |
-| 1 | Never released. Refused on open. |
-
-A new version needs a migration in `parseProjectValue` from every version
-before it that was released, and a row here.
+| Field | Type | Notes |
+| --- | --- | --- |
+| `text` | string | Must not be blank, or the whole `text` object is dropped. |
+| `color` | string | Hex colour. Default `#1A1A1A`. |
+| `bold` | boolean | Default `true`. |
+| `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
+| `fontName` | string | Required. The built-in font's label, or the font family name. |
 
 ## Example
 
-A minimal `project.json` in an archive:
+A minimal `project.json`:
 
 ```json
 {
-  "format": "spoolmark-archive",
-  "version": 2,
+  "format": "spoolmark",
+  "version": "1.0",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [
@@ -190,25 +259,25 @@ A minimal `project.json` in an archive:
     {
       "id": "s1",
       "name": "Logo",
+      "imageFile": { "path": "images/0.png", "type": "image/png" },
       "position": [0, -12.5, 20],
       "normal": [0, -1, 0],
-      "rotation": 0,
-      "width": 30,
-      "height": 15,
-      "mode": "raise",
-      "raiseMm": 0.4,
-      "shellMm": 0.4,
-      "maxColors": 8,
+      "up": [0, 0, 1],
+      "widthMm": 30,
+      "heightMm": 15,
       "mapping": "project",
       "wrapDeg": 110,
-      "imageFile": { "path": "images/0.png", "type": "image/png" }
+      "mode": "raise",
+      "raiseMm": 0.4,
+      "maxColors": 8
     }
   ],
   "modelName": "box.stl",
-  "modelDataUrl": null,
-  "modelFile": { "path": "model/box.stl", "type": "application/octet-stream" },
+  "modelFile": { "path": "model/box.stl", "type": "model/stl" },
   "printUp": null,
   "layerHeightMm": 0.2,
   "mixSublayers": false
 }
 ```
+
+This is a 30 × 15 mm logo on the front (−Y) face of a Z-up box, upright.

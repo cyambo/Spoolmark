@@ -41,17 +41,14 @@ export function stickerDepthMm(mode: StickerMode, raiseMm: number, insetMm: numb
 export const MIN_THICKNESS_MM = 0.1
 export const MAX_THICKNESS_MM = 3
 
-/**
- * The value the Thickness slider shows; it sets raiseMm and shellMm together
- * (an inset has its own depth).
- */
+/** The value the Thickness slider shows (an inset has its own depth). */
 export function stickerThicknessMm(sticker: { raiseMm: number }): number {
   return sticker.raiseMm
 }
 
-/** The fields to store for a thickness: colour and raise both carry it. */
-export function thicknessPatch(mm: number): { raiseMm: number; shellMm: number } {
-  return { raiseMm: mm, shellMm: mm }
+/** The fields to store for a thickness. */
+export function thicknessPatch(mm: number): { raiseMm: number } {
+  return { raiseMm: mm }
 }
 
 /** TD-matching thickness: raise uses raiseMm, inset insetMm. */
@@ -93,6 +90,17 @@ export function uprightRotation(
   // Spinning (x, y) by r about z gives y' = -x·sin r + y·cos r; solve y' = u.
   const r = Math.atan2(-u.dot(x), u.dot(y))
   return Math.abs(r) < 1e-9 ? 0 : r
+}
+
+/**
+ * The direction the image's top points (unit, across the surface), for a
+ * sticker's normal and rotation. uprightRotation(normal, up) turns it back
+ * into the rotation. The project file stores this instead of the rotation.
+ */
+export function stickerUpVector(normal: [number, number, number], rotation: number): [number, number, number] {
+  const { y, z } = stickerBasis(new THREE.Vector3(...normal))
+  if (rotation) y.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(z, rotation))
+  return [y.x, y.y, y.z]
 }
 
 /** Width/height with the longer edge = `size`, keeping the image aspect (w / h). */

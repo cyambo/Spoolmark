@@ -1,14 +1,23 @@
 import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerText } from '../types'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
-import { normalizeStickerMode, thicknessPatch } from './stickerFrame'
+import { normalizeStickerMode, stickerUpVector, uprightRotation } from './stickerFrame'
 import { normalizeAdjust } from './imageAdjust'
 
-/** Stickers are stored in model file coordinates (mm). See docs/project-format.md. */
-export const PROJECT_VERSION = 2 as const
+/**
+ * The project file format, as written. docs/project-format.md is its spec.
+ * Readers open any minor version of their major (newer minors only add
+ * optional fields) and refuse any other major.
+ */
+export const FORMAT_ID = 'spoolmark'
+export const FORMAT_VERSION = '1.0'
+const FORMAT_MAJOR = 1
 
+/** Other tools' data, by tool name. Kept as read and written back unchanged. */
+export type Extensions = Record<string, unknown>
+
+/** A project as the app holds it. The file form is projectToJson's output. */
 export interface SpoolmarkProject {
-  version: typeof PROJECT_VERSION
   slicerTarget: SlicerTarget
   baseFilamentId: string | null
   filaments: Filament[]
@@ -25,6 +34,8 @@ export interface SpoolmarkProject {
   layerHeightMm?: number
   /** Two passes per layer for mixes (Orca's "Mixed color sublayer"). */
   mixSublayers?: boolean
+  /** Project-level extensions read from the file. */
+  extensions?: Extensions
 }
 
 function isVec3(v: unknown): v is [number, number, number] {
@@ -35,17 +46,33 @@ function isPositive(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n > 0
 }
 
-function isSticker(raw: unknown): raw is Sticker {
-  if (!raw || typeof raw !== 'object') return false
-  const s = raw as Record<string, unknown>
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+/** A sticker as the file holds it: the required fields are there and usable. */
+function isFileSticker(raw: unknown): raw is Record<string, unknown> & {
+  id: string
+  imageDataUrl: string
+  position: [number, number, number]
+  normal: [number, number, number]
+  widthMm: number
+  heightMm: number
+} {
+  if (!isRecord(raw)) return false
   return (
-    typeof s.id === 'string' &&
-    typeof s.imageDataUrl === 'string' &&
-    isVec3(s.position) &&
-    isVec3(s.normal) &&
-    isPositive(s.width) &&
-    isPositive(s.height)
+    typeof raw.id === 'string' &&
+    typeof raw.imageDataUrl === 'string' &&
+    isVec3(raw.position) &&
+    isVec3(raw.normal) &&
+    Math.hypot(...raw.normal) > 1e-6 &&
+    isPositive(raw.widthMm) &&
+    isPositive(raw.heightMm)
   )
+}
+
+function parseExtensions(v: unknown): Extensions | undefined {
+  return isRecord(v) && Object.keys(v).length ? v : undefined
 }
 
 const HEX_COLOR = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i
@@ -95,8 +122,81 @@ export function sanitizeFilaments(raw: unknown): Filament[] {
   return out
 }
 
+/**
+ * A sticker in file form. The image's top is stored as a direction (`up`)
+ * rather than the app's rotation, which is measured from an internal axis
+ * choice (stickerBasis) that other tools shouldn't need to copy.
+ */
+function stickerToJson(s: Sticker): Record<string, unknown> {
+  const editor = s.hidden || s.locked ? { hidden: s.hidden || undefined, locked: s.locked || undefined } : undefined
+  return {
+    id: s.id,
+    name: s.name,
+    imageDataUrl: s.imageDataUrl,
+    position: s.position,
+    normal: s.normal,
+    up: stickerUpVector(s.normal, s.rotation),
+    widthMm: s.width,
+    heightMm: s.height,
+    mapping: s.mapping === 'wrap' ? 'wrap' : 'project',
+    noWrapBack: s.noWrapBack,
+    wrapDeg: s.wrapDeg,
+    mode: s.mode,
+    raiseMm: s.raiseMm,
+    insetMm: s.insetMm,
+    chamferMm: s.chamferMm,
+    levelTop: s.levelTop,
+    maxColors: s.maxColors,
+    cellMm: s.cellMm,
+    smoothing: s.smoothing,
+    adjust: s.adjust,
+    speckMm2: s.speckMm2,
+    colorPins: s.colorPins,
+    solidFilamentId: s.solidFilamentId,
+    groupId: s.groupId,
+    text: s.text,
+    editor,
+    extensions: s.extensions,
+  }
+}
+
+/**
+ * The project in file form, model and images inline as data URLs (the
+ * archive swaps them for files; the autosave keeps them). Fields that are
+ * undefined are left out when it is turned into JSON.
+ */
+export function projectToJson(project: SpoolmarkProject): Record<string, unknown> {
+  return {
+    format: FORMAT_ID,
+    version: FORMAT_VERSION,
+    slicerTarget: project.slicerTarget,
+    baseFilamentId: project.baseFilamentId,
+    filaments: project.filaments,
+    stickers: project.stickers.map(stickerToJson),
+    modelName: project.modelName,
+    modelDataUrl: project.modelDataUrl,
+    printUp: project.printUp ?? null,
+    modelScale: project.modelScale !== undefined && project.modelScale !== 1 ? project.modelScale : undefined,
+    layerHeightMm: project.layerHeightMm,
+    mixSublayers: project.mixSublayers,
+    extensions: project.extensions,
+  }
+}
+
 export function serializeProject(project: SpoolmarkProject): string {
-  return JSON.stringify(project, null, 2)
+  return JSON.stringify(projectToJson(project), null, 2)
+}
+
+/** Refuses files of another format or another major version. */
+function checkFormat(raw: Record<string, unknown>) {
+  if (raw.format !== FORMAT_ID) throw new Error('Not a Spoolmark project')
+  const m = typeof raw.version === 'string' ? /^(\d+)\.(\d+)$/.exec(raw.version) : null
+  if (!m) throw new Error(`Unsupported project version: ${String(raw.version)}`)
+  const major = Number(m[1])
+  if (major > FORMAT_MAJOR) {
+    throw new Error(`This project needs a newer version of Spoolmark (format ${raw.version})`)
+  }
+  if (major !== FORMAT_MAJOR) throw new Error(`Unsupported project version: ${raw.version}`)
 }
 
 /** String → string pins only; anything else (or an empty map) is dropped. */
@@ -134,44 +234,48 @@ export function parseProject(json: string): SpoolmarkProject {
 
 /** A project already parsed from JSON (or unpacked from a `.spoolmark` zip), checked. */
 export function parseProjectValue(value: unknown): SpoolmarkProject {
-  const raw = value as Partial<SpoolmarkProject>
-  if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
-  if (raw.version !== PROJECT_VERSION) throw new Error(`Unsupported project version: ${String(raw.version)}`)
+  if (!isRecord(value)) throw new Error('Invalid project file')
+  const raw = value
+  checkFormat(raw)
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
-  const stickers = raw.stickers.filter(isSticker).map((s, i) => {
-    const mode = normalizeStickerMode(s.mode)
-    // shellMm always equals raiseMm: both are set from raiseMm.
-    const thickness = typeof s.raiseMm === 'number' ? s.raiseMm : 0.4
+  const stickers = raw.stickers.filter(isFileSticker).map((s, i): Sticker => {
+    const editor = isRecord(s.editor) ? s.editor : {}
     return {
-      ...s,
+      id: s.id,
       name: typeof s.name === 'string' ? s.name : `Sticker ${i + 1}`,
-      mode,
-      rotation: typeof s.rotation === 'number' && Number.isFinite(s.rotation) ? s.rotation : 0,
-      ...thicknessPatch(thickness),
-      insetMm: typeof s.insetMm === 'number' ? s.insetMm : undefined,
+      imageDataUrl: s.imageDataUrl,
+      position: [...s.position],
+      normal: [...s.normal],
+      rotation: isVec3(s.up) ? uprightRotation(s.normal, s.up) : 0,
+      width: s.widthMm,
+      height: s.heightMm,
+      mode: normalizeStickerMode(s.mode),
+      raiseMm: isPositive(s.raiseMm) ? s.raiseMm : 0.4,
+      insetMm: isPositive(s.insetMm) ? s.insetMm : undefined,
       maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
       wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
-      mapping: s.mapping === 'wrap' ? ('wrap' as const) : ('project' as const),
+      mapping: s.mapping === 'wrap' ? 'wrap' : 'project',
       noWrapBack: s.noWrapBack === true ? true : undefined,
       cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
       smoothing: typeof s.smoothing === 'number' && s.smoothing > 0 ? s.smoothing : undefined,
       speckMm2: typeof s.speckMm2 === 'number' && s.speckMm2 > 0 ? s.speckMm2 : undefined,
-      adjust: normalizeAdjust(s.adjust && typeof s.adjust === 'object' ? (s.adjust as ImageAdjust) : undefined),
+      adjust: normalizeAdjust(isRecord(s.adjust) ? (s.adjust as ImageAdjust) : undefined),
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
       colorPins: sanitizeColorPins(s.colorPins),
       solidFilamentId:
         typeof s.solidFilamentId === 'string' && s.solidFilamentId ? s.solidFilamentId : undefined,
-      hidden: s.hidden === true ? true : undefined,
-      locked: s.locked === true ? true : undefined,
+      hidden: editor.hidden === true ? true : undefined,
+      locked: editor.locked === true ? true : undefined,
       groupId: typeof s.groupId === 'string' && s.groupId ? s.groupId : undefined,
       text: sanitizeStickerText(s.text),
+      extensions: parseExtensions(s.extensions),
     }
   })
+  const extensions = parseExtensions(raw.extensions)
   return {
-    version: PROJECT_VERSION,
     slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
     filaments: sanitizeFilaments(raw.filaments),
@@ -184,6 +288,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       ? { layerHeightMm: clampLayerHeight(raw.layerHeightMm) }
       : {}),
     ...(typeof raw.mixSublayers === 'boolean' ? { mixSublayers: raw.mixSublayers } : {}),
+    ...(extensions ? { extensions } : {}),
   }
 }
 

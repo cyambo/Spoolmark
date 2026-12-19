@@ -1590,7 +1590,7 @@ export function buildProjectedShell(
   return finishGeometry(positions, uvs, indices)
 }
 
-export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm'>) {
+export function shellOffsets(sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm'>) {
   const overshoot = RAISE_OVERSHOOT_MM
   // Sunk into the model; the top sits a hair above the surface so the slicer
   // sees the part reach it (no skin of base left over the pocket).
@@ -1633,7 +1633,7 @@ export function stickerChamferMm(sticker: { chamferMm?: number }): number {
  * (raise) sticker's top slopes down, a Flush (inset) pocket narrows.
  */
 export function stickerChamfer(
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'chamferMm'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'chamferMm'>,
 ): ChamferSpec | null {
   const widthMm = stickerChamferMm(sticker)
   if (widthMm <= 0) return null
@@ -1786,7 +1786,7 @@ export function chamferVertexDrops(
  */
 export function shellChamferFor(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'chamferMm'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'chamferMm'>,
   printed: (cell: number) => boolean,
   outside: 'none' | 'edge' = 'none',
 ): ShellChamfer | null {

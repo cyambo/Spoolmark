@@ -31,14 +31,12 @@ function sticker(id: string, imageDataUrl: string): Sticker {
     height: 10,
     mode: 'raise',
     raiseMm: 0.4,
-    shellMm: 0.4,
     maxColors: 8,
     wrapDeg: 110,
   }
 }
 
 const project: SpoolmarkProject = {
-  version: 2,
   slicerTarget: 'bambu',
   baseFilamentId: 'w',
   filaments: [
@@ -81,8 +79,9 @@ const zip = packProject(project)
   assert.deepEqual(files['model/benchy.stl'], stl)
   assert.deepEqual(files['images/0.png'], png)
   const json = JSON.parse(strFromU8(files['project.json']!))
-  assert.equal(json.format, 'spoolmark-archive')
-  assert.equal(json.modelDataUrl, null)
+  assert.equal(json.format, 'spoolmark')
+  assert.equal(json.version, '1.0')
+  assert.equal('modelDataUrl' in json, false, 'the model is at modelFile only')
   assert.deepEqual(json.modelFile, { path: 'model/benchy.stl', type: 'model/stl' })
   assert.equal(json.stickers[0].imageDataUrl, undefined)
   assert.equal(json.stickers[1].imageFile.path, 'images/0.png')
@@ -148,8 +147,8 @@ assert.throws(() => unpackProject(zip.slice(0, 40)), /damaged/)
 assert.throws(() => unpackProject(zipSync({ 'other.txt': strToU8('hi') })), /no project.json/)
 assert.throws(() => unpackProject(zipSync({ 'project.json': strToU8('{bad') })), /Invalid project/)
 assert.throws(
-  () => readProjectBytes(zipSync({ 'project.json': strToU8('{"version":99}') })),
-  /Unsupported project version/,
+  () => readProjectBytes(zipSync({ 'project.json': strToU8('{"format":"spoolmark","version":"99.0"}') })),
+  /needs a newer version of Spoolmark/,
 )
 
 console.log('projectArchive tests passed')

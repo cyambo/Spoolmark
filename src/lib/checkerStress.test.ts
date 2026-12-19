@@ -184,7 +184,6 @@ function checkerSticker(imageDataUrl: string): Sticker {
     height: 16,
     mode: 'raise',
     raiseMm: 0.2,
-    shellMm: 0.2,
     maxColors: 4,
     wrapDeg: 95,
   }

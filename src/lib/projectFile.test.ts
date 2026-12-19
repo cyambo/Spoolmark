@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import {
+  FORMAT_VERSION,
   parseProject,
   sanitizeFilaments,
   serializeProject,
   type SpoolmarkProject,
 } from './projectFile.js'
+import type { Sticker } from '../types.js'
 
 const sample: SpoolmarkProject = {
-  version: 2,
   slicerTarget: 'prusa',
   baseFilamentId: 'f1',
   filaments: [
@@ -26,7 +27,6 @@ const sample: SpoolmarkProject = {
       height: 10,
       mode: 'raise',
       raiseMm: 0.4,
-      shellMm: 0.4,
       maxColors: 8,
       wrapDeg: 100,
     },
@@ -35,13 +35,20 @@ const sample: SpoolmarkProject = {
   modelDataUrl: null,
 }
 
+/** The sample in file form, and a file with some top-level fields changed. */
+const sampleJson = JSON.parse(serializeProject(sample)) as Record<string, unknown>
+const fileSticker = (sampleJson.stickers as Record<string, unknown>[])[0]!
+const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson, ...patch })
+
 {
   const json = serializeProject(sample)
+  const raw = JSON.parse(json)
+  assert.equal(raw.format, 'spoolmark')
+  assert.equal(raw.version, FORMAT_VERSION)
   const parsed = parseProject(json)
-  assert.equal(parsed.version, 2)
   assert.equal(parsed.slicerTarget, 'prusa')
   assert.equal(parseProject(serializeProject({ ...sample, slicerTarget: 'snapmaker' })).slicerTarget, 'snapmaker')
-  assert.equal(parseProject(JSON.stringify({ ...sample, slicerTarget: 'cura' })).slicerTarget, 'orca')
+  assert.equal(parseProject(file({ slicerTarget: 'cura' })).slicerTarget, 'orca')
   assert.equal(parsed.stickers.length, 1)
   assert.equal(parsed.stickers[0]!.name, 'Logo')
   assert.equal(parsed.stickers[0]!.wrapDeg, 100)
@@ -49,77 +56,140 @@ const sample: SpoolmarkProject = {
   assert.equal(parsed.printUp, null, 'no print orientation: the file as it is')
 }
 
+// Stickers in file form: sizes carry their unit, the image's top is a
+// direction (no rotation), and editor-only state sits in `editor`.
+{
+  const s = (JSON.parse(serializeProject({ ...sample, stickers: [{ ...sample.stickers[0]!, hidden: true }] }))
+    .stickers as Record<string, unknown>[])[0]!
+  assert.equal(s.widthMm, 12)
+  assert.equal(s.heightMm, 10)
+  for (const gone of ['width', 'height', 'rotation', 'hidden', 'locked', 'shellMm']) {
+    assert.equal(gone in s, false, `${gone} is not in the file`)
+  }
+  assert.deepEqual(s.editor, { hidden: true })
+  assert.equal('editor' in fileSticker, false, 'no editor state: no editor object')
+  const up = s.up as number[]
+  const n = sample.stickers[0]!.normal
+  assert.ok(Math.abs(Math.hypot(...up) - 1) < 1e-12, 'up is a unit vector')
+  assert.ok(Math.abs(up[0]! * n[0] + up[1]! * n[1] + up[2]! * n[2]) < 1e-12, 'up lies across the surface')
+}
+
+// Rotation survives the round trip through `up`, on every kind of face,
+// including near the axis where the app's internal basis switches.
+{
+  const normals: [number, number, number][] = [
+    [0, 0, 1],
+    [0, 0, -1],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0.3, 0.95, 0.1],
+    [0.2, 0.89, -0.4],
+    [-0.5, 0.2, 0.8],
+  ]
+  for (const normal of normals) {
+    for (const rotation of [0, 0.5, -2, 3]) {
+      const st: Sticker = { ...sample.stickers[0]!, normal, rotation }
+      const back = parseProject(serializeProject({ ...sample, stickers: [st] })).stickers[0]!
+      const d = Math.atan2(Math.sin(back.rotation - rotation), Math.cos(back.rotation - rotation))
+      assert.ok(Math.abs(d) < 1e-9, `rotation ${rotation} on ${normal} came back as ${back.rotation}`)
+    }
+  }
+  // A missing or unusable up reads as no rotation.
+  const noUp = { ...fileSticker }
+  delete noUp.up
+  assert.equal(parseProject(file({ stickers: [noUp] })).stickers[0]!.rotation, 0)
+}
+
 // Print orientation is kept, normalized; junk reads as none.
 {
   const parsed = parseProject(serializeProject({ ...sample, printUp: [2, 0, 0] }))
   assert.deepEqual(parsed.printUp, [1, 0, 0])
-  assert.equal(parseProject(JSON.stringify({ ...sample, printUp: [0, 0, 0] })).printUp, null)
-  assert.equal(parseProject(JSON.stringify({ ...sample, printUp: 'up' })).printUp, null)
+  assert.equal(parseProject(file({ printUp: [0, 0, 0] })).printUp, null)
+  assert.equal(parseProject(file({ printUp: 'up' })).printUp, null)
 }
 
 // Model scale is kept; missing, junk or 1 reads as the file's size.
 {
   assert.equal(parseProject(serializeProject({ ...sample, modelScale: 2.5 })).modelScale, 2.5)
   assert.equal(parseProject(serializeProject(sample)).modelScale, undefined)
-  // Layer settings: kept when set, clamped, absent in older projects.
+  assert.equal('modelScale' in JSON.parse(serializeProject({ ...sample, modelScale: 1 })), false)
+  // Layer settings: kept when set, clamped, absent when not saved.
   const layered = parseProject(serializeProject({ ...sample, layerHeightMm: 0.12, mixSublayers: true }))
   assert.equal(layered.layerHeightMm, 0.12)
   assert.equal(layered.mixSublayers, true)
-  assert.equal(parseProject(JSON.stringify({ ...sample, layerHeightMm: 9 })).layerHeightMm, 0.6)
+  assert.equal(parseProject(file({ layerHeightMm: 9 })).layerHeightMm, 0.6)
   assert.equal(parseProject(serializeProject(sample)).layerHeightMm, undefined)
-  assert.equal(parseProject(JSON.stringify({ ...sample, mixSublayers: 'yes' })).mixSublayers, undefined)
-  assert.equal(parseProject(JSON.stringify({ ...sample, modelScale: 'big' })).modelScale, undefined)
-  assert.equal(parseProject(JSON.stringify({ ...sample, modelScale: -1 })).modelScale, undefined)
+  assert.equal(parseProject(file({ mixSublayers: 'yes' })).mixSublayers, undefined)
+  assert.equal(parseProject(file({ modelScale: 'big' })).modelScale, undefined)
+  assert.equal(parseProject(file({ modelScale: -1 })).modelScale, undefined)
 }
 
+// Format and version: any minor of this major opens; anything else is refused.
 {
-  let threw = false
-  try {
-    parseProject('{"version":99}')
-  } catch {
-    threw = true
-  }
-  assert.equal(threw, true)
+  assert.equal(parseProject(file({ version: '1.7' })).stickers.length, 1, 'a newer minor opens')
+  assert.throws(() => parseProject(file({ version: '2.0' })), /needs a newer version of Spoolmark/)
+  assert.throws(() => parseProject(file({ version: '0.9' })), /Unsupported project version: 0.9/)
+  assert.throws(() => parseProject(file({ version: 2 })), /Unsupported project version: 2/)
+  assert.throws(() => parseProject(file({ version: undefined })), /Unsupported project version/)
+  assert.throws(() => parseProject(file({ format: 'other' })), /Not a Spoolmark project/)
+  assert.throws(() => parseProject(file({ format: undefined })), /Not a Spoolmark project/)
+  assert.throws(() => parseProject('[]'), /Invalid project file/)
+}
+
+// Extensions (other tools' data) are kept and written back unchanged, at
+// the project and on stickers. Unknown fields outside them are dropped.
+{
+  const ext = { otherTool: { a: [1, 2], b: { c: 'd' } } }
+  const json = file({ extensions: ext, unknownTop: 1, stickers: [{ ...fileSticker, extensions: ext, unknown: 2 }] })
+  const parsed = parseProject(json)
+  assert.deepEqual(parsed.extensions, ext)
+  assert.deepEqual(parsed.stickers[0]!.extensions, ext)
+  assert.equal('unknown' in parsed.stickers[0]!, false)
+  assert.equal('unknownTop' in parsed, false)
+  const again = JSON.parse(serializeProject(parsed))
+  assert.deepEqual(again.extensions, ext)
+  assert.deepEqual(again.stickers[0].extensions, ext)
+  // Junk or empty extensions are dropped.
+  assert.equal(parseProject(file({ extensions: [1] })).extensions, undefined)
+  assert.equal(parseProject(file({ extensions: {} })).extensions, undefined)
 }
 
 {
   const minimal = {
-    version: 2,
-    slicerTarget: 'orca',
-    baseFilamentId: null,
+    format: 'spoolmark',
+    version: '1.0',
     filaments: [],
     stickers: [
       {
         id: 'x',
-        name: 'minimal',
         imageDataUrl: 'data:image/png;base64,x',
         position: [0, 0, 0],
         normal: [0, 0, 1],
-        width: 5,
-        height: 5,
-        mode: 'raise',
+        widthMm: 5,
+        heightMm: 5,
       },
     ],
-    modelName: null,
-    modelDataUrl: null,
   }
   // A sticker with only the required fields gets the defaults.
   const parsed = parseProject(JSON.stringify(minimal))
-  assert.equal(parsed.stickers[0]!.raiseMm, 0.4)
-  assert.equal(parsed.stickers[0]!.shellMm, 0.4)
-  assert.equal(parsed.stickers[0]!.cellMm, undefined)
+  const [s] = parsed.stickers
+  assert.equal(s!.name, 'Sticker 1')
+  assert.equal(s!.mode, 'raise')
+  assert.equal(s!.mapping, 'project')
+  assert.equal(s!.raiseMm, 0.4)
+  assert.equal(s!.maxColors, 8)
+  assert.equal(s!.wrapDeg, 110)
+  assert.equal(s!.rotation, 0)
+  assert.equal(s!.cellMm, undefined)
+  assert.equal(parsed.slicerTarget, 'orca')
+  assert.equal(parsed.modelName, null)
 }
-
-// Version 1 was never released: it is refused like any unknown version.
-assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Unsupported project version: 1/)
 
 {
   // Malformed filaments used to reach the palette code and crash the app.
   const parsed = parseProject(
-    JSON.stringify({
-      ...sample,
-      filaments: [{}, { color: 5 }, null, { id: 'x', color: 'abc', td: -1, source: 'bogus' }],
-    }),
+    file({ filaments: [{}, { color: 5 }, null, { id: 'x', color: 'abc', td: -1, source: 'bogus' }] }),
   )
   assert.equal(parsed.filaments.length, 1)
   const [f] = parsed.filaments
@@ -152,14 +222,16 @@ assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Un
 }
 
 {
-  // Stickers need three finite numbers for position and normal, and a size.
+  // Stickers need three finite numbers for position and a non-zero normal, and a size.
   const bad = [
-    { ...sample.stickers[0]!, id: 'a', position: [1, 2] },
-    { ...sample.stickers[0]!, id: 'b', normal: [0, 'x', 1] },
-    { ...sample.stickers[0]!, id: 'c', width: 0 },
-    { ...sample.stickers[0]!, id: 'd', name: undefined },
+    { ...fileSticker, id: 'a', position: [1, 2] },
+    { ...fileSticker, id: 'b', normal: [0, 'x', 1] },
+    { ...fileSticker, id: 'z', normal: [0, 0, 0] },
+    { ...fileSticker, id: 'c', widthMm: 0 },
+    { ...fileSticker, id: 'w', widthMm: undefined, width: 12 },
+    { ...fileSticker, id: 'd', name: undefined },
   ]
-  const parsed = parseProject(JSON.stringify({ ...sample, stickers: bad }))
+  const parsed = parseProject(file({ stickers: bad }))
   assert.deepEqual(parsed.stickers.map((s) => s.id), ['d'])
   assert.equal(parsed.stickers[0]!.name, 'Sticker 1')
 }
@@ -168,15 +240,14 @@ assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Un
   // Colour pins, hidden and locked round-trip; junk values are dropped.
   const stickers = [
     {
-      ...sample.stickers[0]!,
+      ...fileSticker,
       id: 'p',
       colorPins: { 'a:1.0000': 'b:1.0000', bad: 3, same: 'same' },
-      hidden: true,
-      locked: true,
+      editor: { hidden: true, locked: true },
     },
-    { ...sample.stickers[0]!, id: 'q', colorPins: ['x'], hidden: 'yes', locked: 1 },
+    { ...fileSticker, id: 'q', colorPins: ['x'], editor: { hidden: 'yes', locked: 1 } },
   ]
-  const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  const parsed = parseProject(file({ stickers }))
   assert.deepEqual(parsed.stickers[0]!.colorPins, { 'a:1.0000': 'b:1.0000' })
   assert.equal(parsed.stickers[0]!.hidden, true)
   assert.equal(parsed.stickers[0]!.locked, true)
@@ -185,15 +256,14 @@ assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Un
   assert.equal(parsed.stickers[1]!.locked, undefined)
 }
 
-// Unknown modes open as On top (raise), and shellMm is set from raiseMm.
+// Unknown modes open as On top (raise).
 {
   const stickers = [
-    { ...sample.stickers[0]!, id: 'c', mode: 'color' as never, shellMm: 0.6, raiseMm: 2 },
-    { ...sample.stickers[0]!, id: 'i', mode: 'inset', insetMm: 0.8 },
+    { ...fileSticker, id: 'c', mode: 'color', raiseMm: 2 },
+    { ...fileSticker, id: 'i', mode: 'inset', insetMm: 0.8 },
   ]
-  const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  const parsed = parseProject(file({ stickers }))
   assert.equal(parsed.stickers[0]!.mode, 'raise')
-  assert.equal(parsed.stickers[0]!.shellMm, 2)
   assert.equal(parsed.stickers[0]!.raiseMm, 2)
   assert.equal(parsed.stickers[1]!.mode, 'inset')
   assert.equal(parsed.stickers[1]!.insetMm, 0.8)
@@ -203,11 +273,11 @@ assert.throws(() => parseProject(JSON.stringify({ ...sample, version: 1 })), /Un
 {
   const text = { text: 'Hi\nthere', color: '#ff0000', bold: false, fontSource: 'google', fontName: 'Bebas Neue' }
   const stickers = [
-    { ...sample.stickers[0]!, id: 't', text },
-    { ...sample.stickers[0]!, id: 'bad', text: { text: '', fontSource: 'builtin', fontName: 'x' } },
-    { ...sample.stickers[0]!, id: 'odd', text: { text: 'x', fontSource: 'nope', fontName: 'x' } },
+    { ...fileSticker, id: 't', text },
+    { ...fileSticker, id: 'bad', text: { text: '', fontSource: 'builtin', fontName: 'x' } },
+    { ...fileSticker, id: 'odd', text: { text: 'x', fontSource: 'nope', fontName: 'x' } },
   ]
-  const parsed = parseProject(JSON.stringify({ ...sample, stickers }))
+  const parsed = parseProject(file({ stickers }))
   assert.deepEqual(parsed.stickers[0]!.text, { ...text, color: '#FF0000' })
   assert.equal(parsed.stickers[1]!.text, undefined)
   assert.equal(parsed.stickers[2]!.text, undefined)

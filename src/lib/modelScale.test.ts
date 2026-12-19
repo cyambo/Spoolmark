@@ -37,7 +37,6 @@ const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
     height: 10,
     mode: 'raise',
     raiseMm: 0.4,
-    shellMm: 0.4,
     maxColors: 8,
     cellMm: 0.4,
   } as Sticker

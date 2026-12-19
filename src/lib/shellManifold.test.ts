@@ -105,7 +105,6 @@ async function testInsetOnSphereIsSunkAndManifold() {
         wrapDeg: 110,
         mode: 'inset' as const,
         raiseMm: 0.4,
-        shellMm: 0.4,
         insetMm: 1.5,
       }
       const field = projectStickerField(sphere, sticker, 24, 14)

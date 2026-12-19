@@ -85,7 +85,6 @@ function stickerAt(point: THREE.Vector3, normal: THREE.Vector3, size: number, ma
     mapping,
     mode: 'raise' as const,
     raiseMm: 0.4,
-    shellMm: 0.4,
     wrapDeg: 90,
   }
 }

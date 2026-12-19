@@ -34,7 +34,6 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     height: 12,
     mode: 'raise',
     raiseMm: 1,
-    shellMm: 0.4,
     maxColors: 4,
     ...overrides,
   }
@@ -309,7 +308,6 @@ function testStackClearsChamferedTop() {
 
 function testProjectFileRoundTrip() {
   const project: SpoolmarkProject = {
-    version: 2,
     slicerTarget: 'orca',
     baseFilamentId: null,
     filaments: [],

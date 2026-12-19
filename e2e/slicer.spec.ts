@@ -180,8 +180,8 @@ test.describe('slicer', () => {
     // than two nozzle widths is a skin the slicer only partly fills: go 1 mm deep.
     ['flush', { mode: 'inset', insetMm: 1 }],
     ['project-flush', { mapping: 'project', mode: 'inset' }],
-    ['chamfer', { chamferMm: 0.6, raiseMm: 0.6, shellMm: 0.6 }],
-    ['thick-fine-cells', { raiseMm: 1, shellMm: 1, cellMm: 0.2 }],
+    ['chamfer', { chamferMm: 0.6, raiseMm: 0.6}],
+    ['thick-fine-cells', { raiseMm: 1, cellMm: 0.2 }],
   ]
   for (const [label, patch] of benchyScenarios) {
     test(`benchy ${label}`, async ({ page }) => {

@@ -541,7 +541,7 @@ function cellUnderLifts(field: ProjectionField, lowerLayers: ResolvedStackLayer[
  */
 export function stickerLifts(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'levelTop'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'levelTop'>,
   lowerLayers: ResolvedStackLayer[],
   printed?: (i: number) => boolean,
 ): { lifts: Float32Array; riser: StickerRiser | null; overLower: boolean } {
@@ -565,7 +565,7 @@ export function stickerLifts(
 /** Per-cell lift (mm) for a sticker (see stickerLifts). */
 export function cellLiftsFor(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'shellMm' | 'insetMm' | 'levelTop'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'levelTop'>,
   lowerLayers: ResolvedStackLayer[],
   printed?: (i: number) => boolean,
 ): Float32Array {

@@ -120,7 +120,6 @@ export interface Sticker {
   mode: StickerMode
   /**
    * Outward extrusion for raise emboss (mm), also the TD match thickness.
-   * The Thickness slider keeps shellMm equal to it.
    */
   raiseMm: number
   /** Depth below the surface for inset (mm). Missing = DEFAULT_INSET_MM. */
@@ -138,8 +137,6 @@ export interface Sticker {
    * whole top is level instead of stepping up over them. Missing = off.
    */
   levelTop?: boolean
-  /** Always equal to raiseMm (the Thickness slider sets both). */
-  shellMm: number
   /**
    * How many mix/palette colors to use (N … 32).
    * Ignored by the full-color GLB export.
@@ -204,4 +201,9 @@ export interface Sticker {
   groupId?: string
   /** Text stickers: the text and font they were drawn from. Missing = an image sticker. */
   text?: StickerText
+  /**
+   * Other tools' data for this sticker, by tool name, read from the project
+   * file. Spoolmark doesn't use it, but keeps it and writes it back.
+   */
+  extensions?: Record<string, unknown>
 }

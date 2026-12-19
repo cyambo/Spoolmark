@@ -63,7 +63,6 @@ function asSticker(p: {
     height: p.h ?? 12,
     mode: 'raise',
     raiseMm: 0.2,
-    shellMm: 0.2,
     maxColors: 8,
     wrapDeg: p.wrapDeg ?? 95,
   }
@@ -264,7 +263,6 @@ async function testFirstTry96mmBrainTop() {
     wrapDeg: 110,
   })
   // Match the shell / mix knobs from the broken screenshot path.
-  sticker.shellMm = 0.8
   sticker.raiseMm = 0.8
   sticker.maxColors = 12
   sticker.name = 'Sticker 1 - bottom'

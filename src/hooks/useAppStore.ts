@@ -13,7 +13,7 @@ import {
 import {
   dataUrlToObjectUrl,
   fileToDataUrl,
-  PROJECT_VERSION,
+  type Extensions,
   type SpoolmarkProject,
 } from '../lib/projectFile'
 import {
@@ -233,6 +233,8 @@ export function useAppStore() {
    */
   const [layerHeightMm, setLayerHeightState] = useState(() => loadLayerHeight())
   const [mixSublayers, setMixSublayers] = useState(() => localStorage.getItem(SUBLAYERS_KEY) === '1')
+  /** Other tools' project-level data from the opened file, written back on save. */
+  const [projectExtensions, setProjectExtensions] = useState<Extensions | undefined>(undefined)
   /**
    * Seconds per filament change for the Export panel's estimate, or null for
    * the printer setup's typical time. Only the estimate reads it.
@@ -968,6 +970,7 @@ export function useAppStore() {
     setPendingModelFile(null)
     setNewProjectAsked(false)
     setPrintUpState(null)
+    setProjectExtensions(undefined)
     modelScaleRef.current = 1
     setModelScaleState(1)
     resetStickers([])
@@ -1602,7 +1605,6 @@ export function useAppStore() {
 
   const buildProject = useCallback((): SpoolmarkProject => {
     return {
-      version: PROJECT_VERSION,
       slicerTarget,
       baseFilamentId: resolvedBaseFilamentId,
       filaments,
@@ -1613,8 +1615,10 @@ export function useAppStore() {
       ...(modelScale !== 1 ? { modelScale } : {}),
       layerHeightMm,
       mixSublayers,
+      ...(projectExtensions ? { extensions: projectExtensions } : {}),
     }
   }, [
+    projectExtensions,
     layerHeightMm,
     mixSublayers,
     modelScale,
@@ -1676,6 +1680,7 @@ export function useAppStore() {
       // Older projects have no layer settings: keep the ones in use.
       if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
       if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
+      setProjectExtensions(project.extensions)
       modelScaleRef.current = project.modelScale ?? 1
       setModelScaleState(project.modelScale ?? 1)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
