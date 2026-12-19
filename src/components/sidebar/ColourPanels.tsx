@@ -279,7 +279,8 @@ export function StickerColorPanel({
   baseFilamentId: string | null
   scanning: boolean
   onPick: (filamentId: string | null) => void
-  onScan: () => void
+  /** Scan a spool with the TD-1S; leave it out (TD-1S off in Preferences) to hide the button. */
+  onScan?: () => void
   onCancelScan: () => void
   onAddLibrary: (filament: Omit<Filament, 'id'>) => void
   myFilaments: readonly MyFilament[]
@@ -345,7 +346,7 @@ export function StickerColorPanel({
               <button type="button" className="btn ghost" onClick={onCancelScan}>
                 Cancel scan
               </button>
-            ) : (
+            ) : onScan ? (
               <button
                 type="button"
                 className="btn secondary"
@@ -361,7 +362,7 @@ export function StickerColorPanel({
               >
                 Scan with TD-1 (USB)
               </button>
-            )}
+            ) : null}
             {solid && (
               <button
                 type="button"
@@ -391,8 +392,8 @@ export function StickerColorPanel({
             onStatus={onStatus}
           />
           <p className="hint">
-            Pick a filament to print the whole sticker in, scan a spool with the TD-1, or use one
-            from My filaments or the FilamentColors library (these are added to Filaments).
+            Pick a filament to print the whole sticker in, {onScan ? 'scan a spool with the TD-1, ' : ''}or
+            use one from My filaments or the FilamentColors library (these are added to Filaments).
           </p>
         </>
       )}

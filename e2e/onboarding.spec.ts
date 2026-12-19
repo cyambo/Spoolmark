@@ -1,6 +1,6 @@
 /**
  * A first visit: the welcome notice, the setup (printer and slicer,
- * filaments, Google Fonts, where to start), then the tour.
+ * filaments and the TD-1S, Google Fonts, where to start), then the tour.
  */
 import { expect, test } from '@playwright/test'
 import { menuCommand, watchErrors } from './helpers.ts'
@@ -106,5 +106,33 @@ test('the setup asks about Google Fonts with the Preferences switch', async ({ p
   await menuCommand(page, 'File', 'Preferences')
   const prefs = page.getByRole('dialog', { name: 'Preferences' })
   await expect(prefs.getByRole('checkbox', { name: 'Allow Google Fonts' })).not.toBeChecked()
+  expect(errors).toEqual([])
+})
+
+test('the setup asks about the TD-1S with the Preferences switch', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Got it' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  const step = page.getByRole('dialog', { name: 'Your filaments' })
+  // Off until turned on, so nobody is offered a scanner they don't have.
+  const td1s = step.getByRole('checkbox', { name: /I have a TD-1S scanner/ })
+  await expect(td1s).not.toBeChecked()
+  await expect(step.getByRole('button', { name: 'Scan with TD-1 (USB)' })).toHaveCount(0)
+  await td1s.check()
+  expect(await page.evaluate(() => localStorage.getItem('spoolmark-td1s'))).toBe('on')
+  await step.getByRole('button', { name: 'Skip setup' }).click()
+  await page.getByRole('button', { name: 'Skip tour' }).click()
+
+  // The Filaments panel shows the scan button now; Preferences turns it off again.
+  const panelScan = page.locator('[data-panel="filaments"]').getByRole('button', { name: 'Scan with TD-1 (USB)' })
+  await expect(panelScan).toBeVisible()
+  await menuCommand(page, 'File', 'Preferences')
+  const prefs = page.getByRole('dialog', { name: 'Preferences' })
+  const pref = prefs.getByRole('checkbox', { name: 'Use a TD-1S scanner' })
+  await expect(pref).toBeChecked()
+  await pref.uncheck()
+  await prefs.getByRole('button', { name: 'Done' }).click()
+  await expect(panelScan).toHaveCount(0)
   expect(errors).toEqual([])
 })

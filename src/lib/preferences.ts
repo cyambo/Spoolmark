@@ -6,7 +6,8 @@
  * Google Fonts: fonts.googleapis.com is the one outside service the app can
  * reach, and Google sees every request, so the user can switch it off
  * entirely. Slicers: the ones the user doesn't use can be hidden from the
- * Printer panel.
+ * Printer panel. TD-1S: the scan buttons only show for people who have the
+ * scanner, so everyone else isn't offered a device they don't own.
  */
 
 import { SLICER_TARGETS, isSlicerTarget, type SlicerTarget } from '../types'
@@ -104,4 +105,32 @@ export function setSlicerShown(
   }
   for (const fn of listeners) fn()
   return true
+}
+
+export const TD1S_KEY = 'spoolmark-td1s'
+
+let td1sSession: boolean | null = null
+
+/**
+ * Whether the TD-1S scan buttons show. Off until the user turns it on in the
+ * setup or Preferences: most people don't own the scanner.
+ */
+export function td1sEnabled(storage: Storage | null = safeStorage()): boolean {
+  if (td1sSession !== null) return td1sSession
+  try {
+    return storage?.getItem(TD1S_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+export function setTd1sEnabled(enabled: boolean, storage: Storage | null = safeStorage()) {
+  try {
+    if (enabled) storage?.setItem(TD1S_KEY, 'on')
+    else storage?.removeItem(TD1S_KEY)
+    td1sSession = storage ? null : enabled
+  } catch {
+    td1sSession = enabled
+  }
+  for (const fn of listeners) fn()
 }

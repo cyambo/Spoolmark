@@ -7,6 +7,9 @@ import {
   googleFontsAllowed,
   setGoogleFontsAllowed,
   subscribePreferences,
+  TD1S_KEY,
+  td1sEnabled,
+  setTd1sEnabled,
 } from './preferences'
 
 function memoryStorage(): Storage {
@@ -79,6 +82,30 @@ assert.equal(googleFontsAllowed(null), true)
   assert.deepEqual(hiddenSlicers(st), [])
   st.setItem(HIDDEN_SLICERS_KEY, JSON.stringify(['cura', 'bambu']))
   assert.deepEqual(hiddenSlicers(st), ['bambu'])
+}
+
+// TD-1S: off by default; turning it on is kept, and off removes the key.
+{
+  const st = memoryStorage()
+  assert.equal(td1sEnabled(st), false)
+  let heardTd1 = 0
+  const stopTd1 = subscribePreferences(() => heardTd1++)
+  setTd1sEnabled(true, st)
+  assert.equal(st.getItem(TD1S_KEY), 'on')
+  assert.equal(td1sEnabled(st), true)
+  assert.equal(heardTd1, 1)
+  setTd1sEnabled(false, st)
+  assert.equal(st.getItem(TD1S_KEY), null)
+  assert.equal(td1sEnabled(st), false)
+  stopTd1()
+  // A stray value doesn't turn it on.
+  st.setItem(TD1S_KEY, 'yes')
+  assert.equal(td1sEnabled(st), false)
+  // With no storage (blocked), the choice still holds for the visit.
+  setTd1sEnabled(true, null)
+  assert.equal(td1sEnabled(null), true)
+  setTd1sEnabled(false, null)
+  assert.equal(td1sEnabled(null), false)
 }
 
 console.log('preferences: ok')

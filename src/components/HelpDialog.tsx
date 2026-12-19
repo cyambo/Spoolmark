@@ -134,7 +134,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             <strong>Set up</strong> (at the top of this screen) asks for your printer and slicer,
-            your filaments and whether Google Fonts may be used, one step at a time, with the same
+            your filaments, whether you have a TD-1S scanner and whether Google Fonts may be used, one step at a time, with the same
             controls as the Printer and Filaments panels. It runs on your first visit, after the
             welcome notice. <strong>Next</strong> going on from the filaments step counts them as
             yours, as <strong>These are my filaments</strong> does. <strong>Skip setup</strong> or{' '}
@@ -283,8 +283,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             stamped at, as it prints on a face that points up (see Layer height under Printer);
             all three settings stay in the sticker's Colour section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
-            name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>,
-            pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
+            name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>{' '}
+            (with <strong>Use a TD-1S scanner</strong> on in Preferences), pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
             It goes into the Filaments panel and the
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
@@ -482,7 +482,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
             <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
-            <strong>Scan with TD-1 (USB)</strong> to scan a spool, or <strong>Use</strong> one from
+            <strong>Scan with TD-1 (USB)</strong> to scan a spool (with the TD-1S turned on in
+            Preferences), or <strong>Use</strong> one from
             My filaments or the FilamentColors library; scanned and library filaments are added to
             your list. The
             whole sticker then prints in that filament, and the Colours list is hidden.{' '}
@@ -575,7 +576,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
-            desktop), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
+            desktop; tick <strong>Use a TD-1S scanner</strong> in <strong>Preferences…</strong>, or{' '}
+            <strong>I have a TD-1S scanner</strong> in the setup, to show its button), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
             <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
             colour and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
             opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
@@ -901,7 +903,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             file.
           </li>
           <li>
-            TD-1S scanning needs Chrome or Edge on desktop and a data USB cable. Close HueForge if it
+            TD-1S scanning needs Chrome or Edge on desktop and a data USB cable, and{' '}
+            <strong>Use a TD-1S scanner</strong> ticked in <strong>Preferences…</strong> (File
+            menu): it is off until you turn it on, so the scan buttons stay hidden for people
+            without one. Close HueForge if it
             has the port open. <strong>Scan with TD-1 (USB)</strong> reuses a paired port only if it
             is a TD-1 (or the port you picked this session); otherwise it asks you to pick one, so
             other USB devices are never opened. If the remembered port won't open, it asks you to
