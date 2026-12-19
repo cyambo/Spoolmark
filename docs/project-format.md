@@ -92,10 +92,46 @@ format.
 
 ## Coordinates and placement
 
-Every position and length is in model units, taken to be millimetres, in the
-model file's own coordinates after scaling by `modelScale`. STL and 3MF are
+Every position and length is in millimetres, in the **model space**
+described below, scaled about its origin by `modelScale`. STL and 3MF are
 Z-up and OBJ is Y-up, but the format doesn't depend on that: directions are
-plain vectors in the file's frame.
+plain vectors in that space.
+
+### Model space
+
+A project has one model, and stickers are placed on it as a single mesh. A
+model file holding several objects or parts is merged into that one mesh,
+and its coordinates are the merged mesh's. A reader must merge the same way,
+or stickers land in the wrong place. `src/lib/loadModelGeometry.ts` and
+`src/lib/load3mf.ts` are the reference.
+
+- **STL:** the triangles as written, taken to be in millimetres.
+- **OBJ:** every mesh in the file, taken to be in millimetres. Groups and
+  objects are merged as they are; OBJ has no transforms.
+- **3MF:** every printable build item of the root model part (the one
+  `_rels/.rels` names, else `3D/3dmodel.model`), in build coordinates:
+  - each component's transform, then its build item's transform, is applied,
+    following components into other model parts (the production
+    extension's `p:path`);
+  - the root model's `unit` converts to millimetres (`micron`, `millimeter`,
+    `centimeter`, `inch`, `foot`, `meter`; missing or unknown is
+    millimetres);
+  - left out: build items with `printable="0"`, objects of type `support`,
+    `solidsupport` or `other`, and volumes a slicer project marks as not
+    printing. Those are Bambu Studio / OrcaSlicer parts whose `subtype` in
+    `Metadata/model_settings.config` isn't `normal_part`, and PrusaSlicer
+    volumes in `Metadata/Slic3r_PE_model.config` with `modifier` `1` or a
+    `volume_type` other than `ModelPart`.
+  - Colours, materials, textures and paint are ignored: the model prints in
+    the object filament.
+
+The model space doesn't move when the model is printed: `printUp` and the
+placement on the bed are applied on export, not stored in the coordinates.
+
+Several objects, each with its own stickers, filament and orientation, are a
+planned feature. They will come as optional fields in a later minor version,
+with a missing field meaning the single merged model above, so files written
+now keep their meaning.
 
 Each sticker is placed by three vectors:
 
@@ -220,16 +256,6 @@ numbers so it survives reordering: each component written as `<filament
 id>:<ratio to 4 decimals>`, sorted, and joined with `|` (for example
 `a1b2:0.5000|c3d4:0.5000`). See `mixKey` in `src/lib/colorPins.ts`. A pin is
 ignored once one of its filaments is gone.
-
-**`text`** keeps what a text sticker was drawn from, so it can be edited:
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `text` | string | Must not be blank, or the whole `text` object is dropped. |
-| `color` | string | Hex colour. Default `#1A1A1A`. |
-| `bold` | boolean | Default `true`. |
-| `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
-| `fontName` | string | Required. The built-in font's label, or the font family name. |
 
 **`text`** keeps what a text sticker was drawn from, so it can be edited:
 
