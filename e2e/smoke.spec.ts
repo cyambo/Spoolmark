@@ -175,6 +175,29 @@ test('sticker width and height step, take typed values and keep the aspect when 
   expect(errors).toEqual([])
 })
 
+test('model size fields step by one and apply typed values on Enter', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  const sizes = page.getByRole('group', { name: 'Model size' })
+  const width = sizes.getByRole('spinbutton', { name: 'Width (mm)' })
+  const scale = page.getByRole('spinbutton', { name: 'Scale (%)' })
+  await expect(scale).toHaveValue('100')
+
+  await width.fill('100')
+  await width.press('Enter')
+  await expect(width).toHaveValue('100')
+  await sizes.getByRole('button', { name: 'Increase Width (mm) by 1' }).click()
+  await expect(width).toHaveValue('101')
+  await width.press('ArrowDown')
+  await expect(width).toHaveValue('100')
+  const pct = Number(await scale.inputValue())
+
+  await page.getByRole('button', { name: 'Increase Scale (%) by 1' }).click()
+  await expect(scale).toHaveValue(String(Math.round((pct + 1) * 10) / 10))
+  expect(errors).toEqual([])
+})
+
 test('help opens from the keyboard and from a section', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)

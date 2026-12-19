@@ -149,9 +149,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             <strong>Size (mm)</strong> in the Model panel shows the model's width × depth × height
-            as it prints (in its print orientation). Type a new width, depth or height, or a{' '}
-            <strong>Scale (%)</strong>, and press <kbd>Enter</kbd> to resize the whole model
-            evenly; <strong>100 %</strong> puts it back to the size in the file. Size matters: the
+            (<strong>W</strong>, <strong>D</strong>, <strong>H</strong>) as it prints (in its print
+            orientation). Type a new width, depth or height, or a <strong>Scale (%)</strong>, and
+            press <kbd>Enter</kbd> to resize the whole model evenly, or step one by 1 with its ▲ ▼
+            buttons or the arrow keys (<kbd>Shift</kbd> for 10); <strong>100 %</strong> puts it back to the size in the file. Size matters: the
             nozzle, sticker Detail and heights are real millimetres, so a smaller model gets fewer
             colour cells per sticker and finer features become harder to print. Stickers move and
             resize with the model, so each stays where it was; thicknesses and Detail stay as they

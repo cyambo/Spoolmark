@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
 import { SLIDER_KEYS, useNumericDraft, useRememberedOpen, type OpenHelp } from './uiState'
 
@@ -225,22 +225,87 @@ export function NumInput({
 }
 
 /**
+ * Field that applies only on Enter or leaving it, so typing "150" doesn't
+ * resize the model to 1 and then 15 on the way (each resize rebuilds every
+ * sticker).
+ */
+export function CommitNumber({
+  id,
+  value,
+  label,
+  onCommit,
+  onKeyDown,
+  className,
+}: {
+  id?: string
+  value: number
+  label: string
+  onCommit: (v: number) => void
+  /** Runs before the field's own key handling; call preventDefault to replace it. */
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  className?: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft == null) return
+    const v = Number(draft.trim().replace(',', '.'))
+    setDraft(null)
+    if (draft.trim() !== '' && Number.isFinite(v) && v > 0 && v !== value) onCommit(v)
+  }
+  return (
+    <input
+      id={id}
+      className={className ? `num-input ${className}` : 'num-input'}
+      type="number"
+      inputMode="decimal"
+      aria-label={label}
+      title={label}
+      min={0}
+      step="any"
+      value={draft ?? String(value)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        onKeyDown?.(e)
+        if (e.defaultPrevented) {
+          // A stepped value replaces whatever was being typed.
+          setDraft(null)
+        } else if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          setDraft(null)
+        }
+      }}
+    />
+  )
+}
+
+/**
  * Number field with ▲ ▼ buttons that step it by one, as in drawing apps.
  * Holding a button keeps stepping; the arrow keys step by one too, and with
- * Shift by ten. A press or key saves one undo step through `onStart`.
+ * Shift by ten. A press or key saves one undo step through `onStart`. With
+ * `applyOnCommit`, typed values apply on Enter or leaving the field, for
+ * fields where each change is slow (the model's size rebuilds every sticker).
  */
 export function StepperNumber({
+  id,
   label,
   value,
   min,
   max,
+  applyOnCommit = false,
   onStart,
   onChange,
 }: {
+  id?: string
   label: string
   value: number
   min: number
   max: number
+  applyOnCommit?: boolean
   onStart?: () => void
   onChange: (v: number) => void
 }) {
@@ -294,24 +359,36 @@ export function StepperNumber({
       </svg>
     </button>
   )
+  const arrowKeys = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    e.preventDefault()
+    onStart?.()
+    stepBy((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1))
+  }
   return (
     <div className="stepper-number">
-      <NumInput
-        className="no-spin"
-        value={value}
-        min={min}
-        max={max}
-        step={1}
-        label={label}
-        onFocus={onStart}
-        onChange={onChange}
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-          e.preventDefault()
-          onStart?.()
-          stepBy((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1))
-        }}
-      />
+      {applyOnCommit ? (
+        <CommitNumber
+          id={id}
+          className="no-spin"
+          value={value}
+          label={label}
+          onCommit={(v) => onChange(clampTo(v, min, max))}
+          onKeyDown={arrowKeys}
+        />
+      ) : (
+        <NumInput
+          className="no-spin"
+          value={value}
+          min={min}
+          max={max}
+          step={1}
+          label={label}
+          onFocus={onStart}
+          onChange={onChange}
+          onKeyDown={arrowKeys}
+        />
+      )}
       <div className="stepper-btns">
         {button(1)}
         {button(-1)}
