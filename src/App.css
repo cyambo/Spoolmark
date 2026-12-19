@@ -2322,16 +2322,23 @@ details.trouble[open] summary {
   max-width: calc(100% - 160px);
   background: var(--panel);
   color: var(--ink);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 0.45rem 0.65rem 0.5rem;
   font-size: 0.75rem;
   line-height: 1.35;
-  opacity: 0.92;
 }
 
+/* Collapsed, it is a pill like the File / Edit / View / Help menu titles. */
 .view-controls.collapsed {
   padding: 0;
+  border-radius: 999px;
+  transition: border-color 0.15s ease;
+}
+
+.view-controls.collapsed:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
 .view-controls-toggle {
@@ -2350,7 +2357,16 @@ details.trouble[open] summary {
 }
 
 .view-controls.collapsed .view-controls-toggle {
-  padding: 0.4rem 0.7rem;
+  padding: 0.5rem 0.95rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: normal;
+  border-radius: 999px;
+}
+
+.view-controls-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .view-controls dl {
