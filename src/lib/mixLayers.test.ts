@@ -199,7 +199,6 @@ function scene() {
     height: 10,
     mode: 'raise',
     raiseMm: 0.4,
-    shellMm: 0.4,
     maxColors: 10,
     wrapDeg: 95,
   }

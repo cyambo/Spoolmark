@@ -55,11 +55,12 @@ const px = (...rgba: number[]) => new Uint8ClampedArray(rgba)
 // Projects keep adjustments; older projects open without them.
 {
   const base = {
-    version: 2,
+    format: 'spoolmark',
+    version: '1.0',
     filaments: [],
     stickers: [
-      { id: 'a', name: 'A', imageDataUrl: 'data:x', position: [0, 0, 0], normal: [0, 0, 1], width: 10, height: 10, adjust: { brightness: 20, contrast: 'x' } },
-      { id: 'b', name: 'B', imageDataUrl: 'data:x', position: [0, 0, 0], normal: [0, 0, 1], width: 10, height: 10 },
+      { id: 'a', name: 'A', imageDataUrl: 'data:x', position: [0, 0, 0], normal: [0, 0, 1], widthMm: 10, heightMm: 10, adjust: { brightness: 20, contrast: 'x' } },
+      { id: 'b', name: 'B', imageDataUrl: 'data:x', position: [0, 0, 0], normal: [0, 0, 1], widthMm: 10, heightMm: 10 },
     ],
   }
   const p = parseProject(JSON.stringify(base))

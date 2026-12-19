@@ -30,7 +30,6 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     height: 10,
     mode: 'raise',
     raiseMm: 0.4,
-    shellMm: 0.2,
     maxColors: 8,
     wrapDeg: 80,
     ...overrides,
@@ -63,8 +62,8 @@ function extentAlong(geometry: THREE.BufferGeometry, axis: THREE.Vector3) {
 }
 
 function testShellOffsetsRaiseVsColor() {
-  const thin = shellOffsets({ mode: 'raise', raiseMm: 0.25, shellMm: 0.25 })
-  const raise = shellOffsets({ mode: 'raise', raiseMm: 1.2, shellMm: 1.2 })
+  const thin = shellOffsets({ mode: 'raise', raiseMm: 0.25})
+  const raise = shellOffsets({ mode: 'raise', raiseMm: 1.2})
   assert.ok(thin.outer - thin.inner < 0.4, `thin ${thin.outer - thin.inner}`)
   assert.ok(raise.outer - raise.inner > 1.0, `raise thick ${raise.outer - raise.inner}`)
   assert.equal(raise.outer, 1.2)
@@ -128,8 +127,8 @@ function testRaiseShellIsThickerThanColor() {
     12,
     12,
   )
-  const colorOff = shellOffsets({ mode: 'raise', raiseMm: 0.2, shellMm: 0.2 })
-  const raiseOff = shellOffsets({ mode: 'raise', raiseMm: 1.5, shellMm: 1.5 })
+  const colorOff = shellOffsets({ mode: 'raise', raiseMm: 0.2})
+  const raiseOff = shellOffsets({ mode: 'raise', raiseMm: 1.5})
   const colorShell = buildProjectedShell(field, colorOff.inner, colorOff.outer)
   const raiseShell = buildProjectedShell(field, raiseOff.inner, raiseOff.outer)
   assert.ok(colorShell && raiseShell)
@@ -150,8 +149,8 @@ async function testPreviewShowsPrintedDepth() {
   // The viewer draws each shell as a solid (top plus side walls) as deep as it
   // prints: a 2 mm sticker stands 2 mm proud, a 0.2 mm one only its skin.
   const geometry = cube()
-  const color = await buildProjectedPreviewPatch(geometry, sampleSticker({ raiseMm: 0.2, shellMm: 0.2 }))
-  const raise = await buildProjectedPreviewPatch(geometry, sampleSticker({ raiseMm: 2, shellMm: 2 }))
+  const color = await buildProjectedPreviewPatch(geometry, sampleSticker({ raiseMm: 0.2}))
+  const raise = await buildProjectedPreviewPatch(geometry, sampleSticker({ raiseMm: 2}))
   assert.ok(color && raise)
   const c = extentAlong(color!, new THREE.Vector3(0, 0, 1))
   const r = extentAlong(raise!, new THREE.Vector3(0, 0, 1))
@@ -177,7 +176,7 @@ function testAlphaMaskWithRaiseStillRespectsHole() {
     14,
     14,
   )
-  const off = shellOffsets({ mode: 'raise', raiseMm: 1.0, shellMm: 0.2 })
+  const off = shellOffsets({ mode: 'raise', raiseMm: 1.0})
   const shell = buildProjectedShell(field, off.inner, off.outer, circleAlphaMask(field.gridW, field.gridH, 0.35))
   assert.ok(shell)
   const pos = shell!.getAttribute('position')!

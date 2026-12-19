@@ -16,7 +16,7 @@ import zlib from 'node:zlib'
 import * as THREE from 'three'
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js'
 import { packProject } from '../src/lib/projectArchive'
-import { PROJECT_VERSION, type SpoolmarkProject } from '../src/lib/projectFile'
+import type { SpoolmarkProject } from '../src/lib/projectFile'
 import { defaultStickerFields } from '../src/lib/stickerDefaults'
 import type { Filament, Sticker } from '../src/types'
 
@@ -446,8 +446,8 @@ function sticker(
   }
 }
 
-/** Thickness: On top height and colour shell move together, as in the app. */
-const thick = (mm: number): Partial<Sticker> => ({ raiseMm: mm, shellMm: mm })
+/** Thickness (On top height). */
+const thick = (mm: number): Partial<Sticker> => ({ raiseMm: mm })
 const top = (x: number, y: number, z: number) => ({
   position: [x, y, z] as [number, number, number],
   normal: [0, 0, 1] as [number, number, number],
@@ -461,7 +461,6 @@ function project(
   filaments: Filament[] = FILAMENTS,
 ): SpoolmarkProject {
   return {
-    version: PROJECT_VERSION,
     slicerTarget: 'orca',
     baseFilamentId: 'white',
     filaments,

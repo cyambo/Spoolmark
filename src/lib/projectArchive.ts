@@ -1,12 +1,12 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import { parseProjectValue, type SpoolmarkProject } from './projectFile'
+import { parseProjectValue, projectToJson, type SpoolmarkProject } from './projectFile'
 
 /**
  * The `.spoolmark` project file: a zip holding the project JSON with the
  * model and sticker images as real files beside it, instead of base64 data
  * URLs inside the JSON (a third bigger, and not compressed).
  *
- *   project.json      SpoolmarkProject; modelDataUrl / imageDataUrl replaced by refs
+ *   project.json      projectToJson's output; modelDataUrl / imageDataUrl replaced by refs
  *   model/<name>      the original model file, as uploaded
  *   images/<n>.<ext>  sticker images, one per distinct image
  *
@@ -20,8 +20,6 @@ import { parseProjectValue, type SpoolmarkProject } from './projectFile'
 export const ARCHIVE_EXTENSION = '.spoolmark'
 export const ARCHIVE_MIME = 'application/vnd.spoolmark+zip'
 const PROJECT_ENTRY = 'project.json'
-/** Marks project.json as the archive form, so its refs are resolved. */
-const ARCHIVE_FORMAT = 'spoolmark-archive'
 
 interface FileRef {
   path: string
@@ -87,10 +85,12 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
     add(modelFile.path, bytes, type)
   }
 
+  const { modelDataUrl: _model, stickers: jsonStickers, ...top } = projectToJson(project)
   // Stamped copies and group members share one image: store it once.
   const byUrl = new Map<string, FileRef>()
-  const stickers = project.stickers.map((s) => {
-    const { imageDataUrl, ...rest } = s
+  const stickers = (jsonStickers as Record<string, unknown>[]).map((s) => {
+    const { imageDataUrl: url, ...rest } = s
+    const imageDataUrl = url as string
     let ref = byUrl.get(imageDataUrl)
     if (!ref) {
       const { bytes, type } = dataUrlToBytes(imageDataUrl)
@@ -101,13 +101,7 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
     return { ...rest, imageFile: ref }
   })
 
-  const json = {
-    format: ARCHIVE_FORMAT,
-    ...project,
-    modelDataUrl: null,
-    modelFile,
-    stickers,
-  }
+  const json = { ...top, modelFile, stickers }
   files[PROJECT_ENTRY] = [strToU8(JSON.stringify(json, null, 2)), { level: 6 }]
   return zipSync(files)
 }
@@ -150,7 +144,7 @@ export function unpackProject(zip: Uint8Array): SpoolmarkProject {
     return bytes ? bytesToDataUrl(bytes, ref.type) : undefined
   }
 
-  const { format: _format, modelFile, ...rest } = raw
+  const { modelFile, ...rest } = raw
   const project = {
     ...rest,
     modelDataUrl: read(modelFile) ?? null,

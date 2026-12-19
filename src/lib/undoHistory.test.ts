@@ -24,7 +24,6 @@ const sticker = (id: string, patch: Partial<Sticker> = {}): Sticker => ({
   height: 20,
   mode: 'raise',
   raiseMm: 0.4,
-  shellMm: 0.4,
   maxColors: 8,
   ...patch,
 })

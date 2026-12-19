@@ -27,7 +27,6 @@ function sampleSticker(overrides: Partial<Sticker> = {}): Sticker {
     height: 8,
     mode: 'raise',
     raiseMm: 0.2,
-    shellMm: 0.2,
     maxColors: 8,
     wrapDeg: 80,
     ...overrides,
@@ -105,7 +104,7 @@ function testGhostMatchesPlacedGrid() {
 
 async function testGhostLooksLikePlaced() {
   const geometry = cube()
-  const sticker = sampleSticker({ raiseMm: 1.2, shellMm: 1.2 })
+  const sticker = sampleSticker({ raiseMm: 1.2})
   const placed = await buildProjectedPreviewPatch(geometry, sticker)
   const ghost = await buildProjectedPreviewPatch(geometry, sticker, { ghost: true })
   assert.ok(placed && ghost)
@@ -118,7 +117,7 @@ async function testGhostLooksLikePlaced() {
 /** A thick On top shell is drawn with walls reaching down to the model. */
 async function testPreviewShellHasWalls() {
   const geometry = cube()
-  const sticker = sampleSticker({ raiseMm: 1.5, shellMm: 1.5, wrapDeg: 0 })
+  const sticker = sampleSticker({ raiseMm: 1.5, wrapDeg: 0 })
   const patch = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(patch)
   patch!.computeBoundingBox()

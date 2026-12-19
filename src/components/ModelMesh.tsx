@@ -268,7 +268,6 @@ export function ModelMesh({
             height: 1,
             mode: 'raise',
             raiseMm: 0.4,
-            shellMm: 0.4,
             maxColors: 8,
             mapping: 'wrap',
             wrapDeg: 110,

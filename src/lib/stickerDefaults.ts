@@ -24,6 +24,7 @@ export function cloneStickers(stickers: Sticker[]): Sticker[] {
     position: [...s.position] as [number, number, number],
     normal: [...s.normal] as [number, number, number],
     ...(s.adjust ? { adjust: { ...s.adjust } } : {}),
+    ...(s.extensions ? { extensions: structuredClone(s.extensions) } : {}),
   }))
 }
 
@@ -46,7 +47,6 @@ export function defaultStickerFields(
     height: 20,
     mode: 'raise',
     raiseMm: 0.4,
-    shellMm: 0.4,
     maxColors: Math.min(MAX_MIX_COLORS, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,

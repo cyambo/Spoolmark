@@ -164,7 +164,6 @@ function circleSticker(ink: Ink, filamentId: string): Sticker {
     height: CIRCLE_D,
     mode: 'raise',
     raiseMm: LAYER_MM,
-    shellMm: LAYER_MM,
     maxColors: 4,
     wrapDeg: 95,
     solidFilamentId: filamentId,

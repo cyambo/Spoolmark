@@ -30,7 +30,6 @@ function sticker(overrides: Partial<Sticker> = {}): Sticker {
     height: 10,
     mode: 'raise',
     raiseMm: 3,
-    shellMm: 0.4,
     maxColors: 4,
     ...overrides,
   }

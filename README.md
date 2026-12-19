@@ -160,7 +160,7 @@ While Spoolmark is an alpha it stays on `0.x`:
 
 Every push to `main` still deploys. A build from the commit tagged `v<version>` shows the plain version (`0.2.0`); any other build adds its commit (`0.2.0+a1b2c3d`), so it can't be mistaken for the release.
 
-The project file format has its own number, `PROJECT_VERSION` in `src/lib/projectFile.ts`. Change it only when the saved-project schema changes (with a migration in `parseProject`), never just because the app version changed.
+The project file format has its own version, `FORMAT_VERSION` in `src/lib/projectFile.ts` (`"<major>.<minor>"`), never changed just because the app version changed. [docs/project-format.md](docs/project-format.md) is the format's specification and says when each part goes up.
 
 **Cutting a release**
 

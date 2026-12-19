@@ -127,21 +127,26 @@ work changes, start a new branch with a new name.
   orientation is set (`effectivePrintUp`). The camera never moves: changing
   the view rotates the model group (`viewOrientation.ts`).
 - **New settings** that change matching or export go into the project
-  (`buildProject` / `loadProject` in `useAppStore.ts`, parsed with defaults
-  in `projectFile.ts`), and into the bug report diagnostics (below).
+  (`buildProject` / `openProject` in `useAppStore.ts`, written by
+  `projectToJson` and parsed with defaults in `projectFile.ts`), and into the
+  bug report diagnostics (below).
 - **New sticker fields** need four things:
   - make the field optional in `Sticker`
-  - default it in `parseProject` (`projectFile.ts`) so older projects open
+  - write it in `stickerToJson` and default it in `parseProjectValue`
+    (`projectFile.ts`), so it is saved and older projects open
   - if it is an array or object, deep-copy it in `cloneStickers`
     (`lib/stickerDefaults.ts`) so undo snapshots don't share it
   - keep it when a sticker is duplicated or stamped, and add it to
     `stackRequestKey` if matching reads it
 
-  Bump `PROJECT_VERSION` only if the old format can no longer be read.
-- **Project file format:** `docs/project-format.md` describes the
-  `.spoolmark` file. Any change to what a project file holds or how it is
-  read (a new, renamed or removed field, a new default, a change to the zip
-  layout, a new `PROJECT_VERSION`) updates that page in the same change.
+- **Project file format:** `docs/project-format.md` is the spec of the
+  `.spoolmark` file, written for other tools to implement. Any change to what
+  a project file holds or how it is read (a new, renamed or removed field, a
+  new default, a change to the zip layout or to how stickers are placed)
+  updates that page in the same change. `FORMAT_VERSION` in `projectFile.ts`
+  is `"<major>.<minor>"`: a new optional field with a default raises the
+  minor; renaming, removing or changing the meaning of a field raises the
+  major, and needs a migration from every released major version.
 - **Undo:** each discrete edit records one undo step. Live slider drags pass
   `{ record: false }` after the first step, so a whole drag undoes at once.
 - **Slow work** (posterize, stack resolve, print check) waits for input to
