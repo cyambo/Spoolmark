@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import type { AutosaveState } from '../../hooks/useAutosave'
@@ -11,7 +11,7 @@ import {
   PROJECT_ACCEPT,
   saveProject,
 } from '../appActions'
-import { ConfirmDialog, Panel, type OpenHelp } from './ui'
+import { ConfirmDialog, Panel, StepperNumber, type OpenHelp } from './ui'
 
 const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
   restoring: 'Restoring your last session…',
@@ -145,56 +145,6 @@ export function ModelPanel({
   )
 }
 
-/**
- * Field that applies only on Enter or leaving it, so typing "150" doesn't
- * resize the model to 1 and then 15 on the way (each resize rebuilds every
- * sticker).
- */
-function CommitNumber({
-  id,
-  value,
-  label,
-  onCommit,
-}: {
-  id?: string
-  value: number
-  label: string
-  onCommit: (v: number) => void
-}) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    if (draft == null) return
-    const v = Number(draft.trim().replace(',', '.'))
-    setDraft(null)
-    if (draft.trim() !== '' && Number.isFinite(v) && v > 0 && v !== value) onCommit(v)
-  }
-  return (
-    <input
-      id={id}
-      className="num-input"
-      type="number"
-      inputMode="decimal"
-      aria-label={label}
-      title={label}
-      min={0}
-      step="any"
-      value={draft ?? String(value)}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          commit()
-        } else if (e.key === 'Escape') {
-          e.preventDefault()
-          e.stopPropagation()
-          setDraft(null)
-        }
-      }}
-    />
-  )
-}
-
 const round1 = (n: number) => Math.round(n * 10) / 10
 const AXES = ['Width', 'Depth', 'Height'] as const
 
@@ -215,23 +165,31 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
       <p className="hint">Size (mm) · width × depth × height as it prints</p>
       <div className="model-size-row">
         {AXES.map((name, i) => (
-          <CommitNumber
-            key={name}
-            label={`${name} (mm)`}
-            value={round1(size[i])}
-            onCommit={(mm) => setSize(i, mm)}
-          />
+          <label key={name} className="width-height-field">
+            <span>{name[0]}</span>
+            <StepperNumber
+              label={`${name} (mm)`}
+              value={round1(size[i])}
+              min={0.1}
+              max={Infinity}
+              applyOnCommit
+              onChange={(mm) => setSize(i, mm)}
+            />
+          </label>
         ))}
       </div>
       <div className="model-scale-row">
         <label className="hint" htmlFor="model-scale">
           Scale (%)
         </label>
-        <CommitNumber
+        <StepperNumber
           id="model-scale"
           label="Scale (%)"
           value={scalePercent(scale)}
-          onCommit={(pct) =>
+          min={MODEL_SCALE_MIN * 100}
+          max={MODEL_SCALE_MAX * 100}
+          applyOnCommit
+          onChange={(pct) =>
             store.setModelScale(
               Math.min(MODEL_SCALE_MAX, Math.max(MODEL_SCALE_MIN, pct / 100)),
             )
