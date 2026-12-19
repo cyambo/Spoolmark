@@ -4,10 +4,7 @@ import { clampLayerHeight } from './mixLayers'
 import { normalizeStickerMode, stickerThicknessMm, thicknessPatch } from './stickerFrame'
 import { normalizeAdjust } from './imageAdjust'
 
-/**
- * 2: stickers are stored in model file coordinates (mm).
- * 1: stickers were stored in a centered, 80 mm-normalized model space.
- */
+/** Stickers are stored in model file coordinates (mm). See docs/project-format.md. */
 export const PROJECT_VERSION = 2 as const
 
 export interface SpoolmarkProject {
@@ -29,9 +26,6 @@ export interface SpoolmarkProject {
   /** Two passes per layer for mixes (Orca's "Mixed color sublayer"). */
   mixSublayers?: boolean
 }
-
-/** Parsed project plus whether sticker coordinates still need the v1 → v2 conversion. */
-export type ParsedProject = SpoolmarkProject & { legacyNormalized: boolean }
 
 function isVec3(v: unknown): v is [number, number, number] {
   return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n))
@@ -140,16 +134,15 @@ function sanitizeStickerText(raw: unknown): StickerText | undefined {
   }
 }
 
-export function parseProject(json: string): ParsedProject {
+export function parseProject(json: string): SpoolmarkProject {
   return parseProjectValue(JSON.parse(json))
 }
 
 /** A project already parsed from JSON (or unpacked from a `.spoolmark` zip), checked. */
-export function parseProjectValue(value: unknown): ParsedProject {
+export function parseProjectValue(value: unknown): SpoolmarkProject {
   const raw = value as Partial<SpoolmarkProject>
   if (!raw || typeof raw !== 'object') throw new Error('Invalid project file')
-  const version = raw.version as number | undefined
-  if (version !== 1 && version !== 2) throw new Error(`Unsupported project version: ${String(raw.version)}`)
+  if (raw.version !== PROJECT_VERSION) throw new Error(`Unsupported project version: ${String(raw.version)}`)
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
@@ -190,7 +183,6 @@ export function parseProjectValue(value: unknown): ParsedProject {
   })
   return {
     version: PROJECT_VERSION,
-    legacyNormalized: version === 1,
     slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
     filaments: sanitizeFilaments(raw.filaments),
@@ -215,29 +207,6 @@ function parsePrintUp(v: unknown): [number, number, number] | null {
   const l = Math.hypot(v[0], v[1], v[2])
   if (!(l > 1e-6)) return null
   return [v[0] / l, v[1] / l, v[2] / l]
-}
-
-/**
- * Map v1 stickers (normalized space) back into model file coordinates.
- * Sizes scale with the model so each sticker covers the same area; shell
- * thicknesses are physical intents and stay as they were.
- */
-export function convertLegacyStickers(
-  stickers: Sticker[],
-  frame: { center: { x: number; y: number; z: number }; scale: number },
-): Sticker[] {
-  const k = 1 / frame.scale
-  return stickers.map((s) => ({
-    ...s,
-    position: [
-      s.position[0] * k + frame.center.x,
-      s.position[1] * k + frame.center.y,
-      s.position[2] * k + frame.center.z,
-    ],
-    normal: [...s.normal] as [number, number, number],
-    width: s.width * k,
-    height: s.height * k,
-  }))
 }
 
 export async function fileToDataUrl(file: File): Promise<string> {

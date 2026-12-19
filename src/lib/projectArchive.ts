@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import { parseProjectValue, type ParsedProject, type SpoolmarkProject } from './projectFile'
+import { parseProjectValue, type SpoolmarkProject } from './projectFile'
 
 /**
  * The `.spoolmark` project file: a zip holding the project JSON with the
@@ -127,7 +127,7 @@ export function isZip(bytes: Uint8Array): boolean {
 }
 
 /** A `.spoolmark` zip, back to a project with data URLs, checked like any project. */
-export function unpackProject(zip: Uint8Array): ParsedProject {
+export function unpackProject(zip: Uint8Array): SpoolmarkProject {
   let files: Record<string, Uint8Array>
   try {
     files = unzipSync(zip)
@@ -167,7 +167,7 @@ export function unpackProject(zip: Uint8Array): ParsedProject {
 }
 
 /** A `.spoolmark` project file the user opened. */
-export function readProjectBytes(bytes: Uint8Array): ParsedProject {
+export function readProjectBytes(bytes: Uint8Array): SpoolmarkProject {
   if (!isZip(bytes)) {
     // Most likely an old `.spoolmark.json` save, which is no longer read.
     throw new Error('Not a Spoolmark project (open a .spoolmark file)')

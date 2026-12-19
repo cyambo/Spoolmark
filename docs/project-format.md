@@ -65,7 +65,7 @@ The top level of `project.json`:
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `version` | `1` or `2` | Required. Any other value is refused. See [Versions](#versions). |
+| `version` | `2` | Required. Any other value is refused. See [Versions](#versions). |
 | `slicerTarget` | `"orca"`, `"bambu"`, `"snapmaker"` or `"prusa"` | The 3MF target. Default `"orca"`. |
 | `baseFilamentId` | string or `null` | The object filament (the model's own colour), by filament `id`. If it doesn't match a filament, the first filament is used. |
 | `filaments` | `Filament[]` | Required (may be empty). See [Filaments](#filaments). |
@@ -166,8 +166,11 @@ don't need a new version.
 
 | Version | Change |
 | --- | --- |
-| 2 | Sticker positions and sizes are in model file coordinates (mm). |
-| 1 | Stickers were stored in a model space centred on the model's bounding box and scaled so its longest side was 80 units. Only `.spoolmark.json` files were ever saved at version 1, so no file the app opens has it now. The parser still converts it (`convertLegacyStickers`). |
+| 2 | Sticker positions and sizes are in model file coordinates (mm). The only version that opens. |
+| 1 | Never released. Refused on open. |
+
+A new version needs a migration in `parseProjectValue` from every version
+before it that was released, and a row here.
 
 ## Example
 

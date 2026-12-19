@@ -11,18 +11,14 @@ import {
   thicknessPatch,
 } from '../lib/stickerFrame'
 import {
-  convertLegacyStickers,
   dataUrlToObjectUrl,
   fileToDataUrl,
   PROJECT_VERSION,
-  type ParsedProject,
   type SpoolmarkProject,
 } from '../lib/projectFile'
 import {
   detectModelKind,
   isSupportedModelFile,
-  legacyNormalizedFrame,
-  loadModelGeometry,
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
@@ -1638,31 +1634,16 @@ export function useAppStore() {
    * when it has none).
    */
   const openProject = useCallback(
-    async (project: ParsedProject): Promise<string | null> => {
+    async (project: SpoolmarkProject): Promise<string | null> => {
 
       let nextUrl: string | null = null
       let nextKind: ModelKind | null = null
-      let stickers = project.stickers
-      // Everything that can fail happens before the current model is touched:
-      // a project that won't open leaves the open one as it was.
-      try {
-        if (project.modelDataUrl) {
-          nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
-          nextKind = detectModelKind(project.modelName) ?? 'stl'
-        }
-        if (project.legacyNormalized && stickers.length > 0) {
-          if (!nextUrl || !nextKind) {
-            throw new Error(
-              'This older project has no embedded model, so its stickers cannot be placed',
-            )
-          }
-          const geometry = await loadModelGeometry(nextUrl, nextKind)
-          stickers = convertLegacyStickers(stickers, legacyNormalizedFrame(geometry))
-          geometry.dispose()
-        }
-      } catch (err) {
-        if (nextUrl) URL.revokeObjectURL(nextUrl)
-        throw err
+      const stickers = project.stickers
+      // Read the model before the current one is touched: a project that won't
+      // open leaves the open one as it was.
+      if (project.modelDataUrl) {
+        nextUrl = dataUrlToObjectUrl(project.modelDataUrl)
+        nextKind = detectModelKind(project.modelName) ?? 'stl'
       }
 
       // Library filaments saved before FilamentColors TD was imported: fill it

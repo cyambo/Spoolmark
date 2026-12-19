@@ -159,23 +159,3 @@ export function defaultStickerSize(geometry: THREE.BufferGeometry | null): numbe
   if (!(maxDim > 0)) return 20
   return Math.max(2, Math.min(20, Math.round(maxDim * 0.3)))
 }
-
-/**
- * Before project version 2, models were centered and scaled to an 80 mm long
- * axis and stickers were stored in that space. Returns the map back to file
- * coordinates: file = stored / scale + center.
- */
-export function legacyNormalizedFrame(geometry: THREE.BufferGeometry): {
-  center: THREE.Vector3
-  scale: number
-} {
-  const g = geometry.clone()
-  g.computeBoundingBox()
-  const center = new THREE.Vector3()
-  const size = new THREE.Vector3()
-  g.boundingBox!.getCenter(center)
-  g.boundingBox!.getSize(size)
-  g.dispose()
-  const maxDim = Math.max(size.x, size.y, size.z) || 1
-  return { center, scale: 80 / maxDim }
-}
