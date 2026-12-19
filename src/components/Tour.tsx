@@ -41,8 +41,9 @@ const STEPS: Step[] = [
         <strong>Controls</strong> box (bottom right) lists every mouse, scroll and numpad control,
         the view cube (bottom left) jumps to a view, the axes (top right) show X, Y and Z. At the top left are the <strong>File</strong>,{' '}
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
-        are in Edit, and <strong>Full color</strong> in View switches the stickers between the
-        filament preview and their own colours. Click a sticker on the model to select it, then drag it to move it.
+        are in Edit, <strong>Full color</strong> in View switches the stickers between the
+        filament preview and their own colours, and <strong>Preferences…</strong> in File sets the
+        slicers you use and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
       </p>
     ),
   },
@@ -51,7 +52,8 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        Pick your printer (it picks its maker's slicer, or Orca), the slicer you use and the
+        Pick your printer (it picks its maker's slicer, or Orca; hide slicers you don't use in
+        Preferences), the slicer you use and the
         nozzle and the <strong>Layer height</strong> you slice with, and under{' '}
         <strong>Filament setup</strong> how it's fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
         size. The 3D view draws its bed and build volume under the model.{' '}
@@ -106,8 +108,10 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
-        next to each heading opens help on just that part. Status messages, the theme and <strong>Reset Spoolmark</strong> are in{' '}
-        <strong>System</strong>, folded at the bottom of the right column. To see this tour again,
+        next to each heading opens help on just that part. Status messages are in{' '}
+        <strong>System</strong>, folded at the bottom of the right column; the theme is also in
+        the <strong>View</strong> menu and <strong>Reset Spoolmark…</strong> in{' '}
+        <strong>File</strong>. To see this tour again,
         press <strong>Take the tour</strong> in Help or the <strong>Help</strong> menu;{' '}
         <strong>Set up</strong> there goes through the printer, filaments and fonts again.
       </p>
