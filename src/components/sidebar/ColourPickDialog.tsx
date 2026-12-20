@@ -17,6 +17,7 @@ import type { Filament } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
 import type { Td1Scan } from './filamentActions'
+import type { TagScan } from './tagScanActions'
 import { MAX_MIX_COLORS } from '../../lib/limits'
 import { blendLayersAt, type MixPrintSettings } from '../../lib/mixLayers'
 import { buildDirectionForStore } from '../../hooks/useStickerCheck'
@@ -61,13 +62,14 @@ type Card = { maxColors: number; preview: ColourPreview; url: string }
  * prints in the loaded filaments at a few Mix colors settings, side by
  * side, with Smoothing and Remove specks for all of them; the one picked is
  * what the sticker is placed with. Add filament… adds one (by hand, from
- * FilamentColors or a TD-1 scan) and the previews redo with it.
+ * FilamentColors, a TD-1 scan or a spool's tag) and the previews redo with it.
  */
 export function ColourPickDialog({
   store,
   geometry,
   objectFilament,
   td1,
+  tags,
   onHelp,
 }: {
   store: AppStore
@@ -75,6 +77,8 @@ export function ColourPickDialog({
   objectFilament: Filament | null
   /** The app's TD-1 scanner, for Add filament…. */
   td1: Td1Scan
+  /** The app's NFC tag scanner, for Add filament…. */
+  tags: TagScan
   onHelp: OpenHelp
 }) {
   const image = store.colourPickImage
@@ -298,7 +302,7 @@ export function ColourPickDialog({
               note={`Colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
             />
           </div>
-          <ColourPickFilaments store={store} td1={td1} onHelp={onHelp} />
+          <ColourPickFilaments store={store} td1={td1} tags={tags} onHelp={onHelp} />
           <div className="colour-pick-actions">
             <button type="button" className="btn ghost" onClick={cancel}>
               Cancel

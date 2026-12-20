@@ -110,6 +110,13 @@ work changes, start a new branch with a new name.
     `filamentLibrary.ts` (its Export / Import file) and `openPrintTag.ts`
     with `cbor.ts` (one spool as an OpenPrintTag NFC tag file). Both formats
     are described in `docs/filament-library.md`.
+  - Spool tags: **Scan tag (USB)** (beside the TD-1 buttons, shared through
+    `useTagScan` in `sidebar/tagScanActions.ts`) reads a spool's NFC tag
+    with a PN532 reader over Web Serial. `tagScanner.ts` (the port), `pn532.ts` (the chip's
+    frames and commands), `tagReader.ts` (reading a tag into a `TagDump`),
+    `spoolTags.ts` (which format it holds, as a filament) with `ndef.ts`,
+    `tigerTag.ts` and `bambuTag.ts`. Tests run against the simulated reader
+    in `testTags.ts`; there is no hardware in CI.
   - Shared numbers: `limits.ts` (filament and mix counts, the print alpha
     cutoff). Use them rather than repeating the values.
 - `src/types.ts`: `Sticker`, `Filament`, `FilamentMix`. Fields have doc

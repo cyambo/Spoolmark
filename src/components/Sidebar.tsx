@@ -7,7 +7,12 @@ import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
 import { stickerRows } from '../lib/stickerGroups'
 import { isWebSerialSupported } from '../lib/td1s'
-import { useGoogleFontsAllowed, useHiddenSlicers, useTd1sEnabled } from '../hooks/usePreferences'
+import {
+  useGoogleFontsAllowed,
+  useHiddenSlicers,
+  useTagReaderEnabled,
+  useTd1sEnabled,
+} from '../hooks/usePreferences'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel } from './sidebar/FilamentsPanel'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -21,6 +26,8 @@ import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
 import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
+import { useTagScan, type TagScan } from './sidebar/tagScanActions'
+import { ScannedTagDialog } from './sidebar/ScannedTagDialog'
 import { BrandLogo } from './BrandLogo'
 import { resetSpoolmark } from './appActions'
 import type { AutosaveState } from '../hooks/useAutosave'
@@ -70,6 +77,7 @@ export function Sidebar({
   const objectFilament =
     store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
   const td1 = useTd1Scan(store)
+  const tags = useTagScan(store)
   const print = useMemo(
     () =>
       buildDirectionForStore({
@@ -123,8 +131,16 @@ export function Sidebar({
           store={store}
           objectFilament={objectFilament}
           td1={td1}
+          tags={tags}
           unusedIds={unusedFilaments}
           onHelp={onOpenHelp}
+        />
+        <ScannedTagDialog
+          scanned={tags.scanned}
+          myFilaments={store.myFilaments}
+          materialListId="filament-material-suggestions"
+          onAdd={tags.add}
+          onClose={tags.close}
         />
         <TooManyFilamentsDialog store={store} />
         <SaveFilamentsDialog store={store} />
@@ -133,6 +149,7 @@ export function Sidebar({
           geometry={geometry}
           objectFilament={objectFilament}
           td1={td1}
+          tags={tags}
           onHelp={onOpenHelp}
         />
         <ExportPanel
@@ -149,6 +166,7 @@ export function Sidebar({
           geometry={geometry}
           objectFilament={objectFilament}
           td1={td1}
+          tags={tags}
           onHelp={onOpenHelp}
         />
         <SystemPanel
@@ -183,6 +201,7 @@ function SystemPanel({
   const googleFonts = useGoogleFontsAllowed()
   const hiddenSlicers = useHiddenSlicers()
   const td1s = useTd1sEnabled()
+  const tagReader = useTagReaderEnabled()
   return (
     <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
       {store.status ? (
@@ -251,6 +270,7 @@ function SystemPanel({
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
             td1s,
+            tagReader,
             googleFonts,
             hiddenSlicers,
             location: window.location.origin + window.location.pathname,
@@ -287,12 +307,14 @@ function StickersPanel({
   geometry,
   objectFilament,
   td1,
+  tags,
   onHelp,
 }: {
   store: AppStore
   geometry: THREE.BufferGeometry | null
   objectFilament: AppStore['filaments'][number] | null
   td1: Td1Scan
+  tags: TagScan
   onHelp: OpenHelp
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
@@ -441,6 +463,7 @@ function StickersPanel({
           check={selectedCheck}
           copies={selectedCopies}
           td1={td1}
+          tags={tags}
           onHelp={onHelp}
         />
       )}

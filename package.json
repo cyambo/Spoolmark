@@ -15,6 +15,7 @@
     "licenses": "npm run licenses:generate && npm run licenses:check",
     "data:filamentcolors": "tsx scripts/update-filamentcolors-snapshot.ts",
     "data:printers": "tsx scripts/update-printer-profiles.ts",
+    "data:tigertag": "tsx scripts/update-tigertag-snapshot.ts",
     "fixtures:shapes": "tsx scripts/generate-test-shapes.ts",
     "test:unit": "node scripts/run-tests.mjs",
     "test:e2e": "playwright test",

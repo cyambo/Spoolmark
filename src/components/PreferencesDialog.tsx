@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
-import { useGoogleFontsAllowed, useHiddenSlicers, useTd1sEnabled } from '../hooks/usePreferences'
-import { setGoogleFontsAllowed, setSlicerShown, setTd1sEnabled } from '../lib/preferences'
+import { useGoogleFontsAllowed, useHiddenSlicers, useTagReaderEnabled, useTd1sEnabled } from '../hooks/usePreferences'
+import { setGoogleFontsAllowed, setSlicerShown, setTagReaderEnabled, setTd1sEnabled } from '../lib/preferences'
 import { isWebSerialSupported } from '../lib/td1s'
 import { SLICER_NAMES, SLICER_TARGETS } from '../types'
 
@@ -14,6 +14,7 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
   const googleFonts = useGoogleFontsAllowed()
   const hidden = useHiddenSlicers()
   const td1s = useTd1sEnabled()
+  const tagReader = useTagReaderEnabled()
   const shownCount = SLICER_TARGETS.length - hidden.length
 
   useEffect(() => {
@@ -80,6 +81,21 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
             <p className="hint">
               Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel and wherever you
               add or change a filament, to read a spool's colour and TD over USB.
+              {isWebSerialSupported()
+                ? ''
+                : ' This browser can’t connect to USB devices: scanning needs Chrome or Edge on a desktop computer.'}
+            </p>
+            <label className="inline-label">
+              <input
+                type="checkbox"
+                checked={tagReader}
+                onChange={(e) => setTagReaderEnabled(e.target.checked)}
+              />
+              Use an NFC tag reader
+            </label>
+            <p className="hint">
+              Shows <strong>Scan tag (USB)</strong> beside the TD-1 buttons, to read a spool's NFC tag
+              (OpenSpool, TigerTag or Bambu Lab) with a PN532 reader over USB.
               {isWebSerialSupported()
                 ? ''
                 : ' This browser can’t connect to USB devices: scanning needs Chrome or Edge on a desktop computer.'}

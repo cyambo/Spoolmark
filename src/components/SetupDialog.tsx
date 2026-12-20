@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { useGoogleFontsAllowed, useTd1sEnabled } from '../hooks/usePreferences'
+import { useGoogleFontsAllowed, useTagReaderEnabled, useTd1sEnabled } from '../hooks/usePreferences'
 import { isWebSerialSupported } from '../lib/td1s'
-import { setGoogleFontsAllowed, setTd1sEnabled } from '../lib/preferences'
+import { setGoogleFontsAllowed, setTagReaderEnabled, setTd1sEnabled } from '../lib/preferences'
 import { FilamentSettings } from './sidebar/FilamentsPanel'
 import { PrinterSettings } from './sidebar/PrinterPanel'
 import type { OpenHelp } from './sidebar/ui'
@@ -133,6 +133,7 @@ export function SetupDialog({
                   onHelp={onHelp}
                 />
                 <Td1sChoice />
+                <TagReaderChoice />
               </>
             )}
             {step === 'fonts' && <FontsStep />}
@@ -204,6 +205,28 @@ function Td1sChoice() {
         <span className="hint">
           Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel, to read a spool's
           colour and TD over USB.
+          {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
+          Preferences (File menu) can change it later.
+        </span>
+      </span>
+    </label>
+  )
+}
+
+/**
+ * Whether the user has an NFC tag reader: the same switch as Use an NFC tag
+ * reader in Preferences. Ticking it shows Scan tag (USB) beside the TD-1 buttons.
+ */
+function TagReaderChoice() {
+  const enabled = useTagReaderEnabled()
+  return (
+    <label className="setup-choice">
+      <input type="checkbox" checked={enabled} onChange={(e) => setTagReaderEnabled(e.target.checked)} />
+      <span>
+        <strong>I have an NFC tag reader</strong>
+        <span className="hint">
+          Shows <strong>Scan tag (USB)</strong> in the Filaments panel, to read a spool's tag
+          (OpenSpool, TigerTag or Bambu Lab) with a PN532 reader.
           {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
           Preferences (File menu) can change it later.
         </span>

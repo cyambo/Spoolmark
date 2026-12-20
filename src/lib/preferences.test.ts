@@ -9,6 +9,9 @@ import {
   subscribePreferences,
   TD1S_KEY,
   td1sEnabled,
+  TAG_READER_KEY,
+  tagReaderEnabled,
+  setTagReaderEnabled,
   setTd1sEnabled,
 } from './preferences'
 
@@ -106,6 +109,22 @@ assert.equal(googleFontsAllowed(null), true)
   assert.equal(td1sEnabled(null), true)
   setTd1sEnabled(false, null)
   assert.equal(td1sEnabled(null), false)
+}
+
+// The NFC tag reader: off by default, like the TD-1S, and kept apart from it.
+{
+  const st = memoryStorage()
+  assert.equal(tagReaderEnabled(st), false)
+  setTagReaderEnabled(true, st)
+  assert.equal(st.getItem(TAG_READER_KEY), 'on')
+  assert.equal(tagReaderEnabled(st), true)
+  assert.equal(td1sEnabled(st), false)
+  setTagReaderEnabled(false, st)
+  assert.equal(st.getItem(TAG_READER_KEY), null)
+  assert.equal(tagReaderEnabled(st), false)
+  setTagReaderEnabled(true, null)
+  assert.equal(tagReaderEnabled(null), true)
+  setTagReaderEnabled(false, null)
 }
 
 console.log('preferences: ok')

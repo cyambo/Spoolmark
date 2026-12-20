@@ -6,8 +6,9 @@
  * Google Fonts: fonts.googleapis.com is the one outside service the app can
  * reach, and Google sees every request, so the user can switch it off
  * entirely. Slicers: the ones the user doesn't use can be hidden from the
- * Printer panel. TD-1S: the scan buttons only show for people who have the
- * scanner, so everyone else isn't offered a device they don't own.
+ * Printer panel. TD-1S and the NFC tag reader: their scan buttons only show
+ * for people who have one, so everyone else isn't offered a device they
+ * don't own.
  */
 
 import { SLICER_TARGETS, isSlicerTarget, type SlicerTarget } from '../types'
@@ -131,6 +132,34 @@ export function setTd1sEnabled(enabled: boolean, storage: Storage | null = safeS
     td1sSession = storage ? null : enabled
   } catch {
     td1sSession = enabled
+  }
+  for (const fn of listeners) fn()
+}
+
+export const TAG_READER_KEY = 'spoolmark-tag-reader'
+
+let tagReaderSession: boolean | null = null
+
+/**
+ * Whether the Scan tag (USB) buttons show, for a PN532 NFC reader. Off until
+ * the user turns it on in the setup or Preferences, as the TD-1S is.
+ */
+export function tagReaderEnabled(storage: Storage | null = safeStorage()): boolean {
+  if (tagReaderSession !== null) return tagReaderSession
+  try {
+    return storage?.getItem(TAG_READER_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+export function setTagReaderEnabled(enabled: boolean, storage: Storage | null = safeStorage()) {
+  try {
+    if (enabled) storage?.setItem(TAG_READER_KEY, 'on')
+    else storage?.removeItem(TAG_READER_KEY)
+    tagReaderSession = storage ? null : enabled
+  } catch {
+    tagReaderSession = enabled
   }
   for (const fn of listeners) fn()
 }

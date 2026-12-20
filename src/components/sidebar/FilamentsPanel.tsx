@@ -24,6 +24,7 @@ import {
 } from '../../lib/filamentLibrary'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
+import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
@@ -188,6 +189,7 @@ export function FilamentsPanel({
   store,
   objectFilament,
   td1,
+  tags,
   unusedIds,
   onHelp,
 }: {
@@ -195,6 +197,8 @@ export function FilamentsPanel({
   objectFilament: Filament | null
   /** The app's TD-1 scanner (shared with a sticker's Change colour…). */
   td1: Td1Scan
+  /** The app's NFC tag scanner, used the same way. */
+  tags: TagScan
   /** Filaments neither the model nor any sticker prints with. */
   unusedIds: readonly string[]
   onHelp: OpenHelp
@@ -205,6 +209,7 @@ export function FilamentsPanel({
         store={store}
         objectFilament={objectFilament}
         td1={td1}
+        tags={tags}
         unusedIds={unusedIds}
         onHelp={onHelp}
       />
@@ -214,13 +219,14 @@ export function FilamentsPanel({
 
 /**
  * The Filaments panel's controls. The first-visit setup shows them too,
- * without the TD-1 scanner (its dialog belongs to the panel's copy) and
+ * without the TD-1 and tag scanners (their dialogs belong to the panel's copy) and
  * without the "set these up first" note, which the setup step replaces.
  */
 export function FilamentSettings({
   store,
   objectFilament,
   td1,
+  tags,
   unusedIds,
   onHelp,
 }: {
@@ -228,6 +234,8 @@ export function FilamentSettings({
   objectFilament: Filament | null
   /** The TD-1 scanner; leave it out to hide scanning. */
   td1?: Td1Scan
+  /** The NFC tag scanner; leave it out to hide it. */
+  tags?: TagScan
   /** Filaments neither the model nor any sticker prints with. */
   unusedIds: readonly string[]
   onHelp: OpenHelp
@@ -251,7 +259,9 @@ export function FilamentSettings({
     store.setBaseFilamentId(f.id)
     store.setStatus(`Added ${f.name} from My filaments as the object filament`)
   }
-  const scanning = td1?.scanning ?? false
+  const scanning = (td1?.scanning ?? false) || (tags?.scanning ?? false)
+  const showTd1 = !!td1 && (td1.enabled || td1.scanning)
+  const showTags = !!tags && (tags.enabled || tags.scanning)
   const imported = td1?.imported ?? null
   const setImported = (next: typeof imported) => td1?.setImported(next)
   const [saveImported, setSaveImported] = useState(false)
@@ -524,29 +534,56 @@ export function FilamentSettings({
         onStatus={(message) => store.setStatus(message)}
       />
 
-      {td1 && (td1.enabled || scanning) && (
+      {(showTd1 || showTags) && (
         <>
           {!serialOk && (
             <p className="hint warn" role="note">
-              TD-1 scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
-              devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead.
+              Scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
+              devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead
+              {showTags ? ', and for a tagged spool, Import… a tag file in My filaments' : ''}.
             </p>
           )}
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => void scanTd1s()}
-            disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
-            title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
-          >
-            {scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
-          </button>
-          {scanning && (
-            <button type="button" className="btn ghost" onClick={td1.cancel}>
-              Cancel scan
-            </button>
+          {showTd1 && (
+            <>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => void scanTd1s()}
+                disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
+                title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
+              >
+                {td1?.scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
+              </button>
+              {td1?.scanning && (
+                <button type="button" className="btn ghost" onClick={td1.cancel}>
+                  Cancel scan
+                </button>
+              )}
+            </>
           )}
-          {serialOk && (
+          {showTags && tags && (
+            <>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => void tags.scan()}
+                disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
+                title={
+                  serialOk
+                    ? 'Read a spool’s NFC tag (OpenSpool, TigerTag, Bambu Lab) with a PN532 reader'
+                    : 'Scanning tags needs Chrome or Edge on desktop'
+                }
+              >
+                {tags.scanning ? 'Reading tag…' : 'Scan tag (USB)'}
+              </button>
+              {tags.scanning && (
+                <button type="button" className="btn ghost" onClick={tags.cancel}>
+                  Cancel scan
+                </button>
+              )}
+            </>
+          )}
+          {serialOk && showTd1 && (
             <details className="trouble">
               <summary>Trouble connecting?</summary>
               <p className="hint">
@@ -559,6 +596,19 @@ export function FilamentSettings({
                 pick another. Close
                 HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
                 is reused without asking.
+              </p>
+            </details>
+          )}
+          {serialOk && showTags && (
+            <details className="trouble">
+              <summary>Trouble reading tags?</summary>
+              <p className="hint">
+                <strong>Scan tag (USB)</strong> needs a PN532 reader in its serial (HSU) mode (a
+                switch or jumpers on the board). The first scan asks for its USB port; then hold the
+                tag flat on the reader until the Scanned filament box opens. If no PN532 answers on a
+                port, the next scan asks for the port again. It reads OpenSpool, TigerTag and Bambu
+                Lab tags; Prusa's OpenPrintTag tags need another kind of reader, so Import… their
+                file in My filaments.
               </p>
             </details>
           )}

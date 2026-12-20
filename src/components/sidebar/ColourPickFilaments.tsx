@@ -4,22 +4,26 @@ import { isWebSerialSupported } from '../../lib/td1s'
 import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MyFilamentsPicker } from './MyFilaments'
+import type { TagScan } from './tagScanActions'
 import type { OpenHelp } from './ui'
 import { MAX_FILAMENTS } from '../../lib/limits'
 
 
 /**
  * Filaments in Choose colours: the loaded filaments, and Add filament… to
- * add one by hand, from My filaments, the FilamentColors library or with a TD-1 scan. A
+ * add one by hand, from My filaments, the FilamentColors library, a TD-1 scan or
+ * a spool's NFC tag. A
  * new filament goes into Filaments and the previews redo in it.
  */
 export function ColourPickFilaments({
   store,
   td1,
+  tags,
   onHelp,
 }: {
   store: AppStore
   td1: Td1Scan
+  tags: TagScan
   onHelp: OpenHelp
 }) {
   const [open, setOpen] = useState(false)
@@ -95,40 +99,61 @@ export function ColourPickFilaments({
               </button>
             </div>
           )}
-          {(td1.enabled || td1.scanning) && (
+          {(td1.enabled || td1.scanning || tags.enabled || tags.scanning) && (
             <div className="mode-row">
-              {td1.scanning ? (
-                <button type="button" className="btn ghost" onClick={td1.cancel}>
-                  Cancel scan
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn secondary"
-                  disabled={full || !serialOk}
-                  title={
-                    !serialOk
-                      ? 'TD-1 scanning needs Chrome or Edge on desktop'
-                      : 'Scan a spool and add it to your filaments'
-                  }
-                  onClick={() =>
-                    void td1.scan({ name, fallbackColor: color, onAdded: () => setName('') })
-                  }
-                >
-                  Scan with TD-1 (USB)
-                </button>
-              )}
+              {(td1.enabled || td1.scanning) &&
+                (td1.scanning ? (
+                  <button type="button" className="btn ghost" onClick={td1.cancel}>
+                    Cancel scan
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={full || !serialOk || tags.scanning}
+                    title={
+                      !serialOk
+                        ? 'TD-1 scanning needs Chrome or Edge on desktop'
+                        : 'Scan a spool and add it to your filaments'
+                    }
+                    onClick={() =>
+                      void td1.scan({ name, fallbackColor: color, onAdded: () => setName('') })
+                    }
+                  >
+                    Scan with TD-1 (USB)
+                  </button>
+                ))}
+              {(tags.enabled || tags.scanning) &&
+                (tags.scanning ? (
+                  <button type="button" className="btn ghost" onClick={tags.cancel}>
+                    Cancel scan
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={full || !serialOk || td1.scanning}
+                    title={
+                      !serialOk
+                        ? 'Scanning tags needs Chrome or Edge on desktop'
+                        : 'Read a spool’s NFC tag and add it to your filaments'
+                    }
+                    onClick={() => void tags.scan()}
+                  >
+                    Scan tag (USB)
+                  </button>
+                ))}
             </div>
           )}
           <MyFilamentsPicker
             entries={store.myFilaments}
             loaded={filaments}
-            disabled={td1.scanning || full}
+            disabled={td1.scanning || tags.scanning || full}
             onAdd={(entry) => void addMyFilament(store, entry)}
             onHelp={() => onHelp('myfilaments')}
           />
           <FilamentLibraryPicker
-            disabled={td1.scanning || full}
+            disabled={td1.scanning || tags.scanning || full}
             addedIds={filaments.map((f) => f.libraryId)}
             onAdd={(filament) => void addLibraryFilament(store, filament)}
             onStatus={(message) => store.setStatus(message)}

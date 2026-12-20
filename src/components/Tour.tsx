@@ -43,7 +43,7 @@ const STEPS: Step[] = [
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
         are in Edit, <strong>Full color</strong> in View switches the stickers between the
         filament preview and their own colours, and <strong>Preferences…</strong> in File sets the
-        slicers you use, whether you have a TD-1S scanner and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
+        slicers you use, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
       </p>
     ),
   },
@@ -84,7 +84,7 @@ const STEPS: Step[] = [
         Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
         . An image opens <strong>Choose colours</strong> first: pick how it prints side by side
         (<strong>Add filament…</strong> there adds one from My filaments, FilamentColors, a TD-1
-        scan or by hand),
+        or tag scan, or by hand),
         then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
         copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colours.
       </p>

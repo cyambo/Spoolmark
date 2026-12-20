@@ -134,7 +134,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             <strong>Set up</strong> (at the top of this screen) asks for your printer and slicer,
-            your filaments, whether you have a TD-1S scanner and whether Google Fonts may be used, one step at a time, with the same
+            your filaments, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may be used, one step at a time, with the same
             controls as the Printer and Filaments panels. It runs on your first visit, after the
             welcome notice. <strong>Next</strong> going on from the filaments step counts them as
             yours, as <strong>These are my filaments</strong> does. <strong>Skip setup</strong> or{' '}
@@ -284,7 +284,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             all three settings stay in the sticker's Colour section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
             name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>{' '}
-            (with <strong>Use a TD-1S scanner</strong> on in Preferences), pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
+            (with <strong>Use a TD-1S scanner</strong> on in Preferences), <strong>Scan tag (USB)</strong>{' '}
+            (with <strong>Use an NFC tag reader</strong> on), pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
             It goes into the Filaments panel and the
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
@@ -483,7 +484,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
             <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
             <strong>Scan with TD-1 (USB)</strong> to scan a spool (with the TD-1S turned on in
-            Preferences), or <strong>Use</strong> one from
+            Preferences), <strong>Scan tag (USB)</strong> to read its NFC tag (with the tag reader
+            turned on), or <strong>Use</strong> one from
             My filaments or the FilamentColors library; scanned and library filaments are added to
             your list. The
             whole sticker then prints in that filament, and the Colours list is hidden.{' '}
@@ -577,13 +579,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop; tick <strong>Use a TD-1S scanner</strong> in <strong>Preferences…</strong>, or{' '}
-            <strong>I have a TD-1S scanner</strong> in the setup, to show its button), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
+            <strong>I have a TD-1S scanner</strong> in the setup, to show its button), from a spool's NFC
+            tag with <strong>Scan tag (USB)</strong> (tick <strong>Use an NFC tag reader</strong> in
+            Preferences; see <strong>Scan tag</strong> under My filaments), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
             <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
             colour and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
             opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
             filaments), so scan it or type its TD for an accurate preview.{' '}
             <strong>Trouble connecting?</strong> under the TD-1
-            buttons has tips for the scanner.
+            buttons has tips for the scanner, and <strong>Trouble reading tags?</strong> for the
+            tag reader.
           </li>
           <li>
             Click <strong>☆</strong> on a filament to keep it in <strong>My filaments</strong>,
@@ -674,6 +679,23 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             OpenPrintTag. It holds the name, brand, material, colour and TD, plus
             Spoolmark's own details in the tag's vendor fields. <strong>Import…</strong> also
             takes an OpenPrintTag file, such as one read from a spool's tag, and adds that spool.
+          </dd>
+          <dt>Scan tag</dt>
+          <dd>
+            <strong>Scan tag (USB)</strong> sits beside the TD-1 buttons: in the Filaments panel,
+            in <strong>Add filament…</strong> in Choose colours and in a sticker's{' '}
+            <strong>Change colour…</strong>. Tick <strong>Use an NFC tag reader</strong> in{' '}
+            <strong>Preferences…</strong> (or <strong>I have an NFC tag reader</strong> in the setup)
+            to show it. It reads the NFC tag on a spool with a PN532 reader plugged in over USB, in
+            Chrome or Edge on a computer: OpenSpool and TigerTag tags (NTAG) and Bambu Lab spool
+            tags. The first scan asks for the reader's USB port; then hold the tag flat on the
+            reader. The <strong>Scanned filament</strong> box shows what the tag says: check the
+            name, material, brand, colour and TD (most tags have no TD), then{' '}
+            <strong>Add filament</strong>. <strong>Save to My filaments</strong> is ticked, so the
+            spool is saved here too; from Change colour… the sticker prints in it. The reader must
+            be in its serial (HSU) mode; readers that aren't serial devices, such as the ACR122U,
+            don't work. Prusa's OpenPrintTag tags need a reader the PN532 isn't, so read those with
+            a phone app and use <strong>Import…</strong>, as in Safari, Firefox and on phones.
           </dd>
         </dl>
       )
@@ -926,6 +948,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Firefox and other browsers without USB access, the TD-1 buttons are greyed out and a
             note says scanning needs Chrome or Edge; type the TD or use{' '}
             <strong>Browse FilamentColors…</strong> instead.
+          </li>
+          <li>
+            <strong>Scan tag (USB)</strong> reads a spool's NFC tag in the browser; the tag data is
+            never sent anywhere. It shows with <strong>Use an NFC tag reader</strong> ticked in{' '}
+            <strong>Preferences…</strong>. Like the TD-1 scan, it reuses a paired USB port only when
+            it is clearly the tag reader's (the one you picked); otherwise it asks you to pick one.
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
