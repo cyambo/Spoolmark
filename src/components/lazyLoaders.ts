@@ -35,7 +35,7 @@ export function preloadLazyParts(): () => void {
 
 /**
  * True from the first time `open` is true. A lazy dialog is mounted from
- * then on, so it keeps its state and its close behaviour as before; until
+ * then on, so it keeps its state and its close behavior as before; until
  * then nothing waits on its code.
  */
 export function useOpenedOnce(open: boolean): boolean {
