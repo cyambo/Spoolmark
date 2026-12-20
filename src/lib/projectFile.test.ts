@@ -7,6 +7,7 @@ import {
   type SpoolmarkProject,
 } from './projectFile.js'
 import type { Sticker } from '../types.js'
+import { stickerUpVector } from './stickerFrame.js'
 
 const sample: SpoolmarkProject = {
   slicerTarget: 'prusa',
@@ -99,6 +100,15 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson,
   const noUp = { ...fileSticker }
   delete noUp.up
   assert.equal(parseProject(file({ stickers: [noUp] })).stickers[0]!.rotation, 0)
+  const nearNormal = { ...fileSticker, up: [0.05, 1, 0] }
+  assert.equal(parseProject(file({ stickers: [nearNormal] })).stickers[0]!.rotation, 0)
+  // The spec's default up: the file's +Y across the surface, +X on faces
+  // that point almost along ±Y.
+  const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 1e-9)
+  assert.ok(near(stickerUpVector([0, 0, 1], 0), [0, 1, 0]))
+  assert.ok(near(stickerUpVector([1, 0, 1], 0), [0, 1, 0]))
+  assert.ok(near(stickerUpVector([0, 1, 0], 0), [1, 0, 0]))
+  assert.ok(near(stickerUpVector([0, -1, 0], 0), [1, 0, 0]))
 }
 
 // Print orientation is kept, normalized; junk reads as none.
@@ -281,6 +291,52 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson,
   assert.deepEqual(parsed.stickers[0]!.text, { ...text, color: '#FF0000' })
   assert.equal(parsed.stickers[1]!.text, undefined)
   assert.equal(parsed.stickers[2]!.text, undefined)
+}
+
+// Settings are clamped to the ranges the spec lists (the app's slider
+// ranges), so a hand-written file can't reach values the app never sets.
+{
+  const read = (patch: Record<string, unknown>) =>
+    parseProject(file({ stickers: [{ ...fileSticker, ...patch }] })).stickers[0]!
+  const high = read({
+    raiseMm: 9,
+    insetMm: 9,
+    maxColors: 99,
+    wrapDeg: 400,
+    cellMm: 9,
+    smoothing: 9,
+    speckMm2: 9,
+    chamferMm: 9,
+  })
+  assert.equal(high.raiseMm, 3)
+  assert.equal(high.insetMm, 2)
+  assert.equal(high.maxColors, 32)
+  assert.equal(high.wrapDeg, 180)
+  assert.equal(high.cellMm, 2)
+  assert.equal(high.smoothing, 4)
+  assert.equal(high.speckMm2, 2)
+  assert.equal(high.chamferMm, 3)
+  const low = read({ raiseMm: 0.01, insetMm: 0.01, maxColors: 0, wrapDeg: 10, cellMm: 0.01, smoothing: 0.2 })
+  assert.equal(low.raiseMm, 0.1)
+  assert.equal(low.insetMm, 0.2)
+  assert.equal(low.maxColors, 1)
+  assert.equal(low.wrapDeg, 45)
+  assert.equal(low.cellMm, 0.1)
+  assert.equal(low.smoothing, undefined, 'smoothing under half a pass is off')
+  // Whole-number settings are rounded; zero or less means off or the default.
+  const odd = read({ maxColors: 6.6, smoothing: 2.4, raiseMm: -1, insetMm: 0, chamferMm: 0, speckMm2: -1 })
+  assert.equal(odd.maxColors, 7)
+  assert.equal(odd.smoothing, 2)
+  assert.equal(odd.raiseMm, 0.4)
+  assert.equal(odd.insetMm, undefined)
+  assert.equal(odd.chamferMm, undefined)
+  assert.equal(odd.speckMm2, undefined)
+  // Values in range are kept exactly.
+  const ok = read({ raiseMm: 0.65, insetMm: 0.8, wrapDeg: 97.5, cellMm: 0.25, speckMm2: 0.3, chamferMm: 0.5 })
+  assert.deepEqual(
+    [ok.raiseMm, ok.insetMm, ok.wrapDeg, ok.cellMm, ok.speckMm2, ok.chamferMm],
+    [0.65, 0.8, 97.5, 0.25, 0.3, 0.5],
+  )
 }
 
 console.log('projectFile.test.ts: ok')
