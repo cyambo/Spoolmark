@@ -32,6 +32,7 @@ import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../../lib/stickerS
 import type { Filament, Sticker, StickerMode } from '../../types'
 import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
 import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActions'
+import type { TagScan } from './tagScanActions'
 import { TextStickerForm } from './TextStickerForm'
 import {
   More,
@@ -75,6 +76,7 @@ export function StickerEditor({
   check,
   copies,
   td1,
+  tags,
   onHelp,
 }: {
   store: AppStore
@@ -86,6 +88,8 @@ export function StickerEditor({
   copies: number
   /** The app's TD-1 scanner, for Change colour… */
   td1: Td1Scan
+  /** The app's NFC tag scanner, for Change colour… */
+  tags: TagScan
   onHelp: OpenHelp
 }) {
   const locked = !!sticker.locked
@@ -164,6 +168,7 @@ export function StickerEditor({
           objectFilament={objectFilament}
           check={check}
           td1={td1}
+          tags={tags}
           onHelp={onHelp}
         />
         <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
@@ -462,6 +467,7 @@ function ColourSection({
   objectFilament,
   check,
   td1,
+  tags,
   onHelp,
 }: {
   store: AppStore
@@ -470,6 +476,7 @@ function ColourSection({
   objectFilament: Filament | null
   check: StickerCheck | null
   td1: Td1Scan
+  tags: TagScan
   onHelp: OpenHelp
 }) {
   const mixPaletteSize = useMemo(
@@ -542,6 +549,13 @@ function ColourSection({
             : undefined
         }
         onCancelScan={td1.cancel}
+        tagScanning={tags.scanning}
+        onScanTag={
+          tags.enabled || tags.scanning
+            ? () => void tags.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })
+            : undefined
+        }
+        onCancelTagScan={tags.cancel}
         onAddLibrary={(filament) => {
           const f = addLibraryFilament(store, filament)
           if (f) store.setStickerSolidFilament(sticker.id, f.id)

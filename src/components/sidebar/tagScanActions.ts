@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
+import { useTagReaderEnabled } from '../../hooks/usePreferences'
+import { MAX_FILAMENTS } from '../../lib/limits'
 import { NotPn532Error } from '../../lib/pn532'
 import { dumpIsTigerTag, spoolFromDump, type ScannedSpool } from '../../lib/spoolTags'
 import {
@@ -9,27 +11,39 @@ import {
   scanTagOnPort,
 } from '../../lib/tagScanner'
 import { loadTigerTagTables, type TigerTagTables } from '../../lib/tigerTag'
+import type { Filament } from '../../types'
 
 /**
- * Scan a spool's NFC tag with a PN532 reader over USB (Web Serial), for
- * Scan tag… in My filaments. A scan ends with `scanned` set: the filament the
- * tag describes, which the Scanned tag dialog shows for the user to check
- * before it is saved.
+ * One NFC tag scanner for the whole app, as useTd1Scan is for the TD-1: the
+ * Filaments panel, Add filament… in Choose colours and a sticker's Change
+ * colour… all scan through it, beside their TD-1 buttons. A scan reads a
+ * spool's tag with a PN532 reader over USB (Web Serial) and sets `scanned`:
+ * the filament the tag describes, which the Scanned filament dialog shows
+ * for the user to check before `add` puts it in the project.
  */
 export function useTagScan(store: AppStore) {
+  // The buttons show only with the tag reader turned on in Preferences or the setup.
+  const enabled = useTagReaderEnabled()
   const [scanning, setScanning] = useState(false)
   const [scanned, setScanned] = useState<ScannedSpool | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  /** What the place that started the scan does with the new filament. */
+  const onAddedRef = useRef<((f: Filament) => void) | undefined>(undefined)
   /** The last port wasn't a PN532: the next scan opens the port picker. */
   const pickNextRef = useRef(false)
 
-  const scan = async () => {
+  const scan = async (options: { onAdded?: (f: Filament) => void } = {}) => {
     if (!isWebSerialSupported()) {
-      store.setStatus('Scanning tags needs Chrome or Edge on a computer. Use Import… for a tag file instead.')
+      store.setStatus('Scanning tags needs Chrome or Edge on a computer')
+      return
+    }
+    if (store.filaments.length >= MAX_FILAMENTS) {
+      store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
       return
     }
     const abort = new AbortController()
     abortRef.current = abort
+    onAddedRef.current = options.onAdded
     setScanning(true)
     const forcePrompt = pickNextRef.current
     pickNextRef.current = false
@@ -49,7 +63,7 @@ export function useTagScan(store: AppStore) {
       }
       const spool = spoolFromDump(dump, { tigerTag })
       setScanned(spool)
-      store.setStatus(`Read a ${spool.format} tag: check it, then add it to My filaments`)
+      store.setStatus(`Read a ${spool.format} tag: check it, then add it`)
     } catch (err) {
       if (err instanceof NotPn532Error) {
         // Wrong port, or the board is in another mode: ask for the port next time.
@@ -71,13 +85,32 @@ export function useTagScan(store: AppStore) {
     }
   }
 
+  /** Add the checked filament to the project, and to My filaments when asked. */
+  const add = (filament: Omit<Filament, 'id'>, saveToMine: boolean) => {
+    if (store.filaments.length >= MAX_FILAMENTS) {
+      store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
+      return
+    }
+    const added = store.addFilament(filament)
+    if (saveToMine) store.saveToMyFilaments([added])
+    onAddedRef.current?.(added)
+    onAddedRef.current = undefined
+    store.setStatus(saveToMine ? `Added ${filament.name} and saved it to My filaments` : `Added ${filament.name}`)
+    setScanned(null)
+  }
+
   return {
+    enabled,
     supported: isWebSerialSupported(),
     scanning,
     scan,
     cancel: () => abortRef.current?.abort(),
     scanned,
-    close: () => setScanned(null),
+    add,
+    close: () => {
+      onAddedRef.current = undefined
+      setScanned(null)
+    },
   }
 }
 

@@ -26,6 +26,8 @@ export interface BugReportInfo {
   webSerial: boolean
   /** Preferences › TD-1S scanner; missing = off. */
   td1s?: boolean
+  /** Preferences › NFC tag reader; missing = off. */
+  tagReader?: boolean
   /** Preferences › Google Fonts; missing = on. */
   googleFonts?: boolean
   /** Slicers hidden in Preferences. */
@@ -39,7 +41,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `App build: ${info.commit}`,
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
-    `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}`,
+    `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}, tag reader ${info.tagReader ? 'on' : 'off'}`,
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
     ...(info.hiddenSlicers?.length ? [`Hidden slicers: ${info.hiddenSlicers.join(', ')}`] : []),

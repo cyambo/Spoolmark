@@ -189,7 +189,7 @@ function fakeTagReader({ memory, uid }: { memory: number[]; uid: number[] }) {
   })
 }
 
-test('Scan tag… reads an OpenSpool tag into My filaments', async ({ page }) => {
+test('Scan tag (USB) reads an OpenSpool tag into the project and My filaments', async ({ page }) => {
   const errors = watchErrors(page)
   // An NTAG215 holding the OpenSpool README's example record.
   const json = Buffer.from(
@@ -204,11 +204,12 @@ test('Scan tag… reads an OpenSpool tag into My filaments', async ({ page }) =>
   memory.splice(12, 4, 0xe1, 0x10, 0x3f, 0x00)
   memory.splice(16, record.length + 3, 0x03, record.length, ...record, 0xfe)
   await page.addInitScript(fakeTagReader, { memory, uid })
+  // The scan buttons show with the tag reader turned on in Preferences.
+  await page.addInitScript(() => localStorage.setItem('spoolmark-tag-reader', 'on'))
   await openApp(page)
   const panel = page.locator('[data-panel="filaments"]')
   const status = page.locator('p.status')
-  await panel.getByRole('button', { name: 'My filaments (0)…' }).click()
-  await panel.getByRole('button', { name: 'Scan tag…' }).click()
+  await panel.getByRole('button', { name: 'Scan tag (USB)' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Scanned filament' })
   await expect(dialog).toBeVisible()
@@ -216,15 +217,17 @@ test('Scan tag… reads an OpenSpool tag into My filaments', async ({ page }) =>
   await expect(dialog.getByLabel('Name')).toHaveValue('Generic PETG #2266AA')
   await expect(dialog.getByLabel('Material')).toHaveValue('PETG')
   await expect(dialog.getByLabel('Brand')).toHaveValue('Generic')
+  await expect(dialog.getByLabel('Save to My filaments')).toBeChecked()
   await dialog.getByLabel('Name').fill('Generic PETG Blue')
   await dialog.getByLabel('TD').fill('2.5')
-  await dialog.getByLabel('Also add to this project').check()
-  await dialog.getByRole('button', { name: 'Add to My filaments' }).click()
+  await dialog.getByRole('button', { name: 'Add filament' }).click()
   await expect(dialog).toBeHidden()
-  await expect(status).toContainText('Added Generic PETG Blue to My filaments and this project')
+  await expect(status).toContainText('Added Generic PETG Blue and saved it to My filaments')
 
+  // In the project's filaments, and saved in My filaments.
+  await expect(panel.getByRole('textbox', { name: 'Filament name' }).last()).toHaveValue('Generic PETG Blue')
+  await panel.getByRole('button', { name: 'My filaments (1)…' }).click()
   const list = panel.locator('.my-filament-list')
-  await expect(list.locator('li')).toHaveCount(1)
   await expect(list).toContainText('Generic PETG Blue')
   await expect(list).toContainText('#2266AA · TD 2.5 · PETG · Generic')
   expect(errors).toEqual([])

@@ -267,6 +267,9 @@ export function StickerColorPanel({
   onPick,
   onScan,
   onCancelScan,
+  tagScanning = false,
+  onScanTag,
+  onCancelTagScan,
   onAddLibrary,
   myFilaments,
   onUseMyFilament,
@@ -282,6 +285,10 @@ export function StickerColorPanel({
   /** Scan a spool with the TD-1S; leave it out (TD-1S off in Preferences) to hide the button. */
   onScan?: () => void
   onCancelScan: () => void
+  tagScanning?: boolean
+  /** Scan a spool's NFC tag; leave it out (tag reader off in Preferences) to hide the button. */
+  onScanTag?: () => void
+  onCancelTagScan?: () => void
   onAddLibrary: (filament: Omit<Filament, 'id'>) => void
   myFilaments: readonly MyFilament[]
   onUseMyFilament: (entry: MyFilament) => void
@@ -351,7 +358,7 @@ export function StickerColorPanel({
                 type="button"
                 className="btn secondary"
                 onClick={onScan}
-                disabled={full || !isWebSerialSupported()}
+                disabled={full || !isWebSerialSupported() || tagScanning}
                 title={
                   !isWebSerialSupported()
                     ? 'Web Serial needs Chrome or Edge on desktop'
@@ -361,6 +368,27 @@ export function StickerColorPanel({
                 }
               >
                 Scan with TD-1 (USB)
+              </button>
+            ) : null}
+            {tagScanning ? (
+              <button type="button" className="btn ghost" onClick={onCancelTagScan}>
+                Cancel scan
+              </button>
+            ) : onScanTag ? (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={onScanTag}
+                disabled={full || !isWebSerialSupported() || scanning}
+                title={
+                  !isWebSerialSupported()
+                    ? 'Web Serial needs Chrome or Edge on desktop'
+                    : full
+                      ? `Maximum ${MAX_FILAMENTS} filaments`
+                      : 'Read a spool’s NFC tag and print the sticker in it'
+                }
+              >
+                Scan tag (USB)
               </button>
             ) : null}
             {solid && (
@@ -380,19 +408,19 @@ export function StickerColorPanel({
             entries={myFilaments}
             loaded={filaments}
             addLabel="Use"
-            disabled={scanning}
+            disabled={scanning || tagScanning}
             onAdd={onUseMyFilament}
             onHelp={onHelp}
           />
           <FilamentLibraryPicker
-            disabled={scanning}
+            disabled={scanning || tagScanning}
             addedIds={[]}
             addLabel="Use"
             onAdd={onAddLibrary}
             onStatus={onStatus}
           />
           <p className="hint">
-            Pick a filament to print the whole sticker in, {onScan ? 'scan a spool with the TD-1, ' : ''}or
+            Pick a filament to print the whole sticker in, {onScan ? 'scan a spool with the TD-1, ' : ''}{onScanTag ? 'scan its tag, ' : ''}or
             use one from My filaments or the FilamentColors library (these are added to Filaments).
           </p>
         </>

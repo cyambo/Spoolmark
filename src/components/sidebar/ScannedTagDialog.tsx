@@ -26,16 +26,17 @@ function scanKey(scanned: ScannedSpool): number {
 type FormProps = {
   scanned: ScannedSpool
   myFilaments: readonly MyFilament[]
-  canAddToProject: boolean
   materialListId?: string
-  onSave: (filament: Omit<Filament, 'id'>, addToProject: boolean) => void
+  /** Add the filament to the project, and save it to My filaments when ticked. */
+  onAdd: (filament: Omit<Filament, 'id'>, saveToMine: boolean) => void
   onClose: () => void
 }
 
 /**
  * What a scanned spool tag says, filled in for the user to check and change
- * before it goes into My filaments (tags carry no TD, a made-up name or no
- * brand, so the user knows best).
+ * before it is added (most tags carry no TD, and the name is made up from
+ * the tag, so the user knows best). Save to My filaments starts ticked: a
+ * tagged spool is one of the user's own.
  */
 export function ScannedTagDialog({
   scanned,
@@ -64,14 +65,14 @@ export function ScannedTagDialog({
   )
 }
 
-function ScannedTagForm({ scanned, myFilaments, canAddToProject, materialListId, onSave, onClose }: FormProps) {
+function ScannedTagForm({ scanned, myFilaments, materialListId, onAdd, onClose }: FormProps) {
   const f = scanned.filament
   const [name, setName] = useState(f.name)
   const [material, setMaterial] = useState(f.material ?? '')
   const [brand, setBrand] = useState(f.brand ?? '')
   const [color, setColor] = useState(f.color)
   const [td, setTd] = useState(f.td != null ? String(f.td) : '')
-  const [addToProject, setAddToProject] = useState(false)
+  const [saveToMine, setSaveToMine] = useState(true)
 
   const trimmed = name.trim()
   const replaces = trimmed ? findMyFilament(myFilaments, { name: trimmed }) : undefined
@@ -89,7 +90,7 @@ function ScannedTagForm({ scanned, myFilaments, canAddToProject, materialListId,
     if (filament.material === undefined) delete filament.material
     if (filament.brand === undefined) delete filament.brand
     if (filament.td === undefined) delete filament.td
-    onSave(filament, addToProject && canAddToProject)
+    onAdd(filament, saveToMine)
   }
 
   return (
@@ -156,22 +157,17 @@ function ScannedTagForm({ scanned, myFilaments, canAddToProject, materialListId,
           {note}
         </p>
       ))}
-      {replaces && <p className="hint warn">This replaces “{replaces.name}” in My filaments.</p>}
       <label className="inline-label filament-library-check">
-        <input
-          type="checkbox"
-          checked={addToProject && canAddToProject}
-          disabled={!canAddToProject}
-          onChange={(e) => setAddToProject(e.target.checked)}
-        />
-        Also add to this project
+        <input type="checkbox" checked={saveToMine} onChange={(e) => setSaveToMine(e.target.checked)} />
+        Save to My filaments
       </label>
+      {saveToMine && replaces && <p className="hint warn">This replaces “{replaces.name}” in My filaments.</p>}
       <div className="mode-row">
         <button type="button" className="btn ghost" onClick={onClose}>
           Cancel
         </button>
         <button type="submit" className="btn primary" disabled={!trimmed}>
-          Add to My filaments
+          Add filament
         </button>
       </div>
     </form>
