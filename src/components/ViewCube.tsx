@@ -44,7 +44,7 @@ function labelTexture(text: string, rotation: number): THREE.CanvasTexture {
   return tex
 }
 
-/** Box covering one face centre, edge strip or corner of the unit cube. */
+/** Box covering one face center, edge strip or corner of the unit cube. */
 function regionBox(dir: THREE.Vector3): { position: THREE.Vector3; size: THREE.Vector3 } {
   const inner = 1 - 2 * BAND
   const pad = 0.012

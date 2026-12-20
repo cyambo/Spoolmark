@@ -8,7 +8,7 @@
  * happens to a flush sticker's floor under a sharp ridge.
  *
  * This finds the grid edges whose offset copy runs backwards (the fold) and,
- * only around them, blends the offset directions toward their neighbours
+ * only around them, blends the offset directions toward their neighbors
  * until nothing folds: the top then runs straight across the groove instead
  * of through itself. Where blending can't clear a fold (a slot much narrower
  * than the raise), those vertices are offset less. Everywhere else the offset

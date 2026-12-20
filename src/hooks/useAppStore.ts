@@ -166,9 +166,9 @@ export function useAppStore() {
   const pendingImageRef = useRef<string | null>(null)
   /** Text and font of the text sticker being placed, or null for an image. */
   const pendingTextRef = useRef<StickerText | null>(null)
-  /** Colour settings chosen in the colour pick for the sticker being placed. */
+  /** Color settings chosen in the color pick for the sticker being placed. */
   const pendingColoursRef = useRef<ColourPreviewSettings | null>(null)
-  /** An added image waiting in the colour pick (Choose colours), or null. */
+  /** An added image waiting in the color pick (Choose colors), or null. */
   const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
   /** Moving a sticker: Alt+scroll resizes it by this factor. */
@@ -355,7 +355,7 @@ export function useAppStore() {
 
   /**
    * Save the state before a settings edit as an undo step. `key` names the
-   * control: further edits to it within a second join the same step (colour
+   * control: further edits to it within a second join the same step (color
    * pickers, typing, number fields), so they undo at once.
    */
   const recordSettings = useCallback(
@@ -1023,7 +1023,7 @@ export function useAppStore() {
 
   const updateFilament = useCallback(
     (id: string, patch: Partial<Filament>) => {
-      // Typing a name or dragging a colour is one undo step per field.
+      // Typing a name or dragging a color is one undo step per field.
       recordSettings(`filament:${id}:${Object.keys(patch).sort().join(',')}`)
       setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
     },
@@ -1122,7 +1122,7 @@ export function useAppStore() {
       const image = pendingImageRef.current
       if (!image) return
       const names = stickersRef.current.map((s) => s.name)
-      // Later stamps copy the last one's settings (mode, mapping, colours,
+      // Later stamps copy the last one's settings (mode, mapping, colors,
       // flips…); size and spin come from the brush.
       const template = stampTemplate(
         stickersRef.current,
@@ -1268,7 +1268,7 @@ export function useAppStore() {
   )
 
   /**
-   * Print the cells the match gave colour `from` in colour `to`
+   * Print the cells the match gave color `from` in color `to`
    * instead (recipe keys); `to` null goes back to the automatic match.
    */
   const setColorPin = useCallback(
@@ -1276,7 +1276,7 @@ export function useAppStore() {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
       updateSticker(id, { colorPins: withColorPin(sticker.colorPins, from, to) }, { record: true })
-      setStatus(to && to !== from ? 'Colour pinned' : 'Colour back to automatic')
+      setStatus(to && to !== from ? 'Color pinned' : 'Color back to automatic')
     },
     [updateSticker],
   )
@@ -1284,21 +1284,21 @@ export function useAppStore() {
   const clearColorPins = useCallback(
     (id: string) => {
       updateSticker(id, { colorPins: undefined }, { record: true })
-      setStatus('All colours back to automatic')
+      setStatus('All colors back to automatic')
     },
     [updateSticker],
   )
 
   /**
-   * Print a whole single-colour sticker in one filament (null: back to the
-   * automatic match). Its colour pins are cleared: they no longer apply.
+   * Print a whole single-color sticker in one filament (null: back to the
+   * automatic match). Its color pins are cleared: they no longer apply.
    */
   const setStickerSolidFilament = useCallback(
     (id: string, filamentId: string | null) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
       if (sticker.locked) {
-        setStatus(`${sticker.name} is locked — unlock it to change its colour`)
+        setStatus(`${sticker.name} is locked — unlock it to change its color`)
         return
       }
       updateSticker(
@@ -1373,7 +1373,7 @@ export function useAppStore() {
     [commitStickers],
   )
 
-  /** Redraw a text sticker (and its group) from new text, font or colour. */
+  /** Redraw a text sticker (and its group) from new text, font or color. */
   const updateStickerText = useCallback(
     async (id: string, text: StickerText, fontFamily: string) => {
       const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
@@ -1443,7 +1443,7 @@ export function useAppStore() {
     if (!sticker) return
     const next = await flattenImageColors(sticker.imageDataUrl)
     commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
-    setStatus('Flattened to solid colours with hard edges')
+    setStatus('Flattened to solid colors with hard edges')
   }, [selectedStickerId, commitStickers])
 
   const beginPlaceTextSticker = useCallback(
@@ -1463,14 +1463,14 @@ export function useAppStore() {
     [beginPlaceSticker],
   )
 
-  /** An added image opens the colour pick first (Choose colours). */
+  /** An added image opens the color pick first (Choose colors). */
   const beginPlaceImageFile = useCallback(async (file: File) => {
     const dataUrl = await fileToStickerDataUrl(file)
     setColourPickImage(dataUrl)
-    setStatus('Choose how the sticker’s colours print, then place it')
+    setStatus('Choose how the sticker’s colors print, then place it')
   }, [])
 
-  /** Colour pick: place the image with these settings, or (null) close it without placing. */
+  /** Color pick: place the image with these settings, or (null) close it without placing. */
   const finishColourPick = useCallback(
     (settings: ColourPreviewSettings | null) => {
       const image = colourPickImage
@@ -1601,7 +1601,7 @@ export function useAppStore() {
     setStatus(
       stamped
         ? `Done placing — ${stamped} sticker${stamped === 1 ? '' : 's'} placed`
-        : 'Placement cancelled',
+        : 'Placement canceled',
     )
   }, [clearPlacement, stampGrouping, mergeStickers])
 

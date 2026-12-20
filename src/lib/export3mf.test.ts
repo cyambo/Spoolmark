@@ -212,7 +212,7 @@ function testBbsFilamentMaterialBrandTd() {
   assert.equal(td[2], '2')
   // Blend: optical depths add, 1 / (0.25/0.4 + 0.75/2) = 1.
   assert.equal(td[3], '1')
-  // Unscanned White: estimated from its colour, a positive number.
+  // Unscanned White: estimated from its color, a positive number.
   assert.ok(Number(td[0]) > 0)
   const physical = s.spoolmark_physical_filaments as { material: string | null; brand: string | null }[]
   assert.deepEqual(physical.map((f) => [f.material, f.brand]), [
@@ -273,7 +273,7 @@ function testPlacementOnPrinterBed() {
     package3mf({ objectName: 'Cube', parts: [{ name: 'Cube', extruder: 1, geometry }], slicer: 'orca', printer: mini }),
   )
   const model = strFromU8(files['3D/3dmodel.model'])
-  // 180 mm bed: centred at 90,90 and sat on the plate.
+  // 180 mm bed: centered at 90,90 and sat on the plate.
   assert.match(model, /transform="1 0 0 0 1 0 0 0 1 90 90 5"/)
   geometry.dispose()
 }
@@ -513,7 +513,7 @@ function testSlotsMixesInPaletteOrderOnce() {
 }
 
 function testSlotsPinnedMixAfterPalette() {
-  // A pinned colour not in the palette comes after every palette mix.
+  // A pinned color not in the palette comes after every palette mix.
   const [palette] = slotPaletteMixes
   const pinned: FilamentMix = {
     id: 'pin:0:0.1234|2:0.8766',

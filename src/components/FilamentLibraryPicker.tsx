@@ -116,7 +116,7 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, add
     onStatus?.(
       swatch.td != null
         ? `Added ${name} · ~TD ${swatch.td} from FilamentColors (approximate — a TD-1 scan or typed TD replaces it)`
-        : `Added ${name} from FilamentColors · no library TD, estimated from colour`,
+        : `Added ${name} from FilamentColors · no library TD, estimated from color`,
     )
   }
 
@@ -323,7 +323,7 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, add
             <a href={FILAMENTCOLORS_LICENSE} target="_blank" rel="noopener noreferrer">
               CC BY 4.0
             </a>
-            . Bundled snapshot. Colours are measured swatches. Where FilamentColors lists a
+            . Bundled snapshot. Colors are measured swatches. Where FilamentColors lists a
             TD (mm, HueForge scale) it is imported as an approximate TD (shown as ~) —
             your spool may differ, so a TD-1 scan or a typed value replaces it.
           </p>

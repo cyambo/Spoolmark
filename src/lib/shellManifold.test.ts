@@ -38,7 +38,7 @@ function plateField(grid = 12) {
 
 async function testCheckerMaskIsManifold() {
   const { plate, field } = plateField()
-  // Checkerboard: every filled cell meets its diagonal neighbours at a single corner.
+  // Checkerboard: every filled cell meets its diagonal neighbors at a single corner.
   const mask = Array.from({ length: field.gridW * field.gridH }, (_, i) => {
     const x = i % field.gridW
     const y = Math.floor(i / field.gridW)
@@ -132,7 +132,7 @@ async function testInsetOnSphereIsSunkAndManifold() {
 }
 
 /**
- * Textured exports give walls their own vertices, coloured from the centre
+ * Textured exports give walls their own vertices, colored from the center
  * of the cell they bound: still one watertight solid (welded), and no wall
  * samples the image on the outline itself.
  */
@@ -148,7 +148,7 @@ async function testCellWallUvsStayManifold() {
   const plain = buildProjectedShell(field, 0.02, 1, mask, null)!
   assert.ok(shell.getAttribute('position').count > plain.getAttribute('position').count, 'walls got own vertices')
   // Top and floor vertices sit on grid corners; wall vertices at cell
-  // centres, half a cell in from every grid line, never on the outline.
+  // centers, half a cell in from every grid line, never on the outline.
   const uv = shell.getAttribute('uv')
   const extra = shell.getAttribute('position').count - plain.getAttribute('position').count
   let centred = 0
@@ -157,10 +157,10 @@ async function testCellWallUvsStayManifold() {
     const fv = (uv.getY(i) * field.gridH + 1e-4) % 1
     const corner = fu < 0.01 && fv < 0.01
     const centre = Math.abs(fu - 0.5) < 0.01 && Math.abs(fv - 0.5) < 0.01
-    assert.ok(corner || centre, `uv ${uv.getX(i)},${uv.getY(i)} is neither a corner nor a cell centre`)
+    assert.ok(corner || centre, `uv ${uv.getX(i)},${uv.getY(i)} is neither a corner nor a cell center`)
     if (centre) centred++
   }
-  assert.equal(centred, extra, 'every wall vertex samples a cell centre')
+  assert.equal(centred, extra, 'every wall vertex samples a cell center')
 }
 
 const tests: [string, () => Promise<void>][] = [

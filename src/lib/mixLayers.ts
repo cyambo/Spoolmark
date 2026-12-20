@@ -2,7 +2,7 @@ import type { SlicerTarget } from '../types'
 import { effectivePrintUp, type Vec3 } from './printOrientation'
 
 /**
- * Orca and Bambu print a mixed colour by giving each filament a share of the
+ * Orca and Bambu print a mixed color by giving each filament a share of the
  * layers. A shell only a few layers deep can't show fine ratios: a 0.4 mm
  * shell on a flat top at 0.2 mm layers spans 2 layers, so it prints a pure
  * filament or 50/50 and nothing finer. On a wall the same shell spans many

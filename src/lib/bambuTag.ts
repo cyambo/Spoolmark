@@ -6,7 +6,7 @@
  * deriveKeys.py): HKDF-SHA256 over the UID, with a fixed salt and the info
  * string "RFID-A\0", gives sixteen 6-byte A keys, one per sector.
  *
- * Spoolmark only reads a tag here, to fill in a filament: name, colour,
+ * Spoolmark only reads a tag here, to fill in a filament: name, color,
  * material and brand. It never writes one.
  */
 
@@ -35,7 +35,7 @@ export async function bambuSectorKeys(uid: Uint8Array): Promise<Uint8Array[]> {
 }
 
 export interface BambuTagData {
-  /** Block 1: "A00-K0", the variant (colour) id in Bambu's filament list. */
+  /** Block 1: "A00-K0", the variant (color) id in Bambu's filament list. */
   variantId: string
   /** Block 1: "GFA00", the material id in Bambu's filament list. */
   materialId: string
@@ -45,7 +45,7 @@ export interface BambuTagData {
   detailedType: string
   /** Block 5: `#RRGGBB` (the tag's alpha byte is dropped). */
   color: string
-  /** Block 16: a second colour for dual-colour filaments, else undefined. */
+  /** Block 16: a second color for dual-color filaments, else undefined. */
   secondColor?: string
   /** Block 5: net weight in grams, 0 when unknown. */
   weightGrams: number
@@ -83,7 +83,7 @@ export function parseBambuBlocks(blocks: Uint8Array): BambuTagData {
   const b5 = block(5)
   const color = `#${hex2(b5[0]!)}${hex2(b5[1]!)}${hex2(b5[2]!)}`
   const b16 = block(16)
-  // Format 2 holds extra colour info; its second colour is stored reversed (ABGR).
+  // Format 2 holds extra color info; its second color is stored reversed (ABGR).
   const extra = view(16)
   const secondColor =
     extra.getUint16(0, true) === 2 && extra.getUint16(2, true) >= 2

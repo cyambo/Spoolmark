@@ -139,7 +139,7 @@ export class Pn532StatusError extends Error {
 
 export class Pn532AbortError extends Error {
   constructor() {
-    super('Tag scan cancelled')
+    super('Tag scan canceled')
     this.name = 'AbortError'
   }
 }

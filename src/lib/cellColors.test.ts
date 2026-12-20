@@ -62,7 +62,7 @@ function testSmoothingOffIsCentrePixels() {
 }
 
 function testSmoothingFlattensNoise() {
-  // Mid grey with ±40 noise: smoothed, the cells sit much closer together.
+  // Mid gray with ±40 noise: smoothed, the cells sit much closer together.
   let seed = 7
   const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
   const img = image(60, 60, () => {
@@ -100,9 +100,9 @@ function testSmoothingKeepsThinStrokes() {
 }
 
 function testSmoothingSnapsSoftEdge() {
-  // One cell over a red | blue edge, its centre pixel on the soft
+  // One cell over a red | blue edge, its center pixel on the soft
   // (purple) fringe but most of it red. Off, the cell reads purple; smoothed,
-  // it takes the colour most of it covers.
+  // it takes the color most of it covers.
   const img = image(8, 8, (x) =>
     x === 4 ? [110, 20, 110, 255] : x >= 6 ? [0, 20, 220, 255] : [220, 20, 0, 255],
   )
@@ -124,7 +124,7 @@ function testSmoothingKeepsShape() {
 }
 
 function testMergeSpecksRemovesSmallIslands() {
-  // 8 × 8 of colour 0 with a 1-cell speck of 1 and a 2 × 2 patch of 2.
+  // 8 × 8 of color 0 with a 1-cell speck of 1 and a 2 × 2 patch of 2.
   const w = 8
   const labels = new Int32Array(64)
   labels[2 * w + 2] = 1
@@ -153,7 +153,7 @@ function testMergeSpecksLongestBorderWins() {
 
 function testMergeSpecksLeavesSeparatePieces() {
   // A lone printed cell with only empty cells round it is the sticker's
-  // shape (a dot of an i), not a colour speck.
+  // shape (a dot of an i), not a color speck.
   const w = 6
   const labels = new Int32Array(36).fill(-1)
   for (let i = 0; i < 12; i++) labels[i] = 0
@@ -183,7 +183,7 @@ function testHaloBetweenTwoColoursGoes() {
 }
 
 function testThinStrokeOfItsOwnColourStays() {
-  // White line on red (same colour both sides), and blue between red and
+  // White line on red (same color both sides), and blue between red and
   // white (not on the way from one to the other): both are real strokes.
   const colours = [RED, WHITE, PINK, BLUE]
   const line = Int32Array.from([0, 0, 1, 0, 0])
@@ -198,7 +198,7 @@ function testCleanLabelsOffLeavesAll() {
 }
 
 function testSelectionSampleKeepsCellColours() {
-  // Never blends: every sampled cell is one of the grid's own colours.
+  // Never blends: every sampled cell is one of the grid's own colors.
   const w = 200
   const cells = new Uint8ClampedArray(w * w * 4)
   for (let i = 0; i < w * w; i++) cells.set(i % 7 === 0 ? [0, 0, 255, 255] : [255, 0, 0, 255], i * 4)

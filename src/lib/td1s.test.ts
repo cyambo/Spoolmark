@@ -55,7 +55,7 @@ function testTd0TrailingComma() {
   const m = parseTd1sFlexible('1,2,3,4,2.5,')
   assert.ok(m)
   assert.equal(m!.td, 2.5)
-  // TD-0 has no colour sensor: flagged, not reported as black filament.
+  // TD-0 has no color sensor: flagged, not reported as black filament.
   assert.equal(m!.hasColor, false)
   assert.equal(parseTd1sMeasurement('5856212600,,,,3.7,7A2938')!.hasColor, true)
 }
@@ -181,7 +181,7 @@ async function testOtherPairedDeviceIsNeverReused() {
   assert.deepEqual(await getGrantedTd1sPorts(), [])
   assert.equal(await acquireTd1sPort(), td1)
   assert.equal(calls.requestPort, 1)
-  // Cancelling the chooser with no TD-1 paired fails rather than falling back.
+  // Canceling the chooser with no TD-1 paired fails rather than falling back.
   fakeSerial([printerPort()])
   await assert.rejects(acquireTd1sPort(), { name: 'NotFoundError' })
 }

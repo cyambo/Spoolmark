@@ -97,7 +97,7 @@ export interface FilamentMix {
 
 /**
  * Image adjustments, each −100 … 100 (0 or missing = unchanged), applied to
- * the image's pixels before its colours are read (see imageAdjust.ts).
+ * the image's pixels before its colors are read (see imageAdjust.ts).
  */
 export interface ImageAdjust {
   brightness?: number
@@ -132,7 +132,7 @@ export interface Sticker {
    */
   chamferMm?: number
   /**
-   * Level top (colour / raise): where part of the sticker lies over stickers
+   * Level top (color / raise): where part of the sticker lies over stickers
    * below it, build the rest up on a riser in the object filament so the
    * whole top is level instead of stepping up over them. Missing = off.
    */
@@ -157,11 +157,11 @@ export interface Sticker {
   wrapDeg?: number
   /**
    * Printed detail: projection cell size in mm (default 0.4). Each cell is one
-   * colour sample in the preview and in every export.
+   * color sample in the preview and in every export.
    */
   cellMm?: number
   /**
-   * Smoothing before the colour match, 0 (off) … 4: each cell's median, then
+   * Smoothing before the color match, 0 (off) … 4: each cell's median, then
    * this many edge-preserving (bilateral) passes over the cells (see
    * cellColors). Flattens noise and gradients' grain into even areas and
    * keeps thin strokes. Missing = off.
@@ -174,18 +174,18 @@ export interface Sticker {
    */
   adjust?: ImageAdjust
   /**
-   * Remove specks: colour islands smaller than this area (mm²) merge into the
-   * neighbouring colour after the match (see mergeSpecks). Missing or 0 = off.
+   * Remove specks: color islands smaller than this area (mm²) merge into the
+   * neighboring color after the match (see mergeSpecks). Missing or 0 = off.
    */
   speckMm2?: number
   /**
-   * Colour pins. Maps a colour the automatic match picked to the
-   * colour to print it in instead, both as filament-id recipe keys (see
+   * Color pins. Maps a color the automatic match picked to the
+   * color to print it in instead, both as filament-id recipe keys (see
    * `mixKey`). Pins whose filaments are gone are ignored. Missing = all auto.
    */
   colorPins?: Record<string, string>
   /**
-   * Single-colour stickers: print every cell in this one filament (by id)
+   * Single-color stickers: print every cell in this one filament (by id)
    * instead of the automatic match. Ignored once that filament is removed.
    * Missing = automatic.
    */
@@ -196,7 +196,7 @@ export interface Sticker {
   locked?: boolean
   /**
    * Copies merged into one group share this id: one row in the sticker list,
-   * shared settings, one part per colour in the 3MF. Missing = on its own.
+   * shared settings, one part per color in the 3MF. Missing = on its own.
    */
   groupId?: string
   /** Text stickers: the text and font they were drawn from. Missing = an image sticker. */

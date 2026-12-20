@@ -100,7 +100,7 @@ export function stickerPrintSpans(layer: ResolvedStackLayer, up: readonly number
  * next layer needs where it can, so a layer of n filaments takes n − 1
  * changes, or n when the loaded one isn't among them.
  *
- * Orca and Bambu (`layeredMixes`) print a mixed colour by giving its
+ * Orca and Bambu (`layeredMixes`) print a mixed color by giving its
  * filaments turns, layer by layer (both in every layer with `sublayers`).
  * PrusaSlicer prints each mix from its own slot, so a mix is one filament.
  */

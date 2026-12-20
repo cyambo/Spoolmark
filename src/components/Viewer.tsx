@@ -81,7 +81,7 @@ export function Viewer({
   objectFilament: Filament | null
   /** Layer limit on mixes (Orca, Bambu); null = none. */
   mixPrint?: MixPrintSettings | null
-  /** Show stickers in their own image colours instead of the filament preview. */
+  /** Show stickers in their own image colors instead of the filament preview. */
   fullColor?: boolean
   viewResetToken: number
   /** Print orientation to show (file coordinates); each new token turns the view to it. */

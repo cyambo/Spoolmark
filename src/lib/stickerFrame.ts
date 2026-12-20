@@ -37,7 +37,7 @@ export function stickerDepthMm(mode: StickerMode, raiseMm: number, insetMm: numb
   return Math.max(0.05, mode === 'inset' ? insetMm : raiseMm)
 }
 
-/** Thinnest and thickest the Thickness slider (colour and raise) goes, mm. */
+/** Thinnest and thickest the Thickness slider (color and raise) goes, mm. */
 export const MIN_THICKNESS_MM = 0.1
 export const MAX_THICKNESS_MM = 3
 

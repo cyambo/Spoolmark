@@ -172,6 +172,18 @@ test('sticker width and height step, take typed values and keep the aspect when 
   // One undo step per press.
   await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(size).toEqual([20, 21])
+
+  // The ▲ ▼ buttons don't open the slider; clicking the typed part does.
+  const slider = place.getByRole('slider', { name: 'Width (mm) slider' })
+  await expect(slider).toHaveCount(0)
+  await width.click()
+  await expect(slider).toBeVisible()
+  await lock.click() // locked again: 20 × 21
+  await width.click()
+  await slider.fill('500') // halfway along 2–240 mm
+  await expect.poll(size).toEqual([121, 127.05])
+  await slider.press('Escape')
+  await expect(slider).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -195,6 +207,12 @@ test('model size fields step by one and apply typed values on Enter', async ({ p
 
   await page.getByRole('button', { name: 'Increase Scale (%) by 1' }).click()
   await expect(scale).toHaveValue(String(Math.round((pct + 1) * 10) / 10))
+
+  // The slider applies when let go of: End takes it to 1000 % of the file size.
+  await width.click()
+  const slider = sizes.getByRole('slider', { name: 'Width (mm) slider' })
+  await slider.press('End')
+  await expect(scale).toHaveValue('1000')
   expect(errors).toEqual([])
 })
 
@@ -400,7 +418,7 @@ test('drag the selected sticker to move it, and undo the move in one step', asyn
   expect(errors).toEqual([])
 })
 
-test('Export panel estimates colour changes once a sticker is placed', async ({ page }) => {
+test('Export panel estimates color changes once a sticker is placed', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)

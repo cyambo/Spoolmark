@@ -26,7 +26,7 @@ export function filamentsUsedByLayer(
 /**
  * Ids of the filaments nothing in the print uses: not the object filament
  * (the model, and any Level top risers, print in it) and in no sticker's
- * printed colours. With no stickers nothing is reported, since then every
+ * printed colors. With no stickers nothing is reported, since then every
  * other filament is unused only because no sticker is placed yet.
  */
 export function unusedFilamentIds(

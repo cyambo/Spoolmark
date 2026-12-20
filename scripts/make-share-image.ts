@@ -4,7 +4,7 @@
 // not read it from the repo: upload it by hand under Settings > General > Social
 // preview. Both are the logo and the wordmark in the dark theme's accent on its
 // background, so rerun this (npm run share-image) if the logo, the wordmark font or
-// those colours change.
+// those colors change.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'

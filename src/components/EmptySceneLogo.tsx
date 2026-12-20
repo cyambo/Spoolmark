@@ -27,7 +27,7 @@ export function EmptySceneLogo({ color }: { color: string }) {
     geo.computeBoundingBox()
     const box = geo.boundingBox!
     const scale = SIZE / (box.max.y - box.min.y)
-    // SVG y runs down; turn it over (a 180° turn about x, which keeps faces outward) and centre it.
+    // SVG y runs down; turn it over (a 180° turn about x, which keeps faces outward) and center it.
     geo.center()
     geo.scale(scale, -scale, -scale)
     geo.computeVertexNormals()

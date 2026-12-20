@@ -17,7 +17,7 @@ import {
 } from '../../lib/textFonts'
 
 /**
- * Text, font, colour and weight for a text sticker. Used to add one, and to
+ * Text, font, color and weight for a text sticker. Used to add one, and to
  * edit a placed one (it is redrawn from what is set here).
  */
 export function TextStickerForm({

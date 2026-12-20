@@ -22,7 +22,7 @@ const px = (...rgba: number[]) => new Uint8ClampedArray(rgba)
   assert.deepEqual([...down.slice(0, 3)], [0, 0, 0])
 }
 
-// Contrast stretches about mid-grey; −100 flattens to grey.
+// Contrast stretches about mid-gray; −100 flattens to gray.
 {
   const more = adjustPixels(px(64, 128, 192, 255), { contrast: 50 })
   assert.deepEqual([...more.slice(0, 3)], [0, 128, 255])
@@ -30,7 +30,7 @@ const px = (...rgba: number[]) => new Uint8ClampedArray(rgba)
   assert.deepEqual([...flat.slice(0, 3)], [128, 128, 128])
 }
 
-// Saturation: −100 is greyscale, + pushes colours apart, grey stays grey.
+// Saturation: −100 is grayscale, + pushes colors apart, gray stays gray.
 {
   const grey = adjustPixels(px(255, 0, 0, 255), { saturation: -100 })
   assert.equal(grey[0], grey[1])

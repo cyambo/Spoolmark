@@ -165,7 +165,7 @@ export async function scanTagOnPort(port: SerialPort, options: ReadTagOptions = 
     return await readSpoolTag(new Pn532(link, options.signal), options)
   } catch (err) {
     if (options.signal?.aborted) {
-      const abort = new Error('Tag scan cancelled')
+      const abort = new Error('Tag scan canceled')
       abort.name = 'AbortError'
       throw abort
     }

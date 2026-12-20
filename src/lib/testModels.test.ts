@@ -65,7 +65,7 @@ function clickFrom(geometry: THREE.BufferGeometry, side: V3) {
   const centre = box.getCenter(new THREE.Vector3())
   const dir = new THREE.Vector3(...side)
   const far = box.getSize(new THREE.Vector3()).length() + 10
-  // Slightly off centre, so the ray does not run down a hole or the nail's axis seam.
+  // Slightly off center, so the ray does not run down a hole or the nail's axis seam.
   const nudge = new THREE.Vector3(0.37, 0.29, 0.21).projectOnPlane(dir).multiplyScalar(
     Math.min(...box.getSize(new THREE.Vector3()).toArray()) * 0.05,
   )

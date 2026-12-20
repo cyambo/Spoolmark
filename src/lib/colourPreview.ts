@@ -1,5 +1,5 @@
 /**
- * Flat previews of how an image prints, before it is placed: the colour
+ * Flat previews of how an image prints, before it is placed: the color
  * pick that opens when a sticker image is added. Each variant is the image
  * on a flat grid of print cells at the size it will be placed, matched over
  * the object filament with the same steps the stack resolve takes (Smoothing,
@@ -33,9 +33,9 @@ export type ColourPreviewSettings = {
 export type ColourPreview = {
   gridW: number
   gridH: number
-  /** Per cell: printed colour as RGBA (alpha 0 where nothing prints). */
+  /** Per cell: printed color as RGBA (alpha 0 where nothing prints). */
   rgba: Uint8ClampedArray
-  /** Colours that print (cells of the object filament on the model don't). */
+  /** Colors that print (cells of the object filament on the model don't). */
   colours: number
   check: PrintCheck
   clean: boolean
@@ -43,7 +43,7 @@ export type ColourPreview = {
 
 /**
  * Mix colors presets the pick offers: the filaments alone, then about 8, 16
- * and 32 colours, within what the filaments can mix to. Distinct, ascending.
+ * and 32 colors, within what the filaments can mix to. Distinct, ascending.
  */
 export function colourPresets(filamentCount: number, paletteSize: number): number[] {
   const min = Math.max(1, filamentCount)

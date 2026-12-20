@@ -247,7 +247,7 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson,
 }
 
 {
-  // Colour pins, hidden and locked round-trip; junk values are dropped.
+  // Color pins, hidden and locked round-trip; junk values are dropped.
   const stickers = [
     {
       ...fileSticker,

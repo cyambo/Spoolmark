@@ -74,7 +74,7 @@ function meshXml(parts: { positions: Float32Array; indices: Uint32Array }[]): {
 
 const IDENTITY_4X4 = '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1'
 
-/** Translation that sits the parts on the bed (min Z = 0), centred in XY. */
+/** Translation that sits the parts on the bed (min Z = 0), centered in XY. */
 function placementOffset(
   parts: { positions: Float32Array }[],
   center: [number, number],
@@ -158,7 +158,7 @@ function mixWeights(ratios: number[]): number[] {
  * enabled rows here in order, so the export's slot order holds as long as
  * every row it writes is enabled.
  *
- * Rows are written the way Snapmaker Orca's own colour match (MATCH mode,
+ * Rows are written the way Snapmaker Orca's own color match (MATCH mode,
  * `cm2`) writes them, so they open editable there: a two-filament mix is
  * component A, component B and B's percentage; three or more list every
  * component and its weight and alternate layer by layer (`m0`).
@@ -447,14 +447,14 @@ export type ExportPart = {
 
 /**
  * Package parts as ONE printable object made of several parts (base + sticker
- * colours), in the layout the chosen slicer reads: components + model_settings
+ * colors), in the layout the chosen slicer reads: components + model_settings
  * for Bambu/Orca, a single mesh split into volumes for PrusaSlicer.
  */
 export function package3mf(options: {
   objectName: string
   parts: ExportPart[]
   slicer: SlicerTarget
-  /** Printer whose bed the object is centred on; null for the slicer's default. */
+  /** Printer whose bed the object is centered on; null for the slicer's default. */
   printer?: PrinterProfile | null
   /** Direction (file coordinates) turned to face up on the bed; null keeps the file's +Z. */
   printUp?: Vec3 | null
@@ -564,7 +564,7 @@ export function resolveExportMixSlots(
   resolvedStack: ResolvedStackLayer[],
   objectFilament?: Filament | null,
 ): FilamentMix[] {
-  // Slot colours are the recipe colour, which doesn't depend on thickness.
+  // Slot colors are the recipe color, which doesn't depend on thickness.
   const fullPalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, { objectFilament })
   if (fullPalette.length === 0) return []
 
@@ -575,7 +575,7 @@ export function resolveExportMixSlots(
     }
   }
 
-  // Palette order first; mixes only a layer has (pinned colours) after.
+  // Palette order first; mixes only a layer has (pinned colors) after.
   const byId = new Map(fullPalette.map((m) => [m.id, m]))
   for (const layer of resolvedStack) {
     for (const m of layer.mixes) byId.set(m.id, m)
@@ -596,7 +596,7 @@ export async function exportPrintable3mf(options: {
   /** Filament assigned to the base object mesh (TD blending reference). */
   objectFilamentId?: string | null
   slicer?: SlicerTarget
-  /** Printer to select in the slicer (Bambu/Orca) and centre the model on. */
+  /** Printer to select in the slicer (Bambu/Orca) and center the model on. */
   printer?: PrinterProfile | null
   /** Nozzle for the printer preset (falls back to 0.4 where there is none). */
   nozzleMm?: number
@@ -683,8 +683,8 @@ export async function exportPrintable3mf(options: {
     parts.push({ name, extruder: objectFilamentIndex + 1, geometry })
   }
 
-  // A sticker group's copies print as one part per colour: collect each
-  // group's solids by colour, in stack order, and join them at the end.
+  // A sticker group's copies print as one part per color: collect each
+  // group's solids by color, in stack order, and join them at the end.
   const pending = new Map<string, { name: string; extruder: number; solids: THREE.BufferGeometry[] }>()
   for (let li = 0; li < resolvedStack.length; li++) {
     const layer = resolvedStack[li]

@@ -40,7 +40,7 @@ assert.equal(upsertMyFilaments([], [{ ...white, name: '  ' }]).length, 0)
 {
   const list = sanitizeMyFilaments([
     white,
-    { name: 'No colour' },
+    { name: 'No color' },
     { ...black, name: 'BLACK ' },
     { ...black, id: 'c' },
     { name: '', color: '#123456' },
@@ -53,7 +53,7 @@ assert.equal(upsertMyFilaments([], [{ ...white, name: '  ' }]).length, 0)
   assert.deepEqual(sanitizeMyFilaments('nope'), [])
 }
 
-// A library entry is found in the project by name and colour.
+// A library entry is found in the project by name and color.
 {
   const [entry] = upsertMyFilaments([], [white])
   assert.equal(findLoadedFilament([black, white], entry!)?.id, 'a')

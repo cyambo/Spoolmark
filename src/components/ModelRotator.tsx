@@ -146,7 +146,7 @@ export function ModelRotator({
       group.current.position.addScaledVector(right, dx * k).addScaledVector(up, -dy * k)
     }
 
-    /** Zoom about the centre of the view (positive delta = zoom out). */
+    /** Zoom about the center of the view (positive delta = zoom out). */
     const zoom = (deltaPx: number) => {
       if (!group.current) return
       const next = clampScale(scale.current * zoomFactor(deltaPx))

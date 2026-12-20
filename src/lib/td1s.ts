@@ -119,7 +119,7 @@ export function parseTd1sFlexible(line: string): Td1sMeasurement | null {
   }
 
   // TD-0 / filacalc style: measurement ends with a trailing comma and no hex.
-  // The device has no colour sensor, so don't invent one (it used to be black).
+  // The device has no color sensor, so don't invent one (it used to be black).
   if (td == null && hex == null && line.trim().endsWith(',')) {
     const last = parts[parts.length - 1]
     const v = Number.parseFloat(last.replace(',', '.'))
@@ -211,7 +211,7 @@ export async function acquireTd1sPort(options?: {
   try {
     port = await navigator.serial.requestPort()
   } catch (err) {
-    // User cancelled the chooser (Connect grayed out on Paired). Reuse the TD-1 grant.
+    // User canceled the chooser (Connect grayed out on Paired). Reuse the TD-1 grant.
     if (granted.length > 0 && err instanceof DOMException && err.name === 'NotFoundError') {
       options?.onStatus?.(describeGranted(granted[0]))
       return granted[0]
@@ -236,7 +236,7 @@ function wrongPortError(message: string): Error {
 }
 
 function abortError(): Error {
-  const err = new Error('TD-1 scan cancelled')
+  const err = new Error('TD-1 scan canceled')
   err.name = 'AbortError'
   return err
 }
@@ -323,7 +323,7 @@ export function createLinePump(
       try {
         result = await Promise.race([pending, timeout])
       } catch (err) {
-        // Stream errored (device unplugged, or cancelled on abort).
+        // Stream errored (device unplugged, or canceled on abort).
         pending = null
         throwIfAborted(signal)
         closed = true

@@ -1,18 +1,18 @@
 /**
- * Venn-diagram colour mixing on a sphere: three translucent circle stickers
+ * Venn-diagram color mixing on a sphere: three translucent circle stickers
  * (cyan, then magenta, then yellow on top) overlap in a triangle, so every
- * mix of the four colours shows somewhere on the part:
+ * mix of the four colors shows somewhere on the part:
  *
  *   outside      the sphere's own filament (white or black)
  *   one circle   C, M or Y over the sphere
  *   two circles  C+M, C+Y, M+Y over the sphere
- *   the centre   C+M+Y over the sphere: all four colours at once
+ *   the center   C+M+Y over the sphere: all four colors at once
  *
  * Run twice: CMYW (white sphere) and CMYK (black sphere). Checks the stack
  * resolves each region to the layer-by-layer TD composite, that the regions
  * have the circles' shapes across the whole Venn, that the upper
  * circles lift over the lower ones only where they overlap, that dropping
- * any one colour changes the centre, that the pairs lean the CMY way (C+M
+ * any one color changes the center, that the pairs lean the CMY way (C+M
  * toward blue, C+Y toward green, M+Y toward red) and that the black sphere
  * darkens every region it shows through.
  *
@@ -101,9 +101,9 @@ g.document ??= {
 const SPHERE_R = 30
 /** Circle sticker diameter (mm). */
 const CIRCLE_D = 20
-/** How far each circle's centre sits from the middle of the Venn (mm). */
+/** How far each circle's center sits from the middle of the Venn (mm). */
 const VENN_OFFSET = 6
-/** Thin, translucent layers so the colours below show through and mix. */
+/** Thin, translucent layers so the colors below show through and mix. */
 const LAYER_MM = 0.2
 
 /** A filled circle on clear, edges anti-aliased. */
@@ -172,7 +172,7 @@ function circleSticker(ink: Ink, filamentId: string): Sticker {
 
 /**
  * Sample points well inside each Venn region (2D, then onto the sphere).
- * One circle: out past its centre. Two circles: between them, opposite the
+ * One circle: out past its center. Two circles: between them, opposite the
  * third. All three: the middle. Outside: past every circle.
  */
 type Region = { name: string; inks: Ink[]; at: [number, number] }
@@ -228,7 +228,7 @@ async function buildScene(label: string, base: Filament): Promise<Scene> {
   return { label, base, layers, colours }
 }
 
-/** The colour a region should be: each of its circles over the last, bottom → top. */
+/** The color a region should be: each of its circles over the last, bottom → top. */
 function expectedColour(base: Filament, inks: Ink[]): string {
   const t = stickerMatchThicknessMm({ mode: 'raise', raiseMm: LAYER_MM })
   let hex = base.color
@@ -279,7 +279,7 @@ async function testRegionsMatchLayeredComposite() {
       const want = expectedColour(s.base, region.inks)
       assert.equal(got.toUpperCase(), want.toUpperCase(), `${s.label} ${region.name}: ${got} ≠ ${want}`)
     }
-    // Every region is its own colour: eight distinct swatches.
+    // Every region is its own color: eight distinct swatches.
     const all = [...s.colours.values()]
     for (let i = 0; i < all.length; i++) {
       for (let j = i + 1; j < all.length; j++) {
@@ -290,23 +290,23 @@ async function testRegionsMatchLayeredComposite() {
   }
 }
 
-/** The centre shows all four colours: the sphere and every circle each change it. */
+/** The center shows all four colors: the sphere and every circle each change it. */
 async function testCentreMixesAllFour() {
   const [w, k] = await allScenes()
   const centre = (s: Scene) => s.colours.get('CMY')!
   // The sphere shows through all three layers.
   assert.notEqual(centre(w!), centre(k!))
-  assert.ok(luma(hexToRgb(centre(k!))) < luma(hexToRgb(centre(w!))), 'black base should darken the centre')
+  assert.ok(luma(hexToRgb(centre(k!))) < luma(hexToRgb(centre(w!))), 'black base should darken the center')
   for (const s of [w!, k!]) {
-    // Dropping any one circle changes the centre.
+    // Dropping any one circle changes the center.
     for (const ink of INKS) {
       const without = expectedColour(s.base, INKS.filter((i) => i !== ink))
       const d = colorDistance(hexToRgb(centre(s)), hexToRgb(without))
-      assert.ok(d > 3, `${s.label}: centre barely depends on ${ink} (${d.toFixed(1)})`)
+      assert.ok(d > 3, `${s.label}: center barely depends on ${ink} (${d.toFixed(1)})`)
     }
-    // Yellow is on top, so it leads, but the centre is no plain yellow.
+    // Yellow is on top, so it leads, but the center is no plain yellow.
     const d = colorDistance(hexToRgb(centre(s)), hexToRgb(yellow.color))
-    assert.ok(d > 5, `${s.label}: centre is just yellow`)
+    assert.ok(d > 5, `${s.label}: center is just yellow`)
   }
 }
 
@@ -358,7 +358,7 @@ async function testUpperCirclesLiftOverLower() {
   near(lift(2, region('CY')), step, 'Y over C')
   near(lift(2, region('CMY')), 2 * step, 'Y over M over C')
 
-  // The stack's outer surface in the centre clears all three layers.
+  // The stack's outer surface in the center clears all three layers.
   const p = onSphere([0, 0])
   near(stackLiftAtPoint(layers, p, p.clone().normalize()), 3 * step, 'stack top')
 }
@@ -368,7 +368,7 @@ function idealInks(p: THREE.Vector3): { inks: Ink[]; edgeMm: number } {
   const inks: Ink[] = []
   let edgeMm = Infinity
   for (const ink of INKS) {
-    // Distance from the sticker's centre across its own tangent plane: the
+    // Distance from the sticker's center across its own tangent plane: the
     // projector shoots along the sticker's normal.
     const c = onSphere(circleCentre(ink))
     const n = c.clone().normalize()
@@ -383,7 +383,7 @@ function idealInks(p: THREE.Vector3): { inks: Ink[]; edgeMm: number } {
 
 /**
  * The regions have the right shapes: across a grid over the whole Venn,
- * every point takes the colour of the circles that cover it. Points within
+ * every point takes the color of the circles that cover it. Points within
  * about a cell of a circle's edge are skipped (cells step along the edge).
  */
 async function testRegionShapesFollowTheCircles() {
@@ -406,7 +406,7 @@ async function testRegionShapesFollowTheCircles() {
         }
       }
     }
-    // Every region is sampled well, the small centre included.
+    // Every region is sampled well, the small center included.
     for (const region of vennRegions()) {
       const n = perRegion.get(region.name) ?? 0
       assert.ok(n >= 30, `${s.label} ${region.name}: only ${n} points checked`)

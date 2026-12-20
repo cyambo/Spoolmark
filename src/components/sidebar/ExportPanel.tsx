@@ -103,7 +103,7 @@ export function ExportPanel({
         : ''
       const printerNote = store.printer
         ? store.printer.custom || store.slicerTarget === 'prusa'
-          ? ` · centred on a ${store.printer.label} bed`
+          ? ` · centered on a ${store.printer.label} bed`
           : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
         : ''
       store.setStatus(
@@ -147,7 +147,7 @@ export function ExportPanel({
       store.setPrintUp(isFile ? null : result.up)
       const down = result.downShare > 0 ? ` · ${pct(result.downShare)} faces down` : ''
       store.setStatus(
-        `Auto orient: ${describeUp(result.up)} now faces up · ${pct(result.mixedUpShare)} of mixed colours face up${down}${bed} — check strength and supports in the slicer`,
+        `Auto orient: ${describeUp(result.up)} now faces up · ${pct(result.mixedUpShare)} of mixed colors face up${down}${bed} — check strength and supports in the slicer`,
       )
     } catch (err) {
       store.setStatus(err instanceof Error ? err.message : 'Auto orient failed')
@@ -156,7 +156,7 @@ export function ExportPanel({
     }
   }
 
-  /** Full-colour textured GLB: the image's own colours, for full-colour printers and renders. */
+  /** Full-color textured GLB: the image's own colors, for full-color printers and renders. */
   const doExportGlb = async () => {
     if (!geometry) {
       store.setStatus('Load a model first')
@@ -216,7 +216,7 @@ export function ExportPanel({
         {store.printUp
           ? `The 3MF is turned so ${describeUp(store.printUp)} faces up.`
           : 'The 3MF prints the way up the file is (its +Z up).'}{' '}
-        Auto orient turns it so the stickers print best: mixed colours facing up, nothing facing
+        Auto orient turns it so the stickers print best: mixed colors facing up, nothing facing
         down.
       </p>
       {store.printUp && (
@@ -227,7 +227,7 @@ export function ExportPanel({
       )}
       {geometry && (
         <div className="change-estimate" data-testid="change-estimate">
-          <p className="hint">Colour changes</p>
+          <p className="hint">Color changes</p>
           <p className="change-estimate-value" aria-live="polite">
             {!changes
               ? 'Estimating…'

@@ -2,12 +2,12 @@
  * The red-on-clear checkerboard that broke stickers on a curved model:
  * many sharp edges, anti-aliased fringes and squares meeting at one corner,
  * all at once. Guards the fixes it drove:
- * - the preview prints exactly the cells the export prints (centre samples);
+ * - the preview prints exactly the cells the export prints (center samples);
  * - a cell that would print the object filament straight on the model is
  *   left empty, so fringes don't turn into stray tiles;
  * - export shells stay watertight where squares meet at a corner;
- * - textured (full-color GLB) walls take a printed cell's colour, not a clear pixel;
- * - Flatten leaves one solid colour and hard edges.
+ * - textured (full-color GLB) walls take a printed cell's color, not a clear pixel;
+ * - Flatten leaves one solid color and hard edges.
  *
  * Node has no canvas: a small stand-in decodes registered images.
  */
@@ -73,7 +73,7 @@ function fakeCanvas() {
     getContext() {
       const pixels = () => (canvas.buf ??= new Uint8ClampedArray(canvas.width * canvas.height * 4))
       return {
-        // Nearest-neighbour scale: enough for the samplers under test.
+        // Nearest-neighbor scale: enough for the samplers under test.
         drawImage(img: FakeImage, dx: number, dy: number, dw = img.width, dh = img.height) {
           const src = img.px!
           const out = pixels()
@@ -209,10 +209,10 @@ async function testCheckerReallyStresses() {
   })
   const { gridW, gridH } = layer!.field
   const mask = await alphaCellMask(checkerUrl, gridW, gridH)
-  // Cells whose centre lands in a fringe: the ones that went wrong.
+  // Cells whose center lands in a fringe: the ones that went wrong.
   const fringe = mask.filter((m) => m.alpha >= PRINT_ALPHA_MIN && m.alpha < 250).length
-  assert.ok(fringe > 0, 'no cell centre lands on an anti-aliased fringe')
-  // Printed cells that meet a printed neighbour only at a corner.
+  assert.ok(fringe > 0, 'no cell center lands on an anti-aliased fringe')
+  // Printed cells that meet a printed neighbor only at a corner.
   const on = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < gridW && y < gridH && mask[y * gridW + x]!.alpha >= PRINT_ALPHA_MIN
   let cornerOnly = 0
@@ -247,7 +247,7 @@ async function testPreviewMatchesExportCells() {
       continue
     }
     printed++
-    // ...and each of them is one the centre-sampled preview mask prints.
+    // ...and each of them is one the center-sampled preview mask prints.
     assert.ok(mask[i]!.alpha >= PRINT_ALPHA_MIN, `cell ${i} prints but the preview mask leaves it clear`)
     // Never the object filament straight on the model.
     const mix = layer!.mixes[cell.mixIndex]!
@@ -286,7 +286,7 @@ async function testStandardWallsTakeCellColour() {
   const shell = await buildProjectedTexturedShell(geometry, sticker)
   assert.ok(shell, 'no textured shell')
   await assertManifold(shell!, 'checker textured shell')
-  // Every UV the shell samples lands on colour: walls used to sample the
+  // Every UV the shell samples lands on color: walls used to sample the
   // clear pixels at a cell's edge and showed pale or see-through.
   const image = await loadImageData(checkerUrl)
   const uv = shell!.getAttribute('uv')
@@ -302,7 +302,7 @@ async function testStandardWallsTakeCellColour() {
     const { a } = sampleImageData(image, u, v)
     assert.ok(a >= PRINT_ALPHA_MIN, `wall vertex ${i} samples a clear pixel (alpha ${a})`)
   }
-  assert.ok(walls > 0, 'walls take corner UVs (edge pixels), not their cell centre')
+  assert.ok(walls > 0, 'walls take corner UVs (edge pixels), not their cell center')
 }
 
 async function testFlattenLeavesOneHardColour() {
@@ -327,11 +327,11 @@ async function testFlattenLeavesOneHardColour() {
     assert.equal(!!c, mask[i]!.alpha >= PRINT_ALPHA_MIN, `flattened cell ${i}: preview and export disagree`)
     if (c) mixes.add(c.mixIndex)
   })
-  assert.equal(mixes.size, 1, 'flattened checker prints more than one colour')
+  assert.equal(mixes.size, 1, 'flattened checker prints more than one color')
 }
 
 async function testSolidFilamentRecolours() {
-  // A flattened (one-colour, red) sticker set to print in Black: every
+  // A flattened (one-color, red) sticker set to print in Black: every
   // printed cell is the pure Black mix, and the same cells still print.
   const data = new Uint8ClampedArray(checker.data)
   flattenPixels(data)
@@ -347,11 +347,11 @@ async function testSolidFilamentRecolours() {
   const mask = await alphaCellMask(url, layer!.field.gridW, layer!.field.gridH)
   let printed = 0
   layer!.cells.forEach((c, i) => {
-    assert.equal(!!c, mask[i]!.alpha >= PRINT_ALPHA_MIN, `recoloured cell ${i}: coverage changed`)
+    assert.equal(!!c, mask[i]!.alpha >= PRINT_ALPHA_MIN, `recolored cell ${i}: coverage changed`)
     if (!c) return
     printed++
     const mix = layer!.mixes[c.mixIndex]!
-    assert.ok(mix.isPure, 'recoloured cell is a mix')
+    assert.ok(mix.isPure, 'recolored cell is a mix')
     assert.equal(filaments[mix.components[0]!.filamentIndex]!.id, 'black')
   })
   assert.ok(printed > 0, 'nothing printed')
@@ -495,7 +495,7 @@ async function testSmoothingAndSpeckCleanup() {
   const plain = await resolve({})
   const smooth = await resolve({ smoothing: 2 })
   const mask = await alphaCellMask(url, plain.field.gridW, plain.field.gridH)
-  // Smoothing changes colours only: every printed cell is still one the mask prints.
+  // Smoothing changes colors only: every printed cell is still one the mask prints.
   smooth.cells.forEach((c, i) => {
     if (c) assert.ok(mask[i]!.alpha >= PRINT_ALPHA_MIN, `smoothed cell ${i} prints outside the sticker`)
   })
@@ -505,8 +505,8 @@ async function testSmoothingAndSpeckCleanup() {
   const cleaned = await resolve({ speckMm2: speckArea })
   const cleanedSizes = islands(cleaned)
   // The main red area can still have holes where white dots merged into the
-  // (unprinted) object colour; what's left printed has no small islands
-  // touching another printed colour.
+  // (unprinted) object color; what's left printed has no small islands
+  // touching another printed color.
   const cleanedSmall = cleanedSizes.filter((a) => a < speckArea).length
   assert.ok(cleanedSmall < plainSmall / 3, `specks ${plainSmall} → ${cleanedSmall}`)
   // The export prints exactly those cells.

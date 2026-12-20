@@ -63,7 +63,7 @@ export async function placeSticker(
 ) {
   const [fx, fy] = options.at ?? [0.45, 0.5]
   await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
-  // Choose colours shows the image at a few Mix colors settings first.
+  // Choose colors shows the image at a few Mix colors settings first.
   await page.getByRole('button', { name: 'Place sticker' }).click()
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
   for (let i = 0; i < stamps; i++) {

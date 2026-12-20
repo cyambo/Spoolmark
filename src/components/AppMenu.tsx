@@ -207,7 +207,7 @@ export function AppMenu({
           kind: 'check',
           label: 'Full color',
           checked: fullColor,
-          title: 'Show the stickers in their own colours instead of the filament preview',
+          title: 'Show the stickers in their own colors instead of the filament preview',
           onSelect: () => onFullColorChange(!fullColor),
         },
         { kind: 'separator' },

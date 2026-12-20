@@ -399,7 +399,7 @@ async function testBrain20mmFollowsSulciNotStarved() {
 
 /**
  * Sealed pinholes sit on the model. A ray that slips through a crack is filled
- * from its neighbours; their average, between a ridge and a groove, used to lie
+ * from its neighbors; their average, between a ridge and a groove, used to lie
  * up to ~2 mm off the surface here (the sticker is 0.4 mm thick), so the
  * printed sticker floated or sank at those spots. Found by the placement sweep.
  */
