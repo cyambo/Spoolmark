@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
+import { KEEP_ALL_FILAMENTS_KEY } from '../../lib/layoutKeys'
 import { MIN_FILAMENTS, setupShortName } from '../../lib/printerSetups'
 
 /** The slicer, printer and setup "Keep all" was pressed for, kept in this browser. */
-const ACCEPTED_KEY = 'spoolmark-keep-all-filaments'
+const ACCEPTED_KEY = KEEP_ALL_FILAMENTS_KEY
 
 function loadAccepted(): string | null {
   try {

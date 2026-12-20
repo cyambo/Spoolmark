@@ -17,6 +17,7 @@ import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
 import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
+import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
 
 
 export function Viewer({
@@ -237,7 +238,7 @@ const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: 'Numpad 9 / + / − / .', what: 'Flip side / zoom / frame' },
 ]
 
-const HINT_KEY = 'spoolmark.viewControlsHidden'
+const HINT_KEY = VIEW_HINT_HIDDEN_KEY
 
 function ViewControlsHint({ stickerMode }: { stickerMode: boolean }) {
   const [hidden, setHidden] = useState(() => {

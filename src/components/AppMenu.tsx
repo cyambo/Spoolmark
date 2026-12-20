@@ -1,8 +1,22 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import type { ThemePreference } from '../hooks/useTheme'
 import { shortcut } from '../lib/shortcuts'
 import {
+  applyBrowserLayout,
+  applyBrowserPreferences,
+  describeRestore,
+  pickGroups,
+  readSettings,
+  readSettingsFile,
+  SETTINGS_ACCEPT,
+  SETTINGS_GROUP_NAMES,
+  SETTINGS_GROUPS,
+  type SettingsBackup,
+  type SettingsGroup,
+} from '../lib/settingsBackup'
+import {
+  backUpSettings,
   canSaveProject,
   MODEL_ACCEPT,
   openModelFile,
@@ -12,6 +26,7 @@ import {
 } from './appActions'
 import type { HelpTopicId } from './HelpDialog'
 import { MenuBar, type Menu } from './MenuBar'
+import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
  * The app's File / Edit / View / Help menus. Every item runs a command the
@@ -44,6 +59,40 @@ export function AppMenu({
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
+  const settingsInput = useRef<HTMLInputElement>(null)
+  const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
+
+  /** Read a backup the user picked and show what it would change; nothing changes yet. */
+  const openSettingsFile = (file: File) => {
+    void file
+      .arrayBuffer()
+      .then((buffer) => {
+        const { backup, info } = readSettingsFile(new Uint8Array(buffer))
+        const groups = describeRestore(readSettings(localStorage), backup)
+        if (!groups.length) {
+          store.setStatus(`${file.name} has no settings to restore`)
+          return
+        }
+        setRestore({ backup, info, groups, fileName: file.name })
+      })
+      .catch((err: unknown) => {
+        store.setStatus(`Couldn't restore settings: ${err instanceof Error ? err.message : String(err)}`)
+      })
+  }
+
+  const applyRestore = (groups: Set<SettingsGroup>) => {
+    if (!restore) return
+    const picked = pickGroups(restore.backup, groups)
+    setRestore(null)
+    store.restoreSettings(picked)
+    if (picked.layout) applyBrowserLayout(picked.layout)
+    if (picked.preferences) {
+      applyBrowserPreferences(picked.preferences)
+      if (picked.preferences.theme) onThemePreference(picked.preferences.theme)
+    }
+    const names = SETTINGS_GROUPS.filter((g) => groups.has(g)).map((g) => SETTINGS_GROUP_NAMES[g])
+    store.setStatus(`Restored ${names.join(', ')} from ${restore.fileName}`)
+  }
   const sel = store.selectedSticker
   const hasProject = canSaveProject(store)
 
@@ -71,6 +120,19 @@ export function AppMenu({
         },
         { kind: 'separator' },
         { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
+        {
+          kind: 'action',
+          label: 'Back up all settings',
+          title:
+            'Download every setting saved in this browser as one file: preferences, printer, filaments, My filaments and layout',
+          onSelect: () => backUpSettings(store),
+        },
+        {
+          kind: 'action',
+          label: 'Restore settings…',
+          title: 'Open a settings backup, see what it would change, and choose what to put back',
+          onSelect: () => settingsInput.current?.click(),
+        },
         {
           kind: 'action',
           label: 'Reset Spoolmark…',
@@ -220,6 +282,18 @@ export function AppMenu({
           e.target.value = ''
         }}
       />
+      <input
+        ref={settingsInput}
+        type="file"
+        accept={SETTINGS_ACCEPT}
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) openSettingsFile(file)
+          e.target.value = ''
+        }}
+      />
+      <RestoreSettingsDialog pending={restore} onRestore={applyRestore} onClose={() => setRestore(null)} />
     </>
   )
 }

@@ -2,13 +2,14 @@
  * Files other tools read and write: the project format's sample files open in
  * the app as their expected.json says (docs/project-format-samples/), and My
  * filaments moves spools in and out as filament library and OpenPrintTag
- * files (docs/filament-library.md).
+ * files (docs/filament-library.md), and settings back up to a file and
+ * restore from it (docs/settings-backup.md).
  */
 import { expect, test, type Page } from '@playwright/test'
 import { zipSync } from 'fflate'
 import fs from 'node:fs'
 import path from 'node:path'
-import { openApp, watchErrors } from './helpers.ts'
+import { menuCommand, openApp, watchErrors } from './helpers.ts'
 
 const SAMPLES = 'docs/project-format-samples'
 
@@ -230,5 +231,67 @@ test('Scan tag (USB) reads an OpenSpool tag into the project and My filaments', 
   const list = panel.locator('.my-filament-list')
   await expect(list).toContainText('Generic PETG Blue')
   await expect(list).toContainText('#2266AA · TD 2.5 · PETG · Generic')
+  expect(errors).toEqual([])
+})
+
+test('Back up all settings, then Restore settings… puts them back', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const html = page.locator('html')
+  const prefs = page.getByRole('dialog', { name: 'Preferences' })
+  const td1s = prefs.getByRole('checkbox', { name: 'Use a TD-1S scanner' })
+  const setTheme = async (name: 'Dark' | 'Light') => {
+    await page.getByRole('menuitem', { name: 'View', exact: true }).click()
+    await page.getByRole('menuitemradio', { name }).click()
+    await expect(html).toHaveAttribute('data-theme', name.toLowerCase())
+  }
+  const setTd1s = async (on: boolean) => {
+    await menuCommand(page, 'File', 'Preferences')
+    await td1s.setChecked(on)
+    await prefs.getByRole('button', { name: 'Done' }).click()
+  }
+
+  await setTheme('Dark')
+  await setTd1s(true)
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    menuCommand(page, 'File', 'Back up all settings'),
+  ])
+  expect(file.suggestedFilename()).toMatch(/^spoolmark-settings-\d{4}-\d{2}-\d{2}\.json$/)
+  const backupPath = test.info().outputPath(file.suggestedFilename())
+  await file.saveAs(backupPath)
+  const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'))
+  expect(backup).toMatchObject({
+    format: 'spoolmark-settings',
+    version: '1.0',
+    preferences: { theme: 'dark', td1s: true },
+    printer: { slicer: 'orca' },
+    layout: { seen: { setup: true, tour: true } },
+  })
+  expect(backup.filaments.loaded.length).toBeGreaterThanOrEqual(2)
+
+  // Change them, then restore: the box lists what would change and asks first.
+  await setTheme('Light')
+  await setTd1s(false)
+  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles(backupPath)
+  const restore = page.getByRole('dialog', { name: 'Restore settings' })
+  await expect(restore).toContainText('Theme: Light → Dark')
+  await expect(restore).toContainText('Use a TD-1S scanner: off → on')
+  // Nothing changes before Restore.
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await restore.getByRole('button', { name: 'Restore' }).click()
+  await expect(restore).toBeHidden()
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('p.status')).toContainText(`from ${file.suggestedFilename()}`)
+  await menuCommand(page, 'File', 'Preferences')
+  await expect(td1s).toBeChecked()
+  await prefs.getByRole('button', { name: 'Done' }).click()
+
+  // A file that isn't a backup changes nothing and says why.
+  const notBackup = test.info().outputPath('not-a-backup.json')
+  fs.writeFileSync(notBackup, JSON.stringify({ format: 'spoolmark-filaments', version: '1.0', filaments: [] }))
+  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles(notBackup)
+  await expect(page.locator('p.status')).toContainText("Couldn't restore settings: Not a Spoolmark settings backup")
+  await expect(restore).toBeHidden()
   expect(errors).toEqual([])
 })

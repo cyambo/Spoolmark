@@ -106,6 +106,10 @@ work changes, start a new branch with a new name.
     `model/`, `images/`), `projectFile.ts` (parsing, defaults for older
     files), `autosave.ts`. The file format is described in
     `docs/project-format.md`.
+  - Settings backups: `settingsBackup.ts` (File › Back up all settings and
+    Restore settings…, one file holding every setting in `localStorage`),
+    described in `docs/settings-backup.md` with its schema. The layout and
+    notice keys components keep are in `layoutKeys.ts`.
   - Filament files: `myFilaments.ts` (My filaments in the browser),
     `filamentLibrary.ts` (its Export / Import file) and `openPrintTag.ts`
     with `cbor.ts` (one spool as an OpenPrintTag NFC tag file). Both formats
@@ -137,6 +141,12 @@ work changes, start a new branch with a new name.
   is Y-up (`modelUpAxis`). The 3MF prints file +Z up unless a print
   orientation is set (`effectivePrintUp`). The camera never moves: changing
   the view rotates the model group (`viewOrientation.ts`).
+- **Anything new kept in `localStorage`** goes into the settings backup:
+  add its key to a group in `settingsBackup.ts` (read, write to file, parse,
+  describe, restore) and to `docs/settings-backup.md` and its schema, raising
+  the backup's version as the project format's is raised.
+  `settingsBackup.test.ts` fails on a `spoolmark-*` / `spoolmark.*` key that
+  no group holds.
 - **New settings** that change matching or export go into the project
   (`buildProject` / `openProject` in `useAppStore.ts`, written by
   `projectToJson` and parsed with defaults in `projectFile.ts`), and into the

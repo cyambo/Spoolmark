@@ -33,8 +33,11 @@ export const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
 /** Seconds per filament change for the Export panel's estimate; unset = the printer's typical time. */
 export const CHANGE_SECONDS_KEY = 'spoolmark-change-seconds'
 
-export function loadChangeSeconds(): number | null {
-  const raw = localStorage.getItem(CHANGE_SECONDS_KEY)
+/** Where settings are kept: localStorage in the app, a stand-in in tests and backups. */
+type Store = Pick<Storage, 'getItem'>
+
+export function loadChangeSeconds(storage: Store = localStorage): number | null {
+  const raw = storage.getItem(CHANGE_SECONDS_KEY)
   if (raw == null || raw === '') return null
   const n = Number(raw)
   return Number.isFinite(n) ? clampChangeSeconds(n) : null
@@ -43,9 +46,13 @@ export function loadChangeSeconds(): number | null {
 /** After a stamp run of two or more: ask, always merge, or always keep separate. */
 export type StampGrouping = 'ask' | 'merge' | 'separate'
 
-export function loadStampGrouping(): StampGrouping {
-  const v = localStorage.getItem(STAMP_GROUP_KEY)
-  return v === 'merge' || v === 'separate' ? v : 'ask'
+export function isStampGrouping(v: unknown): v is StampGrouping {
+  return v === 'ask' || v === 'merge' || v === 'separate'
+}
+
+export function loadStampGrouping(storage: Store = localStorage): StampGrouping {
+  const v = storage.getItem(STAMP_GROUP_KEY)
+  return isStampGrouping(v) ? v : 'ask'
 }
 
 /** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
@@ -53,16 +60,20 @@ export function loadStampGrouping(): StampGrouping {
 /** Chosen printer id per slicer target (the slicers offer different printers). */
 export type PrinterChoice = Partial<Record<SlicerTarget, string>>
 
-export function loadPrinterChoice(): PrinterChoice {
+/** A printer choice from stored or backed-up JSON; null when it isn't an object. */
+export function sanitizePrinterChoice(raw: unknown): PrinterChoice | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out: PrinterChoice = {}
+  for (const slicer of SLICER_TARGETS) {
+    const id = (raw as Record<string, unknown>)[slicer]
+    if (typeof id === 'string') out[slicer] = id
+  }
+  return out
+}
+
+export function loadPrinterChoice(storage: Store = localStorage): PrinterChoice {
   try {
-    const raw = JSON.parse(localStorage.getItem(PRINTER_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: PrinterChoice = {}
-    for (const slicer of SLICER_TARGETS) {
-      const id = (raw as Record<string, unknown>)[slicer]
-      if (typeof id === 'string') out[slicer] = id
-    }
-    return out
+    return sanitizePrinterChoice(JSON.parse(storage.getItem(PRINTER_KEY) ?? '{}')) ?? {}
   } catch {
     return {}
   }
@@ -71,15 +82,19 @@ export function loadPrinterChoice(): PrinterChoice {
 /** Chosen filament setup (AMS, MMU3, …) id per printer id. */
 export type SetupChoice = Record<string, string>
 
-export function loadSetupChoice(): SetupChoice {
+/** A setup choice from stored or backed-up JSON; null when it isn't an object. */
+export function sanitizeSetupChoice(raw: unknown): SetupChoice | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out: SetupChoice = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string') out[k] = v
+  }
+  return out
+}
+
+export function loadSetupChoice(storage: Store = localStorage): SetupChoice {
   try {
-    const raw = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as unknown
-    if (!raw || typeof raw !== 'object') return {}
-    const out: SetupChoice = {}
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof v === 'string') out[k] = v
-    }
-    return out
+    return sanitizeSetupChoice(JSON.parse(storage.getItem(SETUP_KEY) ?? '{}')) ?? {}
   } catch {
     return {}
   }
@@ -92,30 +107,46 @@ export function resolveSetup(printer: PrinterProfile, choice: SetupChoice, count
   return findSetup(printer, id) ?? defaultSetup(printer, count)
 }
 
-export function loadNozzle(): number {
-  const v = Number(localStorage.getItem(NOZZLE_KEY))
-  return (NOZZLE_OPTIONS_MM as readonly number[]).includes(v) ? v : DEFAULT_NOZZLE_MM
+export function isNozzleOption(v: unknown): v is number {
+  return (NOZZLE_OPTIONS_MM as readonly unknown[]).includes(v)
 }
 
-export function loadLayerHeight(): number {
-  const raw = localStorage.getItem(LAYER_HEIGHT_KEY)
+export function loadNozzle(storage: Store = localStorage): number {
+  const v = Number(storage.getItem(NOZZLE_KEY))
+  return isNozzleOption(v) ? v : DEFAULT_NOZZLE_MM
+}
+
+export function loadLayerHeight(storage: Store = localStorage): number {
+  const raw = storage.getItem(LAYER_HEIGHT_KEY)
   return raw == null ? DEFAULT_LAYER_HEIGHT_MM : clampLayerHeight(Number(raw))
 }
 
-export function loadFilaments(): Filament[] {
+export function loadMixSublayers(storage: Store = localStorage): boolean {
+  return storage.getItem(SUBLAYERS_KEY) === '1'
+}
+
+/**
+ * Loaded filaments from stored or backed-up JSON, made safe; null when there
+ * are fewer than MIN_FILAMENTS usable ones.
+ */
+export function sanitizeLoadedFilaments(raw: unknown): Filament[] | null {
+  const parsed = sanitizeFilaments(raw)
+  if (parsed.length < MIN_FILAMENTS) return null
+  return resizeFilaments(parsed, Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, parsed.length)))
+}
+
+export function loadFilaments(storage: Store = localStorage): Filament[] {
   try {
-    const raw = localStorage.getItem(FILAMENT_KEY)
+    const raw = storage.getItem(FILAMENT_KEY)
     if (!raw) return starterFilaments()
-    const parsed = sanitizeFilaments(JSON.parse(raw))
-    if (parsed.length < 2) return starterFilaments()
-    return resizeFilaments(parsed, Math.min(MAX_FILAMENTS, Math.max(MIN_FILAMENTS, parsed.length)))
+    return sanitizeLoadedFilaments(JSON.parse(raw)) ?? starterFilaments()
   } catch {
     return starterFilaments()
   }
 }
 
-export function loadSlicerTarget(): SlicerTarget {
-  const v = localStorage.getItem(SLICER_KEY)
+export function loadSlicerTarget(storage: Store = localStorage): SlicerTarget {
+  const v = storage.getItem(SLICER_KEY)
   return isSlicerTarget(v) ? v : 'orca'
 }
 

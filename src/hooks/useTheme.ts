@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { THEME_KEY, themePreference, type ThemePreference } from '../lib/preferences'
 
-/** What the user picked: follow the browser/OS setting, or force one. */
-export type ThemePreference = 'system' | 'light' | 'dark'
+export { THEME_KEY, type ThemePreference }
 export type ResolvedTheme = 'light' | 'dark'
 
-export const THEME_KEY = 'spoolmark.theme'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-function readPreference(): ThemePreference {
-  try {
-    const v = localStorage.getItem(THEME_KEY)
-    if (v === 'light' || v === 'dark' || v === 'system') return v
-  } catch {
-    // Storage blocked: fall back to the system setting.
-  }
-  return 'system'
-}
+const readPreference = (): ThemePreference => themePreference()
 
 function subscribeSystem(onChange: () => void): () => void {
   const mq = window.matchMedia?.(DARK_QUERY)

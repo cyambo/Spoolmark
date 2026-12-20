@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
+import type { SettingsBackup } from '../lib/settingsBackup'
 import { SLICER_NAMES, SLICER_TARGETS, type Filament, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
 import {
   copyStickerName,
@@ -652,14 +653,16 @@ export function useAppStore() {
     if (gone) setStatus(`Deleted custom printer: ${gone.name}`)
   }
 
-  const setNozzleMm = useCallback(
-    (mm: number) => {
+  /**
+   * Change the nozzle without recording an undo step, and say how many
+   * stickers' Detail followed it. Detail follows the nozzle: stickers still at
+   * the old nozzle's default (half a line, or a whole line in older projects)
+   * move to the new one's. Ones set by hand stay.
+   */
+  const applyNozzle = useCallback(
+    (mm: number): number => {
       const old = nozzleMm
-      recordSettings('nozzle')
       setNozzleMmState(mm)
-      // Detail follows the nozzle: stickers still at the old nozzle's
-      // default (half a line, or a whole line in older projects) move to the
-      // new one's. Ones set by hand stay.
       let followed = 0
       commitStickers(
         (prev) =>
@@ -673,11 +676,20 @@ export function useAppStore() {
           }),
         { record: false },
       )
+      return followed
+    },
+    [nozzleMm, commitStickers],
+  )
+
+  const setNozzleMm = useCallback(
+    (mm: number) => {
+      recordSettings('nozzle')
+      const followed = applyNozzle(mm)
       setStatus(
         `Nozzle ${mm} mm${followed ? ` · Detail follows it on ${followed} sticker${followed === 1 ? '' : 's'}` : ''}`,
       )
     },
-    [nozzleMm, commitStickers, recordSettings],
+    [applyNozzle, recordSettings],
   )
 
   const resolvedBaseFilamentId =
@@ -1735,6 +1747,37 @@ export function useAppStore() {
     [],
   )
 
+
+  /**
+   * Put back the printer, filament and My filaments parts of a settings
+   * backup (File › Restore settings…), as one undo step for what undo covers
+   * (filaments, slicer, printer, setup, nozzle, layer settings). Groups and
+   * fields the backup doesn't hold stay as they are. The open project keeps
+   * its model and stickers.
+   */
+  const restoreSettings = (backup: SettingsBackup) => {
+    recordSettings('restoreSettings')
+    const p = backup.printer
+    if (p) {
+      if (p.customPrinters) setCustomPrinters(p.customPrinters)
+      if (p.slicer) setSlicerTargetState(p.slicer)
+      if (p.printers) setPrinterChoice(p.printers)
+      if (p.filamentSetups) setSetupChoice(p.filamentSetups)
+      if (p.nozzleMm != null) applyNozzle(p.nozzleMm)
+      if (p.layerHeightMm != null) setLayerHeightState(clampLayerHeight(p.layerHeightMm))
+      if (p.mixSublayers != null) setMixSublayers(p.mixSublayers)
+      if (p.changeSeconds !== undefined) setChangeSecondsSetting(p.changeSeconds)
+      if (p.savedPrinters) setSavedPrinters(p.savedPrinters)
+      setPrinterUndo(null)
+    }
+    const f = backup.filaments
+    if (f?.loaded) setFilaments(f.loaded)
+    if (f?.confirmed) confirmFilaments()
+    if (f && f.objectFilamentId !== undefined) setBaseFilamentIdState(f.objectFilamentId)
+    if (backup.myFilaments) setMyFilaments(backup.myFilaments)
+    if (backup.preferences?.stampGrouping) setStampGrouping(backup.preferences.stampGrouping)
+  }
+
   return {
     slicerTarget,
     setSlicerTarget,
@@ -1764,6 +1807,7 @@ export function useAppStore() {
     resolveMergeOffer,
     stampGrouping,
     setStampGrouping,
+    restoreSettings,
     mergeStickers,
     ungroupSticker,
     groupStickerWith,

@@ -87,6 +87,24 @@ export function hiddenSlicers(storage: Storage | null = safeStorage()): readonly
   return list
 }
 
+/**
+ * Hide exactly these slicers (a restored backup). Unknown names are dropped,
+ * and hiding them all is refused, as one at a time.
+ */
+export function setHiddenSlicers(list: readonly SlicerTarget[], storage: Storage | null = safeStorage()): boolean {
+  const next = SLICER_TARGETS.filter((t) => list.includes(t))
+  if (next.length >= SLICER_TARGETS.length) return false
+  try {
+    if (next.length) storage?.setItem(HIDDEN_SLICERS_KEY, JSON.stringify(next))
+    else storage?.removeItem(HIDDEN_SLICERS_KEY)
+    hiddenSession = storage ? null : next
+  } catch {
+    hiddenSession = next
+  }
+  for (const fn of listeners) fn()
+  return true
+}
+
 /** Show or hide one slicer. Hiding the last one shown is refused. */
 export function setSlicerShown(
   target: SlicerTarget,
@@ -162,4 +180,23 @@ export function setTagReaderEnabled(enabled: boolean, storage: Storage | null = 
     tagReaderSession = enabled
   }
   for (const fn of listeners) fn()
+}
+
+/** What the user picked: follow the browser/OS setting, or force one (View › Theme). */
+export type ThemePreference = 'system' | 'light' | 'dark'
+
+export const THEME_KEY = 'spoolmark.theme'
+
+export function isThemePreference(v: unknown): v is ThemePreference {
+  return v === 'system' || v === 'light' || v === 'dark'
+}
+
+export function themePreference(storage: Pick<Storage, 'getItem'> | null = safeStorage()): ThemePreference {
+  try {
+    const v = storage?.getItem(THEME_KEY)
+    return isThemePreference(v) ? v : 'system'
+  } catch {
+    // Storage blocked: fall back to the system setting.
+    return 'system'
+  }
 }
