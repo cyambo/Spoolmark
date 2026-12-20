@@ -15,8 +15,14 @@ import {
   findLoadedFilament,
   findMyFilament,
   myFilamentState,
-  myFilamentsFile,
 } from '../../lib/myFilaments'
+import {
+  LIBRARY_FILE_NAME,
+  LIBRARY_MIME,
+  readFilamentFile,
+  serializeFilamentLibrary,
+} from '../../lib/filamentLibrary'
+import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
@@ -473,22 +479,40 @@ export function FilamentSettings({
             store.setStatus(`Removed ${entry.name} from My filaments`)
           },
           onExport: () => {
-            const json = JSON.stringify(myFilamentsFile(store.myFilaments), null, 2)
-            downloadBlob(new Blob([json], { type: 'application/json' }), 'my-filaments.json')
-            store.setStatus(`Exported ${store.myFilaments.length} filaments`)
+            const json = serializeFilamentLibrary(store.myFilaments)
+            downloadBlob(new Blob([json], { type: LIBRARY_MIME }), LIBRARY_FILE_NAME)
+            const n = store.myFilaments.length
+            store.setStatus(`Exported ${n} ${n === 1 ? 'filament' : 'filaments'}`)
+          },
+          onExportTag: (entry) => {
+            try {
+              const bytes = filamentToOpenPrintTag(entry)
+              downloadBlob(
+                new Blob([bytes as BlobPart], { type: 'application/octet-stream' }),
+                openPrintTagFileName(entry),
+              )
+              store.setStatus(`Exported ${entry.name} as an OpenPrintTag file`)
+            } catch (err) {
+              store.setStatus(err instanceof Error ? err.message : `Could not export ${entry.name}`)
+            }
           },
           onImport: (file) => {
             void file
-              .text()
-              .then((text) => {
-                const n = store.importMyFilaments(JSON.parse(text))
+              .arrayBuffer()
+              .then((buffer) => {
+                const read = readFilamentFile(new Uint8Array(buffer))
+                const n = store.importMyFilaments(read.filaments)
                 store.setStatus(
-                  n
-                    ? `Imported ${n} ${n === 1 ? 'filament' : 'filaments'} into My filaments`
-                    : `${file.name} has no filaments to import`,
+                  read.kind === 'openprinttag'
+                    ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
+                    : n
+                      ? `Imported ${n} ${n === 1 ? 'filament' : 'filaments'} into My filaments`
+                      : `${file.name} has no filaments to import`,
                 )
               })
-              .catch(() => store.setStatus(`${file.name} isn't a My filaments file`))
+              .catch((err: unknown) =>
+                store.setStatus(`${file.name}: ${err instanceof Error ? err.message : 'could not import it'}`),
+              )
           },
         }}
       />

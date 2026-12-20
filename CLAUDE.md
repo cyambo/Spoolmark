@@ -106,6 +106,10 @@ work changes, start a new branch with a new name.
     `model/`, `images/`), `projectFile.ts` (parsing, defaults for older
     files), `autosave.ts`. The file format is described in
     `docs/project-format.md`.
+  - Filament files: `myFilaments.ts` (My filaments in the browser),
+    `filamentLibrary.ts` (its Export / Import file) and `openPrintTag.ts`
+    with `cbor.ts` (one spool as an OpenPrintTag NFC tag file). Both formats
+    are described in `docs/filament-library.md`.
   - Shared numbers: `limits.ts` (filament and mix counts, the print alpha
     cutoff). Use them rather than repeating the values.
 - `src/types.ts`: `Sticker`, `Filament`, `FilamentMix`. Fields have doc

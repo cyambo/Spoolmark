@@ -15,20 +15,16 @@ export const MY_FILAMENTS_KEY = 'spoolmark-my-filaments'
 /** Most entries kept; more are dropped on save and import. */
 export const MAX_MY_FILAMENTS = 300
 
-/** The JSON file Export writes and Import reads. */
-export type MyFilamentsFile = {
-  app: 'spoolmark'
-  kind: 'my-filaments'
-  version: 1
-  filaments: MyFilament[]
-}
-
 /** Library entries are matched by name, trimmed and case insensitive. */
 export function myFilamentKey(f: Pick<Filament, 'name'>): string {
   return f.name.trim().toLowerCase()
 }
 
-/** Entries from storage or an imported file; unnamed or unusable ones are dropped. */
+/**
+ * Entries from storage or an imported file (filamentLibrary.ts reads the
+ * file); unnamed or unusable ones are dropped, and a repeated name keeps its
+ * first entry.
+ */
 export function sanitizeMyFilaments(raw: unknown): MyFilament[] {
   const list =
     raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -121,10 +117,6 @@ export function findLoadedFilament(
       myFilamentKey(f) === myFilamentKey(entry) &&
       f.color.toUpperCase() === entry.color.toUpperCase(),
   )
-}
-
-export function myFilamentsFile(list: readonly MyFilament[]): MyFilamentsFile {
-  return { app: 'spoolmark', kind: 'my-filaments', version: 1, filaments: [...list] }
 }
 
 /** One line for an entry: colour, TD, material and brand. */

@@ -660,9 +660,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Export and import</dt>
           <dd>
-            <strong>Export…</strong> downloads <code>my-filaments.json</code>, to back it up or
-            move it to another browser or computer. <strong>Import…</strong> adds the spools in
-            such a file, replacing any saved under the same name.
+            <strong>Export…</strong> downloads <code>my-filaments.json</code>, a filament library
+            file with every saved spool and its TD, material and brand, to back it up or move it to
+            another browser or computer. <strong>Import…</strong> adds the spools in such a file,
+            replacing any saved under the same name; files exported by earlier versions of
+            Spoolmark import too.
+          </dd>
+          <dt>OpenPrintTag</dt>
+          <dd>
+            <strong>⤓</strong> next to a spool downloads it as an OpenPrintTag file (
+            <code>.bin</code>): the data for an NFC tag on the spool, in the open standard Prusa
+            started, to write onto a tag or open in another tool that reads
+            OpenPrintTag. It holds the name, brand, material, colour and TD, plus
+            Spoolmark's own details in the tag's vendor fields. <strong>Import…</strong> also
+            takes an OpenPrintTag file, such as one read from a spool's tag, and adds that spool.
           </dd>
         </dl>
       )

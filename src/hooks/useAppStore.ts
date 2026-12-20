@@ -98,7 +98,6 @@ import {
 import {
   loadMyFilaments,
   MY_FILAMENTS_KEY,
-  sanitizeMyFilaments,
   upsertMyFilaments,
   filamentsToSave,
   type MyFilament,
@@ -844,9 +843,12 @@ export function useAppStore() {
     setMyFilaments((prev) => prev.filter((m) => m.id !== id))
   }, [])
 
-  /** Merge filaments from an exported My filaments file. Returns how many it read. */
-  const importMyFilaments = useCallback((raw: unknown) => {
-    const read = sanitizeMyFilaments(raw)
+  /**
+   * Merge filaments read from a filament library or OpenPrintTag file
+   * (filamentLibrary.ts); one already saved under a name is updated. Returns
+   * how many it read.
+   */
+  const importMyFilaments = useCallback((read: readonly Filament[]) => {
     if (read.length) setMyFilaments((prev) => upsertMyFilaments(prev, read))
     return read.length
   }, [])

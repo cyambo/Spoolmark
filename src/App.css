@@ -607,6 +607,17 @@ input[type='color'] {
   color: var(--accent);
 }
 
+/* Swatch, name and details, then Add (and, in the Filaments panel, export
+   as an OpenPrintTag file and remove). */
+.my-filament-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.my-filament-list li.managed {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: 0.25rem;
+}
+
 .my-filament-list .filament-info .meta {
   overflow: hidden;
   text-overflow: ellipsis;

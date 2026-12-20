@@ -252,6 +252,9 @@ Each entry in `filaments`:
 | `material` | string | "PLA", "Silk PLA", "PETG-CF" and so on. Missing means PLA. |
 | `brand` | string | Missing means Generic. |
 
+A [filament library file](filament-library.md) holds a list of these
+entries, and Spoolmark's **My filaments** exports and imports one.
+
 The app keeps between 2 and 16 filaments (`limits.ts`). When a project has
 fewer it adds starter filaments, and when it has more it keeps the first 16.
 An empty list opens with the starter filaments.

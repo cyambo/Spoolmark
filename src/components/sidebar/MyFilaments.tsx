@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { FILAMENT_FILE_ACCEPT } from '../../lib/filamentLibrary'
 import {
   findLoadedFilament,
   myFilamentSummary,
@@ -28,14 +29,19 @@ type Manage = {
   /** Save every loaded filament to My filaments. */
   onSaveAll: () => void
   onRemove: (entry: MyFilament) => void
+  /** Download the whole list as a filament library file. */
   onExport: () => void
+  /** Download one entry as an OpenPrintTag file. */
+  onExportTag: (entry: MyFilament) => void
+  /** Read a filament library or OpenPrintTag file into the list. */
   onImport: (file: File) => void
 }
 
 /**
  * My filaments: the user's own spools, kept in this browser. Opens a list to
  * add (or Use) one in this project; in the Filaments panel it also saves,
- * removes, exports and imports them.
+ * removes, exports and imports them: the list as a filament library file,
+ * one spool as an OpenPrintTag file.
  */
 export function MyFilamentsPicker({
   entries,
@@ -130,6 +136,17 @@ export function MyFilamentsPicker({
                       <button
                         type="button"
                         className="btn ghost icon"
+                        aria-label={`Export ${m.name} as an OpenPrintTag file`}
+                        title="Export as an OpenPrintTag file (.bin), for an NFC tag on the spool"
+                        onClick={() => manage.onExportTag(m)}
+                      >
+                        ⤓
+                      </button>
+                    )}
+                    {manage && (
+                      <button
+                        type="button"
+                        className="btn ghost icon"
                         aria-label={`Remove ${m.name} from My filaments`}
                         title="Remove from My filaments"
                         onClick={() => {
@@ -166,16 +183,23 @@ export function MyFilamentsPicker({
                 className="btn ghost"
                 disabled={!entries.length}
                 onClick={manage.onExport}
+                title="Save My filaments as a filament library file (.json)"
               >
                 Export…
               </button>
-              <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => fileRef.current?.click()}
+                title="Add filaments from a filament library file (.json) or an OpenPrintTag file (.bin)"
+              >
                 Import…
               </button>
               <input
                 ref={fileRef}
                 type="file"
-                accept=".json,application/json"
+                aria-label="Import filaments"
+                accept={FILAMENT_FILE_ACCEPT}
                 hidden
                 onChange={(e) => {
                   const file = e.target.files?.[0]
