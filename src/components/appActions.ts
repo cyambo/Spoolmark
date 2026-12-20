@@ -3,7 +3,7 @@ import { clearAutosave } from '../lib/autosave'
 import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
 import { downloadProject } from '../lib/projectArchive'
 import { clearSpoolmarkStorage } from '../lib/resetApp'
-import { downloadBlob } from '../lib/exportGlb'
+import { downloadBlob } from '../lib/download'
 import { readSettings, serializeSettings, settingsFileName, SETTINGS_MIME } from '../lib/settingsBackup'
 
 /**

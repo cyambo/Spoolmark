@@ -7,8 +7,6 @@ import {
   stickersWithPrintIssues,
 } from '../../hooks/useStickerCheck'
 import { autoOrient, describeUp, type Vec3 } from '../../lib/printOrientation'
-import { exportPrintable3mf } from '../../lib/export3mf'
-import { exportPrintableGlb } from '../../lib/exportGlb'
 import { modelBaseName } from '../../lib/loadModelGeometry'
 import { printerPresetName } from '../../lib/printerProfiles'
 import { modelUpAxis } from '../../lib/stickerFrame'
@@ -73,6 +71,8 @@ export function ExportPanel({
       }
       const slicerLabel = SLICER_NAMES[store.slicerTarget]
       store.setStatus(`Building 3MF for ${slicerLabel}…`)
+      // The exporters (and Manifold's loader) load on first use, not with the page.
+      const { exportPrintable3mf } = await import('../../lib/export3mf')
       const result = await exportPrintable3mf({
         baseGeometry: geometry,
         baseName: `${baseName}_base`,
@@ -166,6 +166,7 @@ export function ExportPanel({
     try {
       store.setStatus('Building full-color GLB…')
       const baseName = modelBaseName(store.modelName, 'model')
+      const { exportPrintableGlb } = await import('../../lib/exportGlb')
       const glb = await exportPrintableGlb({
         baseGeometry: geometry,
         baseColor: objectFilament?.color ?? '#D8D2C8',
