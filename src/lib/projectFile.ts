@@ -1,8 +1,25 @@
 import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerText } from '../types'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
-import { normalizeStickerMode, stickerUpVector, uprightRotation } from './stickerFrame'
+import {
+  MAX_THICKNESS_MM,
+  MIN_THICKNESS_MM,
+  normalizeStickerMode,
+  stickerUpVector,
+  uprightRotation,
+} from './stickerFrame'
 import { normalizeAdjust } from './imageAdjust'
+import {
+  CELL_MM_MAX,
+  CELL_MM_MIN,
+  INSET_MM_MAX,
+  INSET_MM_MIN,
+  MAX_MIX_COLORS,
+  WRAP_DEG_MAX,
+  WRAP_DEG_MIN,
+} from './limits'
+import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
+import { MAX_CHAMFER_MM } from './stickerProjection'
 
 /**
  * The project file format, as written. docs/project-format.md is its spec.
@@ -44,6 +61,28 @@ function isVec3(v: unknown): v is [number, number, number] {
 
 function isPositive(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n > 0
+}
+
+/**
+ * A number from a file, clamped to the range the app's controls allow, or
+ * undefined when it isn't a finite number. The spec lists these ranges, so
+ * a hand-written or foreign file can't push a setting where the app never
+ * puts it.
+ */
+function clampNumber(v: unknown, min: number, max: number): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined
+  return Math.min(max, Math.max(min, v))
+}
+
+/** A setting where 0 or less means off: undefined then, otherwise clamped. */
+function clampOptional(v: unknown, min: number, max: number): number | undefined {
+  return isPositive(v) ? clampNumber(v, min, max) : undefined
+}
+
+/** A whole-number setting where 0 means off (Smoothing passes). */
+function roundedOptional(v: unknown, max: number): number | undefined {
+  const n = clampNumber(v, 0, max)
+  return n !== undefined && Math.round(n) > 0 ? Math.round(n) : undefined
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -252,18 +291,18 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       width: s.widthMm,
       height: s.heightMm,
       mode: normalizeStickerMode(s.mode),
-      raiseMm: isPositive(s.raiseMm) ? s.raiseMm : 0.4,
-      insetMm: isPositive(s.insetMm) ? s.insetMm : undefined,
-      maxColors: typeof s.maxColors === 'number' ? s.maxColors : 8,
-      wrapDeg: typeof s.wrapDeg === 'number' ? s.wrapDeg : 110,
+      raiseMm: clampOptional(s.raiseMm, MIN_THICKNESS_MM, MAX_THICKNESS_MM) ?? 0.4,
+      insetMm: clampOptional(s.insetMm, INSET_MM_MIN, INSET_MM_MAX),
+      maxColors: Math.round(clampNumber(s.maxColors, 1, MAX_MIX_COLORS) ?? 8),
+      wrapDeg: clampNumber(s.wrapDeg, WRAP_DEG_MIN, WRAP_DEG_MAX) ?? 110,
       mapping: s.mapping === 'wrap' ? 'wrap' : 'project',
       noWrapBack: s.noWrapBack === true ? true : undefined,
-      cellMm: typeof s.cellMm === 'number' ? s.cellMm : undefined,
-      smoothing: typeof s.smoothing === 'number' && s.smoothing > 0 ? s.smoothing : undefined,
-      speckMm2: typeof s.speckMm2 === 'number' && s.speckMm2 > 0 ? s.speckMm2 : undefined,
+      cellMm: clampOptional(s.cellMm, CELL_MM_MIN, CELL_MM_MAX),
+      smoothing: roundedOptional(s.smoothing, MAX_SMOOTHING),
+      speckMm2: clampOptional(s.speckMm2, 0, MAX_SPECK_MM2),
       adjust: normalizeAdjust(isRecord(s.adjust) ? (s.adjust as ImageAdjust) : undefined),
       levelTop: s.levelTop === true ? true : undefined,
-      chamferMm: typeof s.chamferMm === 'number' && s.chamferMm > 0 ? s.chamferMm : undefined,
+      chamferMm: clampOptional(s.chamferMm, 0, MAX_CHAMFER_MM),
       colorPins: sanitizeColorPins(s.colorPins),
       solidFilamentId:
         typeof s.solidFilamentId === 'string' && s.solidFilamentId ? s.solidFilamentId : undefined,

@@ -43,7 +43,15 @@ import {
   type OpenHelp,
 } from './ui'
 import { MOD_KEY } from './uiState'
-import { MAX_MIX_COLORS } from '../../lib/limits'
+import {
+  CELL_MM_MAX,
+  CELL_MM_MIN,
+  INSET_MM_MAX,
+  INSET_MM_MIN,
+  MAX_MIX_COLORS,
+  WRAP_DEG_MAX,
+  WRAP_DEG_MIN,
+} from '../../lib/limits'
 import { groupCandidates } from '../../lib/stickerGroups'
 import { ADJUST_MAX, isNeutralAdjust, normalizeAdjust, stickerAdjust } from '../../lib/imageAdjust'
 
@@ -327,8 +335,8 @@ function SurfaceSection({
         <SliderField
           label={`Edge cut-off (${sticker.wrapDeg ?? 110}°)`}
           value={sticker.wrapDeg ?? 110}
-          min={45}
-          max={180}
+          min={WRAP_DEG_MIN}
+          max={WRAP_DEG_MAX}
           step={1}
           onStart={() => store.checkpointHistory()}
           onChange={(v) => store.updateSticker(sticker.id, { wrapDeg: v })}
@@ -378,8 +386,8 @@ function HeightSection({
         <SliderField
           label="Flush depth (mm)"
           value={stickerInsetMm(sticker)}
-          min={0.2}
-          max={2}
+          min={INSET_MM_MIN}
+          max={INSET_MM_MAX}
           step={0.05}
           onStart={record}
           onChange={(v) => store.updateSticker(sticker.id, { insetMm: v })}
@@ -560,8 +568,8 @@ function ColourSection({
         <SliderField
           label={`Detail (${cellMm.toFixed(2)} mm cells)`}
           value={cellMm}
-          min={0.1}
-          max={2}
+          min={CELL_MM_MIN}
+          max={CELL_MM_MAX}
           step={0.05}
           onStart={() => store.checkpointHistory()}
           onChange={(v) => store.updateSticker(sticker.id, { cellMm: v })}
