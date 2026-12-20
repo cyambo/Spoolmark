@@ -152,7 +152,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             (<strong>W</strong>, <strong>D</strong>, <strong>H</strong>) as it prints (in its print
             orientation). Type a new width, depth or height, or a <strong>Scale (%)</strong>, and
             press <kbd>Enter</kbd> to resize the whole model evenly, or step one by 1 with its ▲ ▼
-            buttons or the arrow keys (<kbd>Shift</kbd> for 10); <strong>100 %</strong> puts it back to the size in the file. Size matters: the
+            buttons or the arrow keys (<kbd>Shift</kbd> for 10). Clicking a number also opens a
+            slider from 10 % to 1000 % of the file's size, applied when you let go; <strong>100 %</strong> puts it back to the size in the file. Size matters: the
             nozzle, sticker Detail and heights are real millimetres, so a smaller model gets fewer
             colour cells per sticker and finer features become harder to print. Stickers move and
             resize with the model, so each stays where it was; thicknesses and Detail stay as they
@@ -349,8 +350,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>W</strong> and <strong>H</strong> (width and height) are in mm, measured
-            before the sticker bends round curves. Type a size, or step it by 1 mm with the ▲ ▼
-            buttons or the arrow keys (<kbd>Shift</kbd> for 10 mm). The padlock between them locks
+            before the sticker bends round curves. Type a size, step it by 1 mm with the ▲ ▼
+            buttons or the arrow keys (<kbd>Shift</kbd> for 10 mm), or click the number for a
+            slider below it. The padlock between them locks
             the aspect, so changing one scales the other. <kbd>[</kbd> <kbd>]</kbd> shrink and
             grow the selected sticker.
           </li>

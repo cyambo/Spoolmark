@@ -147,6 +147,12 @@ export function ModelPanel({
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 const AXES = ['Width', 'Depth', 'Height'] as const
+/**
+ * The size sliders cover 10 %–1000 % of the size in the file, by ratio: the
+ * full 1 %–10 000 % that typing allows would make each slider pixel a big jump.
+ */
+const SLIDER_SCALE_MIN = 0.1
+const SLIDER_SCALE_MAX = 10
 
 /**
  * Model size as it prints (in its print orientation) and its scale. Changing
@@ -172,6 +178,12 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
               value={round1(size[i])}
               min={0.1}
               max={Infinity}
+              slider={{
+                min: (size[i] / scale) * SLIDER_SCALE_MIN,
+                max: (size[i] / scale) * SLIDER_SCALE_MAX,
+                step: 0.1,
+                log: true,
+              }}
               applyOnCommit
               onChange={(mm) => setSize(i, mm)}
             />
@@ -188,6 +200,7 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
           value={scalePercent(scale)}
           min={MODEL_SCALE_MIN * 100}
           max={MODEL_SCALE_MAX * 100}
+          slider={{ min: SLIDER_SCALE_MIN * 100, max: SLIDER_SCALE_MAX * 100, step: 1, log: true }}
           applyOnCommit
           onChange={(pct) =>
             store.setModelScale(

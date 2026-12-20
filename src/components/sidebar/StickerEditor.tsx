@@ -229,6 +229,7 @@ function PlaceSection({
         height={sticker.height}
         min={SIZE_MIN}
         max={SIZE_MAX}
+        step={0.5}
         unit="mm"
         locked={lockAspect}
         onToggleLock={() => setLockAspect((v) => !v)}
