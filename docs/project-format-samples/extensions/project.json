@@ -1,0 +1,58 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "s1",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 12,
+      "heightMm": 12,
+      "extensions": {
+        "exampletool": {
+          "layer": "decals",
+          "priority": 2
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "exampletool": {
+      "createdWith": "Example Tool 3.1",
+      "tags": [
+        "sample",
+        "test"
+      ]
+    },
+    "othertool": true
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "validAgainstSchema": false,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "project.json"
+  ],
+  "project": {
+    "format": "spoolmark",
+    "version": "1.0",
+    "slicerTarget": "orca",
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "id": "white",
+        "name": "White",
+        "color": "#FFFFFF",
+        "source": "manual"
+      },
+      {
+        "id": "black",
+        "name": "Black",
+        "color": "#1A1A1A",
+        "source": "manual",
+        "brand": "Acme"
+      }
+    ],
+    "modelName": null,
+    "printUp": null,
+    "modelScale": 100,
+    "layerHeightMm": 0.6,
+    "stickers": [
+      {
+        "id": "big",
+        "name": "Sticker 1",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 12,
+        "heightMm": 12,
+        "mapping": "project",
+        "wrapDeg": 45,
+        "mode": "raise",
+        "raiseMm": 3,
+        "insetMm": 0.2,
+        "chamferMm": 3,
+        "maxColors": 32,
+        "cellMm": 0.1,
+        "smoothing": 3,
+        "adjust": {
+          "brightness": 100
+        },
+        "speckMm2": 2,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      {
+        "id": "off",
+        "name": "Sticker 2",
+        "position": [
+          0,
+          -10,
+          10
+        ],
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "widthMm": 8,
+        "heightMm": 8,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      }
+    ]
+  }
+}

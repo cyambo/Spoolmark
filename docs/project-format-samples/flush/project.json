@@ -1,0 +1,102 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "slicerTarget": "prusa",
+  "baseFilamentId": "white",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "logo",
+      "name": "Logo",
+      "imageFile": {
+        "path": "images/1.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        -10,
+        10
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 14,
+      "heightMm": 14,
+      "mapping": "project",
+      "wrapDeg": 90,
+      "mode": "inset",
+      "insetMm": 0.8,
+      "chamferMm": 0.3,
+      "maxColors": 2,
+      "cellMm": 0.2,
+      "smoothing": 2,
+      "speckMm2": 0.5,
+      "adjust": {
+        "contrast": 20,
+        "saturation": -10
+      },
+      "colorPins": {
+        "white:1.0000": "black:1.0000"
+      },
+      "editor": {
+        "locked": true
+      }
+    },
+    {
+      "id": "solid",
+      "name": "Solid black",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        10,
+        10
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 8,
+      "heightMm": 8,
+      "mode": "raise",
+      "raiseMm": 0.4,
+      "levelTop": true,
+      "solidFilamentId": "black",
+      "editor": {
+        "hidden": true
+      }
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  },
+  "modelScale": 2
+}

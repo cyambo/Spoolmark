@@ -1,0 +1,536 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spoolmark.com/schemas/project-format-1.schema.json",
+  "title": "Spoolmark project file (project.json), format 1.x",
+  "description": "The project.json inside a .spoolmark zip, as docs/project-format.md specifies it. A file that passes is one a writer may write. Readers are more forgiving: they clamp numbers to the ranges below, drop stickers and filaments they can't use, and ignore fields they don't know, so a file that fails can still open. A 1.0 file may hold only the fields listed here (and anything inside extensions); a file of a later 1.x minor version may hold more.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "filaments",
+    "stickers"
+  ],
+  "properties": {
+    "format": {
+      "const": "spoolmark"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$",
+      "description": "\"<major>.<minor>\". This schema covers major version 1."
+    },
+    "slicerTarget": {
+      "enum": [
+        "orca",
+        "bambu",
+        "snapmaker",
+        "prusa"
+      ]
+    },
+    "baseFilamentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "filaments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/filament"
+      }
+    },
+    "stickers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sticker"
+      }
+    },
+    "modelName": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "modelFile": {
+      "$ref": "#/$defs/fileRef"
+    },
+    "printUp": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/nonZeroVec3"
+        }
+      ]
+    },
+    "modelScale": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 100
+    },
+    "layerHeightMm": {
+      "type": "number",
+      "minimum": 0.04,
+      "maximum": 0.6
+    },
+    "mixSublayers": {
+      "type": "boolean"
+    },
+    "extensions": {
+      "$ref": "#/$defs/extensions"
+    }
+  },
+  "if": {
+    "type": "object",
+    "properties": {
+      "version": {
+        "const": "1.0"
+      }
+    },
+    "required": [
+      "version"
+    ]
+  },
+  "then": {
+    "$ref": "#/$defs/projectFields1_0"
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "nonZeroVec3": {
+      "$ref": "#/$defs/vec3",
+      "not": {
+        "const": [
+          0,
+          0,
+          0
+        ]
+      },
+      "description": "A direction: must not be zero length."
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$"
+    },
+    "fileRef": {
+      "type": "object",
+      "required": [
+        "path",
+        "type"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[^/\\\\][^\\\\]*$",
+          "description": "The zip entry's name exactly: case matters, folders separated by /, no leading /."
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The entry's MIME type."
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "description": "Other tools' data, by tool name. Each value is up to that tool."
+    },
+    "filament": {
+      "type": "object",
+      "required": [
+        "color"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "source": {
+          "enum": [
+            "manual",
+            "td1s",
+            "filamentcolors"
+          ]
+        },
+        "td": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tdApprox": {
+          "const": true
+        },
+        "libraryId": {
+          "type": "number"
+        },
+        "libraryUrl": {
+          "type": "string"
+        },
+        "material": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "brand": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "dependentRequired": {
+        "tdApprox": [
+          "td"
+        ]
+      }
+    },
+    "imageType": {
+      "enum": [
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+        "image/svg+xml"
+      ]
+    },
+    "sticker": {
+      "type": "object",
+      "required": [
+        "id",
+        "imageFile",
+        "position",
+        "normal",
+        "widthMm",
+        "heightMm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "imageFile": {
+          "$ref": "#/$defs/fileRef",
+          "type": "object",
+          "properties": {
+            "type": {
+              "$ref": "#/$defs/imageType"
+            }
+          }
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "normal": {
+          "$ref": "#/$defs/nonZeroVec3"
+        },
+        "up": {
+          "$ref": "#/$defs/nonZeroVec3"
+        },
+        "widthMm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heightMm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "mapping": {
+          "enum": [
+            "project",
+            "wrap"
+          ]
+        },
+        "wrapDeg": {
+          "type": "number",
+          "minimum": 45,
+          "maximum": 180
+        },
+        "noWrapBack": {
+          "const": true
+        },
+        "mode": {
+          "enum": [
+            "raise",
+            "inset"
+          ]
+        },
+        "raiseMm": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3
+        },
+        "insetMm": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 2
+        },
+        "chamferMm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "levelTop": {
+          "const": true
+        },
+        "maxColors": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "cellMm": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 2
+        },
+        "smoothing": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "speckMm2": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "adjust": {
+          "$ref": "#/$defs/adjust"
+        },
+        "colorPins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Mix key the automatic match picked → mix key to print instead."
+        },
+        "solidFilamentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "editor": {
+          "$ref": "#/$defs/editor"
+        },
+        "extensions": {
+          "$ref": "#/$defs/extensions"
+        }
+      }
+    },
+    "adjust": {
+      "type": "object",
+      "properties": {
+        "brightness": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        },
+        "contrast": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        },
+        "saturation": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        }
+      }
+    },
+    "text": {
+      "type": "object",
+      "required": [
+        "text",
+        "fontSource",
+        "fontName"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "color": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "fontSource": {
+          "enum": [
+            "builtin",
+            "system",
+            "google",
+            "upload"
+          ]
+        },
+        "fontName": {
+          "type": "string"
+        }
+      }
+    },
+    "editor": {
+      "type": "object",
+      "properties": {
+        "hidden": {
+          "const": true
+        },
+        "locked": {
+          "const": true
+        }
+      }
+    },
+    "projectFields1_0": {
+      "type": "object",
+      "description": "Format 1.0 defines no other fields: anything a tool adds goes in extensions.",
+      "propertyNames": {
+        "enum": [
+          "format",
+          "version",
+          "slicerTarget",
+          "baseFilamentId",
+          "filaments",
+          "stickers",
+          "modelName",
+          "modelFile",
+          "printUp",
+          "modelScale",
+          "layerHeightMm",
+          "mixSublayers",
+          "extensions"
+        ]
+      },
+      "properties": {
+        "filaments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filamentFields1_0"
+          }
+        },
+        "stickers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stickerFields1_0"
+          }
+        },
+        "modelFile": {
+          "$ref": "#/$defs/fileRefFields1_0"
+        }
+      }
+    },
+    "filamentFields1_0": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "id",
+          "name",
+          "color",
+          "source",
+          "td",
+          "tdApprox",
+          "libraryId",
+          "libraryUrl",
+          "material",
+          "brand"
+        ]
+      }
+    },
+    "fileRefFields1_0": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "path",
+          "type"
+        ]
+      }
+    },
+    "stickerFields1_0": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "id",
+          "name",
+          "imageFile",
+          "position",
+          "normal",
+          "up",
+          "widthMm",
+          "heightMm",
+          "mapping",
+          "wrapDeg",
+          "noWrapBack",
+          "mode",
+          "raiseMm",
+          "insetMm",
+          "chamferMm",
+          "levelTop",
+          "maxColors",
+          "cellMm",
+          "smoothing",
+          "speckMm2",
+          "adjust",
+          "colorPins",
+          "solidFilamentId",
+          "groupId",
+          "text",
+          "editor",
+          "extensions"
+        ]
+      },
+      "properties": {
+        "imageFile": {
+          "$ref": "#/$defs/fileRefFields1_0"
+        },
+        "adjust": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "brightness",
+              "contrast",
+              "saturation"
+            ]
+          }
+        },
+        "text": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "text",
+              "color",
+              "bold",
+              "fontSource",
+              "fontName"
+            ]
+          }
+        },
+        "editor": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "hidden",
+              "locked"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

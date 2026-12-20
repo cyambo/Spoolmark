@@ -1,0 +1,157 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "model/cube.stl",
+    "project.json"
+  ],
+  "project": {
+    "format": "spoolmark",
+    "version": "1.0",
+    "slicerTarget": "orca",
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "id": "white",
+        "name": "White",
+        "color": "#FFFFFF",
+        "source": "manual"
+      },
+      {
+        "id": "black",
+        "name": "Black",
+        "color": "#1A1A1A",
+        "source": "manual"
+      }
+    ],
+    "modelName": "cube.stl",
+    "printUp": null,
+    "modelFile": {
+      "path": "model/cube.stl",
+      "type": "model/stl"
+    },
+    "stickers": [
+      {
+        "id": "top",
+        "name": "On the top face",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 10,
+        "heightMm": 10,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      {
+        "id": "front",
+        "name": "On the front face",
+        "position": [
+          0,
+          -10,
+          10
+        ],
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "up": [
+          1,
+          0,
+          0
+        ],
+        "widthMm": 10,
+        "heightMm": 10,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      {
+        "id": "side",
+        "name": "On the right face",
+        "position": [
+          10,
+          0,
+          10
+        ],
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 10,
+        "heightMm": 10,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      {
+        "id": "almost",
+        "name": "Up almost along the normal",
+        "position": [
+          10,
+          0,
+          10
+        ],
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 6,
+        "heightMm": 6,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "slicerTarget": "bambu",
+  "baseFilamentId": "white",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    },
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#C62828",
+      "source": "manual",
+      "td": 1.5,
+      "material": "PLA",
+      "brand": "Generic"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "band",
+      "name": "Band",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        -15,
+        20
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 40,
+      "heightMm": 10,
+      "mapping": "wrap",
+      "noWrapBack": true,
+      "mode": "raise",
+      "raiseMm": 0.6,
+      "maxColors": 4
+    }
+  ],
+  "modelName": "cylinder.stl",
+  "modelFile": {
+    "path": "model/cylinder.stl",
+    "type": "model/stl"
+  },
+  "printUp": [
+    0,
+    0,
+    1
+  ],
+  "layerHeightMm": 0.12,
+  "mixSublayers": true
+}

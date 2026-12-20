@@ -1,0 +1,49 @@
+{
+  "format": "spoolmark",
+  "version": "1.7",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF",
+      "finish": "matte"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "s1",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 12,
+      "heightMm": 12,
+      "glow": 0.5
+    }
+  ],
+  "objects": [
+    {
+      "name": "Part 1"
+    }
+  ]
+}

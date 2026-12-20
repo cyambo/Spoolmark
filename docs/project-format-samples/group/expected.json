@@ -1,0 +1,129 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "model/cube.stl",
+    "project.json"
+  ],
+  "project": {
+    "format": "spoolmark",
+    "version": "1.0",
+    "slicerTarget": "orca",
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "id": "white",
+        "name": "White",
+        "color": "#FFFFFF",
+        "source": "manual"
+      },
+      {
+        "id": "black",
+        "name": "Black",
+        "color": "#1A1A1A",
+        "source": "manual"
+      }
+    ],
+    "modelName": "cube.stl",
+    "printUp": null,
+    "modelFile": {
+      "path": "model/cube.stl",
+      "type": "model/stl"
+    },
+    "stickers": [
+      {
+        "id": "a",
+        "name": "Star 1",
+        "position": [
+          -5,
+          -10,
+          10
+        ],
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "widthMm": 4,
+        "heightMm": 4,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "groupId": "stars",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      {
+        "id": "b",
+        "name": "Star 2",
+        "position": [
+          5,
+          -10,
+          10
+        ],
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "widthMm": 4,
+        "heightMm": 4,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "groupId": "stars",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      {
+        "id": "c",
+        "name": "Alone",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 4,
+        "heightMm": 4,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      }
+    ]
+  }
+}

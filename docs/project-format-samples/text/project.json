@@ -1,0 +1,56 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "hello",
+      "name": "Hello",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 16,
+      "heightMm": 6,
+      "maxColors": 1,
+      "text": {
+        "text": "Hello",
+        "color": "#1A1A1A",
+        "bold": true,
+        "fontSource": "builtin",
+        "fontName": "Sans"
+      }
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  }
+}

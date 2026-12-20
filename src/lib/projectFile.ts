@@ -20,6 +20,7 @@ import {
 } from './limits'
 import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
 import { MAX_CHAMFER_MM } from './stickerProjection'
+import { dropSingletonGroups } from './stickerGroups'
 
 /**
  * The project file format, as written. docs/project-format.md is its spec.
@@ -162,6 +163,29 @@ export function sanitizeFilaments(raw: unknown): Filament[] {
 }
 
 /**
+ * A filament in file form: only the fields the format defines, with blank
+ * text fields and an approximate-TD flag without a TD left out, so what is
+ * written is what a reader keeps. Project files and filament library files
+ * (filamentLibrary.ts) both write filaments this way.
+ */
+export function filamentToJson(f: Filament): Record<string, unknown> {
+  const text = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined)
+  const td = isPositive(f.td) ? f.td : undefined
+  return {
+    id: f.id,
+    name: f.name,
+    color: HEX_COLOR.test(f.color.trim()) ? normalizeColor(f.color) : f.color,
+    source: f.source,
+    td,
+    tdApprox: td !== undefined && f.tdApprox ? true : undefined,
+    libraryId: typeof f.libraryId === 'number' && Number.isFinite(f.libraryId) ? f.libraryId : undefined,
+    libraryUrl: text(f.libraryUrl),
+    material: text(f.material),
+    brand: text(f.brand),
+  }
+}
+
+/**
  * A sticker in file form. The image's top is stored as a direction (`up`)
  * rather than the app's rotation, which is measured from an internal axis
  * choice (stickerBasis) that other tools shouldn't need to copy.
@@ -210,7 +234,7 @@ export function projectToJson(project: SpoolmarkProject): Record<string, unknown
     version: FORMAT_VERSION,
     slicerTarget: project.slicerTarget,
     baseFilamentId: project.baseFilamentId,
-    filaments: project.filaments,
+    filaments: project.filaments.map(filamentToJson),
     stickers: project.stickers.map(stickerToJson),
     modelName: project.modelName,
     modelDataUrl: project.modelDataUrl,
@@ -279,7 +303,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
-  const stickers = raw.stickers.filter(isFileSticker).map((s, i): Sticker => {
+  const read = raw.stickers.filter(isFileSticker).map((s, i): Sticker => {
     const editor = isRecord(s.editor) ? s.editor : {}
     return {
       id: s.id,
@@ -313,6 +337,9 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       extensions: parseExtensions(s.extensions),
     }
   })
+  // A group needs two stickers: one left on its own (its copies dropped or
+  // missing their images) is an ordinary sticker.
+  const stickers = dropSingletonGroups(read)
   const extensions = parseExtensions(raw.extensions)
   return {
     slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',

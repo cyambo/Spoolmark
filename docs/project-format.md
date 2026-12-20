@@ -12,7 +12,27 @@ tools can read and write it too. The code is the reference implementation:
 - `src/lib/stickerFrame.ts` and `src/lib/stickerProjection.ts` place stickers.
 
 Keep this page in step with them: any change to what a project file holds or
-how it is read updates this page in the same change.
+how it is read updates this page, the schema and the samples (below) in the
+same change.
+
+## Schema and samples
+
+- [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
+  (draft 2020-12) for `project.json`. It checks what a writer writes: the
+  required fields, the types, the ranges in the tables below and, in a 1.0
+  file, that nothing lies outside the format's fields and `extensions`. A
+  file of a later 1.x minor version may hold fields the schema doesn't know.
+  Readers are more forgiving than the schema, as this page says: they clamp
+  numbers, drop what they can't use and ignore what they don't know. So a
+  file that fails the schema can still open.
+- [`project-format-samples/`](project-format-samples/) holds sample projects,
+  each with what Spoolmark opens it as: which fields a reader keeps, the
+  defaults it fills in, what it clamps and drops, and what it refuses. Its
+  README lists them.
+
+Spoolmark's tests check that what it writes passes the schema, that the
+schema's ranges are the ones its reader clamps to, and that every sample opens
+as its `expected.json` says.
 
 ## The file
 
