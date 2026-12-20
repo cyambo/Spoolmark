@@ -4,7 +4,6 @@ import {
   filamentsToSave,
   findLoadedFilament,
   myFilamentState,
-  myFilamentsFile,
   sanitizeMyFilaments,
   upsertMyFilaments,
 } from './myFilaments'
@@ -50,9 +49,7 @@ assert.equal(upsertMyFilaments([], [{ ...white, name: '  ' }]).length, 0)
     list.map((f) => f.name),
     ['Bambu White', 'BLACK'],
   )
-  const file = JSON.parse(JSON.stringify(myFilamentsFile(list)))
-  assert.equal(file.kind, 'my-filaments')
-  assert.equal(sanitizeMyFilaments(file).length, 2)
+  assert.equal(sanitizeMyFilaments({ filaments: list }).length, 2)
   assert.deepEqual(sanitizeMyFilaments('nope'), [])
 }
 

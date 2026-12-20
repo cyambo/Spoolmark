@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spoolmark.com/schemas/filament-library-1.schema.json",
+  "title": "Spoolmark filament library file, format 1.x",
+  "description": "A filament library file, as docs/filament-library.md specifies it. Its filament entries are the project format's (project-format.schema.json). A 1.0 file may hold only the fields listed here (and anything inside extensions); a file of a later 1.x minor version may hold more.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "filaments"
+  ],
+  "properties": {
+    "format": {
+      "const": "spoolmark-filaments"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$",
+      "description": "\"<major>.<minor>\". This schema covers major version 1."
+    },
+    "filaments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "project-format-1.schema.json#/$defs/filament",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "extensions": {
+      "$ref": "project-format-1.schema.json#/$defs/extensions"
+    }
+  },
+  "if": {
+    "type": "object",
+    "properties": {
+      "version": {
+        "const": "1.0"
+      }
+    },
+    "required": [
+      "version"
+    ]
+  },
+  "then": {
+    "type": "object",
+    "propertyNames": {
+      "enum": [
+        "format",
+        "version",
+        "filaments",
+        "extensions"
+      ]
+    },
+    "properties": {
+      "filaments": {
+        "type": "array",
+        "items": {
+          "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+        }
+      }
+    }
+  }
+}

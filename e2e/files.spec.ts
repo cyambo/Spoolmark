@@ -1,6 +1,8 @@
 /**
- * Files other tools write: the project format's sample files open in the app
- * as their expected.json says (docs/project-format-samples/).
+ * Files other tools read and write: the project format's sample files open in
+ * the app as their expected.json says (docs/project-format-samples/), and My
+ * filaments moves spools in and out as filament library and OpenPrintTag
+ * files (docs/filament-library.md).
  */
 import { expect, test, type Page } from '@playwright/test'
 import { zipSync } from 'fflate'
@@ -65,5 +67,67 @@ test('the project format samples open as expected', async ({ page }) => {
       `${expected.project!.modelFile ? 'Loaded project' : 'Loaded project (re-upload model)'} · ${ids.length} sticker`,
     )
   }
+  expect(errors).toEqual([])
+})
+
+test('My filaments exports and imports library and OpenPrintTag files', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  page.on('dialog', (d) => void d.accept())
+  const panel = page.locator('[data-panel="filaments"]')
+  const status = page.locator('p.status')
+  await panel.getByRole('button', { name: 'My filaments (0)…' }).click()
+  await panel.getByRole('button', { name: 'Save all' }).click()
+  const list = panel.locator('.my-filament-list')
+  await expect(list.locator('li')).toHaveCount(3)
+
+  // Export…: the filament library file, with every spool.
+  const [exported] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Export…' }).click()])
+  expect(exported.suggestedFilename()).toBe('my-filaments.json')
+  const library = JSON.parse(fs.readFileSync(await exported.path(), 'utf8')) as {
+    format: string
+    version: string
+    filaments: { name: string; color: string }[]
+  }
+  expect(library.format).toBe('spoolmark-filaments')
+  expect(library.version).toBe('1.0')
+  expect(library.filaments.map((f) => f.name)).toEqual(['White', 'Black', 'Red'])
+
+  // ⤓: one spool as an OpenPrintTag file, 312 bytes of NFC-V tag memory.
+  const [tag] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Export Black as an OpenPrintTag file' }).click(),
+  ])
+  expect(tag.suggestedFilename()).toBe('Black.openprinttag.bin')
+  const tagBytes = fs.readFileSync(await tag.path())
+  expect(tagBytes.length).toBe(312)
+  expect(tagBytes[0]).toBe(0xe1)
+
+  // Remove Black, then Import… the tag brings it back.
+  await panel.getByRole('button', { name: 'Remove Black from My filaments' }).click()
+  await expect(list.locator('li')).toHaveCount(2)
+  const importInput = panel.getByLabel('Import filaments')
+  await importInput.setInputFiles({ name: 'Black.openprinttag.bin', mimeType: 'application/octet-stream', buffer: tagBytes })
+  await expect(status).toContainText('Imported Black from an OpenPrintTag file into My filaments')
+  await expect(list.locator('li')).toHaveCount(3)
+
+  // A tag from the OpenPrintTag specification's tests, and a library file with a new spool.
+  await importInput.setInputFiles('public/fixtures/openprinttag/spec-test-01.bin')
+  await expect(status).toContainText('Imported PLA Prusa Galaxy Black from an OpenPrintTag file')
+  await expect(list).toContainText('PLA Prusa Galaxy Black')
+  await expect(list).toContainText('Prusament')
+  const extra = { ...library, filaments: [{ name: 'Jayo Ivory', color: '#F2EAD3', td: 4.1, material: 'PLA' }] }
+  await importInput.setInputFiles({
+    name: 'more.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(extra)),
+  })
+  await expect(status).toContainText('Imported 1 filament into My filaments')
+  await expect(list.locator('li')).toHaveCount(5)
+
+  // Anything else says why it can't be read.
+  await importInput.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+  await expect(status).toContainText('notes.txt: Not an OpenPrintTag file')
+
   expect(errors).toEqual([])
 })
