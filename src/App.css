@@ -1107,6 +1107,35 @@ input[type='color'] {
   color: var(--muted);
 }
 
+.stepper-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.stepper-pop {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 20;
+  width: max(100%, 10rem);
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.stepper-pop input[type='range'] {
+  display: block;
+  width: 100%;
+}
+
+/* The rightmost field's slider opens leftwards so it stays in the sidebar. */
+.width-height-field:last-child .stepper-pop {
+  left: auto;
+  right: 0;
+}
+
 .stepper-number {
   display: grid;
   grid-template-columns: 1fr auto;
