@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ISSUES_NEW_URL } from '../lib/bugReport'
+import { MOBILE_NOTICE_SEEN_KEY, WELCOME_SEEN_KEY } from '../lib/layoutKeys'
 import { isMobileDevice } from '../lib/mobileDevice'
 
-const SEEN_KEY = 'spoolmark.alphaNoticeSeen'
-const MOBILE_SEEN_KEY = 'spoolmark.mobileNoticeSeen'
+const SEEN_KEY = WELCOME_SEEN_KEY
+const MOBILE_SEEN_KEY = MOBILE_NOTICE_SEEN_KEY
 
 function seen(key: string): boolean {
   try {

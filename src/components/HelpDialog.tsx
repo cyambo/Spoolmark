@@ -203,7 +203,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong> and{' '}
             <strong>Help</strong> menus float at the top left of the view. File opens and saves
-            models and projects and opens <strong>Preferences…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
+            models and projects and has <strong>Preferences…</strong>,{' '}
+            <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong> and the
             theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
             <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
@@ -627,7 +628,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             Your own library of spools, kept in this browser and shared by every project. Pick a
             saved spool into a project instead of typing or scanning it again. Clearing the
-            browser's site data clears it, so <strong>Export…</strong> it to keep a copy.
+            browser's site data clears it, so <strong>Export…</strong> it to keep a copy, or use{' '}
+            <strong>Back up all settings</strong> in the File menu, which keeps it with every other
+            setting.
           </dd>
           <dt>Saving</dt>
           <dd>
@@ -891,6 +894,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Theme</strong> switches between light and dark. <strong>Auto</strong> follows
             your browser or system setting; <strong>Light</strong> and <strong>Dark</strong> keep
             that look on this browser.
+          </li>
+          <li>
+            <strong>Back up all settings</strong> (File menu) downloads every setting Spoolmark keeps
+            in this browser as one file (<code>spoolmark-settings-</code> and the date,{' '}
+            <code>.json</code>): Preferences and the theme, the printer, slicer, nozzle and layer
+            settings with your saved and custom printers, the loaded filaments, My filaments, and
+            the panel layout and which first-visit notices you've seen. Your model and stickers
+            aren't in it: <strong>Save project</strong> keeps those.
+          </li>
+          <li>
+            <strong>Restore settings…</strong> opens a backup, on this browser or another one, and
+            lists what each part would change. Untick a part to keep what you have; ticked parts
+            replace it when you press <strong>Restore</strong> (My filaments is replaced, not
+            merged: use <strong>Import…</strong> in My filaments to add spools to yours). The open
+            model and stickers stay, and Undo takes back the loaded filaments and the printer, slicer,
+            nozzle and layer settings. The layout takes effect the next time you open Spoolmark.
           </li>
           <li>
             <strong>Reset Spoolmark</strong> forgets everything Spoolmark has saved in this browser

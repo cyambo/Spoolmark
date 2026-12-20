@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import Ajv2020Module from 'ajv/dist/2020.js'
+import {
+  CHANGE_SECONDS_KEY,
+  FILAMENT_KEY,
+  NOZZLE_KEY,
+  OBJECT_FILAMENT_KEY,
+  PRINTER_KEY,
+  SLICER_KEY,
+  STAMP_GROUP_KEY,
+} from '../hooks/appSettingsStorage'
+import type { Filament } from '../types'
+import { CUSTOM_PRINTERS_KEY } from './customPrinters'
+import { MY_FILAMENTS_KEY } from './myFilaments'
+import {
+  GOOGLE_FONTS_KEY,
+  HIDDEN_SLICERS_KEY,
+  hiddenSlicers,
+  TAG_READER_KEY,
+  TD1S_KEY,
+  td1sEnabled,
+  THEME_KEY,
+} from './preferences'
+import { SAVED_PRINTERS_KEY } from './savedPrinters'
+import { OPEN_SECTIONS_KEY, SIDEBAR_WIDTHS_KEY, WELCOME_SEEN_KEY } from './layoutKeys'
+import { TOUR_SEEN_KEY } from './tourSeen'
+import { TAG_READER_PORT_KEY } from './tagScanner'
+import {
+  applyBrowserLayout,
+  applyBrowserPreferences,
+  BACKED_UP_KEYS,
+  describeRestore,
+  parseSettingsBackup,
+  pickGroups,
+  readSettings,
+  readSettingsFile,
+  serializeSettings,
+  settingsFileName,
+  settingsToJson,
+  SETTINGS_FORMAT,
+} from './settingsBackup'
+
+const docs = new URL('../../docs/', import.meta.url)
+const readJson = (name: string) => JSON.parse(readFileSync(new URL(name, docs), 'utf8')) as Record<string, unknown>
+// ajv is CommonJS: under tsx its class may arrive as the module or as its default.
+const Ajv2020 = ((Ajv2020Module as unknown as { default?: unknown }).default ??
+  Ajv2020Module) as typeof Ajv2020Module
+const ajv = new Ajv2020({ allErrors: true, strict: true })
+ajv.addSchema(readJson('project-format.schema.json'))
+const validate = ajv.compile(readJson('settings-backup.schema.json'))
+const errors = () => (validate.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message}`).join('\n')
+
+function memoryStorage(entries: Record<string, string> = {}): Storage {
+  const map = new Map<string, string>(Object.entries(entries))
+  return {
+    get length() {
+      return map.size
+    },
+    clear: () => map.clear(),
+    getItem: (k) => map.get(k) ?? null,
+    key: (i) => [...map.keys()][i] ?? null,
+    removeItem: (k) => void map.delete(k),
+    setItem: (k, v) => void map.set(k, String(v)),
+  }
+}
+
+const white: Filament = { id: 'w', name: 'White', color: '#FFFFFF', source: 'manual', td: 4.2 }
+const black: Filament = { id: 'k', name: 'Black', color: '#000000', source: 'td1s', td: 0.5, brand: 'Elegoo' }
+const red: Filament = { id: 'r', name: 'Red', color: '#CC0000', source: 'manual' }
+const silk: Filament = { id: 's', name: 'Silk Gold', color: '#D4AF37', source: 'filamentcolors', td: 3.4, tdApprox: true, material: 'Silk PLA' }
+
+/** A browser someone has set up. */
+function setUpBrowser(): Storage {
+  return memoryStorage({
+    [THEME_KEY]: 'dark',
+    [GOOGLE_FONTS_KEY]: 'off',
+    [HIDDEN_SLICERS_KEY]: JSON.stringify(['prusa']),
+    [TD1S_KEY]: 'on',
+    [STAMP_GROUP_KEY]: 'merge',
+    [SLICER_KEY]: 'bambu',
+    [PRINTER_KEY]: JSON.stringify({ bambu: 'custom-1' }),
+    [NOZZLE_KEY]: '0.6',
+    [CHANGE_SECONDS_KEY]: '75',
+    [CUSTOM_PRINTERS_KEY]: JSON.stringify([{ id: 'custom-1', name: 'Shop Voron', bed: [300, 300], height: 280, filaments: 4 }]),
+    [SAVED_PRINTERS_KEY]: JSON.stringify([
+      { id: 'p1', name: 'Shop', slicerTarget: 'bambu', printerId: 'custom-1', nozzleMm: 0.6 },
+    ]),
+    [FILAMENT_KEY]: JSON.stringify([white, black, red]),
+    [OBJECT_FILAMENT_KEY]: 'k',
+    [MY_FILAMENTS_KEY]: JSON.stringify([white, silk]),
+    [TAG_READER_PORT_KEY]: JSON.stringify({ usbVendorId: 1659, usbProductId: 8963 }),
+    [TOUR_SEEN_KEY]: '1',
+    [WELCOME_SEEN_KEY]: '1',
+    [SIDEBAR_WIDTHS_KEY]: JSON.stringify({ left: 300, right: 420 }),
+    [OPEN_SECTIONS_KEY]: JSON.stringify({ system: true, export: false }),
+    // Not a setting: the autosave key of another app on the same site.
+    'other-app': 'x',
+  })
+}
+
+const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T21:00:00Z') }
+
+// Back up: every group, as this browser has it, in a file that passes the schema.
+{
+  const settings = readSettings(setUpBrowser())
+  assert.deepEqual(settings.preferences, {
+    theme: 'dark',
+    googleFonts: false,
+    hiddenSlicers: ['prusa'],
+    td1s: true,
+    tagReader: false,
+    stampGrouping: 'merge',
+    tagReaderPort: { usbVendorId: 1659, usbProductId: 8963 },
+  })
+  assert.equal(settings.printer.slicer, 'bambu')
+  assert.equal(settings.printer.nozzleMm, 0.6)
+  assert.equal(settings.printer.changeSeconds, 75)
+  assert.equal(settings.printer.customPrinters[0]!.name, 'Shop Voron')
+  assert.deepEqual(settings.filaments.loaded.map((f) => f.name), ['White', 'Black', 'Red'])
+  assert.equal(settings.filaments.objectFilamentId, 'k')
+  assert.deepEqual(settings.myFilaments.map((f) => f.name), ['White', 'Silk Gold'])
+  assert.deepEqual(settings.layout, {
+    panelWidths: { left: 300, right: 420 },
+    openPanels: { system: true, export: false },
+    viewControlsHidden: false,
+    keepAllFilaments: null,
+    seen: { welcome: true, mobileNotice: false, setup: false, tour: true },
+  })
+
+  const file = settingsToJson(settings, meta)
+  assert.equal(file.format, SETTINGS_FORMAT)
+  assert.equal(file.version, '1.0')
+  assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
+  assert.ok(validate(file), errors())
+  const text = serializeSettings(settings, meta)
+  assert.ok(!text.includes('other-app'))
+
+  // A round trip through the file gives back the same settings.
+  const { backup, info } = readSettingsFile(new TextEncoder().encode(text))
+  assert.deepEqual(backup, settings)
+  assert.equal(info.spoolmarkVersion, '0.1.0+abc1234')
+  assert.equal(info.savedAt?.toISOString(), '2026-12-20T21:00:00.000Z')
+  // A fresh browser's defaults pass the schema too, and come back the same.
+  const fresh = readSettings(memoryStorage())
+  assert.equal(fresh.printer.changeSeconds, null)
+  assert.ok(validate(settingsToJson(fresh, meta)), errors())
+  assert.deepEqual(readSettingsFile(new TextEncoder().encode(serializeSettings(fresh, meta))).backup, fresh)
+}
+
+// The file name carries the local date.
+assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-2026-01-05.json')
+
+// Reading: not a backup, a damaged one, or a newer major version is refused with a message.
+{
+  assert.throws(() => readSettingsFile(new TextEncoder().encode('not json')), /isn’t readable JSON/)
+  assert.throws(() => parseSettingsBackup({ format: 'spoolmark-filaments', version: '1.0' }), /Not a Spoolmark settings backup/)
+  assert.throws(() => parseSettingsBackup([]), /Not a Spoolmark settings backup/)
+  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '2.0' }), /newer version of Spoolmark/)
+  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: 'one' }), /Unsupported/)
+  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', printer: [] }), /printer is not an object/)
+  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', myFilaments: {} }), /not a list/)
+  // A byte-order mark is fine.
+  const bom = new TextEncoder().encode(`\uFEFF${JSON.stringify({ format: SETTINGS_FORMAT, version: '1.0' })}`)
+  assert.deepEqual(readSettingsFile(bom).backup, {})
+}
+
+// Reading: a later minor version opens, unknown fields are ignored, and a
+// field Spoolmark can't use is left out, so that setting stays as it is.
+{
+  const { backup } = parseSettingsBackup({
+    format: SETTINGS_FORMAT,
+    version: '1.3',
+    futureGroup: { x: 1 },
+    preferences: { theme: 'purple', googleFonts: true, hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'], ink: 'yes' },
+    printer: { nozzleMm: 0.5, layerHeightMm: 9, changeSeconds: null, slicer: 'cura', savedPrinters: [{ name: '' }] },
+    filaments: { loaded: [white], objectFilamentId: 7 },
+  })
+  assert.deepEqual(backup.preferences, { googleFonts: true })
+  assert.deepEqual(backup.printer, { layerHeightMm: 0.6, changeSeconds: null, savedPrinters: [] })
+  // One filament isn't a usable list.
+  assert.deepEqual(backup.filaments, {})
+  assert.equal(backup.myFilaments, undefined)
+}
+
+// The example in docs/settings-backup.md passes the schema and reads back whole.
+{
+  const md = readFileSync(new URL('settings-backup.md', docs), 'utf8')
+  const example = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(md)![1]!) as Record<string, unknown>
+  assert.ok(validate(example), errors())
+  const { backup } = parseSettingsBackup(example)
+  assert.equal(backup.printer?.printers?.bambu, 'bambu-lab-x1-carbon')
+  assert.equal(backup.filaments?.loaded?.length, 2)
+  assert.equal(backup.layout?.seen?.tour, true)
+}
+
+// The schema: 1.0 is closed, later minors may add fields, every group is optional.
+{
+  const base = { format: SETTINGS_FORMAT, version: '1.0' }
+  assert.ok(validate(base), errors())
+  assert.ok(!validate({ ...base, preferences: { ink: true } }))
+  assert.ok(!validate({ ...base, extra: 1 }))
+  assert.ok(validate({ ...base, version: '1.1', extra: 1, preferences: { ink: true } }), errors())
+  assert.ok(!validate({ ...base, preferences: { hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'] } }))
+  assert.ok(!validate({ ...base, myFilaments: [{ color: '#FFFFFF' }] }))
+}
+
+// Restore: what each group would change, from a fresh browser.
+{
+  const backup = readSettings(setUpBrowser())
+  const now = readSettings(memoryStorage())
+  const groups = describeRestore(now, backup)
+  assert.deepEqual(groups.map((g) => g.group), ['preferences', 'printer', 'filaments', 'myFilaments', 'layout'])
+  const prefs = groups[0]!.changes
+  assert.ok(prefs.includes('Theme: Auto → Dark'), prefs.join('\n'))
+  assert.ok(prefs.includes('Allow Google Fonts: on → off'))
+  assert.ok(prefs.includes('Hidden slicers: none → PrusaSlicer'))
+  assert.ok(prefs.includes('Use a TD-1S scanner: off → on'))
+  assert.ok(prefs.includes('After stamping copies: ask → always merge'))
+  assert.ok(!prefs.some((c) => c.startsWith('Use an NFC tag reader')))
+  const printer = groups[1]!.changes
+  assert.ok(printer.includes('Slicer: Orca Slicer → Bambu Studio'), printer.join('\n'))
+  assert.ok(printer.includes('Printer for Bambu Studio: none → Shop Voron'), printer.join('\n'))
+  assert.ok(printer.includes('Nozzle: 0.4 mm → 0.6 mm'))
+  assert.ok(printer.includes('Seconds per change: typical for the setup → 75 s'))
+  assert.ok(printer.includes('Saved printers: none → Shop'))
+  assert.ok(printer.includes('Custom printers: none → Shop Voron'))
+  const filaments = groups[2]!.changes
+  assert.ok(filaments.some((c) => c.endsWith('→ White, Black, Red')), filaments.join('\n'))
+  assert.ok(filaments.includes('Object filament: White → Black'), filaments.join('\n'))
+  assert.deepEqual(groups[3]!.changes, ["Replaces your 0 spools with the backup's 2 spools", '2 new'])
+  assert.ok(prefs.includes("NFC tag reader's USB port: none → the backup’s reader"), prefs.join('\n'))
+  assert.deepEqual(groups[4]!.changes, [
+    'Sidebar widths: the defaults → 300 and 420 px',
+    'Open and folded panels: different for 2 panels',
+    'Welcome notice: not seen yet → seen',
+    'Tour: not seen yet → seen',
+  ])
+}
+
+// Restore: the same settings change nothing; My filaments says what it would add, change and remove.
+{
+  const settings = readSettings(setUpBrowser())
+  assert.ok(describeRestore(settings, settings).every((g) => g.changes.length === 0))
+  const changed = describeRestore(settings, {
+    myFilaments: [{ ...white, id: 'other', td: 1 }, black],
+  })
+  assert.deepEqual(changed, [
+    {
+      group: 'myFilaments',
+      name: 'My filaments',
+      changes: [
+        "Replaces your 2 spools with the backup's 2 spools",
+        '1 new, 1 with other details, 1 of yours not in the backup, which would be removed',
+      ],
+    },
+  ])
+  // A group the file doesn't hold isn't listed.
+  assert.deepEqual(describeRestore(settings, {}), [])
+}
+
+// Restore: only the ticked groups are applied.
+{
+  const backup = readSettings(setUpBrowser())
+  const picked = pickGroups(backup, new Set(['printer', 'myFilaments'] as const))
+  assert.deepEqual(Object.keys(picked), ['printer', 'myFilaments'])
+  assert.deepEqual(pickGroups({ printer: {} }, new Set(['preferences'] as const)), {})
+}
+
+// Restore: the browser preferences are written where Preferences… keeps them.
+{
+  const storage = memoryStorage()
+  applyBrowserPreferences({ googleFonts: false, hiddenSlicers: ['snapmaker'], td1s: true, tagReader: true }, storage)
+  assert.equal(storage.getItem(GOOGLE_FONTS_KEY), 'off')
+  assert.deepEqual(hiddenSlicers(storage), ['snapmaker'])
+  assert.equal(td1sEnabled(storage), true)
+  assert.equal(storage.getItem(TAG_READER_KEY), 'on')
+  applyBrowserPreferences({ googleFonts: true, hiddenSlicers: [] }, storage)
+  assert.equal(storage.getItem(GOOGLE_FONTS_KEY), null)
+  assert.equal(storage.getItem(HIDDEN_SLICERS_KEY), null)
+  // A field the backup doesn't hold is left alone.
+  assert.equal(storage.getItem(TD1S_KEY), 'on')
+}
+
+// Restore: the layout and notices are written where the components read them.
+{
+  const storage = memoryStorage({ [TOUR_SEEN_KEY]: '1' })
+  applyBrowserLayout(
+    { panelWidths: { left: 280, right: 400 }, openPanels: { system: false }, viewControlsHidden: true, seen: { welcome: true, tour: false } },
+    storage,
+  )
+  assert.equal(storage.getItem(SIDEBAR_WIDTHS_KEY), '{"left":280,"right":400}')
+  assert.equal(storage.getItem(OPEN_SECTIONS_KEY), '{"system":false}')
+  assert.equal(storage.getItem(WELCOME_SEEN_KEY), '1')
+  assert.equal(storage.getItem(TOUR_SEEN_KEY), null)
+  const layout = readSettings(storage).layout
+  assert.equal(layout.viewControlsHidden, true)
+  applyBrowserPreferences({ tagReaderPort: null }, storage)
+  assert.equal(storage.getItem(TAG_READER_PORT_KEY), null)
+}
+
+// Every key the app keeps in localStorage is in a backup. A new one fails
+// here until it is added to a group in settingsBackup.ts (or listed below as
+// not a storage key).
+{
+  const NOT_STORAGE_KEYS = new Set([
+    'spoolmark-settings', // the backup's own format name
+    'spoolmark.glb', // file names
+    'spoolmark.3mf',
+  ])
+  const src = new URL('../', import.meta.url)
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = `${dir}/${name}`
+      if (statSync(path).isDirectory()) walk(path)
+      else if (/\.tsx?$/.test(name) && !name.includes('.test.')) files.push(path)
+    }
+  }
+  walk(src.pathname.replace(/\/$/, ''))
+  const found = new Set<string>()
+  for (const file of files) {
+    for (const m of readFileSync(file, 'utf8').matchAll(/['"`](spoolmark[-.][A-Za-z0-9-]+)['"`]/g)) found.add(m[1]!)
+  }
+  assert.ok(found.size > 20, `found only ${found.size} keys`)
+  const missing = [...found].filter((k) => !BACKED_UP_KEYS.includes(k) && !NOT_STORAGE_KEYS.has(k))
+  assert.deepEqual(missing, [], `Storage keys not in a settings backup: ${missing.join(', ')}`)
+  // And every key it carries is one the app uses.
+  for (const k of BACKED_UP_KEYS) assert.ok(found.has(k), k)
+}
+
+console.log('settingsBackup tests passed')

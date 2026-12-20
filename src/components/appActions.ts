@@ -3,6 +3,8 @@ import { clearAutosave } from '../lib/autosave'
 import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
 import { downloadProject } from '../lib/projectArchive'
 import { clearSpoolmarkStorage } from '../lib/resetApp'
+import { downloadBlob } from '../lib/exportGlb'
+import { readSettings, serializeSettings, settingsFileName, SETTINGS_MIME } from '../lib/settingsBackup'
 
 /**
  * Commands that both the sidebar and the menu bar run, kept in one place so
@@ -29,6 +31,19 @@ export function saveProject(store: AppStore) {
 
 export function canSaveProject(store: AppStore): boolean {
   return !!store.modelUrl || store.stickers.length > 0
+}
+
+/** Download this browser's settings as a backup file (File › Back up settings). */
+export function backUpSettings(store: AppStore) {
+  try {
+    const savedAt = new Date()
+    const json = serializeSettings(readSettings(localStorage), { spoolmarkVersion: __APP_VERSION__, savedAt })
+    const name = settingsFileName(savedAt)
+    downloadBlob(new Blob([json], { type: SETTINGS_MIME }), name)
+    store.setStatus(`Settings backed up (${name})`)
+  } catch (err) {
+    store.setStatus(`Couldn't back up settings: ${err instanceof Error ? err.message : String(err)}`)
+  }
 }
 
 /** Ask, then forget everything saved in this browser and reload. */

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
+import { OPEN_SECTIONS_KEY } from '../../lib/layoutKeys'
 
 /** Opens the help screen, at a topic if given. */
 export type OpenHelp = (topic?: HelpTopicId) => void
@@ -20,7 +21,7 @@ export const SLIDER_KEYS = new Set([
 export const MOD_KEY =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
-const OPEN_KEY = 'spoolmark.openSections'
+const OPEN_KEY = OPEN_SECTIONS_KEY
 
 function loadOpen(): Record<string, boolean> {
   try {

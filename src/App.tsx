@@ -10,6 +10,7 @@ import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
 import { Tour } from './components/Tour'
 import { SetupDialog, type SetupNext } from './components/SetupDialog'
 import { AppMenu } from './components/AppMenu'
+import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { PreferencesDialog } from './components/PreferencesDialog'
 import { isProjectFileName } from './lib/projectArchive'
 import { ExampleGallery } from './components/ExampleGallery'
@@ -32,7 +33,7 @@ const SIDEBAR_MIN = 240
 const SIDEBAR_MAX = 640
 const VIEWER_MIN = 320
 const SIDEBAR_DEFAULTS = { left: 320, right: 380 }
-const SIDEBAR_STORAGE_KEY = 'spoolmark.sidebarWidths'
+const SIDEBAR_STORAGE_KEY = SIDEBAR_WIDTHS_KEY
 
 type Side = 'left' | 'right'
 

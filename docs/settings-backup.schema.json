@@ -1,0 +1,537 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spoolmark.com/schemas/settings-backup-1.schema.json",
+  "title": "Spoolmark settings backup, format 1.x",
+  "description": "A settings backup, as docs/settings-backup.md specifies it. Every group, and every field in a group, is optional. Filament entries are the project format's (project-format.schema.json). A 1.0 file may hold only the fields listed here; a file of a later 1.x minor version may hold more.",
+  "type": "object",
+  "required": [
+    "format",
+    "version"
+  ],
+  "properties": {
+    "format": {
+      "const": "spoolmark-settings"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$",
+      "description": "\"<major>.<minor>\". This schema covers major version 1."
+    },
+    "spoolmarkVersion": {
+      "type": "string",
+      "description": "The Spoolmark that wrote the file. For people; readers don't use it."
+    },
+    "savedAt": {
+      "type": "string",
+      "description": "When the backup was made. For people; readers don't use it."
+    },
+    "preferences": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "description": "View \u203a Theme: system (Auto), light or dark."
+        },
+        "googleFonts": {
+          "type": "boolean",
+          "description": "Preferences \u203a Allow Google Fonts."
+        },
+        "hiddenSlicers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "orca",
+              "bambu",
+              "snapmaker",
+              "prusa"
+            ]
+          },
+          "uniqueItems": true,
+          "maxItems": 3,
+          "description": "Slicers unticked under Preferences \u203a Slicers. Never all of them."
+        },
+        "td1s": {
+          "type": "boolean",
+          "description": "Preferences \u203a Use a TD-1S scanner."
+        },
+        "tagReader": {
+          "type": "boolean",
+          "description": "Preferences \u203a Use an NFC tag reader."
+        },
+        "stampGrouping": {
+          "enum": [
+            "ask",
+            "merge",
+            "separate"
+          ],
+          "description": "After a stamp run: ask, always merge, or always keep separate."
+        },
+        "tagReaderPort": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/usbPort"
+            }
+          ],
+          "description": "USB ids of the NFC tag reader last picked; null = none."
+        }
+      }
+    },
+    "printer": {
+      "type": "object",
+      "properties": {
+        "slicer": {
+          "enum": [
+            "orca",
+            "bambu",
+            "snapmaker",
+            "prusa"
+          ]
+        },
+        "printers": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "orca",
+              "bambu",
+              "snapmaker",
+              "prusa"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Printer id per slicer: a catalog preset id, \"none\", or a custom printer's id."
+        },
+        "filamentSetups": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Filament setup id per printer id, or \"custom\"."
+        },
+        "nozzleMm": {
+          "enum": [
+            0.2,
+            0.4,
+            0.6,
+            0.8
+          ]
+        },
+        "layerHeightMm": {
+          "type": "number",
+          "minimum": 0.04,
+          "maximum": 0.6
+        },
+        "mixSublayers": {
+          "type": "boolean"
+        },
+        "changeSeconds": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 600
+            }
+          ],
+          "description": "Seconds per filament change; null = the filament setup's typical time."
+        },
+        "savedPrinters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/savedPrinter"
+          }
+        },
+        "customPrinters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/customPrinter"
+          }
+        }
+      }
+    },
+    "filaments": {
+      "type": "object",
+      "properties": {
+        "loaded": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "$ref": "project-format-1.schema.json#/$defs/filament"
+          },
+          "description": "The Filaments panel's list, in order: project-format filament entries."
+        },
+        "objectFilamentId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The id of the loaded filament the model prints in; null = the first."
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "The user said the starter filaments are theirs (These are my filaments)."
+        }
+      }
+    },
+    "myFilaments": {
+      "type": "array",
+      "maxItems": 300,
+      "items": {
+        "type": "object",
+        "$ref": "project-format-1.schema.json#/$defs/filament",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      },
+      "description": "My filaments: the same entries a filament library file holds."
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "panelWidths": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "left",
+                "right"
+              ],
+              "properties": {
+                "left": {
+                  "type": "number"
+                },
+                "right": {
+                  "type": "number"
+                }
+              }
+            }
+          ],
+          "description": "Sidebar widths in px; null = the defaults. Spoolmark keeps each between 240 and 640."
+        },
+        "openPanels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Open (true) or folded (false) panels and More sections, by id."
+        },
+        "viewControlsHidden": {
+          "type": "boolean"
+        },
+        "keepAllFilaments": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The slicer, printer and setup Keep all was pressed for in the too-many-filaments box; null = never."
+        },
+        "seen": {
+          "type": "object",
+          "properties": {
+            "welcome": {
+              "type": "boolean"
+            },
+            "mobileNotice": {
+              "type": "boolean"
+            },
+            "setup": {
+              "type": "boolean"
+            },
+            "tour": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "savedPrinter": {
+      "type": "object",
+      "required": [
+        "name",
+        "slicerTarget",
+        "printerId",
+        "nozzleMm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "slicerTarget": {
+          "enum": [
+            "orca",
+            "bambu",
+            "snapmaker",
+            "prusa"
+          ]
+        },
+        "printerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "filamentSetupId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nozzleMm": {
+          "enum": [
+            0.2,
+            0.4,
+            0.6,
+            0.8
+          ]
+        }
+      }
+    },
+    "customPrinter": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "bed",
+        "height",
+        "filaments"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^custom-"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 60
+        },
+        "bed": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 2000
+            },
+            {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 2000
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "height": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 2000
+        },
+        "filaments": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      }
+    },
+    "usbPort": {
+      "type": "object",
+      "required": [
+        "usbVendorId",
+        "usbProductId"
+      ],
+      "properties": {
+        "usbVendorId": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "usbProductId": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "if": {
+    "type": "object",
+    "properties": {
+      "version": {
+        "const": "1.0"
+      }
+    },
+    "required": [
+      "version"
+    ]
+  },
+  "then": {
+    "type": "object",
+    "propertyNames": {
+      "enum": [
+        "format",
+        "version",
+        "spoolmarkVersion",
+        "savedAt",
+        "preferences",
+        "printer",
+        "filaments",
+        "myFilaments",
+        "layout"
+      ]
+    },
+    "properties": {
+      "preferences": {
+        "propertyNames": {
+          "enum": [
+            "theme",
+            "googleFonts",
+            "hiddenSlicers",
+            "td1s",
+            "tagReader",
+            "stampGrouping",
+            "tagReaderPort"
+          ]
+        },
+        "type": "object"
+      },
+      "printer": {
+        "propertyNames": {
+          "enum": [
+            "slicer",
+            "printers",
+            "filamentSetups",
+            "nozzleMm",
+            "layerHeightMm",
+            "mixSublayers",
+            "changeSeconds",
+            "savedPrinters",
+            "customPrinters"
+          ]
+        },
+        "properties": {
+          "savedPrinters": {
+            "items": {
+              "propertyNames": {
+                "enum": [
+                  "id",
+                  "name",
+                  "slicerTarget",
+                  "printerId",
+                  "filamentSetupId",
+                  "nozzleMm"
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "customPrinters": {
+            "items": {
+              "propertyNames": {
+                "enum": [
+                  "id",
+                  "name",
+                  "bed",
+                  "height",
+                  "filaments"
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "filaments": {
+        "propertyNames": {
+          "enum": [
+            "loaded",
+            "objectFilamentId",
+            "confirmed"
+          ]
+        },
+        "properties": {
+          "loaded": {
+            "items": {
+              "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "myFilaments": {
+        "items": {
+          "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+        },
+        "type": "array"
+      },
+      "layout": {
+        "propertyNames": {
+          "enum": [
+            "panelWidths",
+            "openPanels",
+            "viewControlsHidden",
+            "keepAllFilaments",
+            "seen"
+          ]
+        },
+        "properties": {
+          "panelWidths": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "enum": [
+                    "left",
+                    "right"
+                  ]
+                }
+              }
+            ]
+          },
+          "seen": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "welcome",
+                "mobileNotice",
+                "setup",
+                "tour"
+              ]
+            }
+          }
+        },
+        "type": "object"
+      }
+    }
+  }
+}
