@@ -51,7 +51,7 @@ export function defaultStickerFields(
     mapping: 'wrap',
     wrapDeg: 110,
     cellMm: defaultCellMm(nozzleMm),
-    // Islands the print check would call specks merge into their neighbour.
+    // Islands the print check would call specks merge into their neighbor.
     speckMm2: printCheckSpeckMm2(nozzleMm),
   }
 }

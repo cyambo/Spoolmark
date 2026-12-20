@@ -183,7 +183,7 @@ export function usePosterizedImage(
   // depends on changes (requestKey). Callers pass fresh `stack` objects and
   // callbacks every render; with those as effect dependencies, every
   // re-render (a hover move, a status message) restarted the posterize and
-  // cancelled the one in flight, so the preview could fall behind for good.
+  // canceled the one in flight, so the preview could fall behind for good.
   const posterize = useEffectEvent(async (): Promise<string> => {
     const baseGeometry = stack?.baseGeometry ?? null
     if (baseGeometry && stack && stack.stickers.length > 0) {

@@ -97,7 +97,7 @@ const CHECK_LEGEND: { flag: number; label: string }[] = [
   { flag: FLAG_THIN_WALL, label: 'wall too thin' },
   { flag: FLAG_THIN, label: 'thin detail' },
   { flag: FLAG_GAP, label: 'gap closes' },
-  { flag: FLAG_THIN_COLOR, label: 'thin colour' },
+  { flag: FLAG_THIN_COLOR, label: 'thin color' },
   { flag: FLAG_SPECK, label: 'speck' },
   { flag: FLAG_FOLD, label: 'smoothed over groove or ridge' },
   { flag: FLAG_STEEP_MIX, label: 'mix on steep face (stripes)' },
@@ -151,7 +151,7 @@ export function PrintCheckPanel({
       </div>
       <p className="hint">
         Fixes: make the sticker larger, use fewer Mix colors, raise Remove specks or Smoothing, a
-        larger Detail (Colour › More), or pin small colours into a neighbour in Colours.
+        larger Detail (Color › More), or pin small colors into a neighbor in Colors.
       </p>
     </div>
   )
@@ -165,8 +165,8 @@ function mixLabel(mix: FilamentMix, filaments: AppStore['filaments']): string {
 }
 
 /**
- * The colours the match chose for this sticker, and a "prints
- * as" choice for each — automatic, another colour it uses (merge), or any
+ * The colors the match chose for this sticker, and a "prints
+ * as" choice for each — automatic, another color it uses (merge), or any
  * single filament.
  */
 export function ColorPinsPanel({
@@ -183,11 +183,11 @@ export function ColorPinsPanel({
   onClear: () => void
 }) {
   if (!result || !result.colors.length) return null
-  // A filament picked for the whole sticker overrides pins (Sticker colour panel).
+  // A filament picked for the whole sticker overrides pins (Sticker color panel).
   if (sticker.solidFilamentId && filaments.some((f) => f.id === sticker.solidFilamentId)) return null
   const total = result.colors.reduce((s, c) => s + c.cells, 0) || 1
   const pinned = Object.keys(sticker.colorPins ?? {}).length
-  // Targets: every colour the sticker uses (to merge), then each filament.
+  // Targets: every color the sticker uses (to merge), then each filament.
   const targets = new Map<string, string>()
   for (const c of result.colors) targets.set(c.key, mixLabel(c.mix, filaments))
   const pures = buildFilamentMixPalette(filaments, filaments.length).filter((m) => m.isPure)
@@ -198,7 +198,7 @@ export function ColorPinsPanel({
   return (
     <div className="color-pins">
       <p className="print-check-title">
-        Colours ({result.colors.length})
+        Colors ({result.colors.length})
         {pinned > 0 && (
           <button type="button" className="btn ghost icon" onClick={onClear}>
             Reset {pinned} pin{pinned === 1 ? '' : 's'}
@@ -246,7 +246,7 @@ export function ColorPinsPanel({
         })}
       </ul>
       <p className="hint">
-        Pick what a colour prints as: merge near-duplicates into one, or force a filament the match
+        Pick what a color prints as: merge near-duplicates into one, or force a filament the match
         didn&apos;t pick. Applies to the preview and the 3MF.
       </p>
     </div>
@@ -254,7 +254,7 @@ export function ColorPinsPanel({
 }
 
 /**
- * Single-colour stickers: Change colour… prints the whole sticker in one
+ * Single-color stickers: Change color… prints the whole sticker in one
  * filament, picked from the list, My filaments, the FilamentColors library
  * or a TD-1 scan.
  */
@@ -308,7 +308,7 @@ export function StickerColorPanel({
       <p className="print-check-title">
         <span>
           <span className="swatch static mini" style={{ background: currentHex }} aria-hidden />
-          Sticker colour: {currentName}
+          Sticker color: {currentName}
           {!solid && <span className="meta"> (auto)</span>}
         </span>
         <button
@@ -317,7 +317,7 @@ export function StickerColorPanel({
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? 'Done' : 'Change colour…'}
+          {open ? 'Done' : 'Change color…'}
         </button>
       </p>
       {open && (
@@ -397,7 +397,7 @@ export function StickerColorPanel({
                 className="btn ghost"
                 onClick={() => {
                   onPick(null)
-                  onStatus(`${sticker.name} back to the automatic colour`)
+                  onStatus(`${sticker.name} back to the automatic color`)
                 }}
               >
                 Back to auto

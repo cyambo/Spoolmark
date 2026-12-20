@@ -15,8 +15,8 @@ import type { Filament } from '../../types'
 
 /**
  * One NFC tag scanner for the whole app, as useTd1Scan is for the TD-1: the
- * Filaments panel, Add filament… in Choose colours and a sticker's Change
- * colour… all scan through it, beside their TD-1 buttons. A scan reads a
+ * Filaments panel, Add filament… in Choose colors and a sticker's Change
+ * color… all scan through it, beside their TD-1 buttons. A scan reads a
  * spool's tag with a PN532 reader over USB (Web Serial) and sets `scanned`:
  * the filament the tag describes, which the Scanned filament dialog shows
  * for the user to check before `add` puts it in the project.
@@ -73,7 +73,7 @@ export function useTagScan(store: AppStore) {
           'No PN532 reader answered on that USB port. Set the board to serial (HSU) mode, then scan again and pick its port.',
         )
       } else if (err instanceof Error && err.name === 'AbortError') {
-        store.setStatus('Tag scan cancelled')
+        store.setStatus('Tag scan canceled')
       } else if (err instanceof DOMException && err.name === 'NotFoundError') {
         store.setStatus('No USB port picked')
       } else {

@@ -1,5 +1,5 @@
 /**
- * Smooth colour edges: one-cell staircases between two colours are cut along
+ * Smooth color edges: one-cell staircases between two colors are cut along
  * the diagonal, square corners and outlines are not, and the cut shells are
  * still closed solids that cover exactly the printed cells.
  */
@@ -120,8 +120,8 @@ function volume(geometry: THREE.BufferGeometry) {
 async function testCutShellsAreClosedAndFillTheCells() {
   const { plate, field } = plateField()
   const n = field.gridW * field.gridH
-  // Three colours with diagonal edges (a 45° band and a shallow slope), an
-  // outline, and a lift step: every kind of cut and every kind of neighbour.
+  // Three colors with diagonal edges (a 45° band and a shallow slope), an
+  // outline, and a lift step: every kind of cut and every kind of neighbor.
   const mix = new Int16Array(n)
   const lift = new Float32Array(n)
   for (let i = 0; i < n; i++) {
@@ -131,7 +131,7 @@ async function testCutShellsAreClosedAndFillTheCells() {
     lift[i] = y > 8 ? 0.4 : 0
   }
   const splits = cellSplits(field.gridW, field.gridH, mix, lift)
-  assert.ok(splits.from.some((f) => f >= 0), 'no colour edge was cut')
+  assert.ok(splits.from.some((f) => f >= 0), 'no color edge was cut')
   const whole = shellsByMix(field, mix, lift, 0.02, 0.42)
   const cut = shellsByMix(field, mix, lift, 0.02, 0.42, null, undefined, splits)
   let wholeVolume = 0
@@ -149,7 +149,7 @@ async function testCutShellsAreClosedAndFillTheCells() {
     Math.abs(cutVolume - (wholeVolume - emptied * half0)) < 1e-3 * wholeVolume,
     `volume ${cutVolume} vs ${wholeVolume} less ${emptied} halves`,
   )
-  // And the colours' volumes change by whole half cells.
+  // And the colors' volumes change by whole half cells.
   const half = field.cellW * field.cellH * 0.4 * 0.5
   for (const [m, geo] of cut) {
     const delta = (volume(geo) - volume(whole.get(m)!)) / half

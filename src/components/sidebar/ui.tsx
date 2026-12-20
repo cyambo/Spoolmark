@@ -483,7 +483,7 @@ export function WidthHeightFields({
   )
 }
 
-/** A labelled slider with a number field next to it. */
+/** A labeled slider with a number field next to it. */
 export function SliderField({
   label,
   value,
@@ -588,7 +588,7 @@ export function RotationControl({
   )
 }
 
-/** A control that can't be used right now, shown greyed out with the reason. */
+/** A control that can't be used right now, shown grayed out with the reason. */
 export function Reason({ children }: { children: ReactNode }) {
   return <span className="meta reason">{children}</span>
 }

@@ -142,7 +142,7 @@ export default function App() {
   const dropRef = useRef<HTMLDivElement>(null)
   const sidebars = useSidebarWidths()
   const theme = useTheme()
-  // 3D view: stickers in their own image colours instead of the filament preview.
+  // 3D view: stickers in their own image colors instead of the filament preview.
   const [fullColor, setFullColor] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [helpTopic, setHelpTopic] = useState<HelpTopicId | undefined>(undefined)

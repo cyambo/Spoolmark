@@ -44,7 +44,7 @@ assert.equal(defaultSetup('bambu-lab-h2d', 2).id, 'none', 'H2D holds two without
 assert.equal(defaultSetup('prusa-mk4s-mmu3', 3).id, 'mmu3')
 assert.equal(defaultSetup('anycubic-kobra', 3).id, 'none', 'unlisted printers: one filament')
 
-// Capacity: never below two (object + one sticker colour); Custom is the max.
+// Capacity: never below two (object + one sticker color); Custom is the max.
 assert.equal(setupCapacity(findSetup('bambu-lab-p1s', 'none')), MIN_FILAMENTS)
 assert.equal(setupCapacity(findSetup('bambu-lab-p1s', 'ams-3')), 12)
 assert.equal(findSetup('bambu-lab-p1s', CUSTOM_SETUP), null)

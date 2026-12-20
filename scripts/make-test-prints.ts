@@ -23,7 +23,7 @@ import type { Filament, Sticker } from '../src/types'
 const OUT = 'test-prints'
 const NOZZLE_MM = 0.4
 
-// --- Filaments: a CMY set over white, the usual full-colour setup ---
+// --- Filaments: a CMY set over white, the usual full-color setup ---
 
 const FILAMENTS: Filament[] = [
   { id: 'white', name: 'White', color: '#F4F4F0', material: 'PLA', source: 'manual' },
@@ -50,7 +50,7 @@ class Img {
   ) {
     this.data = new Uint8ClampedArray(w * h * 4)
   }
-  /** Paint (x, y) with colour c at coverage a (0…1), over what is there. */
+  /** Paint (x, y) with color c at coverage a (0…1), over what is there. */
   blend(x: number, y: number, c: Rgba, a = 1) {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h || a <= 0) return
     const o = (y * this.w + x) * 4
@@ -157,7 +157,7 @@ function swatchImage(cols = 12, rows = 4, cellMm = 7.5, gapMm = 1): Img {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const [R, G, B] = hsv((c * 360) / cols, 1, 1)
-      const t = r / rows // 0 = full colour, then lighter
+      const t = r / rows // 0 = full color, then lighter
       const mix = (x: number) => Math.round(x + (255 - x) * t)
       img.rect(
         (c * cellMm + gapMm / 2) * PX,
@@ -171,7 +171,7 @@ function swatchImage(cols = 12, rows = 4, cellMm = 7.5, gapMm = 1): Img {
   return img
 }
 
-/** A smooth hue band, with the full colours across and a tint row under it. */
+/** A smooth hue band, with the full colors across and a tint row under it. */
 function hueBandImage(wMm: number, hMm: number): Img {
   const img = new Img(wMm * PX, hMm * PX)
   img.paint((u, v) => {
@@ -234,7 +234,7 @@ function badgeImage(sizeMm: number, colour: Rgba): Img {
 }
 
 /**
- * A band for wrapping: colour stripes with a slit cut every 10 mm (longer
+ * A band for wrapping: color stripes with a slit cut every 10 mm (longer
  * every 50 mm), and pointed ends whose tips face each other across the seam.
  * Cut out rather than drawn, so the object filament shows through whatever
  * the filaments are.
@@ -292,7 +292,7 @@ const GLYPHS: Record<string, string[]> = {
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 }
 
-/** A line of block text, capHeightMm tall, in one colour on a clear ground. */
+/** A line of block text, capHeightMm tall, in one color on a clear ground. */
 function textImage(text: string, capHeightMm: number, colour: Rgba): { img: Img; wMm: number } {
   const modulePx = Math.max(1, Math.round((capHeightMm / 7) * PX * 2)) / 2
   const cols = text.length * 6 - 1
@@ -322,7 +322,7 @@ function gridImage(wMm: number, hMm: number, stepMm: number, lineMm = 0.8): Img 
   return img
 }
 
-/** The three filaments over the two-filament 50/50 mixes, 6 mm squares: pure colours and mixes to compare. */
+/** The three filaments over the two-filament 50/50 mixes, 6 mm squares: pure colors and mixes to compare. */
 function filamentMixImage(): Img {
   const [c, m, y] = ['#00A3E0', '#D6007E', '#F7D117'].map((h) => hex(h))
   const avg = (a: Rgba, b: Rgba): Rgba => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 255]
@@ -369,7 +369,7 @@ function stlUrl(geometry: THREE.BufferGeometry): string {
   return `data:model/stl;base64,${Buffer.from(view.buffer, view.byteOffset, view.byteLength).toString('base64')}`
 }
 
-/** A box standing on z = 0, centred on x and y. */
+/** A box standing on z = 0, centered on x and y. */
 function box(w: number, d: number, h: number): THREE.BufferGeometry {
   return new THREE.BoxGeometry(w, d, h).translate(0, 0, h / 2)
 }
@@ -550,7 +550,7 @@ const prints: { file: string; build: () => SpoolmarkProject }[] = [
     build: () => {
       const url = pngUrl(swatchImage())
       return project('colour-swatches.stl', stlUrl(box(100, 80, 2)), [
-        // 10 colours each keeps both within 16 slots (4 filaments + mixes).
+        // 10 colors each keeps both within 16 slots (4 filaments + mixes).
         sticker('Swatches 0.4 mm', url, top(0, 18, 2), [90, 30], { ...thick(0.4), maxColors: 10 }),
         sticker('Swatches 1.2 mm', url, top(0, -18, 2), [90, 30], { ...thick(1.2), maxColors: 10 }),
       ])
@@ -808,7 +808,7 @@ const prints: { file: string; build: () => SpoolmarkProject }[] = [
   // The Harbor by Josef Presser: dark and busy, so it needs Black.
   ...picturePrints(14, 'the-harbor', 'harbor', 'The Harbor', 1200 / 775, FILAMENTS_WITH_BLACK),
   // The Great Wave by Hokusai: deep blues, a graded sky and fine foam. The
-  // image is colour-corrected so the paper is white, and Black gives the navy.
+  // image is color-corrected so the paper is white, and Black gives the navy.
   ...picturePrints(17, 'the-great-wave', 'great-wave', 'The Great Wave', 1400 / 943, FILAMENTS_WITH_BLACK),
 ]
 

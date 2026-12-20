@@ -10,7 +10,7 @@ import { MAX_FILAMENTS } from '../../lib/limits'
 
 
 /**
- * Filaments in Choose colours: the loaded filaments, and Add filament… to
+ * Filaments in Choose colors: the loaded filaments, and Add filament… to
  * add one by hand, from My filaments, the FilamentColors library, a TD-1 scan or
  * a spool's NFC tag. A
  * new filament goes into Filaments and the previews redo in it.
@@ -81,7 +81,7 @@ export function ColourPickFilaments({
               />
               <input
                 type="color"
-                aria-label="Colour"
+                aria-label="Color"
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
               />
@@ -92,7 +92,7 @@ export function ColourPickFilaments({
                 onChange={(e) => setTd(e.target.value)}
                 className="td-input"
                 inputMode="decimal"
-                title="Transmission distance (mm). Empty = estimated from colour."
+                title="Transmission distance (mm). Empty = estimated from color."
               />
               <button type="button" className="btn" onClick={addManual}>
                 Add

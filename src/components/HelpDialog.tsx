@@ -8,7 +8,7 @@ export type HelpTopicId =
   | 'place'
   | 'surface'
   | 'height'
-  | 'colour'
+  | 'color'
   | 'image'
   | 'filament'
   | 'myfilaments'
@@ -26,7 +26,7 @@ const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
   { id: 'place', label: 'Place', sub: true },
   { id: 'surface', label: 'Surface', sub: true },
   { id: 'height', label: 'Height', sub: true },
-  { id: 'colour', label: 'Colour', sub: true },
+  { id: 'color', label: 'Color', sub: true },
   { id: 'image', label: 'Image / Text', sub: true },
   { id: 'filament', label: 'Filaments' },
   { id: 'myfilaments', label: 'My filaments' },
@@ -68,7 +68,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Shift+Numpad 4', 'Shift+Numpad 6'], what: 'Roll the view 15°' },
   { keys: [`${MOD}+Numpad 2 / 4 / 6 / 8`], what: 'Pan the view down / left / right / up' },
   { keys: ['Numpad +', 'Numpad −'], what: 'Zoom in / out' },
-  { keys: ['Numpad .'], what: 'Frame the model (centre it at its normal size, same angle)' },
+  { keys: ['Numpad .'], what: 'Frame the model (center it at its normal size, same angle)' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
   { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
@@ -94,14 +94,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <>
           <p>
-            Spoolmark puts image and text stickers on 3D models for printing. Sticker colours are
+            Spoolmark puts image and text stickers on 3D models for printing. Sticker colors are
             matched to the filaments your printer has, and the export is a 3MF for Orca, Bambu
             Studio, Snapmaker Orca or PrusaSlicer.
           </p>
           <ol>
             <li>
               Set up your filaments in the <strong>Filaments</strong> panel before adding
-              stickers: how a sticker looks depends on the filaments its colours are mixed from.
+              stickers: how a sticker looks depends on the filaments its colors are mixed from.
               The first time, it has White (the object filament), Black and Red; change them to the
               spools you have.
             </li>
@@ -116,13 +116,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
-              model to stamp it. An image opens <strong>Choose colours</strong> first, to pick how
+              model to stamp it. An image opens <strong>Choose colors</strong> first, to pick how
               it prints.
             </li>
             <li>
               Select a sticker to change it. Its settings are in sections, in the order you work:{' '}
               <strong>Place</strong>, <strong>Surface</strong>, <strong>Height</strong>,{' '}
-              <strong>Colour</strong> and <strong>Image</strong> (or <strong>Text</strong>).
+              <strong>Color</strong> and <strong>Image</strong> (or <strong>Text</strong>).
             </li>
             <li>Export from the Export panel.</li>
           </ol>
@@ -153,8 +153,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             orientation). Type a new width, depth or height, or a <strong>Scale (%)</strong>, and
             press <kbd>Enter</kbd> to resize the whole model evenly, or step one by 1 with its ▲ ▼
             buttons or the arrow keys (<kbd>Shift</kbd> for 10); <strong>100 %</strong> puts it back to the size in the file. Size matters: the
-            nozzle, sticker Detail and heights are real millimetres, so a smaller model gets fewer
-            colour cells per sticker and finer features become harder to print. Stickers move and
+            nozzle, sticker Detail and heights are real millimeters, so a smaller model gets fewer
+            color cells per sticker and finer features become harder to print. Stickers move and
             resize with the model, so each stays where it was; thicknesses and Detail stay as they
             are. Resizing can't be undone with <strong>Undo</strong> (type the old size back), and
             ends a sticker move or stamp run in progress. The scale is saved with the project and
@@ -226,7 +226,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <kbd>9</kbd> the opposite side, <kbd>4</kbd> / <kbd>6</kbd> and <kbd>8</kbd> /{' '}
             <kbd>2</kbd> orbit 15°, <kbd>Shift</kbd>+<kbd>4</kbd> / <kbd>6</kbd> roll,{' '}
             <kbd>{MOD}</kbd>+<kbd>2</kbd> / <kbd>4</kbd> / <kbd>6</kbd> / <kbd>8</kbd> pan,{' '}
-            <kbd>+</kbd> / <kbd>−</kbd> zoom and <kbd>.</kbd> frames the model (centred, normal
+            <kbd>+</kbd> / <kbd>−</kbd> zoom and <kbd>.</kbd> frames the model (centered, normal
             size, same angle). They work with Num Lock on or off; the number keys above the
             letters are not used.
           </li>
@@ -246,20 +246,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Reset view</strong> (Model panel) turns the model back to the top view at its
-            normal size, centred.
+            normal size, centered.
           </li>
           <li>Click a sticker on the model to select it.</li>
           <li>
             <strong>Undo</strong> and <strong>Redo</strong> are in the <strong>Edit</strong> menu. They
             cover sticker changes (placing, moving, settings, deleting) and the setup they print
             with: filaments, the object filament, slicer, printer, nozzle, layer height and print
-            orientation. A run of edits to one control, such as dragging a filament's colour, undoes
+            orientation. A run of edits to one control, such as dragging a filament's color, undoes
             at once. Opening a model or project starts a fresh history.
           </li>
           <li>
             <strong>Full color</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
-            colours, as the full-color GLB prints it. Choose it again to go back to the filament
-            preview, which shows the colours your filaments will print. It only changes the view,
+            colors, as the full-color GLB prints it. Choose it again to go back to the filament
+            preview, which shows the colors your filaments will print. It only changes the view,
             not the stickers or the exports.
           </li>
           <li>
@@ -275,22 +275,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>Choose colours:</strong> <strong>Add sticker image</strong> (or dropping an
+            <strong>Choose colors:</strong> <strong>Add sticker image</strong> (or dropping an
             image on the view) first shows the image as it prints in your filaments, side by side
             at a few <strong>Mix colors</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
             stamped at, as it prints on a face that points up (see Layer height under Printer);
-            all three settings stay in the sticker's Colour section.{' '}
+            all three settings stay in the sticker's Color section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
-            name, colour and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>{' '}
+            name, color and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>{' '}
             (with <strong>Use a TD-1S scanner</strong> on in Preferences), <strong>Scan tag (USB)</strong>{' '}
             (with <strong>Use an NFC tag reader</strong> on), pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
             It goes into the Filaments panel and the
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
-            sticker would not show: add a filament nearer the image's colours (a dark one for
+            sticker would not show: add a filament nearer the image's colors (a dark one for
             black), or change the <strong>Object filament</strong>.
           </li>
           <li>
@@ -323,12 +323,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Select a sticker to change it. Its settings are in five sections that fold shut: Place,
-            Surface, Height, Colour and Image (or Text). Rarer settings are under{' '}
+            Surface, Height, Color and Image (or Text). Rarer settings are under{' '}
             <strong>More</strong>, which names what it holds. Spoolmark remembers which sections you
             leave open.
           </li>
           <li>
-            A setting that does nothing for this sticker is greyed out, with the reason below it.
+            A setting that does nothing for this sticker is grayed out, with the reason below it.
           </li>
         </ul>
       )
@@ -381,7 +381,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Don't wrap to back</strong> (Wrap) cuts the sticker where the surface turns more
             than 90° away, and stops it at the rim of a hollow (a tray, a box, a bowl) instead of
             going over and down the outside. Edges lower than 3 mm above where you placed it, such as
-            raised text or a ridge, are still wrapped over. It is greyed out on stickers that don't
+            raised text or a ridge, are still wrapped over. It is grayed out on stickers that don't
             run that far round the model.
           </li>
           <li>
@@ -415,7 +415,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Flush stickers that overlap stack down: the one highest in the stack stays level with
             the surface, and each one under it sinks below the ones above, so every top you see is
             flush. Where they overlap, the pocket is as deep as all of them together, and a Flush
-            sticker's colours are matched over the Flush sticker under it. Use{' '}
+            sticker's colors are matched over the Flush sticker under it. Use{' '}
             <strong>Stack down</strong> and <strong>Stack up</strong> to choose which one is on top.
           </li>
           <li>
@@ -426,7 +426,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Level top</strong> (under More, On top only) keeps a sticker's top level where
             it lies over lower stickers: the parts not over one are built up on a riser in the
             object filament, so the whole sticker sits at the height of its highest part. It is
-            greyed out when nothing is under the sticker.
+            grayed out when nothing is under the sticker.
           </li>
           <li>
             Where a sticker is thicker than a groove under it is wide, its top is smoothed straight
@@ -439,7 +439,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
         </ul>
       )
-    case 'colour':
+    case 'color':
       return (
         <ul>
           <li>
@@ -452,69 +452,69 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Smoothing</strong> works on the image before it is matched: it flattens grain,
             noise and JPEG blocks into even areas and snaps soft edges to one side, so they don't
-            print as a thin line of an in-between colour. Higher for photos; off for clean artwork.
-            It only changes colours, never which parts of the sticker print.
+            print as a thin line of an in-between color. Higher for photos; off for clean artwork.
+            It only changes colors, never which parts of the sticker print.
           </li>
           <li>
-            <strong>Remove specks</strong> works after the match: islands of one colour smaller
-            than the area set join the colour they share the longest edge with. The note under it
+            <strong>Remove specks</strong> works after the match: islands of one color smaller
+            than the area set join the color they share the longest edge with. The note under it
             gives the area the print check calls a speck for your nozzle; new stickers start there.
             Separate bits of the sticker (the dot of an i) are its shape and are kept. It also
-            removes halos: a seam one or two cells wide in a colour between the two either side of
-            it (pink where red meets white) takes the nearer of the two. A thin line in a colour of
+            removes halos: a seam one or two cells wide in a color between the two either side of
+            it (pink where red meets white) takes the nearer of the two. A thin line in a color of
             its own (white text on red, a dark outline) stays.
           </li>
           <li>
             How the mixes are chosen: Spoolmark picks the mixes that bring the whole sticker
             closest to the image, then tries swapping each one for an unused mix and keeps any swap
-            that matches better. A small colour that stands out (a thin outline, a dot of colour
+            that matches better. A small color that stands out (a thin outline, a dot of color
             in a logo) is kept a mix of its own even when, by area, finer shades of a big area
             would win the slot.
           </li>
           <li>
-            Colours your filaments can't reach keep their hue: a dark navy with only a light cyan
-            loaded prints as a lighter blue, not a dark purple. Colours within reach match as
-            closely as they can. Add a darker filament (Black, a navy) to print dark colours dark.
+            Colors your filaments can't reach keep their hue: a dark navy with only a light cyan
+            loaded prints as a lighter blue, not a dark purple. Colors within reach match as
+            closely as they can. Add a darker filament (Black, a navy) to print dark colors dark.
           </li>
           <li>
-            <strong>Colours</strong> lists the colours the match chose, with their share of the
-            sticker. Set any of them to print as another colour it uses (merge near-duplicates) or
+            <strong>Colors</strong> lists the colors the match chose, with their share of the
+            sticker. Set any of them to print as another color it uses (merge near-duplicates) or
             as any single filament.
           </li>
           <li>
-            A sticker that prints in one colour shows <strong>Sticker colour</strong> with a{' '}
-            <strong>Change colour…</strong> button. Pick one of your filaments, use{' '}
+            A sticker that prints in one color shows <strong>Sticker color</strong> with a{' '}
+            <strong>Change color…</strong> button. Pick one of your filaments, use{' '}
             <strong>Scan with TD-1 (USB)</strong> to scan a spool (with the TD-1S turned on in
             Preferences), <strong>Scan tag (USB)</strong> to read its NFC tag (with the tag reader
             turned on), or <strong>Use</strong> one from
             My filaments or the FilamentColors library; scanned and library filaments are added to
             your list. The
-            whole sticker then prints in that filament, and the Colours list is hidden.{' '}
+            whole sticker then prints in that filament, and the Colors list is hidden.{' '}
             <strong>Back to auto</strong> returns it to the automatic match.
           </li>
           <li>
-            <strong>Detail</strong> (under More) is the size of one printed colour cell, from 0.1
+            <strong>Detail</strong> (under More) is the size of one printed color cell, from 0.1
             to 2 mm. New stickers start at half a line of the nozzle set under Printer (0.2 mm for
-            a 0.4 mm nozzle): the slicer places colour edges much more finely than the line it
+            a 0.4 mm nozzle): the slicer places color edges much more finely than the line it
             draws. They follow the nozzle when you change it unless you've set Detail yourself.
-            Smaller cells give finer edges; larger ones are faster. Where colours, or a colour and
+            Smaller cells give finer edges; larger ones are faster. Where colors, or a color and
             the sticker's edge, meet on a slant, the cells on the edge are cut along their
-            diagonal and each half prints in the colour on its side, so the edge prints as a
+            diagonal and each half prints in the color on its side, so the edge prints as a
             smooth line instead of square steps. Square corners stay square.
           </li>
           <li>
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
-            gaps and colour specks narrower than a nozzle line, flush stickers sunk so deep that
+            gaps and color specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
-            tops or floors smoothed over a groove or ridge, and mixed colours on steep faces.
+            tops or floors smoothed over a groove or ridge, and mixed colors on steep faces.
           </li>
           <li>
-            Tops and walls print colour differently. For Orca, Bambu Studio and Snapmaker Orca, a mixed colour is
+            Tops and walls print color differently. For Orca, Bambu Studio and Snapmaker Orca, a mixed color is
             printed by switching filaments layer by layer. On a top face you look down through
             those layers and they blend. On a wall, or any face tilted more than 60° from flat,
             you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
             look like the preview. Pure filaments print evenly everywhere. For stickers on walls,
-            use a low <strong>Mix colors</strong>, set mixes in <strong>Colours</strong> to print as
+            use a low <strong>Mix colors</strong>, set mixes in <strong>Colors</strong> to print as
             a single filament, or place the sticker on a top face. If the part can print lying on
             its side, the best fix is often to turn it so the sticker faces up{' '}
             (<strong>Auto orient</strong> in the Export panel, or in the slicer): the mixes then
@@ -533,22 +533,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Brightness</strong>, <strong>Contrast</strong> and <strong>Saturation</strong>{' '}
-            change how the image's colours read before they are matched to your filaments, in the
+            change how the image's colors read before they are matched to your filaments, in the
             preview and every export. The image itself is kept, so <strong>Reset adjustments</strong>{' '}
             always goes back. Raise Contrast or Saturation when a faded photo matches to too few
-            colours; lower Saturation for a greyscale print.
+            colors; lower Saturation for a grayscale print.
           </li>
           <li>
             <strong>Drop bg</strong> (under More) makes the light background around the image
             transparent; white inside the artwork, like eyes or highlights, stays.{' '}
             <strong>Drop all white</strong> clears every near-white pixel, including enclosed ones
             such as the inside of an O in white-background text.{' '}
-            <strong>Flatten</strong> makes solid colours with hard edges, so soft edges don't print
-            as an extra colour or a see-through fringe. Best for logos and flat art.
+            <strong>Flatten</strong> makes solid colors with hard edges, so soft edges don't print
+            as an extra color or a see-through fringe. Best for logos and flat art.
           </li>
           <li>
             Text stickers have a <strong>Text</strong> section instead: change the words, font,
-            colour or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
+            color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
             flips, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
@@ -578,13 +578,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             time; scroll it for the rest.
           </li>
           <li>
-            Add filaments by colour, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
+            Add filaments by color, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop; tick <strong>Use a TD-1S scanner</strong> in <strong>Preferences…</strong>, or{' '}
             <strong>I have a TD-1S scanner</strong> in the setup, to show its button), from a spool's NFC
             tag with <strong>Scan tag (USB)</strong> (tick <strong>Use an NFC tag reader</strong> in
             Preferences; see <strong>Scan tag</strong> under My filaments), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
             <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
-            colour and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
+            color and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
             opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
             filaments), so scan it or type its TD for an accurate preview.{' '}
             <strong>Trouble connecting?</strong> under the TD-1
@@ -604,11 +604,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             matching generic preset (Generic PETG, Generic ABS…). Empty means PLA and Generic.
           </li>
           <li>
-            Choose the <strong>object filament</strong>: the colour the model itself prints in.
-            Sticker colours are matched as they look over it.
+            Choose the <strong>object filament</strong>: the color the model itself prints in.
+            Sticker colors are matched as they look over it.
           </li>
           <li>
-            Change a filament's colour, name or TD in its row, or remove it with{' '}
+            Change a filament's color, name or TD in its row, or remove it with{' '}
             <strong>×</strong>. Spoolmark needs at least two filaments, so with two loaded the{' '}
             <strong>×</strong> is off: add the replacement first, then remove the old one.
           </li>
@@ -616,7 +616,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Not used</strong> on a filament means neither the model nor any sticker prints
             with it, with the stickers' images and <strong>Mix colors</strong> as they are now. It
             still takes a slot in the 3MF, so you can remove it to free a slot in your AMS or MMU,
-            or add more mix colours to a sticker so the match can use it. It shows once a sticker
+            or add more mix colors to a sticker so the match can use it. It shows once a sticker
             is placed, and updates a moment after each change.
           </li>
         </ul>
@@ -636,7 +636,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             Click <strong>☆</strong> on a filament in the Filaments list to save it; it turns to{' '}
             <strong>★</strong>. Click <strong>★</strong> to take it out of My filaments (the
-            filament stays in the project). A coloured <strong>☆</strong> means a spool is saved
+            filament stays in the project). A colored <strong>☆</strong> means a spool is saved
             under that name with other values: click it to update the saved one. After a TD-1 scan,
             tick <strong>Save to My filaments</strong> in the <strong>Imported filament</strong>{' '}
             box. <strong>Save all</strong> saves every filament in the project. Spools are matched
@@ -657,9 +657,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Add</strong>; spools already in the project show <strong>Added</strong>. The{' '}
             <strong>Object filament</strong> menu lists your saved spools that aren't in the
             project under a line: choosing one adds it and makes it the object filament. A
-            sticker's <strong>Change colour…</strong> has My filaments too (<strong>Use</strong>{' '}
+            sticker's <strong>Change color…</strong> has My filaments too (<strong>Use</strong>{' '}
             adds the spool and prints the sticker in it), and so does{' '}
-            <strong>Add filament…</strong> in Choose colours. A search box appears once you have
+            <strong>Add filament…</strong> in Choose colors. A search box appears once you have
             more than eight.
           </dd>
           <dt>Removing</dt>
@@ -679,23 +679,23 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>⤓</strong> next to a spool downloads it as an OpenPrintTag file (
             <code>.bin</code>): the data for an NFC tag on the spool, in the open standard Prusa
             started, to write onto a tag or open in another tool that reads
-            OpenPrintTag. It holds the name, brand, material, colour and TD, plus
+            OpenPrintTag. It holds the name, brand, material, color and TD, plus
             Spoolmark's own details in the tag's vendor fields. <strong>Import…</strong> also
             takes an OpenPrintTag file, such as one read from a spool's tag, and adds that spool.
           </dd>
           <dt>Scan tag</dt>
           <dd>
             <strong>Scan tag (USB)</strong> sits beside the TD-1 buttons: in the Filaments panel,
-            in <strong>Add filament…</strong> in Choose colours and in a sticker's{' '}
-            <strong>Change colour…</strong>. Tick <strong>Use an NFC tag reader</strong> in{' '}
+            in <strong>Add filament…</strong> in Choose colors and in a sticker's{' '}
+            <strong>Change color…</strong>. Tick <strong>Use an NFC tag reader</strong> in{' '}
             <strong>Preferences…</strong> (or <strong>I have an NFC tag reader</strong> in the setup)
             to show it. It reads the NFC tag on a spool with a PN532 reader plugged in over USB, in
             Chrome or Edge on a computer: OpenSpool and TigerTag tags (NTAG) and Bambu Lab spool
             tags. The first scan asks for the reader's USB port; then hold the tag flat on the
             reader. The <strong>Scanned filament</strong> box shows what the tag says: check the
-            name, material, brand, colour and TD (most tags have no TD), then{' '}
+            name, material, brand, color and TD (most tags have no TD), then{' '}
             <strong>Add filament</strong>. <strong>Save to My filaments</strong> is ticked, so the
-            spool is saved here too; from Change colour… the sticker prints in it. The reader must
+            spool is saved here too; from Change color… the sticker prints in it. The reader must
             be in its serial (HSU) mode; readers that aren't serial devices, such as the ACR122U,
             don't work. Prusa's OpenPrintTag tags need a reader the PN532 isn't, so read those with
             a phone app and use <strong>Import…</strong>, as in Safari, Firefox and on phones.
@@ -717,7 +717,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Studio get physical filaments plus mixed-filament slots. Snapmaker Orca (for the
             Snapmaker U1) keeps its own list of mixed filaments, so it gets your filaments plus
             each mix as one of its mixed filaments, numbered after them. PrusaSlicer gets a solid
-            extruder slot per colour.
+            extruder slot per color.
           </dd>
           <dt>Printer</dt>
           <dd>
@@ -728,8 +728,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             closes it. Snapmaker Orca uses Orca's printers. Orca,
             Bambu Studio and Snapmaker Orca open the 3MF with that
             printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
-            preset for it), and the model is centred on its bed. PrusaSlicer only gets the model
-            centred on the bed; pick the printer there.{' '}
+            preset for it), and the model is centered on its bed. PrusaSlicer only gets the model
+            centered on the bed; pick the printer there.{' '}
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. Printers you add
             under <strong>Custom printers</strong> are listed first, under Custom, for every
             slicer. If the model is bigger than the printer you pick, a warning says by how much;
@@ -742,7 +742,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             with a 10 mm grid, and its build volume (bed width × depth × max height) as a thin
             wireframe box. A tab on the plate's front edge, towards the right, like the one you lift a
             real plate by, shows the printer maker, model and the size chosen under <strong>Nozzle</strong>. The
-            model sits on the plate as the slicer will place it: centred, in its print orientation.
+            model sits on the plate as the slicer will place it: centered, in its print orientation.
             The box turns orange when the model doesn't fit. Zoom out to see
             the whole bed under a small model. Turn the view to look from below (<strong>Bottom</strong>{' '}
             on the view cube) and the bed has a hole exactly the model's shape, so you can see its
@@ -754,7 +754,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Add custom printer</strong>, give it a name, its <strong>Bed width</strong>,{' '}
             <strong>Bed depth</strong> and <strong>Max height</strong> in mm, and how many{' '}
             <strong>Filaments</strong> it holds at once, then press <strong>Save</strong>. The new
-            printer is selected in the Printer menu. The model is centred on its bed, the too-big
+            printer is selected in the Printer menu. The model is centered on its bed, the too-big
             warning uses its size, and its Filament setup holds the filaments you gave it. The 3MF
             doesn't name a printer preset for it: the slicer keeps the printer it has selected, so
             pick your own preset there. <strong>Edit</strong> changes a custom printer and{' '}
@@ -781,7 +781,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Nozzle</dt>
           <dd>
             0.2 to 0.8 mm. Print check measures against it, and it sets the Detail of new stickers
-            (two colour cells per nozzle line). Stickers whose Detail you haven't changed follow it.
+            (two color cells per nozzle line). Stickers whose Detail you haven't changed follow it.
           </dd>
           <dt>Layer height and Sub-layers</dt>
           <dd>
@@ -794,7 +794,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             height, or tick <strong>Sub-layers</strong> if your slicer prints mixes in two passes
             per layer (Orca's Mixed color sublayer). Snapmaker Orca has no Sub-layers setting: it
             gives each filament whole layers. PrusaSlicer prints each mix as its own solid slot, so
-            this doesn't apply there; there Layer height is only used for the colour change
+            this doesn't apply there; there Layer height is only used for the color change
             estimate under Export.
           </dd>
           <dt>Saved printers</dt>
@@ -815,7 +815,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Print orientation</dt>
           <dd>
             Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z
-            up). <strong>Auto orient</strong> turns it so the stickers print best: mixed colours
+            up). <strong>Auto orient</strong> turns it so the stickers print best: mixed colors
             facing up, where the layers blend, and as little as possible facing down onto supports
             or the bed. Pure-filament stickers print fine on walls, so on their own they don't move
             the model. Among equally good ways up it keeps the current one, or else picks the one
@@ -826,13 +826,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             up. Print check measures steep faces against this orientation. It is saved with the
             project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
           </dd>
-          <dt>Colour changes</dt>
+          <dt>Color changes</dt>
           <dd>
             An estimate of how often the printer has to swap filament, and how long that takes.
             Every layer that prints more than one filament needs a change for each extra one, and
             on an AMS or MMU each change (unload, load, purge) can take longer than printing the
             layer. It counts layers at the <strong>Layer height</strong> set in the Printer panel,
-            in the print orientation, from the same colours the 3MF gets. In Orca and Bambu Studio
+            in the print orientation, from the same colors the 3MF gets. In Orca and Bambu Studio
             a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
             each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
             for the Filament setup (about 90 s for an AMS, 20 s for toolheads); set your own if you
@@ -849,18 +849,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>What the 3MF says about each filament</dt>
           <dd>
-            For Orca, Bambu Studio and Snapmaker Orca, each slot gets its colour, its filament type and vendor from{' '}
+            For Orca, Bambu Studio and Snapmaker Orca, each slot gets its color, its filament type and vendor from{' '}
             <strong>Material</strong> and <strong>Brand</strong> (a mix takes the material of its
             biggest part), and a matching generic preset. Check temperatures in the slicer before
             printing. Each slot's TD is also written as <code>filament_transmission_distance</code>,
             a setting proposed for OrcaSlicer that slicers don't read yet; it's estimated from the
-            colour where you haven't set one. PrusaSlicer gets colours only.
+            color where you haven't set one. PrusaSlicer gets colors only.
           </dd>
           <dt>Download full-color GLB</dt>
           <dd>
-            A textured model whose stickers keep the image's own colours instead of filament mixes,
-            for full-colour printers, print services and renders. The model is in the object
-            filament's colour. Flush stickers are not cut into the model.
+            A textured model whose stickers keep the image's own colors instead of filament mixes,
+            for full-color printers, print services and renders. The model is in the object
+            filament's color. Flush stickers are not cut into the model.
           </dd>
         </dl>
       )
@@ -918,7 +918,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             asks first and cannot be undone.
           </li>
           <li>
-            The last line has the licence (<strong>AGPL-3.0-or-later</strong>), a note that
+            The last line has the license (<strong>AGPL-3.0-or-later</strong>), a note that
             Spoolmark was built with Claude, <strong>Source code</strong>,{' '}
             <strong>Discussions</strong> (questions, prints and ideas), <strong>Report a bug</strong>,{' '}
             <strong>Buy me a coffee</strong> (to support Spoolmark), third-party{' '}
@@ -948,7 +948,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>System</strong> panel links to it.
           </li>
           <li>
-            Models: STL, OBJ, 3MF (mesh only; 3MF colours and slicer settings are not imported).
+            Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported).
             Small mesh problems are repaired on load. A model that still isn't watertight is
             exported as-is with a note (slicers repair it on import). If an export stops because a
             sticker part isn't watertight, that's a Spoolmark bug: please report it with the project
@@ -964,7 +964,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             other USB devices are never opened. If the remembered port won't open, it asks you to
             pick the port; if it sends nothing, the next <strong>Scan with TD-1 (USB)</strong>{' '}
             asks. In Safari,
-            Firefox and other browsers without USB access, the TD-1 buttons are greyed out and a
+            Firefox and other browsers without USB access, the TD-1 buttons are grayed out and a
             note says scanning needs Chrome or Edge; type the TD or use{' '}
             <strong>Browse FilamentColors…</strong> instead.
           </li>

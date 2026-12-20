@@ -97,7 +97,7 @@ export function AxisGizmo({
 }: {
   group: RefObject<THREE.Group | null>
   kind: ModelKind
-  /** In dark mode the letters take the 3D view's dark background colour. */
+  /** In dark mode the letters take the 3D view's dark background color. */
   theme?: ResolvedTheme
 }) {
   const camPos = useMemo(() => viewDirection().multiplyScalar(10), [])

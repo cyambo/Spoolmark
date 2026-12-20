@@ -76,7 +76,7 @@ function testWideStickerWrapsAndLaps() {
   const overlapMm = width - 2 * Math.PI * R
   const expected = (overlapMm / width) * field.gridW
   assert.ok(Math.abs(lapped - expected) <= 4, `lapped ${lapped} cells, expected ≈ ${expected.toFixed(1)}`)
-  // Nothing near the front centre laps.
+  // Nothing near the front center laps.
   assert.equal(layers[10 * field.gridW + field.gridW / 2], 0)
   // One end lies wholly on top of the other, as vinyl would: the +x end.
   for (let gx = 0; gx < field.gridW; gx++) {
@@ -114,7 +114,7 @@ function testFoldsOverBoxEdge() {
   const field = projectStickerField(box, sticker, 10, 20)
   assert.equal(field.coverage, 1)
   const top = field.hits[5]!
-  // Image top is 10 mm above centre: 4 mm reach the edge, 6 mm continue on top.
+  // Image top is 10 mm above center: 4 mm reach the edge, 6 mm continue on top.
   assert.ok(Math.abs(top.point.z - 15) < 1e-3, `top row on the top face (z ${top.point.z})`)
   assert.ok(Math.abs(top.point.y - -9) < 0.05, `6 mm over the edge (y ${top.point.y})`)
   assert.ok(top.normal.z > 0.99)
@@ -246,7 +246,7 @@ function testCrumpleIsNotALap() {
 
 /**
  * A curved thin shell (a press-on nail): the sticker runs right to both side
- * rims, even placed off-centre with "Don't wrap to back" on, where the far
+ * rims, even placed off-center with "Don't wrap to back" on, where the far
  * side turns past 90° from the placement normal just before its rim. It used
  * to stop a grid cell short of every rim, and well short of the far one.
  */

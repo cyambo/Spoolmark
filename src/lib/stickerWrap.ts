@@ -6,14 +6,14 @@ import { surfaceGraph, type SurfaceGraph } from './surfaceGraph'
  * Wrap mapping: lay the sticker on the surface like vinyl instead of
  * projecting it along one direction.
  *
- * The sticker's horizontal centre line is a straightest geodesic from the
+ * The sticker's horizontal center line is a straightest geodesic from the
  * placement point; every column hangs off that line as a geodesic along the
  * sticker's vertical. On developable surfaces (cylinders, cones, box faces
  * folded over an edge) this unrolls the image without distortion, so a wide
  * sticker goes all the way round a cylinder and laps over itself on the back.
  */
 
-/** A point travelling over the mesh with the sticker's tangent frame. */
+/** A point traveling over the mesh with the sticker's tangent frame. */
 type WalkState = {
   face: number
   p: THREE.Vector3
@@ -40,7 +40,7 @@ type RimCheck = { origin: THREE.Vector3; up: THREE.Vector3 }
  * A wrap stops where the surface folds back on itself within a short
  * distance — round the rim of a thin part (a nail, a plate, a fin) — instead of
  * crumpling over the edge onto the back. One box edge (90°) and cylinders
- * thicker than a few millimetres still wrap. Only a convex fold counts (the
+ * thicker than a few millimeters still wrap. Only a convex fold counts (the
  * face left behind lies behind the new one): the walls of a groove or between
  * ribs face each other, and the wrap goes on down and up them.
  */
@@ -348,7 +348,7 @@ function sampleOf(state: WalkState): WrapSample {
 
 /**
  * Walk to every grid vertex. `xs[i]` / `ys[j]` are sticker-plane offsets (mm)
- * from the centre (+y = image top). Returns samples in row-major order
+ * from the center (+y = image top). Returns samples in row-major order
  * (j * xs.length + i), null where the walk ran off an open edge.
  */
 export function wrapGrid(
@@ -435,7 +435,7 @@ function outward(values: number[], positive: boolean) {
 }
 
 /**
- * One wrap of the grid: a spine through the centre along `spineAxis`, and a
+ * One wrap of the grid: a spine through the center along `spineAxis`, and a
  * rib off every spine point along the other axis. Samples in row-major order
  * (j * xs.length + i).
  */
@@ -513,7 +513,7 @@ type LayoutHit = { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: nu
 
 /**
  * Overlap layer per cell (0 = on the model, 1 = lapping over one layer of
- * itself, …). Cells are laid in order of how far the wrap travelled to reach
+ * itself, …). Cells are laid in order of how far the wrap traveled to reach
  * them; a cell lands on top of any earlier cell of the same sticker that sits
  * at the same spot facing the same way.
  */
@@ -534,7 +534,7 @@ export function wrapOverlapLayers(
  * corners (a tray, a box): a sheet climbs one wall from the floor and also
  * comes round the corner from the next wall, so two parts of the image meet on
  * the same face. Vinyl would crease there; printed, the two sheets cut into
- * each other and show as specks of both colours. The part laid first (nearer
+ * each other and show as specks of both colors. The part laid first (nearer
  * the placement point) stays and the crumpled cells are left out.
  */
 export function wrapLayout(
@@ -602,7 +602,7 @@ export function wrapLayout(
     return false
   }
 
-  // Two sheets overlap when cell centres are within about half a cell.
+  // Two sheets overlap when cell centers are within about half a cell.
   const radius = 0.6 * Math.hypot(cellW, cellH)
   const hashSize = radius
   const key = (x: number, y: number, z: number) => `${x},${y},${z}`
@@ -618,7 +618,7 @@ export function wrapLayout(
     else grid.set(k, [cell])
   }
   cells.sort((p, q) => p.order - q.order)
-  // Cells this close in the grid are neighbours on one sheet, not an overlap.
+  // Cells this close in the grid are neighbors on one sheet, not an overlap.
   const nearCells = 3
   for (const cell of cells) {
     const hx = Math.floor(cell.c.x / hashSize)

@@ -120,7 +120,7 @@ export function SetupDialog({
             {step === 'filaments' && (
               <>
                 <p className="setup-lead">
-                  Set these to the spools you have. Sticker colours are mixed from them, so the
+                  Set these to the spools you have. Sticker colors are mixed from them, so the
                   preview only looks like your print once they match. Choose the{' '}
                   <strong>object filament</strong> the model prints in, and add the others from{' '}
                   <strong>Browse FilamentColors…</strong>, your <strong>My filaments</strong> or by
@@ -204,7 +204,7 @@ function Td1sChoice() {
         <strong>I have a TD-1S scanner</strong>
         <span className="hint">
           Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel, to read a spool's
-          colour and TD over USB.
+          color and TD over USB.
           {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
           Preferences (File menu) can change it later.
         </span>

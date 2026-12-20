@@ -71,10 +71,10 @@ export type StackLayerCell = {
   td: number
   thicknessMm: number
   alpha: number
-  /** Index into the layer's mixes of the colour this cell prints in. */
+  /** Index into the layer's mixes of the color this cell prints in. */
   mixIndex: number
   /**
-   * The mix the automatic match picked, before colour pins
+   * The mix the automatic match picked, before color pins
    * (same as mixIndex when unpinned).
    */
   autoMixIndex?: number
@@ -85,7 +85,7 @@ export type ResolvedStackLayer = {
   field: ProjectionField
   /**
    * Mixes cells can print in: the automatic choice first (`autoMixCount` of
-   * them), then colours only a pin uses.
+   * them), then colors only a pin uses.
    */
   mixes: FilamentMix[]
   /** How many of `mixes` the automatic match chose. */
@@ -138,9 +138,9 @@ const IMAGE_DATA_CACHE_SIZE = 12
 const adjustedCache = new Map<string, Promise<ImageData>>()
 
 /**
- * A sticker's image as its colours are read: decoded, then with its
+ * A sticker's image as its colors are read: decoded, then with its
  * Brightness / Contrast / Saturation applied. Every path that reads a
- * sticker's colours (stack resolve, full-colour GLB) goes through this.
+ * sticker's colors (stack resolve, full-color GLB) goes through this.
  */
 export async function loadStickerImageData(sticker: Pick<Sticker, 'imageDataUrl' | 'adjust'>): Promise<ImageData> {
   const key = adjustKey(sticker.adjust)
@@ -174,7 +174,7 @@ const adjustedUrlCache = new Map<string, Promise<string>>()
 
 /**
  * The sticker's image as a data URL with its adjustments applied, for what
- * draws the image itself (the full-colour GLB texture and view). The image
+ * draws the image itself (the full-color GLB texture and view). The image
  * unchanged when it has none.
  */
 export async function adjustedImageDataUrl(sticker: Pick<Sticker, 'imageDataUrl' | 'adjust'>): Promise<string> {
@@ -253,7 +253,7 @@ export function stickerIndex(stickers: Sticker[], id: string): number {
   return stickers.findIndex((s) => s.id === id)
 }
 
-/** Centre and normal of each printable cell (≥ 3 corner hits), or null. */
+/** Center and normal of each printable cell (≥ 3 corner hits), or null. */
 export function fieldCellCenters(field: ProjectionField): ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[] {
   const cols = field.gridW + 1
   const out: ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[] = new Array(field.gridW * field.gridH).fill(null)
@@ -284,9 +284,9 @@ export function fieldCellCenters(field: ProjectionField): ({ c: THREE.Vector3; n
 const wallCache = new WeakMap<ProjectionField, Float32Array>()
 
 /**
- * How thick the model is (mm) straight in from each cell's centre: the
+ * How thick the model is (mm) straight in from each cell's center: the
  * distance along the inward normal to where it leaves the model. NaN
- * where the cell has no centre or the ray leaves without a hit (open mesh).
+ * where the cell has no center or the ray leaves without a hit (open mesh).
  * Used to warn when a flush sticker's pocket would reach the far side.
  */
 export function cellWallThicknessMm(
@@ -305,7 +305,7 @@ export function cellWallThicknessMm(
     if (!cell) return
     ray.direction.copy(cell.n).negate()
     ray.origin.copy(cell.c).addScaledVector(ray.direction, start)
-    // Only faces the ray leaves the model through. A cell centre is the mean
+    // Only faces the ray leaves the model through. A cell center is the mean
     // of its corner hits, so on a concave surface it sits just outside the
     // model and a double-sided ray would stop at the near surface (~0 mm).
     const hit = bvh.raycastFirst(ray, THREE.BackSide)
@@ -330,7 +330,7 @@ function cellLookup(layer: ResolvedStackLayer): CellLookup {
   if (cached) return cached
   const { field } = layer
   // A point is covered by a cell when it sits within about half a cell of its
-  // centre on the surface. Works the same for wrapped and projected stickers.
+  // center on the surface. Works the same for wrapped and projected stickers.
   const radius = 0.6 * Math.hypot(field.cellW, field.cellH)
   const centers = fieldCellCenters(field)
   const buckets = new Map<string, number[]>()
@@ -592,7 +592,7 @@ function mixTd(mix: FilamentMix, filaments: Filament[]): number {
  * Which object-filament cells to leave empty (1) on a gridW × gridH cell grid.
  *
  * A cell that would print the object filament straight on the model adds
- * only a raised step in the model's own colour, so around the picture
+ * only a raised step in the model's own color, so around the picture
  * (white background, pale fringes) it is better left out: the sticker then
  * stands up from the model with clean edges. Inside the picture (white foam,
  * a highlight) leaving it out sinks a pit into the sticker's top, so there it
@@ -679,7 +679,7 @@ export async function resolveFilamentStack(options: {
     const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, sticker.maxColors))
     // A single filament chosen for the whole sticker replaces the match.
     const solid = solidFilamentMix(sticker, basePalette, filaments)
-    // The image's colour per cell, smoothed when Smoothing is on: what the
+    // The image's color per cell, smoothed when Smoothing is on: what the
     // match reads (and, smoothed, what the mixes are chosen for).
     const smoothing = solid ? 0 : stickerSmoothing(sticker)
     const cellRgba = cellColors(image, field.gridW, field.gridH, smoothing)
@@ -702,7 +702,7 @@ export async function resolveFilamentStack(options: {
           k,
           print ? selectionSampleValues(cellLayers, field.gridW, field.gridH) : undefined,
         )
-    // Colour pins: cells matched to a pinned colour print in its target.
+    // Color pins: cells matched to a pinned color print in its target.
     // Matching still runs over the automatic choice only.
     const { mixes, target: pinTarget } = applyColorPins(
       chosen,
@@ -712,7 +712,7 @@ export async function resolveFilamentStack(options: {
     )
     const autoMixCount = chosen.length
     // Mixes that are just the object filament: printed straight on the model
-    // they add a raised step in the model's own colour and no colour at all,
+    // they add a raised step in the model's own color and no color at all,
     // so around the picture those cells print nothing (see the cell loop).
     const objectIndex = objectFilament ? filaments.findIndex((f) => f.id === objectFilament.id) : -1
     const objectOnly = mixes.map(
@@ -728,9 +728,9 @@ export async function resolveFilamentStack(options: {
     const below = layersUnder(sticker, resolved)
     const printableAt = print ? printableByLayers(mixes.slice(0, autoMixCount)) : null
 
-    // Cells mostly sit over a handful of undercolours and repeat pixel
-    // colours: work out each mix's printed look per undercolour once, and the
-    // best match per (undercolour, pixel) once. Same arithmetic as before.
+    // Cells mostly sit over a handful of undercolors and repeat pixel
+    // colors: work out each mix's printed look per undercolor once, and the
+    // best match per (undercolor, pixel) once. Same arithmetic as before.
     const apparentByUnder = new Map<string, { hex: string; rgb: Rgb; lab: Lab }[]>()
     const apparentOver = (under: string) => {
       let list = apparentByUnder.get(under)
@@ -744,7 +744,7 @@ export async function resolveFilamentStack(options: {
       }
       return list
     }
-    // The automatic mixes' looks over an undercolour, in OKLab, for matching.
+    // The automatic mixes' looks over an undercolor, in OKLab, for matching.
     const autoLabsByUnder = new Map<string, Lab[]>()
     const autoLabs = (under: string) => {
       let labs = autoLabsByUnder.get(under)
@@ -774,8 +774,8 @@ export async function resolveFilamentStack(options: {
 
       // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
       // no partial coverage on the part. So match what the artist sees (the
-      // pixel over the undercolour, by its alpha) against what the shell
-      // really prints (the mix over the undercolour at full coverage).
+      // pixel over the undercolor, by its alpha) against what the shell
+      // really prints (the mix over the undercolor at full coverage).
       const L = cellLayers[i]!
       const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}|${L}`
       let match = matchMemo.get(memoKey)
@@ -802,9 +802,9 @@ export async function resolveFilamentStack(options: {
       finals[i] = match.final
     }
 
-    // Pass 2: Remove specks. Islands of one printed colour under the set
-    // area join their neighbour; they take the automatic colour most of
-    // that neighbour's cells came from, so Colours still adds up.
+    // Pass 2: Remove specks. Islands of one printed color under the set
+    // area join their neighbor; they take the automatic color most of
+    // that neighbor's cells came from, so Colors still adds up.
     const speckMm2 = solid ? 0 : stickerSpeckMm2(sticker)
     if (speckMm2 > 0) {
       const merged = cleanLabels(finals, field, speckMm2, mixes.map((m) => rgbToOklab(hexToRgb(m.apparentColor || m.color))))
@@ -842,7 +842,7 @@ export async function resolveFilamentStack(options: {
       const final = finals[i]!
       if (final < 0 || unders[i] == null || !objectOnly[final]) continue
       const center = centers[i]!
-      // Over a lower sticker it always prints: there it covers that sticker's colour.
+      // Over a lower sticker it always prints: there it covers that sticker's color.
       if (!below.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) objectOnModel[i] = 1
     }
     const leaveOut = objectCellsToLeaveOut(
@@ -915,15 +915,15 @@ export async function resolveStickerLayerInStack(options: {
 }
 
 /**
- * PNG data URL of a resolved layer's printed colours, at the image's
+ * PNG data URL of a resolved layer's printed colors, at the image's
  * resolution (or finer, for a few pixels per cell), cell by cell as the
- * export prints them: a printed cell in the colour it prints (opaque), a
+ * export prints them: a printed cell in the color it prints (opaque), a
  * cell the export leaves empty clear, and a cut cell's two halves (smooth
- * colour edges, see cellSplits) each in its own colour.
+ * color edges, see cellSplits) each in its own color.
  *
  * The image's alpha is already in both: it decides which cells print (≥ the
- * cutoff) and, through the match (the pixel over its undercolour by its
- * alpha), which colour they print. Drawing a printed cell at its alpha again
+ * cutoff) and, through the match (the pixel over its undercolor by its
+ * alpha), which color they print. Drawing a printed cell at its alpha again
  * made it see-through though it prints solid: the checker's anti-aliased
  * square edges fall on the same rows and columns, so whole rows of cells
  * showed as pale seams. Per-pixel alpha also put visible edges partway
@@ -949,7 +949,7 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
 
-  // Cell colours as packed RGBA (0 = not printed), and each column's / row's
+  // Cell colors as packed RGBA (0 = not printed), and each column's / row's
   // cell, so the per-pixel loop does no string parsing or division.
   const cellRgba = new Uint32Array(cells.length)
   for (let i = 0; i < cells.length; i++) {
@@ -958,13 +958,13 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
     const { r, g, b } = hexToRgb(cell.compositedHex)
     cellRgba[i] = ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0
   }
-  // Pixel centres, as the texture is sampled (field u, v span 0..1 over the grid).
+  // Pixel centers, as the texture is sampled (field u, v span 0..1 over the grid).
   const colCell = new Int32Array(w)
   for (let px = 0; px < w; px++) {
     colCell[px] = Math.min(field.gridW - 1, Math.floor(((px + 0.5) / w) * field.gridW))
   }
 
-  // A cut cell's far half shows the colour it prints in (smooth colour edges).
+  // A cut cell's far half shows the color it prints in (smooth color edges).
   const splits = layerSplits(layer)
   const colFrac = new Float32Array(w)
   for (let px = 0; px < w; px++) colFrac[px] = ((px + 0.5) / w) * field.gridW - colCell[px]!
@@ -995,7 +995,7 @@ export async function stackLayerPreviewDataUrl(layer: ResolvedStackLayer): Promi
 const splitsCache = new WeakMap<ResolvedStackLayer, CellSplits>()
 
 /**
- * Smooth colour edges for a resolved layer (see cellSplits): the diagonal cuts
+ * Smooth color edges for a resolved layer (see cellSplits): the diagonal cuts
  * the export prints and the viewer draws.
  */
 export function layerSplits(layer: ResolvedStackLayer): CellSplits {

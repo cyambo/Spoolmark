@@ -61,7 +61,7 @@ export function openSpoolToSpool(json: unknown): ScannedSpool {
   const o = json as Record<string, unknown>
   if (typeof o.protocol !== 'string' || !/^openspool/i.test(o.protocol)) throw new SpoolTagError('Not an OpenSpool tag')
   const color = tagHexColor(o.color_hex)
-  if (!color) throw new SpoolTagError('This OpenSpool tag has no colour')
+  if (!color) throw new SpoolTagError('This OpenSpool tag has no color')
   const type = text(o.type)
   const subtype = text(o.subtype)
   // "Silk" + "PLA" reads as Spoolmark's "Silk PLA"; a plain subtype adds nothing.
@@ -72,7 +72,7 @@ export function openSpoolToSpool(json: unknown): ScannedSpool {
   const brand = text(o.brand)
   const notes: string[] = []
   const extra = Array.isArray(o.additional_color_hexes) ? o.additional_color_hexes.map(tagHexColor).filter(Boolean) : []
-  if (extra.length) notes.push(`More colours on the tag (${extra.join(', ')}): Spoolmark keeps the first`)
+  if (extra.length) notes.push(`More colors on the tag (${extra.join(', ')}): Spoolmark keeps the first`)
   const filament: Omit<Filament, 'id'> = {
     name: joinName(brand, material, color),
     color,
@@ -100,7 +100,7 @@ export function tigerTagToSpool(record: Uint8Array, tables?: TigerTagTables): Sc
   const aspect = tigerTagAspect(tables, data.aspect1)
   const material = base && aspect && !base.toLowerCase().includes(aspect.toLowerCase()) ? `${aspect} ${base}` : base
   if (data.moreColors.length) {
-    notes.push(`More colours on the tag (${data.moreColors.join(', ')}): Spoolmark keeps the first`)
+    notes.push(`More colors on the tag (${data.moreColors.join(', ')}): Spoolmark keeps the first`)
   }
   const filament: Omit<Filament, 'id'> = {
     name: joinName(brand, material, data.message || data.color),
@@ -122,7 +122,7 @@ export function bambuToSpool(blocks: Uint8Array): ScannedSpool {
     throw new SpoolTagError(err instanceof Error ? err.message : 'Not a Bambu Lab tag')
   }
   const notes: string[] = []
-  if (data.secondColor) notes.push(`A second colour on the tag (${data.secondColor}): Spoolmark keeps the first`)
+  if (data.secondColor) notes.push(`A second color on the tag (${data.secondColor}): Spoolmark keeps the first`)
   return {
     format: 'Bambu Lab',
     filament: {

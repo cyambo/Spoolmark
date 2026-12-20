@@ -11,7 +11,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
 }
 
-/** Shallow equality of plain maps (colour pins). */
+/** Shallow equality of plain maps (color pins). */
 function sameRecord(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   const ka = Object.keys(a)
   return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k])

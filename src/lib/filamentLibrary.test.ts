@@ -70,7 +70,7 @@ const black: Filament = { id: 'b', name: 'Black', color: '#000000', source: 'td1
     version: '1.3',
     filaments: [
       { name: 'Gold', color: 'd4af37', td: -2, tdApprox: true, material: ' ' },
-      { name: 'No colour' },
+      { name: 'No color' },
       { name: ' gold ', color: '#000' },
       { name: '', color: '#123' },
       { name: 'Red', color: '#F00', newField: 1 },

@@ -109,7 +109,7 @@ export interface SlotFilamentInfo {
   type: string
   vendor: string
   settingsId: string
-  /** Measured, typed or library TD; estimated from the colour when unset. */
+  /** Measured, typed or library TD; estimated from the color when unset. */
   td: string
 }
 

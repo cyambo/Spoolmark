@@ -140,7 +140,7 @@ export function filamentColorsDisplayName(swatch: FilamentColorsSwatch): string 
 /**
  * Map a FilamentColors swatch into a Spoolmark filament. When the swatch has a
  * TD it is used as an approximate mm TD (flagged `tdApprox`); otherwise TD
- * stays unset and Spoolmark estimates it from the colour.
+ * stays unset and Spoolmark estimates it from the color.
  */
 export function swatchToFilament(swatch: FilamentColorsSwatch): Omit<Filament, 'id'> {
   return {
@@ -194,7 +194,7 @@ function passesFilters(s: FilamentColorsSwatch, f: SwatchFilters | undefined): b
 /**
  * Search and/or browse swatches. With a query, results are ranked by match;
  * with only filters (brand / material / has TD), every matching swatch is
- * returned sorted by brand then colour name. Neither → empty.
+ * returned sorted by brand then color name. Neither → empty.
  */
 export function filterSnapshotSwatches(
   swatches: FilamentColorsSwatch[],

@@ -3,9 +3,9 @@
 December 2026. A snapshot of every control in the UI, where controls overlap, and a proposed layout that is easier to find your way around.
 
 **Status:** done, except overlap 3 (the filament count slider), which is being handled separately. Differences from the plan below:
-- **Print check** stays at the top of the selected sticker, not in the Colour section: its warnings cover height and surface problems too, and should be seen first.
-- Colour→On top keeps the Raise geometry (0.08 mm into the surface). No slicer could be run here, but that geometry is what Raise has always exported. Wrap laps now clear that overlap too, so a part never cuts into itself.
-- `Sidebar.tsx` is split into `src/components/sidebar/`: one file per panel, plus the sticker editor, brush, list row, text form and colour panels.
+- **Print check** stays at the top of the selected sticker, not in the Color section: its warnings cover height and surface problems too, and should be seen first.
+- Color→On top keeps the Raise geometry (0.08 mm into the surface). No slicer could be run here, but that geometry is what Raise has always exported. Wrap laps now clear that overlap too, so a part never cuts into itself.
+- `Sidebar.tsx` is split into `src/components/sidebar/`: one file per panel, plus the sticker editor, brush, list row, text form and color panels.
 
 ## Where the controls are today
 
@@ -14,9 +14,9 @@ December 2026. A snapshot of every control in the UI, where controls overlap, an
 **Right column, Stickers:** Undo/Redo · Add sticker image · Add text sticker (font panel) · brush panel while placing (Size, Rotate, Don't wrap to back, When done stamping) · sticker list (per row: hide, lock, stack ↑↓, ⚠) · Clear all.
 
 **Selected-sticker editor**, in this order, about 30 controls in one long scroll:
-Group bar → Name → Hide/Lock → Print check → Posterize preview → Colours (pins) → Stack down/up → Move/Duplicate/Replace image → Flip H/Flip V/Drop bg/Flatten → **Color/Raise/Flush** → **Wrap/Project** → Don't wrap to back → Size (lock, Width, Height) → Rotation (slider, −15°, Snap, +15°) → Thickness → Level top → Flush depth → Chamfer → Mix colors → *Projection settings* (Wrap angle, Detail) → Delete.
+Group bar → Name → Hide/Lock → Print check → Posterize preview → Colors (pins) → Stack down/up → Move/Duplicate/Replace image → Flip H/Flip V/Drop bg/Flatten → **Color/Raise/Flush** → **Wrap/Project** → Don't wrap to back → Size (lock, Width, Height) → Rotation (slider, −15°, Snap, +15°) → Thickness → Level top → Flush depth → Chamfer → Mix colors → *Projection settings* (Wrap angle, Detail) → Delete.
 
-The order follows the order features were added, not the order people work in. Mix colors is eight controls below the Colours panel it feeds, and Detail (which drives Print check) is hidden behind "Projection settings".
+The order follows the order features were added, not the order people work in. Mix colors is eight controls below the Colors panel it feeds, and Detail (which drives Print check) is hidden behind "Projection settings".
 
 ## Overlaps
 
@@ -63,7 +63,7 @@ These are printer setup, not export options, and changing the nozzle doesn't cha
 
 ### 8. Image edits are mixed in with placement
 Replace image, Flip H/V, Drop bg and Flatten sit between the stack buttons and the mode chips. Text stickers are turned into images when placed, so their text can't be edited later: only "Replace image" works on them.
-**Proposal:** an **Image** section (or **Text** section for text stickers, with Edit text). Keeping the text, font and colour on the sticker would let it be re-rendered.
+**Proposal:** an **Image** section (or **Text** section for text stickers, with Edit text). Keeping the text, font and color on the sticker would let it be re-rendered.
 
 ### 9. Smaller ones
 - **Undo/Redo** sit in the Stickers panel but don't cover filament changes. They should move to a top bar, and the README or help should say what they cover.
@@ -86,7 +86,7 @@ Replace image, Flip H/V, Drop bg and Flatten sit between the stack buttons and t
 | **Place** | Move, Duplicate, Size (W/H/lock), Rotation (±15°, Snap) | — |
 | **Surface** | Wrap / Project, then Don't wrap to back *or* Edge cut-off | — |
 | **Height** | On top / Flush, Thickness *or* Flush depth | Chamfer, Level top |
-| **Colour** | Preview, Mix colors, Colours (pins), Print check | Detail |
+| **Color** | Preview, Mix colors, Colors (pins), Print check | Detail |
 | **Image** / **Text** | Replace image, Flip H/V | Drop bg, Flatten / Edit text |
 | *(footer)* | Delete sticker | — |
 
@@ -94,8 +94,8 @@ That goes from about 30 controls showing at once to about 15, with no features r
 
 ## Discovery
 
-- **A ? next to each section heading** that opens Help at that topic. `HelpDialog` already tracks a topic, so it only needs an `initialTopic` prop. Help topics should then follow the editor sections (Place, Surface, Height, Colour, Image).
-- **Show why a control is missing.** Level top does nothing with no sticker underneath, Don't wrap to back only appears on wide stickers, and Chamfer only works on Raise. Instead of hiding these, show them greyed out with a one-line reason, so people learn they exist.
+- **A ? next to each section heading** that opens Help at that topic. `HelpDialog` already tracks a topic, so it only needs an `initialTopic` prop. Help topics should then follow the editor sections (Place, Surface, Height, Color, Image).
+- **Show why a control is missing.** Level top does nothing with no sticker underneath, Don't wrap to back only appears on wide stickers, and Chamfer only works on Raise. Instead of hiding these, show them grayed out with a one-line reason, so people learn they exist.
 - **Shortcuts in every tooltip** (some have them, like Move (R); others like Hide and Lock only have them in the row tooltip). Keep `SHORTCUTS` in sync.
 - **Remember open sections** for each browser, so people who use Chamfer every time don't have to open "More" each time.
 
@@ -110,9 +110,9 @@ Spoolmark has no analytics, on purpose. That should stay the case: there's no fa
 ## Suggested order of work
 
 1. Merge Color and Raise into **On top** (after the slicer check). It removes the most confusion and is the most contained change.
-2. Regroup the editor into sections (pure layout, no behaviour change). This is also when `Sidebar.tsx` gets split, one component per section.
+2. Regroup the editor into sections (pure layout, no behavior change). This is also when `Sidebar.tsx` gets split, one component per section.
 3. Printer panel, remove the filament count slider, move Undo/Redo and Theme.
 4. Rename Wrap angle to Edge cut-off and show it inline.
-5. Help links next to headings, greyed-out controls with reasons, and editable text stickers.
+5. Help links next to headings, grayed-out controls with reasons, and editable text stickers.
 
 Each step needs its Help and README changes, as CLAUDE.md requires.

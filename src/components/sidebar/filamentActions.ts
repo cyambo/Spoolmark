@@ -66,7 +66,7 @@ export function addMyFilament(store: AppStore, entry: MyFilament): Filament | nu
 
 /**
  * One TD-1 scanner for the whole app: the Filaments panel and a sticker's
- * Change colour… both scan through it, so only one scan runs at a time.
+ * Change color… both scan through it, so only one scan runs at a time.
  */
 export function useTd1Scan(store: AppStore) {
   const [scanning, setScanning] = useState(false)
@@ -86,7 +86,7 @@ export function useTd1Scan(store: AppStore) {
   const scan = async (options: {
     /** Name for the new filament; a default from the reading when empty. */
     name?: string
-    /** Colour to use when the unit has no colour sensor (TD-0). */
+    /** Color to use when the unit has no color sensor (TD-0). */
     fallbackColor?: string
     /** Gets the new filament. */
     onAdded?: (f: Filament) => void
@@ -128,7 +128,7 @@ export function useTd1Scan(store: AppStore) {
         store.setStatus('That USB port didn’t open. Pick the TD-1’s port…')
         m = await read(true)
       }
-      // TD-0 measures TD only: keep the fallback colour.
+      // TD-0 measures TD only: keep the fallback color.
       const color = m.hasColor ? m.color : (options.fallbackColor ?? '#C45C26').toUpperCase()
       const name =
         options.name?.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
@@ -147,13 +147,13 @@ export function useTd1Scan(store: AppStore) {
       store.setStatus(
         m.hasColor
           ? `Scanned ${m.color} · TD ${m.td}`
-          : `Scanned TD ${m.td} (no colour sensor — set the colour by hand)`,
+          : `Scanned TD ${m.td} (no color sensor — set the color by hand)`,
       )
     } catch (err) {
       // A port that won't open or stays silent: let the next scan pick another.
       if (err instanceof Error && err.name === TD1S_WRONG_PORT) pickNextRef.current = true
       if (err instanceof Error && err.name === 'AbortError') {
-        store.setStatus('TD-1 scan cancelled')
+        store.setStatus('TD-1 scan canceled')
       } else if (err instanceof DOMException && err.name === 'NotFoundError') {
         store.setStatus(
           'No serial port selected. If the TD-1 showed as Paired with Connect disabled, Cancel and click Scan with TD-1 (USB) again.',

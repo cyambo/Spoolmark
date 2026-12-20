@@ -94,8 +94,8 @@ export const MAX_GRID = 384
 
 /**
  * Detail (cell size, mm) new stickers start at: half a nozzle line. A slicer
- * places a colour boundary far more finely than the line it draws, so half
- * a line keeps colour edges from showing as a coarse grid; what is too thin
+ * places a color boundary far more finely than the line it draws, so half
+ * a line keeps color edges from showing as a coarse grid; what is too thin
  * to print is still measured against the nozzle (print check, Remove specks).
  */
 export function defaultCellMm(nozzleMm: number): number {
@@ -108,8 +108,8 @@ export function stickerCellMm(sticker: { cellMm?: number }): number {
 }
 
 /**
- * Projection grid for a sticker: cells of `cellMm` (default 0.4 mm), so colour
- * detail is set in millimetres, not by an arbitrary sample count. `gridOverride`
+ * Projection grid for a sticker: cells of `cellMm` (default 0.4 mm), so color
+ * detail is set in millimeters, not by an arbitrary sample count. `gridOverride`
  * fixes the cell count along the width (tests / coarse previews).
  */
 export function stickerProjectionRes(
@@ -585,7 +585,7 @@ export function projectStickerField(
     !!oversized,
     bvh,
   )
-  // A filled sample is its neighbours' average, which between a ridge and a
+  // A filled sample is its neighbors' average, which between a ridge and a
   // groove or over a corner lies off the model (in the air or inside it) by
   // about the sticker's thickness: the sticker floated or sank there. Put it
   // on the surface. Only now, after keepConnectedHits: the average is what
@@ -668,7 +668,7 @@ export function wrapSideAngles(field: ProjectionField): WrapSideAngles {
   const cols = field.gridW + 1
   field.hits.forEach((hit, k) => {
     if (!hit) return
-    // Offsets from the centre in mm, so a long sticker's ends count as its ends.
+    // Offsets from the center in mm, so a long sticker's ends count as its ends.
     const du = ((k % cols) / field.gridW - 0.5) * field.cellW * field.gridW
     const dv = (0.5 - Math.floor(k / cols) / field.gridH) * field.cellH * field.gridH
     const deg = (Math.acos(THREE.MathUtils.clamp(hit.normal.dot(z), -1, 1)) * 180) / Math.PI
@@ -1154,7 +1154,7 @@ export type PatchBuildOptions = {
    */
   foldGuide?: FoldGuide | null
   /**
-   * Half cells (smooth colour edges, see cellSplits): each cell's diagonal
+   * Half cells (smooth color edges, see cellSplits): each cell's diagonal
    * and which of its two triangles (2 * cell + t) are drawn. Cells with a
    * diagonal are drawn and walled half by half. Without it, cells are whole.
    */
@@ -1218,8 +1218,8 @@ export function buildProjectedPatch(
     gy < field.gridH &&
     cellSolid(field, gx, gy, mask) &&
     cellSolid(field, gx, gy, wallMask)
-  // Wall corners get their own vertices, textured with the colour at the
-  // centre of the cell they bound. Sampling the outline itself (the top's own
+  // Wall corners get their own vertices, textured with the color at the
+  // center of the cell they bound. Sampling the outline itself (the top's own
   // UVs) read the image's edge, where pixels are often transparent black, and
   // the walls came out as dark, streaky rims.
   const copyVert = (from: number, u: number, v: number) => {
@@ -1268,7 +1268,7 @@ export function buildProjectedPatch(
   const diagOf = (gx: number, gy: number) =>
     tris && tris.diag[gy * field.gridW + gx] === DIAG_BD ? DIAG_BD : DIAG_AC
   const triOn = (gx: number, gy: number, t: number) => !tris || tris.on[(gy * field.gridW + gx) * 2 + t] === 1
-  /** The neighbour's half across `edge` (its side of it) is solid. */
+  /** The neighbor's half across `edge` (its side of it) is solid. */
   const edgeSolid = (gx: number, gy: number, edge: 'top' | 'right' | 'bottom' | 'left') =>
     wallSolid(gx, gy) && triOn(gx, gy, edgeTriangle(diagOf(gx, gy), edge))
   // Corner order of each half's top (CCW from outside, as the quad's
@@ -1315,7 +1315,7 @@ export function buildProjectedPatch(
         // CCW from outside so FrontSide faces outward along the normal.
         quads.push({ lift, wall: false, quad: corners.map((k) => top[k]) })
         if (wallBase == null || !wallSolid(gx, gy)) continue
-        // A wall goes where the neighbour across an edge is empty or lower
+        // A wall goes where the neighbor across an edge is empty or lower
         // (across a diagonal: where the cell's other half is left out).
         let uv: { u: number; v: number } | null = null
         for (const [p, q, edge] of edges) {
@@ -1325,7 +1325,7 @@ export function buildProjectedPatch(
             const [dx, dy, back] = NEIGHBOUR[edge]
             if (edgeSolid(gx + dx, gy + dy, back) && liftOf(gx + dx, gy + dy) >= lift) continue
           }
-          // A cut cell's walls take the colour at the centre of their half.
+          // A cut cell's walls take the color at the center of their half.
           uv ??= split ? halfUv(corners.map((k) => grid[k])) : cellUv(gx, gy)
           const [pi, pj] = grid[p]
           const [qi, qj] = grid[q]
@@ -1373,7 +1373,7 @@ export function buildProjectedShell(
   chamfer?: ShellChamfer | null,
   options?: {
     /**
-     * Texture the side walls with the colour at the centre of the cell (or
+     * Texture the side walls with the color at the center of the cell (or
      * half cell) they bound (own vertices, same positions: the shell stays
      * watertight once welded). For textured exports: the shared outline
      * vertices sit on the image's edge, where pixels are often clear or
@@ -1540,7 +1540,7 @@ export function buildProjectedShell(
             return
           }
           if (!wallUv) {
-            // The cell's centre; a cut cell's half, its own centre.
+            // The cell's center; a cut cell's half, its own center.
             const whole = on[ci * 2 + (1 - t)] === 1
             let u = 0
             let v = 0
@@ -1698,9 +1698,9 @@ function squaredDistance1d(
  * (gridW * gridH cells, 1 = printed). The outline is every vertex a printed
  * cell shares with an empty one (or the grid edge); the drop falls linearly
  * from `edgeDropMm` there to 0 at `widthMm` in, measured across the sticker
- * in millimetres. Vertices of no printed cell get 0.
+ * in millimeters. Vertices of no printed cell get 0.
  *
- * Distances are taken across the sticker grid (its own millimetres), so a
+ * Distances are taken across the sticker grid (its own millimeters), so a
  * wrapped sticker bevels along the surface the same as a flat one.
  */
 export function chamferVertexDrops(
@@ -1781,8 +1781,8 @@ export function chamferVertexDrops(
 
 /**
  * A sticker's chamfer over the cells it prints, or null for square edges.
- * Every shell of the sticker (one per colour) must use this same result, so
- * the walls between colours meet and only the outline is beveled.
+ * Every shell of the sticker (one per color) must use this same result, so
+ * the walls between colors meet and only the outline is beveled.
  */
 export function shellChamferFor(
   field: ProjectionField,

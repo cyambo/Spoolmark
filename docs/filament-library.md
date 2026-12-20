@@ -113,9 +113,9 @@ What Spoolmark writes into the main section, and reads back:
 
 Reading a tag Spoolmark didn't write:
 
-- **Colour:** `primary_color` (its alpha is ignored), else
+- **Color:** `primary_color` (its alpha is ignored), else
   `primary_color_lab` (59) converted to sRGB, else `secondary_color_0` (20).
-  A tag with none of them (a multicolour filament) is refused.
+  A tag with none of them (a multicolor filament) is refused.
 - **Material:** `material_abbreviation`, else the abbreviation of
   `material_type`.
 - **Name:** `material_name`, else the brand and material together.
@@ -139,7 +139,7 @@ are written only when needed, and read only when that user is set:
 
 So a spool exported from Spoolmark imports with every field it had, and a
 reader that doesn't know Spoolmark's fields still gets the name, brand,
-material type, colour and TD. The import gives the spool a new `id`.
+material type, color and TD. The import gives the spool a new `id`.
 
 `public/fixtures/openprinttag/` holds the standard's own test tags, which
 `src/lib/openPrintTag.test.ts` reads; one of them is written back byte for

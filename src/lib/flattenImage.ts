@@ -1,9 +1,9 @@
 /**
- * Flat colours with hard edges, for logo-style art: every pixel ends up
- * either fully clear or fully opaque in one of the image's main colours.
+ * Flat colors with hard edges, for logo-style art: every pixel ends up
+ * either fully clear or fully opaque in one of the image's main colors.
  *
- * Anti-aliased edges are half-transparent, or a blend of the two colours
- * either side. Matched pixel by pixel they print as a muddy third colour
+ * Anti-aliased edges are half-transparent, or a blend of the two colors
+ * either side. Matched pixel by pixel they print as a muddy third color
  * (often the object filament itself), and in the full-color GLB they leave a
  * see-through fringe. Flattening snaps them to one side.
  */
@@ -13,13 +13,13 @@ type Rgb = [number, number, number]
 export type FlattenOptions = {
   /** Alpha (0–255) from which a pixel is kept, as opaque. Default 128. */
   alphaCutoff?: number
-  /** Most colours to look for before blends and specks are merged. Default 16. */
+  /** Most colors to look for before blends and specks are merged. Default 16. */
   maxColors?: number
-  /** Colours covering less than this share of the opaque pixels merge away. Default 0.01. */
+  /** Colors covering less than this share of the opaque pixels merge away. Default 0.01. */
   minShare?: number
-  /** A colour this close (RGB distance) to the line between two bigger ones is a blend of them. Default 28. */
+  /** A color this close (RGB distance) to the line between two bigger ones is a blend of them. Default 28. */
   blendDistance?: number
-  /** Colours this close (RGB distance) to a bigger one merge into it. Default 36. */
+  /** Colors this close (RGB distance) to a bigger one merge into it. Default 36. */
   mergeDistance?: number
 }
 
@@ -49,8 +49,8 @@ function nearest(c: Rgb, palette: Rgb[]): number {
 }
 
 /**
- * The image's main colours: k-means over the opaque pixels, then blends
- * (colours on the line between two bigger ones), near-duplicates and specks
+ * The image's main colors: k-means over the opaque pixels, then blends
+ * (colors on the line between two bigger ones), near-duplicates and specks
  * merged away. Biggest first.
  */
 export function mainColors(
@@ -99,8 +99,8 @@ export function mainColors(
     }
   }
 
-  // Keep colours biggest first, unless one is a speck, a near-duplicate of a
-  // kept colour, or a blend between two kept ones.
+  // Keep colors biggest first, unless one is a speck, a near-duplicate of a
+  // kept color, or a blend between two kept ones.
   const order = centres.map((c, k) => ({ c, share: counts[k]! / samples.length })).sort((a, b) => b.share - a.share)
   const kept: Rgb[] = []
   for (const { c, share } of order) {
@@ -123,8 +123,8 @@ export function mainColors(
 
 /**
  * Flatten RGBA pixels in place: under the alpha cutoff → fully clear,
- * otherwise opaque in the nearest of the image's main colours.
- * Returns the colours used.
+ * otherwise opaque in the nearest of the image's main colors.
+ * Returns the colors used.
  */
 export function flattenPixels(data: Uint8ClampedArray, options: FlattenOptions = {}): Rgb[] {
   const alphaCutoff = options.alphaCutoff ?? 128

@@ -143,7 +143,7 @@ export async function ensureManifoldGeometry(
 
 /**
  * Union several solids into one (e.g. a sticker group's copies of one
- * colour). Overlaps are fused, so the part prints as one clean volume.
+ * color). Overlaps are fused, so the part prints as one clean volume.
  * Inputs must already be manifold; they are not disposed.
  */
 export async function unionManifoldGeometries(

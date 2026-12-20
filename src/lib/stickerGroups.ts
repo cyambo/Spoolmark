@@ -170,7 +170,7 @@ export function stickerRows(stickers: Sticker[]): StickerRow[] {
 
 /**
  * Move a sticker's row (the whole group when grouped) one row up (+1) or
- * down (−1) the stack, past the neighbouring row.
+ * down (−1) the stack, past the neighboring row.
  */
 export function moveRow(stickers: Sticker[], id: string, delta: number): Sticker[] {
   const rows = stickerRows(stickers)

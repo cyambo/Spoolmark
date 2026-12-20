@@ -58,7 +58,7 @@ const fixture = (name: string) =>
 
 // The spec's own test tags (tests/encode_decode in the specification repo).
 {
-  // 01: Prusament PLA Galaxy Black, after a URL record, with RGBA colour and L*a*b*.
+  // 01: Prusament PLA Galaxy Black, after a URL record, with RGBA color and L*a*b*.
   const t1 = openPrintTagToFilament(fixture('spec-test-01.bin'), 'x')
   assert.deepEqual(t1, {
     id: 'x',
@@ -85,12 +85,12 @@ const fixture = (name: string) =>
   assert.equal(t4.brand, '3DXTech')
   assert.equal(t4.name, 'CarbonX PEKK-A+CF15 Black')
   assert.equal(readOpenPrintTag(fixture('spec-test-04.bin')).main.get(33), 0.39990234375)
-  // 05: TD as a double, an unknown key and an unknown tag, but no colour.
+  // 05: TD as a double, an unknown key and an unknown tag, but no color.
   const d5 = readOpenPrintTag(fixture('spec-test-05.bin'))
   assert.equal(d5.main.get(MAIN.transmissionDistance), 5.1)
   assert.equal(d5.main.get(65535), 'test')
   assert.deepEqual(d5.main.get(MAIN.tags), [23, 9429])
-  assert.throws(() => openPrintTagToFilament(fixture('spec-test-05.bin')), /no single colour/)
+  assert.throws(() => openPrintTagToFilament(fixture('spec-test-05.bin')), /no single color/)
   // The documentation's sample tag (304 bytes): TD 0.2 stored as a half float.
   const sample = openPrintTagToFilament(fixture('spec-sample-tag.bin'), 'x')
   assert.equal(sample.td, 0.2)
@@ -194,7 +194,7 @@ const back = (f: Filament) => openPrintTagToFilament(filamentToOpenPrintTag(f), 
   assert.deepEqual(back(long), long)
 }
 
-// Colour from L*a*b* when there is no RGB; resin and other files are refused.
+// Color from L*a*b* when there is no RGB; resin and other files are refused.
 {
   assert.equal(labToHex([100, 0, 0]), '#FFFFFF')
   assert.equal(labToHex([0, 0, 0]), '#000000')

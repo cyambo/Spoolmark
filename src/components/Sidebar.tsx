@@ -182,7 +182,7 @@ export function Sidebar({
 }
 
 /**
- * Status messages, the theme switch, Reset Spoolmark and the licence line, folded shut at the
+ * Status messages, the theme switch, Reset Spoolmark and the license line, folded shut at the
  * bottom of the right column until opened.
  */
 function SystemPanel({

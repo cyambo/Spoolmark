@@ -36,7 +36,7 @@ const tmpOrigin = new THREE.Vector3()
 
 /**
  * The chosen printer's build plate, to scale, under the model as the slicer
- * places it (centred, on the model's lowest point in its print orientation),
+ * places it (centered, on the model's lowest point in its print orientation),
  * and its build volume as a thin wireframe box. Drawn in the model's file
  * coordinates (mm), inside the model's group. The box turns orange when the
  * model doesn't fit. Seen from under the bed, the plate never hides the
@@ -152,7 +152,7 @@ const TAB_TEXTURE_WIDTH = 1024
 
 /**
  * The trapezoidal tab on the plate's front edge (the slicer's front is -Y),
- * towards the right, the plate's colour, with the printer's name, model and
+ * towards the right, the plate's color, with the printer's name, model and
  * nozzle printed on it. The text reads from the front with the plate's back as up.
  */
 function PlateTab({
@@ -254,7 +254,7 @@ function PlateTab({
 }
 
 /**
- * Writes the tab's one line centred on a clear canvas: the maker in a regular
+ * Writes the tab's one line centered on a clear canvas: the maker in a regular
  * weight, the model in bold and the nozzle in a thin weight, shrunk together
  * to fit the width.
  */

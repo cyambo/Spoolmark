@@ -35,7 +35,7 @@ export function serializeFilamentLibrary(list: readonly Filament[]): string {
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
 /**
- * The entries of a library file, made safe: entries without a colour or a
+ * The entries of a library file, made safe: entries without a color or a
  * name are dropped, a repeated name keeps its first entry, and at most
  * MAX_MY_FILAMENTS are read. Throws when the value isn't a library this
  * version can read.

@@ -182,7 +182,7 @@ const browseCatalog: FilamentColorsSwatch[] = [
   { id: 4, slug: 'd', manufacturer: 'Prusament', colorName: 'Army Green', filamentType: 'PLA', hex: '#445533', td: null, url: 'u4' },
 ]
 
-test('filterSnapshotSwatches browses by brand without a query, sorted by colour', () => {
+test('filterSnapshotSwatches browses by brand without a query, sorted by color', () => {
   const hits = filterSnapshotSwatches(browseCatalog, '', 10, { brand: 'Prusament' })
   assert.deepEqual(hits.map((s) => s.id), [4, 2, 1])
 })

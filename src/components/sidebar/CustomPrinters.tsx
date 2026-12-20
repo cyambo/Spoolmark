@@ -165,7 +165,7 @@ export function CustomPrinters({ store }: { store: AppStore }) {
             </div>
             <p className="meta">
               Sizes from {MIN_PRINTER_MM} to {MAX_PRINTER_MM} mm; up to {MAX_FILAMENTS} filaments.
-              The model is centred on this bed. The 3MF keeps the printer selected in your slicer,
+              The model is centered on this bed. The 3MF keeps the printer selected in your slicer,
               so pick your own preset there.
             </p>
             <div className="custom-printer-actions">

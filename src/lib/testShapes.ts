@@ -28,7 +28,7 @@ export type TestShape = {
  */
 const groove = (a: number, width: number) => Math.exp(-((Math.sin(a) / width) ** 2))
 
-/** Move a solid so it rests on Z = 0, centred in X and Y. */
+/** Move a solid so it rests on Z = 0, centered in X and Y. */
 function seat(solid: Manifold): Manifold {
   const { min, max } = solid.boundingBox()
   return solid.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2, -min[2]])

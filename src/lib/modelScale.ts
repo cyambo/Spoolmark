@@ -7,7 +7,7 @@ import { printRotation, type Vec3 } from './printOrientation'
  * The geometry every preview, check and export works on is the file's scaled
  * about the file origin, and stickers (stored in those scaled coordinates)
  * move and resize with it, so each stays where it was on the model.
- * Thicknesses, cell size and nozzle stay physical millimetres.
+ * Thicknesses, cell size and nozzle stay physical millimeters.
  */
 export const MODEL_SCALE_MIN = 0.01
 export const MODEL_SCALE_MAX = 100
@@ -47,7 +47,7 @@ export function scaleGeometry(geometry: THREE.BufferGeometry, scale: number): TH
  * Where the printer's bed and build volume sit around the model, in file
  * coordinates. `rotation` turns the print frame (bed in XY, +Z up, as the
  * 3MF export turns the model) back into the file's frame; in the print frame
- * the bed is centred under the model at `center`, on its lowest point
+ * the bed is centered under the model at `center`, on its lowest point
  * (`floorZ`), as the slicer places it. `size` is the model in the print
  * frame (width × depth × height).
  */

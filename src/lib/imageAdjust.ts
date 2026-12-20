@@ -1,11 +1,11 @@
 /**
  * Image adjustments: Brightness, Contrast and Saturation, applied to a
- * sticker's image before anything reads its colours. They never change the
+ * sticker's image before anything reads its colors. They never change the
  * stored image (the sliders can always go back to 0) and never change alpha,
- * so which cells print stays the same; only the colours the match sees do.
+ * so which cells print stays the same; only the colors the match sees do.
  *
  * Every reader of a sticker's pixels goes through `adjustPixels` (the stack
- * resolve for the 3MF and the preview, the full-colour GLB and its view), so
+ * resolve for the 3MF and the preview, the full-color GLB and its view), so
  * the preview and every export see the same adjusted image.
  */
 import type { ImageAdjust } from '../types'
@@ -55,8 +55,8 @@ export function adjustKey(adjust: ImageAdjust | undefined): string {
 
 /**
  * Brightness then contrast, as one table over 0…255. Brightness shifts every
- * channel by up to half the range. Contrast stretches about mid-grey: −100
- * flattens to grey, +100 triples the spread.
+ * channel by up to half the range. Contrast stretches about mid-gray: −100
+ * flattens to gray, +100 triples the spread.
  */
 function toneTable(brightness: number, contrast: number): Uint8ClampedArray {
   const shift = (brightness / ADJUST_MAX) * 128
@@ -69,7 +69,7 @@ function toneTable(brightness: number, contrast: number): Uint8ClampedArray {
 
 /**
  * Adjust RGBA pixels in place (alpha untouched). Saturation moves each pixel
- * away from (or toward) its own grey: −100 is greyscale, +100 doubles the
+ * away from (or toward) its own gray: −100 is grayscale, +100 doubles the
  * colourfulness.
  */
 export function adjustPixels(data: Uint8ClampedArray, adjust: ImageAdjust | undefined): Uint8ClampedArray {

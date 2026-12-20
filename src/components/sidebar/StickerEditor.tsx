@@ -67,7 +67,7 @@ function effectiveCellMm(sticker: { width: number; height: number; cellMm?: numb
   return Math.max(sticker.width / gridW, sticker.height / gridH)
 }
 
-/** The selected sticker's settings, in the order you work: place, surface, height, colour, image. */
+/** The selected sticker's settings, in the order you work: place, surface, height, color, image. */
 export function StickerEditor({
   store,
   sticker,
@@ -86,9 +86,9 @@ export function StickerEditor({
   check: StickerCheck | null
   /** Copies in the sticker's group (1 when on its own). */
   copies: number
-  /** The app's TD-1 scanner, for Change colour… */
+  /** The app's TD-1 scanner, for Change color… */
   td1: Td1Scan
-  /** The app's NFC tag scanner, for Change colour… */
+  /** The app's NFC tag scanner, for Change color… */
   tags: TagScan
   onHelp: OpenHelp
 }) {
@@ -494,7 +494,7 @@ function ColourSection({
   const smoothing = stickerSmoothing(sticker)
   const speckMm2 = stickerSpeckMm2(sticker)
   return (
-    <Section id="colour" title="Colour" help="colour" onHelp={onHelp}>
+    <Section id="colour" title="Color" help="color" onHelp={onHelp}>
       <PosterizePreview
         imageDataUrl={sticker.imageDataUrl}
         filaments={store.filaments}
@@ -534,7 +534,7 @@ function ColourSection({
         step={0.02}
         onStart={() => store.checkpointHistory()}
         onChange={(v) => store.updateSticker(sticker.id, { speckMm2: v > 0 ? v : undefined })}
-        note={`After matching: colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
+        note={`After matching: color islands smaller than this, and thin seams of an in-between color along edges, join the color around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
       />
       <StickerColorPanel
         result={check}
@@ -588,7 +588,7 @@ function ColourSection({
           onStart={() => store.checkpointHistory()}
           onChange={(v) => store.updateSticker(sticker.id, { cellMm: v })}
           note={
-            `Size of one printed colour cell. New stickers start at half a nozzle line (${defaultCellMm(store.nozzleMm)} mm for the ${store.nozzleMm} mm nozzle set under Printer); smaller gives finer colour edges, larger is faster.` +
+            `Size of one printed color cell. New stickers start at half a nozzle line (${defaultCellMm(store.nozzleMm)} mm for the ${store.nozzleMm} mm nozzle set under Printer); smaller gives finer color edges, larger is faster.` +
             (realCell > cellMm + 0.005
               ? ` This sticker is too large for that: its cells are ${realCell.toFixed(2)} mm (at most ${MAX_GRID} cells per side).`
               : '')
@@ -687,7 +687,7 @@ function ImageSection({
             type="button"
             className="btn ghost"
             onClick={() => void store.flattenColorsOnSelected().catch(report('Flatten failed'))}
-            title="Solid colours with hard edges: removes anti-aliasing, so soft edges don't print as an extra colour or a see-through fringe. Best for logos and flat art, not photos."
+            title="Solid colors with hard edges: removes anti-aliasing, so soft edges don't print as an extra color or a see-through fringe. Best for logos and flat art, not photos."
           >
             Flatten
           </button>
@@ -780,7 +780,7 @@ function GroupWithBar({ store, sticker }: { store: AppStore; sticker: Sticker })
 }
 
 /**
- * Brightness, Contrast and Saturation: change how the image's colours read
+ * Brightness, Contrast and Saturation: change how the image's colors read
  * before the match, without changing the image itself. A drag is one undo step.
  */
 function AdjustSliders({ store, sticker }: { store: AppStore; sticker: Sticker }) {
@@ -816,7 +816,7 @@ function AdjustSliders({ store, sticker }: { store: AppStore; sticker: Sticker }
         step={1}
         onStart={() => store.checkpointHistory()}
         onChange={set('saturation')}
-        note="Before matching: changes how the image's colours read, not the image itself."
+        note="Before matching: changes how the image's colors read, not the image itself."
       />
       {!isNeutralAdjust(sticker.adjust) && (
         <button

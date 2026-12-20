@@ -1,7 +1,7 @@
 /**
  * Slice real exports: put stickers on models in the app, download the
  * PrusaSlicer 3MF, slice it with the PrusaSlicer command line, and check that
- * every sticker colour prints about as much plastic as its part holds. A
+ * every sticker color prints about as much plastic as its part holds. A
  * sticker the slicer drops (too thin, carved away by the model, broken mesh)
  * comes out near zero.
  *
@@ -69,7 +69,7 @@ function partsOf(threeMf: Uint8Array): Part[] {
 }
 
 /**
- * A bed far larger than any fixture, centred on the origin: these specs check
+ * A bed far larger than any fixture, centered on the origin: these specs check
  * that every part prints, not that the model fits a printer. Newer
  * PrusaSlicer (2.9) writes no G-code for an object outside the bed (the
  * 300 mm huge_block on the default one), without failing.
@@ -204,7 +204,7 @@ test.describe('slicer', () => {
   for (const model of ['thin_plate', 'gear', 'noisy_sphere', 'huge_block', 'ribbed_block', 'tiny_cube']) {
     test(`${model} wrap on top`, async ({ page }) => {
       const errors = await setUp(page, `public/fixtures/models/${model}.stl`)
-      // Off centre first: the plate and the gear have holes in the middle.
+      // Off center first: the plate and the gear have holes in the middle.
       await placeSticker(page, 1, { at: [0.5, 0.5], fallback: AROUND })
       await sliceAndCheck(page, model)
       expect(errors).toEqual([])

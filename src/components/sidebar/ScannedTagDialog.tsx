@@ -133,10 +133,10 @@ function ScannedTagForm({ scanned, myFilaments, materialListId, onAdd, onClose }
       </div>
       <div className="import-dialog-material">
         <label className="import-dialog-name">
-          <span className="meta">Colour</span>
+          <span className="meta">Color</span>
           <input
             type="color"
-            aria-label="Colour"
+            aria-label="Color"
             value={color.toLowerCase()}
             onChange={(e) => setColor(e.target.value.toUpperCase())}
           />

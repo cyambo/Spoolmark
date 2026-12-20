@@ -117,9 +117,9 @@ export async function dropLightBackground(
 }
 
 /**
- * Flat colours with hard edges (see flattenPixels): every pixel fully clear
- * or opaque in one of the image's main colours, so anti-aliased edges don't
- * print as a third colour or a see-through fringe.
+ * Flat colors with hard edges (see flattenPixels): every pixel fully clear
+ * or opaque in one of the image's main colors, so anti-aliased edges don't
+ * print as a third color or a see-through fringe.
  */
 export async function flattenImageColors(src: string): Promise<string> {
   const img = await loadImage(src)

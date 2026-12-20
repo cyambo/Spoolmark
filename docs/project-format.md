@@ -122,7 +122,7 @@ format.
 
 ## Coordinates and placement
 
-Every position and length is in millimetres, in the **model space**
+Every position and length is in millimeters, in the **model space**
 described below, scaled about its origin by `modelScale`. STL and 3MF are
 Z-up and OBJ is Y-up, but the format doesn't depend on that: directions are
 plain vectors in that space.
@@ -135,24 +135,24 @@ and its coordinates are the merged mesh's. A reader must merge the same way,
 or stickers land in the wrong place. `src/lib/loadModelGeometry.ts` and
 `src/lib/load3mf.ts` are the reference.
 
-- **STL:** the triangles as written, taken to be in millimetres.
-- **OBJ:** every mesh in the file, taken to be in millimetres. Groups and
+- **STL:** the triangles as written, taken to be in millimeters.
+- **OBJ:** every mesh in the file, taken to be in millimeters. Groups and
   objects are merged as they are; OBJ has no transforms.
 - **3MF:** every printable build item of the root model part (the one
   `_rels/.rels` names, else `3D/3dmodel.model`), in build coordinates:
   - each component's transform, then its build item's transform, is applied,
     following components into other model parts (the production
     extension's `p:path`);
-  - the root model's `unit` converts to millimetres (`micron`, `millimeter`,
+  - the root model's `unit` converts to millimeters (`micron`, `millimeter`,
     `centimeter`, `inch`, `foot`, `meter`; missing or unknown is
-    millimetres);
+    millimeters);
   - left out: build items with `printable="0"`, objects of type `support`,
     `solidsupport` or `other`, and volumes a slicer project marks as not
     printing. Those are Bambu Studio / OrcaSlicer parts whose `subtype` in
     `Metadata/model_settings.config` isn't `normal_part`, and PrusaSlicer
     volumes in `Metadata/Slic3r_PE_model.config` with `modifier` `1` or a
     `volume_type` other than `ModelPart`.
-  - Colours, materials, textures and paint are ignored: the model prints in
+  - Colors, materials, textures and paint are ignored: the model prints in
     the object filament.
 
 The model space doesn't move when the model is printed: `printUp` and the
@@ -165,28 +165,28 @@ now keep their meaning.
 
 Each sticker is placed by three vectors:
 
-- `position`: the point on the model where the sticker's centre sits.
+- `position`: the point on the model where the sticker's center sits.
 - `normal`: the direction the sticker faces, out of the surface. Needs not be
   unit length, but must not be zero.
 - `up`: the direction the top edge of the image points, across the surface.
-  Writers write a unit vector at right angles to `normal`. Readers normalise
-  it, take away its part along **z** (below) and normalise what is left. If
+  Writers write a unit vector at right angles to `normal`. Readers normalize
+  it, take away its part along **z** (below) and normalize what is left. If
   `up` is missing, or what is left is shorter than 0.1 (it is within about 6°
   of `normal`), the **default up** is used instead:
   - **r** = (0, 1, 0), or (1, 0, 0) when |**z**.y| ≥ 0.9;
-  - **x₀** = **r** × **z**, normalised;
+  - **x₀** = **r** × **z**, normalized;
   - default up = **z** × **x₀**.
 
   This is the file's +Y projected onto the surface, except on faces that
   point almost along ±Y. Writers should always write `up`: the default is
   there so every reader places a file without it the same way.
 
-From these, the sticker's frame is: **z** = `normal` (normalised), **y** = `up`
+From these, the sticker's frame is: **z** = `normal` (normalized), **y** = `up`
 (as projected), **x** = **y** × **z**. Looking at the sticker from outside the
 model (against **z**), **x** points right and **y** points up, and the image
 reads the right way round: its left edge is at −**x**, its right edge at +**x**,
 its top row at +**y**. The image is `widthMm` wide along **x** and `heightMm`
-tall along **y**, centred on `position`.
+tall along **y**, centered on `position`.
 
 How the image reaches the surface depends on `mapping`:
 
@@ -194,9 +194,9 @@ How the image reaches the surface depends on `mapping`:
   angles to **z**, and each point is cast straight along −**z** onto the model,
   to the first surface it meets. `widthMm` and `heightMm` are measured on
   that plane. Surfaces facing more than `wrapDeg` degrees away from **z** get
-  no colour.
+  no color.
 - **`wrap`**: the image is laid on the surface like vinyl. Its horizontal
-  centre line follows the straightest path along the surface from `position`
+  center line follows the straightest path along the surface from `position`
   in direction **x**, and each column follows the straightest path from that
   line in direction **y**. `widthMm` and `heightMm` are measured along the
   surface. On surfaces that unroll flat (cylinders, cones, folded box faces)
@@ -224,12 +224,12 @@ default. The same holds for filaments and stickers below: a field without
 | --- | --- | --- |
 | `format`, `version` | string | See [Versions](#versions-and-compatibility). |
 | `slicerTarget` | `"orca"`, `"bambu"`, `"snapmaker"` or `"prusa"` | The 3MF target. Default `"orca"`. |
-| `baseFilamentId` | string or `null` | The object filament (the model's own colour), by filament `id`. If it doesn't match a filament, the first filament is used. |
+| `baseFilamentId` | string or `null` | The object filament (the model's own color), by filament `id`. If it doesn't match a filament, the first filament is used. |
 | `filaments` | `Filament[]` | Required (may be empty). See [Filaments](#filaments). |
 | `stickers` | `Sticker[]` | Required (may be empty). Listed bottom to top. See [Stickers](#stickers). |
 | `modelName` | string or `null` | The original model file name. It decides how the model is read (by extension, STL if unknown). |
 | `modelFile` | file ref | The model. Missing when the project has none. |
-| `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalised on open. `null`, missing or zero length means the file's +Z. |
+| `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
 | `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. |
@@ -243,9 +243,9 @@ Each entry in `filaments`:
 | --- | --- | --- |
 | `id` | string | Stable id that stickers refer to. A missing or duplicate id is replaced with a new random one. |
 | `name` | string | Default `Filament <n>`. |
-| `color` | string | Hex `#RRGGBB` or `#RGB`, with or without `#`. Stored as `#RRGGBB` in upper case. **An entry without a valid colour is dropped.** |
+| `color` | string | Hex `#RRGGBB` or `#RGB`, with or without `#`. Stored as `#RRGGBB` in upper case. **An entry without a valid color is dropped.** |
 | `source` | `"manual"`, `"td1s"` or `"filamentcolors"` | Where the filament came from. Default `"manual"`. |
-| `td` | number > 0 | Transmission distance (mm), used for colour matching. Optional. |
+| `td` | number > 0 | Transmission distance (mm), used for color matching. Optional. |
 | `tdApprox` | `true` | The TD came from a library, not a reading of this spool. Kept only when `td` is present. |
 | `libraryId` | number | FilamentColors.xyz swatch id. Optional. |
 | `libraryUrl` | string | FilamentColors.xyz swatch URL. Optional. |
@@ -281,26 +281,26 @@ rounded.
 | `up` | `[x, y, z]` | default up | The direction of the image's top. See [Coordinates and placement](#coordinates-and-placement). |
 | `widthMm`, `heightMm` | number | required | Size of the image on the model. |
 | `mapping` | `"project"` or `"wrap"` | `"project"` | **Project** or **Wrap**. |
-| `wrapDeg` | number, 45 … 180 | `110` | Project only: **Edge cut-off**, the steepest surface angle, in degrees, that still gets colour. |
+| `wrapDeg` | number, 45 … 180 | `110` | Project only: **Edge cut-off**, the steepest surface angle, in degrees, that still gets color. |
 | `noWrapBack` | `true` | off | Wrap only: **Don't wrap to back**. |
 | `mode` | `"raise"` or `"inset"` | `"raise"` | `raise` is **On top**, `inset` is **Flush**. Any other value opens as `raise`. |
-| `raiseMm` | number, 0.1 … 3 | `0.4` | On top **Thickness**, in mm. Also the thickness colours are matched for. 0 or less reads as the default. |
+| `raiseMm` | number, 0.1 … 3 | `0.4` | On top **Thickness**, in mm. Also the thickness colors are matched for. 0 or less reads as the default. |
 | `insetMm` | number, 0.2 … 2 | `0.6` | **Flush depth**, in mm. Used only when `mode` is `inset`, but kept either way. |
 | `chamferMm` | number, 0 … 3 | none | **Chamfer**: bevel width along the outline, in mm. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
-| `maxColors` | whole number, 1 … 32 | `8` | **Mix colors**: most colours the match may use. |
-| `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed colour cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |
+| `maxColors` | whole number, 1 … 32 | `8` | **Mix colors**: most colors the match may use. |
+| `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed color cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |
 | `smoothing` | whole number, 0 … 4 | off | **Smoothing** passes. |
-| `speckMm2` | number, 0 … 2 | off | **Remove specks**: colour islands smaller than this area (mm²) are merged into their neighbours. |
+| `speckMm2` | number, 0 … 2 | off | **Remove specks**: color islands smaller than this area (mm²) are merged into their neighbors. |
 | `adjust` | `{ brightness?, contrast?, saturation? }` | none | Each −100 … 100. Values are clamped, zeros are dropped, and an all-zero adjust is dropped. |
-| `colorPins` | object | none | Colour pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
+| `colorPins` | object | none | Color pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament. |
-| `groupId` | string | none | Stickers with the same id form a group, merged into one part per colour in the 3MF. A group with one sticker is ungrouped on open. |
+| `groupId` | string | none | Stickers with the same id form a group, merged into one part per color in the 3MF. A group with one sticker is ungrouped on open. |
 | `text` | object | none | Text stickers only (see below). Missing means an image sticker. |
 | `editor` | `{ hidden?, locked? }` | none | Editing state that doesn't change the print: `hidden: true` (not drawn in the view, but still exported) and `locked: true` (can't be selected or changed). |
 | `extensions` | object | none | Other tools' data. See [Extensions](#extensions). |
 
-A **mix key** names a colour by its recipe, using filament ids rather than slot
+A **mix key** names a color by its recipe, using filament ids rather than slot
 numbers so it survives reordering: each component written as `<filament
 id>:<ratio to 4 decimals>`, sorted, and joined with `|` (for example
 `a1b2:0.5000|c3d4:0.5000`). See `mixKey` in `src/lib/colorPins.ts`. A pin is
@@ -311,7 +311,7 @@ ignored once one of its filaments is gone.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `text` | string | Must not be blank, or the whole `text` object is dropped. |
-| `color` | string | Hex colour. Default `#1A1A1A`. |
+| `color` | string | Hex color. Default `#1A1A1A`. |
 | `bold` | boolean | Default `true`. |
 | `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
 | `fontName` | string | Required. The built-in font's label, or the font family name. |

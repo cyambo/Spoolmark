@@ -239,7 +239,7 @@ async function testStack() {
   console.log('ok - the stack matches only mixes each cell can print, by print orientation')
 }
 
-/** Choose colours' preview: one layer count for every cell. */
+/** Choose colors' preview: one layer count for every cell. */
 async function testPreview() {
   const preview = (layers?: number) =>
     colourPreview({
@@ -257,11 +257,11 @@ async function testPreview() {
   const free = await preview()
   const two = await preview(2)
   // Pure white, red and blue (white is the object: it prints nothing) plus
-  // the three 50/50s: at most 5 colours print.
-  assert.ok(two.colours <= 5, `2 layers: ${two.colours} colours`)
-  assert.ok(free.colours > two.colours, `no limit: ${free.colours} colours`)
+  // the three 50/50s: at most 5 colors print.
+  assert.ok(two.colours <= 5, `2 layers: ${two.colours} colors`)
+  assert.ok(free.colours > two.colours, `no limit: ${free.colours} colors`)
   assert.equal((await preview(UNLIMITED_LAYERS)).colours, free.colours, 'enough layers: no limit')
-  console.log('ok - the Choose colours preview keeps to the mixes its layers can print')
+  console.log('ok - the Choose colors preview keeps to the mixes its layers can print')
 }
 
 testBlendLayers()

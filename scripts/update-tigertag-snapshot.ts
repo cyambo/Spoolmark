@@ -9,7 +9,7 @@
  *   npm run data:tigertag -- --dry-run
  *   npm run data:tigertag -- --from ../TigerTag-RFID-Guide/database
  *
- * Only id → name pairs are kept (no logos, no catalogue), so the file stays
+ * Only id → name pairs are kept (no logos, no catalog), so the file stays
  * a few kilobytes. It refuses to write a result with far fewer entries than
  * the current file unless --force is given.
  */

@@ -278,7 +278,7 @@ export function repairMesh(
         if (seen[g]) continue
         let kg = 0
         while (faceEdge[g * 3 + kg] !== e) kg++
-        // Neighbours must run their shared edge in opposite directions.
+        // Neighbors must run their shared edge in opposite directions.
         flip[g] = forward(g, kg) ^ (forward(f, k) ^ flip[f]) ^ 1
         seen[g] = 1
         queue[tail++] = g

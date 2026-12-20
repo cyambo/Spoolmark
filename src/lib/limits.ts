@@ -2,16 +2,16 @@
 
 /** Most filaments a project can have. */
 export const MAX_FILAMENTS = 16
-/** Fewest: the object plus one sticker colour. */
+/** Fewest: the object plus one sticker color. */
 export const MIN_FILAMENTS = 2
 
-/** Most colours (pure filaments and mixes) one sticker can use. */
+/** Most colors (pure filaments and mixes) one sticker can use. */
 export const MAX_MIX_COLORS = 32
 
 /**
  * Image alpha (0–255) from which a pixel or cell prints. Fainter pixels
  * (anti-aliased edges, soft shadows) are left out of the sticker, its preview
- * and its colour match alike.
+ * and its color match alike.
  */
 export const PRINT_ALPHA_MIN = 24
 
@@ -22,7 +22,7 @@ export const PRINT_ALPHA_MIN = 24
 /** Project's Edge cut-off (`wrapDeg`), degrees. */
 export const WRAP_DEG_MIN = 45
 export const WRAP_DEG_MAX = 180
-/** Detail: the size of one colour cell (`cellMm`), mm. */
+/** Detail: the size of one color cell (`cellMm`), mm. */
 export const CELL_MM_MIN = 0.1
 export const CELL_MM_MAX = 2
 /** Flush depth (`insetMm`), mm. */

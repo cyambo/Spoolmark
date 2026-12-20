@@ -13,7 +13,7 @@ import {
   thinCells,
 } from './printCheck.js'
 
-/** Grid from rows of characters: '.' empty, digits = colour region. */
+/** Grid from rows of characters: '.' empty, digits = color region. */
 function grid(rows: string[], cell = 0.2) {
   const gridH = rows.length
   const gridW = rows[0]!.length
@@ -75,8 +75,8 @@ function grid(rows: string[], cell = 0.2) {
   assert.equal(check.flags[3], FLAG_GAP)
 }
 
-// Colours: a one-cell stripe of colour 1 across colour 0 is a thin colour
-// area; a lone cell of colour 2 is a speck. Single-colour stickers have neither.
+// Colors: a one-cell stripe of color 1 across color 0 is a thin color
+// area; a lone cell of color 2 is a speck. Single-color stickers have neither.
 {
   const g = grid([
     '00000000',
@@ -97,7 +97,7 @@ function grid(rows: string[], cell = 0.2) {
   assert.ok(hasPrintIssues(check))
   const lines = describePrintCheck(check)
   assert.equal(lines.length, 2)
-  assert.match(lines[1]!, /1 colour speck smaller/)
+  assert.match(lines[1]!, /1 color speck smaller/)
 
   const plain = checkPrintability(grid(['0000', '0000', '0000']), 0.4, { colors: true })
   assert.ok(!hasPrintIssues(plain))
@@ -121,7 +121,7 @@ function grid(rows: string[], cell = 0.2) {
   assert.equal(check.speckCells, 1)
 }
 
-// Check image: flagged cells take their mark colour, others fade, empty stays clear.
+// Check image: flagged cells take their mark color, others fade, empty stays clear.
 {
   const g = grid(['0.', '..'])
   const check = checkPrintability(g, 0.4, { colors: false })

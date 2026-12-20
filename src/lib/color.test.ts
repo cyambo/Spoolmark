@@ -36,15 +36,15 @@ function testEstimateTdDarkIsOpaque() {
 function testEstimateTdRisesWithLightness() {
   const greys = ['#202020', '#606060', '#A0A0A0', '#D8D8D8'].map((h) => estimateTd(h))
   for (let i = 1; i < greys.length; i++) {
-    assert.ok(greys[i] > greys[i - 1], `greys should transmit more as they lighten: ${greys.join(', ')}`)
+    assert.ok(greys[i] > greys[i - 1], `grays should transmit more as they lighten: ${greys.join(', ')}`)
   }
 }
 
 function testEstimateTdVividMoreTranslucentThanGrey() {
-  // Same lightness (L* ≈ 54): pigmented colours let far more light through than greys.
+  // Same lightness (L* ≈ 54): pigmented colors let far more light through than grays.
   const red = estimateTd('#E0201C')
   const grey = estimateTd('#848484')
-  assert.ok(red > grey * 2, `red ${red} vs grey ${grey}`)
+  assert.ok(red > grey * 2, `red ${red} vs gray ${grey}`)
 }
 
 function testEstimateTdBounded() {
@@ -92,7 +92,7 @@ function testEstimateTdByMaterial() {
 function testHexToRgbBadInput() {
   assert.deepEqual(hexToRgb('#1a2B3c'), { r: 0x1a, g: 0x2b, b: 0x3c })
   assert.deepEqual(hexToRgb('#abc'), { r: 0xaa, g: 0xbb, b: 0xcc })
-  // Not a colour: a usable grey instead of NaN channels ("#NANNANNAN").
+  // Not a color: a usable gray instead of NaN channels ("#NANNANNAN").
   for (const bad of ['', '#', 'nope', '#12345g', 'rgb(1,2,3)']) {
     const rgb = hexToRgb(bad)
     assert.ok([rgb.r, rgb.g, rgb.b].every(Number.isFinite), `${bad} → ${JSON.stringify(rgb)}`)
@@ -211,7 +211,7 @@ function testGreedySelectionCoversImageColors() {
   assert.ok(picked.includes(palette.indexOf(pink)), 'should pick the 50/50 mix the image uses')
   // Pures always kept.
   assert.ok(picked.includes(0) && picked.includes(1))
-  // Nothing more helps once every colour is matched exactly: no wasted slots.
+  // Nothing more helps once every color is matched exactly: no wasted slots.
   assert.equal(selectMixIndicesForPixels(px, palette, 10).length, 3)
 }
 
@@ -235,7 +235,7 @@ function totalError(px: number[], palette: ReturnType<typeof buildFilamentMixPal
 
 function testSmallAccentKeepsItsSlot() {
   // A big red-to-white gradient and a 1% patch of a light blue mix: by area
-  // the gradient wants every free slot, but the blue is a distinct colour
+  // the gradient wants every free slot, but the blue is a distinct color
   // the sticker uses and gets one.
   const filaments: Filament[] = [
     { id: 'w', name: 'White', color: '#F2F2F0', source: 'manual' },
@@ -313,7 +313,7 @@ function share(mix: ReturnType<typeof buildFilamentMixPalette>[number], filament
   return mix.components.find((c) => c.filamentIndex === filamentIndex)?.ratio ?? 0
 }
 
-/** Plain nearest by OKLab distance: how every colour matched before hue keeping. */
+/** Plain nearest by OKLab distance: how every color matched before hue keeping. */
 function plainNearest(hex: string, palette: ReturnType<typeof buildFilamentMixPalette>) {
   let best = 0
   let bestD = Infinity
@@ -365,7 +365,7 @@ function testInReachMatchingUnchanged() {
     assert.ok(plain.dist < HUE_KEEP_GAP_START, `${hex} should be in reach (${plain.dist})`)
     assert.equal(nearestLabIndex(rgbToOklab(hexToRgb(hex)), labs), plain.index, hex)
   }
-  // And any colour, with any filaments, whose best plain match is close.
+  // And any color, with any filaments, whose best plain match is close.
   for (const pal of [palette, wavePalette(WAVE_FILAMENTS)]) {
     const palLabs = pal.map((m) => rgbToOklab(hexToRgb(matchColorHex(m))))
     for (let r = 0; r < 256; r += 17) {

@@ -80,7 +80,7 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
             </label>
             <p className="hint">
               Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel and wherever you
-              add or change a filament, to read a spool's colour and TD over USB.
+              add or change a filament, to read a spool's color and TD over USB.
               {isWebSerialSupported()
                 ? ''
                 : ' This browser can’t connect to USB devices: scanning needs Chrome or Edge on a desktop computer.'}

@@ -2,10 +2,10 @@
 
 Spoolmark puts image and text stickers on 3D-print models (STL / OBJ / 3MF)
 and exports them: a multi-filament 3MF for Orca Slicer, Bambu Studio or
-PrusaSlicer, with colours matched to the user's filaments, or a full-colour
+PrusaSlicer, with colors matched to the user's filaments, or a full-color
 GLB. The README explains each feature as a user sees it, and its Notes
 section explains how projection, wrap, stacking and export work. Read it
-before changing behaviour.
+before changing behavior.
 
 ## Ground rules
 
@@ -59,14 +59,14 @@ on), delete this paragraph in the same change.
 `stranded-branches.yml` runs `scripts/check-stranded-branches.mjs` every
 Monday. It lists commits that never reached `main`: pushed after the
 branch's PR merged, on a PR closed unmerged, or on a branch with no PR. It
-keeps them in one open issue labelled `stranded-branches`. Don't push to a
+keeps them in one open issue labeled `stranded-branches`. Don't push to a
 branch after its PR has merged: start a new PR for further work. Delete a branch once its work is
 in `main`, or list it in `.github/stranded-branches-ignore`.
 
 **Branch names** say what the branch does, in short lower-case words
 joined by hyphens, for example `wrap-to-thin-rims` or
-`fix-prusa-slot-colours`. Agent branches keep their required prefix and
-put the description after it (`claude/fix-prusa-slot-colours`), not a
+`fix-prusa-slot-colors`. Agent branches keep their required prefix and
+put the description after it (`claude/fix-prusa-slot-colors`), not a
 random or generated name. Name a branch for one piece of work; when the
 work changes, start a new branch with a new name.
 
@@ -94,10 +94,10 @@ work changes, start a new branch with a new name.
     `projectionPolicy.ts`, `stickerFrame.ts` (On top / Flush heights).
   - Stacking and shells: `stickerStack.ts` (overlaps, lift, the resolved
     filament stack), `projectedStickers.ts` (shell meshes), `cellSplits.ts`.
-  - Colour: `color.ts` (mix palette, OKLab matching with TD),
+  - Color: `color.ts` (mix palette, OKLab matching with TD),
     `cellColors.ts` (Smoothing, Remove specks), `colorPins.ts`,
     `mixLayers.ts` (which mixes a shell's layers can print),
-    `colourPreview.ts` (Choose colours), `filamentColors.ts` and
+    `colourPreview.ts` (Choose colors), `filamentColors.ts` and
     `materials.ts` (bundled library, TD estimates).
   - Checks and export: `printCheck.ts`, `export3mf.ts` (Orca/Bambu mixed
     slots, Prusa solid slots), `exportGlb.ts`, `manifold.ts` (Manifold WASM
@@ -137,7 +137,7 @@ work changes, start a new branch with a new name.
   compares projection output with a snapshot: when a change to it is
   intended, check the reported cases make sense, then rewrite it with
   `UPDATE_SNAPSHOT=1 npx tsx src/lib/projectionRegression.test.ts`.
-- **Units:** model coordinates are millimetres. STL and 3MF are Z-up, OBJ
+- **Units:** model coordinates are millimeters. STL and 3MF are Z-up, OBJ
   is Y-up (`modelUpAxis`). The 3MF prints file +Z up unless a print
   orientation is set (`effectivePrintUp`). The camera never moves: changing
   the view rotates the model group (`viewOrientation.ts`).
@@ -178,9 +178,11 @@ work changes, start a new branch with a new name.
 - **Slow work** (posterize, stack resolve, print check) waits for input to
   settle (`inputSettle.ts`) so it doesn't block the page mid-drag.
 - **Comments** explain *why* in plain sentences, as the existing code does.
-  UI text is short and plain; prose and UI say "colour".
+  UI text is short and plain. Prose, UI and docs use US spelling ("color",
+  "center", "gray", "canceled"); code names that already use British
+  spelling (`colourPreview.ts`, the `colour-pick` CSS classes) stay as they are.
 - **Commits:** short imperative sentence-case subjects that describe the
-  behaviour change (for example "Run wrapped stickers right to the rim of
+  behavior change (for example "Run wrapped stickers right to the rim of
   thin parts"), with no `feat:` prefixes.
 - **README:** update it when a user-visible feature, shortcut or export
   format changes. It doubles as the user manual, and `CHANGELOG.md` lists
@@ -190,10 +192,10 @@ work changes, start a new branch with a new name.
 
 The in-app help screen lives in `src/components/HelpDialog.tsx` (opened by the Help button at the top of the left column, or `?`).
 
-Every new feature or change to existing behaviour must add to or update the help in the same change:
+Every new feature or change to existing behavior must add to or update the help in the same change:
 
 - New features, controls, modes or export options: add them to the right topic, or add a new topic to `TOPICS` if none fits.
-- Changed or removed behaviour: update or remove the help text that describes it.
+- Changed or removed behavior: update or remove the help text that describes it.
 - New, changed or removed keyboard shortcuts: update `SHORTCUTS`.
 - Use the button and panel labels exactly as they appear in the UI.
 

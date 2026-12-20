@@ -67,7 +67,7 @@ function MaterialBrandInputs({
   )
 }
 
-/** The line under a filament's name: slot, colour, TD and where it came from. */
+/** The line under a filament's name: slot, color, TD and where it came from. */
 function filamentMeta(f: Filament, i: number, isObject: boolean): string {
   return [
     `#${i + 1}`,
@@ -180,7 +180,7 @@ function TdInput({
         }
       }}
       onBlur={() => draft.clear()}
-      title="Transmission distance (mm). Empty = estimated from colour."
+      title="Transmission distance (mm). Empty = estimated from color."
     />
   )
 }
@@ -195,7 +195,7 @@ export function FilamentsPanel({
 }: {
   store: AppStore
   objectFilament: Filament | null
-  /** The app's TD-1 scanner (shared with a sticker's Change colour…). */
+  /** The app's TD-1 scanner (shared with a sticker's Change color…). */
   td1: Td1Scan
   /** The app's NFC tag scanner, used the same way. */
   tags: TagScan
@@ -318,7 +318,7 @@ export function FilamentSettings({
 
   const scanTd1s = () =>
     td1?.scan({
-      // The Add row's name and colour (TD-0 has no colour sensor) are used for the scan.
+      // The Add row's name and color (TD-0 has no color sensor) are used for the scan.
       name: manualName,
       fallbackColor: manualColor,
       onAdded: () => setManualName(''),
@@ -329,12 +329,12 @@ export function FilamentSettings({
       {td1 && store.filamentsNeedSetup && (
         <div className="setup-callout" role="note">
           <p>
-            <strong>Set these to your spools first.</strong> Sticker colours are mixed from them,
+            <strong>Set these to your spools first.</strong> Sticker colors are mixed from them,
             so the preview only looks like your print once they match. These are the starter
             White, Black and Red.
           </p>
           <p className="hint">
-            Change a name or colour, add filaments below, or load one of your{' '}
+            Change a name or color, add filaments below, or load one of your{' '}
             <strong>Saved printers</strong>.
           </p>
           <button type="button" className="btn ghost" onClick={() => store.confirmFilaments()}>
@@ -589,7 +589,7 @@ export function FilamentSettings({
               <p className="hint">
                 Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
                 <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
-                Chrome shows <code>TD-1 … Paired</code> with Connect greyed out, Cancel and use{' '}
+                Chrome shows <code>TD-1 … Paired</code> with Connect grayed out, Cancel and use{' '}
                 <strong>Scan with TD-1 (USB)</strong> (no dialog). First time, Scan asks for the port:
                 pick <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. If a
                 remembered port won't open, Scan asks again; if it stays silent, click Scan again to
@@ -692,7 +692,7 @@ export function FilamentSettings({
                 Save to My filaments
               </label>
               {!imported.hasColor ? (
-                <p className="meta">No colour sensor on this unit — colour taken from the Add row.</p>
+                <p className="meta">No color sensor on this unit — color taken from the Add row.</p>
               ) : null}
               <button type="submit" className="btn primary wide">
                 OK
