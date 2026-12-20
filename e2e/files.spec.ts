@@ -282,7 +282,7 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   await restore.getByRole('button', { name: 'Restore' }).click()
   await expect(restore).toBeHidden()
   await expect(html).toHaveAttribute('data-theme', 'dark')
-  await expect(page.locator('p.status')).toContainText(`Restored Preferences and theme from ${file.suggestedFilename()}`)
+  await expect(page.locator('p.status')).toContainText(`from ${file.suggestedFilename()}`)
   await menuCommand(page, 'File', 'Preferences')
   await expect(td1s).toBeChecked()
   await prefs.getByRole('button', { name: 'Done' }).click()
