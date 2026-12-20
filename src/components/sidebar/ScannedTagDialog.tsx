@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from 'react'
+import { findMyFilament, type MyFilament } from '../../lib/myFilaments'
+import type { ScannedSpool } from '../../lib/spoolTags'
+import type { Filament } from '../../types'
+import { parseTd } from './filamentActions'
+
+const optionalText = (s: string) => (s.trim() ? s.trim() : undefined)
+/** "an OpenSpool tag", "a Bambu Lab tag", "a TigerTag". */
+function tagLabel(format: ScannedSpool['format']): string {
+  const label = format.startsWith('TigerTag') ? format : `${format} tag`
+  return `${/^[AEIOU]/.test(label) ? 'an' : 'a'} ${label}`
+}
+
+/** A key per scan, so each scan's form starts from what that tag says. */
+const scanKeys = new WeakMap<ScannedSpool, number>()
+let nextScanKey = 1
+function scanKey(scanned: ScannedSpool): number {
+  let key = scanKeys.get(scanned)
+  if (key === undefined) {
+    key = nextScanKey++
+    scanKeys.set(scanned, key)
+  }
+  return key
+}
+
+type FormProps = {
+  scanned: ScannedSpool
+  myFilaments: readonly MyFilament[]
+  canAddToProject: boolean
+  materialListId?: string
+  onSave: (filament: Omit<Filament, 'id'>, addToProject: boolean) => void
+  onClose: () => void
+}
+
+/**
+ * What a scanned spool tag says, filled in for the user to check and change
+ * before it goes into My filaments (tags carry no TD, a made-up name or no
+ * brand, so the user knows best).
+ */
+export function ScannedTagDialog({
+  scanned,
+  ...form
+}: Omit<FormProps, 'scanned'> & { scanned: ScannedSpool | null }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (scanned && !d.open) d.showModal()
+    else if (!scanned && d.open) d.close()
+  }, [scanned])
+
+  return (
+    <dialog
+      ref={ref}
+      className="import-dialog"
+      aria-labelledby="scanned-tag-title"
+      onClose={form.onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) form.onClose()
+      }}
+    >
+      {scanned ? <ScannedTagForm key={scanKey(scanned)} scanned={scanned} {...form} /> : null}
+    </dialog>
+  )
+}
+
+function ScannedTagForm({ scanned, myFilaments, canAddToProject, materialListId, onSave, onClose }: FormProps) {
+  const f = scanned.filament
+  const [name, setName] = useState(f.name)
+  const [material, setMaterial] = useState(f.material ?? '')
+  const [brand, setBrand] = useState(f.brand ?? '')
+  const [color, setColor] = useState(f.color)
+  const [td, setTd] = useState(f.td != null ? String(f.td) : '')
+  const [addToProject, setAddToProject] = useState(false)
+
+  const trimmed = name.trim()
+  const replaces = trimmed ? findMyFilament(myFilaments, { name: trimmed }) : undefined
+
+  const save = () => {
+    if (!trimmed) return
+    const filament: Omit<Filament, 'id'> = {
+      ...scanned.filament,
+      name: trimmed,
+      color: color.toUpperCase(),
+      material: optionalText(material),
+      brand: optionalText(brand),
+      td: parseTd(td),
+    }
+    if (filament.material === undefined) delete filament.material
+    if (filament.brand === undefined) delete filament.brand
+    if (filament.td === undefined) delete filament.td
+    onSave(filament, addToProject && canAddToProject)
+  }
+
+  return (
+    <form
+      method="dialog"
+      className="import-dialog-body"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <h2 id="scanned-tag-title">Scanned filament</h2>
+      <p className="meta">From {tagLabel(scanned.format)}</p>
+      <div className="import-dialog-swatch" style={{ background: color }} />
+      <label className="import-dialog-name">
+        <span className="meta">Name</span>
+        <input
+          type="text"
+          value={name}
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <div className="import-dialog-material">
+        <label className="import-dialog-name">
+          <span className="meta">Material</span>
+          <input
+            type="text"
+            list={materialListId}
+            placeholder="PLA"
+            value={material}
+            onChange={(e) => setMaterial(e.target.value)}
+          />
+        </label>
+        <label className="import-dialog-name">
+          <span className="meta">Brand</span>
+          <input type="text" placeholder="Generic" value={brand} onChange={(e) => setBrand(e.target.value)} />
+        </label>
+      </div>
+      <div className="import-dialog-material">
+        <label className="import-dialog-name">
+          <span className="meta">Colour</span>
+          <input
+            type="color"
+            aria-label="Colour"
+            value={color.toLowerCase()}
+            onChange={(e) => setColor(e.target.value.toUpperCase())}
+          />
+        </label>
+        <label className="import-dialog-name">
+          <span className="meta">TD</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            placeholder="estimated"
+            value={td}
+            onChange={(e) => setTd(e.target.value)}
+          />
+        </label>
+      </div>
+      {scanned.notes.map((note) => (
+        <p key={note} className="hint">
+          {note}
+        </p>
+      ))}
+      {replaces && <p className="hint warn">This replaces “{replaces.name}” in My filaments.</p>}
+      <label className="inline-label filament-library-check">
+        <input
+          type="checkbox"
+          checked={addToProject && canAddToProject}
+          disabled={!canAddToProject}
+          onChange={(e) => setAddToProject(e.target.checked)}
+        />
+        Also add to this project
+      </label>
+      <div className="mode-row">
+        <button type="button" className="btn ghost" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="submit" className="btn primary" disabled={!trimmed}>
+          Add to My filaments
+        </button>
+      </div>
+    </form>
+  )
+}

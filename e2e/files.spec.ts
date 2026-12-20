@@ -131,3 +131,101 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
 
   expect(errors).toEqual([])
 })
+
+/**
+ * A fake Web Serial port with a PN532 behind it and an NTAG on the reader, for
+ * Scan tag…: it answers the frames src/lib/pn532.ts sends as a PN532 in its
+ * serial (HSU) mode does. Runs in the page, so it is plain JavaScript.
+ */
+function fakeTagReader({ memory, uid }: { memory: number[]; uid: number[] }) {
+  const frame = (cmd: number, data: number[]) => {
+    const body = [0xd5, cmd + 1, ...data]
+    const sum = body.reduce((s, b) => s + b, 0)
+    return [0x00, 0x00, 0xff, body.length, (0x100 - body.length) & 0xff, ...body, (0x100 - (sum & 0xff)) & 0xff, 0x00]
+  }
+  const answer = (cmd: number, p: number[]): number[] => {
+    if (cmd === 0x02) return [0x32, 0x01, 0x06, 0x07]
+    if (cmd === 0x4a) return [0x01, 0x01, 0x00, 0x44, 0x00, uid.length, ...uid]
+    if (cmd === 0x52) return [0x00]
+    if (cmd === 0x40 && p[1] === 0x30) {
+      const page = p[2]!
+      const out = []
+      for (let i = 0; i < 16; i++) out.push(memory[(page * 4 + i) % memory.length]!)
+      return [0x00, ...out]
+    }
+    return []
+  }
+  let push: ((bytes: number[]) => void) | null = null
+  const port = {
+    readable: null as ReadableStream<Uint8Array> | null,
+    writable: null as WritableStream<Uint8Array> | null,
+    getInfo: () => ({ usbVendorId: 0x1a86, usbProductId: 0x7523 }),
+    async open() {
+      port.readable = new ReadableStream<Uint8Array>({
+        start(controller) {
+          push = (bytes) => controller.enqueue(new Uint8Array(bytes))
+        },
+      })
+      port.writable = new WritableStream<Uint8Array>({
+        write(chunk) {
+          const b = Array.from(chunk)
+          const i = b.findIndex((x, j) => x === 0x00 && b[j + 1] === 0xff && b[j + 4] === 0xd4)
+          if (i < 0) return // the wake-up preamble, or an ACK
+          const len = b[i + 2]!
+          const cmd = b[i + 5]!
+          const params = b.slice(i + 6, i + 4 + len)
+          setTimeout(() => push?.([0x00, 0x00, 0xff, 0x00, 0xff, 0x00, ...frame(cmd, answer(cmd, params))]), 5)
+        },
+      })
+    },
+    async close() {
+      port.readable = null
+      port.writable = null
+    },
+  }
+  Object.defineProperty(navigator, 'serial', {
+    configurable: true,
+    value: { requestPort: async () => port, getPorts: async () => [], addEventListener() {}, removeEventListener() {} },
+  })
+}
+
+test('Scan tag… reads an OpenSpool tag into My filaments', async ({ page }) => {
+  const errors = watchErrors(page)
+  // An NTAG215 holding the OpenSpool README's example record.
+  const json = Buffer.from(
+    JSON.stringify({ protocol: 'openspool', version: '1.0', type: 'PETG', color_hex: '2266AA', brand: 'Generic', min_temp: '230', max_temp: '250' }),
+  )
+  const type = Buffer.from('application/json')
+  const record = [0xd2, type.length, json.length, ...type, ...json]
+  const memory = new Array<number>(135 * 4).fill(0)
+  const uid = [0x04, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6]
+  memory.splice(0, 3, ...uid.slice(0, 3))
+  memory.splice(4, 4, ...uid.slice(3))
+  memory.splice(12, 4, 0xe1, 0x10, 0x3f, 0x00)
+  memory.splice(16, record.length + 3, 0x03, record.length, ...record, 0xfe)
+  await page.addInitScript(fakeTagReader, { memory, uid })
+  await openApp(page)
+  const panel = page.locator('[data-panel="filaments"]')
+  const status = page.locator('p.status')
+  await panel.getByRole('button', { name: 'My filaments (0)…' }).click()
+  await panel.getByRole('button', { name: 'Scan tag…' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Scanned filament' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('From an OpenSpool tag')
+  await expect(dialog.getByLabel('Name')).toHaveValue('Generic PETG #2266AA')
+  await expect(dialog.getByLabel('Material')).toHaveValue('PETG')
+  await expect(dialog.getByLabel('Brand')).toHaveValue('Generic')
+  await dialog.getByLabel('Name').fill('Generic PETG Blue')
+  await dialog.getByLabel('TD').fill('2.5')
+  await dialog.getByLabel('Also add to this project').check()
+  await dialog.getByRole('button', { name: 'Add to My filaments' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(status).toContainText('Added Generic PETG Blue to My filaments and this project')
+
+  const list = panel.locator('.my-filament-list')
+  await expect(list.locator('li')).toHaveCount(1)
+  await expect(list).toContainText('Generic PETG Blue')
+  await expect(list).toContainText('#2266AA · TD 2.5 · PETG · Generic')
+  expect(errors).toEqual([])
+})

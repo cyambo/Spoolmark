@@ -35,4 +35,23 @@ refuses to overwrite this file if the API returns HTML (a Cloudflare challenge)
 or fewer than 80% of the current swatch count (`--force` overrides). Keep the
 attribution fields it writes.
 
+## `tigertag-ids.json`
+
+| | |
+| --- | --- |
+| **Work** | Names for the material, brand and aspect ids a TigerTag spool tag carries (id → name only) |
+| **Source** | [TigerTag reference registry](https://github.com/TigerTag-Project/TigerTag-RFID-Guide/tree/main/database) (`id_material.json`, `id_brand.json`, `id_aspect.json`) |
+| **Copyright** | TigerSystem; released into the public domain |
+| **License** | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+**Scan tag…** in My filaments reads this file when it scans a TigerTag, so a
+tag's ids show as "Rosa3D", "PLA" and "Silk". The app never calls TigerTag's
+API. Brand logos are not part of the snapshot.
+
+```bash
+npm run data:tigertag                 # fetch + write
+npm run data:tigertag -- --dry-run
+npm run data:tigertag -- --from ../TigerTag-RFID-Guide/database
+```
+
 See also [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).

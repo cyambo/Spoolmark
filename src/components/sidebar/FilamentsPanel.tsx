@@ -24,6 +24,8 @@ import {
 } from '../../lib/filamentLibrary'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
+import { ScannedTagDialog } from './ScannedTagDialog'
+import { useTagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
@@ -252,6 +254,7 @@ export function FilamentSettings({
     store.setStatus(`Added ${f.name} from My filaments as the object filament`)
   }
   const scanning = td1?.scanning ?? false
+  const tagScan = useTagScan(store)
   const imported = td1?.imported ?? null
   const setImported = (next: typeof imported) => td1?.setImported(next)
   const [saveImported, setSaveImported] = useState(false)
@@ -496,6 +499,9 @@ export function FilamentSettings({
               store.setStatus(err instanceof Error ? err.message : `Could not export ${entry.name}`)
             }
           },
+          scan: tagScan.supported
+            ? { scanning: tagScan.scanning, onScan: () => void tagScan.scan(), onCancel: tagScan.cancel }
+            : undefined,
           onImport: (file) => {
             void file
               .arrayBuffer()
@@ -514,6 +520,24 @@ export function FilamentSettings({
                 store.setStatus(`${file.name}: ${err instanceof Error ? err.message : 'could not import it'}`),
               )
           },
+        }}
+      />
+
+      <ScannedTagDialog
+        scanned={tagScan.scanned}
+        myFilaments={store.myFilaments}
+        canAddToProject={store.filaments.length < MAX_FILAMENTS}
+        materialListId={MATERIAL_LIST_ID}
+        onClose={tagScan.close}
+        onSave={(filament, addToProject) => {
+          store.importMyFilaments([{ ...filament, id: '' }])
+          if (addToProject) store.addFilament(filament)
+          store.setStatus(
+            addToProject
+              ? `Added ${filament.name} to My filaments and this project`
+              : `Added ${filament.name} to My filaments`,
+          )
+          tagScan.close()
         }}
       />
 

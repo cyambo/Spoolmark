@@ -675,6 +675,19 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Spoolmark's own details in the tag's vendor fields. <strong>Import…</strong> also
             takes an OpenPrintTag file, such as one read from a spool's tag, and adds that spool.
           </dd>
+          <dt>Scan tag</dt>
+          <dd>
+            <strong>Scan tag…</strong> reads the NFC tag on a spool with a PN532 reader plugged in
+            over USB, in Chrome or Edge on a computer. It reads OpenSpool and TigerTag tags (NTAG)
+            and Bambu Lab spool tags. The first scan asks for the reader's USB port; then hold the
+            tag flat on the reader. The <strong>Scanned filament</strong> box shows what the tag
+            says: check the name, material, brand, colour and TD (most tags have no TD), then{' '}
+            <strong>Add to My filaments</strong>, and tick <strong>Also add to this project</strong>{' '}
+            to use it now. The reader must be in its serial (HSU) mode; readers that aren't serial
+            devices, such as the ACR122U, don't work. Prusa's OpenPrintTag tags need a reader the
+            PN532 isn't, so read those with a phone app and use <strong>Import…</strong>, as in
+            Safari, Firefox and on phones, where the button doesn't show.
+          </dd>
         </dl>
       )
     case 'printer':
@@ -926,6 +939,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Firefox and other browsers without USB access, the TD-1 buttons are greyed out and a
             note says scanning needs Chrome or Edge; type the TD or use{' '}
             <strong>Browse FilamentColors…</strong> instead.
+          </li>
+          <li>
+            <strong>Scan tag…</strong> (My filaments) reads a spool's NFC tag in the browser; the tag
+            data is never sent anywhere. Like the TD-1 scan, it reuses a paired USB port only when
+            it is clearly the tag reader's (the one you picked); otherwise it asks you to pick one.
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a

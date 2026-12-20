@@ -35,13 +35,16 @@ type Manage = {
   onExportTag: (entry: MyFilament) => void
   /** Read a filament library or OpenPrintTag file into the list. */
   onImport: (file: File) => void
+  /** Scan a spool's NFC tag over USB; missing where the browser has no Web Serial. */
+  scan?: { scanning: boolean; onScan: () => void; onCancel: () => void }
 }
 
 /**
  * My filaments: the user's own spools, kept in this browser. Opens a list to
  * add (or Use) one in this project; in the Filaments panel it also saves,
  * removes, exports and imports them: the list as a filament library file,
- * one spool as an OpenPrintTag file.
+ * one spool as an OpenPrintTag file. Scan tag… reads a spool's NFC tag with a
+ * USB reader, in browsers with Web Serial; Import… is the way in elsewhere.
  */
 export function MyFilamentsPicker({
   entries,
@@ -195,6 +198,21 @@ export function MyFilamentsPicker({
               >
                 Import…
               </button>
+              {manage.scan &&
+                (manage.scan.scanning ? (
+                  <button type="button" className="btn ghost" onClick={manage.scan.onCancel}>
+                    Cancel scan
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={manage.scan.onScan}
+                    title="Read a spool's NFC tag with a PN532 USB reader (OpenSpool, TigerTag, Bambu Lab)"
+                  >
+                    Scan tag…
+                  </button>
+                ))}
               <input
                 ref={fileRef}
                 type="file"
