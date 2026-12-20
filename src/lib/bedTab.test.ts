@@ -36,7 +36,7 @@ for (const [len, across] of [[180, 180], [256, 256], [350, 350], [40, 40], [1000
   assert.ok(t.width - t.depth > t.width * 0.5, `outer ${len}×${across}`)
 }
 
-// Towards the right corner, never past it; a tab as wide as the plate stays centred.
+// Towards the right corner, never past it; a tab as wide as the plate stays centered.
 for (const w of [40, 180, 256, 350, 1000]) {
   const t = plateTabSize(w, w)
   const x = plateTabOffset(w, t.width)

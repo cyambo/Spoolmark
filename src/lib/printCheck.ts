@@ -5,10 +5,10 @@
  * - Thin detail: parts of the sticker narrower than one extrusion line (the
  *   nozzle width). A slicer drops or smears them.
  * - Thin gaps: holes and slots in the sticker narrower than a line. They close up.
- * - Thin colour areas: a colour region narrower than a line,
- *   inside the sticker. It prints in a neighbouring colour or not at all.
- * - Specks: islands of one colour smaller than about two line
- *   widths squared. Too small to print as their colour; each one still costs
+ * - Thin color areas: a color region narrower than a line,
+ *   inside the sticker. It prints in a neighboring color or not at all.
+ * - Specks: islands of one color smaller than about two line
+ *   widths squared. Too small to print as their color; each one still costs
  *   a tool change on that layer.
  *
  * - Thin wall behind a flush sticker: where the model behind the sunk sticker
@@ -20,7 +20,7 @@
  *   the shell would fold through itself there. The shell is smoothed across
  *   it instead, and comes out thinner than set there (see foldSafeOffset).
  *
- * - Blend on a steep face: a mixed colour (not a pure filament) printed where
+ * - Blend on a steep face: a mixed color (not a pure filament) printed where
  *   the surface is closer to vertical than horizontal. Orca and Bambu print a
  *   mix by alternating filaments layer by layer; on a top face those layers
  *   stack along the line of sight and blend, but on a wall each layer's outer
@@ -55,7 +55,7 @@ export type PrintGrid = {
   /** Cell size along the sticker's width and height (mm). */
   cellW: number
   cellH: number
-  /** Per cell: colour region id (≥ 0), or −1 where nothing prints. */
+  /** Per cell: color region id (≥ 0), or −1 where nothing prints. */
   regions: ArrayLike<number>
   /**
    * Flush stickers: per cell, how thick the model is (mm) straight in from
@@ -68,7 +68,7 @@ export type PrintGrid = {
    */
   folded?: ArrayLike<number>
   /**
-   * Per cell: non-zero where a mixed colour prints on a steep face, so the
+   * Per cell: non-zero where a mixed color prints on a steep face, so the
    * slicer's layer-by-layer blend shows as stripes.
    */
   steepMixed?: ArrayLike<number>
@@ -88,7 +88,7 @@ export type PrintCheck = {
   foldCells?: number
   /** What `foldCells` smoothed: a raise's top or a flush sticker's floor. */
   foldKind?: 'raise' | 'inset'
-  /** Printed cells where a mixed colour lies on a steep face (prints as stripes). */
+  /** Printed cells where a mixed color lies on a steep face (prints as stripes). */
   steepMixCells?: number
   /** Per cell, one of the FLAG_* values. */
   flags: Uint8Array
@@ -251,7 +251,7 @@ export function checkPrintability(
     return result
   }
 
-  // Colour regions, one opening each. A region that is only thin where the
+  // Color regions, one opening each. A region that is only thin where the
   // whole sticker is thin is already flagged.
   const ids = new Set<number>()
   for (let i = 0; i < n; i++) if (printed[i]) ids.add(regions[i]!)
@@ -269,8 +269,8 @@ export function checkPrintability(
     }
   }
 
-  // Specks: 4-connected islands of one colour under 2 × nozzle² in area,
-  // inside a sticker that has more than one colour.
+  // Specks: 4-connected islands of one color under 2 × nozzle² in area,
+  // inside a sticker that has more than one color.
   if (ids.size > 1) {
     const speckArea = 2 * nozzleMm * nozzleMm
     const cellArea = grid.cellW * grid.cellH
@@ -356,13 +356,13 @@ export function describePrintCheck(check: PrintCheck): string[] {
   }
   if (check.thinColorCells) {
     out.push(
-      `Colour areas narrower than a ${line} line (${percent(check.thinColorCells, check.printedCells)}) may print in a neighbouring colour.`,
+      `Color areas narrower than a ${line} line (${percent(check.thinColorCells, check.printedCells)}) may print in a neighboring color.`,
     )
   }
   if (check.specks) {
     const side = (Math.SQRT2 * check.nozzleMm).toFixed(1)
     out.push(
-      `${check.specks} colour speck${check.specks === 1 ? '' : 's'} smaller than about ${side} × ${side} mm — too small to print as their colour.`,
+      `${check.specks} color speck${check.specks === 1 ? '' : 's'} smaller than about ${side} × ${side} mm — too small to print as their color.`,
     )
   }
   if (check.foldCells) {
@@ -375,13 +375,13 @@ export function describePrintCheck(check: PrintCheck): string[] {
   }
   if (check.steepMixCells) {
     out.push(
-      `Mixed colours on a steep face (${percent(check.steepMixCells, check.printedCells)} of the sticker): the slicer blends a mix by alternating filaments layer by layer, so on a wall it prints as fine horizontal stripes rather than an even colour. Use fewer Mix colors, pin those colours to a single filament in Colours, or place the sticker on a top face. If the part can print on its side, turn it so the sticker faces up (Auto orient under Export, or in the slicer): mixes blend evenly there.`,
+      `Mixed colors on a steep face (${percent(check.steepMixCells, check.printedCells)} of the sticker): the slicer blends a mix by alternating filaments layer by layer, so on a wall it prints as fine horizontal stripes rather than an even color. Use fewer Mix colors, pin those colors to a single filament in Colors, or place the sticker on a top face. If the part can print on its side, turn it so the sticker faces up (Auto orient under Export, or in the slicer): mixes blend evenly there.`,
     )
   }
   return out
 }
 
-/** Colours used to mark flagged cells in the check image. */
+/** Colors used to mark flagged cells in the check image. */
 export const FLAG_COLORS: Record<number, [number, number, number]> = {
   [FLAG_THIN]: [230, 40, 40],
   [FLAG_GAP]: [40, 110, 230],
@@ -394,7 +394,7 @@ export const FLAG_COLORS: Record<number, [number, number, number]> = {
 
 /**
  * RGBA pixels (one per cell, top row first) for the check image: printed
- * cells in their colour, faded, and flagged cells in their flag colour.
+ * cells in their color, faded, and flagged cells in their flag color.
  */
 export function printCheckPixels(
   check: PrintCheck,

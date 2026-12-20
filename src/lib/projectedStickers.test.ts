@@ -125,7 +125,7 @@ async function testPreviewShellHasWalls() {
   // Cube face at z = 10: the top sits at 10 + 1.5, the walls reach just into it.
   assert.ok(box.max.z > 11.4, `top at ${box.max.z}`)
   assert.ok(box.min.z < 10.1, `walls stop at ${box.min.z}`)
-  // Every triangle faces away from the sticker's centre or up (outward).
+  // Every triangle faces away from the sticker's center or up (outward).
   const pos = patch!.getAttribute('position')
   const idx = patch!.index!
   const v = (k: number) => new THREE.Vector3().fromBufferAttribute(pos, idx.getX(k))

@@ -1,22 +1,22 @@
 /**
- * Cell-level clean-up around the colour match, on the sticker's projection
+ * Cell-level clean-up around the color match, on the sticker's projection
  * grid (the cells the preview shows and the export prints):
  *
  * - Smoothing, before the match. Each cell first takes the median of its
  *   pixels, channel by channel: grain inside a cell drops out, and a cell
- *   on a soft (anti-aliased) edge takes the colour most of it covers instead
+ *   on a soft (anti-aliased) edge takes the color most of it covers instead
  *   of an in-between one. Then a few passes of an edge-preserving (bilateral)
- *   filter in OKLab average each cell with the neighbours that look like it,
+ *   filter in OKLab average each cell with the neighbors that look like it,
  *   and leave the ones that don't: noise and JPEG blocks flatten into even
  *   areas, while outlines and thin strokes (text, rings) stay as they were.
  *   (A Kuwahara filter was tried first: it flattens photos well but erases
  *   strokes one or two cells wide, such as small lettering.)
- * - Speck clean-up, after the match: islands of one colour smaller than a set
- *   area join the neighbouring colour they share the longest border with.
+ * - Speck clean-up, after the match: islands of one color smaller than a set
+ *   area join the neighboring color they share the longest border with.
  *   The same islands the print check calls specks: too small to print as
- *   their colour, and each one still costs a tool change.
+ *   their color, and each one still costs a tool change.
  * - Halo clean-up, with the speck clean-up: a line one or two cells wide of
- *   a colour that lies between the two colours either side of it (what a
+ *   a color that lies between the two colors either side of it (what a
  *   soft edge between red and white matches to: a pink seam) takes the
  *   nearer of the two.
  */
@@ -45,7 +45,7 @@ export function printCheckSpeckMm2(nozzleMm: number): number {
   return 2 * nozzleMm * nozzleMm
 }
 
-/** Neighbour weights for one bilateral pass (3 × 3, centre first). */
+/** Neighbor weights for one bilateral pass (3 × 3, center first). */
 const NEIGHBOURS: readonly [number, number, number][] = [
   [0, 0, 1],
   [-1, 0, 0.6],
@@ -59,21 +59,21 @@ const NEIGHBOURS: readonly [number, number, number][] = [
 ]
 
 /**
- * How different (OKLab ×100) two neighbouring cells can be and still count
- * as the same colour, at a Smoothing setting. Sensor noise and JPEG blocks
- * sit well under it; the edge between two filaments' colours well over it.
+ * How different (OKLab ×100) two neighboring cells can be and still count
+ * as the same color, at a Smoothing setting. Sensor noise and JPEG blocks
+ * sit well under it; the edge between two filaments' colors well over it.
  */
 function rangeSigma(smoothing: number): number {
   return 3 + 1.5 * smoothing
 }
 
 /**
- * The image's colour per cell, RGBA (4 bytes per cell).
+ * The image's color per cell, RGBA (4 bytes per cell).
  *
- * Off (smoothing 0): the pixel at the cell's centre, exactly as the match has
+ * Off (smoothing 0): the pixel at the cell's center, exactly as the match has
  * always read it. On: the per-channel median of the cell's pixels, then
- * `smoothing` passes of the bilateral filter. Alpha is always the centre
- * pixel's, so smoothing never changes which cells print, only their colour.
+ * `smoothing` passes of the bilateral filter. Alpha is always the center
+ * pixel's, so smoothing never changes which cells print, only their color.
  */
 export function cellColors(
   image: { width: number; height: number; data: ArrayLike<number> },
@@ -150,7 +150,7 @@ export function cellColors(
     }
   }
 
-  // Bilateral passes: each cell averages the neighbours that look like it.
+  // Bilateral passes: each cell averages the neighbors that look like it.
   const sigma = rangeSigma(passes)
   const inv = 1 / (2 * sigma * sigma)
   for (let pass = 0; pass < passes; pass++) {
@@ -201,14 +201,14 @@ export function cellColors(
 }
 
 /**
- * Merge colour islands smaller than `minCells` into a neighbour.
+ * Merge color islands smaller than `minCells` into a neighbor.
  *
- * `labels`: per cell, the colour it prints (≥ 0), or −1 where nothing
+ * `labels`: per cell, the color it prints (≥ 0), or −1 where nothing
  * prints. An island (4-connected cells of one label) under `minCells` takes
  * the label it shares the longest border with; an island with no printed
- * neighbour (a separate bit of the sticker) is left as it is: that is the
- * sticker's shape, not a colour speck. Smallest islands go first, and the
- * pass repeats, so a speck inside a speck ends up in the colour around both.
+ * neighbor (a separate bit of the sticker) is left as it is: that is the
+ * sticker's shape, not a color speck. Smallest islands go first, and the
+ * pass repeats, so a speck inside a speck ends up in the color around both.
  * Returns a new array; `labels` is not changed.
  */
 export function mergeSpecks(
@@ -250,7 +250,7 @@ export function mergeSpecks(
       }
       islands.push({ cells, label })
     }
-    // Only one colour left in the sticker: nothing to merge into.
+    // Only one color left in the sticker: nothing to merge into.
     if (new Set(islands.map((s) => s.label)).size < 2) break
 
     const small = islands
@@ -296,13 +296,13 @@ export function mergeSpecks(
 export const HALO_MAX_CELLS = 2
 
 /**
- * Remove halos: cells in a run of at most `maxCells` of one colour, across
- * which the colour changes from A on one side to B on the other, where the
- * run's colour lies between A and B (going through it is hardly longer than
+ * Remove halos: cells in a run of at most `maxCells` of one color, across
+ * which the color changes from A on one side to B on the other, where the
+ * run's color lies between A and B (going through it is hardly longer than
  * going straight from A to B). Each such cell takes A or B, whichever its
- * colour is nearer. A thin stroke of its own colour (white text on red, a
- * dark outline between two light colours) isn't between its neighbours and
- * stays. `colours`: per label, its printed colour in OKLab (×100).
+ * color is nearer. A thin stroke of its own color (white text on red, a
+ * dark outline between two light colors) isn't between its neighbors and
+ * stays. `colors`: per label, its printed color in OKLab (×100).
  */
 export function cleanHalos(
   labels: ArrayLike<number>,
@@ -327,7 +327,7 @@ export function cleanHalos(
         [1, 0],
         [0, 1],
       ] as const) {
-        // Walk out both ways along the axis to the first other colour.
+        // Walk out both ways along the axis to the first other color.
         const side = (sx: number, sy: number) => {
           let steps = 0
           let xx = x + sx
@@ -350,7 +350,7 @@ export function cleanHalos(
         const ab = d(a.label, b.label)
         const al = d(a.label, L)
         const lb = d(L, b.label)
-        // A real edge between two distinct colours, with L on the way.
+        // A real edge between two distinct colors, with L on the way.
         if (!(ab >= 10) || al >= ab || lb >= ab || al + lb > 1.2 * ab) continue
         out[i] = al < lb || (al === lb && a.steps <= b.steps) ? a.label : b.label
         break
@@ -378,7 +378,7 @@ export function cleanLabels(
 
 /**
  * Cells to choose a sticker's mixes from: the matched cells themselves (no
- * blending, so a thin outline keeps its colour), on an even stride of at most
+ * blending, so a thin outline keeps its color), on an even stride of at most
  * `max` × `max` so huge stickers stay quick.
  */
 export function selectionSample(

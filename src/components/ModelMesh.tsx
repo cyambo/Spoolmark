@@ -388,7 +388,7 @@ export function ModelMesh({
       {bed && <PrinterBed geometry={prepared} {...bed} />}
 
       {/* Hidden stickers aren't drawn, but still stack: the ones above them
-          keep the lift and colours they print with. */}
+          keep the lift and colors they print with. */}
       {stickers.filter((sticker) => !sticker.hidden).map((sticker) => (
         <ProjectedSticker
           key={sticker.id}
@@ -489,7 +489,7 @@ function ProjectedSticker({
     filaments,
     sticker.maxColors,
     // The ghost matches over the object alone (its stack would re-resolve on
-    // every move), so its colours are close to, not exactly, the placed ones.
+    // every move), so its colors are close to, not exactly, the placed ones.
     // Full color shows the image itself, as the full-color GLB prints it.
     !fullColor,
     objectFilament,
@@ -600,7 +600,7 @@ function ProjectedSticker({
   const cellSplits = useLayerCells ? printed?.splits : undefined
 
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
-  // Level top: the riser the sticker sits on, drawn in the model's colour.
+  // Level top: the riser the sticker sits on, drawn in the model's color.
   const [riser, setRiser] = useState<THREE.BufferGeometry | null>(null)
 
   useEffect(() => {
@@ -665,7 +665,7 @@ function ProjectedSticker({
       {!ghost && (
         // Depth pre-pass: records the sticker surface nearest the camera
         // (cells under the export's alpha cutoff are cut out, as they don't
-        // print) without drawing colour. The colour pass below then shows only
+        // print) without drawing color. The color pass below then shows only
         // that nearest surface, still blended with the image's own alpha. A
         // thick sticker made of separate tiles needs this: blended alone, with
         // no depth, other tiles' tops painted over each tile's sides and the

@@ -23,7 +23,7 @@ const LICENSE_CANDIDATES = [
   'LICENSE.md',
   'LICENSE.txt',
   'LICENSE.markdown',
-  'LICENCE',
+  'LICENSE',
   'COPYING',
 ]
 

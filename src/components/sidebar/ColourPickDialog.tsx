@@ -50,7 +50,7 @@ function badge(p: ColourPreview): string {
   const c = p.check
   const parts: string[] = []
   if (c.specks) parts.push(`${c.specks} speck${c.specks === 1 ? '' : 's'}`)
-  if (c.thinColorCells) parts.push('thin colour')
+  if (c.thinColorCells) parts.push('thin color')
   if (c.thinCells || c.gapCells) parts.push('thin detail')
   return parts.join(' · ') || 'See Print check'
 }
@@ -58,7 +58,7 @@ function badge(p: ColourPreview): string {
 type Card = { maxColors: number; preview: ColourPreview; url: string }
 
 /**
- * Choose colours: opens when a sticker image is added. The image as it
+ * Choose colors: opens when a sticker image is added. The image as it
  * prints in the loaded filaments at a few Mix colors settings, side by
  * side, with Smoothing and Remove specks for all of them; the one picked is
  * what the sticker is placed with. Add filament… adds one (by hand, from
@@ -212,14 +212,14 @@ export function ColourPickDialog({
       {image ? (
         <div className="colour-pick-body">
           <div className="colour-pick-head">
-            <h2 id="colour-pick-title">Choose colours</h2>
-            <HelpLink topic="colour" onHelp={onHelp} label="Choose colours" />
+            <h2 id="colour-pick-title">Choose colors</h2>
+            <HelpLink topic="color" onHelp={onHelp} label="Choose colors" />
           </div>
           <p className="meta">
             How the image prints in your filaments at {size.width.toFixed(0)} × {size.height.toFixed(0)}{' '}
             mm, {cellMm} mm cells, over{' '}
             {objectFilament ? objectFilament.name : 'the model'}. Pick one, adjust, then place it.
-            Everything here can be changed later in the sticker’s Colour section.
+            Everything here can be changed later in the sticker’s Color section.
           </p>
           <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colors">
             <figure className="colour-pick-card original">
@@ -276,9 +276,9 @@ export function ColourPickDialog({
           </div>
           {nothingPrints && (
             <p className="hint warn" role="status">
-              Nothing prints: every colour in the image is closest to{' '}
-              {objectFilament ? objectFilament.name : 'the model colour'}, so the sticker would not
-              show. Add a filament nearer the image’s colours (a dark one for black), or change the{' '}
+              Nothing prints: every color in the image is closest to{' '}
+              {objectFilament ? objectFilament.name : 'the model color'}, so the sticker would not
+              show. Add a filament nearer the image’s colors (a dark one for black), or change the{' '}
               <strong>Object filament</strong> in the Filaments panel.
             </p>
           )}
@@ -299,7 +299,7 @@ export function ColourPickDialog({
               max={MAX_SPECK_MM2}
               step={0.02}
               onChange={setSpeckMm2}
-              note={`Colour islands smaller than this, and thin seams of an in-between colour along edges, join the colour around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
+              note={`Color islands smaller than this, and thin seams of an in-between color along edges, join the color around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
             />
           </div>
           <ColourPickFilaments store={store} td1={td1} tags={tags} onHelp={onHelp} />

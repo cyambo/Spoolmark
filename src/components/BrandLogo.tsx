@@ -2,7 +2,7 @@ import { LOGO_OFFSET, LOGO_PATH } from '../lib/brandLogo'
 
 /**
  * The Spoolmark logo: a filament roll unwinding, with an M stamped on it.
- * Drawn in the current text colour. A copy is at public/logo.svg; the
+ * Drawn in the current text color. A copy is at public/logo.svg; the
  * favicon (public/favicon.svg) is the same roll without the M.
  */
 export function BrandLogo({ className }: { className?: string }) {

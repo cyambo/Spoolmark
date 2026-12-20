@@ -126,8 +126,8 @@ function normalizeColor(c: string): string {
 
 /**
  * Filaments from a project file or local storage, made safe to use: entries
- * without a readable colour are dropped, the other fields get defaults.
- * Anything that reaches the palette code with a bad colour would crash it.
+ * without a readable color are dropped, the other fields get defaults.
+ * Anything that reaches the palette code with a bad color would crash it.
  */
 export function sanitizeFilaments(raw: unknown): Filament[] {
   if (!Array.isArray(raw)) return []

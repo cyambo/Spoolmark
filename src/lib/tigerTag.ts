@@ -40,13 +40,13 @@ export interface TigerTagData {
   brandId: number
   /** `#RRGGBB`. */
   color: string
-  /** Colours 2 and 3, when the tag has them (multicolour filaments). */
+  /** Colors 2 and 3, when the tag has them (multicolor filaments). */
   moreColors: string[]
   /** 1.75 or 2.85 mm, when the tag says. */
   diameter?: number
   /** HueForge TD in mm, when the tag has one. */
   td?: number
-  /** The free text the maker wrote (28 bytes), often the colour's name. */
+  /** The free text the maker wrote (28 bytes), often the color's name. */
   message: string
 }
 
@@ -72,7 +72,7 @@ export function parseTigerTag(record: Uint8Array): TigerTagData {
   if (id !== TIGERTAG_ID.tigerTag && id !== TIGERTAG_ID.tigerTagPlus) throw new Error('Not a TigerTag')
   if (record[12] !== TYPE_FILAMENT) throw new Error('This TigerTag is for resin or another product, not filament')
   const moreColors: string[] = []
-  // Colours 2 and 3 are black (all zero) when unused.
+  // Colors 2 and 3 are black (all zero) when unused.
   for (const at of [36, 40]) {
     if (record[at] || record[at + 1] || record[at + 2]) moreColors.push(rgb(record, at))
   }

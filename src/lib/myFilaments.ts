@@ -107,7 +107,7 @@ export function upsertMyFilaments(list: readonly MyFilament[], add: readonly Fil
   return next
 }
 
-/** The project filament matching a library entry (same name and colour), if loaded. */
+/** The project filament matching a library entry (same name and color), if loaded. */
 export function findLoadedFilament(
   filaments: readonly Filament[],
   entry: MyFilament,
@@ -119,7 +119,7 @@ export function findLoadedFilament(
   )
 }
 
-/** One line for an entry: colour, TD, material and brand. */
+/** One line for an entry: color, TD, material and brand. */
 export function myFilamentSummary(f: MyFilament): string {
   return [
     f.color,
@@ -133,7 +133,7 @@ export function myFilamentSummary(f: MyFilament): string {
 
 /**
  * A filament Spoolmark made up itself and nobody touched (White, Black, Red,
- * "Filament 4" … in their starter colours): nothing to lose by dropping it.
+ * "Filament 4" … in their starter colors): nothing to lose by dropping it.
  */
 function isUntouchedStarter(f: Filament): boolean {
   if (f.source !== 'manual' || f.td != null || f.libraryId != null) return false

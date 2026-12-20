@@ -88,7 +88,7 @@ export async function loadModelGeometry(
 }
 
 /**
- * Model geometry in its own file coordinates (millimetres). Sticker placement,
+ * Model geometry in its own file coordinates (millimeters). Sticker placement,
  * projection and export all work in this space, so printed size and position
  * match the uploaded file. The mesh gets a light repair (welds, flipped faces,
  * small holes — see meshRepair.ts) and normals are recomputed.

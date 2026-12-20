@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { markTourSeen } from '../lib/tourSeen'
 
 interface Step {
-  /** CSS selector of the element to point at; none centres the card. */
+  /** CSS selector of the element to point at; none centers the card. */
   target?: string
   title: string
   body: ReactNode
@@ -14,7 +14,7 @@ const STEPS: Step[] = [
     title: 'Welcome to Spoolmark',
     body: (
       <p>
-        Spoolmark puts image and text stickers on 3D models and turns them into a multi-colour 3MF
+        Spoolmark puts image and text stickers on 3D models and turns them into a multi-color 3MF
         for your slicer. This short tour shows where everything is.
       </p>
     ),
@@ -42,7 +42,7 @@ const STEPS: Step[] = [
         the view cube (bottom left) jumps to a view, the axes (top right) show X, Y and Z. At the top left are the <strong>File</strong>,{' '}
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
         are in Edit, <strong>Full color</strong> in View switches the stickers between the
-        filament preview and their own colours, and <strong>Preferences…</strong> in File sets the
+        filament preview and their own colors, and <strong>Preferences…</strong> in File sets the
         slicers you use, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
       </p>
     ),
@@ -68,7 +68,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         Do this before adding stickers: set these to the spools you have and choose the{' '}
-        <strong>object filament</strong> the model prints in. Sticker colours are mixed from these
+        <strong>object filament</strong> the model prints in. Sticker colors are mixed from these
         filaments, so the preview only looks like your print once they match (until then a note
         here and in the Stickers panel reminds you). The panel shows how many your
         printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
@@ -82,11 +82,11 @@ const STEPS: Step[] = [
     body: (
       <p>
         Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
-        . An image opens <strong>Choose colours</strong> first: pick how it prints side by side
+        . An image opens <strong>Choose colors</strong> first: pick how it prints side by side
         (<strong>Add filament…</strong> there adds one from My filaments, FilamentColors, a TD-1
         or tag scan, or by hand),
         then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
-        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colours.
+        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colors.
       </p>
     ),
   },
@@ -95,9 +95,9 @@ const STEPS: Step[] = [
     title: 'Export',
     body: (
       <p>
-        <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-colour
+        <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-color
         GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
-        strength and supports in the slicer. <strong>Colour changes</strong> estimates the time
+        strength and supports in the slicer. <strong>Color changes</strong> estimates the time
         spent swapping filament.
       </p>
     ),

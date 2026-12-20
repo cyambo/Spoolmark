@@ -1,6 +1,6 @@
 /**
  * Chamfered raise / inset stickers: the outline is beveled, the solid stays
- * closed, colours inside the sticker keep square shared walls, and stickers
+ * closed, colors inside the sticker keep square shared walls, and stickers
  * stacked on a chamfered edge only clear what is really there.
  */
 import assert from 'node:assert/strict'
@@ -171,8 +171,8 @@ async function testNoChamferUnchanged() {
 }
 
 /**
- * Several colours and a corner-touching mask: every per-colour solid is closed,
- * only the sticker's outline is beveled, and colour boundaries inside stay
+ * Several colors and a corner-touching mask: every per-color solid is closed,
+ * only the sticker's outline is beveled, and color boundaries inside stay
  * full height (both sides of a shared wall meet).
  */
 async function testMultiColourOnlyOutlineBeveled() {
@@ -195,7 +195,7 @@ async function testMultiColourOnlyOutlineBeveled() {
     assert.ok(edgesUsedTwice(geo), `mix ${mi} non-manifold`)
     await assertManifold(geo, `mix ${mi}`)
   }
-  // The colour boundary at x = 0, well inside the sticker: full height on both sides.
+  // The color boundary at x = 0, well inside the sticker: full height on both sides.
   const left = parts.get(0)!
   const right = parts.get(1)!
   assert.ok(Math.abs(topZAt(left, 0, 2) - 3.2) < 1e-3, `left ${topZAt(left, 0, 2)}`)

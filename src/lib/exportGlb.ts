@@ -64,12 +64,12 @@ async function buildTexturedSticker(
   parent.add(mesh)
 }
 
-/** Metres per millimetre: Spoolmark works in mm, glTF is in metres. */
+/** Meters per millimeter: Spoolmark works in mm, glTF is in meters. */
 export const GLTF_METRES_PER_MM = 0.001
 
 /**
  * Transform from model file coordinates (mm, with the model's own up axis)
- * to glTF's (metres, +Y up). Z-up models (STL) turn upright: (x, y, z) →
+ * to glTF's (meters, +Y up). Z-up models (STL) turn upright: (x, y, z) →
  * (x, z, −y). Y-up models (OBJ) only change units.
  */
 export function gltfExportMatrix(up: 'y' | 'z'): THREE.Matrix4 {
@@ -79,9 +79,9 @@ export function gltfExportMatrix(up: 'y' | 'z'): THREE.Matrix4 {
 }
 
 /**
- * Full-colour GLB: the model in one solid colour (the object filament's) with
- * each sticker as a textured shell that keeps the image's own colours, for
- * full-colour printers, print services and renders.
+ * Full-color GLB: the model in one solid color (the object filament's) with
+ * each sticker as a textured shell that keeps the image's own colors, for
+ * full-color printers, print services and renders.
  */
 export async function exportPrintableGlb(options: {
   baseGeometry: THREE.BufferGeometry
@@ -90,7 +90,7 @@ export async function exportPrintableGlb(options: {
   stickers: Sticker[]
   /**
    * The model file's up axis: STL is Z-up, OBJ Y-up. The GLB is written the
-   * way glTF defines it (metres, +Y up), so viewers and Blender show the
+   * way glTF defines it (meters, +Y up), so viewers and Blender show the
    * model upright and at its real size. Default 'z'.
    */
   modelUp?: 'y' | 'z'
@@ -133,7 +133,7 @@ export async function exportPrintableGlb(options: {
     await buildTexturedSticker(baseGeometry, stickers[i], root, stickers.length > 1 ? layers?.[i] : undefined)
   }
 
-  // Level top: the risers stickers sit on, in the model's colour.
+  // Level top: the risers stickers sit on, in the model's color.
   if (layers && stickers.some(stickerLevelsTop)) {
     for (const layer of layers) {
       const geo = buildRiserFromResolvedLayer(layer)
@@ -154,7 +154,7 @@ export async function exportPrintableGlb(options: {
   })
   for (const mesh of meshes) await assertManifold(mesh.geometry, mesh.name || 'mesh')
 
-  // mm / model-up → glTF metres / +Y up, baked into the vertices so loaders
+  // mm / model-up → glTF meters / +Y up, baked into the vertices so loaders
   // that ignore node transforms read it the same way.
   const toGltf = gltfExportMatrix(modelUp)
   root.traverse((obj) => {

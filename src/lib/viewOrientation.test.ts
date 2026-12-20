@@ -34,7 +34,7 @@ function testTopViewPutsBackUp() {
 
 function testCubeRegion() {
   const n = new THREE.Vector3(0, 0, 1)
-  close(cubeRegion(new THREE.Vector3(0, 0, 0.5), n), new THREE.Vector3(0, 0, 1), 'face centre')
+  close(cubeRegion(new THREE.Vector3(0, 0, 0.5), n), new THREE.Vector3(0, 0, 1), 'face center')
   close(cubeRegion(new THREE.Vector3(0.45, 0, 0.5), n), new THREE.Vector3(1, 0, 1), 'edge')
   close(cubeRegion(new THREE.Vector3(-0.45, 0.45, 0.5), n), new THREE.Vector3(-1, 1, 1), 'corner')
 }

@@ -38,7 +38,7 @@ const grey = palette.find(
   assert.deepEqual([...target], [0, 1, 2])
 }
 
-// Pin grey → black (merge into a chosen colour) and white → red (a colour the
+// Pin gray → black (merge into a chosen color) and white → red (a color the
 // match didn't choose: appended). Pins are one step: black's cells stay black.
 {
   const chosen = [pure('w'), pure('k'), grey]

@@ -65,7 +65,7 @@ function bounds(p: Float32Array) {
   assert.deepEqual(b.max, [11, 21, 31])
 }
 
-// Units: an inch model comes out in millimetres; scaled transform composes.
+// Units: an inch model comes out in millimeters; scaled transform composes.
 {
   const bytes = zip({
     '3D/3dmodel.model': model(
@@ -202,7 +202,7 @@ function tetraWith(id: number, extra: string[], objectAttrs = ''): string {
   assert.match(describe3mfImport(mesh)!, /painting not imported/)
 }
 
-// PrusaSlicer paint: slic3rpe:mmu_segmentation; seam / support painting is not colour.
+// PrusaSlicer paint: slic3rpe:mmu_segmentation; seam / support painting is not color.
 {
   const mesh = parse3mf(
     zip({
@@ -220,7 +220,7 @@ function tetraWith(id: number, extra: string[], objectAttrs = ''): string {
   assert.equal(mesh.paintedTriangles, 2)
 }
 
-// Core-spec colours: a colour group on the object, overridden per triangle.
+// Core-spec colors: a color group on the object, overridden per triangle.
 {
   const mesh = parse3mf(
     zip({
@@ -236,7 +236,7 @@ function tetraWith(id: number, extra: string[], objectAttrs = ''): string {
     }),
   )
   assert.equal(mesh.colourCount, 3)
-  assert.match(describe3mfImport(mesh)!, /3 colours not imported/)
+  assert.match(describe3mfImport(mesh)!, /3 colors not imported/)
 }
 
 // One base material on everything is just the default: no warning.
@@ -297,7 +297,7 @@ function tetraWith(id: number, extra: string[], objectAttrs = ''): string {
   assert.equal(mesh.filamentCount, 2)
   assert.equal(
     describe3mfImport(mesh),
-    '3MF: parts on 2 filaments not imported, so the model is one colour and exports that way, left out 1 modifier / negative volume',
+    '3MF: parts on 2 filaments not imported, so the model is one color and exports that way, left out 1 modifier / negative volume',
   )
 }
 

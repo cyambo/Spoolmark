@@ -20,7 +20,7 @@
  *   Shift+4 / Shift+6      roll left / right 15°
  *   Ctrl+4 / 6 / 8 / 2     pan left / right / up / down
  *   + / -                  zoom in / out
- *   .                      frame the model (centre, normal size; keeps the angle)
+ *   .                      frame the model (center, normal size; keeps the angle)
  */
 
 export type WheelAction = 'zoom' | 'panX' | 'panY' | 'turn' | 'tilt' | 'brush'

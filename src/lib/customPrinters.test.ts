@@ -41,7 +41,7 @@ assert.equal(parseFilamentCount('2.5'), null)
   assert.equal(edited[0]!.name, 'V2.4')
 }
 
-// The profile: found for every slicer, centred on its bed, no preset in the 3MF.
+// The profile: found for every slicer, centered on its bed, no preset in the 3MF.
 {
   const voron = customPrinterProfile({
     id: 'custom-v',

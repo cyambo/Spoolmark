@@ -1,6 +1,6 @@
 import type { Filament } from '../types'
 
-/** Colours given to filaments Spoolmark adds itself, in slot order. */
+/** Colors given to filaments Spoolmark adds itself, in slot order. */
 export const STARTER_COLORS = [
   '#F2F2F0',
   '#1A1A1A',
@@ -19,14 +19,14 @@ export function starterName(i: number): string {
   return STARTER_NAMES[i] ?? `Filament ${i + 1}`
 }
 
-/** Colour Spoolmark gives the filament in slot i (counted from 0). */
+/** Color Spoolmark gives the filament in slot i (counted from 0). */
 export function starterColor(i: number): string {
   return STARTER_COLORS[i % STARTER_COLORS.length]!
 }
 
 /**
  * First-run filaments: white for the object, black for outlines and text,
- * red for a bold accent. Between them the mixes give greys, pinks and dark
+ * red for a bold accent. Between them the mixes give grays, pinks and dark
  * reds, enough to try most logos before loading real spools. The first is
  * the object filament.
  */
@@ -41,7 +41,7 @@ export function starterFilaments(): Filament[] {
 
 /**
  * Whether these are still the filaments Spoolmark made up (the first-run set,
- * maybe with more slots it added): nothing renamed, recoloured, scanned,
+ * maybe with more slots it added): nothing renamed, recolored, scanned,
  * picked from the library, or given a TD, material or brand. Stickers are matched to the
  * filaments, so with these they won't look like the user's print.
  */

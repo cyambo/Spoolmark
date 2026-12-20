@@ -1558,7 +1558,7 @@ input[type='color'] {
   width: min(420px, calc(100vw - 2rem));
 }
 
-/* Two classes: the shared dialog body (centred) comes later in this file. */
+/* Two classes: the shared dialog body (centered) comes later in this file. */
 .import-dialog-body.preferences-body {
   justify-items: stretch;
   text-align: left;
@@ -2253,7 +2253,7 @@ details.trouble[open] summary {
   margin: 0;
 }
 
-/* Single-colour sticker: Change colour… */
+/* Single-color sticker: Change color… */
 .swatch.mini {
   width: 0.75rem;
   height: 0.75rem;
@@ -2822,7 +2822,7 @@ details.trouble[open] summary {
   }
 }
 
-/* Choose colours: the image as it prints, side by side. */
+/* Choose colors: the image as it prints, side by side. */
 .colour-pick-dialog {
   width: min(880px, calc(100vw - 2rem));
 }
@@ -3064,7 +3064,7 @@ button.colour-pick-card:hover {
   margin: 0;
 }
 
-/* Export panel: the colour change estimate above the downloads. */
+/* Export panel: the color change estimate above the downloads. */
 .change-estimate {
   display: flex;
   flex-direction: column;

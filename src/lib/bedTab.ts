@@ -56,7 +56,7 @@ export function plateTabSize(length: number, across: number): { width: number; d
 }
 
 /**
- * How far right of the plate's centre the tab's middle sits (mm): its wide
+ * How far right of the plate's center the tab's middle sits (mm): its wide
  * end stops a little short of the right corner, as on a real plate.
  */
 export function plateTabOffset(plateWidth: number, tabWidth: number): number {

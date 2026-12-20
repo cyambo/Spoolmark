@@ -27,12 +27,12 @@ function testAlphaSnaps() {
   assert.equal(data[440 * 4 + 3], 0, 'alpha 60 cleared')
 }
 
-/** Blends on the edge between two colours snap to one of them, not a third colour. */
+/** Blends on the edge between two colors snap to one of them, not a third color. */
 function testBlendsMerge() {
   const red: Px = [230, 20, 20, 255]
   const blue: Px = [20, 20, 230, 255]
   const pixels: Px[] = [...repeat(red, 500), ...repeat(blue, 500)]
-  // 6% purple-ish edge pixels: big enough to be their own k-means colour.
+  // 6% purple-ish edge pixels: big enough to be their own k-means color.
   for (let t = 1; t <= 3; t++) {
     const f = t / 4
     pixels.push(...repeat([230 * (1 - f) + 20 * f, 20, 20 * (1 - f) + 230 * f, 255] as Px, 20))
@@ -43,10 +43,10 @@ function testBlendsMerge() {
   flattenPixels(data)
   const seen = new Set<string>()
   for (let o = 0; o < data.length; o += 4) seen.add(`${data[o]},${data[o + 1]},${data[o + 2]}`)
-  assert.equal(seen.size, 2, `colours after flatten: ${[...seen].join(' | ')}`)
+  assert.equal(seen.size, 2, `colors after flatten: ${[...seen].join(' | ')}`)
 }
 
-/** A genuine third colour (not between the other two) is kept. */
+/** A genuine third color (not between the other two) is kept. */
 function testThirdColourKept() {
   const pixels: Px[] = [
     ...repeat([230, 20, 20, 255], 400),

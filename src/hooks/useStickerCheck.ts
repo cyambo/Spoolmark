@@ -28,16 +28,16 @@ import {
   type MixPrintSettings,
 } from '../lib/mixLayers'
 
-/** A colour the automatic match chose for a sticker, and what it prints as. */
+/** A color the automatic match chose for a sticker, and what it prints as. */
 export type StickerColorUse = {
-  /** Recipe key of the automatically chosen colour (the pin's "from"). */
+  /** Recipe key of the automatically chosen color (the pin's "from"). */
   key: string
   mix: FilamentMix
   /** How it looks printed (over the object filament / lower stickers). */
   apparentHex: string
-  /** Cells the match gave this colour. */
+  /** Cells the match gave this color. */
   cells: number
-  /** Where those cells print now: the pin target, or this colour itself. */
+  /** Where those cells print now: the pin target, or this color itself. */
   printsAs: { key: string; mix: FilamentMix; apparentHex: string }
 }
 
@@ -47,9 +47,9 @@ export type StickerCheck = {
   overLower: boolean
   gridW: number
   gridH: number
-  /** Per cell: printed colour as packed RGB, or −1. For the check image. */
+  /** Per cell: printed color as packed RGB, or −1. For the check image. */
   cellRgb: Int32Array
-  /** Colours in use, most cells first. */
+  /** Colors in use, most cells first. */
   colors: StickerColorUse[]
 }
 
@@ -151,7 +151,7 @@ export async function stickerFaceSamples(options: {
   return out
 }
 
-/** Per cell: 1 where a mixed colour prints on a face steeper than STEEP_FACE_DOT. */
+/** Per cell: 1 where a mixed color prints on a face steeper than STEEP_FACE_DOT. */
 export function steepMixedCells(layer: ResolvedStackLayer, up: [number, number, number]): Uint8Array {
   const { field, cells, mixes } = layer
   const n = field.gridW * field.gridH
@@ -169,7 +169,7 @@ export function steepMixedCells(layer: ResolvedStackLayer, up: [number, number, 
   return out
 }
 
-/** Print check and colour use from a resolved filament layer. */
+/** Print check and color use from a resolved filament layer. */
 export function checkFilamentLayer(
   layer: ResolvedStackLayer,
   filaments: Filament[],
@@ -184,7 +184,7 @@ export function checkFilamentLayer(
   const regions = new Int16Array(n).fill(-1)
   const cellRgb = new Int32Array(n).fill(-1)
   const autoCount = new Map<number, number>()
-  // A representative printed colour per (auto, final) pair, for the swatches.
+  // A representative printed color per (auto, final) pair, for the swatches.
   const autoHex = new Map<number, string>()
   const finalHex = new Map<number, string>()
   const finalOf = new Map<number, number>()
@@ -285,7 +285,7 @@ export async function stickersWithPrintIssues(
 }
 
 /**
- * Printability check (and the colours in use) for one
+ * Printability check (and the colors in use) for one
  * sticker, on the same cells the preview and export use. Null until the
  * model has loaded and the first result is in.
  */

@@ -310,7 +310,7 @@ console.log(`All ${tests.length} passed`)
 }
 
 // Flush wall check on a concave valley (10 mm thick at the bottom): cell
-// centres sit just outside the model there, and must still see the far side.
+// centers sit just outside the model there, and must still see the far side.
 {
   const R = 15
   const shape = new THREE.Shape()

@@ -8,7 +8,7 @@ import { STEEP_FACE_DOT } from './printCheck'
  * export turns to face +Z (up off the bed). Null means the file as it is
  * (its own +Z up), which is what Spoolmark always exported before.
  *
- * Auto orient only looks at the stickers: mixed colours want to face up
+ * Auto orient only looks at the stickers: mixed colors want to face up
  * (alternating layers blend there, and print as stripes on walls), and
  * nothing wants to face down onto supports or the bed. Bed contact is a small
  * tie-breaker, so it prefers a face the part can stand on. Strength, supports
@@ -33,7 +33,7 @@ export type OrientationScore = {
   up: Vec3
   /** 0 (every sticker cell faces the way it prints best) … 1 (none do). */
   stickerCost: number
-  /** Share of mixed-colour area facing up (1 when there is none). */
+  /** Share of mixed-color area facing up (1 when there is none). */
   mixedUpShare: number
   /** Share of sticker area facing down, onto supports or the bed. */
   downShare: number
@@ -73,7 +73,7 @@ export function effectivePrintUp(printUp: Vec3 | null | undefined): Vec3 {
 function cellCost(d: number, mixed: boolean): number {
   if (d >= STEEP_FACE_DOT) return 0
   if (d > -STEEP_FACE_DOT) return mixed ? 1 : 0 // wall: stripes for mixes, fine for pure
-  return mixed ? 1 : 0.6 // underside: on supports (or the bed), rough whatever the colour
+  return mixed ? 1 : 0.6 // underside: on supports (or the bed), rough whatever the color
 }
 
 export function scoreStickers(samples: readonly StickerFaceSample[], up: Vec3) {

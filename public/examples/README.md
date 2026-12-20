@@ -21,7 +21,7 @@ match the print.
     {
       "id": "benchy-flag",
       "title": "Benchy with a flag",
-      "description": "One image sticker in colour mode, 4 filaments.",
+      "description": "One image sticker in color mode, 4 filaments.",
       "project": "benchy-flag/benchy-flag.spoolmark",
       "photos": [
         { "src": "benchy-flag/front.jpg", "caption": "Front" },

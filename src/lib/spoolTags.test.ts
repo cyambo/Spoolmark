@@ -73,7 +73,7 @@ const BAMBU_GREEN = fromHex(
   assert.equal(d.filamentType, 'PLA')
   assert.equal(d.detailedType, 'PLA Basic')
   assert.equal(d.color, '#00AE42')
-  assert.equal(d.secondColor, undefined, 'format 2 with one colour has no second colour')
+  assert.equal(d.secondColor, undefined, 'format 2 with one color has no second color')
   assert.equal(d.weightGrams, 1000)
   assert.equal(d.diameter, 1.75)
   assert.equal(d.minHotend, 190)
@@ -91,7 +91,7 @@ const BAMBU_GREEN = fromHex(
   assert.deepEqual(spool.notes, [])
 }
 
-// A dual-colour spool keeps its first colour and says so.
+// A dual-color spool keeps its first color and says so.
 {
   const blocks = await bambuTagBlocks(fromHex('11223344'), {
     detailedType: 'PLA Silk',
@@ -153,7 +153,7 @@ assert.equal(tagHexColor('red'), undefined)
   assert.equal(spool.filament.name, 'Silk PLA #D4AF37')
   assert.match(spool.notes[0]!, /#C0C0C0/)
   assert.equal(openSpoolToSpool({ protocol: 'openspool', type: 'PETG', subtype: 'Basic', color_hex: '000000' }).filament.material, 'PETG')
-  assert.throws(() => openSpoolToSpool({ protocol: 'openspool', type: 'PLA' }), /no colour/)
+  assert.throws(() => openSpoolToSpool({ protocol: 'openspool', type: 'PLA' }), /no color/)
   assert.throws(() => openSpoolToSpool({ type: 'PLA', color_hex: 'FFFFFF' }), /Not an OpenSpool/)
 }
 
@@ -214,7 +214,7 @@ assert.equal(tagHexColor('red'), undefined)
 }
 
 {
-  // §4.1: TigerTag+ Polymaker PLA, TD 25.0, no message; with a second colour.
+  // §4.1: TigerTag+ Polymaker PLA, TD 25.0, no message; with a second color.
   // The example's brand id (0xC5DC) isn't the registry's Polymaker (50604).
   const record = tigerTagRecord({
     id: 0xbc0fcb97,

@@ -418,7 +418,7 @@ test('drag the selected sticker to move it, and undo the move in one step', asyn
   expect(errors).toEqual([])
 })
 
-test('Export panel estimates colour changes once a sticker is placed', async ({ page }) => {
+test('Export panel estimates color changes once a sticker is placed', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)

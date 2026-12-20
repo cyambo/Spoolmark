@@ -4,7 +4,7 @@ import { MAX_FILAMENTS, type FilamentSetup } from './printerSetups'
 /**
  * A printer the user describes by hand: a machine the slicers ship no preset
  * for, or one they've changed. It has a bed and a build height, so the model
- * is centred on its bed and Spoolmark warns when the model won't fit, and a
+ * is centered on its bed and Spoolmark warns when the model won't fit, and a
  * filament count for the Filament setup.
  *
  * The 3MF names no printer preset for it: the slicer keeps the printer it has

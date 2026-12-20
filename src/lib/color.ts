@@ -9,13 +9,13 @@ export interface Rgb {
   b: number
 }
 
-/** What hexToRgb gives for text that isn't a hex colour (the export's fallback grey, #CCCCCC). */
+/** What hexToRgb gives for text that isn't a hex color (the export's fallback gray, #CCCCCC). */
 const BAD_HEX_RGB: Rgb = { r: 0xcc, g: 0xcc, b: 0xcc }
 
 export function hexToRgb(hex: string): Rgb {
   const h = String(hex ?? '').replace('#', '').trim()
   // Anything else parsed to NaN channels, which turned into "#NANNANNAN"
-  // and NaN distances that broke colour matching.
+  // and NaN distances that broke color matching.
   if (!/^[0-9a-fA-F]+$/.test(h)) return { ...BAD_HEX_RGB }
   const full =
     h.length === 3
@@ -76,8 +76,8 @@ export type Lab = { L: number; a: number; b: number }
 /**
  * sRGB → OKLab, scaled ×100 (L 0–100) so distances read on about the same
  * scale as CIE ΔE. OKLab is far more even than CIELAB: CIE76 overstates
- * differences between saturated colours (and bends blues towards purple), so
- * nearest-colour matches in it pick muddy mixes over the clean ones.
+ * differences between saturated colors (and bends blues towards purple), so
+ * nearest-color matches in it pick muddy mixes over the clean ones.
  */
 export function rgbToOklab({ r, g, b }: Rgb): Lab {
   const R = srgbToLinear(r)
@@ -110,7 +110,7 @@ export function oklabToRgb({ L, a, b }: Lab): Rgb {
 }
 
 /**
- * Colour difference used to match image colours to printable mixes: OKLab
+ * Color difference used to match image colors to printable mixes: OKLab
  * distance (×100). colorDistance (CIE76) stays for code that compares
  * against ΔE thresholds.
  */
@@ -126,22 +126,22 @@ function labDistSq(A: Lab, B: Lab): number {
 }
 
 /*
- * Colours the filaments can't reach keep their hue. Plain nearest distance
+ * Colors the filaments can't reach keep their hue. Plain nearest distance
  * gives up hue before lightness: with no dark blue to hand, a navy matched a
  * dark purple rather than the cyan that is loaded, and a whole wave printed
  * purple. So once even the best match is off by more than HUE_KEEP_GAP_START,
  * the match weighs hue error up and lightness error down, fully so from
- * HUE_KEEP_GAP_FULL. Only chromatic colours: hue means nothing near grey.
- * Colours within reach (the best match closer than HUE_KEEP_GAP_START) match
+ * HUE_KEEP_GAP_FULL. Only chromatic colors: hue means nothing near gray.
+ * Colors within reach (the best match closer than HUE_KEEP_GAP_START) match
  * by plain OKLab distance, as before.
  */
-/** Best-match distance (OKLab ×100) from which a colour counts as out of reach. */
+/** Best-match distance (OKLab ×100) from which a color counts as out of reach. */
 export const HUE_KEEP_GAP_START = 6
 /** Best-match distance at which out-of-reach weighting is at full strength. */
 export const HUE_KEEP_GAP_FULL = 10
-/** OKLab chroma (×100) below which a colour counts as neutral: no hue to keep. */
+/** OKLab chroma (×100) below which a color counts as neutral: no hue to keep. */
 export const HUE_KEEP_CHROMA_START = 1.5
-/** Chroma from which a colour's hue counts in full. */
+/** Chroma from which a color's hue counts in full. */
 export const HUE_KEEP_CHROMA_FULL = 4
 /** Lightness error weight at full strength (1 = plain distance). */
 export const HUE_KEEP_LIGHTNESS_WEIGHT = 0.25
@@ -153,7 +153,7 @@ function ramp(x: number, from: number, to: number): number {
 }
 
 /**
- * How strongly (0–1) matching a colour keeps its hue, given its gap: the
+ * How strongly (0–1) matching a color keeps its hue, given its gap: the
  * plain distance to the best printable match. 0 = plain OKLab distance.
  */
 export function hueKeepStrength(target: Lab, gap: number): number {
@@ -165,10 +165,10 @@ export function hueKeepStrength(target: Lab, gap: number): number {
 /**
  * Squared OKLab distance with lightness and hue weighed by `strength`
  * (hueKeepStrength): at 0 exactly labDistSq. The usual ΔH shrinks with the
- * smaller chroma, so a dark, dull colour (a deep navy) would hardly mind
+ * smaller chroma, so a dark, dull color (a deep navy) would hardly mind
  * which hue it got. At full strength the hue error is measured on the more
- * colourful of the two instead: a hue turned by some angle costs as much as
- * that turn looks on the brighter colour.
+ * colorful of the two instead: a hue turned by some angle costs as much as
+ * that turn looks on the brighter color.
  */
 function hueKeepDistSq(T: Lab, P: Lab, strength: number): number {
   const dL = T.L - P.L
@@ -189,9 +189,9 @@ function hueKeepDistSq(T: Lab, P: Lab, strength: number): number {
 }
 
 /**
- * Match distances from a colour to each option (all in OKLab ×100), the one
- * colour matcher every path shares: the mix choice, the resolved stack, the
- * Choose colours preview and posterized thumbnails. Plain OKLab distance
+ * Match distances from a color to each option (all in OKLab ×100), the one
+ * color matcher every path shares: the mix choice, the resolved stack, the
+ * Choose colors preview and posterized thumbnails. Plain OKLab distance
  * while some option is close; hue-keeping (see HUE_KEEP_GAP_START) when none
  * is. Options with `allowed[i]` false are left out (Infinity) and don't
  * count towards the gap.
@@ -221,7 +221,7 @@ export function matchDistancesLab(
 }
 
 /**
- * Best match for a colour among options already in OKLab (matchDistancesLab),
+ * Best match for a color among options already in OKLab (matchDistancesLab),
  * skipping options with `allowed[i]` false. 0 if none is allowed.
  */
 export function nearestLabIndex(
@@ -271,7 +271,7 @@ export function linearToSrgb(v: number): number {
 }
 
 /**
- * Weighted mix of colours in linear light. Averaging gamma-encoded sRGB makes
+ * Weighted mix of colors in linear light. Averaging gamma-encoded sRGB makes
  * blends too dark (50/50 red + green → #808000 instead of #BCBC00); light from
  * interleaved layers adds linearly.
  */
@@ -309,14 +309,14 @@ function normalizeRatios(ratios: number[]): number[] {
 
 /** CIE L* where the TD estimate's lightness curve has a point. */
 const TD_ESTIMATE_L = [20, 35, 50, 65, 80, 90, 100]
-/** ln(TD mm) of a neutral grey at each of those L*. */
+/** ln(TD mm) of a neutral gray at each of those L*. */
 const TD_ESTIMATE_LOG_TD = [-1.5408, -0.4432, -0.2678, -0.1353, 0.4049, 1.091, 0.6453]
 /** Added to ln(TD) per 100 of chroma (C*), which counts up to TD_ESTIMATE_CHROMA_CAP. */
 const TD_ESTIMATE_LOG_PER_CHROMA = 3.433
 const TD_ESTIMATE_CHROMA_CAP = 40
 /**
  * Added to ln(TD) by material: PETG reads about 1.4× as translucent as PLA of
- * the same colour, ABS about 0.77×. Other materials had too few library
+ * the same color, ABS about 0.77×. Other materials had too few library
  * readings to tell apart from PLA (TPU's factor made cross-validation worse).
  */
 const TD_ESTIMATE_LOG_MATERIAL: Partial<Record<MaterialFamily, number>> = {
@@ -325,16 +325,16 @@ const TD_ESTIMATE_LOG_MATERIAL: Partial<Record<MaterialFamily, number>> = {
 }
 
 /**
- * Estimate TD (mm) from colour and material, for filaments without a TD-1
+ * Estimate TD (mm) from color and material, for filaments without a TD-1
  * reading. `material` is the filament's material as typed or listed ("PLA",
  * "Silk PLA", "PETG-CF"…); missing means PLA.
  *
  * Fitted (median regression on ln TD, smoothed) to the 692 FilamentColors.xyz
- * swatches with a TD in public/data. Darker colours are more opaque, whites a
- * little less translucent than light tints, and greys far more opaque than
- * vivid colours of the same lightness (chroma raises TD up to C* 40).
+ * swatches with a TD in public/data. Darker colors are more opaque, whites a
+ * little less translucent than light tints, and grays far more opaque than
+ * vivid colors of the same lightness (chroma raises TD up to C* 40).
  * Cross-validated, half of estimates are within 2× of the real TD and the
- * median error is about 1.3 mm: colour can't see silk, metallic or
+ * median error is about 1.3 mm: color can't see silk, metallic or
  * translucent filaments. Prefer a real TD-1 reading when available.
  */
 export function estimateTd(colorHex: string, material?: string): number {
@@ -371,7 +371,7 @@ export function hidingDistanceMm(tdMm: number): number {
 }
 
 /**
- * Fraction of the base colour that shows through `thicknessMm` of a filament
+ * Fraction of the base color that shows through `thicknessMm` of a filament
  * with transmission distance `tdMm`, viewed front-lit.
  * Beer-Lambert in base 10 over the hiding distance: T = 10^(−t / (TD × 0.1)).
  */
@@ -414,7 +414,7 @@ export function apparentOverBaseWithAlpha(
   return rgbToHex(lerpRgb(hexToRgb(baseHex), hexToRgb(over), coverage))
 }
 
-/** An opaque colour laid over a base with coverage alpha (0–255), in linear light. */
+/** An opaque color laid over a base with coverage alpha (0–255), in linear light. */
 export function coverOver(topHex: string, baseHex: string, alpha: number): string {
   return rgbToHex(lerpRgb(hexToRgb(baseHex), hexToRgb(topHex), Math.max(0, Math.min(1, alpha / 255))))
 }
@@ -556,9 +556,9 @@ export function buildFilamentMixPalette(
 /**
  * Choose `maxColors` mixes from the palette for an image: every pure filament
  * (they're physical slots anyway), then greedily the mix that most lowers the
- * image's total colour error (ΔE to its nearest chosen colour, matched on
- * apparent colours). Picking by "most frequent nearest match" instead wasted
- * slots on near-duplicates of colours already covered.
+ * image's total color error (ΔE to its nearest chosen color, matched on
+ * apparent colors). Picking by "most frequent nearest match" instead wasted
+ * slots on near-duplicates of colors already covered.
  */
 export async function selectMixesForImage(
   imageDataUrl: string,
@@ -633,7 +633,7 @@ function sampleImagePixels(imageDataUrl: string, size: number): Promise<Uint8Cla
   return entry
 }
 
-/** Distance standing for "can't print here": far beyond any real colour gap. */
+/** Distance standing for "can't print here": far beyond any real color gap. */
 const UNPRINTABLE_DIST = 1e6
 
 /**
@@ -675,7 +675,7 @@ export function selectMixIndicesForPixels(
 
   // Every greedy round reads the same bin → palette distances: work them out
   // once. A mix the bin's layers can't print is out of reach there.
-  // Matched as cells will be (matchDistancesLab), so a colour out of reach
+  // Matched as cells will be (matchDistancesLab), so a color out of reach
   // makes the mixes that keep its hue worth a slot.
   const P = palette.length
   const table = new Float64Array(bins.length * P)
@@ -815,23 +815,23 @@ function refineBySwaps(
   }
 }
 
-/** Least share of the image (by area) a colour needs to be sure of a slot. */
+/** Least share of the image (by area) a color needs to be sure of a slot. */
 export const ACCENT_SHARE = 0.003
 /** How far (OKLab ×100) an accent may be from its nearest chosen mix before it gets its own. */
 export const ACCENT_ERROR = 5
-/** Colours this close (OKLab ×100) to a candidate accent count as around it. */
+/** Colors this close (OKLab ×100) to a candidate accent count as around it. */
 export const ACCENT_NEIGHBOURHOOD = 4
 
 /**
- * Accent colours: total error weights colours by area, so a small but
- * distinct colour (a thin outline, a logo's dot of colour) can lose its slot
- * to finer steps in a large area. Any colour bin with at least ACCENT_SHARE
+ * Accent colors: total error weights colors by area, so a small but
+ * distinct color (a thin outline, a logo's dot of color) can lose its slot
+ * to finer steps in a large area. Any color bin with at least ACCENT_SHARE
  * of the image that is still more than ACCENT_ERROR from every chosen mix
  * gets the mix nearest it, in place of the chosen mix whose loss costs
- * least. Only colours that stand out count: a bin whose near colours
+ * least. Only colors that stand out count: a bin whose near colors
  * (within ACCENT_NEIGHBOURHOOD) hold fewer pixels than it does. A solid
- * accent is such a peak; a step of a gradient, or the in-between colours of
- * soft edges, have as much colour all round them and don't qualify.
+ * accent is such a peak; a step of a gradient, or the in-between colors of
+ * soft edges, have as much color all round them and don't qualify.
  */
 function guardAccents(
   selected: Set<number>,
@@ -909,7 +909,7 @@ export async function posterizeImageToMixes(
   const { data } = imageData
   const palette = mixes.map((m) => hexToRgb(matchColorHex(m)))
   const paletteLab = palette.map(rgbToOklab)
-  // Images repeat colours a lot: match each distinct colour once.
+  // Images repeat colors a lot: match each distinct color once.
   const nearest = new Map<number, number>()
 
   for (let i = 0; i < data.length; i += 4) {

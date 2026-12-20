@@ -88,7 +88,7 @@ function facingWithUp(localDir: THREE.Vector3, upHint: THREE.Vector3): THREE.Qua
 
 /**
  * Which cube region a point on a unit cube's surface (local coords in [-0.5, 0.5]) falls in:
- * the face centre, an edge strip or a corner. Returns a direction with components in {-1, 0, 1}.
+ * the face center, an edge strip or a corner. Returns a direction with components in {-1, 0, 1}.
  */
 export function cubeRegion(
   point: THREE.Vector3,

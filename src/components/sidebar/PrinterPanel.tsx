@@ -158,9 +158,9 @@ export function PrinterSettings({
       {store.printer && (
         <p className="hint">
           {store.printer.custom
-            ? `Centres the model on the ${store.printer.bed[0]} × ${store.printer.bed[1]} mm bed and keeps the slicer's printer: pick your own preset there.`
+            ? `Centers the model on the ${store.printer.bed[0]} × ${store.printer.bed[1]} mm bed and keeps the slicer's printer: pick your own preset there.`
             : store.slicerTarget === 'prusa'
-            ? `Centres the model on the ${store.printer.label} bed. Pick the printer in PrusaSlicer.`
+            ? `Centers the model on the ${store.printer.label} bed. Pick the printer in PrusaSlicer.`
             : `Opens with ${printerPresetName(store.printer, store.nozzleMm)} selected${
                 presetNozzle(store.printer, store.nozzleMm) !== store.nozzleMm
                   ? ` (no ${store.nozzleMm} mm preset)`
@@ -218,7 +218,7 @@ export function PrinterSettings({
         ))}
       </div>
       <p className="hint">
-        Print check measures against the nozzle, and new stickers print one colour cell per nozzle
+        Print check measures against the nozzle, and new stickers print one color cell per nozzle
         line (Detail).
       </p>
       <label className="inline-label layer-height">
@@ -233,7 +233,7 @@ export function PrinterSettings({
         />
       </label>
       {store.slicerTarget === 'prusa' ? (
-        <p className="hint">Set it as in your slicer: the colour change estimate under Export counts layers.</p>
+        <p className="hint">Set it as in your slicer: the color change estimate under Export counts layers.</p>
       ) : (
         <>
           {store.slicerTarget !== 'snapmaker' && (
@@ -249,7 +249,7 @@ export function PrinterSettings({
           <p className="hint">
             Set these as in your slicer. A mix gives each filament a share of the layers, so a thin
             sticker on a flat top only has room for coarse mixes (at 0.2 mm, a 0.4 mm sticker gets
-            pure filaments and 50/50). Colours are matched to what each spot can print; walls,
+            pure filaments and 50/50). Colors are matched to what each spot can print; walls,
             thicker stickers{store.slicerTarget !== 'snapmaker' ? ' or Sub-layers' : ''} allow finer mixes.
           </p>
         </>

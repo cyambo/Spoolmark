@@ -1,7 +1,7 @@
 /**
- * Smooth colour edges: where two colours meet in a one-cell staircase, the
+ * Smooth color edges: where two colors meet in a one-cell staircase, the
  * corner cell of each step is cut along its diagonal and the half on the
- * other colour's side prints in that colour. A 45° staircase becomes a
+ * other color's side prints in that color. A 45° staircase becomes a
  * straight diagonal edge, and shallower slopes lose their sharpest corners.
  *
  * Cell corners: a = (gx, gy), b = (gx + 1, gy), c = (gx + 1, gy + 1),
@@ -14,8 +14,8 @@
  * The outline is smoothed the same way: a printed cell on a step of the
  * outline leaves out its half on the empty side (cells are only ever taken
  * away from the outline, never added). Square corners stay square: a corner
- * is only cut where the staircase carries on past it (a diagonal neighbour
- * has the cell's own colour), so blocks, pixel art and text keep their
+ * is only cut where the staircase carries on past it (a diagonal neighbor
+ * has the cell's own color), so blocks, pixel art and text keep their
  * corners, and one-cell lines and lone cells are left whole.
  */
 
@@ -26,10 +26,10 @@ export const DIAG_BD = 2
 export type CellSplits = {
   /** Per cell: DIAG_NONE, DIAG_AC or DIAG_BD. */
   diag: Uint8Array
-  /** Per cell: which triangle (0 or 1) takes another cell's colour. */
+  /** Per cell: which triangle (0 or 1) takes another cell's color. */
   cut: Uint8Array
   /**
-   * Per cell: the cell whose colour the cut triangle prints in, CUT_EMPTY
+   * Per cell: the cell whose color the cut triangle prints in, CUT_EMPTY
    * when it prints nothing (the outline), or −1 when the cell is whole.
    */
   from: Int32Array
@@ -50,7 +50,7 @@ export function triangleAt(diag: number, fx: number, fy: number): 0 | 1 {
   return fx >= fy ? 0 : 1
 }
 
-// Each corner: the two neighbours on its side (dx, dy), the two flanking
+// Each corner: the two neighbors on its side (dx, dy), the two flanking
 // diagonal cells the staircase carries on through, and the cut it makes.
 const CORNERS: {
   sides: [number, number][]
@@ -71,7 +71,7 @@ const CORNERS: {
 
 /**
  * The cuts for a grid of mixes (`mix` per cell, −1 = not printed). Cells only
- * take a colour from neighbours at the same lift, so a cut never reaches
+ * take a color from neighbors at the same lift, so a cut never reaches
  * across a step in the shell.
  */
 export function cellSplits(
@@ -98,8 +98,8 @@ export function cellSplits(
         const s0 = at(gx + corner.sides[0][0], gy + corner.sides[0][1])
         const s1 = at(gx + corner.sides[1][0], gy + corner.sides[1][1])
         const other = mixAt(s0)
-        // The same other colour (or empty) on both sides of the corner. Of
-        // the two cells either side of a colour step, only one cuts (the
+        // The same other color (or empty) on both sides of the corner. Of
+        // the two cells either side of a color step, only one cuts (the
         // higher mix), so the edge comes out straight, not zig-zag; on the
         // outline the printed cell always does.
         if (other === own || mixAt(s1) !== other || own < other) continue

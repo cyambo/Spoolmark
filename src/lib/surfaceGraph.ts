@@ -9,7 +9,7 @@ import type { MeshBVH } from 'three-mesh-bvh'
  */
 export type SurfaceGraph = {
   faceCount: number
-  /** Neighbour across each of a face's three edges (−1 = open edge). Edge k runs corner k → k+1. */
+  /** Neighbor across each of a face's three edges (−1 = open edge). Edge k runs corner k → k+1. */
   neighbor: Int32Array
   /** Welded vertex id of each face corner (faceCount * 3). */
   corner: Int32Array
@@ -98,7 +98,7 @@ export function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
       cornerPos[f * 9 + k * 3 + 2] = pz[k]
     }
     // A face with two corners welded together duplicates an edge of its real
-    // neighbours and covers nothing: keep it out of the adjacency entirely, or
+    // neighbors and covers nothing: keep it out of the adjacency entirely, or
     // it hijacks walks across that edge.
     const collapsed = ids[0] === ids[1] || ids[1] === ids[2] || ids[2] === ids[0]
     for (let k = 0; k < 3 && !collapsed; k++) {

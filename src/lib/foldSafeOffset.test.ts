@@ -93,7 +93,7 @@ async function testVGrooveRaiseDoesNotFold() {
   // Marked for the print check: in the groove only.
   const cells = foldTouchedCells(field, guide)
   const row = Math.floor(field.gridH / 2)
-  assert.ok(cells[row * field.gridW + field.gridW / 2], 'groove centre marked')
+  assert.ok(cells[row * field.gridW + field.gridW / 2], 'groove center marked')
   assert.equal(cells[row * field.gridW], 0, 'flat edge not marked')
   // The export solid is still closed.
   const mix = new Int16Array(field.gridW * field.gridH)

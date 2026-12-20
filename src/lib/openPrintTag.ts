@@ -295,7 +295,7 @@ function layout(size: number, main: Uint8Array, aux: Uint8Array, auxRegion: numb
 
 const hex2 = (n: number) => n.toString(16).padStart(2, '0').toUpperCase()
 
-/** CIE L*a*b* (D65) to an sRGB hex colour. */
+/** CIE L*a*b* (D65) to an sRGB hex color. */
 export function labToHex([L, a, b]: [number, number, number]): string {
   const fy = (L + 16) / 116
   const fx = fy + a / 500
@@ -321,7 +321,7 @@ function rgbHex(v: CborValue): string | undefined {
 const str = (v: CborValue) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const num = (v: CborValue) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
-/** The tag's colour: primary, else its measured L*a*b*, else the first secondary colour. */
+/** The tag's color: primary, else its measured L*a*b*, else the first secondary color. */
 function tagColor(main: Map<CborKey, CborValue>): string | undefined {
   const rgb = rgbHex(main.get(MAIN.primaryColor))
   if (rgb) return rgb
@@ -340,7 +340,7 @@ export function openPrintTagToFilament(bytes: Uint8Array, id: string = crypto.ra
     throw new OpenPrintTagError('This tag is for resin, not filament')
   }
   const color = tagColor(main)
-  if (!color) throw new OpenPrintTagError('This tag has no single colour (a multicolour or unknown filament)')
+  if (!color) throw new OpenPrintTagError('This tag has no single color (a multicolor or unknown filament)')
   const ours = aux?.get(AUX_GENERAL_PURPOSE_USER) === SPOOLMARK_RANGE_USER ? aux! : new Map<CborKey, CborValue>()
 
   const typeKey = main.get(MAIN.materialType)

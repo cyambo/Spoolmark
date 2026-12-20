@@ -1,10 +1,10 @@
 /** Sticker size and rotation rules shared by the editor controls. */
 
 export const SIZE_MIN = 2
-/** Sticker edge limits in model millimetres. */
+/** Sticker edge limits in model millimeters. */
 export const SIZE_MAX = 240
 
-/** Slider/typed edge length: half-millimetre steps inside the limits. */
+/** Slider/typed edge length: half-millimeter steps inside the limits. */
 export function clampSize(n: number): number {
   const v = Number.isFinite(n) ? n : SIZE_MIN
   const snapped = Math.round(v * 2) / 2

@@ -107,7 +107,7 @@ export function hasDistinctEntry(stack: HistoryEntry[], current: HistoryEntry): 
 
 /**
  * Whether a settings edit joins the undo step before it instead of starting a
- * new one: the same control (key) changed again within `windowMs`, as a colour
+ * new one: the same control (key) changed again within `windowMs`, as a color
  * picker or a number field does on every move; or any edit made by the same
  * click (adding a filament from My filaments and making it the object
  * filament). Any other edit in between starts a new step.

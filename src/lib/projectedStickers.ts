@@ -70,10 +70,10 @@ export function alphaCellMask(
 }
 
 /**
- * Each cell's alpha at its centre pixel: exactly how the stack resolve (and
+ * Each cell's alpha at its center pixel: exactly how the stack resolve (and
  * so the 3MF) decides which cells print. Shrinking the image to the grid
  * averaged each cell instead; on sharp edges (a checker's squares) a cell
- * could average over the cutoff with a clear centre, or under it with a solid
+ * could average over the cutoff with a clear center, or under it with a solid
  * one, and the viewer left out walls the print has.
  */
 async function sampleAlphaCellMask(
@@ -129,7 +129,7 @@ export type PreviewPatchOptions = {
    */
   cellMask?: readonly { alpha: number }[]
   /**
-   * Smooth colour edges from the same resolved layer as `cellMask` (see
+   * Smooth color edges from the same resolved layer as `cellMask` (see
    * cellSplits): the mesh leaves out the half cells the outline cuts away.
    * Used only with that mask.
    */
@@ -154,7 +154,7 @@ export async function buildProjectedPreviewPatch(
 
 /**
  * The viewer's sticker mesh (see buildProjectedPreviewPatch) and, with Level
- * top, the riser it sits on (drawn in the object's colour), or null.
+ * top, the riser it sits on (drawn in the object's color), or null.
  */
 export async function buildProjectedPreviewParts(
   baseGeometry: THREE.BufferGeometry,
@@ -166,7 +166,7 @@ export async function buildProjectedPreviewParts(
   const field = projectFieldForSticker(baseGeometry, sticker, { gridOverride })
   const extra = Math.max(0, options?.extraOffsetMm ?? 0)
   const { inner, outer } = shellOffsets(sticker)
-  // The alpha mask picks the cells that print (centre samples, as the export)
+  // The alpha mask picks the cells that print (center samples, as the export)
   // and so the tops, walls and raise chamfer. Without a canvas (tests),
   // every cell counts.
   let mask: readonly { alpha: number }[] | undefined
@@ -276,9 +276,9 @@ export function chamferForCells(
  * Group cells by (mix, lift) and extrude each group into one closed shell.
  * Cells with mix < 0 are empty. Returns geometry per mix index.
  * `chamfer` (from chamferForCells over the whole sticker) bevels the outline;
- * every group shares it, so walls between colours still meet.
+ * every group shares it, so walls between colors still meet.
  * With `splits` (see cellSplits), a cut cell's two halves go to their own
- * mixes, so colour edges follow the cuts' diagonals.
+ * mixes, so color edges follow the cuts' diagonals.
  */
 export function shellsByMix(
   field: ProjectionField,
@@ -308,7 +308,7 @@ export function shellsByMix(
     }
   }
 
-  // One guide for every group, so walls between colours and lifts still meet.
+  // One guide for every group, so walls between colors and lifts still meet.
   const foldGuide =
     shellOptions?.foldGuide !== undefined
       ? shellOptions.foldGuide

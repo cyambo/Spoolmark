@@ -2,9 +2,9 @@ import { strFromU8, unzipSync } from 'fflate'
 
 /**
  * Minimal 3MF reader: the printable mesh only. Spoolmark needs the shape, so
- * colours, materials, textures and slicer settings are ignored. What was
- * ignored is counted (painted triangles, colour / texture data, filaments set
- * per part) so the import can say the model lost its colours.
+ * colors, materials, textures and slicer settings are ignored. What was
+ * ignored is counted (painted triangles, color / texture data, filaments set
+ * per part) so the import can say the model lost its colors.
  *
  * Handles what Printables / MakerWorld downloads and slicer projects contain:
  * - the root model named by `_rels/.rels` (falls back to 3D/3dmodel.model)
@@ -20,18 +20,18 @@ import { strFromU8, unzipSync } from 'fflate'
  */
 
 export type ThreeMfMesh = {
-  /** Non-indexed triangles, 9 floats each, in millimetres. */
+  /** Non-indexed triangles, 9 floats each, in millimeters. */
   positions: Float32Array
   /** Build items merged into the mesh. */
   itemCount: number
   /** Volumes left out because the slicer treats them as non-printing. */
   skippedVolumes: number
   /**
-   * Imported triangles that carried slicer colour painting (Bambu Studio /
+   * Imported triangles that carried slicer color painting (Bambu Studio /
    * OrcaSlicer `paint_color`, PrusaSlicer `mmu_segmentation`). Not imported.
    */
   paintedTriangles: number
-  /** Distinct colours or materials (3MF colour groups / base materials) on the imported mesh. Not imported. */
+  /** Distinct colors or materials (3MF color groups / base materials) on the imported mesh. Not imported. */
   colourCount: number
   /** The imported mesh used a 3MF texture. Not imported. */
   textured: boolean
@@ -62,9 +62,9 @@ type ModelObject = {
   triangles: number[] | null
   /** Per triangle: 1 when it carries slicer paint. Only filled once one does. */
   painted: number[] | null
-  /** Per triangle: its colour property ("pid:index"), or null. Only filled once one has one. */
+  /** Per triangle: its color property ("pid:index"), or null. Only filled once one has one. */
   colours: (string | null)[] | null
-  /** Object-level colour property ("pid:index"), the default for its triangles. */
+  /** Object-level color property ("pid:index"), the default for its triangles. */
   colour: string | null
   components: Component[]
 }
@@ -72,8 +72,8 @@ type ModelObject = {
 type ModelFile = {
   unit: number
   objects: Map<string, ModelObject>
-  /** Property resources by id: colour (base materials, colour groups) or texture. */
-  properties: Map<string, 'colour' | 'texture'>
+  /** Property resources by id: color (base materials, color groups) or texture. */
+  properties: Map<string, 'color' | 'texture'>
   build: (Component & { printable: boolean })[]
 }
 
@@ -125,7 +125,7 @@ function localName(tag: string): string {
 const STRIP = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g
 const TAG = /<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g
 const NUM_ATTR = /\b(x|y|z|v1|v2|v3)\s*=\s*["']([^"']*)["']/g
-/** A triangle with more than its corners: paint or a colour property. */
+/** A triangle with more than its corners: paint or a color property. */
 const TRI_EXTRA = /paint_color|mmu_segmentation|\b(?:pid|p1)\s*=/
 
 function parseModelXml(xml: string): ModelFile {
@@ -195,7 +195,7 @@ function parseModelXml(xml: string): ModelFile {
       case 'colorgroup':
       case 'texture2dgroup': {
         const id = attrs(body).id
-        if (id != null) file.properties.set(id, name === 'texture2dgroup' ? 'texture' : 'colour')
+        if (id != null) file.properties.set(id, name === 'texture2dgroup' ? 'texture' : 'color')
         break
       }
       case 'model': {
@@ -508,7 +508,7 @@ export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
       if (colour) {
         const kind = file!.properties.get(colour.split(':')[0]!)
         if (kind === 'texture') textured = true
-        else if (kind === 'colour') colours.add(`${path}#${colour}`)
+        else if (kind === 'color') colours.add(`${path}#${colour}`)
       }
       for (const vi of [a, b, c]) {
         const x = v[vi * 3]!
@@ -550,18 +550,18 @@ export type ThreeMfImportInfo = Omit<ThreeMfMesh, 'positions'>
 
 /**
  * One line on what a 3MF import merged or left out, or null for a plain
- * single-object file. Lost colours come first: the model now shows (and
- * exports) in one colour, which is easy to miss.
+ * single-object file. Lost colors come first: the model now shows (and
+ * exports) in one color, which is easy to miss.
  */
 export function describe3mfImport(info: ThreeMfImportInfo): string | null {
   const lost: string[] = []
   if (info.paintedTriangles > 0) lost.push('painting')
-  if (info.colourCount > 1) lost.push(`${info.colourCount} colours`)
+  if (info.colourCount > 1) lost.push(`${info.colourCount} colors`)
   if (info.textured) lost.push('texture')
   if (info.filamentCount > 1) lost.push(`parts on ${info.filamentCount} filaments`)
   const parts: string[] = []
   if (lost.length) {
-    parts.push(`${joinList(lost)} not imported, so the model is one colour and exports that way`)
+    parts.push(`${joinList(lost)} not imported, so the model is one color and exports that way`)
   }
   if (info.itemCount > 1) parts.push(`merged ${info.itemCount} objects into one model`)
   if (info.skippedVolumes > 0) {

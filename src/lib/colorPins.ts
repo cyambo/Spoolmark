@@ -2,7 +2,7 @@ import type { Filament, FilamentMix, Sticker } from '../types'
 
 /**
  * A mix recipe keyed by filament ids (not slot indices), so a pin keeps
- * meaning the same colour when filaments are reordered, and stops applying
+ * meaning the same color when filaments are reordered, and stops applying
  * once one of its filaments is removed. Null if a component has no filament.
  */
 export function mixKey(mix: FilamentMix, filaments: Filament[]): string | null {
@@ -16,7 +16,7 @@ export function mixKey(mix: FilamentMix, filaments: Filament[]): string | null {
 }
 
 /**
- * Apply a sticker's colour pins to the mixes its automatic match chose.
+ * Apply a sticker's color pins to the mixes its automatic match chose.
  * Returns the mixes to print with (the chosen ones, then any pin target that
  * wasn't among them, taken from `palette`) and, per chosen mix, the index of
  * the mix its cells print in. Pins are one step: "print A as B" moves A's
@@ -61,7 +61,7 @@ export function applyColorPins(
   return { mixes, target }
 }
 
-/** Pins with `from` set to `to` (or cleared when `to` is null / the same colour). */
+/** Pins with `from` set to `to` (or cleared when `to` is null / the same color). */
 export function withColorPin(
   pins: Record<string, string> | undefined,
   from: string,

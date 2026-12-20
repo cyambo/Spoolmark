@@ -5,7 +5,7 @@ import type { FilamentSetup } from './printerSetups'
 
 /**
  * Printers the 3MF can name, so the slicer opens it with that printer
- * selected and the model centred on that printer's bed.
+ * selected and the model centered on that printer's bed.
  *
  * The list is generated from the system presets shipped with Orca Slicer and
  * Bambu Studio (npm run data:printers, see scripts/update-printer-profiles.ts).
@@ -29,7 +29,7 @@ export type PrinterProfile = {
   height: number
   /** Nozzle sizes (mm) that have a system preset in this slicer (empty for PrusaSlicer). */
   nozzles: number[]
-  /** This slicer's presets; null for PrusaSlicer, which only gets the bed centre. */
+  /** This slicer's presets; null for PrusaSlicer, which only gets the bed center. */
   presets: CatalogSlicerPresets | null
   /**
    * A printer the user made (see customPrinters.ts): the 3MF names no preset
@@ -61,7 +61,7 @@ function areaBox(area: string[]): { origin: [number, number]; bed: [number, numb
 
 /** The catalog printer as one slicer sees it; null if that slicer has no preset for it. */
 function profileFor(p: CatalogPrinter, slicer: SlicerTarget): PrinterProfile | null {
-  // PrusaSlicer only gets the model centred: any printer with a known bed will do.
+  // PrusaSlicer only gets the model centered: any printer with a known bed will do.
   // Snapmaker Orca is an Orca fork and names printers as Orca does.
   const presets =
     slicer === 'prusa' ? null : (p.presets[slicer === 'snapmaker' ? 'orca' : slicer] ?? null)
@@ -173,7 +173,7 @@ export function shownPrinterSlicer(
   return order.find((s) => !hidden.includes(s) && has(s)) ?? own
 }
 
-/** Bed centre (mm) when no printer is chosen: a 256 mm Bambu plate, or a Prusa MK4. */
+/** Bed center (mm) when no printer is chosen: a 256 mm Bambu plate, or a Prusa MK4. */
 const DEFAULT_BED_CENTER: Record<SlicerTarget, [number, number]> = {
   bambu: [128, 128],
   orca: [128, 128],

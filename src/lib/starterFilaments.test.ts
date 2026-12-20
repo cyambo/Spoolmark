@@ -18,7 +18,7 @@ import { isStarterFilamentSet, starterColor, starterFilaments, starterName } fro
   const more = [...set, { id: 'x', name: starterName(3), color: starterColor(3), source: 'manual' as const }]
   assert.equal(more[3]!.name, 'Filament 4')
   assert.equal(isStarterFilamentSet(more), true)
-  // Colour case from the picker doesn't matter.
+  // Color case from the picker doesn't matter.
   assert.equal(isStarterFilamentSet(set.map((f) => ({ ...f, color: f.color.toLowerCase() }))), true)
 }
 
