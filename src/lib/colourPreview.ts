@@ -42,7 +42,7 @@ export type ColourPreview = {
 }
 
 /**
- * Mix colors presets the pick offers: the filaments alone, then about 8, 16
+ * Mix colours presets the pick offers: the filaments alone, then about 8, 16
  * and 32 colours, within what the filaments can mix to. Distinct, ascending.
  */
 export function colourPresets(filamentCount: number, paletteSize: number): number[] {

@@ -305,7 +305,7 @@ export function TextStickerForm({
       )}
       <div className="row">
         <label className="inline-label">
-          Color
+          Colour
           <input
             type="color"
             value={textColor}

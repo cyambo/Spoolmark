@@ -164,7 +164,7 @@ export function ExportPanel({
     }
     setExporting(true)
     try {
-      store.setStatus('Building full-color GLB…')
+      store.setStatus('Building full-colour GLB…')
       const baseName = modelBaseName(store.modelName, 'model')
       const glb = await exportPrintableGlb({
         baseGeometry: geometry,
@@ -175,7 +175,7 @@ export function ExportPanel({
         filename: `${baseName}-stickers.glb`,
       })
       store.setStatus(
-        'Full-color GLB downloaded — textured stickers, model in the object filament color' +
+        'Full-colour GLB downloaded — textured stickers, model in the object filament colour' +
           (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
       )
     } catch (err) {
@@ -268,7 +268,7 @@ export function ExportPanel({
       </button>
       <p className="hint">
         {store.slicerTarget === 'prusa'
-          ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
+          ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe colour). Open as project; load parts as separate objects if prompted.'
           : store.slicerTarget === 'snapmaker'
             ? 'Snapmaker Orca project: your filaments, with each mix as one of its mixed filaments.'
             : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
@@ -280,10 +280,10 @@ export function ExportPanel({
         disabled={!store.modelUrl || exporting}
         onClick={doExportGlb}
       >
-        Download full-color GLB
+        Download full-colour GLB
       </button>
       <p className="hint">
-        Textured GLB that keeps each image's own colors, not filament mixes — for full-color
+        Textured GLB that keeps each image's own colours, not filament mixes — for full-colour
         printers, print services and renders. Flush stickers aren't cut into the model.
       </p>
     </Panel>

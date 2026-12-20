@@ -30,7 +30,7 @@ spec's Filaments section says; `project` shows the file as read, before that.
 | `minimal` | Only the required fields, a 20 mm cube and one sticker on its top face without `up`. Every other field reads as its default. | ✓ | ✓ |
 | `default-up` | Stickers without `up` on the top, front and right faces, and one whose `up` points almost along its normal: the default up in each case. | ✓ | ✓ |
 | `wrap` | A **Wrap** sticker round a cylinder with **Don't wrap to back**, a filament with TD, material and brand, and the project settings (`slicerTarget`, `baseFilamentId`, `printUp`, `layerHeightMm`, `mixSublayers`). | ✓ | ✓ |
-| `flush` | A **Flush** sticker with every image setting (Edge cut-off, Chamfer, Mix colors, Detail, Smoothing, Remove specks, adjust, a colour pin, locked), a hidden **On top** sticker with Level top in one filament, two images, and `modelScale`. | ✓ | ✓ |
+| `flush` | A **Flush** sticker with every image setting (Edge cut-off, Chamfer, Mix colours, Detail, Smoothing, Remove specks, adjust, a colour pin, locked), a hidden **On top** sticker with Level top in one filament, two images, and `modelScale`. | ✓ | ✓ |
 | `text` | A text sticker: its text and font, and the rendered image. | ✓ | ✓ |
 | `group` | Two stickers in one group sharing one image, and a group of one, which opens as an ordinary sticker. | ✓ | ✓ |
 | `extensions` | Another tool's data at the top level and on a sticker, kept and written back unchanged. | ✓ | ✓ |

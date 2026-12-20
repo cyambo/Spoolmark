@@ -2,7 +2,7 @@
  * Undo / redo across stickers and the setup they print with: filaments, the
  * object filament, slicer, printer and setup, nozzle, layer settings and the
  * print orientation. Each history entry holds all of it, so one undo puts
- * back a filament change and the sticker changes it caused (Mix colors
+ * back a filament change and the sticker changes it caused (Mix colours
  * clamped, Detail following the nozzle) together.
  *
  * Model scale is not in it: resizing the model rescales every entry instead

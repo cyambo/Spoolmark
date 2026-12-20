@@ -396,7 +396,7 @@ function HeightSection({
           step={0.05}
           onStart={record}
           onChange={(v) => store.updateSticker(sticker.id, { insetMm: v })}
-          note="Sunk flush into the model — the slicer cuts the pocket (3MF). Also the TD match thickness. A full-color GLB is not cut."
+          note="Sunk flush into the model — the slicer cuts the pocket (3MF). Also the TD match thickness. A full-colour GLB is not cut."
         />
       ) : (
         <SliderField
@@ -507,14 +507,14 @@ function ColourSection({
         print={buildDirectionForStore(store).print}
       />
       <SliderField
-        label={`Mix colors (${sticker.maxColors})`}
+        label={`Mix colours (${sticker.maxColors})`}
         value={Math.min(max, Math.max(min, sticker.maxColors))}
         min={min}
         max={max}
         step={1}
         onStart={() => store.checkpointHistory()}
         onChange={(v) => store.updateSticker(sticker.id, { maxColors: v })}
-        note={`${min} filaments ← → ${max} mixed colors`}
+        note={`${min} filaments ← → ${max} mixed colours`}
       />
       <SliderField
         label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}

@@ -205,7 +205,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects and has <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
-            shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong> and the
+            shortcuts; View has <strong>Reset view</strong>, <strong>Full colour</strong> and the
             theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
             <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
           </li>
@@ -257,8 +257,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             at once. Opening a model or project starts a fresh history.
           </li>
           <li>
-            <strong>Full color</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
-            colours, as the full-color GLB prints it. Choose it again to go back to the filament
+            <strong>Full colour</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
+            colours, as the full-colour GLB prints it. Choose it again to go back to the filament
             preview, which shows the colours your filaments will print. It only changes the view,
             not the stickers or the exports.
           </li>
@@ -277,7 +277,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Choose colours:</strong> <strong>Add sticker image</strong> (or dropping an
             image on the view) first shows the image as it prints in your filaments, side by side
-            at a few <strong>Mix colors</strong> settings, each marked with what the print check
+            at a few <strong>Mix colours</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
@@ -408,7 +408,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Flush</strong> sinks the sticker into the model so its top is level with the
-            surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
+            surface (3MF only; the full-colour GLB is not cut). <strong>Flush depth</strong> sets how
             deep.
           </li>
           <li>
@@ -447,7 +447,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             filament and the stickers below it.
           </li>
           <li>
-            <strong>Mix colors</strong> goes from pure filaments up to blended mixes.
+            <strong>Mix colours</strong> goes from pure filaments up to blended mixes.
           </li>
           <li>
             <strong>Smoothing</strong> works on the image before it is matched: it flattens grain,
@@ -514,7 +514,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             those layers and they blend. On a wall, or any face tilted more than 60° from flat,
             you see the edge of each layer, so a mix shows as fine horizontal stripes and won't
             look like the preview. Pure filaments print evenly everywhere. For stickers on walls,
-            use a low <strong>Mix colors</strong>, set mixes in <strong>Colours</strong> to print as
+            use a low <strong>Mix colours</strong>, set mixes in <strong>Colours</strong> to print as
             a single filament, or place the sticker on a top face. If the part can print lying on
             its side, the best fix is often to turn it so the sticker faces up{' '}
             (<strong>Auto orient</strong> in the Export panel, or in the slicer): the mixes then
@@ -614,7 +614,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Not used</strong> on a filament means neither the model nor any sticker prints
-            with it, with the stickers' images and <strong>Mix colors</strong> as they are now. It
+            with it, with the stickers' images and <strong>Mix colours</strong> as they are now. It
             still takes a slot in the 3MF, so you can remove it to free a slot in your AMS or MMU,
             or add more mix colours to a sticker so the match can use it. It shows once a sticker
             is placed, and updates a moment after each change.
@@ -824,7 +824,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             turns to show the model as it will sit on the bed; <strong>Show on bed</strong> does
             that again, and <strong>Use file orientation</strong> goes back to the file's own way
             up. Print check measures steep faces against this orientation. It is saved with the
-            project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
+            project, and only changes the 3MF: the full-colour GLB keeps the file's orientation.
           </dd>
           <dt>Colour changes</dt>
           <dd>
@@ -856,7 +856,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             a setting proposed for OrcaSlicer that slicers don't read yet; it's estimated from the
             colour where you haven't set one. PrusaSlicer gets colours only.
           </dd>
-          <dt>Download full-color GLB</dt>
+          <dt>Download full-colour GLB</dt>
           <dd>
             A textured model whose stickers keep the image's own colours instead of filament mixes,
             for full-colour printers, print services and renders. The model is in the object

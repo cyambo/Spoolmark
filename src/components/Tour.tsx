@@ -41,7 +41,7 @@ const STEPS: Step[] = [
         <strong>Controls</strong> box (bottom right) lists every mouse, scroll and numpad control,
         the view cube (bottom left) jumps to a view, the axes (top right) show X, Y and Z. At the top left are the <strong>File</strong>,{' '}
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
-        are in Edit, <strong>Full color</strong> in View switches the stickers between the
+        are in Edit, <strong>Full colour</strong> in View switches the stickers between the
         filament preview and their own colours, and <strong>Preferences…</strong> in File sets the
         slicers you use, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
       </p>

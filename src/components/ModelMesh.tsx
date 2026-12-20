@@ -490,18 +490,18 @@ function ProjectedSticker({
     sticker.maxColors,
     // The ghost matches over the object alone (its stack would re-resolve on
     // every move), so its colours are close to, not exactly, the placed ones.
-    // Full color shows the image itself, as the full-color GLB prints it.
+    // Full colour shows the image itself, as the full-colour GLB prints it.
     !fullColor,
     objectFilament,
     stickerMatchThicknessMm(sticker),
     !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint } : undefined,
   )
-  // Full color draws the image itself, as adjusted (as the GLB prints it).
+  // Full colour draws the image itself, as adjusted (as the GLB prints it).
   const displayUrl = fullColor ? adjustedUrl : posterizedUrl
 
   // Lower stack layers: the preview lifts each sample exactly as the export
   // lifts that cell. Lift only depends on which lower cells are opaque and how
-  // thick they print, so the full-color resolver serves here too.
+  // thick they print, so the full-colour resolver serves here too.
   const [lower, setLower] = useState<{
     layers: ResolvedStackLayer[] | null
     fallbackLift: number
@@ -559,7 +559,7 @@ function ProjectedSticker({
   // layer (it can leave out cells the image alone would print, such as ones
   // matched to the object filament). Until it arrives, or while a slider is
   // dragged, the image's own mask stands in.
-  // Full color shows the whole image, as the full-color GLB has it.
+  // Full colour shows the whole image, as the full-colour GLB has it.
   const useLayerCells = !ghost && !fullColor && filaments.length > 0
   const layerKey = useLayerCells
     ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}::${mixPrintKey(mixPrint)}`

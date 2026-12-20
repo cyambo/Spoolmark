@@ -45,7 +45,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   expect(objects, '3MF holds the model and the sticker').toBeGreaterThanOrEqual(2)
 
   // GLB: a binary glTF.
-  const glb = await download(page, 'Download full-color GLB')
+  const glb = await download(page, 'Download full-colour GLB')
   expect(glb.name).toMatch(/\.glb$/)
   expect(strFromU8(glb.bytes.slice(0, 4))).toBe('glTF')
 

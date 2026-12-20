@@ -139,7 +139,7 @@ export interface Sticker {
   levelTop?: boolean
   /**
    * How many mix/palette colors to use (N … 32).
-   * Ignored by the full-color GLB export.
+   * Ignored by the full-colour GLB export.
    */
   maxColors: number
   /**

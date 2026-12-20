@@ -9,14 +9,14 @@ December 2026. A snapshot of every control in the UI, where controls overlap, an
 
 ## Where the controls are today
 
-**Left column:** Help · Theme · **Model** (upload, Reset view, Save/Open, a hint listing shortcuts) · **Filaments** (filament count slider, Object filament, filament list, Add row, Browse FilamentColors…, TD-1 scan, a long TD-1 troubleshooting hint) · **Export** (Nozzle, Slicer target, Printer, Download 3MF, Download full-color GLB) · footer.
+**Left column:** Help · Theme · **Model** (upload, Reset view, Save/Open, a hint listing shortcuts) · **Filaments** (filament count slider, Object filament, filament list, Add row, Browse FilamentColors…, TD-1 scan, a long TD-1 troubleshooting hint) · **Export** (Nozzle, Slicer target, Printer, Download 3MF, Download full-colour GLB) · footer.
 
 **Right column, Stickers:** Undo/Redo · Add sticker image · Add text sticker (font panel) · brush panel while placing (Size, Rotate, Don't wrap to back, When done stamping) · sticker list (per row: hide, lock, stack ↑↓, ⚠) · Clear all.
 
 **Selected-sticker editor**, in this order, about 30 controls in one long scroll:
-Group bar → Name → Hide/Lock → Print check → Posterize preview → Colours (pins) → Stack down/up → Move/Duplicate/Replace image → Flip H/Flip V/Drop bg/Flatten → **Color/Raise/Flush** → **Wrap/Project** → Don't wrap to back → Size (lock, Width, Height) → Rotation (slider, −15°, Snap, +15°) → Thickness → Level top → Flush depth → Chamfer → Mix colors → *Projection settings* (Wrap angle, Detail) → Delete.
+Group bar → Name → Hide/Lock → Print check → Posterize preview → Colours (pins) → Stack down/up → Move/Duplicate/Replace image → Flip H/Flip V/Drop bg/Flatten → **Color/Raise/Flush** → **Wrap/Project** → Don't wrap to back → Size (lock, Width, Height) → Rotation (slider, −15°, Snap, +15°) → Thickness → Level top → Flush depth → Chamfer → Mix colours → *Projection settings* (Wrap angle, Detail) → Delete.
 
-The order follows the order features were added, not the order people work in. Mix colors is eight controls below the Colours panel it feeds, and Detail (which drives Print check) is hidden behind "Projection settings".
+The order follows the order features were added, not the order people work in. Mix colours is eight controls below the Colours panel it feeds, and Detail (which drives Print check) is hidden behind "Projection settings".
 
 ## Overlaps
 
@@ -86,7 +86,7 @@ Replace image, Flip H/V, Drop bg and Flatten sit between the stack buttons and t
 | **Place** | Move, Duplicate, Size (W/H/lock), Rotation (±15°, Snap) | — |
 | **Surface** | Wrap / Project, then Don't wrap to back *or* Edge cut-off | — |
 | **Height** | On top / Flush, Thickness *or* Flush depth | Chamfer, Level top |
-| **Colour** | Preview, Mix colors, Colours (pins), Print check | Detail |
+| **Colour** | Preview, Mix colours, Colours (pins), Print check | Detail |
 | **Image** / **Text** | Replace image, Flip H/V | Drop bg, Flatten / Edit text |
 | *(footer)* | Delete sticker | — |
 

@@ -346,7 +346,7 @@ export function shellsByMix(
 }
 
 /**
- * Full-color textured shell. Pass the sticker's resolved stack `layer` when
+ * Full-colour textured shell. Pass the sticker's resolved stack `layer` when
  * it shares the model with other stickers: opaque cells then ride the offset
  * stack (lifted by lower stickers covering that surface point). Resolve the
  * stack once for every sticker rather than once per shell.

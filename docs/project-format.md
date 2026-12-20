@@ -288,7 +288,7 @@ rounded.
 | `insetMm` | number, 0.2 … 2 | `0.6` | **Flush depth**, in mm. Used only when `mode` is `inset`, but kept either way. |
 | `chamferMm` | number, 0 … 3 | none | **Chamfer**: bevel width along the outline, in mm. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
-| `maxColors` | whole number, 1 … 32 | `8` | **Mix colors**: most colours the match may use. |
+| `maxColors` | whole number, 1 … 32 | `8` | **Mix colours**: most colours the match may use. |
 | `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed colour cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |
 | `smoothing` | whole number, 0 … 4 | off | **Smoothing** passes. |
 | `speckMm2` | number, 0 … 2 | off | **Remove specks**: colour islands smaller than this area (mm²) are merged into their neighbours. |

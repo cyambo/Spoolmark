@@ -120,7 +120,7 @@ function MyFilamentStar({ store, filament }: { store: AppStore; filament: Filame
 
 /** Tooltip of a filament's Not used tag. */
 const UNUSED_TITLE =
-  'Not used: no sticker prints with this filament with the current images and Mix colors, and it is not the object filament. It still takes a slot in the 3MF.'
+  'Not used: no sticker prints with this filament with the current images and Mix colours, and it is not the object filament. It still takes a slot in the 3MF.'
 
 /** Object filament options for My filaments entries not in the project. */
 const MY_OPTION = 'my:'
@@ -381,8 +381,8 @@ export function FilamentSettings({
         </select>
       </label>
       <p className="hint">
-        The model prints in this filament. Sticker mixes are matched using TD + color as they
-        appear over it ({mixPaletteSize} mix colors available).
+        The model prints in this filament. Sticker mixes are matched using TD + colour as they
+        appear over it ({mixPaletteSize} mix colours available).
       </p>
       {unusedIds.length > 0 && (
         <p className="hint filament-unused-hint">
@@ -411,7 +411,7 @@ export function FilamentSettings({
               type="color"
               value={f.color}
               onChange={(e) => store.updateFilament(f.id, { color: e.target.value.toUpperCase() })}
-              title="Color"
+              title="Colour"
             />
             <TdInput
               value={f.td}
@@ -675,7 +675,7 @@ export function FilamentSettings({
               </div>
               <dl className="import-dialog-stats">
                 <div>
-                  <dt>Color</dt>
+                  <dt>Colour</dt>
                   <dd>{imported.color}</dd>
                 </div>
                 <div>

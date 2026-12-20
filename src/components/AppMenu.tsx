@@ -205,7 +205,7 @@ export function AppMenu({
         { kind: 'action', label: 'Reset view', onSelect: () => store.resetView() },
         {
           kind: 'check',
-          label: 'Full color',
+          label: 'Full colour',
           checked: fullColor,
           title: 'Show the stickers in their own colours instead of the filament preview',
           onSelect: () => onFullColorChange(!fullColor),

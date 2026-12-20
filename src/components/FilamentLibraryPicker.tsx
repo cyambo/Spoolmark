@@ -177,7 +177,7 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, add
           </div>
 
           <label htmlFor={searchId}>
-            Search brand or color
+            Search brand or colour
             <input
               id={searchId}
               type="search"

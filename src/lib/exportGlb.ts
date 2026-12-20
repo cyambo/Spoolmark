@@ -24,7 +24,7 @@ function solidMaterial(color: string, name: string) {
   })
 }
 
-/** Full-color textured sticker shell projected onto the model surface. */
+/** Full-colour textured sticker shell projected onto the model surface. */
 async function buildTexturedSticker(
   baseGeometry: THREE.BufferGeometry,
   sticker: Sticker,

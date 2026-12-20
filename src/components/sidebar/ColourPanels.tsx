@@ -150,7 +150,7 @@ export function PrintCheckPanel({
         ))}
       </div>
       <p className="hint">
-        Fixes: make the sticker larger, use fewer Mix colors, raise Remove specks or Smoothing, a
+        Fixes: make the sticker larger, use fewer Mix colours, raise Remove specks or Smoothing, a
         larger Detail (Colour › More), or pin small colours into a neighbour in Colours.
       </p>
     </div>

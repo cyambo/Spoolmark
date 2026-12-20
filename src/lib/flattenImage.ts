@@ -4,7 +4,7 @@
  *
  * Anti-aliased edges are half-transparent, or a blend of the two colours
  * either side. Matched pixel by pixel they print as a muddy third colour
- * (often the object filament itself), and in the full-color GLB they leave a
+ * (often the object filament itself), and in the full-colour GLB they leave a
  * see-through fringe. Flattening snaps them to one side.
  */
 

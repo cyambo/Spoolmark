@@ -59,7 +59,7 @@ type Card = { maxColors: number; preview: ColourPreview; url: string }
 
 /**
  * Choose colours: opens when a sticker image is added. The image as it
- * prints in the loaded filaments at a few Mix colors settings, side by
+ * prints in the loaded filaments at a few Mix colours settings, side by
  * side, with Smoothing and Remove specks for all of them; the one picked is
  * what the sticker is placed with. Add filament… adds one (by hand, from
  * FilamentColors, a TD-1 scan or a spool's tag) and the previews redo with it.
@@ -221,7 +221,7 @@ export function ColourPickDialog({
             {objectFilament ? objectFilament.name : 'the model'}. Pick one, adjust, then place it.
             Everything here can be changed later in the sticker’s Colour section.
           </p>
-          <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colors">
+          <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colours">
             <figure className="colour-pick-card original">
               <div
                 className="colour-pick-swatch"
@@ -258,11 +258,11 @@ export function ColourPickDialog({
                       aspectRatio: `${aspect}`,
                     }}
                   >
-                    {card ? <img src={card.url} alt={`${n} mix colors`} /> : <span>Working…</span>}
+                    {card ? <img src={card.url} alt={`${n} mix colours`} /> : <span>Working…</span>}
                   </div>
                   <span className="colour-pick-caption">
                     <strong>
-                      {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
+                      {n === filaments.length ? 'Filaments only' : `${n} mix colours`}
                     </strong>
                     {card && (
                       <span className={card.preview.clean && card.preview.colours > 0 ? 'ok' : 'warn'}>
