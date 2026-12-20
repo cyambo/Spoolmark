@@ -3,17 +3,8 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Sticker } from '../types'
 import { assertManifold, prepareBasePart } from './manifold'
 import { buildProjectedTexturedShell, buildRiserFromResolvedLayer } from './projectedStickers'
+import { downloadBlob } from './download'
 import { adjustedImageDataUrl, resolveStandardStack, stickerLevelsTop, type ResolvedStackLayer } from './stickerStack'
-
-export function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  // Revoking right after click() can cancel the download in some browsers.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
 
 function solidMaterial(color: string, name: string) {
   return new THREE.MeshStandardMaterial({

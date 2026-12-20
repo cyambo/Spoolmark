@@ -48,4 +48,23 @@ export default defineConfig({
     exclude: ['manifold-3d'],
   },
   assetsInclude: ['**/*.wasm'],
+  build: {
+    rolldownOptions: {
+      output: {
+        // The libraries change far less often than the app, so they get chunks
+        // of their own: after an update, a returning visitor's browser still
+        // has them cached and downloads only the app's own code again. Only
+        // three's core goes in its chunk; the loaders and exporters from
+        // three/examples stay with the code that uses them, so the exporters
+        // keep loading on first use.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'three', test: /node_modules[\\/](three[\\/]build|three-mesh-bvh)[\\/]/ },
+            { name: 'react-three', test: /node_modules[\\/]@react-three[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 })

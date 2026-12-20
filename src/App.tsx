@@ -2,19 +2,24 @@ import { bedTabLabel } from './lib/bedTab'
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { defaultStickerSize } from './lib/loadModelGeometry'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
-import { HelpDialog, type HelpTopicId } from './components/HelpDialog'
-import { Tour } from './components/Tour'
-import { SetupDialog, type SetupNext } from './components/SetupDialog'
+import type { HelpTopicId } from './components/HelpDialog'
+import type { SetupNext } from './components/SetupDialog'
+import {
+  ExampleGallery,
+  HelpDialog,
+  PreferencesDialog,
+  PrintPhotoPanel,
+  SetupDialog,
+  Tour,
+} from './components/lazyParts'
+import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
-import { PreferencesDialog } from './components/PreferencesDialog'
 import { isProjectFileName } from './lib/projectArchive'
-import { ExampleGallery } from './components/ExampleGallery'
-import { PrintPhotoPanel } from './components/PrintPhotoPanel'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
 import { markTourSeen, tourSeen } from './lib/tourSeen'
@@ -167,6 +172,13 @@ export default function App() {
   // An open example is not the user's work: keep the last session as it was.
   const autosave = useAutosave(store, exampleSession.example !== null)
   const [setupOpen, setSetupOpen] = useState(false)
+  // The dialogs load the first time they open (see lazyLoaders.ts).
+  const helpLoaded = useOpenedOnce(helpOpen)
+  const tourLoaded = useOpenedOnce(tourOpen)
+  const setupLoaded = useOpenedOnce(setupOpen)
+  const preferencesLoaded = useOpenedOnce(preferencesOpen)
+  const galleryLoaded = useOpenedOnce(galleryOpen)
+  useEffect(() => preloadLazyParts(), [])
   // First visit: the welcome notice, then the setup (printer, filaments,
   // fonts; not on phones and tablets, which the notice warns off), then the tour.
   const onNoticeDone = useCallback(() => {
@@ -452,38 +464,60 @@ export default function App() {
         onThemePreference={theme.setPreference}
       />
       {exampleSession.example ? (
-        <PrintPhotoPanel
-          key={exampleSession.example.id}
-          example={exampleSession.example}
-          onClose={exampleSession.close} />
+        <Suspense fallback={null}>
+          <PrintPhotoPanel
+            key={exampleSession.example.id}
+            example={exampleSession.example}
+            onClose={exampleSession.close} />
+        </Suspense>
       ) : null}
-      <ExampleGallery
-        open={galleryOpen}
-        onClose={closeGallery}
-        onOpenExample={exampleSession.open}
-        replacing={
-          store.modelUrl || store.stickers.length
-            ? { modelName: store.modelName, stickers: store.stickers.length }
-            : null
-        }
-      />
-      <PreferencesDialog open={preferencesOpen} onClose={closePreferences} />
-      <HelpDialog
-        open={helpOpen}
-        topic={helpTopic}
-        onClose={closeHelp}
-        onStartTour={startTour}
-        onStartSetup={startSetup}
-      />
+      {galleryLoaded && (
+        <Suspense fallback={null}>
+          <ExampleGallery
+            open={galleryOpen}
+            onClose={closeGallery}
+            onOpenExample={exampleSession.open}
+            replacing={
+              store.modelUrl || store.stickers.length
+                ? { modelName: store.modelName, stickers: store.stickers.length }
+                : null
+            }
+          />
+        </Suspense>
+      )}
+      {preferencesLoaded && (
+        <Suspense fallback={null}>
+          <PreferencesDialog open={preferencesOpen} onClose={closePreferences} />
+        </Suspense>
+      )}
+      {helpLoaded && (
+        <Suspense fallback={null}>
+          <HelpDialog
+            open={helpOpen}
+            topic={helpTopic}
+            onClose={closeHelp}
+            onStartTour={startTour}
+            onStartSetup={startSetup}
+          />
+        </Suspense>
+      )}
       <AlphaNotice onDone={onNoticeDone} />
-      <SetupDialog
-        open={setupOpen}
-        store={store}
-        geometry={geometry}
-        onHelp={openHelp}
-        onClose={closeSetup}
-      />
-      <Tour open={tourOpen} onClose={closeTour} />
+      {setupLoaded && (
+        <Suspense fallback={null}>
+          <SetupDialog
+            open={setupOpen}
+            store={store}
+            geometry={geometry}
+            onHelp={openHelp}
+            onClose={closeSetup}
+          />
+        </Suspense>
+      )}
+      {tourLoaded && (
+        <Suspense fallback={null}>
+          <Tour open={tourOpen} onClose={closeTour} />
+        </Suspense>
+      )}
       {(['left', 'right'] as const).map((side) => (
         <div
           key={side}

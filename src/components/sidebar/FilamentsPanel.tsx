@@ -10,7 +10,7 @@ import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
-import { downloadBlob } from '../../lib/exportGlb'
+import { downloadBlob } from '../../lib/download'
 import {
   findLoadedFilament,
   findMyFilament,
