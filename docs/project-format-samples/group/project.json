@@ -1,0 +1,101 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "a",
+      "name": "Star 1",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        -5,
+        -10,
+        10
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 4,
+      "heightMm": 4,
+      "groupId": "stars"
+    },
+    {
+      "id": "b",
+      "name": "Star 2",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        5,
+        -10,
+        10
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 4,
+      "heightMm": 4,
+      "groupId": "stars"
+    },
+    {
+      "id": "c",
+      "name": "Alone",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 4,
+      "heightMm": 4,
+      "groupId": "lonely"
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  }
+}

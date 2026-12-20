@@ -1,0 +1,149 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "fff"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1a1a1a",
+      "source": "scanner",
+      "td": -1,
+      "tdApprox": true,
+      "material": "  ",
+      "brand": " Acme "
+    },
+    {
+      "id": "nocolour",
+      "name": "No colour",
+      "color": "red"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "big",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        5
+      ],
+      "up": [
+        0,
+        2,
+        0
+      ],
+      "widthMm": 12,
+      "heightMm": 12,
+      "mapping": "sideways",
+      "wrapDeg": 10,
+      "mode": "colour",
+      "raiseMm": 9,
+      "insetMm": 0.05,
+      "chamferMm": 7,
+      "maxColors": 99.6,
+      "cellMm": 0.01,
+      "smoothing": 2.6,
+      "speckMm2": 50,
+      "adjust": {
+        "brightness": 300,
+        "contrast": 0
+      },
+      "colorPins": {
+        "a:1.0000": "a:1.0000",
+        "b:1.0000": 3
+      },
+      "text": {
+        "text": "   ",
+        "fontSource": "google",
+        "fontName": "Roboto"
+      }
+    },
+    {
+      "id": "off",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        -10,
+        10
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 8,
+      "heightMm": 8,
+      "raiseMm": 0,
+      "chamferMm": -1,
+      "smoothing": 0,
+      "speckMm2": 0,
+      "cellMm": 0
+    },
+    {
+      "id": "flat",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        0
+      ],
+      "widthMm": 12,
+      "heightMm": 12
+    },
+    {
+      "id": "tiny",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 0,
+      "heightMm": 12
+    }
+  ],
+  "printUp": [
+    0,
+    0,
+    0
+  ],
+  "modelScale": 1000,
+  "layerHeightMm": 2
+}

@@ -1,0 +1,50 @@
+# Project format samples
+
+Sample `.spoolmark` projects for testing a reader or writer of the
+[project format](../project-format.md). Each folder is the inside of one
+`.spoolmark` file: zip its contents, with `project.json` at the top of the
+zip, to get the file. On macOS or Linux:
+
+```bash
+cd docs/project-format-samples/minimal && zip -r ../minimal.spoolmark . -x expected.json
+```
+
+Each folder's `expected.json` says what a reader should make of it:
+
+- `validAgainstSchema`: whether `project.json` passes
+  [`project-format.schema.json`](../project-format.schema.json). Samples that
+  fail it on purpose show what readers do with a file no writer should write.
+- `opens`: whether the file opens. When it doesn't, `error` is Spoolmark's
+  message.
+- `project`: the `project.json` Spoolmark writes when it saves the project
+  straight after opening it. Every default is filled in, every number is
+  clamped, and every unusable entry is gone, so it shows what the reader
+  understood. `entries` lists the files in that zip. Numbers are rounded to 9
+  decimal places.
+
+Spoolmark then fills its filament list to between 2 and 16 filaments, as the
+spec's Filaments section says; `project` shows the file as read, before that.
+
+| Sample | What it covers | Schema | Opens |
+| --- | --- | --- | --- |
+| `minimal` | Only the required fields, a 20 mm cube and one sticker on its top face without `up`. Every other field reads as its default. | ✓ | ✓ |
+| `default-up` | Stickers without `up` on the top, front and right faces, and one whose `up` points almost along its normal: the default up in each case. | ✓ | ✓ |
+| `wrap` | A **Wrap** sticker round a cylinder with **Don't wrap to back**, a filament with TD, material and brand, and the project settings (`slicerTarget`, `baseFilamentId`, `printUp`, `layerHeightMm`, `mixSublayers`). | ✓ | ✓ |
+| `flush` | A **Flush** sticker with every image setting (Edge cut-off, Chamfer, Mix colors, Detail, Smoothing, Remove specks, adjust, a colour pin, locked), a hidden **On top** sticker with Level top in one filament, two images, and `modelScale`. | ✓ | ✓ |
+| `text` | A text sticker: its text and font, and the rendered image. | ✓ | ✓ |
+| `group` | Two stickers in one group sharing one image, and a group of one, which opens as an ordinary sticker. | ✓ | ✓ |
+| `extensions` | Another tool's data at the top level and on a sticker, kept and written back unchanged. | ✓ | ✓ |
+| `missing-image` | A sticker whose image isn't in the zip (dropped) and a model ref with no model (the project opens without a model). | ✓ | ✓ |
+| `unknown-minor` | Version `1.7`, with fields this reader doesn't know at the top level, on a filament and on a sticker. It opens, and they are dropped. | ✓ | ✓ |
+| `clamped` | Numbers outside their ranges (clamped), settings of 0 (off or default), unknown enum values, a colour without `#`, a blank text, a filament without a colour and stickers with a zero normal or zero width (dropped). | ✗ | ✓ |
+| `newer-major` | Version `2.0`: refused, with a message that a newer Spoolmark is needed. | ✗ | ✗ |
+
+The models are made for these samples (a 20 mm cube, and a cylinder 30 mm
+across and 40 mm tall, both binary STL) and the images are Spoolmark's test
+images. They are under Spoolmark's licence.
+
+`src/lib/projectSchema.test.ts` checks every sample against the schema and
+Spoolmark's reader on each test run, and `e2e/files.spec.ts` opens each one in
+the app. After an intended change to the reader, rewrite the `expected.json`
+files with `UPDATE_SNAPSHOT=1 npx tsx src/lib/projectSchema.test.ts`, and check
+the differences make sense.

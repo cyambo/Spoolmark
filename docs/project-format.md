@@ -12,7 +12,27 @@ tools can read and write it too. The code is the reference implementation:
 - `src/lib/stickerFrame.ts` and `src/lib/stickerProjection.ts` place stickers.
 
 Keep this page in step with them: any change to what a project file holds or
-how it is read updates this page in the same change.
+how it is read updates this page, the schema and the samples (below) in the
+same change.
+
+## Schema and samples
+
+- [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
+  (draft 2020-12) for `project.json`. It checks what a writer writes: the
+  required fields, the types, the ranges in the tables below and, in a 1.0
+  file, that nothing lies outside the format's fields and `extensions`. A
+  file of a later 1.x minor version may hold fields the schema doesn't know.
+  Readers are more forgiving than the schema, as this page says: they clamp
+  numbers, drop what they can't use and ignore what they don't know. So a
+  file that fails the schema can still open.
+- [`project-format-samples/`](project-format-samples/) holds sample projects,
+  each with what Spoolmark opens it as: which fields a reader keeps, the
+  defaults it fills in, what it clamps and drops, and what it refuses. Its
+  README lists them.
+
+Spoolmark's tests check that what it writes passes the schema, that the
+schema's ranges are the ones its reader clamps to, and that every sample opens
+as its `expected.json` says.
 
 ## The file
 
@@ -40,6 +60,16 @@ images/<n>.<ext>    sticker images, numbered from 0
 ```json
 { "path": "images/0.png", "type": "image/png" }
 ```
+
+- `path` is the zip entry's name exactly: case matters, folders are
+  separated by `/`, and there is no leading `/`. Writers use `model/` and
+  `images/` as above, but a reader follows the path wherever it points.
+- Several refs may name the same entry.
+- `type` is the entry's MIME type and is required: a ref without a string
+  `path` and `type` counts as missing. A sticker image is read as that type
+  (`image/png`, `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`).
+  The model's `type` is informational: how the model is read depends on
+  `modelName` (see [The project object](#the-project-object)).
 
 A sticker whose image entry is missing is dropped. A missing model entry
 leaves the project with no model, and the user has to load one.
@@ -139,9 +169,17 @@ Each sticker is placed by three vectors:
 - `normal`: the direction the sticker faces, out of the surface. Needs not be
   unit length, but must not be zero.
 - `up`: the direction the top edge of the image points, across the surface.
-  Writers write a unit vector at right angles to `normal`. Readers project it
-  onto the plane at right angles to `normal` and normalise it. If it is
-  missing, or (nearly) parallel to `normal`, the reader chooses.
+  Writers write a unit vector at right angles to `normal`. Readers normalise
+  it, take away its part along **z** (below) and normalise what is left. If
+  `up` is missing, or what is left is shorter than 0.1 (it is within about 6°
+  of `normal`), the **default up** is used instead:
+  - **r** = (0, 1, 0), or (1, 0, 0) when |**z**.y| ≥ 0.9;
+  - **x₀** = **r** × **z**, normalised;
+  - default up = **z** × **x₀**.
+
+  This is the file's +Y projected onto the surface, except on faces that
+  point almost along ±Y. Writers should always write `up`: the default is
+  there so every reader places a file without it the same way.
 
 From these, the sticker's frame is: **z** = `normal` (normalised), **y** = `up`
 (as projected), **x** = **y** × **z**. Looking at the sticker from outside the
@@ -177,7 +215,10 @@ The image is then printed as a thin shell over that area:
 
 ## The project object
 
-The top level of `project.json`:
+The top level of `project.json`. Only `format`, `version`, `filaments` and
+`stickers` are required. Any other field may be left out, and reads as its
+default. The same holds for filaments and stickers below: a field without
+"required" may be left out.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -219,8 +260,13 @@ An empty list opens with the starter filaments.
 
 A sticker is dropped unless it has a string `id`, an image, `position` and
 `normal` as three finite numbers (the normal not zero), and `widthMm` and
-`heightMm` greater than 0. Every other field is optional and gets the default
-shown here.
+`heightMm` greater than 0. Every other field may be left out and gets the
+default shown here.
+
+Numbers are clamped to the range shown, which is the range of the matching
+control in Spoolmark. A setting that is "off" or "none" by default is also off
+when it is 0 or less. Whole-number settings (`maxColors`, `smoothing`) are
+rounded.
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -229,20 +275,20 @@ shown here.
 | `imageFile` | file ref | required | The image. Text stickers store their rendered image here too, so a tool without the font can still show them. |
 | `position` | `[x, y, z]` | required | See [Coordinates and placement](#coordinates-and-placement). |
 | `normal` | `[x, y, z]` | required | |
-| `up` | `[x, y, z]` | reader's choice | The direction of the image's top. |
+| `up` | `[x, y, z]` | default up | The direction of the image's top. See [Coordinates and placement](#coordinates-and-placement). |
 | `widthMm`, `heightMm` | number | required | Size of the image on the model. |
 | `mapping` | `"project"` or `"wrap"` | `"project"` | **Project** or **Wrap**. |
-| `wrapDeg` | number | `110` | Project only: the steepest surface angle, in degrees, that still gets colour. |
+| `wrapDeg` | number, 45 … 180 | `110` | Project only: **Edge cut-off**, the steepest surface angle, in degrees, that still gets colour. |
 | `noWrapBack` | `true` | off | Wrap only: **Don't wrap to back**. |
 | `mode` | `"raise"` or `"inset"` | `"raise"` | `raise` is **On top**, `inset` is **Flush**. Any other value opens as `raise`. |
-| `raiseMm` | number > 0 | `0.4` | On top thickness, in mm. Also the thickness colours are matched for. |
-| `insetMm` | number > 0 | 0.6 when used | Flush depth, in mm. |
-| `chamferMm` | number > 0 | none | Bevel width along the outline, in mm. |
+| `raiseMm` | number, 0.1 … 3 | `0.4` | On top **Thickness**, in mm. Also the thickness colours are matched for. 0 or less reads as the default. |
+| `insetMm` | number, 0.2 … 2 | `0.6` | **Flush depth**, in mm. Used only when `mode` is `inset`, but kept either way. |
+| `chamferMm` | number, 0 … 3 | none | **Chamfer**: bevel width along the outline, in mm. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
-| `maxColors` | number | `8` | Most colours the match may use. |
-| `cellMm` | number | 0.4 when used | Printed detail: the size of one colour cell, in mm. |
-| `smoothing` | number > 0 | off | Smoothing passes, 0 … 4. |
-| `speckMm2` | number > 0 | off | Remove specks: colour islands smaller than this area (mm²) are merged into their neighbours. |
+| `maxColors` | whole number, 1 … 32 | `8` | **Mix colors**: most colours the match may use. |
+| `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed colour cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |
+| `smoothing` | whole number, 0 … 4 | off | **Smoothing** passes. |
+| `speckMm2` | number, 0 … 2 | off | **Remove specks**: colour islands smaller than this area (mm²) are merged into their neighbours. |
 | `adjust` | `{ brightness?, contrast?, saturation? }` | none | Each −100 … 100. Values are clamped, zeros are dropped, and an all-zero adjust is dropped. |
 | `colorPins` | object | none | Colour pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament. |

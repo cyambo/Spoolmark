@@ -1,0 +1,235 @@
+/**
+ * The project format's JSON Schema (docs/project-format.schema.json) and its
+ * sample files (docs/project-format-samples/), checked against each other and
+ * against the reader and writer in projectFile.ts / projectArchive.ts.
+ *
+ * Each sample folder holds a project.json and the files it points at, and an
+ * expected.json saying whether the project.json passes the schema and what
+ * Spoolmark makes of it: the project.json it writes back after opening the
+ * zipped folder (defaults filled in, values clamped, unusable entries
+ * dropped), or that it refuses the file. When a change to the reader is
+ * intended, check the differences make sense, then rewrite them with
+ * `UPDATE_SNAPSHOT=1 npx tsx src/lib/projectSchema.test.ts`.
+ */
+import assert from 'node:assert/strict'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { strFromU8, unzipSync, zipSync } from 'fflate'
+import Ajv2020Module from 'ajv/dist/2020.js'
+import { packProject, readProjectBytes } from './projectArchive'
+import { projectToJson, type SpoolmarkProject } from './projectFile'
+import {
+  CELL_MM_MAX,
+  CELL_MM_MIN,
+  INSET_MM_MAX,
+  INSET_MM_MIN,
+  MAX_MIX_COLORS,
+  WRAP_DEG_MAX,
+  WRAP_DEG_MIN,
+} from './limits'
+import { MAX_THICKNESS_MM, MIN_THICKNESS_MM } from './stickerFrame'
+import { MAX_CHAMFER_MM } from './stickerProjection'
+import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
+import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from './mixLayers'
+import { MODEL_SCALE_MAX, MODEL_SCALE_MIN } from './modelScale'
+import type { Sticker } from '../types'
+
+const docs = fileURLToPath(new URL('../../docs/', import.meta.url))
+const samplesDir = join(docs, 'project-format-samples')
+const update = process.env.UPDATE_SNAPSHOT === '1'
+
+type Json = Record<string, unknown>
+const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as Json
+const schema = readJson(join(docs, 'project-format.schema.json'))
+
+// ajv is CommonJS: under tsx its class may arrive as the module or as its default.
+const Ajv2020 = ((Ajv2020Module as unknown as { default?: unknown }).default ??
+  Ajv2020Module) as typeof Ajv2020Module
+const ajv = new Ajv2020({ allErrors: true, strict: true })
+const validate = ajv.compile(schema)
+const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message}`)
+
+// The schema's ranges are the reader's clamps (limits.ts and friends).
+{
+  const defs = schema.$defs as Record<string, Json>
+  const sticker = (defs.sticker.properties ?? {}) as Record<string, Json>
+  const top = schema.properties as Record<string, Json>
+  const range = (p: Json) => [p.minimum, p.maximum]
+  assert.deepEqual(range(sticker.wrapDeg), [WRAP_DEG_MIN, WRAP_DEG_MAX])
+  assert.deepEqual(range(sticker.raiseMm), [MIN_THICKNESS_MM, MAX_THICKNESS_MM])
+  assert.deepEqual(range(sticker.insetMm), [INSET_MM_MIN, INSET_MM_MAX])
+  assert.deepEqual(range(sticker.chamferMm), [0, MAX_CHAMFER_MM])
+  assert.deepEqual(range(sticker.maxColors), [1, MAX_MIX_COLORS])
+  assert.deepEqual(range(sticker.cellMm), [CELL_MM_MIN, CELL_MM_MAX])
+  assert.deepEqual(range(sticker.smoothing), [0, MAX_SMOOTHING])
+  assert.deepEqual(range(sticker.speckMm2), [0, MAX_SPECK_MM2])
+  assert.deepEqual(range(top.modelScale), [MODEL_SCALE_MIN, MODEL_SCALE_MAX])
+  assert.deepEqual(range(top.layerHeightMm), [MIN_LAYER_HEIGHT_MM, MAX_LAYER_HEIGHT_MM])
+
+  // The 1.0 field lists (which close a 1.0 file to other fields) name exactly
+  // the fields the schema describes.
+  const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
+  const keys = (o: unknown) => Object.keys(o as Json).sort()
+  assert.deepEqual(names(defs.projectFields1_0), keys(schema.properties))
+  assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
+  assert.deepEqual(names(defs.stickerFields1_0), keys(defs.sticker.properties))
+  assert.deepEqual(names(defs.fileRefFields1_0), keys(defs.fileRef.properties))
+  const nested = (defs.stickerFields1_0.properties ?? {}) as Record<string, Json>
+  assert.deepEqual(names(nested.adjust), keys(defs.adjust.properties))
+  assert.deepEqual(names(nested.text), keys(defs.text.properties))
+  assert.deepEqual(names(nested.editor), keys(defs.editor.properties))
+}
+
+// What Spoolmark writes passes the schema, with every optional field in use.
+{
+  const sticker: Sticker = {
+    id: 's1',
+    name: 'Everything',
+    imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    position: [1, 2, 3],
+    normal: [0, 0, 1],
+    rotation: 0.3,
+    width: 10,
+    height: 5,
+    mode: 'inset',
+    raiseMm: 0.4,
+    insetMm: 0.6,
+    maxColors: 8,
+    wrapDeg: 110,
+    mapping: 'wrap',
+    noWrapBack: true,
+    cellMm: 0.2,
+    smoothing: 2,
+    speckMm2: 0.5,
+    adjust: { brightness: 10, saturation: -20 },
+    levelTop: true,
+    chamferMm: 0.4,
+    colorPins: { 'a:1.0000': 'b:1.0000' },
+    solidFilamentId: 'a',
+    hidden: true,
+    locked: true,
+    groupId: 'g',
+    text: { text: 'Hi', color: '#123456', bold: false, fontSource: 'google', fontName: 'Roboto' },
+    extensions: { other: { x: 1 } },
+  }
+  const project: SpoolmarkProject = {
+    slicerTarget: 'snapmaker',
+    baseFilamentId: 'a',
+    filaments: [
+      { id: 'a', name: 'A', color: '#abcdef', source: 'filamentcolors', td: 2, tdApprox: true, libraryId: 7, libraryUrl: 'https://filamentcolors.xyz/swatch/7/', material: 'Silk PLA', brand: 'Acme' },
+      // A flag without a TD and blank text fields are left out, as the spec says.
+      { id: 'b', name: 'B', color: '#000', source: 'td1s', tdApprox: true, material: ' ', brand: '' },
+    ],
+    stickers: [sticker],
+    modelName: 'm.stl',
+    modelDataUrl: 'data:model/stl;base64,AAAA',
+    printUp: [0, 1, 0],
+    modelScale: 1.5,
+    layerHeightMm: 0.08,
+    mixSublayers: true,
+    extensions: { other: true },
+  }
+  const zipped = unzipSync(packProject(project))
+  const written = JSON.parse(strFromU8(zipped['project.json']!)) as Json
+  assert.ok(validate(written), errorsOf().join('\n'))
+  const filaments = written.filaments as Json[]
+  assert.deepEqual(filaments[1], { id: 'b', name: 'B', color: '#000000', source: 'td1s' })
+  // projectToJson itself (the autosave form) carries data URLs, not refs.
+  assert.equal(typeof (projectToJson(project).stickers as Json[])[0]!.imageDataUrl, 'string')
+}
+
+// The 1.0 field lists close a 1.0 file; a later minor version may add fields.
+{
+  const base = { format: 'spoolmark', version: '1.0', filaments: [], stickers: [] }
+  assert.ok(validate(base))
+  assert.ok(!validate({ ...base, colour: 'red' }), 'unknown field in 1.0')
+  assert.ok(validate({ ...base, version: '1.3', colour: 'red' }), 'unknown field in 1.3')
+  assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
+  assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')
+  assert.ok(validate({ ...base, extensions: { mine: { anything: [1, 2] } } }))
+}
+
+/** Every file in a folder, by its path inside it. */
+function folderFiles(dir: string, root = dir): Record<string, Uint8Array> {
+  const out: Record<string, Uint8Array> = {}
+  for (const name of readdirSync(dir).sort()) {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) Object.assign(out, folderFiles(path, root))
+    else out[relative(root, path).split('\\').join('/')] = new Uint8Array(readFileSync(path))
+  }
+  return out
+}
+
+/** Numbers to 9 decimals, so float noise in computed vectors doesn't churn the snapshot. */
+function rounded(v: unknown): unknown {
+  if (typeof v === 'number') {
+    const r = Math.round(v * 1e9) / 1e9
+    return Object.is(r, -0) ? 0 : r
+  }
+  if (Array.isArray(v)) return v.map(rounded)
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rounded(x)]))
+  }
+  return v
+}
+
+/** What Spoolmark makes of a sample folder, zipped as a `.spoolmark` file. */
+function openSample(dir: string): Json {
+  const files = folderFiles(dir)
+  delete files['expected.json']
+  const project = JSON.parse(strFromU8(files['project.json']!)) as Json
+  const validAgainstSchema = validate(project) === true
+  let opened: SpoolmarkProject
+  try {
+    opened = readProjectBytes(zipSync(files))
+  } catch (e) {
+    return { validAgainstSchema, opens: false, error: (e as Error).message }
+  }
+  const written = unzipSync(packProject(opened))
+  return {
+    validAgainstSchema,
+    opens: true,
+    entries: Object.keys(written).sort(),
+    project: rounded(JSON.parse(strFromU8(written['project.json']!))),
+  }
+}
+
+const samples = readdirSync(samplesDir).filter((n) => statSync(join(samplesDir, n)).isDirectory())
+assert.ok(samples.length >= 10, 'sample folders found')
+for (const name of samples) {
+  const dir = join(samplesDir, name)
+  const expectedPath = join(dir, 'expected.json')
+  const actual = openSample(dir)
+  if (update || !existsSync(expectedPath)) {
+    writeFileSync(expectedPath, JSON.stringify(actual, null, 2) + '\n')
+    continue
+  }
+  assert.deepEqual(actual, readJson(expectedPath), `sample ${name}`)
+}
+
+// The samples cover what they say they do.
+{
+  const expected = (name: string) => readJson(join(samplesDir, name, 'expected.json'))
+  const stickersOf = (name: string) => (expected(name).project as Json).stickers as Json[]
+  for (const name of ['minimal', 'default-up', 'wrap', 'flush', 'text', 'group', 'extensions', 'missing-image']) {
+    assert.equal(expected(name).validAgainstSchema, true, `${name} passes the schema`)
+  }
+  assert.equal(expected('unknown-minor').validAgainstSchema, true)
+  assert.equal(expected('unknown-minor').opens, true)
+  assert.equal(expected('clamped').validAgainstSchema, false)
+  assert.equal(expected('clamped').opens, true)
+  assert.equal(expected('newer-major').opens, false)
+  assert.deepEqual(stickersOf('minimal')[0]!.up, [0, 1, 0])
+  assert.deepEqual(stickersOf('missing-image').map((s) => s.id), ['kept'])
+  assert.equal((expected('missing-image').project as Json).modelFile, undefined)
+  assert.deepEqual(stickersOf('clamped').map((s) => s.id), ['big', 'off'])
+  assert.equal(stickersOf('group').find((s) => s.id === 'c')!.groupId, undefined)
+  assert.equal(stickersOf('clamped')[0]!.text, undefined)
+  assert.deepEqual(
+    (expected('extensions').project as Json).extensions,
+    readJson(join(samplesDir, 'extensions', 'project.json')).extensions,
+  )
+}
+
+console.log(`projectSchema tests passed (${samples.length} samples)`)

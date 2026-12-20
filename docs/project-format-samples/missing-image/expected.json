@@ -1,0 +1,62 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "project.json"
+  ],
+  "project": {
+    "format": "spoolmark",
+    "version": "1.0",
+    "slicerTarget": "orca",
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "id": "white",
+        "name": "White",
+        "color": "#FFFFFF",
+        "source": "manual"
+      },
+      {
+        "id": "black",
+        "name": "Black",
+        "color": "#1A1A1A",
+        "source": "manual"
+      }
+    ],
+    "modelName": "cube.stl",
+    "printUp": null,
+    "stickers": [
+      {
+        "id": "kept",
+        "name": "Sticker 1",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 12,
+        "heightMm": 12,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      }
+    ]
+  }
+}

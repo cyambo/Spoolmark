@@ -1,0 +1,108 @@
+{
+  "format": "spoolmark",
+  "version": "1.0",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "top",
+      "name": "On the top face",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 10,
+      "heightMm": 10
+    },
+    {
+      "id": "front",
+      "name": "On the front face",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        -10,
+        10
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "widthMm": 10,
+      "heightMm": 10
+    },
+    {
+      "id": "side",
+      "name": "On the right face",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        10,
+        0,
+        10
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "widthMm": 10,
+      "heightMm": 10
+    },
+    {
+      "id": "almost",
+      "name": "Up almost along the normal",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        10,
+        0,
+        10
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        1,
+        0.05,
+        0
+      ],
+      "widthMm": 6,
+      "heightMm": 6
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  }
+}

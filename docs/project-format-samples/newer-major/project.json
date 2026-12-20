@@ -1,0 +1,17 @@
+{
+  "format": "spoolmark",
+  "version": "2.0",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": []
+}

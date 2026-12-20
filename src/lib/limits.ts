@@ -14,3 +14,17 @@ export const MAX_MIX_COLORS = 32
  * and its colour match alike.
  */
 export const PRINT_ALPHA_MIN = 24
+
+/**
+ * Ranges of sticker settings, shared by the sticker editor's sliders and the
+ * project reader, which clamps a file's values to them (docs/project-format.md).
+ */
+/** Project's Edge cut-off (`wrapDeg`), degrees. */
+export const WRAP_DEG_MIN = 45
+export const WRAP_DEG_MAX = 180
+/** Detail: the size of one colour cell (`cellMm`), mm. */
+export const CELL_MM_MIN = 0.1
+export const CELL_MM_MAX = 2
+/** Flush depth (`insetMm`), mm. */
+export const INSET_MM_MIN = 0.2
+export const INSET_MM_MAX = 2

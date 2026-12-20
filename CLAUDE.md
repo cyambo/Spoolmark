@@ -143,7 +143,12 @@ work changes, start a new branch with a new name.
   `.spoolmark` file, written for other tools to implement. Any change to what
   a project file holds or how it is read (a new, renamed or removed field, a
   new default, a change to the zip layout or to how stickers are placed)
-  updates that page in the same change. `FORMAT_VERSION` in `projectFile.ts`
+  updates that page in the same change, and with it the JSON Schema
+  (`docs/project-format.schema.json`, whose field lists close a file to the
+  fields of its version) and the samples in `docs/project-format-samples/`
+  (add one for a new field, and rewrite their `expected.json` as their README
+  says). `projectSchema.test.ts` fails when the three disagree with the code.
+  `FORMAT_VERSION` in `projectFile.ts`
   is `"<major>.<minor>"`: a new optional field with a default raises the
   minor; renaming, removing or changing the meaning of a field raises the
   major, and needs a migration from every released major version.

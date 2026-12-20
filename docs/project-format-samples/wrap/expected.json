@@ -1,0 +1,83 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "model/cylinder.stl",
+    "project.json"
+  ],
+  "project": {
+    "format": "spoolmark",
+    "version": "1.0",
+    "slicerTarget": "bambu",
+    "baseFilamentId": "white",
+    "filaments": [
+      {
+        "id": "white",
+        "name": "White",
+        "color": "#FFFFFF",
+        "source": "manual"
+      },
+      {
+        "id": "black",
+        "name": "Black",
+        "color": "#1A1A1A",
+        "source": "manual"
+      },
+      {
+        "id": "red",
+        "name": "Red",
+        "color": "#C62828",
+        "source": "manual",
+        "td": 1.5,
+        "material": "PLA",
+        "brand": "Generic"
+      }
+    ],
+    "modelName": "cylinder.stl",
+    "printUp": [
+      0,
+      0,
+      1
+    ],
+    "layerHeightMm": 0.12,
+    "mixSublayers": true,
+    "modelFile": {
+      "path": "model/cylinder.stl",
+      "type": "model/stl"
+    },
+    "stickers": [
+      {
+        "id": "band",
+        "name": "Band",
+        "position": [
+          0,
+          -15,
+          20
+        ],
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "widthMm": 40,
+        "heightMm": 10,
+        "mapping": "wrap",
+        "noWrapBack": true,
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.6,
+        "maxColors": 4,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      }
+    ]
+  }
+}
