@@ -179,8 +179,9 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
               min={0.1}
               max={Infinity}
               slider={{
-                min: (size[i] / scale) * SLIDER_SCALE_MIN,
-                max: (size[i] / scale) * SLIDER_SCALE_MAX,
+                // A flat model has no extent on one axis; the log slider needs a positive range.
+                min: Math.max(size[i] / scale, 0.1) * SLIDER_SCALE_MIN,
+                max: Math.max(size[i] / scale, 0.1) * SLIDER_SCALE_MAX,
                 step: 0.1,
                 log: true,
               }}

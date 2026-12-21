@@ -285,7 +285,7 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   const brightness = edit.getByRole('spinbutton', { name: /Brightness/ })
   await brightness.fill('40')
   await brightness.press('Enter')
-  await edit.getByRole('tab', { name: 'Color' }).click()
+  await edit.getByRole('tab', { name: /^Color/ }).click()
   await expect(edit.getByRole('spinbutton', { name: /Brightness/ })).toHaveCount(0)
   const warmth = edit.getByRole('spinbutton', { name: /Warmth/ })
   await warmth.fill('25')
@@ -323,6 +323,53 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   await expect(nozzle.getByRole('button', { name: '0.4 mm' })).toHaveAttribute('aria-pressed', 'true')
   await menuCommand(page, 'Edit', 'Redo')
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
+
+test('Edit image turns the picture, sets a preset, saves one and drops a color', async ({ page }) => {
+  // Two Done presses, each reprojecting the sticker on CI's software WebGL.
+  test.slow()
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  type Probe = { __spoolmark: { getStickers(): { adjust?: Record<string, number>; width: number; height: number }[] } }
+  const stickers = () => page.evaluate(() => (globalThis as unknown as Probe).__spoolmark.getStickers())
+  const edit = page.getByRole('dialog', { name: 'Edit image' })
+
+  // A 16:9 crop, then a quarter turn: the box turns with the picture, so the sticker comes out 9:16.
+  await page.getByRole('button', { name: 'Edit image…' }).click()
+  await edit.getByRole('tab', { name: 'Crop' }).click()
+  await edit.getByRole('button', { name: '16:9' }).click()
+  await edit.getByRole('button', { name: /Rotate right/ }).click()
+  await expect(edit.getByRole('button', { name: '9:16' })).toHaveAttribute('aria-pressed', 'true')
+  // A preset sets the sliders; Save preset keeps them under a name.
+  await edit.getByRole('tab', { name: 'Presets' }).click()
+  await edit.getByRole('button', { name: 'Mono', exact: true }).click()
+  await expect(edit.getByRole('button', { name: 'Mono', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await edit.getByRole('textbox', { name: 'Preset name' }).fill('My gray')
+  await edit.getByRole('button', { name: 'Save preset' }).click()
+  await expect(edit.getByRole('button', { name: 'My gray', exact: true })).toBeVisible()
+  await edit.getByRole('tab', { name: /^Color/ }).click()
+  await expect(edit.getByRole('spinbutton', { name: /Saturation/ })).toHaveValue('-100')
+  await edit.getByRole('button', { name: 'Done' }).click()
+  await expect(edit).toBeHidden()
+  await expect
+    .poll(async () => (await stickers()).map((s) => Math.round((s.width / s.height) * 100) / 100))
+    .toEqual([0.56])
+  expect((await stickers())[0]!.adjust).toEqual({ saturation: -100 })
+
+  // The saved preset is there next time; Drop color drops the color clicked.
+  await page.getByRole('button', { name: 'Edit image…' }).click()
+  await edit.getByRole('tab', { name: 'Presets' }).click()
+  await expect(edit.getByRole('button', { name: 'My gray', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await edit.getByRole('tab', { name: 'Drop color' }).click()
+  await edit.getByLabel('Preview of the edited image').click({ position: { x: 4, y: 4 } })
+  await edit.getByRole('button', { name: 'Everywhere' }).click()
+  await expect(edit.getByText(/Drops \d+% of the image/)).toBeVisible()
+  await edit.getByRole('button', { name: 'Done' }).click()
+  await expect(edit).toBeHidden()
+  await expect(page.locator('p.status')).toContainText('color dropped')
   expect(errors).toEqual([])
 })
 

@@ -346,8 +346,11 @@ channel `v` in 0 … 255:
 4. **Vibrance**: the same with `1 + vibrance · (1 − s)`, where `s` is the
    pixel's (max − min) / max, so muted colors change most.
 
-The final channels are rounded and clamped to 0 … 255. Crop in Edit image
-isn't stored: it cuts the image itself, so `imageFile` holds the cropped image.
+The final channels are rounded and clamped to 0 … 255. Crop, Rotate, Flip and
+Drop color in Edit image aren't stored: they change the image itself, so
+`imageFile` holds the cropped, turned image with the dropped color
+transparent, and `width` and `height` are already its new size. Presets
+aren't stored either: they only set the `adjust` values.
 
 ## Example
 
