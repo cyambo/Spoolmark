@@ -153,7 +153,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             orientation). Type a new width, depth or height, or a <strong>Scale (%)</strong>, and
             press <kbd>Enter</kbd> to resize the whole model evenly, or step one by 1 with its ▲ ▼
             buttons or the arrow keys (<kbd>Shift</kbd> for 10). Clicking a number also opens a
-            slider from 10 % to 1000 % of the file's size, applied when you let go; <strong>100 %</strong> puts it back to the size in the file. Size matters: the
+            slider from 10 % to 1000 % of the file's size, applied when you let go; <strong>Reset</strong> puts it back to 100 %, the size in the file. Size matters: the
             nozzle, sticker Detail and heights are real millimeters, so a smaller model gets fewer
             color cells per sticker and finer features become harder to print. Stickers move and
             resize with the model, so each stays where it was; thicknesses and Detail stay as they

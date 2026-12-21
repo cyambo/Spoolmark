@@ -214,9 +214,9 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
           className="btn ghost"
           disabled={scale === 1}
           onClick={() => store.setModelScale(1)}
-          title="Back to the size in the file"
+          title="Back to 100 %, the size in the file"
         >
-          100 %
+          Reset
         </button>
       </div>
       {over.length > 0 && store.printer && (
