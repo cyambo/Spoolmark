@@ -2,7 +2,7 @@ import { bedTabLabel } from './lib/bedTab'
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { defaultStickerSize } from './lib/loadModelGeometry'
-import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
@@ -11,6 +11,7 @@ import type { SetupNext } from './components/SetupDialog'
 import {
   ExampleGallery,
   HelpDialog,
+  LazyPart,
   PreferencesDialog,
   PrintPhotoPanel,
   SetupDialog,
@@ -464,15 +465,15 @@ export default function App() {
         onThemePreference={theme.setPreference}
       />
       {exampleSession.example ? (
-        <Suspense fallback={null}>
+        <LazyPart>
           <PrintPhotoPanel
             key={exampleSession.example.id}
             example={exampleSession.example}
             onClose={exampleSession.close} />
-        </Suspense>
+        </LazyPart>
       ) : null}
       {galleryLoaded && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <ExampleGallery
             open={galleryOpen}
             onClose={closeGallery}
@@ -483,15 +484,15 @@ export default function App() {
                 : null
             }
           />
-        </Suspense>
+        </LazyPart>
       )}
       {preferencesLoaded && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <PreferencesDialog open={preferencesOpen} onClose={closePreferences} />
-        </Suspense>
+        </LazyPart>
       )}
       {helpLoaded && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <HelpDialog
             open={helpOpen}
             topic={helpTopic}
@@ -499,11 +500,11 @@ export default function App() {
             onStartTour={startTour}
             onStartSetup={startSetup}
           />
-        </Suspense>
+        </LazyPart>
       )}
       <AlphaNotice onDone={onNoticeDone} />
       {setupLoaded && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <SetupDialog
             open={setupOpen}
             store={store}
@@ -511,12 +512,12 @@ export default function App() {
             onHelp={openHelp}
             onClose={closeSetup}
           />
-        </Suspense>
+        </LazyPart>
       )}
       {tourLoaded && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <Tour open={tourOpen} onClose={closeTour} />
-        </Suspense>
+        </LazyPart>
       )}
       {(['left', 'right'] as const).map((side) => (
         <div

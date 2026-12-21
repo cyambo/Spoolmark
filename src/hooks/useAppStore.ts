@@ -1443,6 +1443,8 @@ export function useAppStore() {
           cut = { dataUrl: await cropImageDataUrl(sticker.imageDataUrl, rect), fw: rect.sw / w, fh: rect.sh / h }
         }
       }
+      // Done with nothing changed isn't an edit: no undo step, no status.
+      if (!cut && JSON.stringify(adjust ?? null) === JSON.stringify(normalizeAdjust(sticker.adjust) ?? null)) return
       commitStickers((prev) => {
         const ids = new Set(groupMemberIds(prev, id))
         return prev.map((s) =>

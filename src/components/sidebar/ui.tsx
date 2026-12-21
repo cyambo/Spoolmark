@@ -371,8 +371,15 @@ export function StepperNumber({
       </svg>
     </button>
   )
+  // Esc closes the slider and nothing else: left alone it would also cancel a
+  // dialog around the field (Edit image) and throw its edits away.
+  const closeOnEscape = (e: KeyboardEvent<HTMLInputElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setOpen(false)
+  }
   const arrowKeys = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Escape') setOpen(false)
+    if (e.key === 'Escape' && open) closeOnEscape(e)
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
     onStart?.()
@@ -456,7 +463,7 @@ export function StepperNumber({
             value={toTick(slider, shown)}
             onPointerDown={applyOnCommit ? undefined : onStart}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setOpen(false)
+              if (e.key === 'Escape') closeOnEscape(e)
               else if (SLIDER_KEYS.has(e.key) && !applyOnCommit) onStart?.()
             }}
             onChange={(e) => {

@@ -3251,3 +3251,17 @@ button.colour-pick-card:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.lazy-load-failed {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--panel-bg, #fff);
+  color: inherit;
+  border: 1px solid currentColor;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
