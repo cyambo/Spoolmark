@@ -141,12 +141,28 @@ work changes, start a new branch with a new name.
   is Y-up (`modelUpAxis`). The 3MF prints file +Z up unless a print
   orientation is set (`effectivePrintUp`). The camera never moves: changing
   the view rotates the model group (`viewOrientation.ts`).
-- **Anything new kept in `localStorage`** goes into the settings backup:
-  add its key to a group in `settingsBackup.ts` (read, write to file, parse,
-  describe, restore) and to `docs/settings-backup.md` and its schema, raising
-  the backup's version as the project format's is raised.
+- **Anything kept in `localStorage` that is added, changed or removed** goes
+  through the settings backup (File › Back up all settings and Restore
+  settings…). This covers a new key, a renamed or removed key, a new, removed
+  or renamed value inside a key, a new default, and a change to what a value
+  means, and also any other setting, preference, saved list or layout choice
+  a user would expect to move to a new browser. For each:
+  - add or update its key in a group in `settingsBackup.ts` (read, write to
+    file, parse with defaults, describe for the Restore box, restore) and in
+    `docs/settings-backup.md` and its schema (`docs/settings-backup.schema.json`)
+  - raise the backup's `SETTINGS_VERSION` as the project format's is raised: a
+    new optional field raises the minor, a rename, removal or change of meaning
+    raises the major and needs a migration; older backups must still restore
+  - a restore must leave the app consistent: anything that refers to restored
+    data (stickers that name a filament, the object filament, the selected
+    printer) still has to resolve
+  - update `settingsBackup.test.ts` (a round trip, and a backup from the
+    version before) and the help text for File › Back up all settings /
+    Restore settings…
   `settingsBackup.test.ts` fails on a `spoolmark-*` / `spoolmark.*` key that
-  no group holds.
+  no group holds. A setting kept elsewhere (the project, IndexedDB) is not in
+  the backup: say so in `docs/settings-backup.md` when it could be mistaken for
+  one.
 - **New settings** that change matching or export go into the project
   (`buildProject` / `openProject` in `useAppStore.ts`, written by
   `projectToJson` and parsed with defaults in `projectFile.ts`), and into the
