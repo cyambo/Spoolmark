@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import type { ThemePreference } from '../hooks/useTheme'
+import { desktopBridge, runMenuCommand, toDesktopMenus } from '../lib/desktopMenu'
 import { shortcut } from '../lib/shortcuts'
 import {
   applyBrowserLayout,
@@ -268,9 +269,26 @@ export function AppMenu({
     },
   ]
 
+  // In the desktop app the OS shows these menus, so the page doesn't.
+  const desktop = desktopBridge()
+  const sent = useRef('')
+  useEffect(() => {
+    if (!desktop) return
+    window.spoolmarkMenuCommand = (id) => {
+      // An open dialog covers the in-page menus; the OS menu must wait too.
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return
+      runMenuCommand(menus, id, (href) => window.open(href, '_blank', 'noreferrer'))
+    }
+    const data = toDesktopMenus(menus)
+    const json = JSON.stringify(data)
+    if (json === sent.current) return
+    sent.current = json
+    desktop.setMenus(data)
+  })
+
   return (
     <>
-      <MenuBar menus={menus} />
+      {!desktop && <MenuBar menus={menus} />}
       <input
         ref={modelInput}
         type="file"

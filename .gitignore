@@ -29,3 +29,6 @@ testdata/
 # Playwright
 test-results/
 playwright-report/
+
+# Desktop app installers
+desktop/release/

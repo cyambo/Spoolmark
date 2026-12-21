@@ -32,6 +32,8 @@ export interface BugReportInfo {
   tagReader?: boolean
   /** Preferences › Google Fonts; missing = on. */
   googleFonts?: boolean
+  /** The desktop app, not a browser; missing = browser. */
+  desktop?: boolean
   /** Slicers hidden in Preferences. */
   hiddenSlicers?: readonly string[]
   location: string
@@ -43,6 +45,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `App build: ${info.commit}`,
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
+    ...(info.desktop ? ['Desktop app: yes'] : []),
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}, tag reader ${info.tagReader ? 'on' : 'off'}`,
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,

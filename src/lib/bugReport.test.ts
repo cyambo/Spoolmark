@@ -21,6 +21,8 @@ assert.equal(url.searchParams.get('template'), 'bug_report.yml')
 const diag = url.searchParams.get('diagnostics') ?? ''
 assert.equal(diag, bugReportDiagnostics(info))
 assert.match(diag, /App version: 0\.1\.0\+abc1234/)
+assert.match(bugReportDiagnostics({ ...info, desktop: true }), /Desktop app: yes/)
+assert.doesNotMatch(diag, /Desktop app/)
 assert.match(diag, /App build: abc1234/)
 assert.match(diag, /Browser: TestBrowser\/1\.0 & co/)
 assert.match(diag, /Slicer target: orca/)

@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- A prototype desktop app (`desktop/`, built from source) with the menus in the operating system's menu bar.
 - A gentler first visit: one short welcome card offers **See a demo** (a mug with three logo badges and some text, mixed from cyan, magenta, yellow and white, loaded in one click) or **Open my model**. The setup and the tour no longer open by themselves; they stay in Help, and the demo offers the tour.
 - **View › Print preview** shows the stickers as your nozzle and layer height are likely to print them: detail, gaps and color areas narrower than one line are lost or take the neighboring color, and Thickness or Flush depth rounds to whole layers. It is an estimate of the stickers only, and it changes the view, not the exports.
 - **Relief** (Height section, On top stickers): the top follows the image's brightness, white at the full Thickness and black at a **Base**, with **Invert**, read from the sticker's own brightness or from a separate **Grayscale image**. It works with Project and Wrap, mixes, Chamfer and stacking, and is saved in the project (format 1.2).

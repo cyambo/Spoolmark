@@ -1,0 +1,61 @@
+{
+  "name": "spoolmark-desktop",
+  "productName": "Spoolmark",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Spoolmark as a desktop app (prototype)",
+  "author": "Spoolmark",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "npm --prefix .. run build && electron .",
+    "dist": "npm --prefix .. run build && electron-builder --publish never"
+  },
+  "build": {
+    "appId": "com.spoolmark.desktop",
+    "publish": null,
+    "productName": "Spoolmark",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "menuTemplate.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "dist"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.graphics-design"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Graphics"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
