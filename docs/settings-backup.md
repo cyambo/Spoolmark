@@ -11,6 +11,16 @@ step with it; `src/lib/settingsBackup.test.ts` checks a written backup
 against the schema, and fails when the app keeps a setting in `localStorage`
 that no group below holds.
 
+## Related formats
+
+Spoolmark has three file formats, each with its own version, specification and
+JSON Schema:
+
+- [Project file](project-format.md): a `.spoolmark` zip holding the model, images and
+  stickers, with the filaments they use.
+- [Filament library file](filament-library.md): a JSON list of spools (**My filaments**),
+  and one spool as an OpenPrintTag file.
+
 ## What it holds, and what it doesn't
 
 Everything Spoolmark keeps in `localStorage`: Preferences and the theme, the
