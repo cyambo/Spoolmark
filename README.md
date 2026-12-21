@@ -184,7 +184,8 @@ The project file format has its own version, `FORMAT_VERSION` in `src/lib/projec
 1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [0.2.0] — YYYY-MM-DD` and start a new empty `## [Unreleased]` above it.
 2. `npm version minor` (or `patch`). This bumps `package.json` and `package-lock.json`, commits, and tags `v0.2.0`.
 3. `git push --follow-tags`. The deploy then shows `0.2.0`.
-4. Optionally, make a GitHub Release from the tag with that changelog section as its notes.
+4. Check that the **Publish container image** workflow succeeded for the tag. It publishes `ghcr.io/cyambo/spoolmark` (`:latest` and `:<version>`). After the first release, open the package under the repo's **Packages** and set its visibility to **Public**, or nobody can pull it. Then try `docker run --rm -p 8080:8080 ghcr.io/cyambo/spoolmark:latest`.
+5. Optionally, make a GitHub Release from the tag with that changelog section as its notes.
 
 ## Notes
 
