@@ -93,7 +93,9 @@ work changes, start a new branch with a new name.
     `stickerWrap.ts` and `surfaceGraph.ts` (Wrap, by geodesics),
     `projectionPolicy.ts`, `stickerFrame.ts` (On top / Flush heights).
   - Stacking and shells: `stickerStack.ts` (overlaps, lift, the resolved
-    filament stack), `projectedStickers.ts` (shell meshes), `cellSplits.ts`.
+    filament stack), `projectedStickers.ts` (shell meshes), `cellSplits.ts`,
+    `stickerRelief.ts` (Relief: heights from brightness or a grayscale map;
+    they drive the same per-vertex top drops as the chamfer).
   - Color: `color.ts` (mix palette, OKLab matching with TD),
     `cellColors.ts` (Smoothing, Remove specks), `colorPins.ts`,
     `mixLayers.ts` (which mixes a shell's layers can print),
