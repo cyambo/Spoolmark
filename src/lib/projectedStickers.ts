@@ -11,6 +11,7 @@ import {
   stickerLifts,
   type StickerRiser,
   loadImageData,
+  loadStickerReliefHeights,
   sampleImageData,
   type ResolvedStackLayer,
 } from './stickerStack'
@@ -28,6 +29,7 @@ import {
   type ProjectionTarget,
 } from './stickerProjection'
 import { PRINT_ALPHA_MIN } from './limits'
+import { stickerHasRelief } from './stickerRelief'
 
 /**
  * Alpha masks by (image, grid, threshold), least recently used first. The
@@ -134,6 +136,12 @@ export type PreviewPatchOptions = {
    * Used only with that mask.
    */
   splits?: CellSplits | null
+  /**
+   * The sticker's Relief heights per cell, from the same resolved layer as
+   * `cellMask`. Without them (before the layer arrives, or a ghost) they are
+   * read from the image, the same way.
+   */
+  relief?: Float32Array | null
 }
 
 /**
@@ -182,11 +190,23 @@ export async function buildProjectedPreviewParts(
     }
   }
   const printed = (i: number) => !mask || mask[i].alpha >= PRINT_ALPHA_MIN
-  // A raise chamfer slopes the top the viewer draws; an inset's is under the
-  // surface.
+  // Relief heights: the layer's, or read from the image.
+  let relief: Float32Array | null = null
+  if (stickerHasRelief(sticker)) {
+    relief = options?.relief?.length === field.gridW * field.gridH ? options.relief : null
+    if (!relief) {
+      try {
+        relief = await loadStickerReliefHeights(sticker, field)
+      } catch {
+        relief = null
+      }
+    }
+  }
+  // A raise chamfer slopes the top the viewer draws, and a relief shapes it;
+  // an inset's chamfer is under the surface.
   let vertexDrop: Float32Array | undefined
-  if (mask && stickerChamfer(sticker)?.side === 'outer') {
-    vertexDrop = shellChamferFor(field, sticker, printed, 'edge')?.drop
+  if (mask && (stickerChamfer(sticker)?.side === 'outer' || relief)) {
+    vertexDrop = shellChamferFor(field, sticker, printed, 'edge', relief)?.drop
   }
   // Only the cells that print get a top, as in the export: a clear cell drawn
   // as an invisible top beside a printed one hid nothing, but let the
@@ -268,8 +288,9 @@ export function chamferForCells(
   field: ProjectionField,
   sticker: Parameters<typeof shellChamferFor>[1],
   mixOfCell: Int16Array,
+  relief?: ArrayLike<number> | null,
 ): ShellChamfer | null {
-  return shellChamferFor(field, sticker, (i) => mixOfCell[i] >= 0)
+  return shellChamferFor(field, sticker, (i) => mixOfCell[i] >= 0, 'none', relief)
 }
 
 /**
@@ -362,12 +383,13 @@ export async function buildProjectedTexturedShell(
     const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     const cells = Int16Array.from(mask, (m) => (m.alpha >= PRINT_ALPHA_MIN ? 0 : -1))
-    const chamfer = chamferForCells(field, sticker, cells)
+    const relief = await loadStickerReliefHeights(sticker, field)
+    const chamfer = chamferForCells(field, sticker, cells, relief)
     return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
   }
 
   const { indices, lifts } = assignmentsForLayer(layer)
-  const chamfer = chamferForCells(layer.field, sticker, indices)
+  const chamfer = chamferForCells(layer.field, sticker, indices, layer.relief)
   return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
 }
 
@@ -381,6 +403,6 @@ export function buildMixPartsFromResolvedLayer(
 ): Map<number, THREE.BufferGeometry> {
   const { indices, lifts } = assignmentsForLayer(layer)
   const { inner, outer } = shellOffsets(layer.sticker)
-  const chamfer = chamferForCells(layer.field, layer.sticker, indices)
+  const chamfer = chamferForCells(layer.field, layer.sticker, indices, layer.relief)
   return shellsByMix(layer.field, indices, lifts, inner, outer, chamfer, undefined, layerSplits(layer))
 }

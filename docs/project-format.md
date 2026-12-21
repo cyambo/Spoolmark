@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.1
+# The Spoolmark project file, format 1.2
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -20,7 +20,7 @@ same change.
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
   required fields, the types, the ranges in the tables below and, in a 1.0
-  or 1.1 file, that nothing lies outside the format's fields (as of that
+  1.1 or 1.2 file, that nothing lies outside the format's fields (as of that
   version) and `extensions`. A file of a later 1.x minor version may hold
   fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
@@ -43,7 +43,7 @@ holding `project.json` and the model and images as files:
 ```
 project.json        the project (below)
 model/<name>        the model file exactly as it was loaded (STL, OBJ or 3MF)
-images/<n>.<ext>    sticker images, numbered from 0
+images/<n>.<ext>    sticker images and relief height maps, numbered from 0
 ```
 
 - The model's entry name is the original file name, with any folder dropped
@@ -87,7 +87,7 @@ opens are always the zip. Early plain-JSON `.spoolmark.json` files don't open.
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.1"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.2"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -105,6 +105,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | --- | --- |
 | 1.0 | First public format. |
 | 1.1 | `adjust` gains `exposure`, `highlights`, `shadows`, `blackPoint`, `fade`, `vibrance`, `warmth` and `tint` (the Edit image dialog's sliders). A 1.0 reader opens the file and ignores them, so the image's colors read as if those sliders were at 0. |
+| 1.2 | New sticker field `relief`: an On top sticker's height follows the image's brightness. A 1.1 reader opens the file and ignores it, so the sticker reads as flat at its `raiseMm`. |
 
 ## Extensions
 
@@ -309,6 +310,7 @@ rounded.
 | `raiseMm` | number, 0.1 … 3 | `0.4` | On top **Thickness**, in mm. Also the thickness colors are matched for. 0 or less reads as the default. |
 | `insetMm` | number, 0.2 … 2 | `0.6` | **Flush depth**, in mm. Used only when `mode` is `inset`, but kept either way. |
 | `chamferMm` | number, 0 … 3 | none | **Chamfer**: bevel width along the outline, in mm. |
+| `relief` | `{ source, imageFile?, invert?, baseMm? }` | none | **Relief** (On top only; a Flush sticker ignores it). The sticker's top follows a grayscale map instead of one flat height: white stands at `raiseMm`, black at `baseMm`. `source` is `"luminance"` (the sticker's own brightness, after the `adjust` sliders and `smoothing`) or `"image"` (a separate grayscale image: `imageFile`, a file ref like the sticker's, stretched over the sticker's whole width and height; clear pixels count as black). Any other source, or `"image"` without a readable `imageFile`, drops the whole `relief`. `invert: true` makes dark high. `baseMm`: number, 0.05 … 3, default `0.2`, kept at least 0.05 mm under `raiseMm` when read. New in 1.2. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
 | `maxColors` | whole number, 1 … 32 | `8` | **Mix colors**: most colors the match may use. |
 | `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed color cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |
@@ -379,7 +381,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.1",
+  "version": "1.2",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

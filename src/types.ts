@@ -113,6 +113,27 @@ export interface ImageAdjust {
   fade?: number
 }
 
+/**
+ * Relief: an On top sticker's height follows a grayscale map instead of one
+ * flat thickness. White is the full Thickness, black is `baseMm`.
+ */
+export interface StickerRelief {
+  /**
+   * Where the heights come from: the sticker's own brightness, or a separate
+   * grayscale image (`imageDataUrl`) stretched over the sticker.
+   */
+  source: 'luminance' | 'image'
+  /**
+   * `image` source: the height map as a data URL. It follows the sticker's
+   * flips, turns and crops, so it stays lined up with the picture.
+   */
+  imageDataUrl?: string
+  /** Dark is high, light is low. Missing = light is high. */
+  invert?: boolean
+  /** Height (mm) where the map is black. Missing = DEFAULT_RELIEF_BASE_MM. */
+  baseMm?: number
+}
+
 export interface Sticker {
   id: string
   name: string
@@ -139,6 +160,11 @@ export interface Sticker {
    * Missing or 0 = square edges.
    */
   chamferMm?: number
+  /**
+   * Relief (On top only): the top follows the image's brightness, from
+   * `relief.baseMm` (black) up to Thickness (white). Missing = flat.
+   */
+  relief?: StickerRelief
   /**
    * Level top (color / raise): where part of the sticker lies over stickers
    * below it, build the rest up on a riser in the object filament so the

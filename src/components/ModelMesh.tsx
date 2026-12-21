@@ -588,6 +588,7 @@ function ProjectedSticker({
     key: string
     mask: { alpha: number }[]
     splits: CellSplits
+    relief: Float32Array | null
   } | null>(null)
   const resolveLayer = useEffectEvent(() =>
     cachedStickerLayer({
@@ -608,7 +609,7 @@ function ProjectedSticker({
           if (cancelled) return
           const layer = asp ? asPrintedLayer(resolved, asp.nozzleMm) : resolved
           const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= PRINT_ALPHA_MIN ? 255 : 0 }))
-          setPrinted({ key: layerKey, mask, splits: layerSplits(layer) })
+          setPrinted({ key: layerKey, mask, splits: layerSplits(layer), relief: layer.relief ?? null })
         })
         .catch(() => undefined)
     }, LIFT_SETTLE_MS)
@@ -619,6 +620,7 @@ function ProjectedSticker({
   }, [layerKey, asp])
   const cellMask = useLayerCells ? printed?.mask : undefined
   const cellSplits = useLayerCells ? printed?.splits : undefined
+  const cellRelief = useLayerCells ? printed?.relief : undefined
 
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
   // Level top: the riser the sticker sits on, drawn in the model's color.
@@ -640,6 +642,7 @@ function ProjectedSticker({
           lowerLayers,
           cellMask,
           splits: cellSplits,
+          relief: cellRelief,
         })
         if (cancelled) {
           next.patch?.dispose()
@@ -660,7 +663,7 @@ function ProjectedSticker({
       cancelled = true
       for (const g of built) g.dispose()
     }
-  }, [source, shown, ghost, extraOffset, lowerLayers, cellMask, cellSplits])
+  }, [source, shown, ghost, extraOffset, lowerLayers, cellMask, cellSplits, cellRelief])
 
   useEffect(() => () => patch?.dispose(), [patch])
   useEffect(() => () => riser?.dispose(), [riser])

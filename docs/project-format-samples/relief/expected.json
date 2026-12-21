@@ -1,0 +1,140 @@
+{
+  "validAgainstSchema": false,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "images/1.png",
+    "model/cube.stl",
+    "project.json"
+  ],
+  "project": {
+    "format": "spoolmark",
+    "version": "1.2",
+    "slicerTarget": "orca",
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "id": "white",
+        "name": "White",
+        "color": "#FFFFFF",
+        "source": "manual"
+      },
+      {
+        "id": "black",
+        "name": "Black",
+        "color": "#1A1A1A",
+        "source": "manual"
+      }
+    ],
+    "modelName": "cube.stl",
+    "printUp": null,
+    "modelFile": {
+      "path": "model/cube.stl",
+      "type": "model/stl"
+    },
+    "stickers": [
+      {
+        "id": "relief",
+        "name": "Relief",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 12,
+        "heightMm": 12,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 1.2,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "relief": {
+          "source": "luminance",
+          "invert": true,
+          "baseMm": 0.3
+        }
+      },
+      {
+        "id": "map",
+        "name": "Height map",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 10,
+        "heightMm": 10,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.8,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "relief": {
+          "source": "image",
+          "imageFile": {
+            "path": "images/1.png",
+            "type": "image/png"
+          }
+        }
+      },
+      {
+        "id": "bad-relief",
+        "name": "Unknown source",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 8,
+        "heightMm": 8,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.4,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      }
+    ]
+  }
+}

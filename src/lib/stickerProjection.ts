@@ -11,6 +11,7 @@ import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { surfaceGraph } from './surfaceGraph'
 import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
 import { wrapGrid, wrapLayout } from './stickerWrap'
+import { reliefRangeMm, reliefVertexDrops, stickerHasRelief } from './stickerRelief'
 
 export interface ProjectionFrame {
   origin: THREE.Vector3
@@ -1786,12 +1787,18 @@ export function chamferVertexDrops(
  */
 export function shellChamferFor(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'chamferMm'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'chamferMm' | 'relief'>,
   printed: (cell: number) => boolean,
   outside: 'none' | 'edge' = 'none',
+  /**
+   * Relief heights per cell (0 … 1, see stickerRelief) for a sticker that
+   * has one: the top drops to follow them, under the chamfer's own drop.
+   */
+  relief?: ArrayLike<number> | null,
 ): ShellChamfer | null {
   const spec = stickerChamfer(sticker)
-  if (!spec) return null
+  const useRelief = !!relief && stickerHasRelief(sticker)
+  if (!spec && !useRelief) return null
   const { gridW, gridH } = field
   const solid = new Uint8Array(gridW * gridH)
   for (let gy = 0; gy < gridH; gy++) {
@@ -1800,7 +1807,15 @@ export function shellChamferFor(
       if (printed(i) && cellSolid(field, gx, gy)) solid[i] = 1
     }
   }
-  return { drop: chamferVertexDrops(field, solid, spec, outside), side: spec.side }
+  const drop = spec
+    ? chamferVertexDrops(field, solid, spec, outside)
+    : new Float32Array((gridW + 1) * (gridH + 1))
+  if (useRelief) {
+    const heights = reliefVertexDrops(field, relief!, solid, reliefRangeMm(sticker), outside)
+    // The bevel and the relief both lower the top; the deeper one wins.
+    for (let v = 0; v < drop.length; v++) drop[v] = Math.max(drop[v]!, heights[v]!)
+  }
+  return { drop, side: spec?.side ?? 'outer' }
 }
 
 /**

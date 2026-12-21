@@ -1362,6 +1362,22 @@ export function useAppStore() {
     [commitStickers],
   )
 
+  /** Use a separate grayscale image as the sticker's Relief height map. */
+  const setStickerReliefMap = useCallback(
+    async (id: string, file: File) => {
+      const dataUrl = await fileToStickerDataUrl(file)
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      updateSticker(
+        id,
+        { relief: { ...(sticker.relief ?? {}), source: 'image', imageDataUrl: dataUrl } },
+        { record: true },
+      )
+      setStatus('Relief map set')
+    },
+    [updateSticker],
+  )
+
   const replaceStickerImage = useCallback(
     async (id: string, file: File) => {
       const dataUrl = await fileToStickerDataUrl(file)
@@ -1422,7 +1438,13 @@ export function useAppStore() {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
       const next = await flipImageDataUrl(sticker.imageDataUrl, axes)
-      commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
+      // A separate relief map flips with the picture, so it stays lined up.
+      const map = sticker.relief?.imageDataUrl
+      const relief =
+        sticker.relief && map ? { ...sticker.relief, imageDataUrl: await flipImageDataUrl(map, axes) } : undefined
+      commitStickers((prev) =>
+        applyStickerPatch(prev, sticker.id, { imageDataUrl: next, ...(relief ? { relief } : {}) }),
+      )
       setStatus(
         axes.horizontal && axes.vertical
           ? 'Flipped both axes'
@@ -1454,6 +1476,13 @@ export function useAppStore() {
         drop: edit.drop,
         crop: edit.crop,
       })
+      // A separate relief map turns and crops with the picture (the dropped
+      // color is the picture's alone), so it stays lined up.
+      const map = sticker.relief?.imageDataUrl
+      const mapEdit =
+        image && map
+          ? await editImageDataUrl(map, { orient: edit.orient, drop: null, crop: edit.crop })
+          : null
       const sideways = isSideways(edit.orient)
       // Done with nothing changed isn't an edit: no undo step, no status.
       if (!image && JSON.stringify(adjust ?? null) === JSON.stringify(normalizeAdjust(sticker.adjust) ?? null)) return
@@ -1468,6 +1497,7 @@ export function useAppStore() {
             ...s,
             adjust,
             imageDataUrl: image.dataUrl,
+            ...(mapEdit && s.relief?.imageDataUrl ? { relief: { ...s.relief, imageDataUrl: mapEdit.dataUrl } } : {}),
             ...(image.fw < 1 || image.fh < 1 ? croppedStickerSize(turned, image.fw, image.fh) : turned),
           }
         })
@@ -1907,6 +1937,7 @@ export function useAppStore() {
     clearStickers,
     duplicateSticker,
     replaceStickerImage,
+    setStickerReliefMap,
     updateStickerText,
     flipSelectedSticker,
     editStickerImage,

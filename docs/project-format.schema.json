@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://spoolmark.com/schemas/project-format-1.schema.json",
   "title": "Spoolmark project file (project.json), format 1.x",
-  "description": "The project.json inside a .spoolmark zip, as docs/project-format.md specifies it. A file that passes is one a writer may write. Readers are more forgiving: they clamp numbers to the ranges below, drop stickers and filaments they can't use, and ignore fields they don't know, so a file that fails can still open. A 1.0 or 1.1 file may hold only the fields listed here (and anything inside extensions; a 1.0 file only the first three adjust fields); a file of a later 1.x minor version may hold more.",
+  "description": "The project.json inside a .spoolmark zip, as docs/project-format.md specifies it. A file that passes is one a writer may write. Readers are more forgiving: they clamp numbers to the ranges below, drop stickers and filaments they can't use, and ignore fields they don't know, so a file that fails can still open. A 1.0, 1.1 or 1.2 file may hold only the fields listed here that its version defines (and anything inside extensions; a 1.0 file only the first three adjust fields, and `relief` came in 1.2); a file of a later 1.x minor version may hold more.",
   "type": "object",
   "required": [
     "format",
@@ -99,6 +99,22 @@
       },
       "then": {
         "$ref": "#/$defs/projectFields1_1"
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "const": "1.2"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/projectFields1_2"
       }
     },
     {
@@ -306,6 +322,55 @@
           "minimum": 0,
           "maximum": 3
         },
+        "relief": {
+          "type": "object",
+          "description": "Relief (On top only): the top follows the image's brightness, or a separate grayscale image. Format 1.2.",
+          "required": [
+            "source"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "luminance",
+                "image"
+              ]
+            },
+            "invert": {
+              "const": true
+            },
+            "baseMm": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 3
+            },
+            "imageFile": {
+              "$ref": "#/$defs/fileRef"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "const": "image"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "required": [
+                  "imageFile"
+                ],
+                "properties": {
+                  "imageFile": {}
+                }
+              }
+            }
+          ]
+        },
         "levelTop": {
           "const": true
         },
@@ -499,6 +564,44 @@
         }
       }
     },
+    "projectFields1_2": {
+      "type": "object",
+      "description": "Format 1.2 defines no other fields: anything a tool adds goes in extensions.",
+      "propertyNames": {
+        "enum": [
+          "format",
+          "version",
+          "slicerTarget",
+          "baseFilamentId",
+          "filaments",
+          "stickers",
+          "modelName",
+          "modelFile",
+          "printUp",
+          "modelScale",
+          "layerHeightMm",
+          "mixSublayers",
+          "extensions"
+        ]
+      },
+      "properties": {
+        "filaments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filamentFields1_0"
+          }
+        },
+        "stickers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stickerFields1_2"
+          }
+        },
+        "modelFile": {
+          "$ref": "#/$defs/fileRefFields1_0"
+        }
+      }
+    },
     "filamentFields1_0": {
       "type": "object",
       "propertyNames": {
@@ -599,6 +702,101 @@
               "hidden",
               "locked"
             ]
+          }
+        }
+      }
+    },
+    "stickerFields1_2": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "id",
+          "name",
+          "imageFile",
+          "position",
+          "normal",
+          "up",
+          "widthMm",
+          "heightMm",
+          "mapping",
+          "wrapDeg",
+          "noWrapBack",
+          "mode",
+          "raiseMm",
+          "insetMm",
+          "chamferMm",
+          "relief",
+          "levelTop",
+          "maxColors",
+          "cellMm",
+          "smoothing",
+          "speckMm2",
+          "adjust",
+          "colorPins",
+          "solidFilamentId",
+          "groupId",
+          "text",
+          "editor",
+          "extensions"
+        ]
+      },
+      "properties": {
+        "imageFile": {
+          "$ref": "#/$defs/fileRefFields1_0"
+        },
+        "adjust": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "exposure",
+              "brightness",
+              "contrast",
+              "highlights",
+              "shadows",
+              "blackPoint",
+              "fade",
+              "saturation",
+              "vibrance",
+              "warmth",
+              "tint"
+            ]
+          }
+        },
+        "text": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "text",
+              "color",
+              "bold",
+              "fontSource",
+              "fontName"
+            ]
+          }
+        },
+        "editor": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "hidden",
+              "locked"
+            ]
+          }
+        },
+        "relief": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "source",
+              "invert",
+              "baseMm",
+              "imageFile"
+            ]
+          },
+          "properties": {
+            "imageFile": {
+              "$ref": "#/$defs/fileRefFields1_0"
+            }
           }
         }
       }
