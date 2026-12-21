@@ -7,7 +7,7 @@
 export const SIDEBAR_WIDTHS_KEY = 'spoolmark.sidebarWidths'
 /** Open or folded panels and "More" sections: `{ [id]: boolean }`. */
 export const OPEN_SECTIONS_KEY = 'spoolmark.openSections'
-/** "1" once the view controls hint over the 3D view is hidden. */
+/** "0" once the view controls hint over the 3D view is opened, "1" once it is closed again; collapsed until then. */
 export const VIEW_HINT_HIDDEN_KEY = 'spoolmark.viewControlsHidden'
 /** The slicer, printer and setup "Keep all" was pressed for in the too-many-filaments box. */
 export const KEEP_ALL_FILAMENTS_KEY = 'spoolmark-keep-all-filaments'

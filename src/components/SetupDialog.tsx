@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
+import { useExamplesAvailable } from '../hooks/useExamplesAvailable'
 import { useGoogleFontsAllowed, useTagReaderEnabled, useTd1sEnabled } from '../hooks/usePreferences'
 import { isWebSerialSupported } from '../lib/td1s'
 import { resolveObjectFilament } from '../lib/objectFilament'
@@ -46,6 +47,8 @@ export function SetupDialog({
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [index, setIndex] = useState(0)
   const step = STEPS[index]!
+  // Not offered while the gallery is empty: it would open to "No examples yet".
+  const haveExamples = useExamplesAvailable(open)
   // Esc and Skip setup both fall through to the tour, as before the setup existed.
   const nextOnClose = useRef<SetupNext>('tour')
 
@@ -152,9 +155,11 @@ export function SetupDialog({
                   <button type="button" className="btn" onClick={() => finish('model')}>
                     Open a model
                   </button>
-                  <button type="button" className="btn" onClick={() => finish('example')}>
-                    Try an example
-                  </button>
+                  {haveExamples && (
+                    <button type="button" className="btn" onClick={() => finish('example')}>
+                      Try an example
+                    </button>
+                  )}
                 </div>
                 <p className="hint">
                   The tour shows where everything is. You can take it any time from{' '}

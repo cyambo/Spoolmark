@@ -51,8 +51,15 @@ test('first visit: notice, setup, then the tour', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+const ONE_EXAMPLE = JSON.stringify({
+  examples: [{ id: 'demo', title: 'Demo', description: 'A demo.', project: 'demo/demo.spoolmark', photos: [] }],
+})
+
 test('setup: Try an example opens the gallery instead of the tour', async ({ page }) => {
   const errors = watchErrors(page)
+  await page.route('**/examples/manifest.json', (route) =>
+    route.fulfill({ contentType: 'application/json', body: ONE_EXAMPLE }),
+  )
   await page.goto('/')
   await page.getByRole('button', { name: 'Got it' }).click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
@@ -60,6 +67,36 @@ test('setup: Try an example opens the gallery instead of the tour', async ({ pag
   await expect(page.getByRole('dialog', { name: 'Examples' })).toBeVisible()
   await expect(page.locator('dialog.tour[open]')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('spoolmark.tourSeen'))).toBe('1')
+  expect(errors).toEqual([])
+})
+
+test('setup: Try an example is not offered while the gallery is empty', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.route('**/examples/manifest.json', (route) =>
+    route.fulfill({ contentType: 'application/json', body: '{"examples":[]}' }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Got it' }).click()
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('button', { name: 'Take the tour' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open a model' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Try an example' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the Controls box starts collapsed and remembers being opened', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.addInitScript(() => {
+    for (const k of ['spoolmark.alphaNoticeSeen', 'spoolmark.setupSeen', 'spoolmark.tourSeen']) localStorage.setItem(k, '1')
+  })
+  await page.goto('/')
+  const box = page.getByLabel('View controls')
+  await expect(box.getByRole('button', { name: 'Controls' })).toBeVisible()
+  await expect(box.locator('dl')).toHaveCount(0)
+  await box.getByRole('button', { name: 'Controls' }).click()
+  await expect(box.locator('dl')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('View controls').locator('dl')).toBeVisible()
   expect(errors).toEqual([])
 })
 

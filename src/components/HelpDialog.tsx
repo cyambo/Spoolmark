@@ -139,8 +139,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             welcome notice. <strong>Next</strong> going on from the filaments step counts them as
             yours, as <strong>These are my filaments</strong> does. <strong>Skip setup</strong> or{' '}
             <kbd>Esc</kbd> goes straight to the tour. The last step offers{' '}
-            <strong>Take the tour</strong>, <strong>Open a model</strong> or{' '}
-            <strong>Try an example</strong>.
+            <strong>Take the tour</strong>, <strong>Open a model</strong> or, when the Examples
+            gallery has examples, <strong>Try an example</strong>.
           </p>
           <p className="hint">
             <strong>Take the tour</strong> (at the top of this screen) walks through the panels one
@@ -232,9 +232,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             letters are not used.
           </li>
           <li>
-            The <strong>Controls</strong> box at the bottom right of the view sums these up. Click
-            its <strong>Controls</strong> header to collapse it; click again to open it. It
-            remembers which you chose.
+            The <strong>Controls</strong> box at the bottom right of the view sums these up. It starts
+            collapsed: click its <strong>Controls</strong> header to open it, and again to collapse
+            it. It remembers which you chose.
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to

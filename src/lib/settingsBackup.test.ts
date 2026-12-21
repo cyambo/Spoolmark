@@ -24,7 +24,7 @@ import {
   THEME_KEY,
 } from './preferences'
 import { SAVED_PRINTERS_KEY } from './savedPrinters'
-import { OPEN_SECTIONS_KEY, SIDEBAR_WIDTHS_KEY, WELCOME_SEEN_KEY } from './layoutKeys'
+import { OPEN_SECTIONS_KEY, SIDEBAR_WIDTHS_KEY, VIEW_HINT_HIDDEN_KEY, WELCOME_SEEN_KEY } from './layoutKeys'
 import { TOUR_SEEN_KEY } from './tourSeen'
 import { TAG_READER_PORT_KEY } from './tagScanner'
 import {
@@ -126,7 +126,8 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
   assert.deepEqual(settings.layout, {
     panelWidths: { left: 300, right: 420 },
     openPanels: { system: true, export: false },
-    viewControlsHidden: false,
+    // Nothing stored: the Controls box starts collapsed.
+    viewControlsHidden: true,
     keepAllFilaments: null,
     seen: { welcome: true, mobileNotice: false, setup: false, tour: true },
   })
@@ -305,6 +306,8 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.equal(storage.getItem(TOUR_SEEN_KEY), null)
   const layout = readSettings(storage).layout
   assert.equal(layout.viewControlsHidden, true)
+  // Opened once: the key says so, and it reads back as shown.
+  assert.equal(readSettings(memoryStorage({ [VIEW_HINT_HIDDEN_KEY]: '0' })).layout.viewControlsHidden, false)
   applyBrowserPreferences({ tagReaderPort: null }, storage)
   assert.equal(storage.getItem(TAG_READER_PORT_KEY), null)
 }
