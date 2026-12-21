@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { loadImage } from '../../lib/color'
 import {
@@ -102,21 +102,38 @@ export function EditImageDialog({
     }
   }, [imageUrl])
 
-  // Redraw on the next frame, so a fast drag draws only its latest value.
+  // The preview's pixels with the sliders applied, redone only when they change.
+  const shown = useMemo(() => {
+    if (!source) return null
+    const pixels = new Uint8ClampedArray(source.data.data)
+    if (!compare) adjustPixels(pixels, adjust)
+    return new ImageData(pixels, source.data.width, source.data.height)
+  }, [source, adjust, compare])
+
+  // Draw on the next frame, so a fast drag draws only its latest value. What
+  // the crop cuts away is dimmed on the canvas itself.
   useEffect(() => {
     const c = canvas.current
-    if (!c || !source) return
+    if (!c || !shown) return
     const id = requestAnimationFrame(() => {
       const ctx = c.getContext('2d')
       if (!ctx) return
-      c.width = source.data.width
-      c.height = source.data.height
-      const pixels = new Uint8ClampedArray(source.data.data)
-      if (!compare) adjustPixels(pixels, adjust)
-      ctx.putImageData(new ImageData(pixels, source.data.width, source.data.height), 0, 0)
+      c.width = shown.width
+      c.height = shown.height
+      ctx.putImageData(shown, 0, 0)
+      if (isFullCrop(crop)) return
+      const x0 = crop.x * c.width
+      const y0 = crop.y * c.height
+      const x1 = (crop.x + crop.w) * c.width
+      const y1 = (crop.y + crop.h) * c.height
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+      ctx.fillRect(0, 0, c.width, y0)
+      ctx.fillRect(0, y1, c.width, c.height - y1)
+      ctx.fillRect(0, y0, x0, y1 - y0)
+      ctx.fillRect(x1, y0, c.width - x1, y1 - y0)
     })
     return () => cancelAnimationFrame(id)
-  }, [source, adjust, compare])
+  }, [shown, crop])
 
   const imageAspect = source ? source.width / Math.max(1, source.height) : 1
   const ratio = aspectRatioOf(aspectId, imageAspect)
@@ -222,7 +239,7 @@ export function EditImageDialog({
               <canvas ref={canvas} aria-label="Preview of the edited image" />
               {source && (cropping || cropped) && (
                 <div
-                  className={`edit-image-crop${cropped ? ' cropped' : ''}${cropping ? ' active' : ''}`}
+                  className={`edit-image-crop${cropping ? ' active' : ''}`}
                   style={{
                     left: `${crop.x * 100}%`,
                     top: `${crop.y * 100}%`,

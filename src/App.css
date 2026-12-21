@@ -3144,11 +3144,6 @@ button.colour-pick-card:hover {
   pointer-events: auto;
 }
 
-/* The parts cut away are dimmed. */
-.edit-image-crop.cropped {
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
-}
-
 .edit-image-crop:focus-visible {
   outline: 2px solid var(--accent);
 }
