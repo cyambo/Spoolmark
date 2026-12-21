@@ -14,3 +14,6 @@ export const ExampleGallery = lazy(() =>
 export const PrintPhotoPanel = lazy(() =>
   loaders.printPhoto().then((m) => ({ default: m.PrintPhotoPanel })),
 )
+export const EditImageDialog = lazy(() =>
+  loaders.editImage().then((m) => ({ default: m.EditImageDialog })),
+)

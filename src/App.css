@@ -3090,3 +3090,177 @@ button.colour-pick-card:hover {
 .change-seconds .btn {
   padding: 0.2rem 0.5rem;
 }
+
+/* Edit image: a large preview with a crop box, and the sliders beside it. */
+.edit-image-dialog {
+  width: min(760px, calc(100vw - 2rem));
+}
+
+.edit-image-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+}
+
+.edit-image-preview {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  min-width: 0;
+}
+
+/* Checkered behind the canvas, so transparent parts of the image show as such. */
+.edit-image-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  touch-action: none;
+  background: repeating-conic-gradient(var(--line) 0% 25%, var(--field-2) 0% 50%) 50% / 16px 16px;
+}
+
+.edit-image-frame canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(52vh, 520px);
+  width: auto;
+  height: auto;
+}
+
+.edit-image-crop {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  outline: 1px solid rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* Only the Crop tab moves the box; the others just show what is cut away. */
+.edit-image-crop.active {
+  cursor: move;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+/* The parts cut away are dimmed. */
+.edit-image-crop.cropped {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+}
+
+.edit-image-crop:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.edit-image-handle {
+  position: absolute;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  touch-action: none;
+}
+
+.edit-image-handle.corner {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.edit-image-handle.nw { left: -7px; top: -7px; cursor: nwse-resize; }
+.edit-image-handle.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.edit-image-handle.ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.edit-image-handle.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+
+.edit-image-handle.edge {
+  border-radius: 2px;
+}
+
+.edit-image-handle.n,
+.edit-image-handle.s {
+  left: calc(50% - 10px);
+  width: 20px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.edit-image-handle.n { top: -4px; }
+.edit-image-handle.s { bottom: -4px; }
+
+.edit-image-handle.e,
+.edit-image-handle.w {
+  top: calc(50% - 10px);
+  width: 6px;
+  height: 20px;
+  cursor: ew-resize;
+}
+
+.edit-image-handle.e { right: -4px; }
+.edit-image-handle.w { left: -4px; }
+
+.edit-image-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.edit-image-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit-image-tab.on {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+/* A tab whose settings are changed from the start. */
+.edit-image-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.edit-image-panel {
+  display: grid;
+  gap: 0.5rem;
+  min-height: 7.5rem;
+  align-content: start;
+}
+
+.edit-image-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+}
+
+.edit-image-actions {
+  flex-wrap: wrap;
+}
+
+.edit-image-spacer {
+  flex: 1;
+}
+
+.adjust-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 560px) {
+  .edit-image-sliders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

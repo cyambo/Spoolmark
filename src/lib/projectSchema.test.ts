@@ -33,6 +33,7 @@ import { MAX_CHAMFER_MM } from './stickerProjection'
 import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
 import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from './mixLayers'
 import { MODEL_SCALE_MAX, MODEL_SCALE_MIN } from './modelScale'
+import { ADJUST_FIELDS, ADJUST_MAX } from './imageAdjust'
 import type { Sticker } from '../types'
 
 const docs = fileURLToPath(new URL('../../docs/', import.meta.url))
@@ -66,16 +67,19 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.deepEqual(range(sticker.speckMm2), [0, MAX_SPECK_MM2])
   assert.deepEqual(range(top.modelScale), [MODEL_SCALE_MIN, MODEL_SCALE_MAX])
   assert.deepEqual(range(top.layerHeightMm), [MIN_LAYER_HEIGHT_MM, MAX_LAYER_HEIGHT_MM])
+  const adjust = (defs.adjust.properties ?? {}) as Record<string, Json>
+  assert.deepEqual(Object.keys(adjust), ADJUST_FIELDS.map((f) => f.key), 'every slider, in the dialog order')
+  for (const f of ADJUST_FIELDS) assert.deepEqual(range(adjust[f.key]!), [f.min, ADJUST_MAX], f.key)
 
-  // The 1.0 field lists (which close a 1.0 file to other fields) name exactly
-  // the fields the schema describes.
+  // The field lists (which close a 1.0 or 1.1 file to other fields) name
+  // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
-  assert.deepEqual(names(defs.projectFields1_0), keys(schema.properties))
+  assert.deepEqual(names(defs.projectFields1_1), keys(schema.properties))
   assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
-  assert.deepEqual(names(defs.stickerFields1_0), keys(defs.sticker.properties))
+  assert.deepEqual(names(defs.stickerFields1_1), keys(defs.sticker.properties))
   assert.deepEqual(names(defs.fileRefFields1_0), keys(defs.fileRef.properties))
-  const nested = (defs.stickerFields1_0.properties ?? {}) as Record<string, Json>
+  const nested = (defs.stickerFields1_1.properties ?? {}) as Record<string, Json>
   assert.deepEqual(names(nested.adjust), keys(defs.adjust.properties))
   assert.deepEqual(names(nested.text), keys(defs.text.properties))
   assert.deepEqual(names(nested.editor), keys(defs.editor.properties))
@@ -102,7 +106,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     cellMm: 0.2,
     smoothing: 2,
     speckMm2: 0.5,
-    adjust: { brightness: 10, saturation: -20 },
+    adjust: { exposure: -15, brightness: 10, saturation: -20, warmth: 30, fade: 12 },
     levelTop: true,
     chamferMm: 0.4,
     colorPins: { 'a:1.0000': 'b:1.0000' },
@@ -139,11 +143,27 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.equal(typeof (projectToJson(project).stickers as Json[])[0]!.imageDataUrl, 'string')
 }
 
-// The 1.0 field lists close a 1.0 file; a later minor version may add fields.
+// The field lists close a 1.0 or 1.1 file; a later minor version may add fields.
 {
   const base = { format: 'spoolmark', version: '1.0', filaments: [], stickers: [] }
   assert.ok(validate(base))
   assert.ok(!validate({ ...base, colour: 'red' }), 'unknown field in 1.0')
+  assert.ok(!validate({ ...base, version: '1.1', colour: 'red' }), 'unknown field in 1.1')
+  // The sliders beyond Brightness, Contrast and Saturation came in 1.1.
+  const sticker = (adjust: Json) => ({
+    id: 'a',
+    name: 'A',
+    imageFile: { path: 'images/0.png', type: 'image/png' },
+    position: [0, 0, 0],
+    normal: [0, 0, 1],
+    widthMm: 10,
+    heightMm: 10,
+    adjust,
+  })
+  assert.ok(validate({ ...base, stickers: [sticker({ brightness: 10 })] }), errorsOf().join('; '))
+  assert.ok(!validate({ ...base, stickers: [sticker({ exposure: 10 })] }), 'Exposure in 1.0')
+  assert.ok(validate({ ...base, version: '1.1', stickers: [sticker({ exposure: 10, fade: 20 })] }), errorsOf().join('; '))
+  assert.ok(!validate({ ...base, version: '1.1', stickers: [sticker({ fade: -5 })] }), 'Fade below 0')
   assert.ok(validate({ ...base, version: '1.3', colour: 'red' }), 'unknown field in 1.3')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
   assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')

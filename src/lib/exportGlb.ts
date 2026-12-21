@@ -27,7 +27,7 @@ async function buildTexturedSticker(
     throw new Error(`Sticker "${sticker.name}" did not project onto the model`)
   }
 
-  // The image as the sticker's Brightness / Contrast / Saturation leave it.
+  // The image as the sticker's Edit image sliders leave it.
   const imageUrl = await adjustedImageDataUrl(sticker)
   const texture = await new Promise<THREE.Texture>((resolve, reject) => {
     new THREE.TextureLoader().load(

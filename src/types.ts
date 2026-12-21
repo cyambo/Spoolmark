@@ -96,13 +96,21 @@ export interface FilamentMix {
 }
 
 /**
- * Image adjustments, each −100 … 100 (0 or missing = unchanged), applied to
- * the image's pixels before its colors are read (see imageAdjust.ts).
+ * Image adjustments, each −100 … 100 (Fade 0 … 100; 0 or missing = unchanged),
+ * applied to the image's pixels before its colors are read (see imageAdjust.ts).
  */
 export interface ImageAdjust {
+  exposure?: number
   brightness?: number
+  highlights?: number
+  shadows?: number
   contrast?: number
+  blackPoint?: number
   saturation?: number
+  vibrance?: number
+  warmth?: number
+  tint?: number
+  fade?: number
 }
 
 export interface Sticker {
@@ -168,8 +176,8 @@ export interface Sticker {
    */
   smoothing?: number
   /**
-   * Brightness, Contrast and Saturation for the image, before Smoothing and
-   * the match, in the preview and every export. The stored image itself is
+   * The Edit image dialog's sliders (Exposure, Brightness, Contrast and the
+   * rest), applied to the image before Smoothing and the match, in the preview and every export. The stored image itself is
    * never changed. Missing = unadjusted.
    */
   adjust?: ImageAdjust

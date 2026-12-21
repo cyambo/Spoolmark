@@ -272,21 +272,45 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   expect(a).toBeTruthy()
   expect(b).toBe(a)
 
-  // Brightness is saved on the sticker (and its group) and resets.
-  const brightness = page.getByRole('spinbutton', { name: /Brightness/ })
+  // The sliders live in Edit image: nothing changes until Done, which saves
+  // them on the sticker and its group. Reset adjustments in the sidebar clears them.
+  type Probe = { __spoolmark: { getStickers(): { adjust?: Record<string, number>; width: number; height: number }[] } }
+  const stickers = () => page.evaluate(() => (globalThis as unknown as Probe).__spoolmark.getStickers())
+  await page.getByRole('button', { name: 'Edit image…' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit image' })
+  await expect(edit).toBeVisible()
+  const brightness = edit.getByRole('spinbutton', { name: /Brightness/ })
   await brightness.fill('40')
   await brightness.press('Enter')
+  await edit.getByRole('tab', { name: 'Color' }).click()
+  await expect(edit.getByRole('spinbutton', { name: /Brightness/ })).toHaveCount(0)
+  const warmth = edit.getByRole('spinbutton', { name: /Warmth/ })
+  await warmth.fill('25')
+  await warmth.press('Enter')
+  expect((await stickers()).map((s) => s.adjust ?? null)).toEqual([null, null])
+  await edit.getByRole('button', { name: 'Done' }).click()
+  await expect(edit).toBeHidden()
   await expect
-    .poll(() =>
-      page.evaluate(() =>
-        (globalThis as unknown as { __spoolmark: { getStickers(): { adjust?: { brightness?: number } }[] } }).__spoolmark
-          .getStickers()
-          .map((s) => s.adjust?.brightness ?? 0),
-      ),
-    )
-    .toEqual([40, 40])
+    .poll(async () => (await stickers()).map((s) => s.adjust ?? null))
+    .toEqual([
+      { brightness: 40, warmth: 25 },
+      { brightness: 40, warmth: 25 },
+    ])
+  await expect(page.locator('.adjust-summary')).toContainText('Brightness +40, Warmth +25')
   await page.getByRole('button', { name: 'Reset adjustments' }).click()
   await expect(page.getByRole('button', { name: 'Reset adjustments' })).toHaveCount(0)
+
+  // A 16:9 crop gives both copies the new shape.
+  await page.getByRole('button', { name: 'Edit image…' }).click()
+  await edit.getByRole('tab', { name: 'Crop' }).click()
+  await edit.getByRole('button', { name: '16:9' }).click()
+  await edit.getByRole('button', { name: 'Done' }).click()
+  await expect(edit).toBeHidden()
+  await expect
+    .poll(async () => (await stickers()).map((s) => Math.round((s.width / s.height) * 100) / 100))
+    .toEqual([1.78, 1.78])
+  await menuCommand(page, 'Edit', 'Undo')
+  await expect.poll(async () => (await stickers()).every((s) => Math.abs(s.width / s.height - 16 / 9) > 0.02)).toBe(true)
 
   // A printer change undoes and redoes like a sticker change.
   const nozzle = page.getByRole('group', { name: 'Nozzle' })

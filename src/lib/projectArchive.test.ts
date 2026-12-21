@@ -10,7 +10,7 @@ import {
   readProjectBytes,
   unpackProject,
 } from './projectArchive'
-import { serializeProject, type SpoolmarkProject } from './projectFile'
+import { FORMAT_VERSION, serializeProject, type SpoolmarkProject } from './projectFile'
 import type { Sticker } from '../types'
 
 const stl = new Uint8Array(readFileSync(new URL('../../public/fixtures/benchy.stl', import.meta.url)))
@@ -80,7 +80,7 @@ const zip = packProject(project)
   assert.deepEqual(files['images/0.png'], png)
   const json = JSON.parse(strFromU8(files['project.json']!))
   assert.equal(json.format, 'spoolmark')
-  assert.equal(json.version, '1.0')
+  assert.equal(json.version, FORMAT_VERSION)
   assert.equal('modelDataUrl' in json, false, 'the model is at modelFile only')
   assert.deepEqual(json.modelFile, { path: 'model/benchy.stl', type: 'model/stl' })
   assert.equal(json.stickers[0].imageDataUrl, undefined)

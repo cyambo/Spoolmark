@@ -248,7 +248,7 @@ export function usePosterizedImage(
 }
 
 /**
- * The sticker's image with its Brightness / Contrast / Saturation applied, for
+ * The sticker's image with its Edit image sliders applied, for
  * views that draw the image itself (full color). The stored image until the
  * adjusted one is ready, and always when there are no adjustments.
  */

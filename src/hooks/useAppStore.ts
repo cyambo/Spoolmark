@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import type { SettingsBackup } from '../lib/settingsBackup'
-import { SLICER_NAMES, SLICER_TARGETS, type Filament, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
+import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
 import {
   copyStickerName,
   nextStickerName,
@@ -23,6 +23,7 @@ import {
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
+  cropImageDataUrl,
   dropLightBackground,
   flattenImageColors,
   ensureTextStickerFont,
@@ -32,6 +33,8 @@ import {
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
+import { cropPixelRect, croppedStickerSize, isFullCrop, type CropRect } from '../lib/imageCrop'
+import { normalizeAdjust } from '../lib/imageAdjust'
 import type { ColourPreviewSettings } from '../lib/colourPreview'
 import {
   backfillLibraryTd,
@@ -1419,6 +1422,46 @@ export function useAppStore() {
     [selectedStickerId, commitStickers],
   )
 
+  /**
+   * Done in the Edit image dialog: the sliders and the crop as one undo step,
+   * for the sticker and its group. The crop cuts the image itself (as Flip
+   * does) and shrinks each copy's W and H by the same fractions, so what
+   * stays of the image keeps its size on the model.
+   */
+  const editStickerImage = useCallback(
+    async (id: string, edit: { adjust: ImageAdjust | undefined; crop: CropRect }) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      const adjust = normalizeAdjust(edit.adjust)
+      let cut: { dataUrl: string; fw: number; fh: number } | null = null
+      if (!isFullCrop(edit.crop)) {
+        const img = await loadImage(sticker.imageDataUrl)
+        const w = img.naturalWidth || img.width
+        const h = img.naturalHeight || img.height
+        const rect = cropPixelRect(edit.crop, w, h)
+        if (rect.sw < w || rect.sh < h) {
+          cut = { dataUrl: await cropImageDataUrl(sticker.imageDataUrl, rect), fw: rect.sw / w, fh: rect.sh / h }
+        }
+      }
+      commitStickers((prev) => {
+        const ids = new Set(groupMemberIds(prev, id))
+        return prev.map((s) =>
+          ids.has(s.id)
+            ? {
+                ...s,
+                adjust,
+                ...(cut
+                  ? { imageDataUrl: cut.dataUrl, ...croppedStickerSize(s, cut.fw, cut.fh) }
+                  : {}),
+              }
+            : s,
+        )
+      })
+      setStatus(cut ? (adjust ? 'Image cropped and adjusted' : 'Image cropped') : adjust ? 'Image adjusted' : 'Image edits cleared')
+    },
+    [commitStickers],
+  )
+
   /** `edges`: the light background touching the image's edges; `all`: every near-white pixel. */
   const dropBackgroundOnSelected = useCallback(async (mode: 'edges' | 'all' = 'edges') => {
     const id = selectedStickerId
@@ -1845,6 +1888,7 @@ export function useAppStore() {
     replaceStickerImage,
     updateStickerText,
     flipSelectedSticker,
+    editStickerImage,
     dropBackgroundOnSelected,
     flattenColorsOnSelected,
     moveSticker,
