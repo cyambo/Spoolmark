@@ -234,8 +234,18 @@ default. The same holds for filaments and stickers below: a field without
 | `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
-| `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. |
+| `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. Ignored when `slicerTarget` is `"snapmaker"`, which gives each mix filament whole layers. |
 | `extensions` | object | Other tools' data. See [Extensions](#extensions). |
+
+### Not in the file
+
+Settings of the app and the machine, rather than of the project, stay in the
+browser and are not in the file: the selected printer and its nozzle, saved
+printers, My filaments, the theme and the layout. The nozzle only sets the
+**Detail** of new stickers (which is stored per sticker, as `cellMm`) and the
+print check, so it doesn't change how a project matches or exports. See
+[settings-backup.md](settings-backup.md) for how those settings move between
+browsers.
 
 ### Filaments
 
