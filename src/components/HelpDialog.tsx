@@ -112,7 +112,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
               3D view. Opening another model removes the stickers on this one, so if there are any
-              Spoolmark asks first (<strong>Replace model?</strong>).
+              Spoolmark asks first (<strong>Replace model?</strong>), except while an example or the demo
+              is open.
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the

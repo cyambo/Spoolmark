@@ -172,6 +172,9 @@ export default function App() {
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
   const exampleSession = useExampleSession(store)
   // An open example is not the user's work: keep the last session as it was.
+  const exampleOpen = exampleSession.example !== null
+  const { setExampleOpen } = store
+  useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
   const [setupOpen, setSetupOpen] = useState(false)
   // The dialogs load the first time they open (see lazyLoaders.ts).
@@ -507,7 +510,7 @@ export default function App() {
             onClose={closeGallery}
             onOpenExample={exampleSession.open}
             replacing={
-              store.modelUrl || store.stickers.length
+              !exampleOpen && (store.modelUrl || store.stickers.length)
                 ? { modelName: store.modelName, stickers: store.stickers.length }
                 : null
             }
