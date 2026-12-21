@@ -19,8 +19,9 @@ export function DemoHint({
       </button>
       <h2>Flat images, turned into print layers</h2>
       <p>
-        These three badges are flat images, wrapped around the mug and mixed from four filaments: cyan, magenta, yellow and white.
-        The yellow one has its logo cut out, so the mug shows through. Drag to turn the mug.
+        The badges and the text are flat images, mixed from four filaments: cyan, magenta, yellow
+        and white. The middle badge stands on top of the mug, the others are sunk in flush, and the
+        right one has its logo cut out. Drag to turn the mug.
       </p>
       <div className="demo-hint-actions">
         <button type="button" className="btn primary" onClick={onOpenModel}>

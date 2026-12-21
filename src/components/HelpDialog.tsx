@@ -186,11 +186,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             On your first visit the welcome offers <strong>See a demo</strong>: three badges with the Spoolmark logo
-            wrapped around a mug and matched to five filaments (one has the logo cut out), so you
-            can see the result before you bring anything of your own. The empty 3D view has the same <strong>or see a demo</strong>{' '}
+            and the word SPOOLMARK on a mug, mixed from cyan, magenta, yellow and white filaments.
+            The middle badge is <strong>On top</strong>, the others <strong>Flush</strong>, and one
+            has its logo cut out so the mug shows through. The mug lies on its side so the badges
+            face up, as <strong>Auto orient</strong> would turn a part, and the print check has
+            nothing to report. You can see the result before you bring anything of your own.
+            The empty 3D view has the same <strong>or see a demo</strong>{' '}
             button. A note over the view offers <strong>Open my model</strong> and{' '}
-            <strong>Take the tour</strong>; opening your own model puts your filaments back.
-          </p>
+            <strong>Take the tour</strong>; opening your own model puts your filaments back.</p>
           <p className="hint">
             <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}
             <strong>Open in 3D</strong> loads one with its model, stickers and filaments, and pins

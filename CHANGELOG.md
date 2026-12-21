@@ -4,7 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
-- A gentler first visit: one short welcome card offers **See a demo** (a mug with three logo badges, loaded in one click) or **Open my model**. The setup and the tour no longer open by themselves; they stay in Help, and the demo offers the tour.
+- A gentler first visit: one short welcome card offers **See a demo** (a mug with three logo badges and some text, mixed from cyan, magenta, yellow and white, loaded in one click) or **Open my model**. The setup and the tour no longer open by themselves; they stay in Help, and the demo offers the tour.
 - A container image (`ghcr.io/cyambo/spoolmark`) for Docker and Apple's `container`, plus a `Dockerfile` and `compose.yaml`, so you can run your own copy.
 
 ## [0.1.0] — first public release

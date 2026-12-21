@@ -49,8 +49,13 @@ export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => v
   }, [open])
 
   // Tell the app once the notice is out of the way (at once if it never showed).
+  // Only once: the app's callback changes with its state, and running it again
+  // would reopen the demo or the file picker on every render.
+  const told = useRef(false)
   useEffect(() => {
-    if (!open) onDone?.(choice.current)
+    if (open || told.current) return
+    told.current = true
+    onDone?.(choice.current)
   }, [open, onDone])
 
   const dismiss = () => {
