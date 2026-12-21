@@ -6,6 +6,8 @@ import {
   myFilamentState,
   sanitizeMyFilaments,
   upsertMyFilaments,
+  countUpserted,
+  MAX_MY_FILAMENTS,
 } from './myFilaments'
 
 const white: Filament = { id: 'a', name: 'Bambu White', color: '#FFFFFF', source: 'manual', td: 4.2 }
@@ -79,3 +81,12 @@ assert.equal(upsertMyFilaments([], [{ ...white, name: '  ' }]).length, 0)
 }
 
 console.log('myFilaments tests passed')
+
+// Regression: a full list drops new names, so an import counts only what was saved.
+{
+  const full = Array.from({ length: MAX_MY_FILAMENTS }, (_, i) => ({ ...white, id: `f${i}`, name: `Spool ${i}` }))
+  assert.equal(countUpserted(full, [{ ...white, name: 'Brand new' }]), 0)
+  assert.equal(countUpserted(full, [{ ...white, name: ' spool 3 ' }, { ...white, name: 'Brand new' }]), 1)
+  assert.equal(countUpserted(full.slice(0, 2), [white, { ...white, name: '  ' }]), 1)
+  console.log('countUpserted tests passed')
+}

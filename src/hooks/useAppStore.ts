@@ -105,6 +105,7 @@ import {
   loadMyFilaments,
   MY_FILAMENTS_KEY,
   upsertMyFilaments,
+  countUpserted,
   filamentsToSave,
   type MyFilament,
 } from '../lib/myFilaments'
@@ -863,12 +864,16 @@ export function useAppStore() {
   /**
    * Merge filaments read from a filament library or OpenPrintTag file
    * (filamentLibrary.ts); one already saved under a name is updated. Returns
-   * how many it read.
+   * how many were saved: a full list (MAX_MY_FILAMENTS) drops new names.
    */
-  const importMyFilaments = useCallback((read: readonly Filament[]) => {
-    if (read.length) setMyFilaments((prev) => upsertMyFilaments(prev, read))
-    return read.length
-  }, [])
+  const importMyFilaments = useCallback(
+    (read: readonly Filament[]) => {
+      const n = countUpserted(myFilaments, read)
+      if (n) setMyFilaments((prev) => upsertMyFilaments(prev, read))
+      return n
+    },
+    [myFilaments],
+  )
 
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
