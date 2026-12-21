@@ -14,6 +14,7 @@ export const loaders = {
   preferences: () => import('./PreferencesDialog'),
   gallery: () => import('./ExampleGallery'),
   printPhoto: () => import('./PrintPhotoPanel'),
+  editImage: () => import('./sidebar/EditImageDialog'),
 }
 
 /**

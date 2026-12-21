@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.0
+# The Spoolmark project file, format 1.1
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -20,8 +20,9 @@ same change.
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
   required fields, the types, the ranges in the tables below and, in a 1.0
-  file, that nothing lies outside the format's fields and `extensions`. A
-  file of a later 1.x minor version may hold fields the schema doesn't know.
+  or 1.1 file, that nothing lies outside the format's fields (as of that
+  version) and `extensions`. A file of a later 1.x minor version may hold
+  fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
   numbers, drop what they can't use and ignore what they don't know. So a
   file that fails the schema can still open.
@@ -86,7 +87,7 @@ opens are always the zip. Early plain-JSON `.spoolmark.json` files don't open.
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.0"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.1"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -103,6 +104,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | Version | Change |
 | --- | --- |
 | 1.0 | First public format. |
+| 1.1 | `adjust` gains `exposure`, `highlights`, `shadows`, `blackPoint`, `fade`, `vibrance`, `warmth` and `tint` (the Edit image dialog's sliders). A 1.0 reader opens the file and ignores them, so the image's colors read as if those sliders were at 0. |
 
 ## Extensions
 
@@ -292,7 +294,7 @@ rounded.
 | `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed color cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |
 | `smoothing` | whole number, 0 … 4 | off | **Smoothing** passes. |
 | `speckMm2` | number, 0 … 2 | off | **Remove specks**: color islands smaller than this area (mm²) are merged into their neighbors. |
-| `adjust` | `{ brightness?, contrast?, saturation? }` | none | Each −100 … 100. Values are clamped, zeros are dropped, and an all-zero adjust is dropped. |
+| `adjust` | `{ exposure?, brightness?, contrast?, highlights?, shadows?, blackPoint?, fade?, saturation?, vibrance?, warmth?, tint? }` | none | The Edit image sliders, applied to the image's colors before the match (see [Image adjustments](#image-adjustments)). Each −100 … 100, except `fade`, 0 … 100. Values are rounded and clamped, zeros are dropped, and an all-zero adjust is dropped. All but `brightness`, `contrast` and `saturation` are new in 1.1. |
 | `colorPins` | object | none | Color pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament. |
 | `groupId` | string | none | Stickers with the same id form a group, merged into one part per color in the 3MF. A group with one sticker is ungrouped on open. |
@@ -316,6 +318,37 @@ ignored once one of its filaments is gone.
 | `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
 | `fontName` | string | Required. The built-in font's label, or the font family name. |
 
+### Image adjustments
+
+`adjust` changes the colors the match reads, never the image file and never
+alpha. `adjustPixels` in `src/lib/imageAdjust.ts` is the reference. Each
+value is divided by 100, so it runs −1 … 1 (Fade 0 … 1), and with every
+channel `v` in 0 … 255:
+
+1. **White balance**, per channel: red × (1 + 0.2 · warmth), green ×
+   (1 − 0.2 · tint), blue × (1 − 0.2 · warmth), clamped to 0 … 255.
+2. **Tone**, per channel, in this order, clamping to 0 … 255 between steps
+   except between 2d and 2e:
+   1. Exposure: `255 · ((v / 255)^2.2 · 2^(1.5 · exposure))^(1 / 2.2)`.
+   2. Black point `b = 0.2 · blackPoint`: when `b > 0`, `(v − 255b) / (1 − b)`;
+      when `b < 0`, `−255b + v · (1 + b)`.
+   3. Highlights and shadows, with `x = v / 255`:
+      `255 · (x + 0.14 · shadows · 6.75x(1 − x)² + 0.14 · highlights · 6.75x²(1 − x))`.
+   4. Brightness: `v + 128 · brightness`.
+   5. Contrast: `(v − 128) · k + 128`, with `k = 1 + 2 · contrast` when
+      contrast ≥ 0 and `1 + contrast` below.
+   6. Fade `f = 0.3 · fade`: `v · (1 − f) + 127.5 · f`.
+
+   The result is rounded and clamped. Steps 1 and 2 together are a table of
+   256 entries per channel.
+3. **Saturation**: with the pixel's gray `Y = 0.2126R + 0.7152G + 0.0722B`,
+   each channel becomes `Y + (c − Y) · (1 + saturation)`.
+4. **Vibrance**: the same with `1 + vibrance · (1 − s)`, where `s` is the
+   pixel's (max − min) / max, so muted colors change most.
+
+The final channels are rounded and clamped to 0 … 255. Crop in Edit image
+isn't stored: it cuts the image itself, so `imageFile` holds the cropped image.
+
 ## Example
 
 A minimal `project.json`:
@@ -323,7 +356,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.0",
+  "version": "1.1",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

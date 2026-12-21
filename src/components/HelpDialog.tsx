@@ -534,11 +534,25 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             settings.
           </li>
           <li>
-            <strong>Brightness</strong>, <strong>Contrast</strong> and <strong>Saturation</strong>{' '}
-            change how the image's colors read before they are matched to your filaments, in the
-            preview and every export. The image itself is kept, so <strong>Reset adjustments</strong>{' '}
-            always goes back. Raise Contrast or Saturation when a faded photo matches to too few
-            colors; lower Saturation for a grayscale print.
+            <strong>Edit image…</strong> opens the image large, with tabs under it.{' '}
+            <strong>Crop</strong>: drag the box's corners or edges, or the box itself (arrow keys
+            move it too), or pick a shape (<strong>Original</strong>, <strong>Square</strong>,{' '}
+            <strong>4:3</strong> and others). Cropping cuts the image itself and shrinks W and H to
+            match, so what is left keeps its size on the model; Undo brings the rest back.{' '}
+            <strong>Light</strong> (Exposure, Brightness, Contrast), <strong>Tone</strong>{' '}
+            (Highlights, Shadows, Black point, Fade) and <strong>Color</strong> (Saturation,
+            Vibrance, Warmth, Tint) change how the image's colors read before they are matched to
+            your filaments, in the preview and every export. Each is a number with ▲ ▼ steppers,
+            and clicking it pops out a slider, as for W and H; a dot marks a tab with changes. Press
+            and hold <strong>Hold to compare</strong> to see the image without them. Nothing changes until{' '}
+            <strong>Done</strong>, which is one undo step; <strong>Cancel</strong> or Esc leaves the
+            sticker as it was.
+          </li>
+          <li>
+            The sliders keep the image itself, so <strong>Reset adjustments</strong> in the Image
+            section always goes back. Raise Contrast or Vibrance when a faded photo matches to too
+            few colors; lower Saturation for a grayscale print; Warmth and Tint fix a photo taken
+            in yellow or green light.
           </li>
           <li>
             <strong>Drop bg</strong> (under More) makes the light background around the image
@@ -551,7 +565,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Text stickers have a <strong>Text</strong> section instead: change the words, font,
             color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
-            flips, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
+            flips, crop, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
           </li>

@@ -17,7 +17,7 @@ export interface BugReportInfo {
   changeSeconds?: number | null
   modelKind: string | null
   stickerCount: number
-  /** Stickers with Brightness / Contrast / Saturation set. */
+  /** Stickers with Edit image sliders set. */
   adjustedStickerCount?: number
   filamentCount: number
   /** Filaments neither the model nor any sticker prints with. */

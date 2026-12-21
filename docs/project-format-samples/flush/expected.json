@@ -9,7 +9,7 @@
   ],
   "project": {
     "format": "spoolmark",
-    "version": "1.0",
+    "version": "1.1",
     "slicerTarget": "prusa",
     "baseFilamentId": "white",
     "filaments": [
@@ -64,8 +64,12 @@
         "cellMm": 0.2,
         "smoothing": 2,
         "adjust": {
+          "exposure": 15,
           "contrast": 20,
-          "saturation": -10
+          "shadows": 10,
+          "fade": 5,
+          "saturation": -10,
+          "warmth": 25
         },
         "speckMm2": 0.5,
         "colorPins": {

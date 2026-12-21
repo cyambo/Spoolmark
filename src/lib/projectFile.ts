@@ -28,7 +28,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.0'
+export const FORMAT_VERSION = '1.1'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */

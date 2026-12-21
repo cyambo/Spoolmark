@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
@@ -54,7 +54,8 @@ import {
   WRAP_DEG_MIN,
 } from '../../lib/limits'
 import { groupCandidates } from '../../lib/stickerGroups'
-import { ADJUST_MAX, isNeutralAdjust, normalizeAdjust, stickerAdjust } from '../../lib/imageAdjust'
+import { describeAdjust, isNeutralAdjust } from '../../lib/imageAdjust'
+import { EditImageDialog } from '../lazyParts'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -610,6 +611,7 @@ function ImageSection({
   onHelp: OpenHelp
 }) {
   const replaceInput = useRef<HTMLInputElement>(null)
+  const [editing, setEditing] = useState(false)
   const report = (fallback: string) => (err: unknown) =>
     store.setStatus(err instanceof Error ? err.message : fallback)
   const isText = !!sticker.text
@@ -637,11 +639,19 @@ function ImageSection({
             }
           />
           <p className="hint">
-            Updating redraws the text: flips, Drop bg, Drop all white and Flatten are undone.
+            Updating redraws the text: flips, crop, Drop bg, Drop all white and Flatten are undone.
           </p>
         </>
       )}
       <div className="mode-row">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setEditing(true)}
+          title="Crop, and Exposure, Contrast, Warmth and the other sliders, on a large preview"
+        >
+          Edit image…
+        </button>
         <button
           type="button"
           className="btn ghost"
@@ -662,7 +672,23 @@ function ImageSection({
           </button>
         )}
       </div>
-      <AdjustSliders store={store} sticker={sticker} />
+      {!isNeutralAdjust(sticker.adjust) && (
+        <div className="adjust-summary">
+          <span className="meta">{describeAdjust(sticker.adjust)}</span>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => store.updateSticker(sticker.id, { adjust: undefined }, { record: true })}
+          >
+            Reset adjustments
+          </button>
+        </div>
+      )}
+      {editing && (
+        <Suspense fallback={null}>
+          <EditImageDialog store={store} sticker={sticker} onClose={() => setEditing(false)} onHelp={onHelp} />
+        </Suspense>
+      )}
       <More
         id="image"
         names={isText ? 'Drop bg, Drop all white, Flatten, Replace with image' : 'Drop bg, Drop all white, Flatten'}
@@ -777,57 +803,5 @@ function GroupWithBar({ store, sticker }: { store: AppStore; sticker: Sticker })
         </button>
       </div>
     </div>
-  )
-}
-
-/**
- * Brightness, Contrast and Saturation: change how the image's colors read
- * before the match, without changing the image itself. A drag is one undo step.
- */
-function AdjustSliders({ store, sticker }: { store: AppStore; sticker: Sticker }) {
-  const adjust = stickerAdjust(sticker)
-  const set = (key: keyof typeof adjust) => (v: number) =>
-    store.updateSticker(sticker.id, { adjust: normalizeAdjust({ ...adjust, [key]: v }) })
-  const label = (name: string, v: number) => `${name} (${v > 0 ? `+${v}` : v === 0 ? 'off' : v})`
-  return (
-    <>
-      <SliderField
-        label={label('Brightness', adjust.brightness)}
-        value={adjust.brightness}
-        min={-ADJUST_MAX}
-        max={ADJUST_MAX}
-        step={1}
-        onStart={() => store.checkpointHistory()}
-        onChange={set('brightness')}
-      />
-      <SliderField
-        label={label('Contrast', adjust.contrast)}
-        value={adjust.contrast}
-        min={-ADJUST_MAX}
-        max={ADJUST_MAX}
-        step={1}
-        onStart={() => store.checkpointHistory()}
-        onChange={set('contrast')}
-      />
-      <SliderField
-        label={label('Saturation', adjust.saturation)}
-        value={adjust.saturation}
-        min={-ADJUST_MAX}
-        max={ADJUST_MAX}
-        step={1}
-        onStart={() => store.checkpointHistory()}
-        onChange={set('saturation')}
-        note="Before matching: changes how the image's colors read, not the image itself."
-      />
-      {!isNeutralAdjust(sticker.adjust) && (
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => store.updateSticker(sticker.id, { adjust: undefined }, { record: true })}
-        >
-          Reset adjustments
-        </button>
-      )}
-    </>
   )
 }

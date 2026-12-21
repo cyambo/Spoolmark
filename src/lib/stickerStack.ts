@@ -139,7 +139,7 @@ const adjustedCache = new Map<string, Promise<ImageData>>()
 
 /**
  * A sticker's image as its colors are read: decoded, then with its
- * Brightness / Contrast / Saturation applied. Every path that reads a
+ * Edit image sliders applied. Every path that reads a
  * sticker's colors (stack resolve, full-color GLB) goes through this.
  */
 export async function loadStickerImageData(sticker: Pick<Sticker, 'imageDataUrl' | 'adjust'>): Promise<ImageData> {

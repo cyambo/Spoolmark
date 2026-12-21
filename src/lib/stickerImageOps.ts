@@ -27,6 +27,24 @@ export async function flipImageDataUrl(
 }
 
 /**
+ * Cut a data-URL image to a rectangle of whole pixels (see cropPixelRect).
+ * The result is a PNG, as after Flip, so transparency is kept.
+ */
+export async function cropImageDataUrl(
+  src: string,
+  rect: { sx: number; sy: number; sw: number; sh: number },
+): Promise<string> {
+  const img = await loadImage(src)
+  const canvas = document.createElement('canvas')
+  canvas.width = rect.sw
+  canvas.height = rect.sh
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, rect.sw, rect.sh)
+  return canvasToPngDataUrl(canvas)
+}
+
+/**
  * Clear the light background of RGBA pixels in place: near-white pixels
  * (every channel ≥ `threshold`) connected to the image's edges, through other
  * near-white or already transparent pixels. White inside the artwork (eyes,
