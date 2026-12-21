@@ -13,6 +13,16 @@ The code is the reference implementation: `src/lib/filamentLibrary.ts` (the
 library file, and telling the two kinds apart on import) and
 `src/lib/openPrintTag.ts` (OpenPrintTag). Keep this page in step with them.
 
+## Related formats
+
+Spoolmark has three file formats, each with its own version, specification and
+JSON Schema:
+
+- [Project file](project-format.md): a `.spoolmark` zip holding the model, images and
+  stickers, with the filaments they use.
+- [Settings backup](settings-backup.md): a JSON file of every setting kept in the
+  browser.
+
 ## The library file
 
 A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it

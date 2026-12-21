@@ -15,6 +15,16 @@ Keep this page in step with them: any change to what a project file holds or
 how it is read updates this page, the schema and the samples (below) in the
 same change.
 
+## Related formats
+
+Spoolmark has three file formats, each with its own version, specification and
+JSON Schema:
+
+- [Filament library file](filament-library.md): a JSON list of spools (**My filaments**),
+  and one spool as an OpenPrintTag file.
+- [Settings backup](settings-backup.md): a JSON file of every setting kept in the
+  browser.
+
 ## Schema and samples
 
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
