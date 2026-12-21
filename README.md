@@ -103,6 +103,21 @@ npm run preview   # or serve the dist/ folder anywhere
 ```
 
 TD-1 scanning is off until **Use a TD-1S scanner** is ticked in **Preferences…** (File menu) or **I have a TD-1S scanner** in the setup; until then the scan buttons are hidden. It requires **Chrome or Edge on desktop** (Web Serial over **USB**, not Bluetooth). Use a data-capable USB cable and close HueForge if it has the port open. Once a TD-1 is paired, **Scan with TD-1 (USB)** reuses it via `getPorts()` without the chooser; don't fight the chooser when it shows Paired with Connect disabled. Only ports that report the TD-1's USB ids, or the port you picked this session, are reused; other serial devices are never opened. A scan listens for the TD-1's CSV readings and sends the HueForge-style `connect` / `P` commands (as TigerTag Studio and filacalc do) only if the device stays silent for 3 s.
+### Run in a container (Docker or Apple's `container`)
+
+Spoolmark has no backend, so the image only serves the built site. Nothing you open is uploaded, whether you use spoolmark.com or your own copy.
+
+Paste this image address into Docker Desktop's search and pull box, or run it:
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/cyambo/spoolmark:latest
+container run --rm -p 8080:8080 ghcr.io/cyambo/spoolmark:latest   # Apple's container tool, on a Mac
+```
+
+Then open <http://localhost:8080>. From a clone of the repo, `docker compose up --build` does the same. Images are published for `linux/amd64` and `linux/arm64` with each release tag (`.github/workflows/docker.yml`), and `:latest` is the newest release.
+
+Open it at `localhost` or over HTTPS. Browsers only allow Web Serial (TD-1 and tag scanning) on a secure page, so those buttons won't work at `http://<some-ip>:8080`; put a TLS proxy in front to use them from another machine.
+
 ### Tests
 
 ```bash
