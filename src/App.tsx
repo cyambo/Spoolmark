@@ -2,7 +2,7 @@ import { bedTabLabel } from './lib/bedTab'
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { defaultStickerSize } from './lib/loadModelGeometry'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
 import { AlphaNotice } from './components/AlphaNotice'
@@ -150,6 +150,17 @@ export default function App() {
   const theme = useTheme()
   // 3D view: stickers in their own image colors instead of the filament preview.
   const [fullColor, setFullColor] = useState(false)
+  // 3D view: the stickers as the nozzle and layer height print them. Not
+  // kept between visits, like Full color, and the two views exclude each other.
+  const [printPreview, setPrintPreview] = useState(false)
+  const showFullColor = useCallback((on: boolean) => {
+    setFullColor(on)
+    if (on) setPrintPreview(false)
+  }, [])
+  const showPrintPreview = useCallback((on: boolean) => {
+    setPrintPreview(on)
+    if (on) setFullColor(false)
+  }, [])
   const [helpOpen, setHelpOpen] = useState(false)
   const [helpTopic, setHelpTopic] = useState<HelpTopicId | undefined>(undefined)
   const openHelp = useCallback((topic?: HelpTopicId) => {
@@ -331,7 +342,12 @@ export default function App() {
 
   const baseColor = objectFilament?.color ?? '#D8D2C8'
   // Layer limit on mixes, as the export uses it (see mixLayers.ts).
-  const mixPrint = buildDirectionForStore(store).print
+  const build = buildDirectionForStore(store)
+  const mixPrint = build.print
+  const asPrinted = useMemo(
+    () => (printPreview ? { nozzleMm: store.nozzleMm, layerHeightMm: build.layerHeightMm } : null),
+    [printPreview, store.nozzleMm, build.layerHeightMm],
+  )
 
   const onDrop = useCallback(
     (e: DragEvent) => {
@@ -422,6 +438,7 @@ export default function App() {
         objectFilament={objectFilament}
         mixPrint={mixPrint}
         fullColor={fullColor}
+        asPrinted={asPrinted}
         viewResetToken={store.viewResetToken}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         onPlace={store.placeStickerAt}
@@ -444,7 +461,9 @@ export default function App() {
           <AppMenu
             store={store}
             fullColor={fullColor}
-            onFullColorChange={setFullColor}
+            onFullColorChange={showFullColor}
+            printPreview={printPreview}
+            onPrintPreviewChange={showPrintPreview}
             themePreference={theme.preference}
             onThemePreference={theme.setPreference}
             onOpenHelp={openHelp}

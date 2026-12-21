@@ -4,6 +4,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **View › Print preview** shows the stickers as your nozzle and layer height are likely to print them: detail, gaps and color areas narrower than one line are lost or take the neighboring color, and Thickness or Flush depth rounds to whole layers. It is an estimate of the stickers only, and it changes the view, not the exports.
 - A container image (`ghcr.io/cyambo/spoolmark`) for Docker and Apple's `container`, plus a `Dockerfile` and `compose.yaml`, so you can run your own copy.
 
 ## [0.1.0] — first public release
@@ -73,6 +74,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).
 - **Saved printers:** save the slicer, printer, filament setup and nozzle under a name, and load them back later ([#92]). Loading one doesn't replace your filaments: keep spools in **My filaments**. Opening a project, or removing filaments when there are more than the printer holds, first asks to save the filaments that would go and aren't in My filaments yet.
 - Filaments have a **Material** and **Brand**, filled in from FilamentColors or typed. The Orca and Bambu Studio 3MF writes them as each slot's filament type and vendor, with a matching generic preset, instead of Generic PLA for everything. Each slot's TD is written as `filament_transmission_distance`, a setting proposed for OrcaSlicer that slicers don't read yet.
+- **Print check** also warns when a sticker's Thickness or Flush depth is under one layer height, which a slicer rounds away or up.
 - **Print check** flags detail, gaps and color specks narrower than one nozzle line, and Flush stickers sunk too deep for a thin part ([#60], [#82]).
 - **Download full-color GLB** writes a textured GLB in glTF units and orientation, for full-color printers, print services and renders ([#1], [#59], [#87]).
 - Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).

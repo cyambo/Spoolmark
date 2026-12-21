@@ -37,6 +37,8 @@ export function AppMenu({
   store,
   fullColor,
   onFullColorChange,
+  printPreview,
+  onPrintPreviewChange,
   themePreference,
   onThemePreference,
   onOpenHelp,
@@ -48,6 +50,8 @@ export function AppMenu({
   store: AppStore
   fullColor: boolean
   onFullColorChange: (fullColor: boolean) => void
+  printPreview: boolean
+  onPrintPreviewChange: (printPreview: boolean) => void
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
   onOpenHelp: (topic?: HelpTopicId) => void
@@ -209,6 +213,13 @@ export function AppMenu({
           checked: fullColor,
           title: 'Show the stickers in their own colors instead of the filament preview',
           onSelect: () => onFullColorChange(!fullColor),
+        },
+        {
+          kind: 'check',
+          label: 'Print preview',
+          checked: printPreview,
+          title: 'Show the stickers as your nozzle and layer height are likely to print them',
+          onSelect: () => onPrintPreviewChange(!printPreview),
         },
         { kind: 'separator' },
         { kind: 'heading', label: 'Theme' },

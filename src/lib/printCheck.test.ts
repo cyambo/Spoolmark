@@ -6,6 +6,7 @@ import {
   FLAG_SPECK,
   FLAG_STEEP_MIX,
   FLAG_THIN,
+  FLAG_OK,
   FLAG_THIN_COLOR,
   FLAG_THIN_WALL,
   hasPrintIssues,
@@ -162,6 +163,33 @@ function grid(rows: string[], cell = 0.2) {
   const plain = checkPrintability(grid(['0000', '0000', '0000', '0000'], 0.4), 0.4, { colors: true })
   assert.equal(plain.steepMixCells, 0)
   assert.ok(!hasPrintIssues(plain))
+}
+
+// Shallower than a layer: a sticker under one layer height is flagged for the
+// whole sticker (no cells), with the right name for a raise or a flush depth.
+{
+  const g = grid(['0000', '0000', '0000', '0000'], 0.4)
+  const shallow = checkPrintability(g, 0.4, { colors: true, depthMm: 0.1, layerHeightMm: 0.2 })
+  assert.deepEqual(shallow.shallow, { depthMm: 0.1, layerHeightMm: 0.2, kind: 'raise' })
+  assert.ok(hasPrintIssues(shallow))
+  assert.ok(shallow.flags.every((f) => f === FLAG_OK), 'marks no cells')
+  assert.match(describePrintCheck(shallow)[0]!, /Thickness \(0\.1 mm\) is less than one layer \(0\.2 mm\)/)
+  const flush = checkPrintability(g, 0.4, { colors: true, depthMm: 0.1, layerHeightMm: 0.2, foldKind: 'inset' })
+  assert.match(describePrintCheck(flush)[0]!, /^The Flush depth/)
+  // One layer exactly, deeper, or no layer height given: nothing to warn about.
+  for (const opts of [
+    { depthMm: 0.2, layerHeightMm: 0.2 },
+    { depthMm: 0.4, layerHeightMm: 0.2 },
+    { depthMm: 0.1 },
+    { layerHeightMm: 0.2 },
+  ]) {
+    const ok = checkPrintability(g, 0.4, { colors: true, ...opts })
+    assert.equal(ok.shallow, undefined)
+    assert.ok(!hasPrintIssues(ok))
+  }
+  // A sticker with nothing printed has nothing to warn about.
+  const empty = checkPrintability(grid(['....', '....'], 0.4), 0.4, { colors: true, depthMm: 0.1, layerHeightMm: 0.2 })
+  assert.equal(empty.shallow, undefined)
 }
 
 console.log('printCheck.test.ts: ok')
