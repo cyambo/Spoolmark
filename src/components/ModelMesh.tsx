@@ -17,6 +17,7 @@ import {
 import { loadImage } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
 import { buildProjectedPreviewParts } from '../lib/projectedStickers'
+import { asPrintedKey, asPrintedLayer, asPrintedSticker, type AsPrinted } from '../lib/asPrinted'
 import type { CellSplits } from '../lib/cellSplits'
 import {
   layerSplits,
@@ -106,6 +107,7 @@ export function ModelMesh({
   objectFilament,
   mixPrint = null,
   fullColor = false,
+  asPrinted = null,
   onPlace,
   onSelectSticker,
   onDropSticker,
@@ -136,6 +138,8 @@ export function ModelMesh({
   mixPrint?: MixPrintSettings | null
   /** Show each sticker's own image instead of the filament preview. */
   fullColor?: boolean
+  /** Print preview: draw the stickers as this nozzle and layer height print them; null = as designed. */
+  asPrinted?: AsPrinted | null
   onPlace: (hit: PlaceHit) => void
   onSelectSticker: (id: string) => void
   /** The selected sticker was dragged across the model and dropped here. */
@@ -406,6 +410,7 @@ export function ModelMesh({
           objectFilament={objectFilament}
           mixPrint={mixPrint}
           fullColor={fullColor}
+          asPrinted={asPrinted}
           baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
           onDragStart={
@@ -460,6 +465,7 @@ function ProjectedSticker({
   objectFilament,
   mixPrint = null,
   fullColor,
+  asPrinted = null,
   baseColor,
   onSelect,
   onDragStart,
@@ -477,12 +483,26 @@ function ProjectedSticker({
   /** Layer limit on mixes (Orca, Bambu); null = none. */
   mixPrint?: MixPrintSettings | null
   fullColor?: boolean
+  asPrinted?: AsPrinted | null
   baseColor: string
   onSelect: () => void
   /** The selected sticker: a plain left press may start dragging it. */
   onDragStart?: (e: { clientX: number; clientY: number }) => void
 }) {
   const stackIndex = ghost ? (stackAt ?? stickers.length) : stickers.findIndex((s) => s.id === sticker.id)
+  // Print preview applies to placed stickers in the filament view only. Its
+  // numbers are read as primitives so a new object each render changes nothing.
+  const printNozzleMm = !ghost && !fullColor && filaments.length > 0 ? asPrinted?.nozzleMm : undefined
+  const printLayerMm = printNozzleMm !== undefined ? asPrinted?.layerHeightMm : undefined
+  const asp = useMemo<AsPrinted | null>(
+    () =>
+      printNozzleMm !== undefined && printLayerMm !== undefined
+        ? { nozzleMm: printNozzleMm, layerHeightMm: printLayerMm }
+        : null,
+    [printNozzleMm, printLayerMm],
+  )
+  // The sticker with its depth rounded to whole layers; null when no layer prints.
+  const shown = useMemo(() => (asp ? asPrintedSticker(sticker, asp.layerHeightMm) : sticker), [sticker, asp])
   const adjustedUrl = useAdjustedImageUrl(fullColor && !ghost ? sticker : { imageDataUrl: sticker.imageDataUrl })
   const posterizedUrl = usePosterizedImage(
     sticker.imageDataUrl,
@@ -494,7 +514,7 @@ function ProjectedSticker({
     !fullColor,
     objectFilament,
     stickerMatchThicknessMm(sticker),
-    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint } : undefined,
+    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint, asPrinted: asp } : undefined,
   )
   // Full color draws the image itself, as adjusted (as the GLB prints it).
   const displayUrl = fullColor ? adjustedUrl : posterizedUrl
@@ -562,7 +582,7 @@ function ProjectedSticker({
   // Full color shows the whole image, as the full-color GLB has it.
   const useLayerCells = !ghost && !fullColor && filaments.length > 0
   const layerKey = useLayerCells
-    ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}::${mixPrintKey(mixPrint)}`
+    ? `${stackRequestKey(stickers, sticker.id, source)}::${filamentRequestKey(filaments, objectFilament)}::${mixPrintKey(mixPrint)}::${asPrintedKey(asp)}`
     : null
   const [printed, setPrinted] = useState<{
     key: string
@@ -584,8 +604,9 @@ function ProjectedSticker({
     let cancelled = false
     const cancelTimer = afterInputSettles(() => {
       void resolveLayer()
-        .then((layer) => {
+        .then((resolved) => {
           if (cancelled) return
+          const layer = asp ? asPrintedLayer(resolved, asp.nozzleMm) : resolved
           const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= PRINT_ALPHA_MIN ? 255 : 0 }))
           setPrinted({ key: layerKey, mask, splits: layerSplits(layer) })
         })
@@ -595,7 +616,7 @@ function ProjectedSticker({
       cancelled = true
       cancelTimer()
     }
-  }, [layerKey])
+  }, [layerKey, asp])
   const cellMask = useLayerCells ? printed?.mask : undefined
   const cellSplits = useLayerCells ? printed?.splits : undefined
 
@@ -608,7 +629,12 @@ function ProjectedSticker({
     let built: THREE.BufferGeometry[] = []
     ;(async () => {
       try {
-        const next = await buildProjectedPreviewParts(source, sticker, {
+        if (!shown) {
+          setPatch(null)
+          setRiser(null)
+          return
+        }
+        const next = await buildProjectedPreviewParts(source, shown, {
           ghost: !!ghost,
           extraOffsetMm: extraOffset,
           lowerLayers,
@@ -634,7 +660,7 @@ function ProjectedSticker({
       cancelled = true
       for (const g of built) g.dispose()
     }
-  }, [source, sticker, ghost, extraOffset, lowerLayers, cellMask, cellSplits])
+  }, [source, shown, ghost, extraOffset, lowerLayers, cellMask, cellSplits])
 
   useEffect(() => () => patch?.dispose(), [patch])
   useEffect(() => () => riser?.dispose(), [riser])

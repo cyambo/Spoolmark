@@ -4,6 +4,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- **View › Print preview** shows the stickers as your nozzle and layer height are likely to print them: detail, gaps and color areas narrower than one line are lost or take the neighboring color, and Thickness or Flush depth rounds to whole layers. It is an estimate of the stickers only, and it changes the view, not the exports.
+
 ## [0.1.0] — first public release
 
 _Not released yet: the date goes here on launch day._

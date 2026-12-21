@@ -206,8 +206,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects and has <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
-            shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong> and the
-            theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
+            shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
+            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
             <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
           </li>
           <li>
@@ -262,6 +262,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             colors, as the full-color GLB prints it. Choose it again to go back to the filament
             preview, which shows the colors your filaments will print. It only changes the view,
             not the stickers or the exports.
+          </li>
+          <li>
+            <strong>Print preview</strong>, in the <strong>View</strong> menu, shows the stickers as
+            your printer is likely to print them, with the <strong>Nozzle</strong> and{' '}
+            <strong>Layer height</strong> from Printer: detail, gaps, color areas and specks narrower
+            than one nozzle line are lost, closed or take the color beside them (the places{' '}
+            <strong>Print check</strong> marks), and a sticker's Thickness or Flush depth rounds to
+            the nearest whole layer, so one under half a layer disappears. It is an estimate, with no
+            toolpaths, seams, infill or the stripes of a mix on a wall. It only changes the view, not
+            the stickers or the exports, and it turns off Full color (and the other way round).
           </li>
           <li>
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
