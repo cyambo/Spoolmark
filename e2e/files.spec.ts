@@ -278,7 +278,13 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   // Change them, then restore: the box lists what would change and asks first.
   await setTheme('Light')
   await setTd1s(false)
-  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles(backupPath)
+  // Pass the bytes, not the path: the test's output folder has a non-ASCII "…" in its name,
+  // and in some environments Chromium receives no file from such a path.
+  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles({
+    name: file.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: fs.readFileSync(backupPath),
+  })
   const restore = page.getByRole('dialog', { name: 'Restore settings' })
   await expect(restore).toContainText('Theme: Light → Dark')
   await expect(restore).toContainText('Use a TD-1S scanner: off → on')
@@ -295,7 +301,11 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   // A file that isn't a backup changes nothing and says why.
   const notBackup = path.join(dir, 'not-a-backup.json')
   fs.writeFileSync(notBackup, JSON.stringify({ format: 'spoolmark-filaments', version: '1.0', filaments: [] }))
-  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles(notBackup)
+  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles({
+    name: 'not-a-backup.json',
+    mimeType: 'application/json',
+    buffer: fs.readFileSync(notBackup),
+  })
   await expect(page.locator('p.status')).toContainText("Couldn't restore settings: Not a Spoolmark settings backup")
   await expect(restore).toBeHidden()
   fs.rmSync(dir, { recursive: true, force: true })
