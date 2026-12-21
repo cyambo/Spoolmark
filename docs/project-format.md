@@ -43,7 +43,7 @@ holding `project.json` and the model and images as files:
 ```
 project.json        the project (below)
 model/<name>        the model file exactly as it was loaded (STL, OBJ or 3MF)
-images/<n>.<ext>    sticker images, numbered from 0
+images/<n>.<ext>    sticker images and relief height maps, numbered from 0
 ```
 
 - The model's entry name is the original file name, with any folder dropped
@@ -310,7 +310,7 @@ rounded.
 | `raiseMm` | number, 0.1 … 3 | `0.4` | On top **Thickness**, in mm. Also the thickness colors are matched for. 0 or less reads as the default. |
 | `insetMm` | number, 0.2 … 2 | `0.6` | **Flush depth**, in mm. Used only when `mode` is `inset`, but kept either way. |
 | `chamferMm` | number, 0 … 3 | none | **Chamfer**: bevel width along the outline, in mm. |
-| `relief` | `{ source, invert?, baseMm? }` | none | **Relief** (On top only; a Flush sticker ignores it). The sticker's top follows the image's brightness instead of one flat height: white stands at `raiseMm`, black at `baseMm`. `source` is `"luminance"` (the image's own brightness, after the `adjust` sliders and `smoothing`); anything else drops the whole `relief`. `invert: true` makes dark high. `baseMm`: number, 0.05 … 3, default `0.2`, kept at least 0.05 mm under `raiseMm` when read. New in 1.2. |
+| `relief` | `{ source, imageFile?, invert?, baseMm? }` | none | **Relief** (On top only; a Flush sticker ignores it). The sticker's top follows a grayscale map instead of one flat height: white stands at `raiseMm`, black at `baseMm`. `source` is `"luminance"` (the sticker's own brightness, after the `adjust` sliders and `smoothing`) or `"image"` (a separate grayscale image: `imageFile`, a file ref like the sticker's, stretched over the sticker's whole width and height; clear pixels count as black). Any other source, or `"image"` without a readable `imageFile`, drops the whole `relief`. `invert: true` makes dark high. `baseMm`: number, 0.05 … 3, default `0.2`, kept at least 0.05 mm under `raiseMm` when read. New in 1.2. |
 | `levelTop` | `true` | off | Level top: build up a riser so the top is flat over stickers below. |
 | `maxColors` | whole number, 1 … 32 | `8` | **Mix colors**: most colors the match may use. |
 | `cellMm` | number, 0.1 … 2 | `0.4` | **Detail**: the size of one printed color cell, in mm. (New stickers in Spoolmark start at half the nozzle width; a file without the field reads as 0.4.) |

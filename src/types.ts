@@ -118,8 +118,16 @@ export interface ImageAdjust {
  * flat thickness. White is the full Thickness, black is `baseMm`.
  */
 export interface StickerRelief {
-  /** Where the heights come from: the sticker's own brightness. */
-  source: 'luminance'
+  /**
+   * Where the heights come from: the sticker's own brightness, or a separate
+   * grayscale image (`imageDataUrl`) stretched over the sticker.
+   */
+  source: 'luminance' | 'image'
+  /**
+   * `image` source: the height map as a data URL. It follows the sticker's
+   * flips, turns and crops, so it stays lined up with the picture.
+   */
+  imageDataUrl?: string
   /** Dark is high, light is low. Missing = light is high. */
   invert?: boolean
   /** Height (mm) where the map is black. Missing = DEFAULT_RELIEF_BASE_MM. */

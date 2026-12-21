@@ -42,6 +42,35 @@
       }
     },
     {
+      "id": "map",
+      "name": "Height map",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 10,
+      "heightMm": 10,
+      "mode": "raise",
+      "raiseMm": 0.8,
+      "relief": {
+        "source": "image",
+        "imageFile": {
+          "path": "images/1.png",
+          "type": "image/png"
+        }
+      }
+    },
+    {
       "id": "bad-relief",
       "name": "Unknown source",
       "imageFile": {

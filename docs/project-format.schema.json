@@ -324,13 +324,16 @@
         },
         "relief": {
           "type": "object",
-          "description": "Relief (On top only): the top follows the image's brightness. Format 1.2.",
+          "description": "Relief (On top only): the top follows the image's brightness, or a separate grayscale image. Format 1.2.",
           "required": [
             "source"
           ],
           "properties": {
             "source": {
-              "const": "luminance"
+              "enum": [
+                "luminance",
+                "image"
+              ]
             },
             "invert": {
               "const": true
@@ -339,8 +342,34 @@
               "type": "number",
               "minimum": 0.05,
               "maximum": 3
+            },
+            "imageFile": {
+              "$ref": "#/$defs/fileRef"
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "const": "image"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "required": [
+                  "imageFile"
+                ],
+                "properties": {
+                  "imageFile": {}
+                }
+              }
+            }
+          ]
         },
         "levelTop": {
           "const": true
@@ -760,8 +789,14 @@
             "enum": [
               "source",
               "invert",
-              "baseMm"
+              "baseMm",
+              "imageFile"
             ]
+          },
+          "properties": {
+            "imageFile": {
+              "$ref": "#/$defs/fileRefFields1_0"
+            }
           }
         }
       }

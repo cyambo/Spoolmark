@@ -274,14 +274,21 @@ function sanitizeColorPins(raw: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
-/** A sticker's Relief, or undefined when missing or malformed. */
+/**
+ * A sticker's Relief, or undefined when missing or malformed. A map source
+ * needs its image: without one the whole relief is dropped.
+ */
 function sanitizeRelief(raw: unknown): StickerRelief | undefined {
-  if (!isRecord(raw) || raw.source !== 'luminance') return undefined
-  return {
-    source: 'luminance',
+  if (!isRecord(raw)) return undefined
+  const common = {
     invert: raw.invert === true ? true : undefined,
     baseMm: clampOptional(raw.baseMm, RELIEF_MIN_BASE_MM, MAX_THICKNESS_MM),
   }
+  if (raw.source === 'luminance') return { source: 'luminance', ...common }
+  if (raw.source === 'image' && typeof raw.imageDataUrl === 'string' && raw.imageDataUrl) {
+    return { source: 'image', imageDataUrl: raw.imageDataUrl, ...common }
+  }
+  return undefined
 }
 
 const TEXT_FONT_SOURCES = new Set<StickerText['fontSource']>(['builtin', 'system', 'google', 'upload'])

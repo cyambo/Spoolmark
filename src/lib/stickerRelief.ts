@@ -24,9 +24,20 @@ export function reliefRangeMm(sticker: Pick<Sticker, 'raiseMm' | 'relief'>): num
   return Math.max(0, Math.max(0.05, sticker.raiseMm) - stickerReliefBaseMm(sticker))
 }
 
-/** A sticker whose top follows a map. Flush stickers stay flat: their top is the surface. */
+/** The separate height map of a sticker whose Relief reads one, else null. */
+export function reliefMapUrl(sticker: Pick<Sticker, 'relief'>): string | null {
+  const r = sticker.relief
+  return r?.source === 'image' && r.imageDataUrl ? r.imageDataUrl : null
+}
+
+/**
+ * A sticker whose top follows a map. Flush stickers stay flat: their top is
+ * the surface. A map source with no image yet prints flat.
+ */
 export function stickerHasRelief(sticker: ReliefSticker): boolean {
-  return !!sticker.relief && sticker.mode !== 'inset' && reliefRangeMm(sticker) >= RELIEF_MIN_RANGE_MM
+  const r = sticker.relief
+  if (!r || sticker.mode === 'inset' || reliefRangeMm(sticker) < RELIEF_MIN_RANGE_MM) return false
+  return r.source === 'luminance' || !!r.imageDataUrl
 }
 
 /** Brightness 0 … 1 of an sRGB color (0 … 255 per channel), as perceived. */
@@ -43,11 +54,16 @@ export function reliefHeightsFromRgba(
   rgba: ArrayLike<number>,
   cells: number,
   invert: boolean,
+  /**
+   * A separate map: clear pixels count as black, as if laid over black. (A
+   * sticker's own brightness ignores alpha: clear cells don't print anyway.)
+   */
+  overBlack = false,
 ): Float32Array {
   const out = new Float32Array(cells)
   for (let i = 0; i < cells; i++) {
     const o = i * 4
-    const l = brightness(rgba[o]!, rgba[o + 1]!, rgba[o + 2]!)
+    const l = brightness(rgba[o]!, rgba[o + 1]!, rgba[o + 2]!) * (overBlack ? rgba[o + 3]! / 255 : 1)
     out[i] = invert ? 1 - l : l
   }
   return out

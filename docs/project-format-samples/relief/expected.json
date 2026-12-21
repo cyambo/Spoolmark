@@ -3,6 +3,7 @@
   "opens": true,
   "entries": [
     "images/0.png",
+    "images/1.png",
     "model/cube.stl",
     "project.json"
   ],
@@ -56,15 +57,52 @@
         "wrapDeg": 110,
         "mode": "raise",
         "raiseMm": 1.2,
-        "relief": {
-          "source": "luminance",
-          "invert": true,
-          "baseMm": 0.3
-        },
         "maxColors": 8,
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
+        },
+        "relief": {
+          "source": "luminance",
+          "invert": true,
+          "baseMm": 0.3
+        }
+      },
+      {
+        "id": "map",
+        "name": "Height map",
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 10,
+        "heightMm": 10,
+        "mapping": "project",
+        "wrapDeg": 110,
+        "mode": "raise",
+        "raiseMm": 0.8,
+        "maxColors": 8,
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "relief": {
+          "source": "image",
+          "imageFile": {
+            "path": "images/1.png",
+            "type": "image/png"
+          }
         }
       },
       {

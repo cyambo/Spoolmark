@@ -40,7 +40,7 @@ import {
 } from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'
 import { adjustKey, adjustPixels } from './imageAdjust'
-import { reliefHeightsFromRgba, stickerHasRelief } from './stickerRelief'
+import { reliefHeightsFromRgba, reliefMapUrl, stickerHasRelief } from './stickerRelief'
 import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
 import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
 import {
@@ -663,10 +663,36 @@ export function stickerReliefHeights(
   sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'relief' | 'smoothing'>,
   image: { width: number; height: number; data: ArrayLike<number> },
   field: Pick<ProjectionField, 'gridW' | 'gridH'>,
+  /** The decoded height map, for a sticker whose Relief reads a separate image. */
+  map?: { width: number; height: number; data: ArrayLike<number> } | null,
 ): Float32Array | null {
   if (!stickerHasRelief(sticker)) return null
+  const cells = field.gridW * field.gridH
+  if (sticker.relief!.source === 'image') {
+    if (!map) return null
+    // The map is stretched over the sticker, read at each cell's center.
+    const rgba = cellColors(map, field.gridW, field.gridH, 0)
+    return reliefHeightsFromRgba(rgba, cells, !!sticker.relief!.invert, true)
+  }
   const rgba = cellColors(image, field.gridW, field.gridH, stickerSmoothing(sticker))
-  return reliefHeightsFromRgba(rgba, field.gridW * field.gridH, !!sticker.relief?.invert)
+  return reliefHeightsFromRgba(rgba, cells, !!sticker.relief!.invert)
+}
+
+/**
+ * stickerReliefHeights, decoding the separate height map first when the
+ * sticker has one. Every path that needs heights goes through this.
+ */
+export async function loadStickerReliefHeights(
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'relief' | 'smoothing' | 'imageDataUrl' | 'adjust'>,
+  field: Pick<ProjectionField, 'gridW' | 'gridH'>,
+  image?: { width: number; height: number; data: ArrayLike<number> },
+): Promise<Float32Array | null> {
+  if (!stickerHasRelief(sticker)) return null
+  const url = reliefMapUrl(sticker)
+  const map = url ? await loadImageData(url) : null
+  // A sticker's own brightness needs its (adjusted) image; a map doesn't.
+  const source = image ?? (url ? map! : await loadStickerImageData(sticker))
+  return stickerReliefHeights(sticker, source, field, map)
 }
 
 /**
@@ -898,7 +924,7 @@ export async function resolveFilamentStack(options: {
         mixes,
         autoMixCount,
         cells,
-        relief: stickerReliefHeights(sticker, image, field),
+        relief: await loadStickerReliefHeights(sticker, field, image),
       }, resolved),
     )
   }
@@ -1095,7 +1121,7 @@ export async function resolveStandardStack(options: {
     }
 
     resolved.push(
-      finishLayer({ sticker, field, mixes, cells, relief: stickerReliefHeights(sticker, image, field) }, resolved),
+      finishLayer({ sticker, field, mixes, cells, relief: await loadStickerReliefHeights(sticker, field, image) }, resolved),
     )
   }
 

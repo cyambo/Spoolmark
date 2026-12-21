@@ -11,9 +11,8 @@ import {
   stickerLifts,
   type StickerRiser,
   loadImageData,
-  loadStickerImageData,
+  loadStickerReliefHeights,
   sampleImageData,
-  stickerReliefHeights,
   type ResolvedStackLayer,
 } from './stickerStack'
 import {
@@ -197,7 +196,7 @@ export async function buildProjectedPreviewParts(
     relief = options?.relief?.length === field.gridW * field.gridH ? options.relief : null
     if (!relief) {
       try {
-        relief = stickerReliefHeights(sticker, await loadStickerImageData(sticker), field)
+        relief = await loadStickerReliefHeights(sticker, field)
       } catch {
         relief = null
       }
@@ -384,9 +383,7 @@ export async function buildProjectedTexturedShell(
     const field = projectFieldForSticker(baseGeometry, sticker)
     const mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     const cells = Int16Array.from(mask, (m) => (m.alpha >= PRINT_ALPHA_MIN ? 0 : -1))
-    const relief = stickerHasRelief(sticker)
-      ? stickerReliefHeights(sticker, await loadStickerImageData(sticker), field)
-      : null
+    const relief = await loadStickerReliefHeights(sticker, field)
     const chamfer = chamferForCells(field, sticker, cells, relief)
     return shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer, chamfer, { cellWallUv: true }).get(0) ?? null
   }

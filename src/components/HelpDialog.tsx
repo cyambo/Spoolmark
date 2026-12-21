@@ -445,9 +445,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Relief</strong> (On top only) makes the top follow the image's brightness
             instead of one flat height: white stands at the full <strong>Thickness</strong> and
-            black at <strong>Base (mm)</strong>. <strong>Invert</strong> makes dark stand high. The
-            colors still come from the image, and the Edit image sliders and{' '}
-            <strong>Smoothing</strong> shape the heights too. Heights change smoothly from cell to
+            black at <strong>Base (mm)</strong>. <strong>Invert</strong> makes dark stand high.{' '}
+            <strong>Brightness</strong> reads the heights from the sticker's own image, shaped by
+            the Edit image sliders and <strong>Smoothing</strong>. <strong>Grayscale image</strong>{' '}
+            (<strong>Choose map…</strong>) reads them from a separate image instead, stretched over
+            the sticker: white is high, black and clear are low. The map turns, flips and crops with
+            the sticker's image. The colors always come from the sticker's image. Heights change smoothly from cell to
             cell, so fine detail narrower than one nozzle line won't print as drawn, and colors are
             still matched for the full Thickness.
           </li>

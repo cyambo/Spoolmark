@@ -88,6 +88,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   const relief = (defs.sticker.properties as Record<string, Json>).relief as Json
   assert.deepEqual(range((relief.properties as Record<string, Json>).baseMm!), [RELIEF_MIN_BASE_MM, MAX_THICKNESS_MM])
   assert.deepEqual(names((defs.stickerFields1_2.properties as Record<string, Json>).relief!), keys(relief.properties))
+  assert.deepEqual(((relief.properties as Record<string, Json>).source as Json).enum, ['luminance', 'image'])
   assert.deepEqual(names(defs.fileRefFields1_0), keys(defs.fileRef.properties))
   const nested = (defs.stickerFields1_1.properties ?? {}) as Record<string, Json>
   assert.deepEqual(names(nested.adjust), keys(defs.adjust.properties))
@@ -180,6 +181,15 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   const withRelief = { ...sticker({}), relief: { source: 'luminance', invert: true, baseMm: 0.3 } }
   assert.ok(validate({ ...base, version: '1.2', stickers: [withRelief] }), errorsOf().join('; '))
   assert.ok(!validate({ ...base, version: '1.1', stickers: [withRelief] }), 'relief in 1.1')
+  const file = { path: 'images/1.png', type: 'image/png' }
+  assert.ok(
+    validate({ ...base, version: '1.2', stickers: [{ ...sticker({}), relief: { source: 'image', imageFile: file } }] }),
+    errorsOf().join('; '),
+  )
+  assert.ok(
+    !validate({ ...base, version: '1.2', stickers: [{ ...sticker({}), relief: { source: 'image' } }] }),
+    'a map source needs its imageFile',
+  )
   assert.ok(!validate({ ...base, version: '1.2', stickers: [{ ...withRelief, relief: { source: 'luminance', baseMm: 0 } }] }), 'base under 0.05')
   assert.ok(validate({ ...base, version: '1.3', colour: 'red' }), 'unknown field in 1.3')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
@@ -259,7 +269,11 @@ for (const name of samples) {
   assert.equal(expected('newer-major').opens, false)
   assert.deepEqual(stickersOf('minimal')[0]!.up, [0, 1, 0])
   assert.deepEqual(stickersOf('relief')[0]!.relief, { source: 'luminance', invert: true, baseMm: 0.3 })
-  assert.equal(stickersOf('relief')[1]!.relief, undefined)
+  assert.deepEqual(stickersOf('relief')[1]!.relief, {
+    source: 'image',
+    imageFile: { path: 'images/1.png', type: 'image/png' },
+  })
+  assert.equal(stickersOf('relief')[2]!.relief, undefined)
   assert.deepEqual(stickersOf('missing-image').map((s) => s.id), ['kept'])
   assert.equal((expected('missing-image').project as Json).modelFile, undefined)
   // Ids that name no filament are kept as written; the app ignores them.

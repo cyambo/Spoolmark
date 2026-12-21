@@ -373,6 +373,7 @@ function HeightSection({
 }) {
   const flush = sticker.mode === 'inset'
   const record = () => store.checkpointHistory()
+  const mapInput = useRef<HTMLInputElement>(null)
   const chamfer = stickerChamferMm(sticker)
   const levelTopReason = flush
     ? 'Flush stickers are already level with the surface.'
@@ -381,6 +382,21 @@ function HeightSection({
       : null
   return (
     <Section id="height" title="Height" help="height" onHelp={onHelp}>
+      <input
+        ref={mapInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) {
+            void store
+              .setStickerReliefMap(sticker.id, file)
+              .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Could not read the map'))
+          }
+          e.target.value = ''
+        }}
+      />
       <div className="mode-row" role="group" aria-label="On top or flush">
         {MODES.map((m) => (
           <button
@@ -458,6 +474,56 @@ function HeightSection({
             )}
           </div>
           {sticker.relief && (
+            <>
+              <div className="mode-row" role="group" aria-label="Relief source">
+                <button
+                  type="button"
+                  className={`chip ${sticker.relief.source === 'luminance' ? 'on' : ''}`}
+                  aria-pressed={sticker.relief.source === 'luminance'}
+                  title="Heights come from the sticker's own brightness"
+                  onClick={() =>
+                    store.updateSticker(
+                      sticker.id,
+                      { relief: { ...sticker.relief!, source: 'luminance' } },
+                      { record: true },
+                    )
+                  }
+                >
+                  Brightness
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${sticker.relief.source === 'image' ? 'on' : ''}`}
+                  aria-pressed={sticker.relief.source === 'image'}
+                  title="Heights come from a separate grayscale image"
+                  onClick={() =>
+                    sticker.relief!.imageDataUrl
+                      ? store.updateSticker(
+                          sticker.id,
+                          { relief: { ...sticker.relief!, source: 'image' } },
+                          { record: true },
+                        )
+                      : mapInput.current?.click()
+                  }
+                >
+                  Grayscale image
+                </button>
+                {sticker.relief.source === 'image' && (
+                  <button type="button" className="btn ghost" onClick={() => mapInput.current?.click()}>
+                    {sticker.relief.imageDataUrl ? 'Replace map…' : 'Choose map…'}
+                  </button>
+                )}
+              </div>
+              {sticker.relief.source === 'image' && (
+                <p className="hint">
+                  {sticker.relief.imageDataUrl
+                    ? 'The map is stretched over the sticker and turns, flips and crops with it. White is high, black is low; clear is black.'
+                    : 'Choose a grayscale image: until then the sticker prints flat.'}
+                </p>
+              )}
+            </>
+          )}
+          {sticker.relief && (
             <SliderField
               label="Base (mm)"
               value={stickerReliefBaseMm(sticker)}
@@ -468,9 +534,9 @@ function HeightSection({
               onChange={(v) => store.updateSticker(sticker.id, { relief: { ...sticker.relief!, baseMm: v } })}
               note={
                 stickerHasRelief(sticker)
-                  ? `Height where the image is ${sticker.relief.invert ? 'white' : 'black'}; ${
-                      sticker.relief.invert ? 'black' : 'white'
-                    } stands at the full Thickness. Colors still come from the image.`
+                  ? `Height where the ${sticker.relief.source === 'image' ? 'map' : 'image'} is ${
+                      sticker.relief.invert ? 'white' : 'black'
+                    }; ${sticker.relief.invert ? 'black' : 'white'} stands at the full Thickness. Colors still come from the sticker's image.`
                   : 'Raise Thickness to leave room for a relief above the Base.'
               }
             />
