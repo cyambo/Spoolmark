@@ -234,8 +234,18 @@ default. The same holds for filaments and stickers below: a field without
 | `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
-| `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. |
+| `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. Ignored when `slicerTarget` is `"snapmaker"`, which gives each mix filament whole layers. |
 | `extensions` | object | Other tools' data. See [Extensions](#extensions). |
+
+### Not in the file
+
+Settings of the app and the machine, rather than of the project, stay in the
+browser and are not in the file: the selected printer and its nozzle, saved
+printers, My filaments, the theme and the layout. The nozzle only sets the
+**Detail** of new stickers (which is stored per sticker, as `cellMm`) and the
+print check, so it doesn't change how a project matches or exports. See
+[settings-backup.md](settings-backup.md) for how those settings move between
+browsers.
 
 ### Filaments
 
@@ -257,9 +267,19 @@ Each entry in `filaments`:
 A [filament library file](filament-library.md) holds a list of these
 entries, and Spoolmark's **My filaments** exports and imports one.
 
-The app keeps between 2 and 16 filaments (`limits.ts`). When a project has
-fewer it adds starter filaments, and when it has more it keeps the first 16.
-An empty list opens with the starter filaments.
+The format itself puts no minimum on `filaments`: an empty list, or one
+holding a single filament, is valid, and so is a file with only a model and
+settings. The 2 to 16 range is a rule of the Spoolmark app (`limits.ts`),
+applied when it opens a project:
+
+- With fewer than 2 filaments, it adds starter filaments (with new ids) up to
+  2. An empty list opens with 3 starter filaments.
+- With more than 16, it keeps the first 16.
+
+The added filaments are not in the file you opened. They are written the next
+time the project is saved, so a tool that wants a file to stay exactly as it
+wrote it should not expect it back unchanged from Spoolmark. Stickers and
+`baseFilamentId` that name a filament must name one in the file's own list.
 
 ### Stickers
 
@@ -296,7 +316,7 @@ rounded.
 | `speckMm2` | number, 0 … 2 | off | **Remove specks**: color islands smaller than this area (mm²) are merged into their neighbors. |
 | `adjust` | `{ exposure?, brightness?, contrast?, highlights?, shadows?, blackPoint?, fade?, saturation?, vibrance?, warmth?, tint? }` | none | The Edit image sliders, applied to the image's colors before the match (see [Image adjustments](#image-adjustments)). Each −100 … 100, except `fade`, 0 … 100. Values are rounded and clamped, zeros are dropped, and an all-zero adjust is dropped. All but `brightness`, `contrast` and `saturation` are new in 1.1. |
 | `colorPins` | object | none | Color pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
-| `solidFilamentId` | string | none | Print the whole sticker in this one filament. |
+| `solidFilamentId` | string | none | Print the whole sticker in this one filament, by filament `id`. If no filament has that id, it is ignored and the sticker prints with the automatic match, as if the field were missing. The sticker is kept and the id is written back on save. |
 | `groupId` | string | none | Stickers with the same id form a group, merged into one part per color in the 3MF. A group with one sticker is ungrouped on open. |
 | `text` | object | none | Text stickers only (see below). Missing means an image sticker. |
 | `editor` | `{ hidden?, locked? }` | none | Editing state that doesn't change the print: `hidden: true` (not drawn in the view, but still exported) and `locked: true` (can't be selected or changed). |

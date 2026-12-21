@@ -3,6 +3,7 @@ import type * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { useGoogleFontsAllowed, useTagReaderEnabled, useTd1sEnabled } from '../hooks/usePreferences'
 import { isWebSerialSupported } from '../lib/td1s'
+import { resolveObjectFilament } from '../lib/objectFilament'
 import { setGoogleFontsAllowed, setTagReaderEnabled, setTd1sEnabled } from '../lib/preferences'
 import { FilamentSettings } from './sidebar/FilamentsPanel'
 import { PrinterSettings } from './sidebar/PrinterPanel'
@@ -76,8 +77,7 @@ export function SetupDialog({
     setIndex((i) => Math.min(STEPS.length - 1, i + 1))
   }
 
-  const objectFilament =
-    store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+  const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
 
   return (
     <dialog

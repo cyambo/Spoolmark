@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { zipSync } from 'fflate'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { menuCommand, openApp, watchErrors } from './helpers.ts'
 
@@ -258,7 +259,11 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
     menuCommand(page, 'File', 'Back up all settings'),
   ])
   expect(file.suggestedFilename()).toMatch(/^spoolmark-settings-\d{4}-\d{2}-\d{2}\.json$/)
-  const backupPath = test.info().outputPath(file.suggestedFilename())
+  // The browser opens the chosen file by its path, and the test's own output folder is
+  // named after its title, which has "…" in it: in a non-UTF-8 locale (a bare container)
+  // the browser can't open that. Keep the files where the path is plain ASCII.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spoolmark-settings-'))
+  const backupPath = path.join(dir, file.suggestedFilename())
   await file.saveAs(backupPath)
   const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'))
   expect(backup).toMatchObject({
@@ -288,10 +293,11 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   await prefs.getByRole('button', { name: 'Done' }).click()
 
   // A file that isn't a backup changes nothing and says why.
-  const notBackup = test.info().outputPath('not-a-backup.json')
+  const notBackup = path.join(dir, 'not-a-backup.json')
   fs.writeFileSync(notBackup, JSON.stringify({ format: 'spoolmark-filaments', version: '1.0', filaments: [] }))
   await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles(notBackup)
   await expect(page.locator('p.status')).toContainText("Couldn't restore settings: Not a Spoolmark settings backup")
   await expect(restore).toBeHidden()
+  fs.rmSync(dir, { recursive: true, force: true })
   expect(errors).toEqual([])
 })

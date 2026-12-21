@@ -232,7 +232,7 @@ for (const name of samples) {
 {
   const expected = (name: string) => readJson(join(samplesDir, name, 'expected.json'))
   const stickersOf = (name: string) => (expected(name).project as Json).stickers as Json[]
-  for (const name of ['minimal', 'default-up', 'wrap', 'flush', 'text', 'group', 'extensions', 'missing-image']) {
+  for (const name of ['minimal', 'default-up', 'wrap', 'flush', 'text', 'group', 'extensions', 'missing-image', 'missing-filament']) {
     assert.equal(expected(name).validAgainstSchema, true, `${name} passes the schema`)
   }
   assert.equal(expected('unknown-minor').validAgainstSchema, true)
@@ -243,6 +243,14 @@ for (const name of samples) {
   assert.deepEqual(stickersOf('minimal')[0]!.up, [0, 1, 0])
   assert.deepEqual(stickersOf('missing-image').map((s) => s.id), ['kept'])
   assert.equal((expected('missing-image').project as Json).modelFile, undefined)
+  // Ids that name no filament are kept as written; the app ignores them.
+  const missing = expected('missing-filament').project as Json
+  assert.equal(missing.baseFilamentId, 'gone')
+  assert.equal(stickersOf('missing-filament')[0]!.solidFilamentId, 'gone')
+  assert.deepEqual(stickersOf('missing-filament')[1]!.colorPins, {
+    'white:1.0000': 'gone:1.0000',
+    'gone:1.0000': 'black:1.0000',
+  })
   assert.deepEqual(stickersOf('clamped').map((s) => s.id), ['big', 'off'])
   assert.equal(stickersOf('group').find((s) => s.id === 'c')!.groupId, undefined)
   assert.equal(stickersOf('clamped')[0]!.text, undefined)
