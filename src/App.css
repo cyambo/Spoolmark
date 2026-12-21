@@ -3197,30 +3197,16 @@ button.colour-pick-card:hover {
 .edit-image-handle.e { right: -4px; }
 .edit-image-handle.w { left: -4px; }
 
+/* The tabs are the menu bar's pills (.menubar, .menubar-title), in one row under the image. */
 .edit-image-tabs {
-  display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+  flex-wrap: nowrap;
 }
 
 .edit-image-tab {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.45rem 0.9rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.edit-image-tab.on {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
 }
 
 /* A tab whose settings are changed from the start. */

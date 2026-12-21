@@ -253,7 +253,7 @@ export function EditImageDialog({
             </div>
           )}
         </div>
-        <div className="edit-image-tabs" role="tablist" aria-label="Edit image">
+        <div className="menubar edit-image-tabs" role="tablist" aria-label="Edit image">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -262,7 +262,7 @@ export function EditImageDialog({
               id={`edit-image-tab-${t.id}`}
               aria-selected={tab === t.id}
               aria-controls="edit-image-panel"
-              className={`edit-image-tab${tab === t.id ? ' on' : ''}`}
+              className={`menubar-title edit-image-tab${tab === t.id ? ' on' : ''}`}
               onClick={() => setTab(t.id)}
             >
               {t.label}
