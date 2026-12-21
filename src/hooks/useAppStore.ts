@@ -110,6 +110,7 @@ import {
 } from '../lib/myFilaments'
 import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
 import { isStarterFilamentSet, starterFilaments } from '../lib/starterFilaments'
+import { resolveObjectFilament } from '../lib/objectFilament'
 import {
   FILAMENT_KEY,
   SLICER_KEY,
@@ -697,8 +698,7 @@ export function useAppStore() {
     [applyNozzle, recordSettings],
   )
 
-  const resolvedBaseFilamentId =
-    filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
+  const resolvedBaseFilamentId = resolveObjectFilament(filaments, baseFilamentId)?.id ?? null
 
   useEffect(() => {
     if (resolvedBaseFilamentId) {

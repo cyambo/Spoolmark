@@ -5,6 +5,7 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
+import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { isWebSerialSupported } from '../lib/td1s'
 import {
@@ -74,8 +75,7 @@ export function Sidebar({
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
 }) {
-  const objectFilament =
-    store.filaments.find((f) => f.id === store.baseFilamentId) ?? store.filaments[0] ?? null
+  const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
   const td1 = useTd1Scan(store)
   const tags = useTagScan(store)
   const print = useMemo(
