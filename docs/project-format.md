@@ -267,9 +267,19 @@ Each entry in `filaments`:
 A [filament library file](filament-library.md) holds a list of these
 entries, and Spoolmark's **My filaments** exports and imports one.
 
-The app keeps between 2 and 16 filaments (`limits.ts`). When a project has
-fewer it adds starter filaments, and when it has more it keeps the first 16.
-An empty list opens with the starter filaments.
+The format itself puts no minimum on `filaments`: an empty list, or one
+holding a single filament, is valid, and so is a file with only a model and
+settings. The 2 to 16 range is a rule of the Spoolmark app (`limits.ts`),
+applied when it opens a project:
+
+- With fewer than 2 filaments, it adds starter filaments (with new ids) up to
+  2. An empty list opens with 3 starter filaments.
+- With more than 16, it keeps the first 16.
+
+The added filaments are not in the file you opened. They are written the next
+time the project is saved, so a tool that wants a file to stay exactly as it
+wrote it should not expect it back unchanged from Spoolmark. Stickers and
+`baseFilamentId` that name a filament must name one in the file's own list.
 
 ### Stickers
 
