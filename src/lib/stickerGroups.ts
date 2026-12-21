@@ -15,6 +15,7 @@ export const GROUP_SHARED_KEYS = [
   'raiseMm',
   'insetMm',
   'chamferMm',
+  'relief',
   'levelTop',
   'maxColors',
   'mapping',

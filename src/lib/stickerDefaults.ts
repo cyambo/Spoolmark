@@ -24,6 +24,7 @@ export function cloneStickers(stickers: Sticker[]): Sticker[] {
     position: [...s.position] as [number, number, number],
     normal: [...s.normal] as [number, number, number],
     ...(s.adjust ? { adjust: { ...s.adjust } } : {}),
+    ...(s.relief ? { relief: { ...s.relief } } : {}),
     ...(s.extensions ? { extensions: structuredClone(s.extensions) } : {}),
   }))
 }

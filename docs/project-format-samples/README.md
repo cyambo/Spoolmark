@@ -31,6 +31,7 @@ spec's Filaments section says; `project` shows the file as read, before that.
 | `default-up` | Stickers without `up` on the top, front and right faces, and one whose `up` points almost along its normal: the default up in each case. | ✓ | ✓ |
 | `wrap` | A **Wrap** sticker round a cylinder with **Don't wrap to back**, a filament with TD, material and brand, and the project settings (`slicerTarget`, `baseFilamentId`, `printUp`, `layerHeightMm`, `mixSublayers`). | ✓ | ✓ |
 | `flush` | A version 1.1 file: a **Flush** sticker with every image setting (Edge cut-off, Chamfer, Mix colors, Detail, Smoothing, Remove specks, adjust with sliders new in 1.1, a color pin, locked), a hidden **On top** sticker with Level top in one filament, two images, and `modelScale`. | ✓ | ✓ |
+| `relief` | A version 1.2 file: an **On top** sticker with **Relief** (inverted, with a base), and one whose `relief` names a source this reader doesn't know, which drops the whole `relief`. | ✗ | ✓ |
 | `text` | A text sticker: its text and font, and the rendered image. | ✓ | ✓ |
 | `group` | Two stickers in one group sharing one image, and a group of one, which opens as an ordinary sticker. | ✓ | ✓ |
 | `extensions` | Another tool's data at the top level and on a sticker, kept and written back unchanged. | ✓ | ✓ |

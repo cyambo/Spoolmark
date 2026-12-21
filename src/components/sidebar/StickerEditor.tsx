@@ -28,6 +28,12 @@ import {
   stickerProjectionRes,
   wrapSideAngles,
 } from '../../lib/stickerProjection'
+import {
+  RELIEF_MIN_BASE_MM,
+  RELIEF_MIN_RANGE_MM,
+  stickerHasRelief,
+  stickerReliefBaseMm,
+} from '../../lib/stickerRelief'
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../../lib/stickerSize'
 import type { Filament, Sticker, StickerMode } from '../../types'
 import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
@@ -411,6 +417,65 @@ function HeightSection({
           onChange={(v) => store.updateSticker(sticker.id, thicknessPatch(v))}
           note="How far it stands off the model. Thicker → less of the object filament shows through (TD match thickness)."
         />
+      )}
+      {!flush && (
+        <>
+          <div className="mode-row">
+            <button
+              type="button"
+              className={`chip ${sticker.relief ? 'on' : ''}`}
+              aria-pressed={!!sticker.relief}
+              title="Make the top follow the image's brightness: white stands at the full Thickness, black at the Base"
+              onClick={() =>
+                store.updateSticker(
+                  sticker.id,
+                  { relief: sticker.relief ? undefined : { source: 'luminance' } },
+                  { record: true },
+                )
+              }
+            >
+              Relief
+            </button>
+            {sticker.relief && (
+              <button
+                type="button"
+                className={`chip ${sticker.relief.invert ? 'on' : ''}`}
+                aria-pressed={!!sticker.relief.invert}
+                title="Dark stands high and light stays low"
+                onClick={() =>
+                  store.updateSticker(
+                    sticker.id,
+                    { relief: { ...sticker.relief!, invert: sticker.relief!.invert ? undefined : true } },
+                    { record: true },
+                  )
+                }
+              >
+                Invert
+              </button>
+            )}
+            {!sticker.relief && (
+              <span className="meta">Off: one flat Thickness.</span>
+            )}
+          </div>
+          {sticker.relief && (
+            <SliderField
+              label="Base (mm)"
+              value={stickerReliefBaseMm(sticker)}
+              min={RELIEF_MIN_BASE_MM}
+              max={Math.max(RELIEF_MIN_BASE_MM, stickerThicknessMm(sticker) - RELIEF_MIN_RANGE_MM)}
+              step={0.05}
+              onStart={record}
+              onChange={(v) => store.updateSticker(sticker.id, { relief: { ...sticker.relief!, baseMm: v } })}
+              note={
+                stickerHasRelief(sticker)
+                  ? `Height where the image is ${sticker.relief.invert ? 'white' : 'black'}; ${
+                      sticker.relief.invert ? 'black' : 'white'
+                    } stands at the full Thickness. Colors still come from the image.`
+                  : 'Raise Thickness to leave room for a relief above the Base.'
+              }
+            />
+          )}
+        </>
       )}
       <More id="height" names="Chamfer, Level top">
         <SliderField

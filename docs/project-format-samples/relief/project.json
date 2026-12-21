@@ -1,0 +1,73 @@
+{
+  "format": "spoolmark",
+  "version": "1.2",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "relief",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 12,
+      "heightMm": 12,
+      "name": "Relief",
+      "mode": "raise",
+      "raiseMm": 1.2,
+      "relief": {
+        "source": "luminance",
+        "invert": true,
+        "baseMm": 0.3
+      }
+    },
+    {
+      "id": "bad-relief",
+      "name": "Unknown source",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 8,
+      "heightMm": 8,
+      "relief": {
+        "source": "depth-map"
+      }
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  }
+}

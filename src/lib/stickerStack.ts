@@ -40,6 +40,7 @@ import {
 } from './stickerFrame'
 import { applyColorPins, solidFilamentMix } from './colorPins'
 import { adjustKey, adjustPixels } from './imageAdjust'
+import { reliefHeightsFromRgba, stickerHasRelief } from './stickerRelief'
 import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
 import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
 import {
@@ -102,6 +103,12 @@ export type ResolvedStackLayer = {
    * its full thickness, or absent for square edges.
    */
   topDrops?: Float32Array | null
+  /**
+   * gridW * gridH, 0 … 1: each cell's Relief height (0 = base, 1 = full
+   * thickness), or absent for a flat sticker. The shells and the viewer's
+   * top follow it.
+   */
+  relief?: Float32Array | null
   /** Level top: the object-filament riser under the sticker, or null. */
   riser?: StickerRiser | null
   /** Some printed cell lies over a lower sticker (so Level top has work to do). */
@@ -122,7 +129,7 @@ function finishLayer(
     return !!cell && cell.alpha >= PRINT_ALPHA_MIN
   }
   const { lifts, riser, overLower } = stickerLifts(layer.field, layer.sticker, lowerLayers, printed)
-  const chamfer = shellChamferFor(layer.field, layer.sticker, printed)
+  const chamfer = shellChamferFor(layer.field, layer.sticker, printed, 'none', layer.relief)
   return { ...layer, lifts, riser, overLower, topDrops: cellTopDrops(layer.field, chamfer) }
 }
 
@@ -648,6 +655,21 @@ export function objectCellsToLeaveOut(
 }
 
 /**
+ * A sticker's Relief heights per cell (0 … 1), or null for a flat sticker.
+ * Read from the same smoothed cell colors the match reads, so the viewer, the
+ * print check and every export get one answer.
+ */
+export function stickerReliefHeights(
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'relief' | 'smoothing'>,
+  image: { width: number; height: number; data: ArrayLike<number> },
+  field: Pick<ProjectionField, 'gridW' | 'gridH'>,
+): Float32Array | null {
+  if (!stickerHasRelief(sticker)) return null
+  const rgba = cellColors(image, field.gridW, field.gridH, stickerSmoothing(sticker))
+  return reliefHeightsFromRgba(rgba, field.gridW * field.gridH, !!sticker.relief?.invert)
+}
+
+/**
  * Resolve filament stickers bottom→top with TD/alpha compositing and per-cell data
  * for offset-stack export.
  */
@@ -876,6 +898,7 @@ export async function resolveFilamentStack(options: {
         mixes,
         autoMixCount,
         cells,
+        relief: stickerReliefHeights(sticker, image, field),
       }, resolved),
     )
   }
@@ -1072,7 +1095,7 @@ export async function resolveStandardStack(options: {
     }
 
     resolved.push(
-      finishLayer({ sticker, field, mixes, cells }, resolved),
+      finishLayer({ sticker, field, mixes, cells, relief: stickerReliefHeights(sticker, image, field) }, resolved),
     )
   }
 

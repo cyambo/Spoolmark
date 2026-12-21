@@ -443,6 +443,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Stack down</strong> and <strong>Stack up</strong> to choose which one is on top.
           </li>
           <li>
+            <strong>Relief</strong> (On top only) makes the top follow the image's brightness
+            instead of one flat height: white stands at the full <strong>Thickness</strong> and
+            black at <strong>Base (mm)</strong>. <strong>Invert</strong> makes dark stand high. The
+            colors still come from the image, and the Edit image sliders and{' '}
+            <strong>Smoothing</strong> shape the heights too. Heights change smoothly from cell to
+            cell, so fine detail narrower than one nozzle line won't print as drawn, and colors are
+            still matched for the full Thickness.
+          </li>
+          <li>
             <strong>Chamfer</strong> (under More) bevels the outline: an On top sticker's top
             slopes down to the model, a Flush sticker's pocket narrows toward its floor.
           </li>
