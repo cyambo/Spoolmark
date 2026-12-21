@@ -5,7 +5,8 @@ import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
-import { AlphaNotice } from './components/AlphaNotice'
+import { AlphaNotice, type WelcomeChoice } from './components/AlphaNotice'
+import { DemoHint } from './components/DemoHint'
 import type { HelpTopicId } from './components/HelpDialog'
 import type { SetupNext } from './components/SetupDialog'
 import {
@@ -23,9 +24,9 @@ import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { isProjectFileName } from './lib/projectArchive'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
-import { markTourSeen, tourSeen } from './lib/tourSeen'
-import { markSetupSeen, shouldOfferSetup } from './lib/setupSeen'
-import { isMobileDevice } from './lib/mobileDevice'
+import { markTourSeen } from './lib/tourSeen'
+import { markSetupSeen } from './lib/setupSeen'
+import { DEMO_EXAMPLE_ID } from './lib/examples'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
@@ -182,6 +183,9 @@ export default function App() {
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
   const exampleSession = useExampleSession(store)
   // An open example is not the user's work: keep the last session as it was.
+  const exampleOpen = exampleSession.example !== null
+  const { setExampleOpen } = store
+  useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
   const [setupOpen, setSetupOpen] = useState(false)
   // The dialogs load the first time they open (see lazyLoaders.ts).
@@ -191,12 +195,29 @@ export default function App() {
   const preferencesLoaded = useOpenedOnce(preferencesOpen)
   const galleryLoaded = useOpenedOnce(galleryOpen)
   useEffect(() => preloadLazyParts(), [])
-  // First visit: the welcome notice, then the setup (printer, filaments,
-  // fonts; not on phones and tablets, which the notice warns off), then the tour.
-  const onNoticeDone = useCallback(() => {
-    if (shouldOfferSetup() && !isMobileDevice()) setSetupOpen(true)
-    else if (!tourSeen()) setTourOpen(true)
+  // First visit: one short welcome card. It leads to a demo (a finished sticker,
+  // one click) or the visitor's own model. The setup (printer, filaments, fonts)
+  // and the tour wait until they ask: Help has both, the panels say when the
+  // filaments still need setting, and the demo offers the tour once it is up.
+  const openOwnModel = useCallback(() => {
+    document.querySelector<HTMLInputElement>('[data-panel="model"] input[type=file][accept^=".stl"]')?.click()
   }, [])
+  const [demoHintClosed, setDemoHintClosed] = useState(false)
+  const startDemo = useCallback(() => {
+    // The demo carries the tour offer, so a tour that opens by itself later would repeat it.
+    markTourSeen()
+    setDemoHintClosed(false)
+    exampleSession.openDemo().catch((err) =>
+      store.setStatus(err instanceof Error ? err.message : 'Could not open the demo'),
+    )
+  }, [exampleSession, store])
+  const onNoticeDone = useCallback(
+    (choice?: WelcomeChoice) => {
+      if (choice === 'demo') startDemo()
+      else if (choice === 'model') openOwnModel()
+    },
+    [startDemo, openOwnModel],
+  )
   const startSetup = useCallback(() => {
     setHelpOpen(false)
     setSetupOpen(true)
@@ -211,8 +232,8 @@ export default function App() {
     // They chose where to start instead: the tour stays in Help.
     markTourSeen()
     if (next === 'example') setGalleryOpen(true)
-    else document.querySelector<HTMLInputElement>('[data-panel="model"] input[type=file][accept^=".stl"]')?.click()
-  }, [])
+    else openOwnModel()
+  }, [openOwnModel])
 
   // Dev-only helpers for automated placement tests.
   useEffect(() => {
@@ -444,6 +465,7 @@ export default function App() {
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         onGeometry={onGeometry}
+        onDemo={startDemo}
         onModelNotice={store.setStatus}
         theme={theme.theme}
         modelScale={store.modelScale}
@@ -483,7 +505,14 @@ export default function App() {
         themePreference={theme.preference}
         onThemePreference={theme.setPreference}
       />
-      {exampleSession.example ? (
+      {exampleSession.example?.id === DEMO_EXAMPLE_ID && !demoHintClosed ? (
+        <DemoHint
+          onTour={startTour}
+          onOpenModel={openOwnModel}
+          onClose={() => setDemoHintClosed(true)}
+        />
+      ) : null}
+      {exampleSession.example && exampleSession.example.photos.length > 0 ? (
         <LazyPart>
           <PrintPhotoPanel
             key={exampleSession.example.id}
@@ -498,7 +527,7 @@ export default function App() {
             onClose={closeGallery}
             onOpenExample={exampleSession.open}
             replacing={
-              store.modelUrl || store.stickers.length
+              !exampleOpen && (store.modelUrl || store.stickers.length)
                 ? { modelName: store.modelName, stickers: store.stickers.length }
                 : null
             }

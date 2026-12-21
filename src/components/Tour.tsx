@@ -123,7 +123,7 @@ const STEPS: Step[] = [
         the <strong>View</strong> menu and <strong>Reset Spoolmark…</strong> in{' '}
         <strong>File</strong>. To see this tour again,
         press <strong>Take the tour</strong> in Help or the <strong>Help</strong> menu;{' '}
-        <strong>Set up</strong> there goes through the printer, filaments and fonts again.{' '}
+        <strong>Set up</strong> there goes through the printer, filaments and fonts.{' '}
         <strong>Back up all settings</strong> in File saves everything Spoolmark keeps in this
         browser to one file, and <strong>Restore settings…</strong> puts it back on another.
       </p>

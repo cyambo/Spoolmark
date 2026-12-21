@@ -36,3 +36,5 @@ match the print.
 
 `id`, `title` and `project` are required; the rest is optional. Paths are
 relative to this folder. The first photo is the gallery card's cover.
+
+`mug-badge` is the demo the first-visit welcome opens (`DEMO_EXAMPLE_ID` in `src/lib/examples.ts`). It has no photos, so it opens without the photo panel. It is a generated mug (`public/fixtures/shapes/mug.stl`, scaled 1.4× and turned on its side in the file, so the badges face up and the project needs no print orientation), three badges made from `public/logo.svg` (one On top, two Flush, one with the logo cut out), the word SPOOLMARK in Sora bold, and four filaments: cyan, magenta, yellow and white. Keep it clean in the print check (the stickers use a Detail of 0.4 mm, the text 0.5 mm) and small, because a first visit loads it.

@@ -115,8 +115,10 @@ body,
   pointer-events: none;
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
   font-family: var(--font-body);
   font-weight: 600;
   font-size: clamp(1.4rem, 3vw, 2.2rem);
@@ -126,6 +128,61 @@ body,
   padding: 0 1.5rem;
   /* Sits under the 3D logo shown in the empty scene. */
   padding-top: min(34vh, 19rem);
+}
+
+.viewer-empty p {
+  margin: 0;
+}
+
+.viewer-empty-demo {
+  pointer-events: auto;
+  font-size: 1rem;
+}
+
+.demo-hint {
+  position: absolute;
+  z-index: 5;
+  left: calc(var(--sidebar-left-w) + 1rem);
+  /* Below the menu pills, clear of the controls hint at the bottom. */
+  top: 4.25rem;
+  width: min(280px, 30vw);
+  padding: 0.85rem 1rem 1rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.demo-hint h2 {
+  margin: 0 1.5rem 0.35rem 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.demo-hint p {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.demo-hint-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.demo-hint-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.5rem;
+  border: 0;
+  background: none;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
 }
 
 .viewer-banner {
@@ -1792,9 +1849,21 @@ input[type='color'] {
   margin-top: 0.75rem;
 }
 
+.alpha-notice-more {
+  margin: 0 0 0.5rem;
+}
+
+.alpha-notice-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
 .alpha-notice-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
   margin-top: 1rem;
 }
 

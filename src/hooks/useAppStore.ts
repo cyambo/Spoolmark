@@ -339,6 +339,11 @@ export function useAppStore() {
    * never written from inside a state updater (React may run those twice).
    */
   const stickersRef = useRef<Sticker[]>(stickers)
+  /** An example is open: its stickers aren't the user's work, so replacing its model needn't ask. */
+  const exampleOpenRef = useRef(false)
+  const setExampleOpen = useCallback((open: boolean) => {
+    exampleOpenRef.current = open
+  }, [])
 
   const filamentSlotCount = filaments.length
 
@@ -961,7 +966,7 @@ export function useAppStore() {
         setStatus('Please choose an .stl, .obj or .3mf file')
         return
       }
-      if (modelUrl && stickersRef.current.length) {
+      if (modelUrl && stickersRef.current.length && !exampleOpenRef.current) {
         setPendingModelFile(file)
         return
       }
@@ -1879,6 +1884,7 @@ export function useAppStore() {
     setPlaceMode,
     cancelPlaceMode,
     loadModel,
+    setExampleOpen,
     /** Name of a model waiting on "Replace model?", else null. */
     pendingModelName: pendingModelFile?.name ?? null,
     confirmModelReplace,
