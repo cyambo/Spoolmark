@@ -366,7 +366,7 @@ test('Edit image turns the picture, sets a preset, saves one and drops a color',
   await edit.getByRole('tab', { name: 'Drop color' }).click()
   await edit.getByLabel('Preview of the edited image').click({ position: { x: 4, y: 4 } })
   await edit.getByRole('button', { name: 'Everywhere' }).click()
-  await expect(edit.locator('.edit-image-panel .meta')).toContainText(/Drops \d+%/)
+  await expect(edit.getByText(/Drops \d+% of the image/)).toBeVisible()
   await edit.getByRole('button', { name: 'Done' }).click()
   await expect(edit).toBeHidden()
   await expect(page.locator('p.status')).toContainText('color dropped')
