@@ -192,13 +192,11 @@ export default function App() {
     document.querySelector<HTMLInputElement>('[data-panel="model"] input[type=file][accept^=".stl"]')?.click()
   }, [])
   const [demoHintClosed, setDemoHintClosed] = useState(false)
-  // A project opens in the top view; the demo turns to the front so the badge shows.
-  const [demoViewToken, setDemoViewToken] = useState(0)
   const startDemo = useCallback(() => {
     // The demo carries the tour offer, so a tour that opens by itself later would repeat it.
     markTourSeen()
     setDemoHintClosed(false)
-    exampleSession.openDemo().then(() => setDemoViewToken((t) => t + 1)).catch((err) =>
+    exampleSession.openDemo().catch((err) =>
       store.setStatus(err instanceof Error ? err.message : 'Could not open the demo'),
     )
   }, [exampleSession, store])
@@ -446,7 +444,7 @@ export default function App() {
         mixPrint={mixPrint}
         fullColor={fullColor}
         viewResetToken={store.viewResetToken}
-        printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken + demoViewToken }}
+        printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         onPlace={store.placeStickerAt}
         onSelectSticker={store.setSelectedStickerId}
         onGeometry={onGeometry}
