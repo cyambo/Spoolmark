@@ -110,7 +110,7 @@ export function RestoreSettingsDialog({
             </fieldset>
           ))}
           <div className="dialog-actions">
-            <button type="button" className="btn secondary" onClick={onClose}>
+            <button type="button" className="btn ghost" onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={!ticked.size}>
