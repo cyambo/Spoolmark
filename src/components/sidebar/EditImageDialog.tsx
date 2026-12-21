@@ -59,6 +59,8 @@ import { HelpLink, StepperNumber, type OpenHelp } from './ui'
 
 /** The preview's longer side in pixels: big enough to judge, small enough to redraw mid-drag. */
 const PREVIEW_LONG_SIDE = 720
+/** A small image is shown at least this big (px on its long side), so the crop handles and a click for Drop color are easy to hit. */
+const PREVIEW_MIN_LONG_SIDE = 320
 
 /**
  * The dialog's tabs: Crop (with rotate and flip), Presets, the slider groups,
@@ -382,7 +384,15 @@ export function EditImageDialog({
               className={`edit-image-frame${tab === 'drop' ? ' picking' : ''}`}
               onPointerDown={pickAt}
             >
-              <canvas ref={canvas} aria-label="Preview of the edited image" />
+              <canvas
+                ref={canvas}
+                aria-label="Preview of the edited image"
+                style={
+                  turned && Math.max(turned.width, turned.height) < PREVIEW_MIN_LONG_SIDE
+                    ? { width: Math.round((turned.width * PREVIEW_MIN_LONG_SIDE) / Math.max(turned.width, turned.height)) }
+                    : undefined
+                }
+              />
               {source && (cropping || cropped) && (
                 <div
                   className={`edit-image-crop${cropping ? ' active' : ''}`}
