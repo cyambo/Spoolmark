@@ -20,6 +20,10 @@
  *   the shell would fold through itself there. The shell is smoothed across
  *   it instead, and comes out thinner than set there (see foldSafeOffset).
  *
+ * - Shallower than a layer: the sticker's thickness (raise) or flush depth
+ *   is under one layer height. A slicer rounds it to no layer or to a whole
+ *   one, so the sticker prints thinner or thicker than set, or not at all.
+ *
  * - Blend on a steep face: a mixed color (not a pure filament) printed where
  *   the surface is closer to vertical than horizontal. Orca and Bambu print a
  *   mix by alternating filaments layer by layer; on a top face those layers
@@ -90,6 +94,12 @@ export type PrintCheck = {
   foldKind?: 'raise' | 'inset'
   /** Printed cells where a mixed color lies on a steep face (prints as stripes). */
   steepMixCells?: number
+  /**
+   * Set when the sticker's thickness (raise) or flush depth is under one
+   * layer: its depth and the layer height (mm). A whole-sticker warning, so
+   * it marks no cells.
+   */
+  shallow?: { depthMm: number; layerHeightMm: number; kind: 'raise' | 'inset' }
   /** Per cell, one of the FLAG_* values. */
   flags: Uint8Array
 }
@@ -166,7 +176,14 @@ export function thinCells(
 export function checkPrintability(
   grid: PrintGrid,
   nozzleMm: number,
-  options: { colors: boolean; flushDepthMm?: number; foldKind?: 'raise' | 'inset' },
+  options: {
+    colors: boolean
+    flushDepthMm?: number
+    foldKind?: 'raise' | 'inset'
+    /** The sticker's depth (mm) and the slicer's layer height, to warn when it is under one layer. */
+    depthMm?: number
+    layerHeightMm?: number
+  },
 ): PrintCheck {
   const { gridW: w, gridH: h, regions } = grid
   const n = w * h
@@ -197,6 +214,12 @@ export function checkPrintability(
     flags,
   }
   if (!printedCells) return result
+  const { depthMm, layerHeightMm } = options
+  // Compared with a small margin so a depth equal to the layer height
+  // (0.2 at 0.2) isn't flagged by float noise.
+  if (depthMm !== undefined && layerHeightMm !== undefined && depthMm < layerHeightMm - 1e-6) {
+    result.shallow = { depthMm, layerHeightMm, kind: options.foldKind ?? 'raise' }
+  }
   // Marked last, on cells nothing else flags: the export already fixes it,
   // so it only says the sticker is thinner there than set. Steep blends are
   // counted wherever they are, but only marked where nothing else is.
@@ -319,8 +342,9 @@ export function checkPrintability(
 
 /** True when the check found anything worth showing. */
 export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
+  if (!check) return false
+  if (check.shallow) return true
   return (
-    !!check &&
     check.thinCells +
       check.gapCells +
       check.thinColorCells +
@@ -328,7 +352,7 @@ export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
       (check.thinWallCells ?? 0) +
       (check.foldCells ?? 0) +
       (check.steepMixCells ?? 0) >
-      0
+    0
   )
 }
 
@@ -341,6 +365,12 @@ function percent(cells: number, of: number): string {
 export function describePrintCheck(check: PrintCheck): string[] {
   const line = `${check.nozzleMm} mm`
   const out: string[] = []
+  if (check.shallow) {
+    const { depthMm, layerHeightMm, kind } = check.shallow
+    out.push(
+      `The ${kind === 'inset' ? 'Flush depth' : 'Thickness'} (${depthMm} mm) is less than one layer (${layerHeightMm} mm). The slicer will round it to no layer or a whole one, so the sticker may print thinner, thicker or not at all. Set it to at least ${layerHeightMm} mm.`,
+    )
+  }
   if (check.thinWallCells) {
     out.push(
       `The model behind the flush sticker is less than a ${line} line thick (${percent(check.thinWallCells, check.printedCells)} of the sticker): it may cut through the part. Use a shallower flush depth, here or on the Flush stickers stacked over it.`,

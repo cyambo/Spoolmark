@@ -12,7 +12,7 @@ import {
   type PrintCheck,
 } from '../lib/printCheck'
 import { cellWallThicknessMm, type ResolvedStackLayer } from '../lib/stickerStack'
-import { isInsetSticker, stickerInsetMm } from '../lib/stickerFrame'
+import { isInsetSticker, stickerInsetMm, stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { effectivePrintUp, type StickerFaceSample, type Vec3 } from '../lib/printOrientation'
 import {
   cachedStickerLayer,
@@ -22,6 +22,7 @@ import {
 } from './usePosterizedImage'
 import { PRINT_ALPHA_MIN } from '../lib/limits'
 import {
+  clampLayerHeight,
   DEFAULT_LAYER_HEIGHT_MM,
   mixPrintKey,
   mixPrintSettingsFor,
@@ -84,6 +85,8 @@ export type BuildDirection = {
   layeredMixes: boolean
   /** Layer limit on mixes (layered slicers only): see mixLayers.ts. */
   print: MixPrintSettings | null
+  /** Slicer layer height (mm), for every slicer: a sticker under one layer rounds. */
+  layerHeightMm: number
 }
 
 /**
@@ -101,6 +104,7 @@ export function buildDirectionFor(
   return {
     up: effectivePrintUp(printUp),
     layeredMixes: slicer !== 'prusa',
+    layerHeightMm: clampLayerHeight(layers.layerHeightMm),
     print: mixPrintSettingsFor({ slicerTarget: slicer, printUp, ...layers }),
   }
 }
@@ -237,6 +241,8 @@ export function checkFilamentLayer(
       colors: true,
       flushDepthMm: wallMm && isInsetSticker(layer.sticker) ? stickerInsetMm(layer.sticker) : undefined,
       foldKind: foldKindOf(layer.sticker),
+      depthMm: stickerMatchThicknessMm(layer.sticker),
+      layerHeightMm: build?.layerHeightMm,
     },
   )
   return { check, overLower: !!layer.overLower, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
@@ -300,7 +306,7 @@ export function useStickerCheck(options: {
 }): StickerCheck | null {
   const { sticker, stickers, geometry, filaments, objectFilament, nozzleMm, build } = options
   const buildKey = build
-    ? `${build.up.join(',')}:${build.layeredMixes ? 1 : 0}:${mixPrintKey(build.print)}`
+    ? `${build.up.join(',')}:${build.layeredMixes ? 1 : 0}:${build.layerHeightMm}:${mixPrintKey(build.print)}`
     : '-'
   const key =
     sticker && geometry

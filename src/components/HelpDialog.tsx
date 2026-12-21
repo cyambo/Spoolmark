@@ -508,7 +508,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
             gaps and color specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
-            tops or floors smoothed over a groove or ridge, and mixed colors on steep faces.
+            tops or floors smoothed over a groove or ridge, mixed colors on steep faces, and a Thickness
+            or Flush depth under one layer (set Layer height under Printer as in your slicer).
           </li>
           <li>
             Tops and walls print color differently. For Orca, Bambu Studio and Snapmaker Orca, a mixed color is
