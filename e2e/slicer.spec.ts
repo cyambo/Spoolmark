@@ -26,6 +26,9 @@ const SLICER = process.env.PRUSA_SLICER ?? 'prusa-slicer'
 const haveSlicer = spawnSync(SLICER, ['--help'], { stdio: 'ignore' }).status === 0
 const FILAMENT_MM2 = Math.PI * (1.75 / 2) ** 2
 
+/** A grayscale map for the Relief scenarios, as the app holds images. */
+const RELIEF_MAP = `data:image/png;base64,${fs.readFileSync('public/fixtures/stickers/brain_grad.png').toString('base64')}`
+
 /** Least share of a sticker part's volume the slicer must print. */
 const MIN_PRINTED = 0.5
 
@@ -182,6 +185,13 @@ test.describe('slicer', () => {
     ['project-flush', { mapping: 'project', mode: 'inset' }],
     ['chamfer', { chamferMm: 0.6, raiseMm: 0.6}],
     ['thick-fine-cells', { raiseMm: 1, cellMm: 0.2 }],
+    // Relief: the top follows a map, from 0.2 mm up to 1 mm. The slicer must
+    // still print the whole part, whatever the heights.
+    ['flat-1mm', { raiseMm: 1 }],
+    ['relief-brightness', { raiseMm: 1, relief: { source: 'luminance' } }],
+    ['relief-inverted', { raiseMm: 1, relief: { source: 'luminance', invert: true, baseMm: 0.3 } }],
+    ['relief-map', { raiseMm: 1, relief: { source: 'image', imageDataUrl: RELIEF_MAP } }],
+    ['relief-project-chamfer', { mapping: 'project', raiseMm: 1, chamferMm: 0.5, relief: { source: 'luminance' } }],
   ]
   for (const [label, patch] of benchyScenarios) {
     test(`benchy ${label}`, async ({ page }) => {
