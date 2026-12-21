@@ -4,6 +4,7 @@ import type { BufferGeometry } from 'three'
 import type { Filament, Sticker } from '../types'
 import { afterInputSettles } from '../lib/inputSettle'
 import { adjustKey } from '../lib/imageAdjust'
+import { asPrintedKey, asPrintedLayer, type AsPrinted } from '../lib/asPrinted'
 import {
   buildFilamentMixPalette,
   MIX_CANDIDATE_LIMIT,
@@ -165,10 +166,12 @@ export function usePosterizedImage(
     baseGeometry: BufferGeometry | null
     /** Layer limit on mixes (Orca, Bambu); null or omitted = none. */
     print?: MixPrintSettings | null
+    /** Print preview: show the layer as the nozzle and layer height print it. */
+    asPrinted?: AsPrinted | null
   },
 ): string {
   const stackKey = stack
-    ? `${stackRequestKey(stack.stickers, stack.stickerId, stack.baseGeometry)}::${mixPrintKey(stack.print)}`
+    ? `${stackRequestKey(stack.stickers, stack.stickerId, stack.baseGeometry)}::${mixPrintKey(stack.print)}::${asPrintedKey(stack.asPrinted)}`
     : 'nostack'
   const requestKey = enabled
     ? `${imageKey(imageDataUrl)}::${maxColors}::${filamentRequestKey(filaments, objectFilament)}::${thicknessMm}::${stackKey}`
@@ -195,7 +198,7 @@ export function usePosterizedImage(
         objectFilament,
         print: stack.print,
       })
-      return stackLayerPreviewDataUrl(layer)
+      return stackLayerPreviewDataUrl(stack.asPrinted ? asPrintedLayer(layer, stack.asPrinted.nozzleMm) : layer)
     }
     const palette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
       objectFilament,

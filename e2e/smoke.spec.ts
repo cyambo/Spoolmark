@@ -3,7 +3,7 @@
  * sticker on it, change it, undo, export 3MF and GLB, save the project and
  * open it again. Fails on any console error along the way.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
 import {
@@ -661,5 +661,34 @@ test('hiding a slicer in Preferences, and picking a printer that uses it', async
   await expect(prefs.getByRole('checkbox', { name: 'Bambu Studio' })).toBeDisabled()
   await prefs.getByRole('button', { name: 'Done' }).click()
 
+  expect(errors).toEqual([])
+})
+
+/** Click a checkable item in the View menu. */
+async function toggleView(page: Page, item: string) {
+  await page.getByRole('menuitem', { name: 'View', exact: true }).click()
+  await page.getByRole('menu', { name: 'View' }).getByRole('menuitemcheckbox', { name: new RegExp(`^${item}`) }).click()
+}
+
+test('View › Print preview shows the nozzle and layer height, and excludes Full color', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+
+  const banner = page.locator('.viewer-banner', { hasText: 'Print preview' })
+  await expect(banner).toHaveCount(0)
+  await toggleView(page, 'Print preview')
+  await expect(banner).toContainText('mm nozzle')
+  await expect(banner).toContainText('mm layers')
+  expect(await stickerCount(page)).toBe(1)
+
+  // Full color replaces it, and turning Print preview back on replaces Full color.
+  await toggleView(page, 'Full color')
+  await expect(banner).toHaveCount(0)
+  await toggleView(page, 'Print preview')
+  await expect(banner).toBeVisible()
+  await toggleView(page, 'Print preview')
+  await expect(banner).toHaveCount(0)
   expect(errors).toEqual([])
 })

@@ -13,6 +13,7 @@ import { Chevron } from './sidebar/ui'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
+import type { AsPrinted } from '../lib/asPrinted'
 import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
 import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
@@ -39,6 +40,7 @@ export function Viewer({
   objectFilament,
   mixPrint = null,
   fullColor = false,
+  asPrinted = null,
   viewResetToken,
   printView,
   onPlace,
@@ -84,6 +86,8 @@ export function Viewer({
   mixPrint?: MixPrintSettings | null
   /** Show stickers in their own image colors instead of the filament preview. */
   fullColor?: boolean
+  /** Print preview: the stickers as this nozzle and layer height print them; null = off. */
+  asPrinted?: AsPrinted | null
   viewResetToken: number
   /** Print orientation to show (file coordinates); each new token turns the view to it. */
   printView?: { up: [number, number, number]; token: number }
@@ -151,6 +155,7 @@ export function Viewer({
                 objectFilament={objectFilament}
                 mixPrint={mixPrint}
                 fullColor={fullColor}
+                asPrinted={asPrinted}
                 onPlace={onPlace}
                 onSelectSticker={onSelectSticker}
                 onDropSticker={onDropSticker}
@@ -220,6 +225,11 @@ export function Viewer({
             : stampCount > 0
               ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · Alt+scroll to resize · Esc to finish`
               : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · Alt+scroll to resize · Esc to finish'}
+        </div>
+      )}
+      {asPrinted && !placeMode && !mergeOffer && !restoredSession && (
+        <div className="viewer-banner">
+          Print preview · {asPrinted.nozzleMm} mm nozzle, {asPrinted.layerHeightMm} mm layers · an estimate: no toolpaths, seams or infill
         </div>
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
