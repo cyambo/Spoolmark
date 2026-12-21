@@ -251,6 +251,9 @@ test('new project asks first, then clears the model and stickers', async ({ page
 })
 
 test('group separate copies, adjust the image, undo a printer change', async ({ page }) => {
+  // Two image edits on a group of wrapped stickers: each reprojects both copies,
+  // which is slow on CI's software WebGL.
+  test.slow()
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
