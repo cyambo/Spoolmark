@@ -4,6 +4,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+- A container image (`ghcr.io/cyambo/spoolmark`) for Docker and Apple's `container`, plus a `Dockerfile` and `compose.yaml`, so you can run your own copy.
+
 ## [0.1.0] — first public release
 
 _Not released yet: the date goes here on launch day._

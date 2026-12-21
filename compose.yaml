@@ -1,0 +1,9 @@
+# Run Spoolmark from a clone of the repo:  docker compose up --build
+# Or use the published image: change `build: .` to
+#   image: ghcr.io/cyambo/spoolmark:latest
+services:
+  spoolmark:
+    build: .
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

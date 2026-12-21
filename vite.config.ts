@@ -18,6 +18,8 @@ function appCommit(): string {
 
 /** True when the build's commit carries the release tag v<version>. */
 function isReleaseBuild(version: string): boolean {
+  // The container build has no git history; the image workflow says so instead.
+  if (process.env.SPOOLMARK_RELEASE === 'true') return true
   try {
     const tags = execSync('git tag --points-at HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
       .toString()
