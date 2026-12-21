@@ -1,4 +1,4 @@
-# Settings backup files, format 1.0
+# Settings backup files, format 1.1
 
 **File › Back up all settings** downloads every setting Spoolmark keeps in
 the browser as one JSON file, and **File › Restore settings…** reads one
@@ -14,8 +14,9 @@ that no group below holds.
 ## What it holds, and what it doesn't
 
 Everything Spoolmark keeps in `localStorage`: Preferences and the theme, the
-printer and its settings, saved and custom printers, the loaded filaments,
-My filaments, the panel layout and which first-visit notices have been seen.
+Edit image dialog's saved presets, the printer and its settings, saved and
+custom printers, the loaded filaments, My filaments, the panel layout and
+which first-visit notices have been seen.
 
 Not the open project: its model, stickers and the autosave of them belong in
 a `.spoolmark` project file ([project-format.md](project-format.md)), which
@@ -34,7 +35,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 ```json
 {
   "format": "spoolmark-settings",
-  "version": "1.0",
+  "version": "1.1",
   "spoolmarkVersion": "0.1.0",
   "savedAt": "2026-12-20T21:00:00.000Z",
   "preferences": {
@@ -44,7 +45,10 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
     "td1s": true,
     "tagReader": false,
     "stampGrouping": "ask",
-    "tagReaderPort": null
+    "tagReaderPort": null,
+    "imagePresets": [
+      { "id": "5b0c", "name": "Beach", "adjust": { "warmth": 30, "fade": 10 } }
+    ]
   },
   "printer": {
     "slicer": "bambu",
@@ -81,7 +85,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 | Field | Type | Notes |
 | --- | --- | --- |
 | `format` | `"spoolmark-settings"` | Required: anything else is not a settings backup. |
-| `version` | `"1.0"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
+| `version` | `"1.1"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
 | `spoolmarkVersion` | string | The Spoolmark that wrote it. For people; not used when reading. |
 | `savedAt` | string | When it was written, as an ISO 8601 time. For people; not used when reading. |
 | `preferences`, `printer`, `filaments`, `myFilaments`, `layout` | | The groups below. |
@@ -103,6 +107,7 @@ the file unreadable. Spoolmark always writes every group and field.
 | `tagReader` | boolean | **Use an NFC tag reader**. |
 | `stampGrouping` | `"ask"`, `"merge"` or `"separate"` | What to do after stamping copies (**Do this every time**). |
 | `tagReaderPort` | `{ usbVendorId, usbProductId }` or `null` | USB ids of the NFC tag reader last picked, so a scan finds it without the port chooser. |
+| `imagePresets` | list of `{ id, name, adjust }` | Since 1.1. The Edit image dialog's saved presets (**Save preset**), in order. `name` is 1 to 40 characters; `adjust` holds the sliders the preset sets, as a sticker's `adjust` in the project format (the ones left out are 0). An entry with no name, or whose sliders are all 0, is skipped. |
 
 ### `printer`
 
@@ -154,7 +159,14 @@ ticked. Ticked groups replace what the browser has when the user presses
 and one Undo takes back the loaded filaments and the slicer, printer,
 filament setup, nozzle and layer settings.
 
+## Versions
+
+- **1.1** adds `preferences.imagePresets`. A 1.0 reader skips it, as it
+  skips any field it doesn't know.
+- **1.0** is the first version.
+
 [`settings-backup.schema.json`](settings-backup.schema.json) is the JSON
-Schema (draft 2020-12) for the file. It takes the filament entry from
-[`project-format.schema.json`](project-format.schema.json), so load both. As
+Schema (draft 2020-12) for the file. It takes the filament entry and a preset's
+`adjust` from [`project-format.schema.json`](project-format.schema.json), so
+load both. As
 with projects, it checks what a writer writes; readers are more forgiving.

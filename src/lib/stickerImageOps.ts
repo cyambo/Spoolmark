@@ -1,7 +1,10 @@
 /** Image helpers for sticker parity features (flip, bg drop, flatten, text, SVG). */
 
 import { loadImage } from './color'
+import { clearColor, type DropColor } from './dropColor'
 import { flattenPixels } from './flattenImage'
+import { cropPixelRect, type CropRect } from './imageCrop'
+import { isUpright, orientedSize, type ImageOrient } from './imageOrient'
 
 function canvasToPngDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')
@@ -42,6 +45,52 @@ export async function cropImageDataUrl(
   if (!ctx) throw new Error('Canvas unavailable')
   ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, rect.sw, rect.sh)
   return canvasToPngDataUrl(canvas)
+}
+
+/**
+ * The Edit image dialog's changes to the image itself, in the order the
+ * dialog shows them: turned and flipped (`orient`), the picked color dropped
+ * (`drop`, picked on the turned picture), then cut to the crop (drawn over
+ * the turned picture too). Null when none of them changes anything. `fw` and
+ * `fh` are the fractions of the turned picture's width and height the crop
+ * keeps, for the sticker's new W and H.
+ */
+export async function editImageDataUrl(
+  src: string,
+  edit: { orient: ImageOrient; drop: DropColor | null; crop: CropRect },
+): Promise<{ dataUrl: string; fw: number; fh: number; cleared: number } | null> {
+  const img = await loadImage(src)
+  const w = img.naturalWidth || img.width
+  const h = img.naturalHeight || img.height
+  const size = orientedSize(w, h, edit.orient)
+  const rect = cropPixelRect(edit.crop, size.width, size.height)
+  const cropping = rect.sw < size.width || rect.sh < size.height
+  if (isUpright(edit.orient) && !edit.drop && !cropping) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = size.width
+  canvas.height = size.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  // Mirrored first, then turned clockwise about the center, as orientPixels does.
+  ctx.translate(size.width / 2, size.height / 2)
+  ctx.rotate((edit.orient.turns * Math.PI) / 2)
+  ctx.scale(edit.orient.flipped ? -1 : 1, 1)
+  ctx.drawImage(img, -w / 2, -h / 2)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  let cleared = 0
+  if (edit.drop) {
+    const data = ctx.getImageData(0, 0, size.width, size.height)
+    cleared = clearColor(data.data, size.width, size.height, edit.drop)
+    ctx.putImageData(data, 0, 0)
+  }
+  if (!cropping) return { dataUrl: canvasToPngDataUrl(canvas), fw: 1, fh: 1, cleared }
+  const cut = document.createElement('canvas')
+  cut.width = rect.sw
+  cut.height = rect.sh
+  const cutCtx = cut.getContext('2d')
+  if (!cutCtx) throw new Error('Canvas unavailable')
+  cutCtx.drawImage(canvas, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, rect.sw, rect.sh)
+  return { dataUrl: canvasToPngDataUrl(cut), fw: rect.sw / size.width, fh: rect.sh / size.height, cleared }
 }
 
 /**
