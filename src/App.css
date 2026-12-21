@@ -3220,14 +3220,20 @@ button.colour-pick-card:hover {
 .edit-image-panel {
   display: grid;
   gap: 0.5rem;
-  min-height: 7.5rem;
+  min-height: 7rem;
   align-content: start;
 }
 
+/* The same ▲ ▼ number fields, with a pop-out slider, as the sticker's W and H. */
 .edit-image-sliders {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+.edit-image-field > span {
+  font-size: 0.82rem;
+  color: var(--ink);
 }
 
 .edit-image-actions {
@@ -3247,6 +3253,6 @@ button.colour-pick-card:hover {
 
 @media (max-width: 560px) {
   .edit-image-sliders {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -25,7 +25,7 @@ import {
   type CropRect,
 } from '../../lib/imageCrop'
 import type { ImageAdjust, Sticker } from '../../types'
-import { HelpLink, SliderField, type OpenHelp } from './ui'
+import { HelpLink, StepperNumber, type OpenHelp } from './ui'
 
 /** The preview's longer side in pixels: big enough to judge, small enough to redraw mid-drag. */
 const PREVIEW_LONG_SIDE = 720
@@ -175,7 +175,6 @@ export function EditImageDialog({
   }
 
   const setOne = (key: AdjustKey) => (v: number) => setAdjust((a) => ({ ...a, [key]: v }))
-  const label = (name: string, v: number) => `${name} (${v > 0 ? `+${v}` : v === 0 ? 'off' : v})`
   const cropped = !isFullCrop(crop)
   const changed = (id: TabId) =>
     id === 'crop' ? cropped : ADJUST_FIELDS.some((f) => f.group === id && adjust[f.key] !== 0)
@@ -304,15 +303,17 @@ export function EditImageDialog({
             <>
               <div className="edit-image-sliders">
                 {ADJUST_FIELDS.filter((f) => f.group === tab).map((f) => (
-                  <SliderField
-                    key={f.key}
-                    label={label(f.label, adjust[f.key])}
-                    value={adjust[f.key]}
-                    min={f.min}
-                    max={ADJUST_MAX}
-                    step={1}
-                    onChange={setOne(f.key)}
-                  />
+                  <label key={f.key} className="width-height-field edit-image-field">
+                    <span>{f.label}</span>
+                    <StepperNumber
+                      label={f.label}
+                      value={adjust[f.key]}
+                      min={f.min}
+                      max={ADJUST_MAX}
+                      slider={{ min: f.min, max: ADJUST_MAX, step: 1 }}
+                      onChange={setOne(f.key)}
+                    />
+                  </label>
                 ))}
               </div>
               <span className="meta">

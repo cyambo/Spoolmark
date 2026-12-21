@@ -542,8 +542,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Light</strong> (Exposure, Brightness, Contrast), <strong>Tone</strong>{' '}
             (Highlights, Shadows, Black point, Fade) and <strong>Color</strong> (Saturation,
             Vibrance, Warmth, Tint) change how the image's colors read before they are matched to
-            your filaments, in the preview and every export; a dot marks a tab with changes. Hold{' '}
-            <strong>Hold to compare</strong> to see the image without them. Nothing changes until{' '}
+            your filaments, in the preview and every export. Each is a number with ▲ ▼ steppers,
+            and clicking it pops out a slider, as for W and H; a dot marks a tab with changes. Press
+            and hold <strong>Hold to compare</strong> to see the image without them. Nothing changes until{' '}
             <strong>Done</strong>, which is one undo step; <strong>Cancel</strong> or Esc leaves the
             sticker as it was.
           </li>
