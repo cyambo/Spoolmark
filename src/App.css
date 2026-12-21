@@ -3091,7 +3091,7 @@ button.colour-pick-card:hover {
   padding: 0.2rem 0.5rem;
 }
 
-/* Edit image: a large preview with a crop box, and the sliders beside it. */
+/* Edit image: a large preview with a crop box, and tabs of controls under it. */
 .edit-image-dialog {
   width: min(760px, calc(100vw - 2rem));
 }
@@ -3235,6 +3235,45 @@ button.colour-pick-card:hover {
   flex-wrap: wrap;
 }
 
+/* Drop color: the preview picks the color under a click. */
+.edit-image-frame.picking {
+  cursor: crosshair;
+}
+
+.edit-image-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+}
+
+.edit-image-drop .edit-image-field {
+  width: 9rem;
+}
+
+.edit-image-swatch {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  align-self: center;
+}
+
+.edit-image-drop > .meta {
+  align-self: center;
+}
+
+/* A saved preset's chip with its delete button beside it. */
+.edit-image-saved-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.edit-image-preset-save {
+  max-width: 24rem;
+}
+
 .edit-image-spacer {
   flex: 1;
 }
@@ -3249,6 +3288,11 @@ button.colour-pick-card:hover {
 @media (max-width: 560px) {
   .edit-image-sliders {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Six tabs don't fit one row on a phone. */
+  .edit-image-tabs {
+    flex-wrap: wrap;
   }
 }
 

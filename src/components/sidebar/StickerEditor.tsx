@@ -639,7 +639,7 @@ function ImageSection({
             }
           />
           <p className="hint">
-            Updating redraws the text: flips, crop, Drop bg, Drop all white and Flatten are undone.
+            Updating redraws the text: flips, turns, crop, dropped colors, Drop bg, Drop all white and Flatten are undone.
           </p>
         </>
       )}
@@ -648,7 +648,7 @@ function ImageSection({
           type="button"
           className="btn"
           onClick={() => setEditing(true)}
-          title="Crop, and Exposure, Contrast, Warmth and the other sliders, on a large preview"
+          title="Crop, rotate, presets, Exposure, Contrast, Warmth and the other sliders, and Drop color, on a large preview"
         >
           Edit image…
         </button>

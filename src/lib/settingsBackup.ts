@@ -38,6 +38,7 @@ import {
   VIEW_HINT_HIDDEN_KEY,
   WELCOME_SEEN_KEY,
 } from './layoutKeys'
+import { IMAGE_PRESETS_KEY, loadImagePresets, sanitizeImagePresets, type ImagePreset } from './imagePresets'
 import { clampLayerHeight } from './mixLayers'
 import { findMyFilament, loadMyFilaments, MY_FILAMENTS_KEY, sameFilament, sanitizeMyFilaments, type MyFilament } from './myFilaments'
 import {
@@ -73,7 +74,8 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  *
  * It holds every setting Spoolmark keeps in localStorage, in five groups,
  * each restored or left alone on its own: preferences (Preferences…, the
- * theme, the stamp grouping answer, the tag reader's USB port), the printer
+ * theme, the stamp grouping answer, the tag reader's USB port, the Edit image
+ * dialog's saved presets), the printer
  * (slicer, printer, filament setup, nozzle, layer settings, saved and custom
  * printers), the loaded filaments, My filaments, and the layout (panel
  * widths, open and folded panels, the view controls hint, Keep all in the
@@ -92,7 +94,7 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '1.0'
+export const SETTINGS_VERSION = '1.1'
 const SETTINGS_MAJOR = 1
 
 export const SETTINGS_MIME = 'application/json'
@@ -115,6 +117,8 @@ export type BackupPreferences = {
   stampGrouping: StampGrouping
   /** USB ids of the NFC tag reader last picked, so scans find it without asking; null = none. */
   tagReaderPort: UsbPortIds | null
+  /** The Edit image dialog's saved presets (Save preset), in order. Since 1.1. */
+  imagePresets: ImagePreset[]
 }
 
 export type UsbPortIds = { usbVendorId: number; usbProductId: number }
@@ -199,6 +203,7 @@ export const BACKED_UP_KEYS: readonly string[] = [
   TAG_READER_KEY,
   STAMP_GROUP_KEY,
   TAG_READER_PORT_KEY,
+  IMAGE_PRESETS_KEY,
   SLICER_KEY,
   PRINTER_KEY,
   SETUP_KEY,
@@ -234,6 +239,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
       tagReader: tagReaderEnabled(prefStorage),
       stampGrouping: loadStampGrouping(storage),
       tagReaderPort: parseJson(storage.getItem(TAG_READER_PORT_KEY), sanitizePortIds),
+      imagePresets: loadImagePresets(storage),
     },
     printer: {
       slicer: loadSlicerTarget(storage),
@@ -306,7 +312,11 @@ export function settingsToJson(
     version: SETTINGS_VERSION,
     spoolmarkVersion: meta.spoolmarkVersion,
     savedAt: meta.savedAt.toISOString(),
-    preferences: { ...s.preferences, hiddenSlicers: [...s.preferences.hiddenSlicers] },
+    preferences: {
+      ...s.preferences,
+      hiddenSlicers: [...s.preferences.hiddenSlicers],
+      imagePresets: s.preferences.imagePresets.map((p) => ({ ...p, adjust: { ...p.adjust } })),
+    },
     printer: {
       ...s.printer,
       savedPrinters: s.printer.savedPrinters.map((p) => ({ ...p })),
@@ -362,6 +372,7 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
     if (isStampGrouping(prefs.stampGrouping)) p.stampGrouping = prefs.stampGrouping
     if (prefs.tagReaderPort === null) p.tagReaderPort = null
     else if (sanitizePortIds(prefs.tagReaderPort)) p.tagReaderPort = sanitizePortIds(prefs.tagReaderPort)
+    if (Array.isArray(prefs.imagePresets)) p.imagePresets = sanitizeImagePresets(prefs.imagePresets)
     backup.preferences = p
   }
 
@@ -477,6 +488,9 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
     change(c, 'After stamping copies', a.stampGrouping, b.stampGrouping, stampName)
     if (b.tagReaderPort !== undefined && !sameJson(a.tagReaderPort, b.tagReaderPort)) {
       c.push(`NFC tag reader's USB port: ${a.tagReaderPort ? 'remembered' : 'none'} → ${b.tagReaderPort ? 'the backup’s reader' : 'none'}`)
+    }
+    if (b.imagePresets && !sameJson(a.imagePresets, b.imagePresets)) {
+      c.push(`Image presets: ${names(a.imagePresets)} → ${names(b.imagePresets)}`)
     }
     add('preferences', c)
   }
@@ -635,6 +649,9 @@ export function applyBrowserPreferences(p: Partial<BackupPreferences>, storage?:
   if (p.tagReader !== undefined) setTagReaderEnabled(p.tagReader, storage)
   if (p.tagReaderPort !== undefined) {
     writeItem(storage, TAG_READER_PORT_KEY, p.tagReaderPort ? JSON.stringify(p.tagReaderPort) : null)
+  }
+  if (p.imagePresets !== undefined) {
+    writeItem(storage, IMAGE_PRESETS_KEY, p.imagePresets.length ? JSON.stringify(p.imagePresets) : null)
   }
 }
 
