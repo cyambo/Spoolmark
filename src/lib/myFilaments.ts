@@ -107,6 +107,26 @@ export function upsertMyFilaments(list: readonly MyFilament[], add: readonly Fil
   return next
 }
 
+/**
+ * How many of `add` upsertMyFilaments would store: the named ones that
+ * replace an entry or fit under the limit. A full list drops new names, so
+ * import messages count this, not how many entries a file held.
+ */
+export function countUpserted(list: readonly MyFilament[], add: readonly Filament[]): number {
+  const keys = new Set(list.map(myFilamentKey))
+  let n = 0
+  for (const f of add) {
+    const key = myFilamentKey(f)
+    if (!key) continue
+    if (keys.has(key)) n++
+    else if (keys.size < MAX_MY_FILAMENTS) {
+      keys.add(key)
+      n++
+    }
+  }
+  return n
+}
+
 /** The project filament matching a library entry (same name and color), if loaded. */
 export function findLoadedFilament(
   filaments: readonly Filament[],

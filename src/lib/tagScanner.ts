@@ -98,7 +98,7 @@ export function serialLink(
   writer: WritableStreamDefaultWriter<Uint8Array>,
 ): ByteLink & { release: () => Promise<void> } {
   let pending: Promise<ReadableStreamReadResult<Uint8Array>> | null = null
-  let released = false
+  let releasing: Promise<void> | null = null
   return {
     write: (bytes) => writer.write(bytes),
     async read(deadlineMs) {
@@ -122,21 +122,25 @@ export function serialLink(
         clearTimeout(timer)
       }
     },
-    async release() {
-      if (released) return
-      released = true
-      try {
-        await reader.cancel()
-      } catch {
-        /* ignore */
-      }
-      reader.releaseLock()
-      try {
-        await writer.close()
-      } catch {
-        /* ignore */
-      }
-      writer.releaseLock()
+    // Every caller gets the same promise: a cancel starts the release, and the
+    // scan's cleanup must wait for it before closing the port, or the close
+    // fails on locked streams and the next scan finds the port still open.
+    release() {
+      releasing ??= (async () => {
+        try {
+          await reader.cancel()
+        } catch {
+          /* ignore */
+        }
+        reader.releaseLock()
+        try {
+          await writer.close()
+        } catch {
+          /* ignore */
+        }
+        writer.releaseLock()
+      })()
+      return releasing
     },
   }
 }

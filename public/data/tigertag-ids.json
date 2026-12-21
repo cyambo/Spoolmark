@@ -1,7 +1,7 @@
 {
  "source": "TigerTag reference registry, https://github.com/TigerTag-Project/TigerTag-RFID-Guide (database/)",
  "license": "CC0-1.0",
- "updated": "2026-12-20",
+ "updated": "2026-12-21",
  "materials": {
   "425": "ABS-CF",
   "735": "ABS-AF",
@@ -137,6 +137,7 @@
   "3132": "Hatchbox",
   "3308": "American Filament",
   "3575": "Conjure",
+  "3608": "Filazoo",
   "3924": "FiloAlfa",
   "4011": "QIDI Tech",
   "4048": "Owa",
@@ -190,6 +191,7 @@
   "16433": "3DKordo (Everfil)",
   "17095": "Sting3D",
   "17689": "Professional Lab",
+  "18065": "Forward AM",
   "18629": "PrintoMax 3D",
   "19265": "CC3D",
   "19868": "3DPower",
@@ -220,6 +222,8 @@
   "28988": "KINGROON",
   "29045": "Yousu",
   "29302": "IIIDMAX",
+  "30075": "Uzy Filament",
+  "30128": "Princore",
   "31367": "3D Printing Canada",
   "31438": "Wondermaker",
   "31781": "Filament 3D",

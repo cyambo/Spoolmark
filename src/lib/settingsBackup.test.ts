@@ -12,6 +12,7 @@ import {
 } from '../hooks/appSettingsStorage'
 import type { Filament } from '../types'
 import { CUSTOM_PRINTERS_KEY } from './customPrinters'
+import { IMAGE_PRESETS_KEY, loadImagePresets } from './imagePresets'
 import { MY_FILAMENTS_KEY } from './myFilaments'
 import {
   GOOGLE_FONTS_KEY,
@@ -90,6 +91,7 @@ function setUpBrowser(): Storage {
     [OBJECT_FILAMENT_KEY]: 'k',
     [MY_FILAMENTS_KEY]: JSON.stringify([white, silk]),
     [TAG_READER_PORT_KEY]: JSON.stringify({ usbVendorId: 1659, usbProductId: 8963 }),
+    [IMAGE_PRESETS_KEY]: JSON.stringify([{ id: 'ip1', name: 'Beach', adjust: { warmth: 30, fade: 10 } }]),
     [TOUR_SEEN_KEY]: '1',
     [WELCOME_SEEN_KEY]: '1',
     [SIDEBAR_WIDTHS_KEY]: JSON.stringify({ left: 300, right: 420 }),
@@ -112,6 +114,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
     tagReader: false,
     stampGrouping: 'merge',
     tagReaderPort: { usbVendorId: 1659, usbProductId: 8963 },
+    imagePresets: [{ id: 'ip1', name: 'Beach', adjust: { warmth: 30, fade: 10 } }],
   })
   assert.equal(settings.printer.slicer, 'bambu')
   assert.equal(settings.printer.nozzleMm, 0.6)
@@ -130,7 +133,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '1.0')
+  assert.equal(file.version, '1.1')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -194,13 +197,19 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.equal(backup.layout?.seen?.tour, true)
 }
 
-// The schema: 1.0 is closed, later minors may add fields, every group is optional.
+// The schema: 1.0 and 1.1 are closed, later minors may add fields, every group is optional.
 {
   const base = { format: SETTINGS_FORMAT, version: '1.0' }
   assert.ok(validate(base), errors())
   assert.ok(!validate({ ...base, preferences: { ink: true } }))
   assert.ok(!validate({ ...base, extra: 1 }))
-  assert.ok(validate({ ...base, version: '1.1', extra: 1, preferences: { ink: true } }), errors())
+  const presets = { imagePresets: [{ id: 'a', name: 'Beach', adjust: { warmth: 30 } }] }
+  assert.ok(!validate({ ...base, preferences: presets }), 'image presets came in 1.1')
+  assert.ok(validate({ ...base, version: '1.1', preferences: presets }), errors())
+  assert.ok(!validate({ ...base, version: '1.1', extra: 1 }))
+  assert.ok(!validate({ ...base, version: '1.1', preferences: { imagePresets: [{ name: '', adjust: {} }] } }))
+  assert.ok(!validate({ ...base, version: '1.1', preferences: { imagePresets: [{ name: 'Hot', adjust: { warmth: 300 } }] } }))
+  assert.ok(validate({ ...base, version: '1.2', extra: 1, preferences: { ink: true } }), errors())
   assert.ok(!validate({ ...base, preferences: { hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'] } }))
   assert.ok(!validate({ ...base, myFilaments: [{ color: '#FFFFFF' }] }))
 }
@@ -230,6 +239,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.ok(filaments.includes('Object filament: White → Black'), filaments.join('\n'))
   assert.deepEqual(groups[3]!.changes, ["Replaces your 0 spools with the backup's 2 spools", '2 new'])
   assert.ok(prefs.includes("NFC tag reader's USB port: none → the backup’s reader"), prefs.join('\n'))
+  assert.ok(prefs.includes('Image presets: none → Beach'), prefs.join('\n'))
   assert.deepEqual(groups[4]!.changes, [
     'Sidebar widths: the defaults → 300 and 420 px',
     'Open and folded panels: different for 2 panels',
@@ -297,6 +307,23 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.equal(layout.viewControlsHidden, true)
   applyBrowserPreferences({ tagReaderPort: null }, storage)
   assert.equal(storage.getItem(TAG_READER_PORT_KEY), null)
+}
+
+// Restore: saved image presets go back where the Edit image dialog reads them.
+{
+  const storage = memoryStorage()
+  const { backup } = parseSettingsBackup({
+    format: SETTINGS_FORMAT,
+    version: '1.1',
+    preferences: { imagePresets: [{ id: 'a', name: 'Beach', adjust: { warmth: 30 } }, { name: 'Empty', adjust: {} }] },
+  })
+  assert.deepEqual(backup.preferences?.imagePresets?.map((p) => p.name), ['Beach'], 'an all-zero preset is dropped')
+  applyBrowserPreferences(backup.preferences!, storage)
+  assert.deepEqual(loadImagePresets(storage).map((p) => p.adjust), [{ warmth: 30 }])
+  applyBrowserPreferences({ imagePresets: [] }, storage)
+  assert.equal(storage.getItem(IMAGE_PRESETS_KEY), null)
+  // A 1.0 backup has none, and leaves the presets as they are.
+  assert.equal(parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', preferences: {} }).backup.preferences?.imagePresets, undefined)
 }
 
 // Every key the app keeps in localStorage is in a backup. A new one fails

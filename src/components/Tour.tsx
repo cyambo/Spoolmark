@@ -26,7 +26,8 @@ const STEPS: Step[] = [
       <p>
         <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
         Once it's open, <strong>Size (mm)</strong> resizes it: the nozzle doesn't shrink, so size
-        changes how stickers print. Your work is kept in this browser as you go;{' '}
+        changes how stickers print; type a <strong>W</strong>, <strong>D</strong> or{' '}
+        <strong>H</strong>, step it with ▲ ▼, or click the number for a slider. Your work is kept in this browser as you go;{' '}
         <strong>Save project</strong> and <strong>Open…</strong> give you a file to keep or share.{' '}
         <strong>Examples…</strong> opens real prints to compare with their 3D preview.
       </p>
@@ -72,7 +73,11 @@ const STEPS: Step[] = [
         filaments, so the preview only looks like your print once they match (until then a note
         here and in the Stickers panel reminds you). The panel shows how many your
         printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
-        in <strong>My filaments</strong> and add it to any project later.
+        in <strong>My filaments</strong> and add it to any project later; its{' '}
+        <strong>Export…</strong> and <strong>Import…</strong> move your spools to another browser
+        or share them as a file. <strong>Scan tag (USB)</strong> adds a spool from its NFC tag
+        (turn on the reader in Preferences). A filament that nothing prints with is tagged{' '}
+        <strong>Not used</strong>, so you can free its slot.
       </p>
     ),
   },
@@ -86,7 +91,12 @@ const STEPS: Step[] = [
         (<strong>Add filament…</strong> there adds one from My filaments, FilamentColors, a TD-1
         or tag scan, or by hand),
         then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
-        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its size, surface, height and colors.
+        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its
+        size (<strong>W</strong> and <strong>H</strong>, with a padlock to lock the aspect),
+        surface, height and colors. <strong>Edit image…</strong> in its Image section crops,
+        turns and flips the picture, starts from a preset look, drops a background color and
+        sets Exposure, Contrast, Saturation and more, with the result shown before you
+        press <strong>Done</strong>.
       </p>
     ),
   },
@@ -113,7 +123,9 @@ const STEPS: Step[] = [
         the <strong>View</strong> menu and <strong>Reset Spoolmark…</strong> in{' '}
         <strong>File</strong>. To see this tour again,
         press <strong>Take the tour</strong> in Help or the <strong>Help</strong> menu;{' '}
-        <strong>Set up</strong> there goes through the printer, filaments and fonts again.
+        <strong>Set up</strong> there goes through the printer, filaments and fonts again.{' '}
+        <strong>Back up all settings</strong> in File saves everything Spoolmark keeps in this
+        browser to one file, and <strong>Restore settings…</strong> puts it back on another.
       </p>
     ),
   },

@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
@@ -55,7 +55,7 @@ import {
 } from '../../lib/limits'
 import { groupCandidates } from '../../lib/stickerGroups'
 import { describeAdjust, isNeutralAdjust } from '../../lib/imageAdjust'
-import { EditImageDialog } from '../lazyParts'
+import { EditImageDialog, LazyPart } from '../lazyParts'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -639,7 +639,7 @@ function ImageSection({
             }
           />
           <p className="hint">
-            Updating redraws the text: flips, crop, Drop bg, Drop all white and Flatten are undone.
+            Updating redraws the text: flips, turns, crop, dropped colors, Drop bg, Drop all white and Flatten are undone.
           </p>
         </>
       )}
@@ -648,7 +648,7 @@ function ImageSection({
           type="button"
           className="btn"
           onClick={() => setEditing(true)}
-          title="Crop, and Exposure, Contrast, Warmth and the other sliders, on a large preview"
+          title="Crop, rotate, presets, Exposure, Contrast, Warmth and the other sliders, and Drop color, on a large preview"
         >
           Edit image…
         </button>
@@ -685,9 +685,9 @@ function ImageSection({
         </div>
       )}
       {editing && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <EditImageDialog store={store} sticker={sticker} onClose={() => setEditing(false)} onHelp={onHelp} />
-        </Suspense>
+        </LazyPart>
       )}
       <More
         id="image"

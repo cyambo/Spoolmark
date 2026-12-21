@@ -513,11 +513,15 @@ export function FilamentSettings({
                 const read = readFilamentFile(new Uint8Array(buffer))
                 const n = store.importMyFilaments(read.filaments)
                 store.setStatus(
-                  read.kind === 'openprinttag'
-                    ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
-                    : n
-                      ? `Imported ${n} ${n === 1 ? 'filament' : 'filaments'} into My filaments`
-                      : `${file.name} has no filaments to import`,
+                  !n
+                    ? read.filaments.length
+                      ? `My filaments is full: ${file.name} was not imported`
+                      : `${file.name} has no filaments to import`
+                    : read.kind === 'openprinttag'
+                      ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
+                      : n < read.filaments.length
+                        ? `Imported ${n} of ${read.filaments.length} filaments (My filaments is full)`
+                        : `Imported ${n} ${n === 1 ? 'filament' : 'filaments'} into My filaments`,
                 )
               })
               .catch((err: unknown) =>

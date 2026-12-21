@@ -1,0 +1,35 @@
+{
+  "format": "spoolmark",
+  "version": "1.1",
+  "baseFilamentId": "gone",
+  "filaments": [
+    { "id": "white", "name": "White", "color": "#FFFFFF" },
+    { "id": "black", "name": "Black", "color": "#1A1A1A" }
+  ],
+  "stickers": [
+    {
+      "id": "s1",
+      "name": "Solid in a missing filament",
+      "imageFile": { "path": "images/0.png", "type": "image/png" },
+      "position": [-5, 0, 20],
+      "normal": [0, 0, 1],
+      "up": [0, 1, 0],
+      "widthMm": 8,
+      "heightMm": 8,
+      "solidFilamentId": "gone"
+    },
+    {
+      "id": "s2",
+      "name": "Pins to a missing filament",
+      "imageFile": { "path": "images/0.png", "type": "image/png" },
+      "position": [5, 0, 20],
+      "normal": [0, 0, 1],
+      "up": [0, 1, 0],
+      "widthMm": 8,
+      "heightMm": 8,
+      "colorPins": { "white:1.0000": "gone:1.0000", "gone:1.0000": "black:1.0000" }
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": { "path": "model/cube.stl", "type": "model/stl" }
+}

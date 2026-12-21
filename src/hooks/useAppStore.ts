@@ -23,8 +23,8 @@ import {
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
-  cropImageDataUrl,
   dropLightBackground,
+  editImageDataUrl,
   flattenImageColors,
   ensureTextStickerFont,
   fileToStickerDataUrl,
@@ -33,7 +33,9 @@ import {
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
-import { cropPixelRect, croppedStickerSize, isFullCrop, type CropRect } from '../lib/imageCrop'
+import type { DropColor } from '../lib/dropColor'
+import { croppedStickerSize, type CropRect } from '../lib/imageCrop'
+import { isSideways, type ImageOrient } from '../lib/imageOrient'
 import { normalizeAdjust } from '../lib/imageAdjust'
 import type { ColourPreviewSettings } from '../lib/colourPreview'
 import {
@@ -103,11 +105,13 @@ import {
   loadMyFilaments,
   MY_FILAMENTS_KEY,
   upsertMyFilaments,
+  countUpserted,
   filamentsToSave,
   type MyFilament,
 } from '../lib/myFilaments'
 import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
 import { isStarterFilamentSet, starterFilaments } from '../lib/starterFilaments'
+import { resolveObjectFilament } from '../lib/objectFilament'
 import {
   FILAMENT_KEY,
   SLICER_KEY,
@@ -695,8 +699,7 @@ export function useAppStore() {
     [applyNozzle, recordSettings],
   )
 
-  const resolvedBaseFilamentId =
-    filaments.find((f) => f.id === baseFilamentId)?.id ?? filaments[0]?.id ?? null
+  const resolvedBaseFilamentId = resolveObjectFilament(filaments, baseFilamentId)?.id ?? null
 
   useEffect(() => {
     if (resolvedBaseFilamentId) {
@@ -861,12 +864,16 @@ export function useAppStore() {
   /**
    * Merge filaments read from a filament library or OpenPrintTag file
    * (filamentLibrary.ts); one already saved under a name is updated. Returns
-   * how many it read.
+   * how many were saved: a full list (MAX_MY_FILAMENTS) drops new names.
    */
-  const importMyFilaments = useCallback((read: readonly Filament[]) => {
-    if (read.length) setMyFilaments((prev) => upsertMyFilaments(prev, read))
-    return read.length
-  }, [])
+  const importMyFilaments = useCallback(
+    (read: readonly Filament[]) => {
+      const n = countUpserted(myFilaments, read)
+      if (n) setMyFilaments((prev) => upsertMyFilaments(prev, read))
+      return n
+    },
+    [myFilaments],
+  )
 
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
@@ -1429,35 +1436,43 @@ export function useAppStore() {
    * stays of the image keeps its size on the model.
    */
   const editStickerImage = useCallback(
-    async (id: string, edit: { adjust: ImageAdjust | undefined; crop: CropRect }) => {
+    async (
+      id: string,
+      edit: { adjust: ImageAdjust | undefined; crop: CropRect; orient: ImageOrient; drop: DropColor | null },
+    ) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
       const adjust = normalizeAdjust(edit.adjust)
-      let cut: { dataUrl: string; fw: number; fh: number } | null = null
-      if (!isFullCrop(edit.crop)) {
-        const img = await loadImage(sticker.imageDataUrl)
-        const w = img.naturalWidth || img.width
-        const h = img.naturalHeight || img.height
-        const rect = cropPixelRect(edit.crop, w, h)
-        if (rect.sw < w || rect.sh < h) {
-          cut = { dataUrl: await cropImageDataUrl(sticker.imageDataUrl, rect), fw: rect.sw / w, fh: rect.sh / h }
-        }
-      }
+      // Turn, drop and crop change the image itself, in one pass (see editImageDataUrl).
+      const image = await editImageDataUrl(sticker.imageDataUrl, {
+        orient: edit.orient,
+        drop: edit.drop,
+        crop: edit.crop,
+      })
+      const sideways = isSideways(edit.orient)
+      // Done with nothing changed isn't an edit: no undo step, no status.
+      if (!image && JSON.stringify(adjust ?? null) === JSON.stringify(normalizeAdjust(sticker.adjust) ?? null)) return
       commitStickers((prev) => {
         const ids = new Set(groupMemberIds(prev, id))
-        return prev.map((s) =>
-          ids.has(s.id)
-            ? {
-                ...s,
-                adjust,
-                ...(cut
-                  ? { imageDataUrl: cut.dataUrl, ...croppedStickerSize(s, cut.fw, cut.fh) }
-                  : {}),
-              }
-            : s,
-        )
+        return prev.map((s) => {
+          if (!ids.has(s.id)) return s
+          if (!image) return { ...s, adjust }
+          // A quarter turn swaps W and H, so the turned picture keeps its size on the model.
+          const turned = sideways ? { width: s.height, height: s.width } : { width: s.width, height: s.height }
+          return {
+            ...s,
+            adjust,
+            imageDataUrl: image.dataUrl,
+            ...(image.fw < 1 || image.fh < 1 ? croppedStickerSize(turned, image.fw, image.fh) : turned),
+          }
+        })
       })
-      setStatus(cut ? (adjust ? 'Image cropped and adjusted' : 'Image cropped') : adjust ? 'Image adjusted' : 'Image edits cleared')
+      const did: string[] = []
+      if (edit.orient.turns || edit.orient.flipped) did.push(edit.orient.turns ? 'turned' : 'flipped')
+      if (image && image.cleared > 0) did.push('color dropped')
+      if (image && (image.fw < 1 || image.fh < 1)) did.push('cropped')
+      if (adjust) did.push('adjusted')
+      setStatus(did.length ? `Image ${did.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : 'Image edits cleared')
     },
     [commitStickers],
   )

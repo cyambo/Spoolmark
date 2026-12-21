@@ -153,7 +153,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             orientation). Type a new width, depth or height, or a <strong>Scale (%)</strong>, and
             press <kbd>Enter</kbd> to resize the whole model evenly, or step one by 1 with its ▲ ▼
             buttons or the arrow keys (<kbd>Shift</kbd> for 10). Clicking a number also opens a
-            slider from 10 % to 1000 % of the file's size, applied when you let go; <strong>100 %</strong> puts it back to the size in the file. Size matters: the
+            slider from 10 % to 1000 % of the file's size, applied when you let go; <strong>Reset</strong> puts it back to 100 %, the size in the file. Size matters: the
             nozzle, sticker Detail and heights are real millimeters, so a smaller model gets fewer
             color cells per sticker and finer features become harder to print. Stickers move and
             resize with the model, so each stays where it was; thicknesses and Detail stay as they
@@ -539,12 +539,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             move it too), or pick a shape (<strong>Original</strong>, <strong>Square</strong>,{' '}
             <strong>4:3</strong> and others). Cropping cuts the image itself and shrinks W and H to
             match, so what is left keeps its size on the model; Undo brings the rest back.{' '}
+            <strong>Rotate left</strong> and <strong>Rotate right</strong> turn a sideways photo
+            upright (W and H swap, so it keeps its size), and <strong>Flip H</strong> and{' '}
+            <strong>Flip V</strong> mirror it; the crop box turns with it.{' '}
+            <strong>Presets</strong> (Mono, Noir, Vivid, Warm, Cool, Faded) set the sliders in one
+            tap, so you can start from a look and fine-tune it; <strong>Save preset</strong> keeps
+            the sliders as they are under a name of yours, to use on other stickers (× deletes it).{' '}
             <strong>Light</strong> (Exposure, Brightness, Contrast), <strong>Tone</strong>{' '}
             (Highlights, Shadows, Black point, Fade) and <strong>Color</strong> (Saturation,
             Vibrance, Warmth, Tint) change how the image's colors read before they are matched to
             your filaments, in the preview and every export. Each is a number with ▲ ▼ steppers,
             and clicking it pops out a slider, as for W and H; a dot marks a tab with changes. Press
-            and hold <strong>Hold to compare</strong> to see the image without them. Nothing changes until{' '}
+            and hold <strong>Hold to compare</strong> to see the image without them.{' '}
+            <strong>Drop color</strong>: click a color in the image to make it transparent, like{' '}
+            <strong>Drop bg</strong> for a background that isn't white. <strong>Tolerance</strong>{' '}
+            takes in the shades near it; <strong>Around the click</strong> drops only the area you
+            clicked, <strong>Everywhere</strong> every pixel of that color. Nothing changes until{' '}
             <strong>Done</strong>, which is one undo step; <strong>Cancel</strong> or Esc leaves the
             sticker as it was.
           </li>
@@ -914,7 +924,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Back up all settings</strong> (File menu) downloads every setting Spoolmark keeps
             in this browser as one file (<code>spoolmark-settings-</code> and the date,{' '}
-            <code>.json</code>): Preferences and the theme, the printer, slicer, nozzle and layer
+            <code>.json</code>): Preferences and the theme, your saved Edit image presets, the printer, slicer, nozzle and layer
             settings with your saved and custom printers, the loaded filaments, My filaments, and
             the panel layout and which first-visit notices you've seen. Your model and stickers
             aren't in it: <strong>Save project</strong> keeps those.

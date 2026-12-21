@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { loaders } from './lazyLoaders'
 
 /** The split-out dialogs, as components (see lazyLoaders.ts). */
@@ -17,3 +17,37 @@ export const PrintPhotoPanel = lazy(() =>
 export const EditImageDialog = lazy(() =>
   loaders.editImage().then((m) => ({ default: m.EditImageDialog })),
 )
+
+/**
+ * Suspense for the split-out dialogs that also survives a failed load. After a
+ * deploy replaces the hashed chunk files, a tab that stayed open gets a 404 on
+ * the first click of Help or Edit image…; React.lazy would throw that during
+ * render and blank the whole page. This shows a reload prompt instead.
+ */
+export function LazyPart({ children }: { children: ReactNode }) {
+  return (
+    <LazyLoadBoundary>
+      <Suspense fallback={null}>{children}</Suspense>
+    </LazyLoadBoundary>
+  )
+}
+
+class LazyLoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="lazy-load-failed" role="alert">
+        Couldn’t load this part of Spoolmark. It may have been updated.{' '}
+        <button type="button" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </div>
+    )
+  }
+}
