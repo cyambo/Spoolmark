@@ -22,14 +22,20 @@ function markSeen(key: string) {
   }
 }
 
+/** What the visitor chose on the welcome card; undefined when it never showed or was dismissed. */
+export type WelcomeChoice = 'demo' | 'model'
+
 /**
- * Shown on a first visit: Spoolmark is alpha software; report bugs on GitHub.
- * On a phone or tablet it also warns that Spoolmark isn't made for them, once
- * per browser, even if the alpha notice was already seen.
+ * Shown on a first visit. It leads with what Spoolmark does and two ways in:
+ * see a demo (a finished sticker on a model, one click) or open your own
+ * model. The alpha, AI and license details are one fold away so they don't
+ * bury that. On a phone or tablet it warns once per browser that Spoolmark
+ * isn't made for them, even if the welcome was already seen.
  */
-export function AlphaNotice({ onDone }: { onDone?: () => void }) {
+export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const okRef = useRef<HTMLButtonElement>(null)
+  const choice = useRef<WelcomeChoice | undefined>(undefined)
   const [showAlpha] = useState(() => !seen(SEEN_KEY))
   const [showMobile] = useState(() => isMobileDevice() && !seen(MOBILE_SEEN_KEY))
   const [open, setOpen] = useState(showAlpha || showMobile)
@@ -44,7 +50,7 @@ export function AlphaNotice({ onDone }: { onDone?: () => void }) {
 
   // Tell the app once the notice is out of the way (at once if it never showed).
   useEffect(() => {
-    if (!open) onDone?.()
+    if (!open) onDone?.(choice.current)
   }, [open, onDone])
 
   const dismiss = () => {
@@ -52,6 +58,11 @@ export function AlphaNotice({ onDone }: { onDone?: () => void }) {
     if (showMobile) markSeen(MOBILE_SEEN_KEY)
     ref.current?.close()
     setOpen(false)
+  }
+
+  const choose = (next: WelcomeChoice) => {
+    choice.current = next
+    dismiss()
   }
 
   if (!open) return null
@@ -77,31 +88,49 @@ export function AlphaNotice({ onDone }: { onDone?: () => void }) {
         {showAlpha && (
           <>
             <p>
-              Spoolmark is <strong>alpha software</strong>. Things may break, change or behave
-              unexpectedly. Your work is saved in this browser as you go, but keep a copy of your
-              models and use Save project for anything you don't want to lose.
+              Put images and text on your 3D prints, in the colors of your own filaments. It all
+              runs in your browser: nothing is uploaded.
             </p>
-            <p>
-              Spoolmark is <strong>free and open source</strong> (AGPL-3.0), with no account and no
-              tracking. Anything you make with it is yours, for any use, with no attribution. It
-              was <strong>built with AI</strong>: Claude wrote most of the code, under human
-              direction and testing.
-            </p>
-            <p>
-              If something goes wrong, please{' '}
-              <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
-                submit a bug report
-              </a>{' '}
-              on GitHub. You can also use <strong>Report a bug</strong> in the{' '}
-              <strong>System</strong> panel at the bottom of the right column, which fills in
-              details about your setup for you.
-            </p>
+            <details className="alpha-notice-more">
+              <summary>About this alpha</summary>
+              <p>
+                Spoolmark is <strong>alpha software</strong>. Things may break, change or behave
+                unexpectedly. Your work is saved in this browser as you go, but keep a copy of your
+                models and use Save project for anything you don't want to lose.
+              </p>
+              <p>
+                Spoolmark is <strong>free and open source</strong> (AGPL-3.0), with no account and
+                no tracking. Anything you make with it is yours, for any use, with no attribution.
+                It was <strong>built with AI</strong>: Claude wrote most of the code, under human
+                direction and testing.
+              </p>
+              <p>
+                If something goes wrong, please{' '}
+                <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
+                  submit a bug report
+                </a>{' '}
+                on GitHub. You can also use <strong>Report a bug</strong> in the{' '}
+                <strong>System</strong> panel at the bottom of the right column, which fills in
+                details about your setup for you.
+              </p>
+            </details>
           </>
         )}
         <div className="alpha-notice-actions">
-          <button type="button" ref={okRef} className="btn primary" onClick={dismiss}>
-            {showMobile ? 'Continue anyway' : 'Got it'}
-          </button>
+          {showMobile || !showAlpha ? (
+            <button type="button" ref={okRef} className="btn primary" onClick={dismiss}>
+              Continue anyway
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={() => choose('model')}>
+                Open my model
+              </button>
+              <button type="button" ref={okRef} className="btn primary" onClick={() => choose('demo')}>
+                See a demo
+              </button>
+            </>
+          )}
         </div>
       </div>
     </dialog>

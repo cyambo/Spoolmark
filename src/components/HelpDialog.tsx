@@ -135,8 +135,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p className="hint">
             <strong>Set up</strong> (at the top of this screen) asks for your printer and slicer,
             your filaments, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may be used, one step at a time, with the same
-            controls as the Printer and Filaments panels. It runs on your first visit, after the
-            welcome notice. <strong>Next</strong> going on from the filaments step counts them as
+            controls as the Printer and Filaments panels. It doesn't open by itself: the first-visit
+            welcome leads to a demo or your own model first, so open it here before you rely on the
+            preview matching your print. <strong>Next</strong> going on from the filaments step counts them as
             yours, as <strong>These are my filaments</strong> does. <strong>Skip setup</strong> or{' '}
             <kbd>Esc</kbd> goes straight to the tour. The last step offers{' '}
             <strong>Take the tour</strong>, <strong>Open a model</strong> or{' '}
@@ -144,7 +145,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             <strong>Take the tour</strong> (at the top of this screen) walks through the panels one
-            at a time. It runs on your first visit, after the setup; <strong>Skip tour</strong> or{' '}
+            at a time. The demo offers it too; <strong>Skip tour</strong> or{' '}
             <kbd>Esc</kbd> ends it at any step, and <kbd>←</kbd> <kbd>→</kbd> step back and forward.
           </p>
           <p className="hint">
@@ -181,6 +182,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p className="hint">
             <strong>New project</strong> starts over with no model and no stickers. Your filaments
             and printer setup stay. When there is a model or stickers to lose it asks first.
+          </p>
+          <p className="hint">
+            On your first visit the welcome offers <strong>See a demo</strong>: three badges with the Spoolmark logo
+            wrapped around a mug and matched to five filaments (one has the logo cut out), so you
+            can see the result before you bring anything of your own. The empty 3D view has the same <strong>or see a demo</strong>{' '}
+            button. A note over the view offers <strong>Open my model</strong> and{' '}
+            <strong>Take the tour</strong>; opening your own model puts your filaments back.
           </p>
           <p className="hint">
             <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}

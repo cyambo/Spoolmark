@@ -44,6 +44,7 @@ export function Viewer({
   onPlace,
   onSelectSticker,
   onDropSticker,
+  onDemo,
   onGeometry,
   onModelNotice,
   mergeOffer,
@@ -90,6 +91,8 @@ export function Viewer({
   onSelectSticker: (id: string) => void
   /** The selected sticker was dragged to a new spot on the model. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
+  /** Open the demo: offered on the empty view. */
+  onDemo?: () => void
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   onModelNotice?: (message: string) => void
@@ -203,6 +206,11 @@ export function Viewer({
       {!modelUrl && (
         <div className="viewer-empty">
           <p>Drop an STL, OBJ or 3MF to begin</p>
+          {onDemo && (
+            <button type="button" className="btn primary viewer-empty-demo" onClick={onDemo}>
+              or see a demo
+            </button>
+          )}
         </div>
       )}
       {placeMode && (

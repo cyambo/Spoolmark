@@ -36,3 +36,5 @@ match the print.
 
 `id`, `title` and `project` are required; the rest is optional. Paths are
 relative to this folder. The first photo is the gallery card's cover.
+
+`mug-badge` is the demo the first-visit welcome opens (`DEMO_EXAMPLE_ID` in `src/lib/examples.ts`). It has no photos, so it opens without the photo panel. A generated mug, three badges made for Spoolmark from its logo (`public/logo.svg`, one with the logo cut out), and five filaments; keep it small, because a first visit loads it.

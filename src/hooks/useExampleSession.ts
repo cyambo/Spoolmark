@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Filament, SlicerTarget } from '../types'
 import type { AppStore } from './useAppStore'
-import { exampleAssetUrl, exampleFileName, type Example } from '../lib/examples'
+import {
+  DEMO_EXAMPLE_ID,
+  exampleAssetUrl,
+  exampleFileName,
+  parseExampleManifest,
+  type Example,
+} from '../lib/examples'
 
 interface SavedSetup {
   filaments: Filament[]
@@ -46,6 +52,15 @@ export function useExampleSession(store: AppStore) {
     [store, active],
   )
 
+  /** Opens the bundled demo (see DEMO_EXAMPLE_ID); rejects with a message when it can't. */
+  const openDemo = useCallback(async () => {
+    const res = await fetch(exampleAssetUrl('manifest.json', import.meta.env.BASE_URL))
+    if (!res.ok) throw new Error(`Could not download the demo (${res.status})`)
+    const demo = parseExampleManifest(await res.text()).find((e) => e.id === DEMO_EXAMPLE_ID)
+    if (!demo) throw new Error('The demo is missing')
+    await open(demo)
+  }, [open])
+
   const close = useCallback(() => {
     if (!active) return
     store.restoreFilamentSetup(active.saved)
@@ -64,5 +79,5 @@ export function useExampleSession(store: AppStore) {
     prevFilaments.current = store.filaments
   })
 
-  return { example: active?.example ?? null, open, close }
+  return { example: active?.example ?? null, open, openDemo, close }
 }

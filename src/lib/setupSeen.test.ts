@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { markSetupSeen, SETUP_SEEN_KEY, shouldOfferSetup } from './setupSeen'
-import { TOUR_SEEN_KEY } from './tourSeen'
+import { markSetupSeen, SETUP_SEEN_KEY } from './setupSeen'
 
 function memoryStorage(init: Record<string, string> = {}): Storage {
   const m = new Map(Object.entries(init))
@@ -16,19 +15,12 @@ function memoryStorage(init: Record<string, string> = {}): Storage {
   }
 }
 
-// A first visit gets the setup, once.
+// Finishing or skipping the setup is remembered.
 {
   const s = memoryStorage()
-  assert.equal(shouldOfferSetup(s), true)
+  assert.equal(s.getItem(SETUP_SEEN_KEY), null)
   markSetupSeen(s)
   assert.equal(s.getItem(SETUP_SEEN_KEY), '1')
-  assert.equal(shouldOfferSetup(s), false)
 }
-
-// Someone who already took or skipped the tour is a returning user: no setup.
-assert.equal(shouldOfferSetup(memoryStorage({ [TOUR_SEEN_KEY]: '1' })), false)
-
-// Without storage it would show on every visit, so it doesn't show at all.
-assert.equal(shouldOfferSetup(null), false)
 
 console.log('setupSeen tests passed')

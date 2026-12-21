@@ -28,12 +28,16 @@ export interface Example {
   description?: string
   /** Path of the `.spoolmark` file, relative to the examples folder. */
   project: string
+  /** Photos of the real print; an example without any opens without the photo panel. */
   photos: ExamplePhoto[]
   printer?: string
   credit?: string
 }
 
 export const EXAMPLES_DIR = 'examples/'
+
+/** The example the welcome card's "See a demo" opens: a finished sticker on a small model. */
+export const DEMO_EXAMPLE_ID = 'mug-badge'
 
 function str(v: unknown): string | undefined {
   return typeof v === 'string' && v.trim() ? v.trim() : undefined
