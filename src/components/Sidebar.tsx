@@ -5,6 +5,7 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
+import { desktopBridge } from '../lib/desktopMenu'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { stickerHasRelief } from '../lib/stickerRelief'
@@ -275,6 +276,7 @@ function SystemPanel({
             tagReader,
             googleFonts,
             hiddenSlicers,
+            desktop: !!desktopBridge(),
             location: window.location.origin + window.location.pathname,
           })}
           target="_blank"

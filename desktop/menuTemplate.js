@@ -1,0 +1,91 @@
+// Turns the menus the page sends (src/lib/desktopMenu.ts) into an Electron
+// menu template. No Electron import, so it is tested in Node.
+
+/** Electron's name for a shortcut label the web menus show, such as ⌘Z or Ctrl+Y. */
+export function accelerator(label) {
+  if (!label) return undefined
+  if (label === 'Del') return 'Delete'
+  if (label === '⌫') return 'Backspace'
+  return label.replace('Ctrl+', 'Control+').replace('⇧', 'Shift+').replace('⌘', 'Command+')
+}
+
+/**
+ * The page already handles every shortcut itself, so the menu only shows them.
+ * Windows and Linux can do that directly. macOS can't, so there only ⌘ combos
+ * are set (a bare H or ⌫ could eat typing), and a key press the page didn't
+ * take is told apart from a click: see `run`.
+ */
+function shortcutProps(label, mac) {
+  const key = accelerator(label)
+  if (!key || (mac && !key.includes('Command+'))) return {}
+  return mac ? { accelerator: key } : { accelerator: key, registerAccelerator: false }
+}
+
+function toItem(item, mac, run) {
+  if (item.kind === 'separator') return { type: 'separator' }
+  if (item.kind === 'heading') return { label: item.label, enabled: false }
+  return {
+    label: item.label,
+    ...(item.title ? { toolTip: item.title } : {}),
+    ...(item.kind === 'check' ? { type: 'checkbox', checked: item.checked } : {}),
+    ...(item.kind === 'radio' ? { type: 'radio', checked: item.checked } : {}),
+    ...(item.disabled ? { enabled: false } : {}),
+    ...shortcutProps(item.shortcut, mac),
+    click: (_item, _window, event) => run(item.id, !!event?.triggeredByAccelerator),
+  }
+}
+
+/** Text editing the OS menu must offer: on a Mac, ⌘C and ⌘V work only through it. */
+function clipboardItems(mac) {
+  return ['cut', 'copy', 'paste', 'selectAll'].map((role) =>
+    mac ? { role } : { role, registerAccelerator: false },
+  )
+}
+
+export function menuTemplate(menus, { mac, dev, run }) {
+  const preferences = menus
+    .flatMap((m) => m.items)
+    .find((i) => i.label === 'Preferences…')
+  const template = menus.map((menu) => {
+    let items = menu.items
+    // Mac apps keep Preferences under the app's own menu.
+    if (mac) items = items.filter((i) => i !== preferences)
+    const submenu = items.map((i) => toItem(i, mac, run))
+    if (menu.id === 'file' && !mac) submenu.push({ type: 'separator' }, { role: 'quit' })
+    if (menu.id === 'edit') submenu.push({ type: 'separator' }, ...clipboardItems(mac))
+    if (menu.id === 'view') {
+      submenu.push({ type: 'separator' }, { role: 'togglefullscreen' })
+      if (dev) submenu.push({ role: 'toggleDevTools' })
+    }
+    return { label: menu.label, ...(menu.id === 'help' ? { role: 'help' } : {}), submenu }
+  })
+  if (mac) {
+    template.unshift({
+      role: 'appMenu',
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        ...(preferences
+          ? [
+              {
+                ...toItem(preferences, mac, run),
+                accelerator: 'Command+,',
+                // The page has no key for this one, so the key runs it too.
+                click: () => run(preferences.id, false),
+              },
+            ]
+          : []),
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    })
+    template.splice(template.length - 1, 0, { role: 'windowMenu' })
+  }
+  return template
+}
