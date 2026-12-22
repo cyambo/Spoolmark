@@ -116,7 +116,7 @@ npm start      # build and open the app
 npm run dist   # build an installer for this system, in desktop/release/
 ```
 
-The installers are unsigned and don't update themselves. The **Desktop installers** workflow (`.github/workflows/desktop.yml`) builds the Mac and Windows ones and keeps them as downloads on the run for 14 days.
+The installers are unsigned and don't update themselves. The **Desktop installers** workflow (`.github/workflows/desktop.yml`) builds the Mac and Windows ones and keeps them as downloads on the run for 14 days. Pushing a `v<version>` tag also adds them to that version's GitHub release.
 
 ### Run in a container (Docker or Apple's `container`)
 

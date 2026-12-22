@@ -1,5 +1,6 @@
-# Builds the desktop app's installers. They are unsigned and stay as workflow
-# artifacts: nothing is published.
+# Builds the desktop app's installers. They are unsigned. For a version tag they
+# are added to that tag's GitHub release (a draft one is made if there is none);
+# otherwise they stay as workflow artifacts.
 name: Desktop installers
 
 on:
@@ -50,7 +51,11 @@ jobs:
       - name: Build the web app
         run: npm run build
       - name: Build the installers
-        run: npx electron-builder ${{ matrix.args }} --publish never
+        # The app's version is the web app's, so a release bumps one number.
+        run: |
+          version=$(node -p "require('../package.json').version")
+          npx electron-builder ${{ matrix.args }} -c.extraMetadata.version="$version" --publish never
+        shell: bash
         working-directory: desktop
       - name: List the installers
         run: ls -l release
@@ -64,3 +69,24 @@ jobs:
             desktop/release/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: add to the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Add the installers to the release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes "See CHANGELOG.md."
+          gh release upload "$TAG" installers/* --clobber

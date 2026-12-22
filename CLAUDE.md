@@ -237,6 +237,23 @@ When a new version is released (the `version` in `package.json` goes up and the 
 - Ask if they want to see the tour again, with a **Take the tour** button that starts `Tour.tsx` and a button to close the message.
 - Every release must update the message's text in the same change as the version bump, and the tour and help screen must already match the release (see above), so the tour they are offered shows what changed.
 
+## Desktop apps follow each tagged release
+
+`desktop/` wraps the built web app in Electron. Pushing a `v<version>` tag
+runs `.github/workflows/desktop.yml`, which builds the Mac and Windows
+installers at the version in the root `package.json` and adds them to that
+tag's GitHub release (as a draft if there is no release yet). So for every
+release:
+
+- Tag the commit that bumps `version`, with the matching `v<version>`.
+- Check the workflow passed and the release has all three installers (Mac
+  Intel, Mac Apple silicon, Windows) before publishing it.
+- A change to the menus, downloads, file pickers or serial access must still
+  work in the desktop app (`desktop/main.js`), not only in a browser.
+
+The installed apps don't update themselves yet: people download the new
+installer.
+
 ## Bug report diagnostics
 
 The footer's **Report a bug** link opens a GitHub issue with a Diagnostics
