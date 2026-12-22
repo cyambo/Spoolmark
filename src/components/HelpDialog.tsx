@@ -185,11 +185,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             and printer setup stay. When there is a model or stickers to lose it asks first.
           </p>
           <p className="hint">
-            On your first visit the welcome offers <strong>See a demo</strong>: three badges with the Spoolmark logo
-            and the word SPOOLMARK on a mug, mixed from cyan, magenta, yellow and white filaments.
-            The middle badge is <strong>On top</strong>, the others <strong>Flush</strong>, and one
-            has its logo cut out so the mug shows through. The mug lies on its side so the badges
-            face up, as <strong>Auto orient</strong> would turn a part, and the print check has
+            On your first visit the welcome offers <strong>See a demo</strong>: one large Spoolmark logo and the word
+            SPOOLMARK on a mug, mixed from cyan, magenta, yellow and white filaments. Both are{' '}
+            <strong>Flush</strong>, sunk in level with the mug. The mug lies on its side so the logo
+            faces up, as <strong>Auto orient</strong> would turn a part, and the print check has
             nothing to report. You can see the result before you bring anything of your own.
             The empty 3D view has the same <strong>or see a demo</strong>{' '}
             button. A note over the view offers <strong>Open my model</strong> and{' '}
