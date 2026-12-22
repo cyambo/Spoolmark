@@ -11,6 +11,8 @@ const ORIGIN = 'app://spoolmark'
 // For development: point the window at `npm run dev` instead of the build.
 const START = (!app.isPackaged && process.env.SPOOLMARK_URL) || `${ORIGIN}/`
 const mac = process.platform === 'darwin'
+// Installers take their icons from this file too (electron-builder's default).
+const ICON = path.join(here, 'build', 'icon.png')
 
 // A real origin of its own, so fetch, WASM, localStorage and IndexedDB work as
 // they do on the website (a file:// page gets none of that reliably).
@@ -58,6 +60,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
+    icon: ICON,
     webPreferences: { preload: path.join(here, 'preload.cjs') },
   })
   const wc = win.webContents
@@ -112,6 +115,8 @@ function showMenus(event, menus) {
 
 void app.whenReady().then(() => {
   serveBuild()
+  // Run from source on a Mac, the Dock would show Electron's icon.
+  if (mac && !app.isPackaged) app.dock?.setIcon(ICON)
   allowSerial(session.defaultSession)
   ipcMain.on('spoolmark:menus', showMenus)
   createWindow()

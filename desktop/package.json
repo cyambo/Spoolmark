@@ -23,7 +23,8 @@
       "main.js",
       "preload.cjs",
       "menuTemplate.js",
-      "package.json"
+      "package.json",
+      "build/icon.png"
     ],
     "extraResources": [
       {
