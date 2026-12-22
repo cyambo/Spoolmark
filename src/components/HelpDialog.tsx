@@ -924,6 +924,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             for full-color printers, print services and renders. The model is in the object
             filament's color. Flush stickers are not cut into the model.
           </dd>
+          <dt>Download calibration print</dt>
+          <dd>
+            A zip of numbered squares: each filament, and each pair mixed 75/25, 50/50 and 25/75,
+            sunk four layers deep (at your <strong>Layer height</strong>) into a plate of the object
+            filament. <code>expected-colors.svg</code> shows the color Spoolmark expects for every
+            number, so you can hold the print against it in daylight. It needs no model. Orca and
+            Bambu Studio take 16 slots, so it may be several plates, each with your filaments again
+            for reference. Not for PrusaSlicer, whose mixes print as solid colors. It only shows you
+            the differences: Spoolmark doesn't read measurements back.
+          </dd>
         </dl>
       )
     case 'keys':

@@ -7,6 +7,8 @@ import {
   stickersWithPrintIssues,
 } from '../../hooks/useStickerCheck'
 import { autoOrient, describeUp, type Vec3 } from '../../lib/printOrientation'
+import { planCalibration } from '../../lib/calibrationPlan'
+import { downloadBlob } from '../../lib/download'
 import { modelBaseName } from '../../lib/loadModelGeometry'
 import { printerPresetName } from '../../lib/printerProfiles'
 import { modelUpAxis } from '../../lib/stickerFrame'
@@ -40,6 +42,32 @@ export function ExportPanel({
     layerHeightMm: store.layerHeightMm,
     build: buildDirectionForStore(store),
   })
+
+  const calibration = planCalibration(store.filaments, objectFilament, store.slicerTarget, store.layerHeightMm)
+
+  const doExportCalibration = async () => {
+    if (store.slicerTarget === 'prusa') return
+    setExporting(true)
+    try {
+      const { buildCalibrationZip } = await import('../../lib/calibrationPrint')
+      const { bytes, plates } = buildCalibrationZip({
+        filaments: store.filaments,
+        objectFilament,
+        slicer: store.slicerTarget,
+        layerHeightMm: store.layerHeightMm,
+        printer: store.printer,
+        nozzleMm: store.nozzleMm,
+      })
+      downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'spoolmark-calibration.zip')
+      store.setStatus(
+        `Calibration print downloaded: ${plates} ${plates === 1 ? 'plate' : 'plates'} and a chart of the expected colors`,
+      )
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'Calibration export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   /** " · …" note naming stickers the print check flags, or "". */
   const printIssueNote = async (g: THREE.BufferGeometry) => {
@@ -286,6 +314,19 @@ export function ExportPanel({
       <p className="hint">
         Textured GLB that keeps each image's own colors, not filament mixes — for full-color
         printers, print services and renders. Flush stickers aren't cut into the model.
+      </p>
+      <button
+        type="button"
+        className="btn ghost wide"
+        disabled={'unavailable' in calibration || exporting}
+        onClick={doExportCalibration}
+      >
+        Download calibration print
+      </button>
+      <p className="hint">
+        {'unavailable' in calibration
+          ? calibration.unavailable
+          : `Numbered squares of your filaments and their mixes, ${calibration.plates.length} ${calibration.plates.length === 1 ? 'plate' : 'plates'}, with a chart of the colors to expect.`}
       </p>
     </Panel>
   )
