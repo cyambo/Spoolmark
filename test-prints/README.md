@@ -35,11 +35,23 @@ The files are built by `scripts/make-test-prints.ts` (`npm run test-prints`): th
 three.js (Benchy comes from `public/fixtures/`) and the images drawn pixel by pixel (the paintings and prints come from `images/`), packed with
 the app's own project code. Change a print there and rerun it rather than editing the files.
 
+## Dithering experiment
+
+`dither/` compares Spoolmark's posterized colors (without Smoothing or Remove specks) with
+Floyd-Steinberg dithering, which Spoolmark itself can't do. Open a `-orca` or `-bambu` 3MF in that
+slicer. The set is the picture prints' White, Cyan, Magenta, Yellow and Black PLA, Flush 0.8 mm.
+One black square marks the posterized column, two mark the dithered one.
+
+- `dither-top` (92 x 48 x 2 mm, lying flat): few filament changes.
+- `dither-wall` (standing): the same on a wall, where mixes stripe. It takes several hundred changes.
+
+`npx tsx scripts/make-dither-test.ts` rebuilds them.
+
 ## Credits
 
 `08-benchy` carries 3DBenchy, unmodified, by Creative Tools AB, now NTI Group
 (<https://www.3dbenchy.com/>), under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-`14-the-harbor`, `15-the-harbor-cylinder` and `16-the-harbor-dome` carry *The Harbor* (about 1943, oil on wood) by Josef Presser (American, born Poland, 1907–1967):
+`14-the-harbor`, `15-the-harbor-cylinder`, `16-the-harbor-dome` and `dither/` carry *The Harbor* (about 1943, oil on wood) by Josef Presser (American, born Poland, 1907–1967):
 The Metropolitan Museum of Art, Gift of Pennsylvania W. P. A., 1943, accession number 43.46.2
 (<https://www.metmuseum.org/art/collection/search/488108>). The Met's Open Access programme makes the
 image public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `images/the-harbor.jpg` is the Met's photograph
