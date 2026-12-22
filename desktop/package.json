@@ -38,8 +38,7 @@
     ],
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        "dmg"
       ],
       "category": "public.app-category.graphics-design"
     },
@@ -53,7 +52,11 @@
         "AppImage"
       ],
       "category": "Graphics"
-    }
+    },
+    "dmg": {
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "afterAllArtifactBuild": "./nameMacFiles.cjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",

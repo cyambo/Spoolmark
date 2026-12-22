@@ -1,0 +1,92 @@
+# Builds the desktop app's installers. They are unsigned. For a version tag they
+# are added to that tag's GitHub release (a draft one is made if there is none);
+# otherwise they stay as workflow artifacts.
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  # Only when the desktop app itself changes or a version is tagged: Mac and
+  # Windows runners cost far more minutes than Linux ones.
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            # Ad-hoc signed: Apple silicon won't run an app with no signature.
+            args: --mac --x64 --arm64 -c.mac.identity=-
+          - name: windows
+            os: windows-latest
+            args: --win --x64
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - name: Build the web app
+        run: npm run build
+      - name: Build the installers
+        # The app's version is the web app's, so a release bumps one number.
+        run: |
+          version=$(node -p "require('../package.json').version")
+          npx electron-builder ${{ matrix.args }} -c.extraMetadata.version="$version" --publish never
+        shell: bash
+        working-directory: desktop
+      - name: List the installers
+        run: ls -l release
+        shell: bash
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spoolmark-${{ matrix.name }}
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: add to the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Add the installers to the release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes "See CHANGELOG.md."
+          gh release upload "$TAG" installers/* --clobber
