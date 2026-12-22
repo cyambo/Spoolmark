@@ -1,0 +1,63 @@
+# Builds the desktop app's installers. They are unsigned and stay as workflow
+# artifacts: nothing is published.
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  # Only when the desktop app itself changes or a version is tagged: Mac and
+  # Windows runners cost far more minutes than Linux ones.
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            # Ad-hoc signed: Apple silicon won't run an app with no signature.
+            args: --mac --x64 --arm64 -c.mac.identity=-
+          - name: windows
+            os: windows-latest
+            args: --win --x64
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - name: Build the web app
+        run: npm run build
+      - name: Build the installers
+        run: npx electron-builder ${{ matrix.args }} --publish never
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spoolmark-${{ matrix.name }}
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
