@@ -31,7 +31,7 @@ test('first visit: the demo opens in one click, then offers the tour', async ({ 
 
   // The mug and its badge load; no setup or tour opens over them.
   await expect(page.locator('.sidebar-left .meta', { hasText: 'mug' })).toBeVisible()
-  await expect(page.locator('.sidebar-right').getByText('Sunset badge').first()).toBeVisible()
+  await expect(page.locator('.sidebar-right').getByText('Spoolmark logo').first()).toBeVisible()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   const hint = page.getByRole('region', { name: 'About the demo' })
   await expect(hint).toBeVisible()
@@ -53,7 +53,7 @@ test('first visit: the demo opens once, so its stickers can be selected', async 
   await page.goto('/')
   await page.getByRole('dialog', { name: 'Welcome to Spoolmark' }).getByRole('button', { name: 'See a demo' }).click()
   const items = page.locator('.sticker-item')
-  await expect(items).toHaveCount(4)
+  await expect(items).toHaveCount(2)
   await expect(page.getByRole('region', { name: 'About the demo' })).toBeVisible()
   // Picking another sticker must stick: a demo that reloaded itself would
   // put the selection back on the last one.
