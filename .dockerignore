@@ -8,3 +8,5 @@ testdata
 test-prints
 e2e
 *.log
+desktop/node_modules
+desktop/release

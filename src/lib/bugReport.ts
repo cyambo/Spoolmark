@@ -19,6 +19,8 @@ export interface BugReportInfo {
   stickerCount: number
   /** Stickers with Edit image sliders set. */
   adjustedStickerCount?: number
+  /** Stickers with Relief on (counts only: no image or model data). */
+  reliefStickerCount?: number
   filamentCount: number
   /** Filaments neither the model nor any sticker prints with. */
   unusedFilamentCount?: number
@@ -30,6 +32,8 @@ export interface BugReportInfo {
   tagReader?: boolean
   /** Preferences › Google Fonts; missing = on. */
   googleFonts?: boolean
+  /** The desktop app, not a browser; missing = browser. */
+  desktop?: boolean
   /** Slicers hidden in Preferences. */
   hiddenSlicers?: readonly string[]
   location: string
@@ -41,6 +45,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `App build: ${info.commit}`,
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
+    ...(info.desktop ? ['Desktop app: yes'] : []),
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}, tag reader ${info.tagReader ? 'on' : 'off'}`,
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
@@ -55,7 +60,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     ...(info.changeSeconds != null ? [`Seconds per change: ${info.changeSeconds} (set by user)`] : []),
     `Filaments: ${info.filamentCount}${info.unusedFilamentCount ? `, ${info.unusedFilamentCount} not used` : ''}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
-    `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}`,
+    `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}${info.reliefStickerCount ? `, ${info.reliefStickerCount} with relief` : ''}`,
   ]
   return lines.join('\n')
 }

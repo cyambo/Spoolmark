@@ -219,7 +219,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
-            <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc.
+            <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
+            in the operating system's menus instead.
           </li>
           <li>
             The view moves like Blender's. <strong>Drag</strong> (or middle-drag) to turn the
@@ -440,6 +441,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             flush. Where they overlap, the pocket is as deep as all of them together, and a Flush
             sticker's colors are matched over the Flush sticker under it. Use{' '}
             <strong>Stack down</strong> and <strong>Stack up</strong> to choose which one is on top.
+          </li>
+          <li>
+            <strong>Relief</strong> (On top only) makes the top follow the image's brightness
+            instead of one flat height: white stands at the full <strong>Thickness</strong> and
+            black at <strong>Base (mm)</strong>. <strong>Invert</strong> makes dark stand high.{' '}
+            <strong>Brightness</strong> reads the heights from the sticker's own image, shaped by
+            the Edit image sliders and <strong>Smoothing</strong>. <strong>Grayscale image</strong>{' '}
+            (<strong>Choose map…</strong>) reads them from a separate image instead, stretched over
+            the sticker: white is high, black and clear are low. The map turns, flips and crops with
+            the sticker's image. The colors always come from the sticker's image. Heights change smoothly from cell to
+            cell, so fine detail narrower than one nozzle line won't print as drawn, and colors are
+            still matched for the full Thickness.
           </li>
           <li>
             <strong>Chamfer</strong> (under More) bevels the outline: an On top sticker's top

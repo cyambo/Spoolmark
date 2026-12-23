@@ -1,4 +1,4 @@
-import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerText } from '../types'
+import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerRelief, type StickerText } from '../types'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
 import {
@@ -20,6 +20,7 @@ import {
 } from './limits'
 import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
 import { MAX_CHAMFER_MM } from './stickerProjection'
+import { RELIEF_MIN_BASE_MM } from './stickerRelief'
 import { dropSingletonGroups } from './stickerGroups'
 
 /**
@@ -28,7 +29,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.1'
+export const FORMAT_VERSION = '1.2'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */
@@ -208,6 +209,7 @@ function stickerToJson(s: Sticker): Record<string, unknown> {
     raiseMm: s.raiseMm,
     insetMm: s.insetMm,
     chamferMm: s.chamferMm,
+    relief: s.relief,
     levelTop: s.levelTop,
     maxColors: s.maxColors,
     cellMm: s.cellMm,
@@ -272,6 +274,23 @@ function sanitizeColorPins(raw: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
+/**
+ * A sticker's Relief, or undefined when missing or malformed. A map source
+ * needs its image: without one the whole relief is dropped.
+ */
+function sanitizeRelief(raw: unknown): StickerRelief | undefined {
+  if (!isRecord(raw)) return undefined
+  const common = {
+    invert: raw.invert === true ? true : undefined,
+    baseMm: clampOptional(raw.baseMm, RELIEF_MIN_BASE_MM, MAX_THICKNESS_MM),
+  }
+  if (raw.source === 'luminance') return { source: 'luminance', ...common }
+  if (raw.source === 'image' && typeof raw.imageDataUrl === 'string' && raw.imageDataUrl) {
+    return { source: 'image', imageDataUrl: raw.imageDataUrl, ...common }
+  }
+  return undefined
+}
+
 const TEXT_FONT_SOURCES = new Set<StickerText['fontSource']>(['builtin', 'system', 'google', 'upload'])
 
 /** A text sticker's text and font, or undefined when missing or malformed. */
@@ -325,6 +344,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       smoothing: roundedOptional(s.smoothing, MAX_SMOOTHING),
       speckMm2: clampOptional(s.speckMm2, 0, MAX_SPECK_MM2),
       adjust: normalizeAdjust(isRecord(s.adjust) ? (s.adjust as ImageAdjust) : undefined),
+      relief: sanitizeRelief(s.relief),
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: clampOptional(s.chamferMm, 0, MAX_CHAMFER_MM),
       colorPins: sanitizeColorPins(s.colorPins),

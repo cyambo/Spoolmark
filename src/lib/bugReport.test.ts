@@ -21,6 +21,8 @@ assert.equal(url.searchParams.get('template'), 'bug_report.yml')
 const diag = url.searchParams.get('diagnostics') ?? ''
 assert.equal(diag, bugReportDiagnostics(info))
 assert.match(diag, /App version: 0\.1\.0\+abc1234/)
+assert.match(bugReportDiagnostics({ ...info, desktop: true }), /Desktop app: yes/)
+assert.doesNotMatch(diag, /Desktop app/)
 assert.match(diag, /App build: abc1234/)
 assert.match(diag, /Browser: TestBrowser\/1\.0 & co/)
 assert.match(diag, /Slicer target: orca/)
@@ -29,6 +31,8 @@ assert.match(bugReportDiagnostics({ ...info, unusedFilamentCount: 1 }), /Filamen
 assert.match(diag, /Stickers: 3/)
 assert.doesNotMatch(diag, /image adjustments/, 'no adjusted stickers: nothing extra')
 assert.match(bugReportDiagnostics({ ...info, adjustedStickerCount: 2 }), /Stickers: 3, 2 with image adjustments/)
+assert.doesNotMatch(diag, /relief/, 'no relief stickers: nothing extra')
+assert.match(bugReportDiagnostics({ ...info, reliefStickerCount: 1 }), /Stickers: 3, 1 with relief/)
 
 assert.match(diag, /Mix layers: 0\.2 mm, sub-layers off/)
 assert.match(bugReportDiagnostics({ ...info, mixSublayers: true }), /sub-layers on/)

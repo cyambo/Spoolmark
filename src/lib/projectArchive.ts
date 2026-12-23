@@ -11,7 +11,8 @@ import { parseProjectValue, projectToJson, type SpoolmarkProject } from './proje
  *   images/<n>.<ext>  sticker images, one per distinct image
  *
  * A ref is `{ "path": "images/0.png", "type": "image/png" }`, at
- * `project.modelFile` and at each sticker's `imageFile`.
+ * `project.modelFile`, at each sticker's `imageFile` and at the `imageFile`
+ * of a sticker's `relief` that reads a separate height map.
  *
  * The format is described in docs/project-format.md. Older plain-JSON
  * `.spoolmark.json` files no longer open: readProjectBytes refuses them.
@@ -88,17 +89,29 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
   const { modelDataUrl: _model, stickers: jsonStickers, ...top } = projectToJson(project)
   // Stamped copies and group members share one image: store it once.
   const byUrl = new Map<string, FileRef>()
-  const stickers = (jsonStickers as Record<string, unknown>[]).map((s) => {
-    const { imageDataUrl: url, ...rest } = s
-    const imageDataUrl = url as string
-    let ref = byUrl.get(imageDataUrl)
+  const imageRef = (url: string): FileRef => {
+    let ref = byUrl.get(url)
     if (!ref) {
-      const { bytes, type } = dataUrlToBytes(imageDataUrl)
+      const { bytes, type } = dataUrlToBytes(url)
       ref = { path: `images/${byUrl.size}.${IMAGE_EXT[type] ?? 'bin'}`, type }
-      byUrl.set(imageDataUrl, ref)
+      byUrl.set(url, ref)
       add(ref.path, bytes, type)
     }
-    return { ...rest, imageFile: ref }
+    return ref
+  }
+  const stickers = (jsonStickers as Record<string, unknown>[]).map((s) => {
+    const { imageDataUrl: url, relief, ...rest } = s
+    const imageFile = imageRef(url as string)
+    // A relief's height map is an image file too.
+    if (relief && typeof relief === 'object') {
+      const { imageDataUrl: mapUrl, ...reliefRest } = relief as Record<string, unknown>
+      return {
+        ...rest,
+        imageFile,
+        relief: typeof mapUrl === 'string' ? { ...reliefRest, imageFile: imageRef(mapUrl) } : reliefRest,
+      }
+    }
+    return { ...rest, imageFile }
   })
 
   const json = { ...top, modelFile, stickers }
@@ -152,8 +165,13 @@ export function unpackProject(zip: Uint8Array): SpoolmarkProject {
     stickers: Array.isArray(raw.stickers)
       ? raw.stickers.map((s: unknown) => {
           if (!s || typeof s !== 'object') return s
-          const { imageFile, ...st } = s as Record<string, unknown>
-          return { ...st, imageDataUrl: read(imageFile) }
+          const { imageFile, relief, ...st } = s as Record<string, unknown>
+          let reliefWithImage = relief
+          if (relief && typeof relief === 'object') {
+            const { imageFile: mapFile, ...reliefRest } = relief as Record<string, unknown>
+            reliefWithImage = { ...reliefRest, imageDataUrl: read(mapFile) }
+          }
+          return { ...st, ...(reliefWithImage !== undefined ? { relief: reliefWithImage } : {}), imageDataUrl: read(imageFile) }
         })
       : raw.stickers,
   }

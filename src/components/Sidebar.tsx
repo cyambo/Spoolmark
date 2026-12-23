@@ -5,8 +5,10 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import type { ThemePreference } from '../hooks/useTheme'
 import { bugReportUrl } from '../lib/bugReport'
+import { desktopBridge } from '../lib/desktopMenu'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
+import { stickerHasRelief } from '../lib/stickerRelief'
 import { isWebSerialSupported } from '../lib/td1s'
 import {
   useGoogleFontsAllowed,
@@ -265,6 +267,7 @@ function SystemPanel({
             modelKind: store.modelKind,
             stickerCount: store.stickers.length,
             adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
+            reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,
             filamentCount: store.filaments.length,
             unusedFilamentCount,
             userAgent: navigator.userAgent,
@@ -273,6 +276,7 @@ function SystemPanel({
             tagReader,
             googleFonts,
             hiddenSlicers,
+            desktop: !!desktopBridge(),
             location: window.location.origin + window.location.pathname,
           })}
           target="_blank"
