@@ -4,16 +4,6 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
-- Faster sticker work: placing, editing and exporting take well under half the processing time they did on the demo, and the page gets to respond between steps. Exported 3MFs hold the same contents, compressed a little less.
-- **Print check** no longer warns about the very tips of sharp corners, which showed up at a Detail finer than the nozzle. Thin dots, lines, holes and slots still warn. The demo mug now has nothing flagged, and loads faster.
-- The **Controls** box over the 3D view starts collapsed, and no longer spills into the sidebar in a narrow window.
-- An empty, cut-short or damaged STL says so in plain words, and triangles with coordinates that aren't numbers are dropped instead of leaving a blank view.
-- A prototype desktop app (`desktop/`, built from source) with the menus in the operating system's menu bar.
-- A gentler first visit: one short welcome card offers **See a demo** (a mug with a large logo and some text, mixed from cyan, magenta, yellow and white, loaded in one click) or **Open my model**. The setup and the tour no longer open by themselves; they stay in Help, and the demo offers the tour.
-- **View › Print preview** shows the stickers as your nozzle and layer height are likely to print them: detail, gaps and color areas narrower than one line are lost or take the neighboring color, and Thickness or Flush depth rounds to whole layers. It is an estimate of the stickers only, and it changes the view, not the exports.
-- **Relief** (Height section, On top stickers): the top follows the image's brightness, white at the full Thickness and black at a **Base**, with **Invert**, read from the sticker's own brightness or from a separate **Grayscale image**. It works with Project and Wrap, mixes, Chamfer and stacking, and is saved in the project (format 1.2).
-- A container image (`ghcr.io/cyambo/spoolmark`) for Docker and Apple's `container`, plus a `Dockerfile` and `compose.yaml`, so you can run your own copy.
-
 ## [0.1.0] — first public release
 
 _Not released yet: the date goes here on launch day._
@@ -24,6 +14,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 
 - Open **STL**, **OBJ** and **3MF** models ([#1], [#60]). A warning appears when a 3MF import drops painting or colors ([#61]).
 - Models are repaired on load: tiny cracks are closed, flipped faces are turned round, and small holes are filled. A model that still isn't watertight exports anyway and the slicer repairs it ([#53]).
+- An empty, cut-short or damaged STL says so in plain words, and triangles with coordinates that aren't numbers are dropped.
 - Opening another model asks first when there are stickers on the current one ([#58]).
 - **Size (mm)** and **Scale (%)** resize the model in the Model panel. Stickers move and resize with it; the nozzle, Detail and heights stay real millimeters. The scale is saved with the project.
 - With a printer picked, the 3D view draws its bed to scale under the model and its build volume as a wireframe box, orange when the model doesn't fit. Seen from below, the bed has a hole exactly the model's shape, so you can see the model's bottom and place stickers on it; the bed is lighter in dark mode. A tab on its front edge shows the maker, model and nozzle size, e.g. "Bambu Lab X1 Carbon 0.4mm".
@@ -51,6 +42,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - Parts of a sticker that match the object filament print nothing only where they reach the sticker's edge or a clear part of the image. Enclosed ones (white foam, a highlight) print in the object filament at full height, so they leave no pits in the sticker's top.
 - Transparent images stack: stickers can overlap, with show-through worked out from each filament's TD ([#7], [#27]).
 - A solid sticker preview, with a hover ghost that matches what gets placed ([#68], [#70], [#77]).
+- **Relief** (Height section, On top stickers): the top follows the image's brightness, white at the full Thickness and black at a **Base**, with **Invert**, read from the sticker's own brightness or from a separate **Grayscale image**. It works with Project and Wrap, mixes, Chamfer and stacking.
 
 ### Color and filaments
 
@@ -85,31 +77,36 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Print check** flags detail, gaps and color specks narrower than one nozzle line, and Flush stickers sunk too deep for a thin part ([#60], [#82]).
 - **Download full-color GLB** writes a textured GLB in glTF units and orientation, for full-color printers, print services and renders ([#1], [#59], [#87]).
 - Sticker geometry is checked with Manifold, so stickers export watertight ([#10]).
-- **Save / Open project** as a `.spoolmark` file: a zip holding `project.json`, the original model and the sticker images. It is a documented format, version 1.1, that other tools can read and write ([docs/project-format.md](docs/project-format.md)), with a JSON Schema ([docs/project-format.schema.json](docs/project-format.schema.json)) and sample projects with what each should open as ([docs/project-format-samples/](docs/project-format-samples/)). Opening a project clamps each sticker setting to its slider's range. A project from an older Spoolmark opens without the newer sliders it doesn't know.
+- **Save / Open project** as a `.spoolmark` file: a zip holding `project.json`, the original model and the sticker images. It is a documented format, version 1.2, that other tools can read and write ([docs/project-format.md](docs/project-format.md)), with a JSON Schema ([docs/project-format.schema.json](docs/project-format.schema.json)) and sample projects with what each should open as ([docs/project-format-samples/](docs/project-format-samples/)). Opening a project clamps each sticker setting to its slider's range. A project from an older Spoolmark opens without the newer sliders it doesn't know.
 - **Back up all settings** and **Restore settings…** in the File menu. A backup is one file holding every setting Spoolmark keeps in your browser: Preferences and the theme, your printer, slicer, filament setup, nozzle and layer settings, saved and custom printers, the loaded filaments, **My filaments**, saved image presets, and the panel layout and notices already seen. Restore shows what each part would change and asks before replacing anything; untick a part to keep what you have. Use it to move to a new computer or browser. The file is a documented format ([docs/settings-backup.md](docs/settings-backup.md), with a JSON Schema).
 - **Autosave:** the open project is kept in the browser as you work and reopens on the next visit. The Model panel shows whether it is saved, and closing the tab warns only while changes aren't saved yet.
 - **New project** starts over with no model and no stickers, keeping filaments and printer setup. A welcome-back banner says what autosave reopened, with **Start fresh**.
 - While the filaments are still the starter White, Black and Red, a note in the Filaments and Stickers panels asks you to set them up before adding stickers; **Set up filaments** jumps to the panel.
 - **Test prints** in `test-prints/`: ready-to-open projects for checking a printer and its filaments (color swatches, detail and thickness ladders, Flush and chamfer depths, a wrapped cylinder, walls against tops, overlapping stickers, Benchy, text legibility, Project against Wrap on a dome, Level top, Smoothing and Remove specks, a part printed on its side). Six of them put real pictures on a plaque, a cylinder and a dome: *The Harbor*, a painting by Josef Presser, and *The Great Wave*, a woodblock print by Hokusai, both public domain from the Met's Open Access collection and matched to White, Cyan, Magenta, Yellow and Black.
+- **Print check** ignores the very tips of sharp corners, which a print only rounds off.
 
 ### Interface
 
 - **File**, **Edit**, **View** and **Help** menus float as pills at the top left of the 3D view. They hold the project, sticker, view and help commands with the shortcuts those already have; on a Mac, Redo shows as ⇧⌘Z.
 - **Preferences…** in the File menu. **Allow Google Fonts** turns off the Google Fonts option for text stickers, so Spoolmark never contacts Google. Under **Slicers**, untick the ones you don't use to hide them in the Printer panel; picking a printer whose maker's slicer is hidden asks whether to turn it on or use one of yours. It also holds the TD-1S and NFC reader switches.
-- A first visit has a short **Set up** between the welcome notice and the tour: your printer and slicer, filament setup, nozzle and layer height, then your filaments and object filament, then whether to allow Google Fonts. Every step can be skipped, and **Set up** in Help opens it again.
+- A first visit opens one short welcome card: **See a demo** (a mug with a large logo and some text, mixed from cyan, magenta, yellow and white, loaded in one click) or **Open my model**. The demo offers the tour.
+- **Set up** (in Help) asks for your printer and slicer, filament setup, nozzle and layer height, then your filaments and object filament, then whether to allow Google Fonts. Every step can be skipped.
+- **View › Print preview** shows the stickers as your nozzle and layer height are likely to print them: detail, gaps and color areas narrower than one line are lost or take the neighboring color, and Thickness or Flush depth rounds to whole layers. It is an estimate of the stickers only, and it changes the view, not the exports.
 - The sidebar is split into resizable left and right columns ([#66]).
 - Every sidebar panel collapses: click its heading. Which panels are open is remembered on this browser.
 - The filament list is tidier and shows four filaments at once, each on whole rows when scrolled.
 - A **view cube** for turning the model and snapping to faces, edges and corners. Models open in the top view, and **Reset view** returns to it ([#62], [#67]).
-- Blender-style navigation with a collapsible controls legend ([#97]).
+- Blender-style navigation, with a **Controls** legend over the 3D view that starts collapsed ([#97]).
 - **Help** screen (Help button or `?`), with a **?** on every panel and section ([#83]).
-- A skippable first-visit tour, which you can replay from Help ([#99]).
+- A short tour, which you can skip or replay from Help ([#99]).
 - Dark mode: **Auto**, **Light** or **Dark** ([#88]).
 - **Report a bug** opens a prefilled GitHub issue ([#78]). The app version is shown next to it and included in the report.
 - **Discussions** and **Buy me a coffee** links at the bottom of the System panel; **Discussions** is also in the Help menu. Bugs still go through **Report a bug**.
 - Links to spoolmark.com shared in chat apps and social sites show a preview card.
 - The first visit downloads little: Help, the tour, the setup, Preferences, the example gallery and the 3MF and GLB exporters load when first needed, and React and three.js come in their own files so the browser keeps them cached across updates.
 - First-visit notices: an alpha-software notice, and a warning on phones and tablets ([#86], [#96]).
+- A prototype desktop app (`desktop/`), with the menus in the operating system's menu bar.
+- A container image (`ghcr.io/cyambo/spoolmark`) for Docker and Apple's `container`, plus a `Dockerfile` and `compose.yaml`, so you can run your own copy.
 
 ### Privacy and licensing
 
