@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
 import { surfaceGraph, type SurfaceGraph } from './surfaceGraph'
+import { cellHash } from './cellHash'
 
 /**
  * Wrap mapping: lay the sticker on the surface like vinyl instead of
@@ -605,10 +606,9 @@ export function wrapLayout(
   // Two sheets overlap when cell centers are within about half a cell.
   const radius = 0.6 * Math.hypot(cellW, cellH)
   const hashSize = radius
-  const key = (x: number, y: number, z: number) => `${x},${y},${z}`
-  const grid = new Map<string, Cell[]>()
+  const grid = new Map<number, Cell[]>()
   const placed = (cell: Cell) => {
-    const k = key(
+    const k = cellHash(
       Math.floor(cell.c.x / hashSize),
       Math.floor(cell.c.y / hashSize),
       Math.floor(cell.c.z / hashSize),
@@ -629,7 +629,7 @@ export function wrapLayout(
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         for (let dz = -1; dz <= 1; dz++) {
-          const list = grid.get(key(hx + dx, hy + dy, hz + dz))
+          const list = grid.get(cellHash(hx + dx, hy + dy, hz + dz))
           if (!list) continue
           for (const other of list) {
             if (Math.abs(other.gx - cell.gx) <= nearCells && Math.abs(other.gy - cell.gy) <= nearCells) {

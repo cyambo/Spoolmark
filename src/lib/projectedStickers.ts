@@ -30,6 +30,7 @@ import {
 } from './stickerProjection'
 import { PRINT_ALPHA_MIN } from './limits'
 import { stickerHasRelief } from './stickerRelief'
+import { yieldToPage } from './yieldToPage'
 
 /**
  * Alpha masks by (image, grid, threshold), least recently used first. The
@@ -171,7 +172,10 @@ export async function buildProjectedPreviewParts(
 ): Promise<{ patch: THREE.BufferGeometry | null; riser: THREE.BufferGeometry | null }> {
   const ghost = !!options?.ghost
   const gridOverride = ghost ? ghostGridOverride(sticker) : undefined
+  // The hover ghost is small and has to keep up with the pointer.
+  if (!ghost) await yieldToPage()
   const field = projectFieldForSticker(baseGeometry, sticker, { gridOverride })
+  if (!ghost) await yieldToPage()
   const extra = Math.max(0, options?.extraOffsetMm ?? 0)
   const { inner, outer } = shellOffsets(sticker)
   // The alpha mask picks the cells that print (center samples, as the export)

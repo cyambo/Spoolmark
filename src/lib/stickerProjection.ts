@@ -1172,7 +1172,7 @@ export function buildProjectedPatch(
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
-  const cache = new Map<string, number>()
+  const cache = new Map<number, Map<number, number>>()
   const mode = options?.offsetMode ?? 'projector'
   // Offset along the projector (not noisy surface normals) so gyri/sulci don't tear
   // the export shell; preview may prefer per-hit normals for seating.
@@ -1192,15 +1192,17 @@ export function buildProjectedPatch(
 
   // Cells at different lifts get their own vertices (a step, as in the print).
   const vert = (i: number, j: number, lift: number) => {
-    const key = `${i}:${j}:${lift}`
-    const existing = cache.get(key)
-    if (existing !== undefined) return existing
     const v = vertIndex(field.gridW, i, j)
+    // Numbers, not a text key: this runs several times for every cell.
+    let atLift = cache.get(lift)
+    if (!atLift) cache.set(lift, (atLift = new Map()))
+    const existing = atLift.get(v)
+    if (existing !== undefined) return existing
     const hit = field.hits[v]
     if (!hit) return -1
     const idx = positions.length / 3
     pushOffset(positions, uvs, hit, offset + lift - (options?.vertexDrop?.[v] ?? 0), along, guide, v)
-    cache.set(key, idx)
+    atLift.set(v, idx)
     return idx
   }
 
@@ -1402,7 +1404,7 @@ export function buildProjectedShell(
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
-  const cache = new Map<string, number>()
+  const cache = new Map<number, number>()
 
   const n = gridW * gridH
   // Two triangles per cell (2 * cell + t), on when in this shell.
@@ -1484,10 +1486,11 @@ export function buildProjectedShell(
   }
 
   const vert = (i: number, j: number, gx: number, gy: number, t: number, which: 'in' | 'out') => {
-    const key = `${i}:${j}:${fanId(i, j, gx, gy, t)}:${which}`
+    const v = vertIndex(gridW, i, j)
+    // One number per grid vertex, fan (under 8) and face.
+    const key = v * 16 + fanId(i, j, gx, gy, t) * 2 + (which === 'out' ? 1 : 0)
     const existing = cache.get(key)
     if (existing !== undefined) return existing
-    const v = vertIndex(gridW, i, j)
     const hit = field.hits[v]!
     const idx = positions.length / 3
     // A chamfer moves one face toward the other at this vertex: the top down
