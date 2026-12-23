@@ -5,6 +5,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ## [Unreleased]
 
 - Faster sticker work: placing, editing and exporting take well under half the processing time they did on the demo, and the page gets to respond between steps. Exported 3MFs hold the same contents, compressed a little less.
+- **Print check** no longer warns about the very tips of sharp corners, which showed up at a Detail finer than the nozzle. Thin dots, lines, holes and slots still warn. The demo mug now has nothing flagged, and loads faster.
 - The **Controls** box over the 3D view starts collapsed, and no longer spills into the sidebar in a narrow window.
 - An empty, cut-short or damaged STL says so in plain words, and triangles with coordinates that aren't numbers are dropped instead of leaving a blank view.
 - A prototype desktop app (`desktop/`, built from source) with the menus in the operating system's menu bar.
