@@ -127,7 +127,7 @@ work changes, start a new branch with a new name.
     cutoff). Use them rather than repeating the values.
 - `src/types.ts`: `Sticker`, `Filament`, `FilamentMix`. Fields have doc
   comments: read them before adding new ones.
-- `e2e/`: Playwright specs and `helpers.ts`. `public/fixtures/`: models
+- `e2e/`: Playwright specs and `helpers.ts`. `testdata/fixtures/`: models
   and images for tests (see its README).
 
 ## Conventions

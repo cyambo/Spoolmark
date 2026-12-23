@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { loadModel, openApp, placeSticker, download, watchErrors } from './helpers.ts'
 
-const MAP = 'public/fixtures/stickers/brain_grad.png'
+const MAP = 'testdata/fixtures/stickers/brain_grad.png'
 
 test('relief from brightness and from a grayscale image', async ({ page }) => {
   const errors = watchErrors(page)

@@ -114,7 +114,7 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
   await expect(list.locator('li')).toHaveCount(3)
 
   // A tag from the OpenPrintTag specification's tests, and a library file with a new spool.
-  await importInput.setInputFiles('public/fixtures/openprinttag/spec-test-01.bin')
+  await importInput.setInputFiles('testdata/fixtures/openprinttag/spec-test-01.bin')
   await expect(status).toContainText('Imported PLA Prusa Galaxy Black from an OpenPrintTag file')
   await expect(list).toContainText('PLA Prusa Galaxy Black')
   await expect(list).toContainText('Prusament')

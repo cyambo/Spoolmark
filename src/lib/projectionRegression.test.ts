@@ -64,8 +64,8 @@ const round = (n: number, step: number) => Math.round(n / step) * step
 
 function runCases(): Record<string, CaseResult> {
   const models: [string, THREE.BufferGeometry][] = [
-    ['benchy', loadStl('public/fixtures/benchy.stl')],
-    ['brain', loadStl('public/fixtures/BrainV3.stl')],
+    ['benchy', loadStl('testdata/fixtures/benchy.stl')],
+    ['brain', loadStl('testdata/fixtures/BrainV3.stl')],
     ['sphere', new THREE.SphereGeometry(30, 64, 48)],
     ['box', new THREE.BoxGeometry(40, 30, 20, 4, 4, 4)],
     ['knot', new THREE.TorusKnotGeometry(25, 7, 160, 24)],

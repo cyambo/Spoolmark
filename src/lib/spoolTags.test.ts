@@ -254,7 +254,7 @@ assert.throws(() => parseTigerTagTables({ materials: {} }), /brands/)
 
 {
   // The spec's sample tag is NFC-V memory: a 4-byte capability container, then the NDEF TLV.
-  const nfcv = new Uint8Array(readFileSync(new URL('../../public/fixtures/openprinttag/spec-sample-tag.bin', import.meta.url)))
+  const nfcv = new Uint8Array(readFileSync(new URL('../../testdata/fixtures/openprinttag/spec-sample-tag.bin', import.meta.url)))
   const len = nfcv[5] === 0xff ? (nfcv[6]! << 8) | nfcv[7]! : nfcv[5]!
   const start = nfcv[5] === 0xff ? 8 : 6
   const message = nfcv.subarray(start, start + len)

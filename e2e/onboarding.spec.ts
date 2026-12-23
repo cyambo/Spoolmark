@@ -102,7 +102,7 @@ test('opening your own model after the demo ends it', async ({ page }) => {
   await skipWelcome(page)
   await page.getByRole('button', { name: 'or see a demo' }).click()
   await expect(page.getByRole('region', { name: 'About the demo' })).toBeVisible()
-  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles('public/fixtures/models/gear.stl')
+  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles('testdata/fixtures/models/gear.stl')
   // The demo's stickers aren't the visitor's work: no "Replace model?" question.
   await expect(page.getByRole('dialog', { name: 'Replace model?' })).toHaveCount(0)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'gear' })).toBeVisible()
