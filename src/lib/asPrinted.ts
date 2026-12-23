@@ -69,6 +69,7 @@ export function asPrintedLayer<L extends LayerLike>(layer: L, nozzleMm: number):
   }
   const { flags } = checkPrintability({ gridW: w, gridH: h, cellW, cellH, regions }, nozzleMm, {
     colors: true,
+    keepSlivers: true,
   })
 
   // `source` holds the cell each position prints as: its own unless the

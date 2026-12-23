@@ -192,4 +192,38 @@ function grid(rows: string[], cell = 0.2) {
   assert.equal(empty.shallow, undefined)
 }
 
+// Corner slivers: at cells finer than a line, the tip of a sharp corner is
+// narrower than a line but nothing anyone would miss.
+{
+  // A diamond on 0.1 mm cells: four tips, on a body far wider than a line.
+  const size = 41
+  const rows = Array.from({ length: size }, (_, y) =>
+    Array.from({ length: size }, (_, x) => (Math.abs(x - 20) + Math.abs(y - 20) <= 18 ? '0' : '.')).join(''),
+  )
+  const diamond = grid(rows, 0.1)
+  const quiet = checkPrintability(diamond, 0.4, { colors: false })
+  assert.equal(quiet.thinCells, 0)
+  assert.equal(quiet.gapCells, 0)
+  // Print preview still loses them: that is what the nozzle does.
+  assert.ok(checkPrintability(diamond, 0.4, { colors: false, keepSlivers: true }).thinCells > 0)
+}
+
+// What still warns at fine cells: a lone dot, a long hairline off a wide block,
+// and a pinhole or a hairline slot inside one.
+{
+  const block = (edit: (cells: string[][]) => void) => {
+    const cells = Array.from({ length: 30 }, (_, y) =>
+      Array.from({ length: 40 }, (_, x) => (x >= 4 && x < 20 && y >= 4 && y < 26 ? '0' : '.')),
+    )
+    edit(cells)
+    return grid(cells.map((r) => r.join('')), 0.1)
+  }
+  const of = (edit: (cells: string[][]) => void) => checkPrintability(block(edit), 0.4, { colors: false })
+  assert.ok(!hasPrintIssues(of(() => {})))
+  assert.equal(of((c) => (c[2]![30] = '0')).thinCells, 1, 'a dot on its own')
+  assert.equal(of((c) => { for (let x = 20; x < 32; x++) c[10]![x] = '0' }).thinCells, 12, 'a long hairline')
+  assert.equal(of((c) => (c[12]![10] = '.')).gapCells, 1, 'a pinhole')
+  assert.equal(of((c) => { for (let y = 8; y < 16; y++) c[y]![10] = '.' }).gapCells, 8, 'a slot')
+}
+
 console.log('printCheck.test.ts: ok')

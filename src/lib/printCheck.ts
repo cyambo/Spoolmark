@@ -32,6 +32,10 @@
  *
  * "Narrower than w" is morphological opening with a w × w box: a cell is wide
  * enough when some w × w box that holds it lies wholly inside its region.
+ *
+ * At cells finer than a line, that also marks the very tip of every sharp
+ * corner, and the nook inside one. A print rounds those off and nobody misses
+ * them, so they aren't warned about (see dropCornerSlivers).
  */
 
 export const NOZZLE_OPTIONS_MM = [0.2, 0.4, 0.6, 0.8] as const
@@ -173,6 +177,63 @@ export function thinCells(
   return out
 }
 
+/**
+ * Unmark the slivers in `thin` (thinCells of `mask`) that are only a corner of
+ * something wide enough to print: a patch of marked cells that touches the rest
+ * of its region, covers less than a line width squared, and is no longer than
+ * two lines either way. A thin dot, line or hole that stands alone, and a long
+ * hairline off a wide part, stay marked. Returns `thin`, edited in place.
+ */
+export function dropCornerSlivers(
+  thin: Uint8Array,
+  mask: Uint8Array,
+  w: number,
+  h: number,
+  kx: number,
+  ky: number,
+): Uint8Array {
+  // A line is kx cells wide and ky tall.
+  const maxCells = kx * ky
+  const seen = new Uint8Array(w * h)
+  const patch: number[] = []
+  for (let start = 0; start < w * h; start++) {
+    if (!thin[start] || seen[start]) continue
+    patch.length = 0
+    patch.push(start)
+    seen[start] = 1
+    let onBody = false
+    let x0 = w
+    let x1 = 0
+    let y0 = h
+    let y1 = 0
+    // Corner to corner counts, so a diagonal hairline is one patch.
+    for (let at = 0; at < patch.length; at++) {
+      const i = patch[at]!
+      const x = i % w
+      const y = (i - x) / w
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y)
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          const j = ny * w + nx
+          if (!mask[j]) continue
+          if (!thin[j]) onBody = true
+          else if (!seen[j]) {
+            seen[j] = 1
+            patch.push(j)
+          }
+        }
+      }
+    }
+    if (onBody && patch.length < maxCells && x1 - x0 < 2 * kx && y1 - y0 < 2 * ky) {
+      for (const i of patch) thin[i] = 0
+    }
+  }
+  return thin
+}
+
 export function checkPrintability(
   grid: PrintGrid,
   nozzleMm: number,
@@ -183,6 +244,11 @@ export function checkPrintability(
     /** The sticker's depth (mm) and the slicer's layer height, to warn when it is under one layer. */
     depthMm?: number
     layerHeightMm?: number
+    /**
+     * Mark corner slivers too. For Print preview, which shows what is lost
+     * rather than what is worth a warning.
+     */
+    keepSlivers?: boolean
   },
 ): PrintCheck {
   const { gridW: w, gridH: h, regions } = grid
@@ -254,10 +320,14 @@ export function checkPrintability(
     }
   }
 
-  const thin = thinCells(printed, w, h, kx, ky, 0)
+  const narrow = (mask: Uint8Array, outside: 0 | 1) => {
+    const cells = thinCells(mask, w, h, kx, ky, outside)
+    return options.keepSlivers ? cells : dropCornerSlivers(cells, mask, w, h, kx, ky)
+  }
+  const thin = narrow(printed, 0)
   const empty = new Uint8Array(n)
   for (let i = 0; i < n; i++) empty[i] = printed[i] ? 0 : 1
-  const gaps = thinCells(empty, w, h, kx, ky, 1)
+  const gaps = narrow(empty, 1)
   for (let i = 0; i < n; i++) {
     if (flags[i] !== FLAG_OK) continue
     if (thin[i]) {
@@ -282,7 +352,7 @@ export function checkPrintability(
     const mask = new Uint8Array(n)
     for (const id of ids) {
       for (let i = 0; i < n; i++) mask[i] = regions[i] === id ? 1 : 0
-      const t = thinCells(mask, w, h, kx, ky, 0)
+      const t = narrow(mask, 0)
       for (let i = 0; i < n; i++) {
         if (t[i] && flags[i] === FLAG_OK) {
           flags[i] = FLAG_THIN_COLOR

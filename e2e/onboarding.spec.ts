@@ -73,6 +73,22 @@ test('first visit: Open my model goes to the file picker', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the demo has nothing for the print check to flag', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('dialog', { name: 'Welcome to Spoolmark' }).getByRole('button', { name: 'See a demo' }).click()
+  const rows = page.locator('.sticker-list > li')
+  await expect(rows).toHaveCount(2)
+  // A warning only shows once its check has run, so wait for each sticker's
+  // check to say it is fine before looking for warnings.
+  const fine = page.getByText(/^Print check: fine/)
+  for (const [i, name] of ['Spoolmark logo', 'SPOOLMARK'].entries()) {
+    await rows.nth(i).click({ position: { x: 100, y: 15 } })
+    await expect(page.locator('.sidebar-right').getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name)
+    await expect(fine).toBeVisible()
+  }
+  await expect(rows.filter({ hasText: 'print check' })).toHaveCount(0)
+})
+
 test('the empty view offers the demo', async ({ page }) => {
   const errors = watchErrors(page)
   await skipWelcome(page)
