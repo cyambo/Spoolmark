@@ -261,7 +261,8 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
     layout: {
       panelWidths: parseJson(storage.getItem(SIDEBAR_WIDTHS_KEY), sanitizeWidths),
       openPanels: parseJson(storage.getItem(OPEN_SECTIONS_KEY), sanitizeOpenPanels) ?? {},
-      viewControlsHidden: storage.getItem(VIEW_HINT_HIDDEN_KEY) === '1',
+      // Collapsed unless the user opened it (the key is '0'), as the Controls box starts.
+      viewControlsHidden: storage.getItem(VIEW_HINT_HIDDEN_KEY) !== '0',
       keepAllFilaments: storage.getItem(KEEP_ALL_FILAMENTS_KEY),
       seen: {
         welcome: storage.getItem(WELCOME_SEEN_KEY) === '1',

@@ -244,9 +244,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             letters are not used.
           </li>
           <li>
-            The <strong>Controls</strong> box at the bottom right of the view sums these up. Click
-            its <strong>Controls</strong> header to collapse it; click again to open it. It
-            remembers which you chose.
+            The <strong>Controls</strong> box at the bottom right of the view sums these up. It
+            starts collapsed: click <strong>Controls</strong> to open it, and again to collapse
+            it. It remembers which you chose.
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to

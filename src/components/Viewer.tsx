@@ -261,9 +261,10 @@ const HINT_KEY = VIEW_HINT_HIDDEN_KEY
 function ViewControlsHint({ stickerMode }: { stickerMode: boolean }) {
   const [hidden, setHidden] = useState(() => {
     try {
-      return localStorage.getItem(HINT_KEY) === '1'
+      // Collapsed until the user opens it, so it doesn't cover the model on a first visit.
+      return localStorage.getItem(HINT_KEY) !== '0'
     } catch {
-      return false
+      return true
     }
   })
   const toggle = () => {

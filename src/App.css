@@ -2557,6 +2557,8 @@ details.trouble[open] summary {
   right: 0.9rem;
   bottom: 0.9rem;
   max-width: calc(100% - 160px);
+  max-height: calc(100% - 5rem);
+  overflow: auto;
   background: var(--panel);
   color: var(--ink);
   border: 1px solid var(--line);
@@ -2606,10 +2608,20 @@ details.trouble[open] summary {
   outline-offset: 2px;
 }
 
+/* A narrow view: the box takes its whole width, above the view cube. */
+@media (max-width: 1150px) {
+  .view-controls:not(.collapsed) {
+    bottom: 7.5rem;
+    max-width: calc(100% - 1.8rem);
+    max-height: calc(100% - 12rem);
+  }
+}
+
 .view-controls dl {
   margin: 0;
   display: grid;
   grid-template-columns: auto auto;
+  overflow-wrap: anywhere;
   column-gap: 0.8rem;
   row-gap: 0.1rem;
 }
@@ -2620,7 +2632,6 @@ details.trouble[open] summary {
 
 .view-controls dt {
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .view-controls dd {
