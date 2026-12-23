@@ -3,7 +3,7 @@
  * Benchy cabin/windows and hull rot90 parity; on the brain (BrainV3, a whole
  * brain from MRI): underside depth, top rot90 parity, a 96mm first-try sticker
  * that must not paint through, and a 20mm one that must reach the sulci.
- * Loads STLs from public/fixtures so CI matches the app normalize path.
+ * Loads STLs from testdata/fixtures so CI matches the app normalize path.
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -24,7 +24,7 @@ import type { Sticker } from '../types'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
-const BRAIN = 'public/fixtures/BrainV3.stl'
+const BRAIN = 'testdata/fixtures/BrainV3.stl'
 
 function loadAppScaledStl(rel: string) {
   const file = path.join(root, rel)
@@ -69,7 +69,7 @@ function asSticker(p: {
 }
 
 async function testBenchyCabinStaysExterior() {
-  const geometry = loadAppScaledStl('public/fixtures/benchy.stl')
+  const geometry = loadAppScaledStl('testdata/fixtures/benchy.stl')
   const cabin = {
     position: [12.57101209133633, 15.288387185734692, -21.45020347666621],
     normal: [0.3174926006481014, 0.8012890469426062, -0.5070841269291665],
@@ -110,7 +110,7 @@ async function testBenchyCabinStaysExterior() {
 }
 
 function testBenchyHullRot90Parity() {
-  const geometry = loadAppScaledStl('public/fixtures/benchy.stl')
+  const geometry = loadAppScaledStl('testdata/fixtures/benchy.stl')
   const base: {
     position: [number, number, number]
     normal: [number, number, number]

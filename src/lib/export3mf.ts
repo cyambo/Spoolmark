@@ -543,7 +543,8 @@ ${components}
   }
 
   for (const [name, text] of Object.entries(options.extraMetadata ?? {})) meta.file(name, text)
-  return zipSync(files, { level: 6 })
+  // 4, not the usual 6: under half the time for a file a few percent larger.
+  return zipSync(files, { level: 4 })
 }
 
 /**

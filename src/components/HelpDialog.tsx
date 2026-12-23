@@ -185,11 +185,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             and printer setup stay. When there is a model or stickers to lose it asks first.
           </p>
           <p className="hint">
-            On your first visit the welcome offers <strong>See a demo</strong>: three badges with the Spoolmark logo
-            and the word SPOOLMARK on a mug, mixed from cyan, magenta, yellow and white filaments.
-            The middle badge is <strong>On top</strong>, the others <strong>Flush</strong>, and one
-            has its logo cut out so the mug shows through. The mug lies on its side so the badges
-            face up, as <strong>Auto orient</strong> would turn a part, and the print check has
+            On your first visit the welcome offers <strong>See a demo</strong>: one large Spoolmark logo and the word
+            SPOOLMARK on a mug, mixed from cyan, magenta, yellow and white filaments. Both are{' '}
+            <strong>Flush</strong>, sunk in level with the mug. The mug lies on its side so the logo
+            faces up, as <strong>Auto orient</strong> would turn a part, and the print check has
             nothing to report. You can see the result before you bring anything of your own.
             The empty 3D view has the same <strong>or see a demo</strong>{' '}
             button. A note over the view offers <strong>Open my model</strong> and{' '}
@@ -245,9 +244,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             letters are not used.
           </li>
           <li>
-            The <strong>Controls</strong> box at the bottom right of the view sums these up. Click
-            its <strong>Controls</strong> header to collapse it; click again to open it. It
-            remembers which you chose.
+            The <strong>Controls</strong> box at the bottom right of the view sums these up. It
+            starts collapsed: click <strong>Controls</strong> to open it, and again to collapse
+            it. It remembers which you chose.
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to
@@ -544,7 +543,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             gaps and color specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
             tops or floors smoothed over a groove or ridge, mixed colors on steep faces, and a Thickness
-            or Flush depth under one layer (set Layer height under Printer as in your slicer).
+            or Flush depth under one layer (set Layer height under Printer as in your slicer). The
+            very tip of a sharp corner isn't warned about: the print just rounds it off.
           </li>
           <li>
             Tops and walls print color differently. For Orca, Bambu Studio and Snapmaker Orca, a mixed color is

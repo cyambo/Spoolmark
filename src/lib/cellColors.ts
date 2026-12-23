@@ -108,14 +108,25 @@ export function cellColors(
   let A = new Float64Array(n)
   let B = new Float64Array(n)
   const has = new Uint8Array(n)
-  const rs: number[] = []
-  const gs: number[] = []
-  const bs: number[] = []
-  const byValue = (p: number, q: number) => p - q
-  const median = (v: number[]) => {
-    v.sort(byValue)
-    const m = v.length >> 1
-    return v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2
+  // Reused for every cell, and sorted as typed arrays: a comparator sort of a
+  // fresh array per cell was most of the time Smoothing took. A cell samples
+  // under 16 × 16 pixels.
+  const rs = new Uint8Array(256)
+  const gs = new Uint8Array(256)
+  const bs = new Uint8Array(256)
+  const median = (v: Uint8Array, count: number) => {
+    // Insertion sort: counts are small, and it allocates nothing.
+    for (let k = 1; k < count; k++) {
+      const value = v[k]!
+      let j = k - 1
+      while (j >= 0 && v[j]! > value) {
+        v[j + 1] = v[j]!
+        j--
+      }
+      v[j + 1] = value
+    }
+    const m = count >> 1
+    return count % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2
   }
   for (let gy = 0; gy < gridH; gy++) {
     const y0 = Math.floor((gy / gridH) * h)
@@ -127,20 +138,19 @@ export function cellColors(
       const x0 = Math.floor((gx / gridW) * w)
       const x1 = Math.min(w, Math.max(x0 + 1, Math.floor(((gx + 1) / gridW) * w)))
       const sx = Math.max(1, Math.floor((x1 - x0) / 8))
-      rs.length = 0
-      gs.length = 0
-      bs.length = 0
+      let count = 0
       for (let y = y0; y < y1; y += sy) {
         for (let x = x0; x < x1; x += sx) {
           const o = (y * w + x) * 4
           if (data[o + 3]! < 24) continue
-          rs.push(data[o]!)
-          gs.push(data[o + 1]!)
-          bs.push(data[o + 2]!)
+          rs[count] = data[o]!
+          gs[count] = data[o + 1]!
+          bs[count] = data[o + 2]!
+          count++
         }
       }
-      const rgb = rs.length
-        ? { r: median(rs), g: median(gs), b: median(bs) }
+      const rgb = count
+        ? { r: median(rs, count), g: median(gs, count), b: median(bs, count) }
         : { r: out[i * 4]!, g: out[i * 4 + 1]!, b: out[i * 4 + 2]! }
       const lab = rgbToOklab(rgb)
       L[i] = lab.L
@@ -165,7 +175,11 @@ export function cellColors(
         let sL = 0
         let sA = 0
         let sB = 0
-        for (const [dx, dy, ws] of NEIGHBOURS) {
+        for (let k = 0; k < NEIGHBOURS.length; k++) {
+          const near = NEIGHBOURS[k]!
+          const dx = near[0]
+          const dy = near[1]
+          const ws = near[2]
           const xx = x + dx
           const yy = y + dy
           if (xx < 0 || yy < 0 || xx >= gridW || yy >= gridH) continue

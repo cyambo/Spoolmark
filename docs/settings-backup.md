@@ -143,7 +143,7 @@ repeated name keeps its first entry, and at most 300 are read.
 | --- | --- | --- |
 | `panelWidths` | `{ left, right }` or `null` | Sidebar widths in px; `null` is the defaults. Spoolmark keeps each between 240 and 640. |
 | `openPanels` | object | Open (`true`) or folded (`false`), by panel or section id. |
-| `viewControlsHidden` | boolean | The hint over the 3D view is hidden. |
+| `viewControlsHidden` | boolean | The Controls box over the 3D view is collapsed. It starts collapsed, so a browser that never opened it is `true`. |
 | `keepAllFilaments` | string or `null` | The slicer, printer and setup **Keep all** was pressed for in the too-many-filaments box. |
 | `seen` | `{ welcome, mobileNotice, setup, tour }` | Booleans: the welcome notice, the phone and tablet notice, the first-visit setup and the tour have been seen, so they don't open by themselves. |
 

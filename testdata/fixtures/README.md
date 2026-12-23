@@ -1,7 +1,7 @@
 # Test fixtures
 
-Models and images the tests use (`src/lib/*.test.ts`). They live in `public/`, so they
-ship with the site. Every file here must be one we are allowed to redistribute: list
+Models and images the tests use (`src/lib/*.test.ts`). They are kept in the repository
+and are not part of the built app. Every file here must be one we are allowed to redistribute: list
 each new one below with its source and license, and add third-party ones to the
 notices generator (`scripts/generate-third-party-notices.mjs`) as well.
 

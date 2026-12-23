@@ -141,6 +141,6 @@ So a spool exported from Spoolmark imports with every field it had, and a
 reader that doesn't know Spoolmark's fields still gets the name, brand,
 material type, color and TD. The import gives the spool a new `id`.
 
-`public/fixtures/openprinttag/` holds the standard's own test tags, which
+`testdata/fixtures/openprinttag/` holds the standard's own test tags, which
 `src/lib/openPrintTag.test.ts` reads; one of them is written back byte for
 byte.

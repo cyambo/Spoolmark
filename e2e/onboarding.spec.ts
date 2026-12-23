@@ -31,7 +31,7 @@ test('first visit: the demo opens in one click, then offers the tour', async ({ 
 
   // The mug and its badge load; no setup or tour opens over them.
   await expect(page.locator('.sidebar-left .meta', { hasText: 'mug' })).toBeVisible()
-  await expect(page.locator('.sidebar-right').getByText('Sunset badge').first()).toBeVisible()
+  await expect(page.locator('.sidebar-right').getByText('Spoolmark logo').first()).toBeVisible()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   const hint = page.getByRole('region', { name: 'About the demo' })
   await expect(hint).toBeVisible()
@@ -53,7 +53,7 @@ test('first visit: the demo opens once, so its stickers can be selected', async 
   await page.goto('/')
   await page.getByRole('dialog', { name: 'Welcome to Spoolmark' }).getByRole('button', { name: 'See a demo' }).click()
   const items = page.locator('.sticker-item')
-  await expect(items).toHaveCount(4)
+  await expect(items).toHaveCount(2)
   await expect(page.getByRole('region', { name: 'About the demo' })).toBeVisible()
   // Picking another sticker must stick: a demo that reloaded itself would
   // put the selection back on the last one.
@@ -73,6 +73,22 @@ test('first visit: Open my model goes to the file picker', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the demo has nothing for the print check to flag', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('dialog', { name: 'Welcome to Spoolmark' }).getByRole('button', { name: 'See a demo' }).click()
+  const rows = page.locator('.sticker-list > li')
+  await expect(rows).toHaveCount(2)
+  // A warning only shows once its check has run, so wait for each sticker's
+  // check to say it is fine before looking for warnings.
+  const fine = page.getByText(/^Print check: fine/)
+  for (const [i, name] of ['Spoolmark logo', 'SPOOLMARK'].entries()) {
+    await rows.nth(i).click({ position: { x: 100, y: 15 } })
+    await expect(page.locator('.sidebar-right').getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name)
+    await expect(fine).toBeVisible()
+  }
+  await expect(rows.filter({ hasText: 'print check' })).toHaveCount(0)
+})
+
 test('the empty view offers the demo', async ({ page }) => {
   const errors = watchErrors(page)
   await skipWelcome(page)
@@ -86,7 +102,7 @@ test('opening your own model after the demo ends it', async ({ page }) => {
   await skipWelcome(page)
   await page.getByRole('button', { name: 'or see a demo' }).click()
   await expect(page.getByRole('region', { name: 'About the demo' })).toBeVisible()
-  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles('public/fixtures/models/gear.stl')
+  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles('testdata/fixtures/models/gear.stl')
   // The demo's stickers aren't the visitor's work: no "Replace model?" question.
   await expect(page.getByRole('dialog', { name: 'Replace model?' })).toHaveCount(0)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'gear' })).toBeVisible()

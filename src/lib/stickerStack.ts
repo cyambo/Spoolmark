@@ -49,6 +49,8 @@ import {
   UNLIMITED_LAYERS,
   type MixPrintSettings,
 } from './mixLayers'
+import { cellHash } from './cellHash'
+import { yieldToPage } from './yieldToPage'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -325,7 +327,9 @@ export function cellWallThicknessMm(
 type CellLookup = {
   size: number
   radiusSq: number
-  buckets: Map<string, number[]>
+  buckets: Map<number, number[]>
+  /** The box around the covering centers, a radius wider: nothing outside it is covered. */
+  bounds: THREE.Box3
   centers: ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[]
 }
 
@@ -340,15 +344,18 @@ function cellLookup(layer: ResolvedStackLayer): CellLookup {
   // center on the surface. Works the same for wrapped and projected stickers.
   const radius = 0.6 * Math.hypot(field.cellW, field.cellH)
   const centers = fieldCellCenters(field)
-  const buckets = new Map<string, number[]>()
+  const buckets = new Map<number, number[]>()
+  const bounds = new THREE.Box3()
   centers.forEach((cell, i) => {
     if (!cell || !layer.cells[i] || layer.cells[i]!.alpha < PRINT_ALPHA_MIN) return
-    const key = `${Math.floor(cell.c.x / radius)},${Math.floor(cell.c.y / radius)},${Math.floor(cell.c.z / radius)}`
+    bounds.expandByPoint(cell.c)
+    const key = cellHash(Math.floor(cell.c.x / radius), Math.floor(cell.c.y / radius), Math.floor(cell.c.z / radius))
     const list = buckets.get(key)
     if (list) list.push(i)
     else buckets.set(key, [i])
   })
-  const lookup = { size: radius, radiusSq: radius * radius, buckets, centers }
+  bounds.expandByScalar(radius)
+  const lookup = { size: radius, radiusSq: radius * radius, buckets, bounds, centers }
   lookupCache.set(layer, lookup)
   return lookup
 }
@@ -364,6 +371,7 @@ export function sampleResolvedLayerAt(
   normal?: THREE.Vector3,
 ): { cell: StackLayerCell; lift: number; index: number } | null {
   const lookup = cellLookup(layer)
+  if (!lookup.bounds.containsPoint(point)) return null
   const hx = Math.floor(point.x / lookup.size)
   const hy = Math.floor(point.y / lookup.size)
   const hz = Math.floor(point.z / lookup.size)
@@ -371,7 +379,7 @@ export function sampleResolvedLayerAt(
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
-        const list = lookup.buckets.get(`${hx + dx},${hy + dy},${hz + dz}`)
+        const list = lookup.buckets.get(cellHash(hx + dx, hy + dy, hz + dz))
         if (!list) continue
         for (const i of list) {
           const center = lookup.centers[i]!
@@ -413,6 +421,7 @@ export function flushFloorDepthAt(
   normal?: THREE.Vector3,
 ): number {
   const lookup = cellLookup(layer)
+  if (!lookup.bounds.containsPoint(point)) return 0
   const depth = stickerInsetMm(layer.sticker)
   const hx = Math.floor(point.x / lookup.size)
   const hy = Math.floor(point.y / lookup.size)
@@ -421,7 +430,7 @@ export function flushFloorDepthAt(
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
-        const list = lookup.buckets.get(`${hx + dx},${hy + dy},${hz + dz}`)
+        const list = lookup.buckets.get(cellHash(hx + dx, hy + dy, hz + dz))
         if (!list) continue
         for (const i of list) {
           const center = lookup.centers[i]!
@@ -433,6 +442,37 @@ export function flushFloorDepthAt(
     }
   }
   return deepest
+}
+
+// The same layer under the same ones sinks the same way, so each request for
+// one sticker of a resolved stack doesn't work the whole stack out again.
+const sunkCache = new WeakMap<ResolvedStackLayer, { above: ResolvedStackLayer[]; sunk: ResolvedStackLayer }>()
+
+function sameLayers(a: ResolvedStackLayer[], b: ResolvedStackLayer[]): boolean {
+  return a.length === b.length && a.every((layer, i) => layer === b[i])
+}
+
+/** A Flush layer sunk below the floors of the layers above it, where they cover it. */
+function sinkUnder(layer: ResolvedStackLayer, above: ResolvedStackLayer[]): ResolvedStackLayer {
+  const cached = sunkCache.get(layer)
+  if (cached && sameLayers(cached.above, above)) return cached.sunk
+  const centers = fieldCellCenters(layer.field)
+  const lifts = Float32Array.from(layer.lifts)
+  let changed = false
+  for (let i = 0; i < lifts.length; i++) {
+    const cell = layer.cells[i]
+    const center = centers[i]
+    if (!cell || cell.alpha < PRINT_ALPHA_MIN || !center) continue
+    let sink = 0
+    for (const upper of above) sink = Math.max(sink, flushFloorDepthAt(upper, center.c, center.n))
+    if (sink > 0) {
+      lifts[i] = Math.min(lifts[i]!, -sink)
+      changed = true
+    }
+  }
+  const sunk = changed ? { ...layer, lifts } : layer
+  sunkCache.set(layer, { above: above.slice(), sunk })
+  return sunk
 }
 
 /**
@@ -449,23 +489,7 @@ export function applyFlushStackDown(layers: ResolvedStackLayer[]): ResolvedStack
   for (let li = out.length - 1; li >= 0; li--) {
     const layer = out[li]!
     if (!isInsetSticker(layer.sticker)) continue
-    if (above.length) {
-      const centers = fieldCellCenters(layer.field)
-      const lifts = Float32Array.from(layer.lifts)
-      let sunk = false
-      for (let i = 0; i < lifts.length; i++) {
-        const cell = layer.cells[i]
-        const center = centers[i]
-        if (!cell || cell.alpha < PRINT_ALPHA_MIN || !center) continue
-        let sink = 0
-        for (const upper of above) sink = Math.max(sink, flushFloorDepthAt(upper, center.c, center.n))
-        if (sink > 0) {
-          lifts[i] = Math.min(lifts[i]!, -sink)
-          sunk = true
-        }
-      }
-      if (sunk) out[li] = { ...layer, lifts }
-    }
+    if (above.length) out[li] = sinkUnder(layer, above)
     above.push(out[li]!)
   }
   return out
@@ -695,6 +719,273 @@ export async function loadStickerReliefHeights(
   return stickerReliefHeights(sticker, source, field, map)
 }
 
+type MemoEntry = {
+  geometry: THREE.BufferGeometry
+  sticker: Sticker
+  settings: string
+  lower: ResolvedStackLayer[]
+  layer: Promise<ResolvedStackLayer>
+}
+
+/**
+ * Layers already resolved, least recently used first. A request for one
+ * sticker resolves the stack under it, so without this the viewer, thumbnails,
+ * print check and export each did the lower stickers again. Stickers are
+ * replaced, never edited in place, so the object stands for its settings.
+ */
+const layerMemo: MemoEntry[] = []
+const LAYER_MEMO_SIZE = 24
+
+function cachedLayer(
+  geometry: THREE.BufferGeometry,
+  sticker: Sticker,
+  settings: string,
+  lower: ResolvedStackLayer[],
+  resolve: () => Promise<ResolvedStackLayer>,
+): Promise<ResolvedStackLayer> {
+  const at = layerMemo.findIndex(
+    (e) =>
+      e.geometry === geometry && e.sticker === sticker && e.settings === settings && sameLayers(e.lower, lower),
+  )
+  if (at >= 0) {
+    const [hit] = layerMemo.splice(at, 1)
+    layerMemo.push(hit!)
+    return hit!.layer
+  }
+  const entry: MemoEntry = { geometry, sticker, settings, lower: lower.slice(), layer: resolve() }
+  // A failed resolve (an image that didn't decode) is tried again next time.
+  entry.layer.catch(() => {
+    const i = layerMemo.indexOf(entry)
+    if (i >= 0) layerMemo.splice(i, 1)
+  })
+  layerMemo.push(entry)
+  if (layerMemo.length > LAYER_MEMO_SIZE) layerMemo.shift()
+  return entry.layer
+}
+
+/** One sticker's layer over the ones it is printed on (`below`). */
+async function resolveOneLayer(options: {
+  baseGeometry: THREE.BufferGeometry
+  sticker: Sticker
+  filaments: Filament[]
+  objectFilament: Filament | null
+  print?: MixPrintSettings | null
+  /** Every lower layer, which this one lifts over. */
+  lower: ResolvedStackLayer[]
+  /** The ones it is matched over (see layersUnder). */
+  below: ResolvedStackLayer[]
+}): Promise<ResolvedStackLayer> {
+  const { baseGeometry, sticker, filaments, objectFilament, print, lower, below } = options
+  const objectColor = objectFilament?.color ?? '#CCCCCC'
+  const thicknessMm = stickerMatchThicknessMm(sticker)
+  const field = await projectField(baseGeometry, sticker)
+  const image = await loadStickerImageData(sticker)
+  await yieldToPage()
+
+  const basePalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
+    objectFilament,
+    thicknessMm,
+  })
+  const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, sticker.maxColors))
+  // A single filament chosen for the whole sticker replaces the match.
+  const solid = solidFilamentMix(sticker, basePalette, filaments)
+  // The image's color per cell, smoothed when Smoothing is on: what the
+  // match reads (and, smoothed, what the mixes are chosen for).
+  const smoothing = solid ? 0 : stickerSmoothing(sticker)
+  const cellRgba = cellColors(image, field.gridW, field.gridH, smoothing)
+  const centers = fieldCellCenters(field)
+  // Blend layers the shell spans at each cell (all of them without a limit).
+  const cellLayers = new Uint8Array(field.gridW * field.gridH).fill(UNLIMITED_LAYERS)
+  if (print) {
+    for (let i = 0; i < cellLayers.length; i++) {
+      const center = centers[i]
+      if (center) cellLayers[i] = blendLayersAt(thicknessMm, center.n, print)
+    }
+  }
+  // Mixes are chosen from the cells as they print: a blend only earns a
+  // slot where the shell has the layers for it.
+  const chosen = solid
+    ? [solid]
+    : selectMixesForPixels(
+        selectionSample(cellRgba, field.gridW, field.gridH),
+        basePalette,
+        k,
+        print ? selectionSampleValues(cellLayers, field.gridW, field.gridH) : undefined,
+      )
+  // Color pins: cells matched to a pinned color print in its target.
+  // Matching still runs over the automatic choice only.
+  const { mixes, target: pinTarget } = applyColorPins(
+    chosen,
+    basePalette,
+    solid ? undefined : sticker.colorPins,
+    filaments,
+  )
+  const autoMixCount = chosen.length
+  // Mixes that are just the object filament: printed straight on the model
+  // they add a raised step in the model's own color and no color at all,
+  // so around the picture those cells print nothing (see the cell loop).
+  const objectIndex = objectFilament ? filaments.findIndex((f) => f.id === objectFilament.id) : -1
+  const objectOnly = mixes.map(
+    (m) =>
+      objectIndex >= 0 &&
+      m.isPure &&
+      m.components.length === 1 &&
+      m.components[0]!.filamentIndex === objectIndex,
+  )
+
+  const mixTds = mixes.map((m) => mixTd(m, filaments))
+  const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
+    const printableAt = print ? printableByLayers(mixes.slice(0, autoMixCount)) : null
+
+  // Cells mostly sit over a handful of undercolors and repeat pixel
+  // colors: work out each mix's printed look per undercolor once, and the
+  // best match per (undercolor, pixel) once. Same arithmetic as before.
+  const apparentByUnder = new Map<string, { hex: string; rgb: Rgb; lab: Lab }[]>()
+  const apparentOver = (under: string) => {
+    let list = apparentByUnder.get(under)
+    if (!list) {
+      list = mixes.map((m, mi) => {
+        const hex = apparentOverBase(m.color, under, mixTds[mi], thicknessMm)
+        const rgb = hexToRgb(hex)
+        return { hex, rgb, lab: rgbToOklab(rgb) }
+      })
+      apparentByUnder.set(under, list)
+    }
+    return list
+  }
+  // The automatic mixes' looks over an undercolor, in OKLab, for matching.
+  const autoLabsByUnder = new Map<string, Lab[]>()
+  const autoLabs = (under: string) => {
+    let labs = autoLabsByUnder.get(under)
+    if (!labs) {
+      labs = apparentOver(under).slice(0, autoMixCount).map((o) => o.lab)
+      autoLabsByUnder.set(under, labs)
+    }
+    return labs
+  }
+  // Per undercolor, keyed by the pixel and the cell's layer count as one number.
+  const matchMemo = new Map<string, Map<number, { best: number; final: number }>>()
+
+  // Pass 1: match every cell (pins applied), and remember what it is over.
+  const n = field.gridW * field.gridH
+  const unders: (string | null)[] = new Array(n).fill(null)
+  const finals = new Int32Array(n).fill(-1)
+  const bests = new Int32Array(n).fill(-1)
+  for (let i = 0; i < n; i++) {
+    const o = i * 4
+    const a = cellRgba[o + 3]!
+    if (a < 24) continue
+    const center = centers[i]
+    if (!center) continue
+    // Inset sits in a pocket of the model: the object filament is under
+    // it, or a Flush sticker lower in the stack sunk beneath it.
+    const under = undercolorAtPoint(below, center.c, objectColor, center.n)
+    const rgba = { r: cellRgba[o]!, g: cellRgba[o + 1]!, b: cellRgba[o + 2]!, a }
+
+    // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
+    // no partial coverage on the part. So match what the artist sees (the
+    // pixel over the undercolor, by its alpha) against what the shell
+    // really prints (the mix over the undercolor at full coverage).
+    const L = cellLayers[i]!
+    const memoKey = (((rgba.r << 24) | (rgba.g << 16) | (rgba.b << 8) | rgba.a) >>> 0) * 256 + L
+    let memo = matchMemo.get(under)
+    if (!memo) matchMemo.set(under, (memo = new Map()))
+    let match = memo.get(memoKey)
+    if (!match) {
+      const target = rgbToOklab(hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a)))
+      const options = autoLabs(under)
+      // Only mixes this cell's layers can print; any mix if none can.
+      const ok = printableAt?.[L]
+      const canPrint = ok && ok.some(Boolean) ? ok : null
+      const dists = matchDistancesLab(target, options, canPrint)
+      let best = 0
+      let bestDist = Infinity
+      for (let mi = 0; mi < autoMixCount; mi++) {
+        if (dists[mi]! < bestDist) {
+          bestDist = dists[mi]!
+          best = mi
+        }
+      }
+      match = { best, final: pinTarget[best] ?? best }
+      memo.set(memoKey, match)
+    }
+    unders[i] = under
+    bests[i] = match.best
+    finals[i] = match.final
+  }
+
+  // Pass 2: Remove specks. Islands of one printed color under the set
+  // area join their neighbor; they take the automatic color most of
+  // that neighbor's cells came from, so Colors still adds up.
+  const speckMm2 = solid ? 0 : stickerSpeckMm2(sticker)
+  if (speckMm2 > 0) {
+    const merged = cleanLabels(finals, field, speckMm2, mixes.map((m) => rgbToOklab(hexToRgb(m.apparentColor || m.color))))
+    const autoVotes = new Map<number, Map<number, number>>()
+    for (let i = 0; i < n; i++) {
+      if (finals[i]! < 0) continue
+      let votes = autoVotes.get(finals[i]!)
+      if (!votes) autoVotes.set(finals[i]!, (votes = new Map()))
+      votes.set(bests[i]!, (votes.get(bests[i]!) ?? 0) + 1)
+    }
+    const autoFor = new Map<number, number>()
+    for (const [final, votes] of autoVotes) {
+      let top = final
+      let most = -1
+      for (const [auto, count] of votes) {
+        if (count > most) {
+          most = count
+          top = auto
+        }
+      }
+      autoFor.set(final, top)
+    }
+    for (let i = 0; i < n; i++) {
+      if (merged[i] === finals[i]) continue
+      finals[i] = merged[i]!
+      bests[i] = autoFor.get(merged[i]!) ?? merged[i]!
+    }
+  }
+
+  // Pass 3: the cells as they print. Object-filament cells straight on the
+  // model are left empty only where they reach the sticker's outside
+  // (see objectCellsToLeaveOut); enclosed ones print, so the top stays flat.
+  const objectOnModel = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    const final = finals[i]!
+    if (final < 0 || unders[i] == null || !objectOnly[final]) continue
+    const center = centers[i]!
+    // Over a lower sticker it always prints: there it covers that sticker's color.
+    if (!below.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) objectOnModel[i] = 1
+  }
+  const leaveOut = objectCellsToLeaveOut(
+    objectOnModel,
+    Uint8Array.from(finals, (f, i) => (f >= 0 && unders[i] != null ? 1 : 0)),
+    field.gridW,
+    field.gridH,
+  )
+  for (let i = 0; i < n; i++) {
+    const final = finals[i]!
+    const under = unders[i]
+    if (final < 0 || under == null) continue
+    if (leaveOut[i]) continue
+    const mix = mixes[final]
+    const td = mixTds[final]
+    cells[i] = {
+      recipeHex: mix.color,
+      compositedHex: apparentOver(under)[final]?.hex ?? under,
+      td,
+      thicknessMm,
+      alpha: cellRgba[i * 4 + 3]!,
+      mixIndex: final,
+      autoMixIndex: bests[i]!,
+    }
+  }
+
+  const relief = await loadStickerReliefHeights(sticker, field, image)
+  await yieldToPage()
+  return finishLayer({ sticker, field, mixes, autoMixCount, cells, relief }, lower)
+}
+
 /**
  * Resolve filament stickers bottom→top with TD/alpha compositing and per-cell data
  * for offset-stack export.
@@ -711,221 +1002,22 @@ export async function resolveFilamentStack(options: {
   print?: MixPrintSettings | null
 }): Promise<ResolvedStackLayer[]> {
   const { baseGeometry, stickers, filaments, objectFilament, print } = options
-  const objectColor = objectFilament?.color ?? '#CCCCCC'
   const resolved: ResolvedStackLayer[] = []
+  const settings = JSON.stringify([filaments, objectFilament, print ?? null])
 
-  for (let si = 0; si < stickers.length; si++) {
-    const sticker = stickers[si]
-    const thicknessMm = stickerMatchThicknessMm(sticker)
-    const field = await projectField(baseGeometry, sticker)
-    const image = await loadStickerImageData(sticker)
-
-    const basePalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
-      objectFilament,
-      thicknessMm,
-    })
-    const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, sticker.maxColors))
-    // A single filament chosen for the whole sticker replaces the match.
-    const solid = solidFilamentMix(sticker, basePalette, filaments)
-    // The image's color per cell, smoothed when Smoothing is on: what the
-    // match reads (and, smoothed, what the mixes are chosen for).
-    const smoothing = solid ? 0 : stickerSmoothing(sticker)
-    const cellRgba = cellColors(image, field.gridW, field.gridH, smoothing)
-    const centers = fieldCellCenters(field)
-    // Blend layers the shell spans at each cell (all of them without a limit).
-    const cellLayers = new Uint8Array(field.gridW * field.gridH).fill(UNLIMITED_LAYERS)
-    if (print) {
-      for (let i = 0; i < cellLayers.length; i++) {
-        const center = centers[i]
-        if (center) cellLayers[i] = blendLayersAt(thicknessMm, center.n, print)
-      }
-    }
-    // Mixes are chosen from the cells as they print: a blend only earns a
-    // slot where the shell has the layers for it.
-    const chosen = solid
-      ? [solid]
-      : selectMixesForPixels(
-          selectionSample(cellRgba, field.gridW, field.gridH),
-          basePalette,
-          k,
-          print ? selectionSampleValues(cellLayers, field.gridW, field.gridH) : undefined,
-        )
-    // Color pins: cells matched to a pinned color print in its target.
-    // Matching still runs over the automatic choice only.
-    const { mixes, target: pinTarget } = applyColorPins(
-      chosen,
-      basePalette,
-      solid ? undefined : sticker.colorPins,
-      filaments,
-    )
-    const autoMixCount = chosen.length
-    // Mixes that are just the object filament: printed straight on the model
-    // they add a raised step in the model's own color and no color at all,
-    // so around the picture those cells print nothing (see the cell loop).
-    const objectIndex = objectFilament ? filaments.findIndex((f) => f.id === objectFilament.id) : -1
-    const objectOnly = mixes.map(
-      (m) =>
-        objectIndex >= 0 &&
-        m.isPure &&
-        m.components.length === 1 &&
-        m.components[0]!.filamentIndex === objectIndex,
-    )
-
-    const mixTds = mixes.map((m) => mixTd(m, filaments))
-    const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
-    const below = layersUnder(sticker, resolved)
-    const printableAt = print ? printableByLayers(mixes.slice(0, autoMixCount)) : null
-
-    // Cells mostly sit over a handful of undercolors and repeat pixel
-    // colors: work out each mix's printed look per undercolor once, and the
-    // best match per (undercolor, pixel) once. Same arithmetic as before.
-    const apparentByUnder = new Map<string, { hex: string; rgb: Rgb; lab: Lab }[]>()
-    const apparentOver = (under: string) => {
-      let list = apparentByUnder.get(under)
-      if (!list) {
-        list = mixes.map((m, mi) => {
-          const hex = apparentOverBase(m.color, under, mixTds[mi], thicknessMm)
-          const rgb = hexToRgb(hex)
-          return { hex, rgb, lab: rgbToOklab(rgb) }
-        })
-        apparentByUnder.set(under, list)
-      }
-      return list
-    }
-    // The automatic mixes' looks over an undercolor, in OKLab, for matching.
-    const autoLabsByUnder = new Map<string, Lab[]>()
-    const autoLabs = (under: string) => {
-      let labs = autoLabsByUnder.get(under)
-      if (!labs) {
-        labs = apparentOver(under).slice(0, autoMixCount).map((o) => o.lab)
-        autoLabsByUnder.set(under, labs)
-      }
-      return labs
-    }
-    const matchMemo = new Map<string, { best: number; final: number }>()
-
-    // Pass 1: match every cell (pins applied), and remember what it is over.
-    const n = field.gridW * field.gridH
-    const unders: (string | null)[] = new Array(n).fill(null)
-    const finals = new Int32Array(n).fill(-1)
-    const bests = new Int32Array(n).fill(-1)
-    for (let i = 0; i < n; i++) {
-      const o = i * 4
-      const a = cellRgba[o + 3]!
-      if (a < 24) continue
-      const center = centers[i]
-      if (!center) continue
-      // Inset sits in a pocket of the model: the object filament is under
-      // it, or a Flush sticker lower in the stack sunk beneath it.
-      const under = undercolorAtPoint(below, center.c, objectColor, center.n)
-      const rgba = { r: cellRgba[o]!, g: cellRgba[o + 1]!, b: cellRgba[o + 2]!, a }
-
-      // Every cell with alpha ≥ 24 prints as a full-thickness shell: there is
-      // no partial coverage on the part. So match what the artist sees (the
-      // pixel over the undercolor, by its alpha) against what the shell
-      // really prints (the mix over the undercolor at full coverage).
-      const L = cellLayers[i]!
-      const memoKey = `${under}|${rgba.r},${rgba.g},${rgba.b},${rgba.a}|${L}`
-      let match = matchMemo.get(memoKey)
-      if (!match) {
-        const target = rgbToOklab(hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a)))
-        const options = autoLabs(under)
-        // Only mixes this cell's layers can print; any mix if none can.
-        const ok = printableAt?.[L]
-        const canPrint = ok && ok.some(Boolean) ? ok : null
-        const dists = matchDistancesLab(target, options, canPrint)
-        let best = 0
-        let bestDist = Infinity
-        for (let mi = 0; mi < autoMixCount; mi++) {
-          if (dists[mi]! < bestDist) {
-            bestDist = dists[mi]!
-            best = mi
-          }
-        }
-        match = { best, final: pinTarget[best] ?? best }
-        matchMemo.set(memoKey, match)
-      }
-      unders[i] = under
-      bests[i] = match.best
-      finals[i] = match.final
-    }
-
-    // Pass 2: Remove specks. Islands of one printed color under the set
-    // area join their neighbor; they take the automatic color most of
-    // that neighbor's cells came from, so Colors still adds up.
-    const speckMm2 = solid ? 0 : stickerSpeckMm2(sticker)
-    if (speckMm2 > 0) {
-      const merged = cleanLabels(finals, field, speckMm2, mixes.map((m) => rgbToOklab(hexToRgb(m.apparentColor || m.color))))
-      const autoVotes = new Map<number, Map<number, number>>()
-      for (let i = 0; i < n; i++) {
-        if (finals[i]! < 0) continue
-        let votes = autoVotes.get(finals[i]!)
-        if (!votes) autoVotes.set(finals[i]!, (votes = new Map()))
-        votes.set(bests[i]!, (votes.get(bests[i]!) ?? 0) + 1)
-      }
-      const autoFor = new Map<number, number>()
-      for (const [final, votes] of autoVotes) {
-        let top = final
-        let most = -1
-        for (const [auto, count] of votes) {
-          if (count > most) {
-            most = count
-            top = auto
-          }
-        }
-        autoFor.set(final, top)
-      }
-      for (let i = 0; i < n; i++) {
-        if (merged[i] === finals[i]) continue
-        finals[i] = merged[i]!
-        bests[i] = autoFor.get(merged[i]!) ?? merged[i]!
-      }
-    }
-
-    // Pass 3: the cells as they print. Object-filament cells straight on the
-    // model are left empty only where they reach the sticker's outside
-    // (see objectCellsToLeaveOut); enclosed ones print, so the top stays flat.
-    const objectOnModel = new Uint8Array(n)
-    for (let i = 0; i < n; i++) {
-      const final = finals[i]!
-      if (final < 0 || unders[i] == null || !objectOnly[final]) continue
-      const center = centers[i]!
-      // Over a lower sticker it always prints: there it covers that sticker's color.
-      if (!below.some((L) => sampleResolvedLayerAt(L, center.c, center.n))) objectOnModel[i] = 1
-    }
-    const leaveOut = objectCellsToLeaveOut(
-      objectOnModel,
-      Uint8Array.from(finals, (f, i) => (f >= 0 && unders[i] != null ? 1 : 0)),
-      field.gridW,
-      field.gridH,
-    )
-    for (let i = 0; i < n; i++) {
-      const final = finals[i]!
-      const under = unders[i]
-      if (final < 0 || under == null) continue
-      if (leaveOut[i]) continue
-      const mix = mixes[final]
-      const td = mixTds[final]
-      cells[i] = {
-        recipeHex: mix.color,
-        compositedHex: apparentOver(under)[final]?.hex ?? under,
-        td,
-        thicknessMm,
-        alpha: cellRgba[i * 4 + 3]!,
-        mixIndex: final,
-        autoMixIndex: bests[i]!,
-      }
-    }
-
+  for (const sticker of stickers) {
     resolved.push(
-      finishLayer({
-        sticker,
-        field,
-        mixes,
-        autoMixCount,
-        cells,
-        relief: await loadStickerReliefHeights(sticker, field, image),
-      }, resolved),
+      await cachedLayer(baseGeometry, sticker, settings, resolved, () =>
+        resolveOneLayer({
+          baseGeometry,
+          sticker,
+          filaments,
+          objectFilament,
+          print,
+          lower: resolved.slice(),
+          below: layersUnder(sticker, resolved),
+        }),
+      ),
     )
   }
 

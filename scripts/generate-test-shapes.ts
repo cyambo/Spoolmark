@@ -1,6 +1,6 @@
 /**
  * Write the generated test models (src/lib/testShapes.ts) to
- * public/fixtures/shapes/<name>.stl as binary STLs.
+ * testdata/fixtures/shapes/<name>.stl as binary STLs.
  *
  *   npm run fixtures:shapes
  */
@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js'
 import { TEST_SHAPES, buildTestShape } from '../src/lib/testShapes'
 
-const outDir = join(import.meta.dirname, '..', 'public', 'fixtures', 'shapes')
+const outDir = join(import.meta.dirname, '..', 'testdata', 'fixtures', 'shapes')
 mkdirSync(outDir, { recursive: true })
 const exporter = new STLExporter()
 for (const shape of TEST_SHAPES) {

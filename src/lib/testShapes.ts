@@ -4,7 +4,7 @@
  *
  * Built with Manifold, so every one is a closed, watertight solid. Units are
  * mm, Z up, resting on Z = 0. `npm run fixtures:shapes` writes them to
- * public/fixtures/shapes/ as binary STLs to load in the app;
+ * testdata/fixtures/shapes/ as binary STLs to load in the app;
  * testShapes.test.ts checks that those files still match this code.
  */
 import * as THREE from 'three'

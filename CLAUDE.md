@@ -62,8 +62,7 @@ Still to do before 0.1.0:
   compare it with its `expected-colors.svg`. If colors are clearly off, decide
   whether to build a way to enter measured colors.
 - Add photos of real prints to the demo.
-- Move the demo's note card off the badges, and start the Controls box
-  collapsed.
+- Move the demo's note card off the logo.
 
 `stranded-branches.yml` runs `scripts/check-stranded-branches.mjs` every
 Monday. It lists commits that never reached `main`: pushed after the
@@ -136,7 +135,7 @@ work changes, start a new branch with a new name.
     cutoff). Use them rather than repeating the values.
 - `src/types.ts`: `Sticker`, `Filament`, `FilamentMix`. Fields have doc
   comments: read them before adding new ones.
-- `e2e/`: Playwright specs and `helpers.ts`. `public/fixtures/`: models
+- `e2e/`: Playwright specs and `helpers.ts`. `testdata/fixtures/`: models
   and images for tests (see its README).
 
 ## Conventions

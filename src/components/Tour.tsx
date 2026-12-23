@@ -39,7 +39,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         Drag to turn the model, scroll to zoom and right-drag to pan. The{' '}
-        <strong>Controls</strong> box (bottom right) lists every mouse, scroll and numpad control,
+        <strong>Controls</strong> box (bottom right, click to open) lists every mouse, scroll and numpad control,
         the view cube (bottom left) jumps to a view, the axes (top right) show X, Y and Z. At the top left are the <strong>File</strong>,{' '}
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
         are in Edit, <strong>Full color</strong> in View switches the stickers between the

@@ -27,7 +27,7 @@ const haveSlicer = spawnSync(SLICER, ['--help'], { stdio: 'ignore' }).status ===
 const FILAMENT_MM2 = Math.PI * (1.75 / 2) ** 2
 
 /** A grayscale map for the Relief scenarios, as the app holds images. */
-const RELIEF_MAP = `data:image/png;base64,${fs.readFileSync('public/fixtures/stickers/brain_grad.png').toString('base64')}`
+const RELIEF_MAP = `data:image/png;base64,${fs.readFileSync('testdata/fixtures/stickers/brain_grad.png').toString('base64')}`
 
 /** Least share of a sticker part's volume the slicer must print. */
 const MIN_PRINTED = 0.5
@@ -213,7 +213,7 @@ test.describe('slicer', () => {
 
   for (const model of ['thin_plate', 'gear', 'noisy_sphere', 'huge_block', 'ribbed_block', 'tiny_cube']) {
     test(`${model} wrap on top`, async ({ page }) => {
-      const errors = await setUp(page, `public/fixtures/models/${model}.stl`)
+      const errors = await setUp(page, `testdata/fixtures/models/${model}.stl`)
       // Off center first: the plate and the gear have holes in the middle.
       await placeSticker(page, 1, { at: [0.5, 0.5], fallback: AROUND })
       await sliceAndCheck(page, model)

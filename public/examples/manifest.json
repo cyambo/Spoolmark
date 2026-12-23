@@ -2,8 +2,8 @@
   "examples": [
     {
       "id": "mug-badge",
-      "title": "Mug with logo badges",
-      "description": "Three logo badges and some text, mixed from cyan, magenta, yellow and white filaments.",
+      "title": "Mug with a logo",
+      "description": "One large logo and some text, both flush, mixed from cyan, magenta, yellow and white filaments.",
       "project": "mug-badge/mug-badge.spoolmark",
       "photos": []
     }
