@@ -4,6 +4,7 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { repairMesh, type MeshRepairReport } from './meshRepair'
 import { parse3mf, type ThreeMfImportInfo } from './load3mf'
+import { finiteTriangles } from './finiteTriangles'
 
 export type ModelKind = 'stl' | 'obj' | '3mf'
 
@@ -84,7 +85,17 @@ export async function loadModelGeometry(
   }
 
   const loader = new STLLoader()
-  return loader.loadAsync(url)
+  let stl: THREE.BufferGeometry
+  try {
+    stl = await loader.loadAsync(url)
+  } catch (err) {
+    // What an empty or cut-short file throws ("Offset is outside the bounds
+    // of the DataView") says nothing to the person who picked it.
+    if (err instanceof RangeError) throw new Error('not a complete STL file (it is empty or cut short)')
+    throw err
+  }
+  if (!finiteTriangles(stl).kept) throw new Error('the STL has no usable triangles')
+  return stl
 }
 
 /**
@@ -97,8 +108,10 @@ export function prepareModelGeometry(geometry: THREE.BufferGeometry): {
   geometry: THREE.BufferGeometry
   repair: MeshRepairReport
 } {
-  const { geometry: repaired, report } = repairMesh(geometry)
-  const g = repaired ?? geometry.clone()
+  const clean = finiteTriangles(geometry)
+  const { geometry: repaired, report } = repairMesh(clean.geometry)
+  report.removedTriangles += clean.dropped
+  const g = repaired ?? clean.geometry.clone()
   g.computeVertexNormals()
   g.computeBoundingBox()
   return { geometry: g, repair: report }
