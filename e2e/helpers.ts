@@ -5,8 +5,8 @@
 import { expect, type Page } from '@playwright/test'
 import fs from 'node:fs'
 
-export const BENCHY = 'public/fixtures/benchy.stl'
-export const CHECKER = 'public/fixtures/stickers/checker.png'
+export const BENCHY = 'testdata/fixtures/benchy.stl'
+export const CHECKER = 'testdata/fixtures/stickers/checker.png'
 
 export function watchErrors(page: Page) {
   const errors: string[] = []

@@ -4,7 +4,7 @@
  * low-poly facets, scan-like noise, open meshes, fine detail).
  *
  * Built in code, so there is nothing to license. Each is Z-up in millimeters,
- * like an STL. `npm run fixtures:models` writes them to public/fixtures/models
+ * like an STL. `npm run fixtures:models` writes them to testdata/fixtures/models
  * for the end-to-end and slicer tests (and for trying them in the app); the
  * unit tests build them in memory.
  */

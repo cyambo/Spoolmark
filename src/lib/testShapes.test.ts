@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { TEST_SHAPES, buildTestShapeSolid } from './testShapes'
 
-const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/fixtures/shapes')
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../testdata/fixtures/shapes')
 
 async function main() {
   let failed = 0
@@ -40,7 +40,7 @@ async function main() {
   const extra = fs.readdirSync(dir).filter((f) => !TEST_SHAPES.some((s) => `${s.name}.stl` === f))
   if (extra.length) {
     failed++
-    console.log(`fail - stray files in public/fixtures/shapes: ${extra.join(', ')}`)
+    console.log(`fail - stray files in testdata/fixtures/shapes: ${extra.join(', ')}`)
   }
   if (failed) {
     console.log(`${failed} failed`)

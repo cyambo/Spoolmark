@@ -32,7 +32,7 @@ the colors re-match straight away. Set **Layer height** under Printer to the one
 | `19-the-great-wave-dome` | 60 mm dome | The same print, 45 mm wide, with **Wrap** on the side of the dome, 40° up | As `16`: the edges bow where Wrap bends the picture. The wave's raised outline against the dropped sky shows the bend clearly. |
 
 The files are built by `scripts/make-test-prints.ts` (`npm run test-prints`): the models with
-three.js (Benchy comes from `public/fixtures/`) and the images drawn pixel by pixel (the paintings and prints come from `images/`), packed with
+three.js (Benchy comes from `testdata/fixtures/`) and the images drawn pixel by pixel (the paintings and prints come from `images/`), packed with
 the app's own project code. Change a print there and rerun it rather than editing the files.
 
 ## Dithering experiment

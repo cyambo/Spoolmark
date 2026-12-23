@@ -6,7 +6,7 @@
  *
  *   npm run test-prints
  *
- * Models are built here with three.js (Benchy comes from public/fixtures),
+ * Models are built here with three.js (Benchy comes from testdata/fixtures),
  * sticker images are drawn here pixel by pixel, and each project is packed
  * with the app's own packProject, so the files open as if saved by the app.
  */
@@ -422,7 +422,7 @@ function outward(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 const fixtureUrl = (file: string) =>
-  `data:model/stl;base64,${fs.readFileSync(path.join('public/fixtures', file)).toString('base64')}`
+  `data:model/stl;base64,${fs.readFileSync(path.join('testdata/fixtures', file)).toString('base64')}`
 
 // --- Stickers and projects ---
 

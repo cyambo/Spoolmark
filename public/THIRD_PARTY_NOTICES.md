@@ -16,7 +16,10 @@ browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 
 ## Bundled assets
 
-### 3DBenchy (`public/fixtures/benchy.stl`)
+Files under `testdata/` are test files kept in the repository. The built app
+does not include them.
+
+### 3DBenchy (`testdata/fixtures/benchy.stl`)
 
 - License: CC0 1.0 Universal (public domain dedication)
 - Author: Creative Tools AB; rights now held by NTI Group, who released it under CC0 in February 2025
@@ -24,7 +27,7 @@ browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 - Used unmodified as a test model.
 - CC0 text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
-### 3D printer test (`public/fixtures/All_in_One_3D_Printer_Test.stl`)
+### 3D printer test (`testdata/fixtures/All_in_One_3D_Printer_Test.stl`)
 
 - "Complete 3D Printer test all in one" by Gabbox3D (@Gabbox3D),
   https://www.printables.com/model/112181-complete-3d-printer-test-all-in-one-stress-test-be,
@@ -34,7 +37,7 @@ browser WASM entry of Manifold is used. Build-time tools such as Vite’s
 - Gabbox3D's changes, from their page: added a stringing test and text on the bottom.
 - Used unmodified by Spoolmark as a test model.
 
-### Human brain (`public/fixtures/BrainV3.stl`)
+### Human brain (`testdata/fixtures/BrainV3.stl`)
 
 - License: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0 International)
 - Author: Jan Vejtasa (@JanVejtasa), "Human brain", a brain scan from MRI
@@ -43,12 +46,12 @@ browser WASM entry of Manifold is used. Build-time tools such as Vite’s
   covers this model only, not the rest of Spoolmark.
 - License text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
 
-### OpenPrintTag specification (`public/fixtures/openprinttag/`, `src/lib/openPrintTag.ts`)
+### OpenPrintTag specification (`testdata/fixtures/openprinttag/`, `src/lib/openPrintTag.ts`)
 
 - License: MIT
 - Copyright 2025 PRUSA RESEARCH A.S.
 - Source: https://github.com/OpenPrintTag/openprinttag-specification
-- The test tags in `public/fixtures/openprinttag/` are copied unmodified; `src/lib/openPrintTag.ts`
+- The test tags in `testdata/fixtures/openprinttag/` are copied unmodified; `src/lib/openPrintTag.ts`
   holds the standard's field keys and material types.
 
 <details>

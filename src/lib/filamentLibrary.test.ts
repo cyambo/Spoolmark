@@ -107,7 +107,7 @@ const black: Filament = { id: 'b', name: 'Black', color: '#000000', source: 'td1
   assert.equal(tag.kind, 'openprinttag')
   const { id: _id, ...rest } = tag.filaments[0]
   assert.deepEqual(rest, { ...(({ id: _x, ...f }) => f)(silk), color: '#D4AF37' })
-  const spec = readFilamentFile(new Uint8Array(readFileSync(new URL('../../public/fixtures/openprinttag/spec-test-01.bin', import.meta.url))))
+  const spec = readFilamentFile(new Uint8Array(readFileSync(new URL('../../testdata/fixtures/openprinttag/spec-test-01.bin', import.meta.url))))
   assert.equal(spec.filaments[0].name, 'PLA Prusa Galaxy Black')
   assert.throws(() => readFilamentFile(new TextEncoder().encode('{ not json')), /damaged/)
   assert.throws(() => readFilamentFile(new TextEncoder().encode('hello')), /Not an OpenPrintTag/)

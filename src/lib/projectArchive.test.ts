@@ -13,9 +13,9 @@ import {
 import { FORMAT_VERSION, serializeProject, type SpoolmarkProject } from './projectFile'
 import type { Sticker } from '../types'
 
-const stl = new Uint8Array(readFileSync(new URL('../../public/fixtures/benchy.stl', import.meta.url)))
-const png = new Uint8Array(readFileSync(new URL('../../public/fixtures/stickers/red_square.png', import.meta.url)))
-const png2 = new Uint8Array(readFileSync(new URL('../../public/fixtures/stickers/checker.png', import.meta.url)))
+const stl = new Uint8Array(readFileSync(new URL('../../testdata/fixtures/benchy.stl', import.meta.url)))
+const png = new Uint8Array(readFileSync(new URL('../../testdata/fixtures/stickers/red_square.png', import.meta.url)))
+const png2 = new Uint8Array(readFileSync(new URL('../../testdata/fixtures/stickers/checker.png', import.meta.url)))
 const pngUrl = bytesToDataUrl(png, 'image/png')
 const svgUrl = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>')
 

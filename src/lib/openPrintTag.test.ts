@@ -21,7 +21,7 @@ import type { Filament } from '../types'
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex')
 const fromHex = (s: string) => new Uint8Array(Buffer.from(s, 'hex'))
 const fixture = (name: string) =>
-  new Uint8Array(readFileSync(new URL(`../../public/fixtures/openprinttag/${name}`, import.meta.url)))
+  new Uint8Array(readFileSync(new URL(`../../testdata/fixtures/openprinttag/${name}`, import.meta.url)))
 
 // CBOR: what the tags use, encoded the way the spec's tools encode it.
 {
