@@ -254,6 +254,35 @@ release:
 The installed apps don't update themselves yet: people download the new
 installer.
 
+The installers workflow only runs when `desktop/` or the workflow changes, or
+on a tag. A change to the web build that the app depends on (`vite.config.ts`,
+where `dist/` files are or how they are loaded, `localStorage` or IndexedDB
+origins) needs a run of its own: start **Desktop installers** by hand on the
+branch. `desktop/` has its own `package.json` and lock file, so update Electron
+and run `npm audit` there as well as at the root.
+
+## Container image (Docker and Apple's `container`)
+
+`Dockerfile` builds the web app and serves `dist/` with nginx
+(`docker/nginx.conf`); Docker and Apple's `container` run the same image.
+Pushing a `v<version>` tag publishes it (`.github/workflows/docker.yml`).
+Change these in the same change as whatever needs it:
+
+- A new local `file:` dependency, or a folder the build reads before `npm ci`:
+  `COPY` it in `Dockerfile`.
+- A new top-level folder the build doesn't need: add it to `.dockerignore`. One
+  it does need must not be listed there.
+- A new file type to serve, or a new path with its own caching:
+  `docker/nginx.conf`.
+- A new build-time variable or Node version: `Dockerfile` build arguments and
+  base image, and the workflow's `build-args`.
+- A changed port or way to run it: `compose.yaml` and the README.
+
+On a pull request the image is only built when those files change. After a
+change to the build that they don't include, start **Publish container image**
+by hand on the branch (it publishes nothing without a tag), or a broken image
+shows up only at release time.
+
 ## Bug report diagnostics
 
 The footer's **Report a bug** link opens a GitHub issue with a Diagnostics
