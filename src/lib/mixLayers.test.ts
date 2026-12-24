@@ -17,7 +17,7 @@ import {
   UNLIMITED_LAYERS,
   type MixPrintSettings,
 } from './mixLayers'
-import { resolveFilamentStack } from './stickerStack'
+import { fieldCellCenters, resolveFilamentStack } from './stickerStack'
 import { colourPreview } from './colourPreview'
 import type { Filament, Sticker } from '../types'
 
@@ -239,6 +239,36 @@ async function testStack() {
   console.log('ok - the stack matches only mixes each cell can print, by print orientation')
 }
 
+/**
+ * Over a cylinder the layer count changes from cell to cell, so Remove specks
+ * must not hand a flatter cell the fine mix its steeper neighbor prints.
+ */
+async function testSpecksKeepToPrintableMixes() {
+  const geometry = new THREE.CylinderGeometry(8, 8, 60, 96, 30)
+  geometry.computeVertexNormals()
+  const sticker: Sticker = { ...scene().sticker, position: [0, 0, 8], width: 17.6, height: 12.8, speckMm2: 1 }
+  const print = { ...flat, layerHeightMm: 0.15 }
+  const [layer] = await resolveFilamentStack({
+    baseGeometry: geometry,
+    stickers: [sticker],
+    filaments,
+    objectFilament: white,
+    print,
+  })
+  const centers = fieldCellCenters(layer!.field)
+  const counts = new Set<number>()
+  let bad = 0
+  layer!.cells.forEach((cell, i) => {
+    if (!cell) return
+    const layers = blendLayersAt(0.4, centers[i]!.n, print)
+    counts.add(layers)
+    if (!mixPrintableInLayers(layer!.mixes[cell.mixIndex]!.components, layers)) bad++
+  })
+  assert.ok(counts.size > 1, 'the surface has cells with different layer counts')
+  assert.equal(bad, 0, `${bad} cells got a mix their layers cannot print`)
+  console.log('ok - Remove specks gives no cell a mix its layers cannot print')
+}
+
 /** Choose colors' preview: one layer count for every cell. */
 async function testPreview() {
   const preview = (layers?: number) =>
@@ -269,4 +299,5 @@ testPrintable()
 testSettings()
 testSelection()
 await testStack()
+await testSpecksKeepToPrintableMixes()
 await testPreview()

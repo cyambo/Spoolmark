@@ -35,6 +35,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Importing filaments no longer loses one of two that share a name but differ: both are kept, and a clash with a saved spool asks **Replace**, **Keep both** or **Skip**.
 - On a slow computer, a question box opened again right after **Cancel** no longer closes by itself.
 - Saving two loaded filaments that share a name keeps both, the second numbered, instead of only the last.
+- **Remove specks** no longer gives part of a sticker a mixed color that its layers there can't print.
 
 ## [0.1.0] — first public release
 
