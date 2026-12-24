@@ -326,3 +326,38 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   fs.rmSync(dir, { recursive: true, force: true })
   expect(errors).toEqual([])
 })
+
+test('only one tab autosaves', async ({ context, page }) => {
+  // Each tab draws its 3D view in software on CI, so keep them small and cheap.
+  test.slow()
+  const small = { width: 900, height: 600 }
+  const newTab = async () => {
+    const tab = await context.newPage()
+    await tab.setViewportSize(small)
+    await openApp(tab)
+    return tab
+  }
+  await page.setViewportSize(small)
+  await openApp(page)
+  await loadModel(page, 'testdata/fixtures/models/tiny_cube.stl')
+  await expect(page.getByText('Saved in this browser')).toBeVisible()
+
+  const second = await newTab()
+  await expect(second.getByText(/Open in another tab/)).toBeVisible()
+  // Nothing was saved since it opened, so closing the first hands over.
+  await page.close()
+  await expect(second.getByText('Saved in this browser')).toBeVisible()
+
+  // This time the writer saves something newer before it closes.
+  const third = await newTab()
+  await expect(third.getByText(/Open in another tab/)).toBeVisible()
+  await loadModel(second, 'testdata/fixtures/models/gear.stl')
+  await expect(second.getByText('Saved in this browser')).toBeVisible()
+  await second.close()
+  // The third still has the older model, so it must not write over the gear.
+  await third.waitForTimeout(1500)
+  await expect(third.getByText(/Open in another tab/)).toBeVisible()
+  const fourth = await newTab()
+  await expect(fourth.locator('.sidebar-left .meta', { hasText: 'gear' })).toBeVisible()
+  await expect(fourth.getByText('Saved in this browser')).toBeVisible()
+})

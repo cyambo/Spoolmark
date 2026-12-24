@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { clearAutosave, readAutosave, writeAutosave } from '../lib/autosave'
+import { claimAutosave, keepStorage } from '../lib/autosaveOwner'
 import { parseProjectValue, serializeProject } from '../lib/projectFile'
 import type { AppStore } from './useAppStore'
 
 /** Wait after the last change before saving, so a slider drag is one write. */
 const SAVE_DELAY_MS = 600
 
-export type AutosaveState = 'restoring' | 'saved' | 'pending' | 'failed' | 'paused'
+export type AutosaveState = 'restoring' | 'saved' | 'pending' | 'failed' | 'paused' | 'elsewhere'
 
 /** What was reopened from the last session, for the welcome-back banner. */
 export interface RestoredSession {
@@ -24,10 +25,17 @@ export interface Autosave {
 /** Only one restore per page load (React runs mount effects twice in development). */
 let restoreStarted = false
 
+/** What the autosave holds, as one string to compare. */
+const fingerprint = (saved: Awaited<ReturnType<typeof readAutosave>>) =>
+  saved ? `${saved.projectJson}\n${saved.model?.dataUrl ?? ''}` : ''
+
 /**
  * Keeps the open project in this browser: restores it when Spoolmark opens,
  * saves it shortly after every change, and warns before the tab closes only
  * if the latest changes couldn't be saved.
+ *
+ * Only one tab writes (`autosaveOwner.ts`); the others say their changes are
+ * not saved.
  *
  * `paused` (an example is open): nothing is written, so the saved session
  * stays the user's own work rather than the example.
@@ -38,12 +46,16 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
   const [restoring, setRestoring] = useState(true)
   /** The last save: which project state it was for (buildProject is new for each), and whether it worked. */
   const [last, setLast] = useState<{ of: unknown; ok: boolean } | null>(null)
-  const ready = !restoring && !paused
+  /** Whether this tab writes the autosave; null until the browser has said. */
+  const [owner, setOwner] = useState<boolean | null>(null)
+  const ready = !restoring && !paused && owner === true
   const { buildProject } = store
   const state: AutosaveState = restoring
     ? 'restoring'
     : paused
       ? 'paused'
+      : owner === false
+      ? 'elsewhere'
       : last && !last.ok
       ? 'failed'
       : last?.of === buildProject
@@ -79,7 +91,13 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
     // A second mount in development: the first one's restore is still running.
     if (restoreStarted) return
     restoreStarted = true
-    readAutosave().then(
+    const read = readAutosave()
+    claimAutosave(
+      navigator.locks,
+      async () => fingerprint(await readAutosave()) === fingerprint(await read),
+      setOwner,
+    )
+    read.then(
       (saved) => void restore(saved),
       (err: unknown) => void restore(err instanceof Error ? err : new Error(String(err))),
     )
@@ -104,6 +122,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
       }
       failedOnce.current = false
       setLast({ of, ok: true })
+      if (project.modelDataUrl || project.stickers.length) void keepStorage(navigator.storage)
     } catch (err) {
       setLast({ of, ok: false })
       if (!failedOnce.current) {
@@ -121,6 +140,28 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
     const t = window.setTimeout(() => void save(), SAVE_DELAY_MS)
     return () => window.clearTimeout(t)
   }, [buildProject, ready])
+
+  /** The project as this tab first had it while another tab was the writer. */
+  const unwritten = useRef<unknown>(null)
+  const elsewhere = state === 'elsewhere'
+  const tellElsewhere = useEffectEvent(() => {
+    store.setStatus('Spoolmark is open in another tab, so changes here are not autosaved')
+  })
+  useEffect(() => {
+    if (elsewhere) tellElsewhere()
+  }, [elsewhere])
+  useEffect(() => {
+    if (!elsewhere) return
+    unwritten.current ??= buildProject
+    // A tab that only looked has nothing to lose.
+    if (unwritten.current === buildProject || !store.stickers.length) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [elsewhere, buildProject, store.stickers.length])
 
   // Warn before closing only when there is work the autosave doesn't hold yet.
   const unsaved = (state === 'pending' || state === 'failed') && store.stickers.length > 0
