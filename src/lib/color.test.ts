@@ -22,6 +22,7 @@ import {
   rgbToOklab,
   HUE_KEEP_GAP_START,
   transmissionThrough,
+  matchDistancesLab,
 } from './color'
 import type { Filament } from '../types'
 import { stickerMatchThicknessMm } from './stickerFrame'
@@ -396,6 +397,19 @@ function testMixChoiceKeepsHueOutOfReach() {
   }
 }
 
+function testGrayOptionsHaveNoHue() {
+  // White and gray carry a few millionths of chroma from OKLab's rounding:
+  // it must not count as a hue the target can clash with.
+  const options = ['#000000', '#808080', '#FFFFFF'].map((h) => rgbToOklab(hexToRgb(h)))
+  const neutral = options.map((o) => ({ L: o.L, a: 0, b: 0 }))
+  for (const h of ['#0000FF', '#FF0000', '#00AAFF', '#2040C0', '#FFFF00']) {
+    const target = rgbToOklab(hexToRgb(h))
+    const got = matchDistancesLab(target, options)
+    const want = matchDistancesLab(target, neutral)
+    got.forEach((d, i) => assert.ok(Math.abs(d - want[i]!) < 0.001, `${h} option ${i}: ${d} vs ${want[i]}`))
+  }
+}
+
 const tests: [string, () => void][] = [
   ['cappedPaletteKeepsBothDirectionsOfEachPair', testCappedPaletteKeepsBothDirectionsOfEachPair],
   ['greedySelectionCoversImageColors', testGreedySelectionCoversImageColors],
@@ -418,6 +432,7 @@ const tests: [string, () => void][] = [
   ['outOfReachColoursKeepTheirHue', testOutOfReachColoursKeepTheirHue],
   ['inReachMatchingUnchanged', testInReachMatchingUnchanged],
   ['mixChoiceKeepsHueOutOfReach', testMixChoiceKeepsHueOutOfReach],
+  ['grayOptionsHaveNoHue', testGrayOptionsHaveNoHue],
 ]
 
 let failed = 0

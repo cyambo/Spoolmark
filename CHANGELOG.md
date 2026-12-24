@@ -4,6 +4,11 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+### Fixed
+
+- White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
+- **Remove specks** no longer removes an area that has grown past the set size by taking in smaller specks.
+
 ## [0.1.0] — first public release
 
 _Not released yet: the date goes here on launch day._

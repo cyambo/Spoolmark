@@ -163,6 +163,14 @@ function testMergeSpecksLeavesSeparatePieces() {
   assert.equal(out[30], -1)
 }
 
+function testMergeSpecksKeepsAGrownIsland() {
+  // The 2-cell speck joins the 3-cell island next to it: 5 cells, over the
+  // limit of 4, so none of them move.
+  const row = [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3]
+  const out = mergeSpecks(row, row.length, 1, 4)
+  assert.deepEqual(Array.from(out), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3])
+}
+
 const RED = rgbToOklab({ r: 210, g: 30, b: 30 })
 const WHITE = rgbToOklab({ r: 245, g: 245, b: 245 })
 const PINK = rgbToOklab({ r: 228, g: 140, b: 140 })
@@ -231,6 +239,7 @@ const tests = [
   testMergeSpecksRemovesSmallIslands,
   testMergeSpecksLongestBorderWins,
   testMergeSpecksLeavesSeparatePieces,
+  testMergeSpecksKeepsAGrownIsland,
   testHaloBetweenTwoColoursGoes,
   testThinStrokeOfItsOwnColourStays,
   testCleanLabelsOffLeavesAll,

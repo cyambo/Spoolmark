@@ -276,8 +276,29 @@ export function mergeSpecks(
       // Earlier merges this pass may have grown it: re-read its label.
       const label = out[island.cells[0]!]!
       if (label !== island.label) continue
+      // They may have joined it from outside its cell list too: measure the
+      // island as it is now, so a grown one that is big enough stays, and one
+      // still too small moves as a whole.
+      const cells = [island.cells[0]!]
+      const seen = new Set(cells)
+      for (let k = 0; k < cells.length && cells.length < minCells; k++) {
+        const i = cells[k]!
+        const x = i % gridW
+        const y = (i - x) / gridW
+        const grow = (j: number) => {
+          if (out[j] === label && !seen.has(j)) {
+            seen.add(j)
+            cells.push(j)
+          }
+        }
+        if (x > 0) grow(i - 1)
+        if (x < gridW - 1) grow(i + 1)
+        if (y > 0) grow(i - gridW)
+        if (y < gridH - 1) grow(i + gridW)
+      }
+      if (cells.length >= minCells) continue
       const border = new Map<number, number>()
-      for (const i of island.cells) {
+      for (const i of cells) {
         const x = i % gridW
         const y = (i - x) / gridW
         const touch = (j: number) => {
@@ -298,7 +319,7 @@ export function mergeSpecks(
         }
       }
       if (target < 0) continue
-      for (const i of island.cells) out[i] = target
+      for (const i of cells) out[i] = target
       changed = true
     }
     if (!changed) break
