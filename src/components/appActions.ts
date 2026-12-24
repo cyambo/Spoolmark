@@ -1,7 +1,7 @@
 import type { AppStore } from '../hooks/useAppStore'
 import { clearAutosave } from '../lib/autosave'
 import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
-import { downloadProject } from '../lib/projectArchive'
+import { downloadProject, isProjectFileName } from '../lib/projectArchive'
 import { clearSpoolmarkStorage } from '../lib/resetApp'
 import { downloadBlob } from '../lib/download'
 import { readSettings, serializeSettings, settingsFileName, SETTINGS_MIME } from '../lib/settingsBackup'
@@ -19,6 +19,17 @@ export function openModelFile(store: AppStore, file: File | undefined) {
     return
   }
   void store.loadModel(file)
+}
+
+/**
+ * Open a file that arrived without a picker (dropped, or handed over by the
+ * desktop app). False when it is neither a model nor a project.
+ */
+export function openModelOrProject(store: AppStore, file: File): boolean {
+  if (isSupportedModelFile(file)) void store.loadModel(file)
+  else if (isProjectFileName(file.name)) store.openProjectFile(file)
+  else return false
+  return true
 }
 
 /** Download the open project as a .spoolmark file. */

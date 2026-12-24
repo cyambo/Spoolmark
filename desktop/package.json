@@ -23,6 +23,7 @@
       "main.js",
       "preload.cjs",
       "menuTemplate.js",
+      "openFiles.js",
       "package.json",
       "build/icon.png"
     ],
@@ -40,11 +41,39 @@
       "target": [
         "dmg"
       ],
-      "category": "public.app-category.graphics-design"
+      "category": "public.app-category.graphics-design",
+      "fileAssociations": [
+        {
+          "ext": "spoolmark",
+          "name": "Spoolmark Project",
+          "description": "Spoolmark project",
+          "role": "Editor",
+          "rank": "Owner"
+        },
+        {
+          "ext": [
+            "stl",
+            "obj",
+            "3mf"
+          ],
+          "name": "3D model",
+          "role": "Viewer",
+          "rank": "Alternate"
+        }
+      ]
     },
     "win": {
       "target": [
         "nsis"
+      ],
+      "fileAssociations": [
+        {
+          "ext": "spoolmark",
+          "name": "Spoolmark Project",
+          "description": "Spoolmark project",
+          "role": "Editor",
+          "rank": "Owner"
+        }
       ]
     },
     "linux": {
