@@ -436,6 +436,27 @@ test('opening a project asks to save filaments that are not in My filaments', as
   expect(errors).toEqual([])
 })
 
+test('opening a project over stickers asks first', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  const saved = await download(page, 'Save project')
+  const file = test.info().outputPath('saved.spoolmark')
+  fs.writeFileSync(file, saved.bytes)
+  await placeSticker(page, 1)
+  const projectInput = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+  const dialog = page.getByRole('dialog', { name: 'Replace project?' })
+
+  await projectInput.setInputFiles(file)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('.sticker-list > li')).toHaveCount(1)
+
+  await projectInput.setInputFiles(file)
+  await dialog.getByRole('button', { name: 'Replace project' }).click()
+  await expect(page.locator('.sticker-list > li')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test("picking a printer switches to its maker's slicer, and the printer stays on a slicer change", async ({
   page,
 }) => {

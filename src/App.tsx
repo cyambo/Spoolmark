@@ -21,7 +21,8 @@ import {
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
-import { isProjectFileName } from './lib/projectArchive'
+import { openModelOrProject } from './components/appActions'
+import { useDesktopFiles } from './hooks/useDesktopFiles'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
 import { markTourSeen } from './lib/tourSeen'
@@ -31,7 +32,6 @@ import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
-import { isSupportedModelFile } from './lib/loadModelGeometry'
 import { clampSize, wrapRotation } from './lib/stickerSize'
 import { printerPreset } from './lib/printerProfiles'
 import './App.css'
@@ -187,6 +187,7 @@ export default function App() {
   const { setExampleOpen } = store
   useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
+  useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
   const [setupOpen, setSetupOpen] = useState(false)
   // The dialogs load the first time they open (see lazyLoaders.ts).
   const helpLoaded = useOpenedOnce(helpOpen)
@@ -377,14 +378,7 @@ export default function App() {
       const file = e.dataTransfer.files?.[0]
       if (!file) return
       const lower = file.name.toLowerCase()
-      if (isSupportedModelFile(file)) {
-        void store.loadModel(file)
-        return
-      }
-      if (isProjectFileName(file.name)) {
-        store.openProjectFile(file)
-        return
-      }
+      if (openModelOrProject(store, file)) return
       if (
         file.type.startsWith('image/') ||
         lower.endsWith('.svg') ||

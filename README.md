@@ -116,7 +116,11 @@ npm start      # build and open the app
 npm run dist   # build an installer for this system, in desktop/release/
 ```
 
-The installers are unsigned and don't update themselves. The **Desktop installers** workflow (`.github/workflows/desktop.yml`) builds the Mac and Windows ones and keeps them as downloads on the run for 14 days. Pushing a `v<version>` tag also adds them to that version's GitHub release.
+Installed, it opens `.spoolmark` projects on double-click and is offered under **Open with** for `.stl`, `.obj` and `.3mf` models, which leaves your slicer as their default. A file opened this way behaves like one dropped on the window.
+
+The Linux build is an AppImage: make it executable and run it. Its file types are offered once the AppImage is added to the system's applications, for example by AppImageLauncher.
+
+The installers are unsigned and don't update themselves. The **Desktop installers** workflow (`.github/workflows/desktop.yml`) builds the Mac, Windows and Linux ones and keeps them as downloads on the run for 14 days. Pushing a `v<version>` tag also adds them to that version's GitHub release.
 
 ### Run in a container (Docker or Apple's `container`)
 

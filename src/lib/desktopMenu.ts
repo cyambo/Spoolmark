@@ -17,7 +17,11 @@ export type DesktopMenuItem = {
 
 export type DesktopMenu = { id: string; label: string; items: DesktopMenuItem[] }
 
-export type DesktopBridge = { setMenus: (menus: DesktopMenu[]) => void }
+export type DesktopBridge = {
+  setMenus: (menus: DesktopMenu[]) => void
+  /** Ask for files the OS opens with the app, including any already waiting. */
+  onOpenFile: (open: (name: string, bytes: Uint8Array<ArrayBuffer>) => void) => void
+}
 
 declare global {
   interface Window {

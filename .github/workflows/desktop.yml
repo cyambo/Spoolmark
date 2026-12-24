@@ -34,6 +34,9 @@ jobs:
           - name: windows
             os: windows-latest
             args: --win --x64
+          - name: linux
+            os: ubuntu-latest
+            args: --linux --x64
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -67,6 +70,7 @@ jobs:
           path: |
             desktop/release/*.dmg
             desktop/release/*.exe
+            desktop/release/*.AppImage
           if-no-files-found: error
           retention-days: 14
 

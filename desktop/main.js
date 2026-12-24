@@ -1,9 +1,11 @@
 // The desktop app: a window on the built web app (../dist), with the app's own
 // menus shown as the operating system's.
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { menuTemplate } from './menuTemplate.js'
+import { fileFromArgs } from './openFiles.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DIST = app.isPackaged ? path.join(process.resourcesPath, 'dist') : path.join(here, '..', 'dist')
@@ -56,6 +58,34 @@ function allowSerial(ses) {
   })
 }
 
+// A file the OS asked to open, held until the page asks for files.
+let waitingFile = fileFromArgs(process.argv, process.cwd())
+let filePage = null
+
+async function sendWaitingFile() {
+  if (!waitingFile || !filePage || filePage.isDestroyed()) return
+  const file = waitingFile
+  const page = filePage
+  waitingFile = null
+  try {
+    const bytes = await readFile(file)
+    page.send('spoolmark:file', { name: path.basename(file), bytes })
+  } catch (error) {
+    dialog.showErrorBox('Couldn’t open the file', error.message)
+  }
+}
+
+/** Bring the window forward, making one if a Mac has none, and open the file. */
+function showWindow(file) {
+  if (file) waitingFile = file
+  if (!app.isReady()) return
+  const [win] = BrowserWindow.getAllWindows()
+  if (!win) return createWindow()
+  if (win.isMinimized()) win.restore()
+  win.focus()
+  void sendWaitingFile()
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1400,
@@ -64,6 +94,10 @@ function createWindow() {
     webPreferences: { preload: path.join(here, 'preload.cjs') },
   })
   const wc = win.webContents
+  // A page being reloaded isn't listening until it asks again.
+  wc.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument && filePage === wc) filePage = null
+  })
   wc.setWindowOpenHandler(({ url }) => {
     // The bundled notices open in a plain window; web links in the browser.
     if (url.startsWith(`${ORIGIN}/`)) {
@@ -113,18 +147,38 @@ function showMenus(event, menus) {
   )
 }
 
-void app.whenReady().then(() => {
-  serveBuild()
-  // Run from source on a Mac, the Dock would show Electron's icon.
-  if (mac && !app.isPackaged) app.dock?.setIcon(ICON)
-  allowSerial(session.defaultSession)
-  ipcMain.on('spoolmark:menus', showMenus)
-  createWindow()
-  app.on('activate', () => {
-    if (!BrowserWindow.getAllWindows().length) createWindow()
+function start() {
+  void app.whenReady().then(() => {
+    serveBuild()
+    // Run from source on a Mac, the Dock would show Electron's icon.
+    if (mac && !app.isPackaged) app.dock?.setIcon(ICON)
+    allowSerial(session.defaultSession)
+    ipcMain.on('spoolmark:menus', showMenus)
+    ipcMain.on('spoolmark:files-wanted', (event) => {
+      if (!isOurs(event.senderFrame?.url ?? '')) return
+      filePage = event.sender
+      void sendWaitingFile()
+    })
+    createWindow()
+    app.on('activate', () => {
+      if (!BrowserWindow.getAllWindows().length) createWindow()
+    })
   })
-})
+}
 
 app.on('window-all-closed', () => {
   if (!mac) app.quit()
 })
+
+// One copy of the app: opening another file goes to the window already there.
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', (_event, argv, cwd) => showWindow(fileFromArgs(argv, cwd)))
+  // macOS names the file in an event, which can come before the app is ready.
+  app.on('open-file', (event, file) => {
+    event.preventDefault()
+    showWindow(file)
+  })
+  start()
+} else {
+  app.quit()
+}

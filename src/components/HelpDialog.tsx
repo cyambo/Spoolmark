@@ -113,7 +113,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
               3D view. Opening another model removes the stickers on this one, so if there are any
               Spoolmark asks first (<strong>Replace model?</strong>), except while an example or the demo
-              is open.
+              is open. Opening a project over stickers asks too (<strong>Replace project?</strong>).
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
@@ -225,7 +225,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
             <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
-            in the operating system's menus instead.
+            in the operating system's menus instead. The installed desktop app also opens{' '}
+            <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
+            <strong>Open with</strong> for <code>.stl</code>, <code>.obj</code> and <code>.3mf</code>{' '}
+            models.
           </li>
           <li>
             The view moves like Blender's. <strong>Drag</strong> (or middle-drag) to turn the
