@@ -170,7 +170,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
             the view. An unchanged project saves as exactly the same file, so its hash (such as
             SHA-256) tells you whether a copy is the right one. A file that would unpack to more
-            than 1 GiB is refused.
+            than 1 GiB, or that holds two files of the same name, is refused.
           </p>
           <p className="hint">
             <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in

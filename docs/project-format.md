@@ -99,7 +99,12 @@ hash identifies a particular file, not a project across versions. Writers
 don't have to do any of this: readers accept entries in any order, with any
 date.
 
-### Size limits
+### Zips that are refused
+
+Spoolmark refuses a zip with two entries of the same name: another reader
+might take the other one, so one file, with one hash, would show different
+things. In a 3MF model, names that differ only in case, `\` for `/` or a
+leading `/` count as the same. Writers must not repeat an entry name.
 
 A zip can unpack to far more than its own size, so Spoolmark refuses a file
 that has more than 10,000 entries, an entry over 512 MiB, or over 1 GiB

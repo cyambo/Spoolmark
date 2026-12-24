@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate'
 import { parseProjectValue, projectToJson, type SpoolmarkProject } from './projectFile'
-import { unzipLimited, ZipLimitError } from './zipLimits'
+import { unzipLimited, ZipRefusedError } from './zipLimits'
 
 /**
  * The `.spoolmark` project file: a zip holding the project JSON with the
@@ -153,7 +153,7 @@ export function unpackProject(zip: Uint8Array): SpoolmarkProject {
   try {
     files = unzipLimited(zip)
   } catch (e) {
-    if (e instanceof ZipLimitError) throw e
+    if (e instanceof ZipRefusedError) throw e
     throw new Error('This project file is damaged (could not unzip it)')
   }
   const entry = files[PROJECT_ENTRY]
