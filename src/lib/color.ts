@@ -181,8 +181,12 @@ function hueKeepDistSq(T: Lab, P: Lab, strength: number): number {
   const dH2 = Math.max(0, da * da + db * db - dC * dC)
   // 2·(1 − cos Δh)·C² is ΔH² at chroma C; dH2 is the same at √(ct·cp).
   const cmax = Math.max(ct, cp)
-  const keptH2 = ct > 1e-6 && cp > 1e-6 ? 2 * (1 - (T.a * P.a + T.b * P.b) / (ct * cp)) * cmax * cmax : dH2
-  const hue2 = dH2 + (keptH2 - dH2) * strength
+  // A neutral option has no hue to be wrong. OKLab's rounded matrix leaves
+  // white and gray a few millionths of chroma, towards yellow: read as a hue,
+  // it priced them as the opposite of every blue. Ramp in, as for targets.
+  const hued = ramp(cp, HUE_KEEP_CHROMA_START, HUE_KEEP_CHROMA_FULL)
+  const keptH2 = hued > 0 && ct > 1e-6 ? 2 * (1 - (T.a * P.a + T.b * P.b) / (ct * cp)) * cmax * cmax : dH2
+  const hue2 = dH2 + (keptH2 - dH2) * strength * hued
   const wL = 1 - (1 - HUE_KEEP_LIGHTNESS_WEIGHT) * strength
   const wH = 1 + (HUE_KEEP_HUE_WEIGHT - 1) * strength
   return wL * wL * dL * dL + dC * dC + wH * wH * hue2
