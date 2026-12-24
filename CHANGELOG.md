@@ -7,6 +7,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
+- Opening a project when there are stickers asks first (**Replace project?**).
+- A Linux build of the desktop app (AppImage).
 
 ### Fixed
 

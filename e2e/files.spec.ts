@@ -49,7 +49,9 @@ test('the project format samples open as expected', async ({ page }) => {
   const status = page.locator('p.status')
   // A sample's filaments may be ones the next sample would drop: don't keep them.
   const saveDialog = page.getByRole('dialog', { name: 'Save your filaments first?' })
+  const replaceDialog = page.getByRole('dialog', { name: 'Replace project?' })
   const skipSave = async () => {
+    if (await replaceDialog.isVisible()) await replaceDialog.getByRole('button', { name: 'Replace project' }).click()
     if (await saveDialog.isVisible()) await saveDialog.getByRole('button', { name: "Don't save" }).click()
   }
   const names = fs.readdirSync(SAMPLES, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
@@ -83,6 +85,7 @@ test('saving an opened project gives the same file again', async ({ page }) => {
   }
   const first = await save()
   await input.setInputFiles({ name: 'again.spoolmark', mimeType: 'application/vnd.spoolmark+zip', buffer: first })
+  await page.getByRole('dialog', { name: 'Replace project?' }).getByRole('button', { name: 'Replace project' }).click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   expect((await save()).equals(first)).toBe(true)
 })

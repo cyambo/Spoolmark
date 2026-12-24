@@ -164,6 +164,7 @@ export function useAppStore() {
   const [printViewToken, setPrintViewToken] = useState(0)
   /** A model chosen while stickers are placed, waiting on "Replace model?". */
   const [pendingModelFile, setPendingModelFile] = useState<File | null>(null)
+  const [pendingProjectFile, setPendingProjectFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
@@ -967,6 +968,7 @@ export function useAppStore() {
         return
       }
       if (modelUrl && stickersRef.current.length && !exampleOpenRef.current) {
+        setPendingProjectFile(null)
         setPendingModelFile(file)
         return
       }
@@ -997,6 +999,7 @@ export function useAppStore() {
     setModelKind(null)
     setModelDataUrl(null)
     setPendingModelFile(null)
+    setPendingProjectFile(null)
     setNewProjectAsked(false)
     setPrintUpState(null)
     setProjectExtensions(undefined)
@@ -1815,16 +1818,39 @@ export function useAppStore() {
     [openProject],
   )
 
-  /**
-   * Open a project file the user chose or dropped. It replaces the loaded
-   * filaments, so first ask to save any that aren't in My filaments.
-   */
-  const openProjectFile = (file: File) => {
+  /** The project replaces the loaded filaments: offer to save them first. */
+  const replaceProject = (file: File) => {
     guardFilaments(filaments, 'Opening a project replaces your filaments with its own.', () => {
       void loadProject(file).catch((err) =>
         setStatus(err instanceof Error ? err.message : 'Could not load project'),
       )
     })
+  }
+
+  /**
+   * Open a project file the user chose, dropped or double-clicked. It replaces
+   * the model and stickers, which undo can't bring back, so when there are
+   * stickers it waits on "Replace project?" (confirmProjectReplace /
+   * cancelProjectReplace).
+   */
+  const openProjectFile = (file: File) => {
+    if (stickersRef.current.length && !exampleOpenRef.current) {
+      setPendingModelFile(null)
+      setPendingProjectFile(file)
+      return
+    }
+    replaceProject(file)
+  }
+
+  const confirmProjectReplace = () => {
+    const file = pendingProjectFile
+    setPendingProjectFile(null)
+    if (file) replaceProject(file)
+  }
+
+  const cancelProjectReplace = () => {
+    if (pendingProjectFile) setStatus('Kept the current project')
+    setPendingProjectFile(null)
   }
 
   /**
@@ -1992,6 +2018,9 @@ export function useAppStore() {
     openProject,
     loadProject,
     openProjectFile,
+    pendingProjectName: pendingProjectFile?.name ?? null,
+    confirmProjectReplace,
+    cancelProjectReplace,
     guardFilaments,
     filamentSaveAsk,
     answerFilamentSave,

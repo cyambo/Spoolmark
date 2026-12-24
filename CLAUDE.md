@@ -240,16 +240,20 @@ When a new version is released (the `version` in `package.json` goes up and the 
 ## Desktop apps follow each tagged release
 
 `desktop/` wraps the built web app in Electron. Pushing a `v<version>` tag
-runs `.github/workflows/desktop.yml`, which builds the Mac and Windows
-installers at the version in the root `package.json` and adds them to that
+runs `.github/workflows/desktop.yml`, which builds the Mac, Windows and
+Linux (AppImage) installers at the version in the root `package.json` and adds them to that
 tag's GitHub release (as a draft if there is no release yet). So for every
 release:
 
 - Tag the commit that bumps `version`, with the matching `v<version>`.
-- Check the workflow passed and the release has all three installers (Mac
-  Intel, Mac Apple silicon, Windows) before publishing it.
+- Check the workflow passed and the release has all four installers (Mac
+  Intel, Mac Apple silicon, Windows, Linux AppImage) before publishing it.
 - A change to the menus, downloads, file pickers or serial access must still
   work in the desktop app (`desktop/main.js`), not only in a browser.
+- A new file type the app opens goes in `desktop/openFiles.js` and is
+  registered for each system: `mac`, `win` and `linux` in
+  `desktop/package.json`, and `desktop/build/installer.nsh` for Windows types
+  Spoolmark shouldn't take over.
 
 The installed apps don't update themselves yet: people download the new
 installer.

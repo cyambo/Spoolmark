@@ -129,6 +129,20 @@ export function ModelPanel({
         <p className="meta">To keep them, cancel and use Save project first.</p>
       </ConfirmDialog>
       <ConfirmDialog
+        open={!!store.pendingProjectName}
+        title="Replace project?"
+        confirmLabel="Replace project"
+        onConfirm={() => store.confirmProjectReplace()}
+        onCancel={() => store.cancelProjectReplace()}
+      >
+        <p>
+          Opening <strong>{store.pendingProjectName}</strong> replaces{' '}
+          {store.modelName ?? 'the current model'} and its {stickerCount}, locked ones included.
+          This can't be undone.
+        </p>
+        <p className="meta">To keep them, cancel and use Save project first.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
         open={store.newProjectAsked}
         title="Start a new project?"
         confirmLabel="New project"

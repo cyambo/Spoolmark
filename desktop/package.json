@@ -80,7 +80,24 @@
       "target": [
         "AppImage"
       ],
-      "category": "Graphics"
+      "category": "Graphics",
+      "fileAssociations": [
+        {
+          "ext": "spoolmark",
+          "name": "Spoolmark Project",
+          "description": "Spoolmark project",
+          "mimeType": "application/vnd.spoolmark+zip"
+        }
+      ],
+      "mimeTypes": [
+        "model/stl",
+        "model/x.stl-binary",
+        "model/x.stl-ascii",
+        "application/sla",
+        "model/obj",
+        "model/3mf",
+        "application/vnd.ms-3mfdocument"
+      ]
     },
     "dmg": {
       "artifactName": "${productName}-${version}-${arch}.${ext}"
