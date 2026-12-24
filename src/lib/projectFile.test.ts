@@ -71,8 +71,8 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson,
   assert.equal('editor' in fileSticker, false, 'no editor state: no editor object')
   const up = s.up as number[]
   const n = sample.stickers[0]!.normal
-  assert.ok(Math.abs(Math.hypot(...up) - 1) < 1e-12, 'up is a unit vector')
-  assert.ok(Math.abs(up[0]! * n[0] + up[1]! * n[1] + up[2]! * n[2]) < 1e-12, 'up lies across the surface')
+  assert.ok(Math.abs(Math.hypot(...up) - 1) < 1e-8, 'up is a unit vector')
+  assert.ok(Math.abs(up[0]! * n[0] + up[1]! * n[1] + up[2]! * n[2]) < 1e-8, 'up lies across the surface')
 }
 
 // Rotation survives the round trip through `up`, on every kind of face,

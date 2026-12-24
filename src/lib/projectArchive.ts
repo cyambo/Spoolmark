@@ -1,5 +1,6 @@
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
+import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate'
 import { parseProjectValue, projectToJson, type SpoolmarkProject } from './projectFile'
+import { unzipLimited, ZipLimitError } from './zipLimits'
 
 /**
  * The `.spoolmark` project file: a zip holding the project JSON with the
@@ -72,6 +73,19 @@ function entryName(name: string | null): string {
   return base || 'model.stl'
 }
 
+/**
+ * Every entry is stamped with this, not the time of saving, so the same
+ * project saves as the same bytes and can be checked by its hash. Zip times
+ * are local, so it is built from local fields to match in every time zone.
+ */
+const ENTRY_TIME = new Date(1980, 0, 1, 12)
+
+/** JSON.stringify replacer: object keys in one order, however the object was built. */
+function sortKeys(_key: string, value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
+
 /** The project as `.spoolmark` zip bytes. */
 export function packProject(project: SpoolmarkProject): Uint8Array {
   const files: Zippable = {}
@@ -115,8 +129,8 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
   })
 
   const json = { ...top, modelFile, stickers }
-  files[PROJECT_ENTRY] = [strToU8(JSON.stringify(json, null, 2)), { level: 6 }]
-  return zipSync(files)
+  files[PROJECT_ENTRY] = [strToU8(JSON.stringify(json, sortKeys, 2)), { level: 6 }]
+  return zipSync(files, { mtime: ENTRY_TIME })
 }
 
 function isRef(v: unknown): v is FileRef {
@@ -137,8 +151,9 @@ export function isZip(bytes: Uint8Array): boolean {
 export function unpackProject(zip: Uint8Array): SpoolmarkProject {
   let files: Record<string, Uint8Array>
   try {
-    files = unzipSync(zip)
-  } catch {
+    files = unzipLimited(zip)
+  } catch (e) {
+    if (e instanceof ZipLimitError) throw e
     throw new Error('This project file is damaged (could not unzip it)')
   }
   const entry = files[PROJECT_ENTRY]

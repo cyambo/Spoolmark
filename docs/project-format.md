@@ -80,6 +80,34 @@ the browser, with the model and images inline as data URLs (`modelDataUrl`,
 `imageDataUrl`) instead of file refs. That form is internal: files the user
 opens are always the zip. Early plain-JSON `.spoolmark.json` files don't open.
 
+### Same project, same bytes
+
+So a file can be identified by its hash, Spoolmark writes a project the same
+way every time:
+
+- entries in this order: the model, the images by number, then
+  `project.json`;
+- every entry dated 1980-01-01 12:00, not the time of saving;
+- `project.json` with the keys of every object sorted, indented by two
+  spaces;
+- `up` and `printUp` rounded to 9 decimals, and unchanged by another open and
+  save.
+
+Saving, opening that file and saving again gives the same bytes. Another
+version of Spoolmark may compress or write the same project differently, so a
+hash identifies a particular file, not a project across versions. Writers
+don't have to do any of this: readers accept entries in any order, with any
+date.
+
+### Size limits
+
+A zip can unpack to far more than its own size, so Spoolmark refuses a file
+that has more than 10,000 entries, an entry over 512 MiB, or over 1 GiB
+unpacked in all. The same limits apply to the XML parts of a 3MF model. A
+reader of your own should set limits too. Spoolmark unzips in memory and
+never writes entries to disk; a tool that extracts them must refuse names
+that lead outside its folder (`..`, a leading `/`).
+
 ## Versions and compatibility
 
 `project.json` starts with:
