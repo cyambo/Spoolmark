@@ -151,4 +151,35 @@ assert.throws(
   /needs a newer version of Spoolmark/,
 )
 
+// The same project is the same bytes, whenever it is saved, however its
+// objects were built and after being opened again, so a hash identifies it.
+{
+  const unit = (v: number[]) => v.map((n) => n / Math.hypot(...v)) as [number, number, number]
+  const turned: SpoolmarkProject = {
+    ...project,
+    printUp: unit([0.3, -0.5, 0.2]),
+    stickers: Array.from({ length: 200 }, (_, i) => ({
+      ...sticker(`t${i}`, pngUrl),
+      normal: unit([Math.sin(i), Math.cos(i * 1.7), Math.sin(i * 0.6) + 0.1]),
+      rotation: Math.sin(i * 2.3) * 3,
+      adjust: { contrast: 10, exposure: 5 },
+    })),
+  }
+  const first = packProject(turned)
+  const reordered: SpoolmarkProject = {
+    ...turned,
+    stickers: turned.stickers.map((s) => ({ ...s, adjust: { exposure: 5, contrast: 10 } })),
+  }
+  const realNow = Date.now
+  Date.now = () => realNow() + 86_400_000
+  try {
+    assert.deepEqual(packProject(reordered), first)
+  } finally {
+    Date.now = realNow
+  }
+  const again = packProject(unpackProject(first))
+  assert.deepEqual(again, first)
+  assert.deepEqual(packProject(unpackProject(again)), first)
+}
+
 console.log('projectArchive tests passed')

@@ -10,7 +10,7 @@ import { zipSync } from 'fflate'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { menuCommand, openApp, watchErrors } from './helpers.ts'
+import { loadModel, menuCommand, openApp, placeSticker, watchErrors } from './helpers.ts'
 
 const SAMPLES = 'docs/project-format-samples'
 
@@ -70,6 +70,21 @@ test('the project format samples open as expected', async ({ page }) => {
     )
   }
   expect(errors).toEqual([])
+})
+
+test('saving an opened project gives the same file again', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page, 2)
+  const input = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+  const save = async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), menuCommand(page, 'File', 'Save project')])
+    return fs.readFileSync(await download.path())
+  }
+  const first = await save()
+  await input.setInputFiles({ name: 'again.spoolmark', mimeType: 'application/vnd.spoolmark+zip', buffer: first })
+  await expect(page.locator('p.status')).toContainText('Loaded project')
+  expect((await save()).equals(first)).toBe(true)
 })
 
 test('My filaments exports and imports library and OpenPrintTag files', async ({ page }) => {

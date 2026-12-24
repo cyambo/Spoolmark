@@ -1,4 +1,5 @@
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8 } from 'fflate'
+import { unzipLimited, ZipLimitError } from './zipLimits'
 
 /**
  * Minimal 3MF reader: the printable mesh only. Spoolmark needs the shape, so
@@ -425,11 +426,10 @@ function prusaSkippedRanges(files: Map<string, Uint8Array>): Map<string, [number
 export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
   let entries: Record<string, Uint8Array>
   try {
-    entries = unzipSync(bytes, {
-      // Only XML parts matter: skip thumbnails, textures and G-code.
-      filter: (f) => /\.(model|rels|config)$/i.test(f.name),
-    })
-  } catch {
+    // Only XML parts matter: skip thumbnails, textures and G-code.
+    entries = unzipLimited(bytes, (f) => /\.(model|rels|config)$/i.test(f.name))
+  } catch (e) {
+    if (e instanceof ZipLimitError) throw e
     throw new Error('Not a 3MF file (could not read the zip archive)')
   }
   const files = new Map<string, Uint8Array>()

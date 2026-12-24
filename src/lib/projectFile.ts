@@ -187,6 +187,27 @@ export function filamentToJson(f: Filament): Record<string, unknown> {
 }
 
 /**
+ * A direction as written: 9 decimals, and unchanged by being read. Opening a
+ * file works these out again (`asRead`: through the rotation, or by
+ * normalizing), which can tip the last digit, and with it the file's hash. So
+ * the value is read back here until it stays put.
+ */
+function settledDirection(
+  v: [number, number, number],
+  asRead: (v: [number, number, number]) => [number, number, number],
+): [number, number, number] {
+  const round = (d: [number, number, number]) =>
+    d.map((n) => Math.round(n * 1e9) / 1e9) as [number, number, number]
+  let out = round(asRead(v))
+  for (let i = 0; i < 8; i++) {
+    const next = round(asRead(out))
+    if (next.every((n, k) => n === out[k])) break
+    out = next
+  }
+  return out
+}
+
+/**
  * A sticker in file form. The image's top is stored as a direction (`up`)
  * rather than the app's rotation, which is measured from an internal axis
  * choice (stickerBasis) that other tools shouldn't need to copy.
@@ -199,7 +220,9 @@ function stickerToJson(s: Sticker): Record<string, unknown> {
     imageDataUrl: s.imageDataUrl,
     position: s.position,
     normal: s.normal,
-    up: stickerUpVector(s.normal, s.rotation),
+    up: settledDirection(stickerUpVector(s.normal, s.rotation), (up) =>
+      stickerUpVector(s.normal, uprightRotation(s.normal, up)),
+    ),
     widthMm: s.width,
     heightMm: s.height,
     mapping: s.mapping === 'wrap' ? 'wrap' : 'project',
@@ -240,7 +263,7 @@ export function projectToJson(project: SpoolmarkProject): Record<string, unknown
     stickers: project.stickers.map(stickerToJson),
     modelName: project.modelName,
     modelDataUrl: project.modelDataUrl,
-    printUp: project.printUp ?? null,
+    printUp: project.printUp ? settledDirection(project.printUp, (v) => parsePrintUp(v) ?? v) : null,
     modelScale: project.modelScale !== undefined && project.modelScale !== 1 ? project.modelScale : undefined,
     layerHeightMm: project.layerHeightMm,
     mixSublayers: project.mixSublayers,
