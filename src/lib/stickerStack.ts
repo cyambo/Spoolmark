@@ -919,7 +919,18 @@ async function resolveOneLayer(options: {
   // that neighbor's cells came from, so Colors still adds up.
   const speckMm2 = solid ? 0 : stickerSpeckMm2(sticker)
   if (speckMm2 > 0) {
-    const merged = cleanLabels(finals, field, speckMm2, mixes.map((m) => rgbToOklab(hexToRgb(m.apparentColor || m.color))))
+    // A cell only takes a neighbor's color its layers can print, as in the
+    // match. A pin's target is the user's own choice and stays open.
+    const byLayers = print ? printableByLayers(mixes) : null
+    const pinned = new Set(Array.from(pinTarget).filter((to, from) => to !== from))
+    const canTake = (i: number, label: number) => {
+      const L = cellLayers[i]!
+      // No mix prints here: the match ignored the limit, so this does too.
+      if (!byLayers || !printableAt![L]!.some(Boolean)) return true
+      return pinned.has(label) || byLayers[L]![label]!
+    }
+    const looks = mixes.map((m) => rgbToOklab(hexToRgb(m.apparentColor || m.color)))
+    const merged = cleanLabels(finals, field, speckMm2, looks, canTake)
     const autoVotes = new Map<number, Map<number, number>>()
     for (let i = 0; i < n; i++) {
       if (finals[i]! < 0) continue

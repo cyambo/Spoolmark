@@ -214,6 +214,9 @@ export function cellColors(
   return out
 }
 
+/** Whether a cell may be given a label: false where its shell can't print that mix. */
+export type CanTake = (cell: number, label: number) => boolean
+
 /**
  * Merge color islands smaller than `minCells` into a neighbor.
  *
@@ -223,6 +226,7 @@ export function cellColors(
  * neighbor (a separate bit of the sticker) is left as it is: that is the
  * sticker's shape, not a color speck. Smallest islands go first, and the
  * pass repeats, so a speck inside a speck ends up in the color around both.
+ * Only a neighbor every cell of the island `canTake` is a target.
  * Returns a new array; `labels` is not changed.
  */
 export function mergeSpecks(
@@ -230,6 +234,7 @@ export function mergeSpecks(
   gridW: number,
   gridH: number,
   minCells: number,
+  canTake?: CanTake,
 ): Int32Array {
   const out = Int32Array.from(labels)
   if (!(minCells > 1)) return out
@@ -313,6 +318,7 @@ export function mergeSpecks(
       let target = -1
       let most = 0
       for (const [l, count] of border) {
+        if (canTake && !cells.every((i) => canTake(i, l))) continue
         if (count > most || (count === most && l < target)) {
           most = count
           target = l
@@ -337,7 +343,8 @@ export const HALO_MAX_CELLS = 2
  * going straight from A to B). Each such cell takes A or B, whichever its
  * color is nearer. A thin stroke of its own color (white text on red, a
  * dark outline between two light colors) isn't between its neighbors and
- * stays. `colors`: per label, its printed color in OKLab (×100).
+ * stays. `colors`: per label, its printed color in OKLab (×100). A cell
+ * that can't take the nearer side takes the other, or else keeps its color.
  */
 export function cleanHalos(
   labels: ArrayLike<number>,
@@ -345,6 +352,7 @@ export function cleanHalos(
   gridH: number,
   colours: readonly Lab[],
   maxCells = HALO_MAX_CELLS,
+  canTake?: CanTake,
 ): Int32Array {
   const out = Int32Array.from(labels)
   const d = (p: number, q: number) => {
@@ -387,7 +395,11 @@ export function cleanHalos(
         const lb = d(L, b.label)
         // A real edge between two distinct colors, with L on the way.
         if (!(ab >= 10) || al >= ab || lb >= ab || al + lb > 1.2 * ab) continue
-        out[i] = al < lb || (al === lb && a.steps <= b.steps) ? a.label : b.label
+        const nearA = al < lb || (al === lb && a.steps <= b.steps)
+        const sides = nearA ? [a.label, b.label] : [b.label, a.label]
+        const to = sides.find((l) => !canTake || canTake(i, l))
+        if (to === undefined) continue
+        out[i] = to
         break
       }
     }
@@ -405,10 +417,11 @@ export function cleanLabels(
   grid: { gridW: number; gridH: number; cellW: number; cellH: number },
   speckMm2: number,
   colours: readonly Lab[],
+  canTake?: CanTake,
 ): Int32Array {
   if (!(speckMm2 > 0)) return Int32Array.from(labels)
-  const noHalos = cleanHalos(labels, grid.gridW, grid.gridH, colours)
-  return mergeSpecks(noHalos, grid.gridW, grid.gridH, speckMm2 / (grid.cellW * grid.cellH))
+  const noHalos = cleanHalos(labels, grid.gridW, grid.gridH, colours, HALO_MAX_CELLS, canTake)
+  return mergeSpecks(noHalos, grid.gridW, grid.gridH, speckMm2 / (grid.cellW * grid.cellH), canTake)
 }
 
 /**
