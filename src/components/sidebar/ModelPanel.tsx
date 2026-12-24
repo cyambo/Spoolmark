@@ -19,6 +19,7 @@ const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
   saved: 'Saved in this browser',
   failed: 'Autosave failed: use Save project to keep your work',
   paused: 'Example open: not saved in this browser',
+  elsewhere: 'Open in another tab: use Save project to keep changes made here',
 }
 
 export function ModelPanel({
@@ -103,7 +104,7 @@ export function ModelPanel({
       </div>
       {(store.modelUrl || store.stickers.length > 0) && (
         <p
-          className={`meta autosave-state${autosave === 'failed' ? ' warn' : ''}`}
+          className={`meta autosave-state${autosave === 'failed' || autosave === 'elsewhere' ? ' warn' : ''}`}
           role="status"
           title="Spoolmark keeps the open project in this browser and reopens it next time. Use Save project for a file you can move or share."
         >
