@@ -1,5 +1,5 @@
 import { strFromU8 } from 'fflate'
-import { unzipLimited, ZipLimitError } from './zipLimits'
+import { unzipLimited, ZIP_LIMITS, ZipRefusedError } from './zipLimits'
 
 /**
  * Minimal 3MF reader: the printable mesh only. Spoolmark needs the shape, so
@@ -427,9 +427,9 @@ export function parse3mf(bytes: Uint8Array): ThreeMfMesh {
   let entries: Record<string, Uint8Array>
   try {
     // Only XML parts matter: skip thumbnails, textures and G-code.
-    entries = unzipLimited(bytes, (f) => /\.(model|rels|config)$/i.test(f.name))
+    entries = unzipLimited(bytes, (f) => /\.(model|rels|config)$/i.test(f.name), ZIP_LIMITS, normalizePath)
   } catch (e) {
-    if (e instanceof ZipLimitError) throw e
+    if (e instanceof ZipRefusedError) throw e
     throw new Error('Not a 3MF file (could not read the zip archive)')
   }
   const files = new Map<string, Uint8Array>()

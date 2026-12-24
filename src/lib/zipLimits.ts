@@ -12,16 +12,21 @@ export const ZIP_LIMITS = {
   totalBytes: 1024 * 1024 * 1024,
 }
 
-export class ZipLimitError extends Error {
-  constructor() {
-    super('This file is too large to open: it unpacks to more than Spoolmark allows')
-    this.name = 'ZipLimitError'
+/** A zip Spoolmark won't open. The message says why, for the user. */
+export class ZipRefusedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ZipRefusedError'
   }
 }
 
+const tooLarge = () =>
+  new ZipRefusedError('This file is too large to open: it unpacks to more than Spoolmark allows')
+
 /**
- * unzipSync that throws ZipLimitError before allocating anything past the
- * limits. The sizes come from the zip's own directory, which fflate also
+ * unzipSync that throws ZipRefusedError on two entries of one name (another
+ * reader might take the other one, so one file, with one hash, would show
+ * different things), and before allocating anything past the limits. The sizes come from the zip's own directory, which fflate also
  * allocates by, so an entry that understates its size is cut off there.
  * Entries the filter leaves out are never unpacked and don't count in bytes.
  */
@@ -29,17 +34,25 @@ export function unzipLimited(
   bytes: Uint8Array,
   filter?: UnzipFileFilter,
   limits = ZIP_LIMITS,
+  /** Names that give the same key are the same entry to whoever reads them. */
+  nameKey: (name: string) => string = (name) => name,
 ): Record<string, Uint8Array> {
   let entries = 0
   let total = 0
+  const names = new Set<string>()
   return unzipSync(bytes, {
     filter: (file) => {
-      if (++entries > limits.entries) throw new ZipLimitError()
+      if (++entries > limits.entries) throw tooLarge()
+      const key = nameKey(file.name)
+      if (names.has(key)) {
+        throw new ZipRefusedError('This file is not safe to open: it holds two files of the same name')
+      }
+      names.add(key)
       if (filter && !filter(file)) return false
       // A stored entry is copied at its packed size, whatever it claims.
       const size = file.compression === 0 ? file.size : file.originalSize
       total += size
-      if (size > limits.entryBytes || total > limits.totalBytes) throw new ZipLimitError()
+      if (size > limits.entryBytes || total > limits.totalBytes) throw tooLarge()
       return true
     },
   })
