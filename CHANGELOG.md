@@ -18,6 +18,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Closing or reloading the tab with an example open no longer replaces your filaments, slicer and layer settings with the example's.
 - **Replace model** with a file that can't be read keeps the model and its stickers.
 - A 3MF with control characters in a sticker or filament name is now valid.
+- Importing filaments no longer loses one of two that share a name but differ: both are kept, and a clash with a saved spool asks **Replace**, **Keep both** or **Skip**.
 
 ## [0.1.0] — first public release
 

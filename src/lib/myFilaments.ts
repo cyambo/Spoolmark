@@ -20,10 +20,35 @@ export function myFilamentKey(f: Pick<Filament, 'name'>): string {
   return f.name.trim().toLowerCase()
 }
 
+/** A name without the " (2)" that tells apart two spools of one name. */
+const baseKey = (name: string) => myFilamentKey({ name }).replace(/ \(\d+\)$/, '')
+
+/** Same color, TD, material and brand, whatever the names say. */
+function sameDetails(a: Filament, b: Filament): boolean {
+  return sameFilament({ ...a, name: '', libraryId: undefined }, { ...b, name: '', libraryId: undefined })
+}
+
+/** The entry that already holds this spool, under its name or a numbered copy of it. */
+function findCopy(list: readonly MyFilament[], f: Filament): MyFilament | undefined {
+  const exact = findMyFilament(list, f)
+  if (exact && sameDetails(exact, f)) return exact
+  const base = baseKey(f.name)
+  return list.find((m) => baseKey(m.name) === base && sameDetails(m, f))
+}
+
+/** The first "Name (2)", "Name (3)"… nobody has. */
+function freeName(list: readonly MyFilament[], name: string): string {
+  const stem = name.trim().replace(/ \(\d+\)$/, '')
+  let n = 2
+  while (findMyFilament(list, { name: `${stem} (${n})` })) n++
+  return `${stem} (${n})`
+}
+
 /**
  * Entries from storage or an imported file (filamentLibrary.ts reads the
- * file); unnamed or unusable ones are dropped, and a repeated name keeps its
- * first entry.
+ * file); unnamed or unusable ones are dropped. A repeated name is dropped
+ * when it is the same spool again, and numbered ("PLA Red (2)") when its
+ * details differ, so nothing is lost.
  */
 export function sanitizeMyFilaments(raw: unknown): MyFilament[] {
   const list =
@@ -31,12 +56,13 @@ export function sanitizeMyFilaments(raw: unknown): MyFilament[] {
       ? (raw as { filaments?: unknown }).filaments
       : raw
   const out: MyFilament[] = []
-  const names = new Set<string>()
   for (const f of sanitizeFilaments(list)) {
-    const name = f.name.trim()
-    const key = myFilamentKey(f)
-    if (!name || names.has(key)) continue
-    names.add(key)
+    let name = f.name.trim()
+    if (!name) continue
+    if (findMyFilament(out, f)) {
+      if (findCopy(out, f)) continue
+      name = freeName(out, name)
+    }
     out.push({ ...f, name })
     if (out.length >= MAX_MY_FILAMENTS) break
   }
@@ -107,24 +133,70 @@ export function upsertMyFilaments(list: readonly MyFilament[], add: readonly Fil
   return next
 }
 
+/** What to do with an imported spool whose name is saved with other details. */
+export type ClashChoice = 'replace' | 'keep' | 'skip'
+
+export interface ImportClash {
+  /** myFilamentKey of the imported entry: the key into mergeImport's choices. */
+  key: string
+  incoming: Filament
+  saved: MyFilament
+}
+
+/** The imported spools the user has to decide about. */
+export function importClashes(list: readonly MyFilament[], add: readonly Filament[]): ImportClash[] {
+  return add.flatMap((incoming) => {
+    const saved = findMyFilament(list, incoming)
+    return saved && !findCopy(list, incoming) ? [{ key: myFilamentKey(incoming), incoming, saved }] : []
+  })
+}
+
 /**
- * How many of `add` upsertMyFilaments would store: the named ones that
- * replace an entry or fit under the limit. A full list drops new names, so
- * import messages count this, not how many entries a file held.
+ * Add imported spools (names already unique, as sanitizeMyFilaments leaves
+ * them) to My filaments. A spool already saved is left alone, or updated when
+ * it has the same name. A clash follows `choices`, keeping both by default.
+ * `imported` counts the spools now saved from the file; `dropped` the ones a
+ * full list had no room for.
  */
-export function countUpserted(list: readonly MyFilament[], add: readonly Filament[]): number {
-  const keys = new Set(list.map(myFilamentKey))
-  let n = 0
-  for (const f of add) {
-    const key = myFilamentKey(f)
-    if (!key) continue
-    if (keys.has(key)) n++
-    else if (keys.size < MAX_MY_FILAMENTS) {
-      keys.add(key)
-      n++
+export function mergeImport(
+  list: readonly MyFilament[],
+  add: readonly Filament[],
+  choices: Readonly<Record<string, ClashChoice>> = {},
+): { list: MyFilament[]; imported: number; skipped: number; dropped: number } {
+  let next = [...list]
+  let imported = 0
+  let skipped = 0
+  let dropped = 0
+  const clashes = new Set(importClashes(list, add).map((c) => c.key))
+  const insert = (f: Filament) => {
+    if (next.length >= MAX_MY_FILAMENTS) dropped++
+    else {
+      next = upsertMyFilaments(next, [f])
+      imported++
     }
   }
-  return n
+  const update = (f: Filament) => {
+    next = upsertMyFilaments(next, [f])
+    imported++
+  }
+  // New names first, so a kept-both copy can't take a name the file uses.
+  for (const f of add) {
+    const key = myFilamentKey(f)
+    if (!key || clashes.has(key)) continue
+    const copy = findCopy(list, f)
+    if (!copy) insert(f)
+    else if (myFilamentKey(copy) === key) update(f)
+    else imported++
+  }
+  for (const f of add) {
+    const key = myFilamentKey(f)
+    if (!clashes.has(key)) continue
+    const choice = choices[key] ?? 'keep'
+    if (choice === 'skip') skipped++
+    else if (choice === 'replace') update(f)
+    else insert({ ...f, name: freeName(next, f.name) })
+  }
+  return { list: next, imported, skipped, dropped }
 }
 
 /** The project filament matching a library entry (same name and color), if loaded. */

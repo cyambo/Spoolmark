@@ -1660,6 +1660,14 @@ input[type='color'] {
   overflow-y: auto;
 }
 
+.import-clash-spool {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .restore-settings-changes {
   margin: 0.15rem 0 0 1.6rem;
   padding-left: 1rem;

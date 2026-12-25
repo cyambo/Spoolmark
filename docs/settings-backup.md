@@ -135,7 +135,9 @@ the file unreadable. Spoolmark always writes every group and field.
 
 A list of filament entries, as a filament library file's `filaments` holds
 them ([filament-library.md](filament-library.md)): `name` is required, a
-repeated name keeps its first entry, and at most 300 are read.
+repeated name is dropped when it is the same spool again and numbered
+("Name (2)") when its color, TD, material or brand differ, and at most 300 are
+read.
 
 ### `layout`
 

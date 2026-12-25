@@ -115,3 +115,38 @@ test('settings restored while an example is open are kept', async ({ page }) => 
   )
   expect(names).toEqual(['Backup blue', 'Backup red'])
 })
+
+test('importing a saved name with another color asks first', async ({ page }) => {
+  await openApp(page)
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'spoolmark-my-filaments',
+      JSON.stringify([{ id: 'a', name: 'PLA Red', color: '#CC1111', source: 'manual' }]),
+    ),
+  )
+  await page.reload()
+  await page.getByRole('button', { name: /^My filaments \(/ }).click()
+  const importFile = () =>
+    page.getByLabel('Import filaments').setInputFiles({
+      name: 'spools.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify([{ name: 'PLA Red', color: '#FF0000' }])),
+    })
+  const saved = () =>
+    page.evaluate(() =>
+      (JSON.parse(localStorage.getItem('spoolmark-my-filaments') ?? '[]') as { name: string; color: string }[]).map(
+        (f) => `${f.name} ${f.color}`,
+      ),
+    )
+  const box = page.getByRole('dialog', { name: 'Same name, different filament' })
+
+  await importFile()
+  await box.getByRole('button', { name: 'Cancel' }).click()
+  await expect(box).toBeHidden()
+  expect(await saved()).toEqual(['PLA Red #CC1111'])
+
+  await importFile()
+  await box.getByRole('button', { name: 'Import' }).click()
+  await expect(page.locator('p.status')).toContainText('Imported 1 filament into My filaments')
+  expect(await saved()).toEqual(['PLA Red #CC1111', 'PLA Red (2) #FF0000'])
+})
