@@ -13,9 +13,9 @@ import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
 import { downloadBlob } from '../../lib/download'
 import {
   findLoadedFilament,
-  findMyFilament,
   importClashes,
   myFilamentState,
+  savedEntry,
   type ClashChoice,
 } from '../../lib/myFilaments'
 import {
@@ -106,7 +106,7 @@ function MyFilamentStar({ store, filament }: { store: AppStore; filament: Filame
       disabled={!name}
       onClick={() => {
         if (state === 'saved') {
-          const m = findMyFilament(store.myFilaments, filament)
+          const m = savedEntry(store.myFilaments, filament)
           if (m) store.removeMyFilament(m.id)
           store.setStatus(`Removed ${name} from My filaments`)
         } else {
@@ -505,7 +505,7 @@ export function FilamentSettings({
         onHelp={() => onHelp('myfilaments')}
         manage={{
           onSaveAll: () => {
-            store.saveToMyFilaments(store.filaments)
+            store.saveAllToMyFilaments(store.filaments)
             const n = store.filaments.filter((f) => f.name.trim()).length
             store.setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
           },

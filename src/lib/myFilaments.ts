@@ -36,6 +36,12 @@ function findCopy(list: readonly MyFilament[], f: Filament): MyFilament | undefi
   return list.find((m) => baseKey(m.name) === base && sameDetails(m, f))
 }
 
+/** A numbered copy of this filament's name ("PLA Red (2)") that holds the same spool. */
+function numberedCopy(list: readonly MyFilament[], f: Filament): MyFilament | undefined {
+  const key = myFilamentKey(f)
+  return list.find((m) => myFilamentKey(m) !== key && baseKey(m.name) === key && sameDetails(m, f))
+}
+
 /** The first "Name (2)", "Name (3)"… nobody has. */
 function freeName(list: readonly MyFilament[], name: string): string {
   const stem = name.trim().replace(/ \(\d+\)$/, '')
@@ -104,6 +110,12 @@ export function findMyFilament(list: readonly MyFilament[], f: Pick<Filament, 'n
   return key ? list.find((m) => myFilamentKey(m) === key) : undefined
 }
 
+/** The entry a saved (★) filament is kept as: under its name, or a numbered copy of it. */
+export function savedEntry(list: readonly MyFilament[], f: Filament): MyFilament | undefined {
+  const exact = findMyFilament(list, f)
+  return exact && sameFilament(exact, f) ? exact : (numberedCopy(list, f) ?? exact)
+}
+
 /**
  * How a project filament stands in My filaments: not there, saved as it is,
  * or saved under its name with other values (saving again updates it).
@@ -114,7 +126,7 @@ export function myFilamentState(
 ): 'none' | 'saved' | 'changed' {
   const m = findMyFilament(list, f)
   if (!m) return 'none'
-  return sameFilament(m, f) ? 'saved' : 'changed'
+  return sameFilament(m, f) || numberedCopy(list, f) ? 'saved' : 'changed'
 }
 
 /**
@@ -199,15 +211,29 @@ export function mergeImport(
   return { list: next, imported, skipped, dropped }
 }
 
-/** The project filament matching a library entry (same name and color), if loaded. */
+/**
+ * Save several project filaments at once (Save all, "Save your filaments
+ * first?"). Unlike saving one with ☆, this never replaces a saved spool that
+ * differs: it is kept, and the project's is numbered beside it.
+ */
+export function saveAllMyFilaments(list: readonly MyFilament[], filaments: readonly Filament[]): MyFilament[] {
+  return mergeImport(list, sanitizeMyFilaments(filaments)).list
+}
+
+/**
+ * The project filament matching a library entry, if loaded: same name and
+ * color, or the spool a numbered entry was saved from.
+ */
 export function findLoadedFilament(
   filaments: readonly Filament[],
   entry: MyFilament,
 ): Filament | undefined {
-  return filaments.find(
-    (f) =>
-      myFilamentKey(f) === myFilamentKey(entry) &&
-      f.color.toUpperCase() === entry.color.toUpperCase(),
+  return (
+    filaments.find(
+      (f) =>
+        myFilamentKey(f) === myFilamentKey(entry) &&
+        f.color.toUpperCase() === entry.color.toUpperCase(),
+    ) ?? filaments.find((f) => numberedCopy([entry], f))
   )
 }
 

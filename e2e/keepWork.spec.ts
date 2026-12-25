@@ -150,3 +150,23 @@ test('importing a saved name with another color asks first', async ({ page }) =>
   await expect(page.locator('p.status')).toContainText('Imported 1 filament into My filaments')
   expect(await saved()).toEqual(['PLA Red #CC1111', 'PLA Red (2) #FF0000'])
 })
+
+test('Save all keeps two filaments that share a name', async ({ page }) => {
+  await openApp(page)
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'spoolmark-filaments',
+      JSON.stringify([
+        { id: 'a', name: 'PLA Red', color: '#FF0000', source: 'manual' },
+        { id: 'b', name: 'PLA Red', color: '#AA0000', source: 'manual' },
+      ]),
+    ),
+  )
+  await page.reload()
+  await page.getByRole('button', { name: /^My filaments \(/ }).click()
+  await page.getByRole('button', { name: 'Save all' }).click()
+  // Both rows show as saved.
+  await expect(page.getByRole('button', { name: 'Saved in My filaments · click to remove it' })).toHaveCount(2)
+  await expect(page.locator('.my-filament-list > li')).toHaveCount(2)
+  await expect(page.locator('.my-filament-list')).toContainText('PLA Red (2)')
+})

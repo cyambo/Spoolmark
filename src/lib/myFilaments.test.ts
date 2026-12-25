@@ -8,6 +8,8 @@ import {
   upsertMyFilaments,
   importClashes,
   mergeImport,
+  saveAllMyFilaments,
+  savedEntry,
   MAX_MY_FILAMENTS,
 } from './myFilaments'
 
@@ -132,3 +134,34 @@ console.log('myFilaments tests passed')
 }
 
 console.log('myFilaments import tests passed')
+
+// Regression: Save all and the save prompt keep two spools of one name.
+{
+  const red: Filament = { id: 'r', name: 'PLA Red', color: '#FF0000', td: 2, source: 'manual' }
+  const dark: Filament = { ...red, id: 'd', color: '#AA0000', td: 5 }
+  const list = saveAllMyFilaments([], [red, dark])
+  assert.deepEqual(
+    list.map((f) => `${f.name} ${f.color}`),
+    ['PLA Red #FF0000', 'PLA Red (2) #AA0000'],
+  )
+  // Both now count as saved, so nothing asks again and Save all adds nothing.
+  assert.equal(myFilamentState(list, dark), 'saved')
+  assert.deepEqual(filamentsToSave(list, [red, dark]), [])
+  assert.deepEqual(saveAllMyFilaments(list, [red, dark]).length, 2)
+  // The second is found as itself: by ★, and as loaded in the list.
+  assert.equal(savedEntry(list, dark)?.name, 'PLA Red (2)')
+  assert.equal(savedEntry(list, red)?.name, 'PLA Red')
+  assert.equal(findLoadedFilament([red, dark], list[1]!)?.id, 'd')
+
+  // A saved spool that differs from the project's is kept beside it.
+  const edited = saveAllMyFilaments(list.slice(0, 1), [{ ...red, td: 3 }])
+  assert.deepEqual(
+    edited.map((f) => [f.name, f.td]),
+    [
+      ['PLA Red', 2],
+      ['PLA Red (2)', 3],
+    ],
+  )
+}
+
+console.log('myFilaments save all tests passed')
