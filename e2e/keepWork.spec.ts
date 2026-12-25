@@ -170,3 +170,25 @@ test('Save all keeps two filaments that share a name', async ({ page }) => {
   await expect(page.locator('.my-filament-list > li')).toHaveCount(2)
   await expect(page.locator('.my-filament-list')).toContainText('PLA Red (2)')
 })
+
+test('saving an edited filament updates it instead of adding a copy', async ({ page }) => {
+  await openApp(page)
+  const red = { id: 'a', name: 'PLA Red', color: '#FF0000', source: 'manual' }
+  await page.evaluate((f) => {
+    localStorage.setItem('spoolmark-filaments', JSON.stringify([{ ...f, td: 3 }, { id: 'b', name: 'White', color: '#FFFFFF', source: 'manual' }]))
+    localStorage.setItem('spoolmark-my-filaments', JSON.stringify([{ ...f, td: 2 }]))
+  }, red)
+  await page.reload()
+  const saved = () =>
+    page.evaluate(() =>
+      (JSON.parse(localStorage.getItem('spoolmark-my-filaments') ?? '[]') as { name: string; td?: number }[]).map(
+        (f) => `${f.name} ${f.td ?? '-'}`,
+      ),
+    )
+  await page.getByRole('button', { name: 'Saved in My filaments with other values · click to update it' }).click()
+  expect(await saved()).toEqual(['PLA Red 3'])
+  await page.getByRole('button', { name: /^My filaments \(/ }).click()
+  await page.getByRole('button', { name: 'Save all' }).click()
+  await expect(page.locator('.my-filament-list > li')).toHaveCount(2)
+  expect(await saved()).toEqual(['PLA Red 3', 'White -'])
+})

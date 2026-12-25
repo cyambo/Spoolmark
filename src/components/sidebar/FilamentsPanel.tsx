@@ -505,7 +505,7 @@ export function FilamentSettings({
         onHelp={() => onHelp('myfilaments')}
         manage={{
           onSaveAll: () => {
-            store.saveAllToMyFilaments(store.filaments)
+            store.saveToMyFilaments(store.filaments)
             const n = store.filaments.filter((f) => f.name.trim()).length
             store.setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
           },

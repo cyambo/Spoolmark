@@ -8,7 +8,7 @@ import {
   upsertMyFilaments,
   importClashes,
   mergeImport,
-  saveAllMyFilaments,
+  saveLoadedFilaments,
   savedEntry,
   MAX_MY_FILAMENTS,
 } from './myFilaments'
@@ -135,33 +135,33 @@ console.log('myFilaments tests passed')
 
 console.log('myFilaments import tests passed')
 
-// Regression: Save all and the save prompt keep two spools of one name.
+// Regression: an edit updates the saved spool; two loaded under one name are two.
 {
   const red: Filament = { id: 'r', name: 'PLA Red', color: '#FF0000', td: 2, source: 'manual' }
   const dark: Filament = { ...red, id: 'd', color: '#AA0000', td: 5 }
-  const list = saveAllMyFilaments([], [red, dark])
-  assert.deepEqual(
-    list.map((f) => `${f.name} ${f.color}`),
-    ['PLA Red #FF0000', 'PLA Red (2) #AA0000'],
-  )
-  // Both now count as saved, so nothing asks again and Save all adds nothing.
-  assert.equal(myFilamentState(list, dark), 'saved')
-  assert.deepEqual(filamentsToSave(list, [red, dark]), [])
-  assert.deepEqual(saveAllMyFilaments(list, [red, dark]).length, 2)
-  // The second is found as itself: by ★, and as loaded in the list.
-  assert.equal(savedEntry(list, dark)?.name, 'PLA Red (2)')
-  assert.equal(savedEntry(list, red)?.name, 'PLA Red')
-  assert.equal(findLoadedFilament([red, dark], list[1]!)?.id, 'd')
+  const show = (l: Filament[]) => l.map((f) => `${f.name} ${f.td}`)
 
-  // A saved spool that differs from the project's is kept beside it.
-  const edited = saveAllMyFilaments(list.slice(0, 1), [{ ...red, td: 3 }])
-  assert.deepEqual(
-    edited.map((f) => [f.name, f.td]),
-    [
-      ['PLA Red', 2],
-      ['PLA Red (2)', 3],
-    ],
-  )
+  // Edit one and save it, by ☆ or Save all: changed, not copied.
+  const one = saveLoadedFilaments([], [red])
+  const edited = saveLoadedFilaments(one, [{ ...red, td: 3 }])
+  assert.deepEqual(show(edited), ['PLA Red 3'])
+  assert.equal(edited[0]!.id, one[0]!.id)
+
+  const two = saveLoadedFilaments([], [red, dark])
+  assert.deepEqual(show(two), ['PLA Red 2', 'PLA Red (2) 5'])
+  assert.equal(myFilamentState(two, dark), 'saved')
+  assert.deepEqual(filamentsToSave(two, [red, dark]), [])
+  assert.equal(savedEntry(two, dark)?.name, 'PLA Red (2)')
+  assert.equal(findLoadedFilament([red, dark], two[1]!)?.id, 'd')
+  // Editing either of the two updates its own entry.
+  const darker = { ...dark, td: 6 }
+  assert.deepEqual(show(saveLoadedFilaments(two, [red, darker])), ['PLA Red 2', 'PLA Red (2) 6'])
+  assert.deepEqual(show(saveLoadedFilaments(two, [red, darker], [darker])), ['PLA Red 2', 'PLA Red (2) 6'])
+  const redder = { ...red, td: 1 }
+  assert.deepEqual(show(saveLoadedFilaments(two, [redder, dark], [redder])), ['PLA Red 1', 'PLA Red (2) 5'])
+  // Saving only the second of two doesn't take over the first's entry.
+  assert.deepEqual(show(saveLoadedFilaments(one, [red, dark], [dark])), ['PLA Red 2', 'PLA Red (2) 5'])
+  assert.deepEqual(show(saveLoadedFilaments([], [red, dark], [dark])), ['PLA Red 5'])
 }
 
-console.log('myFilaments save all tests passed')
+console.log('myFilaments save tests passed')

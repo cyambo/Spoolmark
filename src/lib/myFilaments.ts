@@ -125,8 +125,9 @@ export function myFilamentState(
   f: Filament,
 ): 'none' | 'saved' | 'changed' {
   const m = findMyFilament(list, f)
+  if (numberedCopy(list, f)) return 'saved'
   if (!m) return 'none'
-  return sameFilament(m, f) || numberedCopy(list, f) ? 'saved' : 'changed'
+  return sameFilament(m, f) ? 'saved' : 'changed'
 }
 
 /**
@@ -212,12 +213,59 @@ export function mergeImport(
 }
 
 /**
- * Save several project filaments at once (Save all, "Save your filaments
- * first?"). Unlike saving one with ☆, this never replaces a saved spool that
- * differs: it is kept, and the project's is numbered beside it.
+ * Save project filaments to My filaments (☆, Save all, a scan, "Save your
+ * filaments first?"). Saving updates the spool saved under that name: an edit
+ * changes it, and never makes a copy. Only filaments loaded together under one
+ * name are separate spools, kept as "PLA Red", "PLA Red (2)"…
+ *
+ * `loaded` is the project's list and `which` the ones to save (all of them by
+ * default); one of `which` not in `loaded` yet counts as loaded too.
  */
-export function saveAllMyFilaments(list: readonly MyFilament[], filaments: readonly Filament[]): MyFilament[] {
-  return mergeImport(list, sanitizeMyFilaments(filaments)).list
+export function saveLoadedFilaments(
+  list: readonly MyFilament[],
+  loaded: readonly Filament[],
+  which: readonly Filament[] = loaded,
+): MyFilament[] {
+  const toSave = new Map(which.map((f) => [f.id, f]))
+  const all = loaded.map((f) => toSave.get(f.id) ?? f)
+  all.push(...which.filter((f) => !loaded.some((l) => l.id === f.id)))
+  const names = new Set(all.map(myFilamentKey))
+  const next = [...list]
+  for (const name of names) {
+    const group = name ? all.filter((f) => myFilamentKey(f) === name) : []
+    if (!group.some((f) => toSave.has(f.id))) continue
+    // The spools saved for this name: its own entry, then the numbered ones no
+    // other loaded name claims.
+    const exact = findMyFilament(next, { name })
+    const numbered = next.filter((m) => {
+      const key = myFilamentKey(m)
+      return key !== name && baseKey(m.name) === name && !names.has(key)
+    })
+    const slots = [exact, ...numbered]
+    const taken = new Set<string>()
+    // One already saved as it is keeps its entry.
+    const held = group.map((f) => {
+      const same = slots.find((m) => m && !taken.has(m.id) && sameDetails(m, f))
+      if (same) taken.add(same.id)
+      return same
+    })
+    group.forEach((f, i) => {
+      if (!toSave.has(f.id)) return
+      // An edited one updates the entry in its place in the list.
+      const own = held[i] ?? slots[i]
+      const entry = own && (held[i] || !taken.has(own.id)) ? own : undefined
+      const fields = entryFields(f)
+      if (entry) {
+        taken.add(entry.id)
+        next[next.findIndex((m) => m.id === entry.id)] = { ...fields, name: entry.name, id: entry.id }
+      } else if (next.length < MAX_MY_FILAMENTS) {
+        const id = crypto.randomUUID()
+        taken.add(id)
+        next.push({ ...fields, name: findMyFilament(next, f) ? freeName(next, f.name) : fields.name, id })
+      }
+    })
+  }
+  return next
 }
 
 /**

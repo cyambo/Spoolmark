@@ -105,8 +105,7 @@ import {
 import {
   loadMyFilaments,
   MY_FILAMENTS_KEY,
-  saveAllMyFilaments,
-  upsertMyFilaments,
+  saveLoadedFilaments,
   mergeImport,
   type ClashChoice,
   filamentsToSave,
@@ -858,7 +857,7 @@ export function useAppStore() {
     setFilamentSaveAsk(null)
     if (!ask || answer === 'cancel') return
     if (answer === 'save') {
-      setMyFilaments((prev) => saveAllMyFilaments(prev, ask.filaments))
+      setMyFilaments((prev) => saveLoadedFilaments(prev, filaments, ask.filaments))
       const n = ask.filaments.length
       // The action's own status (e.g. "Loaded project") replaces this one.
       setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
@@ -866,15 +865,13 @@ export function useAppStore() {
     ask.run()
   }
 
-  /** Save filaments to My filaments; one already saved under that name is updated. */
-  const saveToMyFilaments = useCallback((list: readonly Filament[]) => {
-    setMyFilaments((prev) => upsertMyFilaments(prev, list))
-  }, [])
-
-  /** Save all: like the above, but a saved spool that differs is kept too. */
-  const saveAllToMyFilaments = useCallback((list: readonly Filament[]) => {
-    setMyFilaments((prev) => saveAllMyFilaments(prev, list))
-  }, [])
+  /** Save filaments to My filaments, updating the ones already there (see saveLoadedFilaments). */
+  const saveToMyFilaments = useCallback(
+    (list: readonly Filament[]) => {
+      setMyFilaments((prev) => saveLoadedFilaments(prev, filaments, list))
+    },
+    [filaments],
+  )
 
   const removeMyFilament = useCallback((id: string) => {
     setMyFilaments((prev) => prev.filter((m) => m.id !== id))
@@ -2052,7 +2049,6 @@ export function useAppStore() {
     deleteSavedPrinter,
     myFilaments,
     saveToMyFilaments,
-    saveAllToMyFilaments,
     removeMyFilament,
     importMyFilaments,
     undo,

@@ -711,11 +711,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             filament stays in the project). A colored <strong>☆</strong> means a spool is saved
             under that name with other values: click it to update the saved one. After a TD-1 scan,
             tick <strong>Save to My filaments</strong> in the <strong>Imported filament</strong>{' '}
-            box. <strong>Save all</strong> saves every filament in the project. It and the “save your
-            filaments first?” question never replace a saved spool that differs: the project’s
-            is saved beside it, numbered like “PLA Red (2)”. Spools are matched
-            by name, so saving one with <strong>☆</strong> or from a scan under a name already
-            saved replaces it.
+            box. <strong>Save all</strong> saves every filament in the project. Spools are matched
+            by name, so saving an edited filament updates the saved one. Two filaments loaded
+            together under one name are two spools, saved as “PLA Red” and “PLA Red (2)”.
           </dd>
           <dt>Before filaments are replaced</dt>
           <dd>

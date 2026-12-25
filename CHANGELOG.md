@@ -19,7 +19,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Replace model** with a file that can't be read keeps the model and its stickers.
 - A 3MF with control characters in a sticker or filament name is now valid.
 - Importing filaments no longer loses one of two that share a name but differ: both are kept, and a clash with a saved spool asks **Replace**, **Keep both** or **Skip**.
-- **Save all** and saving filaments before a project replaces them no longer overwrite a saved spool of the same name that differs, or keep only one of two loaded filaments that share a name.
+- Saving two loaded filaments that share a name keeps both, the second numbered, instead of only the last.
 
 ## [0.1.0] — first public release
 
