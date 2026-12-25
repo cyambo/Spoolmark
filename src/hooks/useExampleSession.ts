@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Filament, SlicerTarget } from '../types'
 import type { AppStore } from './useAppStore'
 import {
   DEMO_EXAMPLE_ID,
@@ -9,16 +8,8 @@ import {
   type Example,
 } from '../lib/examples'
 
-interface SavedSetup {
-  filaments: Filament[]
-  baseFilamentId: string | null
-  slicerTarget: SlicerTarget
-}
-
 interface Session {
   example: Example
-  /** The user's filament setup from before the example replaced it. */
-  saved: SavedSetup
   /** Model URL the example opened with. */
   modelUrl: string | null
 }
@@ -39,15 +30,17 @@ export function useExampleSession(store: AppStore) {
       const res = await fetch(exampleAssetUrl(example.project, import.meta.env.BASE_URL))
       if (!res.ok) throw new Error(`Could not download ${example.title} (${res.status})`)
       const bytes = await res.arrayBuffer()
-      // Switching between examples keeps the setup from before the first one.
-      const saved: SavedSetup = active?.saved ?? {
-        filaments: store.filaments,
-        baseFilamentId: store.baseFilamentId,
-        slicerTarget: store.slicerTarget,
-      }
       const file = new File([bytes], exampleFileName(example.project))
-      const modelUrl = await store.loadProject(file)
-      setSession({ example, saved, modelUrl })
+      // Before the example's setup is loaded, so none of it is stored.
+      store.holdSetup()
+      let modelUrl: string | null
+      try {
+        modelUrl = await store.loadProject(file)
+      } catch (err) {
+        if (!active) store.releaseSetup(false)
+        throw err
+      }
+      setSession({ example, modelUrl })
     },
     [store, active],
   )
@@ -63,7 +56,7 @@ export function useExampleSession(store: AppStore) {
 
   const close = useCallback(() => {
     if (!active) return
-    store.restoreFilamentSetup(active.saved)
+    store.releaseSetup(true)
     store.setStatus('Closed the example · your filaments are back')
     setSession(null)
   }, [active, store])
@@ -74,7 +67,7 @@ export function useExampleSession(store: AppStore) {
   useEffect(() => {
     if (session && !active && ended.current !== session) {
       ended.current = session
-      if (store.filaments === prevFilaments.current) store.restoreFilamentSetup(session.saved)
+      store.releaseSetup(store.filaments === prevFilaments.current)
     }
     prevFilaments.current = store.filaments
   })

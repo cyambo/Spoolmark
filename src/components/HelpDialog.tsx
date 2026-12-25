@@ -113,7 +113,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
               3D view. Opening another model removes the stickers on this one, so if there are any
               Spoolmark asks first (<strong>Replace model?</strong>), except while an example or the demo
-              is open. Opening a project over stickers asks too (<strong>Replace project?</strong>).
+              is open. A file that can't be read leaves the model and stickers as they were. Opening a
+              project over stickers asks too (<strong>Replace project?</strong>).
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
@@ -205,7 +206,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             match and compare. <strong>Larger</strong> / <strong>Smaller</strong> resize the photo,
             clicking it shows it full size, the arrows step through the photos and{' '}
             <strong>Hide</strong> folds it into a small button. <strong>Close example</strong> puts
-            your own filaments, object filament and slicer back (the example's model stays open).
+            your own filaments, object filament, slicer and layer settings back (the example's model
+            stays open). They are also what you get if you close the tab with an example open.
             Opening an example replaces the open model, so if it has stickers Spoolmark asks first.
           </p>
           <p className="hint">

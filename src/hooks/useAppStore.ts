@@ -20,6 +20,7 @@ import {
 import {
   detectModelKind,
   isSupportedModelFile,
+  loadModelGeometry,
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import {
@@ -208,6 +209,11 @@ export function useAppStore() {
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
   const [status, setStatus] = useState<string | null>(null)
+  /**
+   * An example's filaments, slicer and layer settings are loaded: the stored
+   * ones stay the user's own, so closing the tab on an example can't lose them.
+   */
+  const [setupHeld, setSetupHeld] = useState(false)
   const [filamentsConfirmed, setFilamentsConfirmed] = useState(() => {
     try {
       return localStorage.getItem(FILAMENTS_CONFIRMED_KEY) === '1'
@@ -522,24 +528,24 @@ export function useAppStore() {
   const redo = useCallback(() => stepHistory('redo'), [stepHistory])
 
   useEffect(() => {
-    localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
-  }, [filaments])
+    if (!setupHeld) localStorage.setItem(FILAMENT_KEY, JSON.stringify(filaments))
+  }, [filaments, setupHeld])
 
   useEffect(() => {
-    localStorage.setItem(SLICER_KEY, slicerTarget)
-  }, [slicerTarget])
+    if (!setupHeld) localStorage.setItem(SLICER_KEY, slicerTarget)
+  }, [slicerTarget, setupHeld])
 
   useEffect(() => {
     localStorage.setItem(NOZZLE_KEY, String(nozzleMm))
   }, [nozzleMm])
 
   useEffect(() => {
-    localStorage.setItem(LAYER_HEIGHT_KEY, String(layerHeightMm))
-  }, [layerHeightMm])
+    if (!setupHeld) localStorage.setItem(LAYER_HEIGHT_KEY, String(layerHeightMm))
+  }, [layerHeightMm, setupHeld])
 
   useEffect(() => {
-    localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
-  }, [mixSublayers])
+    if (!setupHeld) localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
+  }, [mixSublayers, setupHeld])
 
   useEffect(() => {
     if (changeSecondsSetting == null) localStorage.removeItem(CHANGE_SECONDS_KEY)
@@ -708,10 +714,10 @@ export function useAppStore() {
   const resolvedBaseFilamentId = resolveObjectFilament(filaments, baseFilamentId)?.id ?? null
 
   useEffect(() => {
-    if (resolvedBaseFilamentId) {
+    if (resolvedBaseFilamentId && !setupHeld) {
       localStorage.setItem(OBJECT_FILAMENT_KEY, resolvedBaseFilamentId)
     }
-  }, [resolvedBaseFilamentId])
+  }, [resolvedBaseFilamentId, setupHeld])
 
   const setBaseFilamentId = useCallback((id: string | null) => {
     recordSettings('objectFilament')
@@ -918,8 +924,20 @@ export function useAppStore() {
   const replaceModel = useCallback(
     async (file: File) => {
       const kind = detectModelKind(file.name)!
-      if (modelUrl) URL.revokeObjectURL(modelUrl)
       const url = URL.createObjectURL(file)
+      // Swapping models deletes the stickers for good, so a file that can't be
+      // read is turned away while they are still there.
+      if (modelUrl && stickersRef.current.length) {
+        try {
+          ;(await loadModelGeometry(url, kind)).dispose()
+        } catch (err) {
+          URL.revokeObjectURL(url)
+          const why = err instanceof Error ? err.message : String(err)
+          setStatus(`Could not read ${file.name}: ${why}. Kept the current model.`)
+          return
+        }
+      }
+      if (modelUrl) URL.revokeObjectURL(modelUrl)
       let dataUrl: string | null = null
       try {
         dataUrl = await fileToDataUrl(file)
@@ -1853,19 +1871,37 @@ export function useAppStore() {
     setPendingProjectFile(null)
   }
 
-  /**
-   * Put back filaments, object filament and slicer saved before an example
-   * project replaced them (opening an example must not cost the user their spools).
-   */
-  const restoreFilamentSetup = useCallback(
-    (saved: { filaments: Filament[]; baseFilamentId: string | null; slicerTarget: SlicerTarget }) => {
-      setFilaments(saved.filaments)
-      setBaseFilamentIdState(saved.baseFilamentId)
-      setSlicerTargetState(saved.slicerTarget)
-    },
-    [],
-  )
+  /** The user's own setup from before an example replaced it, while one is open. */
+  const heldSetupRef = useRef<{
+    filaments: Filament[]
+    baseFilamentId: string | null
+    slicerTarget: SlicerTarget
+    layerHeightMm: number
+    mixSublayers: boolean
+  } | null>(null)
 
+  /**
+   * Call before loading an example. Its setup is shown but not stored until
+   * releaseSetup, so opening an example can't cost the user their spools.
+   * Switching between examples keeps the setup from before the first one.
+   */
+  const holdSetup = () => {
+    heldSetupRef.current ??= { filaments, baseFilamentId, slicerTarget, layerHeightMm, mixSublayers }
+    setSetupHeld(true)
+  }
+
+  /** Store the setup again, first putting the user's own back when `restore`. */
+  const releaseSetup = useCallback((restore: boolean) => {
+    const saved = heldSetupRef.current
+    heldSetupRef.current = null
+    setSetupHeld(false)
+    if (!restore || !saved) return
+    setFilaments(saved.filaments)
+    setBaseFilamentIdState(saved.baseFilamentId)
+    setSlicerTargetState(saved.slicerTarget)
+    setLayerHeightState(saved.layerHeightMm)
+    setMixSublayers(saved.mixSublayers)
+  }, [])
 
   /**
    * Put back the printer, filament and My filaments parts of a settings
@@ -1876,6 +1912,8 @@ export function useAppStore() {
    */
   const restoreSettings = (backup: SettingsBackup) => {
     recordSettings('restoreSettings')
+    // Over the user's own setup, not an open example's, and stored for good.
+    releaseSetup(true)
     const p = backup.printer
     if (p) {
       if (p.customPrinters) setCustomPrinters(p.customPrinters)
@@ -2030,7 +2068,8 @@ export function useAppStore() {
     newProject,
     requestNewProject,
     cancelNewProject,
-    restoreFilamentSetup,
+    holdSetup,
+    releaseSetup,
   }
 }
 
