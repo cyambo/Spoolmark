@@ -99,7 +99,8 @@ work changes, start a new branch with a new name.
   - Color: `color.ts` (mix palette, OKLab matching with TD),
     `cellColors.ts` (Smoothing, Remove specks), `colorPins.ts`,
     `mixLayers.ts` (which mixes a shell's layers can print),
-    `colourPreview.ts` (Choose colors), `filamentColors.ts` and
+    `colourPreview.ts` (Choose colors), `suggestFilaments.ts` (Suggest
+    filaments), `filamentColors.ts` and
     `materials.ts` (bundled library, TD estimates).
   - Checks and export: `printCheck.ts`, `export3mf.ts` (Orca/Bambu mixed
     slots, Prusa solid slots), `exportGlb.ts`, `manifold.ts` (Manifold WASM

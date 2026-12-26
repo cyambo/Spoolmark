@@ -684,7 +684,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Click <strong>☆</strong> on a filament to keep it in <strong>My filaments</strong>,
-            your own library of spools, and add it to other projects later. See{' '}
+            your own library of spools, and add it to other projects later.{' '}
+            <strong>Suggest filaments…</strong> picks the saved spools that suit your stickers. See{' '}
             <strong>My filaments</strong> in the help topics.
           </li>
           <li>
@@ -753,6 +754,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             adds the spool and prints the sticker in it), and so does{' '}
             <strong>Add filament…</strong> in Choose colors. A search box appears once you have
             more than eight.
+          </dd>
+          <dt>Suggest filaments</dt>
+          <dd>
+            <strong>Suggest filaments…</strong> in the Filaments panel (shown once My filaments has
+            a spool) finds the spools, loaded or saved, that print your stickers closest to their images (the starter White, Black and Red only count once you have set up your filaments). Choose
+            how many <strong>Filaments to load, counting those kept</strong>: the object filament
+            and any a sticker is set to print in always stay. By default only spools of the object
+            filament's material are tried. It shows the set, the average color difference now and
+            with it, and up to four stickers before and after. <strong>Use these filaments</strong>{' '}
+            replaces the loaded ones (Undo brings them back). Fewer than you asked for means more
+            would hardly help. Color pins that used a removed filament stop applying.
           </dd>
           <dt>Removing</dt>
           <dd>

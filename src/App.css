@@ -3422,6 +3422,58 @@ button.colour-pick-card:hover {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
 }
 
+/* Suggest filaments: the suggested set, and stickers now beside suggested. */
+.suggest-dialog {
+  width: min(520px, calc(100vw - 2rem));
+}
+
+.suggest-dialog .colour-pick-body {
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+}
+
+.suggest-dialog .inline-label {
+  flex-direction: row;
+  justify-content: flex-start;
+}
+
+.suggest-set {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.suggest-set li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.suggest-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.suggest-preview figure {
+  margin: 0;
+}
+
+.suggest-preview img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.suggest-preview figcaption {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 /* Sticker position: nudge arrows share a row, X / Y / Z share another. */
 .nudge-row .btn {
   flex: 1;

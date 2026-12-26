@@ -75,7 +75,8 @@ const STEPS: Step[] = [
         printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
         in <strong>My filaments</strong> and add it to any project later; its{' '}
         <strong>Export…</strong> and <strong>Import…</strong> move your spools to another browser
-        or share them as a file. <strong>Scan tag (USB)</strong> adds a spool from its NFC tag
+        or share them as a file; <strong>Suggest filaments…</strong> picks the spools that suit
+        your stickers. <strong>Scan tag (USB)</strong> adds a spool from its NFC tag
         (turn on the reader in Preferences). A filament that nothing prints with is tagged{' '}
         <strong>Not used</strong>, so you can free its slot.
       </p>
