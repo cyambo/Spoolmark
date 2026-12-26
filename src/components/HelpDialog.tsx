@@ -781,6 +781,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Skip</strong>. Two such spools in one file are both kept. Files exported by
             earlier versions of Spoolmark import too.
           </dd>
+          <dt>Other apps</dt>
+          <dd>
+            <strong>Import…</strong> also reads a HueForge filament library (<code>.json</code> or{' '}
+            <code>.csv</code>), such as the one 3D Filament Profiles exports, and a Spoolman export
+            of spools or filaments (<code>.json</code> or <code>.csv</code>). From a HueForge
+            library only the spools marked owned are added, or all of them when none is. Spoolman's
+            archived spools are left out, as is any filament without a single color. Spoolman has no
+            TD of its own: an extra field named <code>td</code> is read.{' '}
+            <strong>Export for HueForge…</strong> downloads your saved spools as a HueForge library;
+            a spool without a TD gets Spoolmark's estimate.
+          </dd>
           <dt>OpenPrintTag</dt>
           <dd>
             <strong>⤓</strong> next to a spool downloads it as an OpenPrintTag file (
