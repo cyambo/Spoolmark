@@ -8,6 +8,7 @@ import {
   serializeFilamentLibrary,
   type FilamentFile,
 } from '../../lib/filamentLibrary'
+import { HUEFORGE_FILE_NAME, serializeHueForge } from '../../lib/filamentInterchange'
 import { importClashes, type ClashChoice, type MyFilament } from '../../lib/myFilaments'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import type { PendingImport } from './ImportClashDialog'
@@ -37,7 +38,9 @@ export function useMyFilamentFiles(store: AppStore) {
           ? `Imported ${imported} of ${read.filaments.length} filaments (My filaments is full)`
           : (read.kind === 'openprinttag'
               ? `Imported ${read.filaments[0]!.name} from an OpenPrintTag file into My filaments`
-              : `Imported ${spools(imported)} into My filaments`) + (skipped ? ` · ${skipped} skipped` : ''),
+              : `Imported ${spools(imported)} into My filaments`) +
+            (skipped ? ` · ${skipped} skipped` : '') +
+            ('left' in read && read.left ? ` · ${read.left} in the file left out` : ''),
     )
   }
 
@@ -46,6 +49,11 @@ export function useMyFilamentFiles(store: AppStore) {
       const json = serializeFilamentLibrary(list)
       downloadBlob(new Blob([json], { type: LIBRARY_MIME }), LIBRARY_FILE_NAME)
       store.setStatus(`Exported ${spools(list.length)}`)
+    },
+    exportHueForge: (list: readonly MyFilament[]) => {
+      const json = serializeHueForge(list)
+      downloadBlob(new Blob([json], { type: LIBRARY_MIME }), HUEFORGE_FILE_NAME)
+      store.setStatus(`Exported ${spools(list.length)} for HueForge`)
     },
     exportTag: (entry: MyFilament) => {
       try {

@@ -501,6 +501,7 @@ export function FilamentSettings({
             store.setStatus(`Removed ${entry.name} from My filaments`)
           },
           onExport: () => files.exportList(store.myFilaments),
+          onExportHueForge: () => files.exportHueForge(store.myFilaments),
           onExportTag: files.exportTag,
           onImport: files.importFile,
         }}

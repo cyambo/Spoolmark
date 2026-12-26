@@ -275,7 +275,7 @@ export function FilamentManager({
               type="button"
               className="btn ghost"
               onClick={() => fileRef.current?.click()}
-              title="Add filaments from a filament library file (.json) or an OpenPrintTag file (.bin)"
+              title="Add filaments from a Spoolmark or HueForge library, a Spoolman export or an OpenPrintTag file"
             >
               Import…
             </button>
@@ -354,6 +354,15 @@ export function FilamentManager({
           </button>
           <button type="button" className="btn ghost" disabled={!spools.length} onClick={() => files.exportList(spools)}>
             Export all…
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!spools.length}
+            onClick={() => files.exportHueForge(selected.length ? selected : spools)}
+            title="Save the selected spools, or all of them, as a HueForge filament library"
+          >
+            Export for HueForge…
           </button>
           <button type="button" className="btn ghost danger" disabled={!selected.length} onClick={() => remove(selected)}>
             Remove

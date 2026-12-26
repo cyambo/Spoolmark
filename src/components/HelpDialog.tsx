@@ -749,7 +749,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             Tick rows, then <strong>Add to project</strong>, <strong>Set brand</strong>,{' '}
             <strong>Set material</strong> (empty clears it), <strong>Export selected…</strong> or{' '}
-            <strong>Remove</strong>. <strong>Export all…</strong> saves the whole list. Changes to
+            <strong>Remove</strong>. <strong>Export all…</strong> saves the whole list, and <strong>Export for HueForge…</strong>{' '}
+            writes the ticked rows, or all of them, as a HueForge library. Changes to
             My filaments are not part of Undo.
           </dd>
           <dt>Adding there</dt>
@@ -811,6 +812,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Keep both</strong> (the new one is numbered, like “PLA Red (2)”) or{' '}
             <strong>Skip</strong>. Two such spools in one file are both kept. Files exported by
             earlier versions of Spoolmark import too.
+          </dd>
+          <dt>Other apps</dt>
+          <dd>
+            <strong>Import…</strong> also reads a HueForge filament library (<code>.json</code> or{' '}
+            <code>.csv</code>), such as the one 3D Filament Profiles exports, and a Spoolman export
+            of spools or filaments (<code>.json</code> or <code>.csv</code>). From a HueForge
+            library only the spools marked owned are added, or all of them when none is. Spoolman's
+            archived spools are left out, as is any filament without a single color. Spoolman has no
+            TD of its own: an extra field named <code>td</code> is read.{' '}
+            <strong>Export for HueForge…</strong> downloads your saved spools as a HueForge library;
+            a spool without a TD gets Spoolmark's estimate.
           </dd>
           <dt>OpenPrintTag</dt>
           <dd>

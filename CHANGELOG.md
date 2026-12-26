@@ -7,6 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
+- **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
 - **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images.
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).

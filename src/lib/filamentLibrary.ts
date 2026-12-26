@@ -2,6 +2,7 @@ import type { Filament } from '../types'
 import { filamentToJson } from './projectFile'
 import { sanitizeMyFilaments, type MyFilament } from './myFilaments'
 import { openPrintTagToFilament } from './openPrintTag'
+import { readForeignCsv, readForeignJson, type ForeignRead } from './filamentInterchange'
 
 /**
  * Filament library files: My filaments as a file, to move them to another
@@ -10,8 +11,9 @@ import { openPrintTagToFilament } from './openPrintTag'
  * TD and every other field survive. docs/filament-library.md is the spec and
  * docs/filament-library.schema.json its schema.
  *
- * Import also reads a single spool's OpenPrintTag file (openPrintTag.ts), and
- * the `my-filaments` files Spoolmark exported before this format.
+ * Import also reads a single spool's OpenPrintTag file (openPrintTag.ts),
+ * HueForge and Spoolman files (filamentInterchange.ts), and the
+ * `my-filaments` files Spoolmark exported before this format.
  */
 export const LIBRARY_FORMAT = 'spoolmark-filaments'
 export const LIBRARY_VERSION = '1.0'
@@ -21,7 +23,7 @@ export const LIBRARY_MIME = 'application/json'
 /** What Export names the file. */
 export const LIBRARY_FILE_NAME = 'my-filaments.json'
 /** What the Import button offers to open. */
-export const FILAMENT_FILE_ACCEPT = '.json,application/json,.bin,application/octet-stream'
+export const FILAMENT_FILE_ACCEPT = '.json,application/json,.csv,text/csv,.bin,application/octet-stream'
 
 /** The library in file form. */
 export function filamentLibraryToJson(list: readonly Filament[]): Record<string, unknown> {
@@ -62,11 +64,12 @@ export function parseFilamentLibrary(value: unknown): MyFilament[] {
 export type FilamentFile =
   | { kind: 'library'; filaments: MyFilament[] }
   | { kind: 'openprinttag'; filaments: [MyFilament] }
+  | { kind: ForeignRead['kind']; filaments: MyFilament[]; left: number }
 
 /**
- * Read a file picked with Import…: a filament library (JSON) or one spool's
- * OpenPrintTag file (binary). Throws with a message for the user when it is
- * neither.
+ * Read a file picked with Import…: a filament library (JSON), a HueForge or
+ * Spoolman file (JSON or CSV), or one spool's OpenPrintTag file (binary).
+ * Throws with a message for the user when it is none of these.
  */
 export function readFilamentFile(bytes: Uint8Array): FilamentFile {
   // JSON starts with { or [ (after any byte-order mark or white space); a tag never does.
@@ -78,10 +81,25 @@ export function readFilamentFile(bytes: Uint8Array): FilamentFile {
     } catch {
       throw new Error('Not a Spoolmark filament library (the JSON is damaged)')
     }
+    const foreign = readForeignJson(value)
+    if (foreign) return fromForeign(foreign)
     return { kind: 'library', filaments: parseFilamentLibrary(value) }
+  }
+  // A CSV starts with a line of column names; a tag has bytes under 9 near its start.
+  const csv =
+    !bytes.subarray(0, 64).some((b) => b < 9) &&
+    /[,;]/.test(text.split(/[\r\n]/)[0]!) &&
+    /color/i.test(new TextDecoder().decode(bytes.subarray(0, 4096)))
+  if (csv) {
+    return fromForeign(readForeignCsv(new TextDecoder().decode(bytes)))
   }
   const filament = openPrintTagToFilament(bytes)
   const [entry] = sanitizeMyFilaments([filament])
   if (!entry) throw new Error('This OpenPrintTag file has no usable filament')
   return { kind: 'openprinttag', filaments: [entry] }
+}
+
+/** Another app's entries, checked and numbered like a library's own. */
+function fromForeign({ kind, filaments, left }: ForeignRead): FilamentFile {
+  return { kind, filaments: sanitizeMyFilaments(filaments), left }
 }
