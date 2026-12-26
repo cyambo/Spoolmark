@@ -102,6 +102,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - While the filaments are still the starter White, Black and Red, a note in the Filaments and Stickers panels asks you to set them up before adding stickers; **Set up filaments** jumps to the panel.
 - **Test prints** in `test-prints/`: ready-to-open projects for checking a printer and its filaments (color swatches, detail and thickness ladders, Flush and chamfer depths, a wrapped cylinder, walls against tops, overlapping stickers, Benchy, text legibility, Project against Wrap on a dome, Level top, Smoothing and Remove specks, a part printed on its side). Six of them put real pictures on a plaque, a cylinder and a dome: *The Harbor*, a painting by Josef Presser, and *The Great Wave*, a woodblock print by Hokusai, both public domain from the Met's Open Access collection and matched to White, Cyan, Magenta, Yellow and Black.
 - **Print check** ignores the very tips of sharp corners, which a print only rounds off.
+- **Download calibration print** (under Export): numbered squares of your filaments and their two-color mixes, with a chart of the colors Spoolmark expects, to hold a print against.
 
 ### Interface
 
