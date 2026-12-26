@@ -159,8 +159,8 @@ export interface FlipperSimOptions {
   nfcFile?: string
   /** `dump` runs that find no tag first. */
   emptyDumps?: number
-  /** `dump` fails on a detected tag of this kind. */
-  failDump?: 'Mifare Classic'
+  /** A locked MIFARE Classic tag held to it, read only with its keys cached. */
+  locked?: { uid: Uint8Array; blocks: Uint8Array }
   noSdCard?: boolean
   nfcAppRunning?: boolean
   /** Firmware from before the nfc commands. */
@@ -180,6 +180,8 @@ export class SimulatedFlipper implements ByteLink {
   private out: Uint8Array[] = []
   private nfc = false
   private dumps = 0
+  /** The file `write_chunk` is filling, until it has its bytes. */
+  private writing: { path: string; left: number } | null = null
   private readonly options: FlipperSimOptions
 
   constructor(options: FlipperSimOptions = {}) {
@@ -199,8 +201,21 @@ export class SimulatedFlipper implements ByteLink {
 
   async write(bytes: Uint8Array): Promise<void> {
     if (this.options.silent) return
+    if (this.writing) {
+      const { path, left } = this.writing
+      this.files.set(path, (this.files.get(path) ?? '') + new TextDecoder().decode(bytes))
+      this.writing = left > bytes.length ? { path, left: left - bytes.length } : null
+      if (!this.writing) this.say(this.prompt)
+      return
+    }
     const line = new TextDecoder().decode(bytes).replace(/\r$/, '')
     if (line) this.commands.push(line)
+    const write = /^storage write_chunk (\S+) (\d+)$/.exec(line)
+    if (write && !this.nfc) {
+      this.writing = { path: write[1]!, left: Number(write[2]) }
+      this.say(`${line}\r\nReady\r\n`)
+      return
+    }
     const reply = this.reply(line)
     this.say(`${line}\r\n${reply}${this.prompt}`)
   }
@@ -212,16 +227,20 @@ export class SimulatedFlipper implements ByteLink {
         this.nfc = false
         return ''
       }
-      const dump = /^dump -f (\S+) -t \d+$/.exec(line)
+      const dump = /^dump (?:-p (\S+) )?-f (\S+) -t \d+$/.exec(line)
       if (!dump) return 'could not find command'
+      const [, protocol, path] = dump
       if (this.options.noSdCard) return "\x1b[31mPath '/ext/nfc' doesn't exist\r\n\x1b[0m"
       if (this.dumps++ < (this.options.emptyDumps ?? 0)) return '\x1b[31mError: timeout\r\n\x1b[0m'
-      if (this.options.failDump) {
-        return `Dumping as "${this.options.failDump}"\r\n\x1b[31mError: failed to read\r\n\x1b[0m`
+      const locked = this.options.locked
+      let file = this.options.nfcFile
+      if (locked) {
+        file = protocol === '14_3a' ? flipperNfcFile('ISO14443-3A', locked.uid, []) : this.unlock(locked)
+        if (!file) return 'Dumping as "Mifare Classic"\r\n\x1b[31mError: failed to read\r\n\x1b[0m'
       }
-      if (!this.options.nfcFile) return '\x1b[31mError: timeout\r\n\x1b[0m'
-      this.files.set(dump[1]!, this.options.nfcFile)
-      return `Dumping as "NTAG/Ultralight"\r\nDump saved to '${dump[1]}'\r\n`
+      if (!file) return '\x1b[31mError: timeout\r\n\x1b[0m'
+      this.files.set(path!, file)
+      return `Dumping as "${protocol ?? 'NTAG/Ultralight'}"\r\nDump saved to '${path}'\r\n`
     }
     if (line === 'nfc') {
       if (this.options.noNfcCommand) return 'could not find command `nfc`, try `help`'
@@ -229,13 +248,34 @@ export class SimulatedFlipper implements ByteLink {
       this.nfc = true
       return 'Welcome to NFC Command Line Interface!\r\n'
     }
-    const [, sub, path] = /^storage (\w+) (\S+)$/.exec(line) ?? []
+    const [, sub, path, to] = /^storage (\w+) (\S+)(?: (\S+))?$/.exec(line) ?? []
     if (sub === 'read') {
       const text = this.files.get(path!)
       return text === undefined ? 'Storage error: file/dir not exist\r\n' : `Size: ${text.length}\r\n${text}\r\n`
     }
+    if (sub === 'stat') {
+      const text = this.files.get(path!)
+      return text === undefined ? 'Storage error: file/dir not exist\r\n' : `File, size: ${text.length}b\r\n`
+    }
+    if (sub === 'rename' && this.files.has(path!)) {
+      this.files.set(to!, this.files.get(path!)!)
+      this.files.delete(path!)
+    }
     if (sub === 'remove') this.files.delete(path!)
     return ''
+  }
+
+  /** What `dump` saves of a locked tag: the blocks whose sector's cached key is right. */
+  private unlock({ uid, blocks }: { uid: Uint8Array; blocks: Uint8Array }): string | undefined {
+    const cache = this.files.get(`/ext/nfc/.cache/${hexLine(uid).replaceAll(' ', '')}.keys`)
+    if (!cache?.startsWith('Filetype: Flipper NFC keys')) return undefined
+    const lines = Array.from({ length: blocks.length / 16 }, (_, i) => {
+      const sector = Math.floor(i / 4)
+      const key = hexLine(blocks.subarray((sector * 4 + 3) * 16, (sector * 4 + 3) * 16 + 6))
+      const open = cache.includes(`Key A sector ${sector}: ${key}`)
+      return `Block ${i}: ${open ? hexLine(blocks.subarray(i * 16, i * 16 + 16)) : '?? '.repeat(16).trim()}`
+    })
+    return flipperNfcFile('Mifare Classic', uid, ['Mifare Classic type: 1K', 'Data format version: 2', ...lines])
   }
 
   async read(deadlineMs: number): Promise<Uint8Array | null> {

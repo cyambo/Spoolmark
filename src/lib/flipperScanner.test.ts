@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { readFilamentFile } from './filamentLibrary'
 import { parseFlipperNfc } from './flipperNfc'
-import { FLIPPER_USB, NotFlipperError, SCAN_FILE, isFlipperPort, readFlipperTag } from './flipperScanner'
+import { FLIPPER_USB, NotFlipperError, SCAN_FILE, isFlipperPort, keyCachePath, readFlipperTag } from './flipperScanner'
 import { filamentToOpenPrintTag } from './openPrintTag'
 import { spoolFromDump } from './spoolTags'
 import { scanTagOnPort } from './tagScanner'
@@ -54,6 +54,41 @@ const prusa = flipperSlixFile(prusaMemory)
   assert.ok(Math.abs(spool.filament.td! - 4.2) < 0.002)
 }
 
+// A Bambu Lab tag: its keys go on the card for the read, and come off again.
+{
+  const uid = Uint8Array.from([0x7a, 0x11, 0x22, 0x33])
+  const blocks = await bambuTagBlocks(uid, { rgba: 0x00ae42ff })
+  const cache = keyCachePath(uid)
+  assert.equal(cache, '/ext/nfc/.cache/7A112233.keys')
+
+  const flipper = new SimulatedFlipper({ locked: { uid, blocks } })
+  const statuses: string[] = []
+  const dump = await readFlipperTag(flipper, { onStatus: (m) => statuses.push(m) })
+  assert.equal(spoolFromDump(dump).filament.name, 'Bambu Lab PLA Basic #00AE42')
+  assert.equal(flipper.files.size, 0, 'no keys or scan file left behind')
+  assert.ok(statuses.some((s) => s.startsWith('Unlocking')))
+
+  // Keys the Flipper had saved for this tag are put back as they were.
+  const had = new SimulatedFlipper({ locked: { uid, blocks } })
+  had.files.set(cache, 'the Flipper’s own file')
+  await readFlipperTag(had)
+  assert.deepEqual([...had.files], [[cache, 'the Flipper’s own file']])
+
+  // Saved keys that open none of it: the dump succeeds, but with nothing read.
+  const partial = new SimulatedFlipper({ locked: { uid, blocks } })
+  const noKeys = 'Filetype: Flipper NFC keys\nVersion: 1\n'
+  partial.files.set(cache, noKeys)
+  assert.equal(spoolFromDump(await readFlipperTag(partial)).format, 'Bambu Lab')
+  assert.deepEqual([...partial.files], [[cache, noKeys]])
+
+  // Another maker's locked tag doesn't open, and is left as it was too.
+  const other = blocks.slice()
+  for (let s = 0; s < 16; s++) other.fill(0xff, (s * 4 + 3) * 16, (s * 4 + 3) * 16 + 6)
+  const foreign = new SimulatedFlipper({ locked: { uid, blocks: other } })
+  await assert.rejects(readFlipperTag(foreign), /isn’t a Bambu Lab tag/)
+  assert.equal(foreign.files.size, 0)
+}
+
 // What can go wrong says what to do.
 {
   const fail = (options: ConstructorParameters<typeof SimulatedFlipper>[0], message: RegExp, timeoutMs?: number) =>
@@ -61,7 +96,6 @@ const prusa = flipperSlixFile(prusaMemory)
   await fail({ noSdCard: true }, /SD card/)
   await fail({ nfcAppRunning: true }, /Close the NFC app/)
   await fail({ noNfcCommand: true }, /Update it/)
-  await fail({ failDump: 'Mifare Classic' }, /no keys for this tag/)
   await fail({}, /No tag read/, 30)
   await assert.rejects(readFlipperTag(new SimulatedFlipper({ silent: true })), NotFlipperError)
   const abort = new AbortController()

@@ -34,6 +34,12 @@ function hexBytes(value: string | undefined): number[] | null {
   return parts.map((p) => Number.parseInt(p, 16))
 }
 
+/** The tag's ID in a Flipper NFC file of any type, or null. */
+export function flipperNfcUid(text: string): Uint8Array | null {
+  const bytes = isFlipperNfc(text) ? hexBytes(fields(text.replace(/^\uFEFF/, '')).get('UID')) : null
+  return bytes ? Uint8Array.from(bytes) : null
+}
+
 /** The tag memory in a Flipper NFC file. Throws FlipperNfcError with a message for the user. */
 export function parseFlipperNfc(text: string): TagDump {
   if (!isFlipperNfc(text)) throw new FlipperNfcError('Not a Flipper NFC file')

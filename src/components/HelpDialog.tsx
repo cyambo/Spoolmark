@@ -798,15 +798,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Change color…</strong>. Tick <strong>Use an NFC tag reader</strong> in{' '}
             <strong>Preferences…</strong> (or <strong>I have an NFC tag reader</strong> in the setup)
             to show it. It reads the NFC tag on a spool with a PN532 reader or a Flipper Zero
-            plugged in over USB, in Chrome or Edge on a computer. Both read OpenSpool and TigerTag
-            tags (NTAG). A PN532 also reads Bambu Lab spool tags; a Flipper also reads Prusa's
-            OpenPrintTag tags. The first scan asks for the reader's USB port; then hold the tag
+            plugged in over USB, in Chrome or Edge on a computer. Both read OpenSpool, TigerTag and
+            Bambu Lab spool tags; a Flipper also reads Prusa's OpenPrintTag tags. The first scan asks for the reader's USB port; then hold the tag
             flat on the reader, or on the back of the Flipper. The <strong>Scanned filament</strong> box shows what the tag says: check the
             name, material, brand, color and TD (most tags have no TD), then{' '}
             <strong>Add filament</strong>. <strong>Save to My filaments</strong> is ticked, so the
             spool is saved here too; from Change color… the sticker prints in it. A PN532 must be
             in its serial (HSU) mode. A Flipper needs recent firmware and an SD card, with its NFC
-            app and qFlipper closed. Readers that aren't serial devices, such as the ACR122U,
+            app and qFlipper closed. To unlock a Bambu Lab tag, Spoolmark puts that tag's keys on
+            the Flipper's SD card for the read, then removes them. Readers that aren't serial devices, such as the ACR122U,
             don't work. In Safari, Firefox and on phones, read the tag with a phone app or a
             Flipper and use <strong>Import…</strong>.
           </dd>

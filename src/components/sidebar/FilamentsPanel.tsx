@@ -662,8 +662,8 @@ export function FilamentSettings({
                 switch or jumpers on the board) or a Flipper Zero. The first scan asks for its USB
                 port; then hold the tag flat on the reader, or on the back of the Flipper, until the
                 Scanned filament box opens. If nothing answers on a port, the next scan asks for the
-                port again. A PN532 reads OpenSpool, TigerTag and Bambu Lab tags; a Flipper reads
-                OpenSpool, TigerTag and Prusa's OpenPrintTag tags. A Flipper needs an SD card, its
+                port again. Both read OpenSpool, TigerTag and Bambu Lab tags; a Flipper also reads
+                Prusa's OpenPrintTag tags. A Flipper needs an SD card, its
                 NFC app closed and qFlipper closed.
               </p>
             </details>
