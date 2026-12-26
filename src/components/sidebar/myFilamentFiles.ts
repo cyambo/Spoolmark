@@ -9,7 +9,12 @@ import {
   type FilamentFile,
 } from '../../lib/filamentLibrary'
 import { HUEFORGE_FILE_NAME, serializeHueForge } from '../../lib/filamentInterchange'
-import { importClashes, type ClashChoice, type MyFilament } from '../../lib/myFilaments'
+import {
+  importClashes,
+  MAX_MY_FILAMENTS,
+  type ClashChoice,
+  type MyFilament,
+} from '../../lib/myFilaments'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import type { PendingImport } from './ImportClashDialog'
 
@@ -40,7 +45,8 @@ export function useMyFilamentFiles(store: AppStore) {
               ? `Imported ${read.filaments[0]!.name} from an OpenPrintTag file into My filaments`
               : `Imported ${spools(imported)} into My filaments`) +
             (skipped ? ` · ${skipped} skipped` : '') +
-            ('left' in read && read.left ? ` · ${read.left} in the file left out` : ''),
+            ('left' in read && read.left ? ` · ${read.left} in the file left out` : '') +
+            ('cut' in read && read.cut ? ` · only the first ${MAX_MY_FILAMENTS} were read` : ''),
     )
   }
 

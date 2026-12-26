@@ -9,9 +9,11 @@ import type { Filament } from '../types'
 
 export const HUEFORGE_FILE_NAME = 'spoolmark-hueforge-filaments.json'
 
-/** Tags that keep Spoolmark's TD flags through a HueForge file. */
+/** Tags that keep what HueForge has no field for, so an export reads back unchanged. */
 const NO_TD_TAG = 'spoolmark:no-td'
 const APPROX_TD_TAG = 'spoolmark:td-approx'
+const NO_MATERIAL_TAG = 'spoolmark:no-material'
+const LIBRARY_ID_TAG = 'spoolmark:library-id='
 
 /** An entry as read, before sanitizeMyFilaments checks it. */
 export interface ForeignFilament {
@@ -22,6 +24,7 @@ export interface ForeignFilament {
   tdApprox?: boolean
   material?: string
   brand?: string
+  libraryId?: number
 }
 
 export interface ForeignRead {
@@ -89,7 +92,10 @@ function readHueForge(rows: Row[]): ForeignRead {
     if (!color) continue
     const tags = Array.isArray(r.Tags) ? r.Tags : []
     const td = tags.includes(NO_TD_TAG) ? undefined : positive(r.Transmissivity ?? r.TD)
-    const f = entry(text(r.Name), color, td, text(r.Type), text(r.Brand))
+    const material = tags.includes(NO_MATERIAL_TAG) ? '' : text(r.Type)
+    const f = entry(text(r.Name), color, td, material, text(r.Brand))
+    const library = tags.map(text).find((t) => t.startsWith(LIBRARY_ID_TAG))
+    if (library) f.libraryId = Number(library.slice(LIBRARY_ID_TAG.length))
     if (td !== undefined && tags.includes(APPROX_TD_TAG)) f.tdApprox = true
     filaments.push(f)
   }
@@ -191,6 +197,8 @@ export function serializeHueForge(list: readonly Filament[]): string {
     {
       Filaments: list.map((f) => {
         const tags = f.td == null ? [NO_TD_TAG] : f.tdApprox ? [APPROX_TD_TAG] : []
+        if (!f.material) tags.push(NO_MATERIAL_TAG)
+        if (f.libraryId != null) tags.push(`${LIBRARY_ID_TAG}${f.libraryId}`)
         return {
           Brand: f.brand ?? '',
           Color: f.color.toLowerCase(),
