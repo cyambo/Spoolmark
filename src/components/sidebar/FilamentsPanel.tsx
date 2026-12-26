@@ -25,6 +25,7 @@ import {
   type FilamentFile,
   serializeFilamentLibrary,
 } from '../../lib/filamentLibrary'
+import { loadTigerTagTables } from '../../lib/tigerTag'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
 import { ImportClashDialog, type PendingImport } from './ImportClashDialog'
@@ -279,8 +280,8 @@ export function FilamentSettings({
             : `${fileName} has no filaments to import`
         : dropped
           ? `Imported ${imported} of ${read.filaments.length} filaments (My filaments is full)`
-          : (read.kind === 'openprinttag'
-              ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
+          : (read.kind !== 'library'
+              ? `Imported ${read.filaments[0].name} from ${read.kind === 'flipper' ? 'a Flipper NFC file' : 'an OpenPrintTag file'} into My filaments`
               : `Imported ${spools(imported)} into My filaments`) + (skipped ? ` · ${skipped} skipped` : ''),
     )
   }
@@ -548,8 +549,12 @@ export function FilamentSettings({
           onImport: (file) => {
             void file
               .arrayBuffer()
-              .then((buffer) => {
-                const read = readFilamentFile(new Uint8Array(buffer))
+              .then(async (buffer) => {
+                // A Flipper's TigerTag file needs the registry's names, as a scan does.
+                const tigerTag = file.name.toLowerCase().endsWith('.nfc')
+                  ? await loadTigerTagTables().catch(() => undefined)
+                  : undefined
+                const read = readFilamentFile(new Uint8Array(buffer), { tigerTag })
                 const pending = { fileName: file.name, read }
                 const clashes = importClashes(store.myFilaments, read.filaments)
                 if (clashes.length) setImportAsk({ ...pending, clashes })
@@ -620,7 +625,7 @@ export function FilamentSettings({
                 disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
                 title={
                   serialOk
-                    ? 'Read a spool’s NFC tag (OpenSpool, TigerTag, Bambu Lab) with a PN532 reader'
+                    ? 'Read a spool’s NFC tag with a PN532 reader or a Flipper Zero'
                     : 'Scanning tags needs Chrome or Edge on desktop'
                 }
               >
@@ -654,11 +659,12 @@ export function FilamentSettings({
               <summary>Trouble reading tags?</summary>
               <p className="hint">
                 <strong>Scan tag (USB)</strong> needs a PN532 reader in its serial (HSU) mode (a
-                switch or jumpers on the board). The first scan asks for its USB port; then hold the
-                tag flat on the reader until the Scanned filament box opens. If no PN532 answers on a
-                port, the next scan asks for the port again. It reads OpenSpool, TigerTag and Bambu
-                Lab tags; Prusa's OpenPrintTag tags need another kind of reader, so Import… their
-                file in My filaments.
+                switch or jumpers on the board) or a Flipper Zero. The first scan asks for its USB
+                port; then hold the tag flat on the reader, or on the back of the Flipper, until the
+                Scanned filament box opens. If nothing answers on a port, the next scan asks for the
+                port again. A PN532 reads OpenSpool, TigerTag and Bambu Lab tags; a Flipper reads
+                OpenSpool, TigerTag and Prusa's OpenPrintTag tags. A Flipper needs an SD card, its
+                NFC app closed and qFlipper closed.
               </p>
             </details>
           )}

@@ -30,6 +30,8 @@ export interface BugReportInfo {
   td1s?: boolean
   /** Preferences › NFC tag reader; missing = off. */
   tagReader?: boolean
+  /** The reader last picked is a Flipper Zero rather than a PN532. */
+  tagReaderFlipper?: boolean
   /** Preferences › Google Fonts; missing = on. */
   googleFonts?: boolean
   /** The page is served through the offline copy (public/sw.js). */
@@ -49,7 +51,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Browser: ${info.userAgent}`,
     ...(info.desktop ? ['Desktop app: yes'] : []),
     ...(info.offlineCopy ? ['Offline copy: in use'] : []),
-    `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}, tag reader ${info.tagReader ? 'on' : 'off'}`,
+    `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}, tag reader ${info.tagReader ? (info.tagReaderFlipper ? 'on (Flipper)' : 'on') : 'off'}`,
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
     ...(info.hiddenSlicers?.length ? [`Hidden slicers: ${info.hiddenSlicers.join(', ')}`] : []),

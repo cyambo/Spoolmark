@@ -95,7 +95,7 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
             </label>
             <p className="hint">
               Shows <strong>Scan tag (USB)</strong> beside the TD-1 buttons, to read a spool's NFC tag
-              (OpenSpool, TigerTag or Bambu Lab) with a PN532 reader over USB.
+              with a PN532 reader or a Flipper Zero over USB.
               {isWebSerialSupported()
                 ? ''
                 : ' This browser can’t connect to USB devices: scanning needs Chrome or Edge on a desktop computer.'}

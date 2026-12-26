@@ -9,6 +9,7 @@ import { desktopBridge } from '../lib/desktopMenu'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { stickerHasRelief } from '../lib/stickerRelief'
+import { lastReaderWasFlipper } from '../lib/tagScanner'
 import { isWebSerialSupported } from '../lib/td1s'
 import {
   useGoogleFontsAllowed,
@@ -274,6 +275,7 @@ function SystemPanel({
             webSerial: isWebSerialSupported(),
             td1s,
             tagReader,
+            tagReaderFlipper: lastReaderWasFlipper(),
             googleFonts,
             hiddenSlicers,
             desktop: !!desktopBridge(),

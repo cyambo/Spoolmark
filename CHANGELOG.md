@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
 - **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images.
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).

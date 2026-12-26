@@ -119,7 +119,9 @@ work changes, start a new branch with a new name.
     are described in `docs/filament-library.md`.
   - Spool tags: **Scan tag (USB)** (beside the TD-1 buttons, shared through
     `useTagScan` in `sidebar/tagScanActions.ts`) reads a spool's NFC tag
-    with a PN532 reader over Web Serial. `tagScanner.ts` (the port), `pn532.ts` (the chip's
+    with a PN532 reader or a Flipper Zero over Web Serial. `flipperScanner.ts`
+    (the Flipper's command line), `flipperNfc.ts` (its `.nfc` files, also
+    read by Import…), `tagScanner.ts` (the port), `pn532.ts` (the chip's
     frames and commands), `tagReader.ts` (reading a tag into a `TagDump`),
     `spoolTags.ts` (which format it holds, as a filament) with `ndef.ts`,
     `tigerTag.ts` and `bambuTag.ts`. Tests run against the simulated reader

@@ -226,7 +226,7 @@ function TagReaderChoice() {
         <strong>I have an NFC tag reader</strong>
         <span className="hint">
           Shows <strong>Scan tag (USB)</strong> in the Filaments panel, to read a spool's tag
-          (OpenSpool, TigerTag or Bambu Lab) with a PN532 reader.
+          with a PN532 reader or a Flipper Zero.
           {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
           Preferences (File menu) can change it later.
         </span>

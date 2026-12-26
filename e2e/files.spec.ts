@@ -364,3 +364,32 @@ test('only one tab autosaves', async ({ context, page }) => {
   await expect(fourth.locator('.sidebar-left .meta', { hasText: 'gear' })).toBeVisible()
   await expect(fourth.getByText('Saved in this browser')).toBeVisible()
 })
+
+test('Import reads a Flipper Zero NFC file into My filaments', async ({ page }) => {
+  const errors = watchErrors(page)
+  // A Mifare Classic dump of a Bambu Lab spool, with only the blocks Spoolmark reads.
+  const hex = (bytes: number[]) =>
+    Array.from({ length: 16 }, (_, i) => (bytes[i] ?? 0).toString(16).padStart(2, '0')).join(' ')
+  const ascii = (s: string) => Array.from(Buffer.from(s))
+  const blocks: Record<number, number[]> = {
+    1: [...ascii('A00-K0'), 0, 0, ...ascii('GFA00')],
+    2: ascii('PLA'),
+    4: ascii('PLA Basic'),
+    5: [0x00, 0xae, 0x42, 0xff],
+  }
+  const file = [
+    'Filetype: Flipper NFC device',
+    'Version: 4',
+    'Device type: Mifare Classic',
+    'UID: 7A 11 22 33',
+    ...Array.from({ length: 64 }, (_, i) => `Block ${i}: ${hex(blocks[i] ?? [])}`),
+  ].join('\n')
+  await openApp(page)
+  const panel = page.locator('[data-panel="filaments"]')
+  await panel.getByRole('button', { name: 'My filaments (0)…' }).click()
+  await panel
+    .locator('input[type="file"][accept*=".nfc"]')
+    .setInputFiles({ name: 'spool.nfc', mimeType: 'application/octet-stream', buffer: Buffer.from(file) })
+  await expect(page.locator('p.status')).toContainText('Imported Bambu Lab PLA Basic #00AE42 from a Flipper NFC file')
+  expect(errors).toEqual([])
+})

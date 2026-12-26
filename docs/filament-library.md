@@ -69,6 +69,15 @@ Schema (draft 2020-12) for the file. It takes the filament entry from
 [`project-format.schema.json`](project-format.schema.json), so load both. As
 with projects, it checks what a writer writes; readers are more forgiving.
 
+## Flipper Zero NFC files
+
+**Import…** also reads the `.nfc` file a Flipper Zero saves for a spool's tag
+(`src/lib/flipperNfc.ts`), and adds that spool. The `Device type` line says
+what is read: `NTAG/Ultralight` pages (OpenSpool, TigerTag, or an OpenPrintTag
+record), the `Data Content` of a `SLIX` or `ISO15693-3` tag (OpenPrintTag), or
+`Mifare Classic` blocks (Bambu Lab, when the Flipper could unlock them).
+Spoolmark doesn't write these files.
+
 ## OpenPrintTag
 
 [OpenPrintTag](https://specs.openprinttag.org) is an open standard (MIT,

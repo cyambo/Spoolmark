@@ -62,6 +62,7 @@ assert.match(bugReportDiagnostics({ ...info, googleFonts: false }), /Google Font
 assert.match(diag, /Web Serial: yes, TD-1S off, tag reader off/)
 assert.match(bugReportDiagnostics({ ...info, td1s: true }), /Web Serial: yes, TD-1S on/)
 assert.match(bugReportDiagnostics({ ...info, tagReader: true }), /TD-1S off, tag reader on/)
+assert.match(bugReportDiagnostics({ ...info, tagReader: true, tagReaderFlipper: true }), /tag reader on \(Flipper\)/)
 
 // Hidden slicers only when there are some.
 assert.doesNotMatch(diag, /Hidden slicers/)

@@ -1,10 +1,14 @@
 /**
- * Scanning a spool's NFC tag with a PN532 reader over Web Serial (desktop
- * Chrome and Edge). The reader is a "PN532 USB" board, or a PN532 module on a
- * USB-serial adapter, set to its serial (HSU) mode: it shows up as a serial
- * port at 115200 baud. Nothing leaves the browser: the tag is read and parsed
- * here (tagReader.ts, spoolTags.ts).
+ * Scanning a spool's NFC tag over Web Serial (desktop Chrome and Edge), with
+ * one of two readers, told apart by the port's USB ids:
+ *
+ * - A PN532: a "PN532 USB" board, or a PN532 module on a USB-serial adapter,
+ *   set to its serial (HSU) mode at 115200 baud (tagReader.ts).
+ * - A Flipper Zero, through its command line (flipperScanner.ts).
+ *
+ * Nothing leaves the browser: the tag is read and parsed here (spoolTags.ts).
  */
+import { isFlipperPort, readFlipperTag } from './flipperScanner'
 import { Pn532, type ByteLink } from './pn532'
 import { readSpoolTag, type ReadTagOptions } from './tagReader'
 import type { TagDump } from './spoolTags'
@@ -77,6 +81,12 @@ export async function acquireTagReaderPort(options: { forcePrompt?: boolean } = 
   return port
 }
 
+/** Whether the reader picked last time is a Flipper Zero (for bug reports). */
+export function lastReaderWasFlipper(storage = globalThis.localStorage): boolean {
+  const ids = rememberedIds(storage)
+  return !!ids && isFlipperPort({ getInfo: () => ids })
+}
+
 /** Forget the reused port, so the next scan asks which port the reader is on. */
 export function forgetTagReaderPort() {
   pickedPort = null
@@ -145,7 +155,7 @@ export function serialLink(
   }
 }
 
-/** Open the port, read one tag through the PN532 on it and close the port again. */
+/** Open the port, read one tag with the reader on it and close the port again. */
 export async function scanTagOnPort(port: SerialPort, options: ReadTagOptions = {}): Promise<TagDump> {
   try {
     await port.open({ baudRate: PN532_BAUD })
@@ -161,11 +171,15 @@ export async function scanTagOnPort(port: SerialPort, options: ReadTagOptions = 
     await port.close().catch(() => {})
     throw new Error('The tag reader’s USB port can’t be read')
   }
+  const flipper = isFlipperPort(port)
+  // The Flipper starts its command line when DTR goes on.
+  if (flipper) await port.setSignals?.({ dataTerminalReady: true }).catch(() => {})
   const link = serialLink(readable.getReader(), writable.getWriter())
   // Cancel the read in flight at once, so a cancel doesn't wait for the chip's timeout.
   const onAbort = () => void link.release()
   options.signal?.addEventListener('abort', onAbort, { once: true })
   try {
+    if (flipper) return await readFlipperTag(link, options)
     return await readSpoolTag(new Pn532(link, options.signal), options)
   } catch (err) {
     if (options.signal?.aborted) {

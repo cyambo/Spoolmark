@@ -191,7 +191,7 @@ export function MyFilamentsPicker({
                 type="button"
                 className="btn ghost"
                 onClick={() => fileRef.current?.click()}
-                title="Add filaments from a filament library file (.json) or an OpenPrintTag file (.bin)"
+                title="Add filaments from a filament library file (.json), an OpenPrintTag file (.bin) or a Flipper Zero NFC file (.nfc)"
               >
                 Import…
               </button>

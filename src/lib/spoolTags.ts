@@ -2,7 +2,7 @@
  * What a filament spool's NFC tag says, as a filament for My filaments. The
  * tag scanner (tagScanner.ts) reads a tag's memory into a TagDump; this
  * module works out which format it holds and maps it onto Spoolmark's
- * filament fields:
+ * filament fields. A Flipper Zero's reads come through flipperNfc.ts:
  *
  * - OpenSpool: an NDEF record of type application/json on an NTAG
  *   (https://github.com/spuder/OpenSpool).
@@ -10,7 +10,7 @@
  * - Bambu Lab: MIFARE Classic 1K blocks (bambuTag.ts).
  * - OpenPrintTag: its NDEF record, when one is on a tag the reader can read
  *   (openPrintTag.ts). Prusa's own OpenPrintTag spools use ISO 15693 tags,
- *   which a PN532 reader can't read; their files still come in through Import.
+ *   which a Flipper Zero reads and a PN532 reader can't.
  *
  * README's "Scan a spool's tag" note lists which fields are kept.
  */
@@ -26,6 +26,8 @@ export type TagDump =
   | { kind: 'ntag'; uid: Uint8Array; memory: Uint8Array }
   /** A MIFARE Classic tag: its blocks from block 0 (sector trailers as read). */
   | { kind: 'mifare-classic'; uid: Uint8Array; blocks: Uint8Array }
+  /** An ISO 15693 (NFC-V) tag's memory from block 0, which only a Flipper reads here. */
+  | { kind: 'nfcv'; uid: Uint8Array; memory: Uint8Array }
 
 export type SpoolTagFormat = 'OpenSpool' | 'TigerTag' | 'TigerTag+' | 'Bambu Lab' | 'OpenPrintTag'
 
@@ -144,6 +146,10 @@ export function dumpIsTigerTag(dump: TagDump): boolean {
 /** What a scanned tag holds, as a filament. Throws SpoolTagError with a message for the user. */
 export function spoolFromDump(dump: TagDump, options: { tigerTag?: TigerTagTables } = {}): ScannedSpool {
   if (dump.kind === 'mifare-classic') return bambuToSpool(dump.blocks)
+  if (dump.kind === 'nfcv') {
+    const { id: _id, ...filament } = openPrintTagToFilament(dump.memory)
+    return { format: 'OpenPrintTag', filament, notes: [] }
+  }
 
   if (dumpIsTigerTag(dump)) return tigerTagToSpool(dump.memory.subarray(16), options.tigerTag)
   const message = type2NdefMessage(dump.memory)

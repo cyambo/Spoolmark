@@ -2,6 +2,9 @@ import type { Filament } from '../types'
 import { filamentToJson } from './projectFile'
 import { sanitizeMyFilaments, type MyFilament } from './myFilaments'
 import { openPrintTagToFilament } from './openPrintTag'
+import { isFlipperNfc, parseFlipperNfc } from './flipperNfc'
+import { spoolFromDump } from './spoolTags'
+import type { TigerTagTables } from './tigerTag'
 
 /**
  * Filament library files: My filaments as a file, to move them to another
@@ -10,8 +13,9 @@ import { openPrintTagToFilament } from './openPrintTag'
  * TD and every other field survive. docs/filament-library.md is the spec and
  * docs/filament-library.schema.json its schema.
  *
- * Import also reads a single spool's OpenPrintTag file (openPrintTag.ts), and
- * the `my-filaments` files Spoolmark exported before this format.
+ * Import also reads a single spool's OpenPrintTag file (openPrintTag.ts) or
+ * Flipper Zero NFC file (flipperNfc.ts), and the `my-filaments` files
+ * Spoolmark exported before this format.
  */
 export const LIBRARY_FORMAT = 'spoolmark-filaments'
 export const LIBRARY_VERSION = '1.0'
@@ -21,7 +25,7 @@ export const LIBRARY_MIME = 'application/json'
 /** What Export names the file. */
 export const LIBRARY_FILE_NAME = 'my-filaments.json'
 /** What the Import button offers to open. */
-export const FILAMENT_FILE_ACCEPT = '.json,application/json,.bin,application/octet-stream'
+export const FILAMENT_FILE_ACCEPT = '.json,application/json,.bin,application/octet-stream,.nfc'
 
 /** The library in file form. */
 export function filamentLibraryToJson(list: readonly Filament[]): Record<string, unknown> {
@@ -62,13 +66,15 @@ export function parseFilamentLibrary(value: unknown): MyFilament[] {
 export type FilamentFile =
   | { kind: 'library'; filaments: MyFilament[] }
   | { kind: 'openprinttag'; filaments: [MyFilament] }
+  | { kind: 'flipper'; filaments: [MyFilament] }
 
 /**
- * Read a file picked with Import…: a filament library (JSON) or one spool's
- * OpenPrintTag file (binary). Throws with a message for the user when it is
- * neither.
+ * Read a file picked with Import…: a filament library (JSON), one spool's
+ * OpenPrintTag file (binary) or a Flipper Zero's NFC file. `tigerTag` names
+ * a TigerTag's material and brand. Throws with a message for the user when it
+ * is none of these.
  */
-export function readFilamentFile(bytes: Uint8Array): FilamentFile {
+export function readFilamentFile(bytes: Uint8Array, options: { tigerTag?: TigerTagTables } = {}): FilamentFile {
   // JSON starts with { or [ (after any byte-order mark or white space); a tag never does.
   const text = new TextDecoder().decode(bytes.subarray(0, 64)).replace(/^\uFEFF/, '').trimStart()
   if (text.startsWith('{') || text.startsWith('[')) {
@@ -79,6 +85,12 @@ export function readFilamentFile(bytes: Uint8Array): FilamentFile {
       throw new Error('Not a Spoolmark filament library (the JSON is damaged)')
     }
     return { kind: 'library', filaments: parseFilamentLibrary(value) }
+  }
+  if (isFlipperNfc(text)) {
+    const { filament } = spoolFromDump(parseFlipperNfc(new TextDecoder().decode(bytes)), options)
+    const [entry] = sanitizeMyFilaments([{ ...filament, id: crypto.randomUUID() }])
+    if (!entry) throw new Error('This Flipper file has no usable filament')
+    return { kind: 'flipper', filaments: [entry] }
   }
   const filament = openPrintTagToFilament(bytes)
   const [entry] = sanitizeMyFilaments([filament])
