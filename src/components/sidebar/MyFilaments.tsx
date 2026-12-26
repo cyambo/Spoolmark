@@ -31,6 +31,7 @@ type Manage = {
   onRemove: (entry: MyFilament) => void
   /** Download the whole list as a filament library file. */
   onExport: () => void
+  onExportHueForge: () => void
   /** Download one entry as an OpenPrintTag file. */
   onExportTag: (entry: MyFilament) => void
   /** Read a filament library or OpenPrintTag file into the list. */
@@ -191,9 +192,18 @@ export function MyFilamentsPicker({
                 type="button"
                 className="btn ghost"
                 onClick={() => fileRef.current?.click()}
-                title="Add filaments from a filament library file (.json) or an OpenPrintTag file (.bin)"
+                title="Add filaments from a Spoolmark, HueForge or Spoolman file, or an OpenPrintTag file (.bin)"
               >
                 Import…
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!entries.length}
+                onClick={manage.onExportHueForge}
+                title="Save My filaments as a HueForge filament library (.json)"
+              >
+                Export for HueForge…
               </button>
               <input
                 ref={fileRef}
