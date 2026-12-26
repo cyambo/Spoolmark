@@ -12,7 +12,7 @@
  *    the sheet hardly stretches, and creases where there is too much of it.
  * 3. Look each grid point of the sticker up in that 2D patch.
  *
- * Nothing is sampled by rays, so there are no cracks to fall through.
+ * Grid points aren't found by rays, so there are no cracks to fall through.
  *
  * In the wrap a mesh vertex can appear twice. When the sheet has gone all the
  * way round a part, the two are two layers of vinyl (a lap). Where it meets
@@ -21,6 +21,7 @@
  */
 import * as THREE from 'three'
 import { localSurface, type LocalSurface } from './localSurface'
+import { COS_FOLD, type PartSides } from './partSides'
 import type { SurfaceGraph } from './surfaceGraph'
 
 export type PatchFrame = {
@@ -45,10 +46,6 @@ export type SurfacePatch = {
   xyz: Float64Array
 }
 
-/** Two faces turned this far apart are the two sides of a part. */
-export const FOLD_BACK_DEG = 120
-/** A part no thicker than this (mm) is thin: a wrap stops at its rim. */
-export const THIN_MM = 3
 /**
  * With "Don't wrap to back", a stretch turned away from the front is still
  * covered when it is no wider than this (mm): a groove's undercut, or the
@@ -61,13 +58,10 @@ export const FRONT_RIM_MM = 4
  * edges (lettering, ridges, ribs) are draped over.
  */
 export const RIM_HEIGHT_MM = 3
-/** Directions a part's side is measured in. */
-const SIDE_WAYS = 12
 /** How far the surface must turn over that edge, within RIM_WINDOW_MM. */
 export const RIM_TURN_DEG = 30
 const RIM_WINDOW_MM = 3
 
-const COS_FOLD = Math.cos((FOLD_BACK_DEG * Math.PI) / 180)
 const RIM_TURN = (RIM_TURN_DEG * Math.PI) / 180
 
 /** Two normals that round to the same quarter steps differ by less than this. */
@@ -262,6 +256,8 @@ type Grown = {
   bent: number
   /** Turned away from the front, with "Don't wrap to back" on. */
   back: boolean
+  /** The last triangle before this one on a side of a plate, once asked (`plateBefore`). */
+  plate?: Grown | null
 }
 
 const edgeKey = (a: number, b: number) => Math.min(a, b) * 0x4000000 + Math.max(a, b)
@@ -309,8 +305,6 @@ function segmentGap(uv: number[], a: [number, number], b: [number, number]): num
   return Math.min(toSegment(a[0], b[0], b[1]), toSegment(a[1], b[0], b[1]), toSegment(b[0], a[0], a[1]), toSegment(b[1], a[0], a[1]))
 }
 
-const unit = (a: V3): V3 => scaled(a, 1 / (len(a) || 1))
-
 /** The rotation taking unit vector a to b, as axis × angle. */
 function rotationBetween(a: V3, b: V3): V3 {
   const c = cross(a, b)
@@ -324,11 +318,8 @@ export type WrapOptions = {
   /** "Don't wrap to back". */
   frontOnly: boolean
   margin: number
-  /**
-   * What a ray going straight into the model from a point on `face` comes out
-   * through, and how far in: the thickness there. Null when it never comes out.
-   */
-  through: (point: V3, inward: V3) => { face: number; mm: number } | null
+  /** Where the model is thin. */
+  sides: PartSides
 }
 
 /** Times the sheet is grown on after relaxing pulled its edge inside the sticker. */
@@ -373,7 +364,7 @@ export function wrapPatch(
   const furthest = reach * (1 + MAX_GIVE)
   const at: V3 = [frame.origin.x, frame.origin.y, frame.origin.z]
   const local = localSurface(graph, anchor, at, furthest, reach * PIECE)
-  const sheet = new Sheet(graph, local, frame, options)
+  const sheet = new Sheet(local, frame, options)
   let ring = reach * FIRST_RING
   for (; ring < furthest; ring *= RING_GROWTH) {
     sheet.grow(ring)
@@ -388,12 +379,10 @@ export function wrapPatch(
 
 /** The wrap's sheet while it is being laid. */
 class Sheet {
-  /** The whole model. */
-  private readonly model: SurfaceGraph
   /** The surface around the click, in pieces: what the sheet is laid on. */
   private readonly graph: LocalSurface
   private readonly frontOnly: boolean
-  private readonly through: WrapOptions['through']
+  private readonly sides: PartSides
   private readonly halfW: number
   private readonly halfH: number
   private readonly origin: V3
@@ -417,14 +406,15 @@ class Sheet {
   private shape = new SheetShape()
   /** The pieces of surface the sheet covers, with its triangles (one per layer) that do. */
   private layers = new Map<number, number[]>()
+  /** What `behind` and `isPlate` found, by piece. */
+  private behindPiece = new Map<number, number>()
+  private platePiece = new Map<number, boolean>()
   /** The model's faces the sheet covers any of. */
   private covered = new Set<number>()
   /** Patch triangles on each patch edge: a sheet has two sides to an edge. */
   private onEdge = new Map<number, number>()
   /** The ways the covered faces face, one of each about FACING_SLACK apart. */
   private facings = new Map<number, V3>()
-  /** What isBroad found, by face. */
-  private broad = new Map<number, boolean>()
   /** The edges the sheet turned away from the front at. */
   private turns: [number, number][] = []
   /** Triangles by where in the sheet they lie. */
@@ -435,12 +425,11 @@ class Sheet {
   /** Edges whose next triangle lay off the sticker: tried again after relaxing. */
   private parked: number[] = []
 
-  constructor(model: SurfaceGraph, graph: LocalSurface, frame: PatchFrame, options: WrapOptions) {
+  constructor(graph: LocalSurface, frame: PatchFrame, options: WrapOptions) {
     const anchor = graph.start
-    this.model = model
     this.graph = graph
     this.frontOnly = options.frontOnly
-    this.through = options.through
+    this.sides = options.sides
     this.halfW = frame.width / 2 + options.margin
     this.halfH = frame.height / 2 + options.margin
     this.origin = [frame.origin.x, frame.origin.y, frame.origin.z]
@@ -606,7 +595,7 @@ class Sheet {
       this.parked.push(item)
       return
     }
-    if (area && (this.thinRim(from, g, normal, pa, pb, pw) || this.overRim(t, k, normal, pa, pb))) return
+    if (area && (this.thinRim(from, g, normal, pa) || this.overRim(t, k, normal, pa, pb))) return
     // One surface to a place: where the sheet already lies, there is no room.
     // And no part of a sheet can be further from the click than it is within
     // the sheet; one that is got there by a detour round a seam.
@@ -702,99 +691,68 @@ class Sheet {
   }
 
   /**
-   * The rim of a thin part (a nail, a plate, a fin): past the edge the model
-   * is only THIN_MM through, and the sheet already covers the other side.
-   * Going on would fold it back over itself. That takes a part with two broad
-   * sides. A low rib, or the lip under a molding, is as thin, but a side of
-   * it soon ends on the part it stands on: the sheet is draped over it.
+   * The rim of a plate (a fin, a nail's head): past the edge the model is only
+   * THIN_MM through, and the sheet already lies on the other side. Going on
+   * would fold it back over itself. A low rib, or the lip of a molding, is as
+   * thin, but only for a little way: the sheet is draped over it.
    */
-  private thinRim(from: Grown, g: number, normal: V3, pa: V3, pb: V3, pw: V3): boolean {
-    const mid = scaled(plus(pa, pb), 0.5)
-    let opposite = -1
+  private thinRim(from: Grown, g: number, normal: V3, pa: V3): boolean {
     if (dot(from.normal, normal) < COS_FOLD) {
-      if (dot(sub(centroid(this.graph, from.face), pa), normal) < 0) opposite = this.sourceOf(from.face)
-    } else if (this.facesAway(normal)) {
-      // Just inside g from the edge: a long triangle's middle may be far away.
-      const into = sub(pw, mid)
-      const step = Math.min(0.25, 0.1 / Math.max(len(into), 1e-9))
-      const hit = this.through(plus(mid, scaled(into, step)), scaled(normal, -1))
-      const far = hit && hit.mm <= THIN_MM && this.covered.has(hit.face) ? normalOf(this.model, hit.face) : null
-      if (far && dot(far, normal) < COS_FOLD) opposite = hit!.face
+      // Straight from one side to the other, over a sharp edge.
+      if (dot(sub(centroid(this.graph, from.face), pa), normal) >= 0) return false
+    } else {
+      if (!this.facesAway(normal)) return false
+      const behind = this.behind(g, normal)
+      if (behind < 0 || !this.isPlate(g, normal)) return false
+      if (!this.covered.has(behind)) {
+        // Out of a hole, the sheet can come to the far side where it doesn't
+        // cover the near one: past the hole, say. It still came from there.
+        const before = this.plateBefore(from)
+        if (!before || dot(before.normal, normal) >= COS_FOLD) return false
+      }
     }
-    if (opposite < 0) return false
-    return this.isBroad(opposite, normal, mid) && this.isBroad(this.sourceOf(g), normalOf(this.model, opposite)!, mid)
+    return this.isPlate(g, normal)
+  }
+
+  /** The model's face close behind a piece, or −1. */
+  private behind(piece: number, normal: V3): number {
+    if (!this.graph.source) return this.sides.behind(piece)
+    // A face laid in pieces may be thin at one end only: look behind this one.
+    let face = this.behindPiece.get(piece)
+    if (face === undefined) {
+      face = this.sides.behindPoint(centroid(this.graph, piece), normal)
+      this.behindPiece.set(piece, face)
+    }
+    return face
+  }
+
+  private isPlate(piece: number, normal: V3): boolean {
+    if (!this.graph.source) return this.sides.isPlate(piece)
+    let plate = this.platePiece.get(piece)
+    if (plate === undefined) {
+      plate = this.sides.isPlateAt(this.sourceOf(piece), centroid(this.graph, piece), normal)
+      this.platePiece.set(piece, plate)
+    }
+    return plate
+  }
+
+  /** The last the sheet lay on a side of a plate before it came to `t`, over a rim or through a hole. */
+  private plateBefore(t: Grown): Grown | null {
+    // Kept with every triangle on the way, or each would walk back to the click.
+    const way: Grown[] = []
+    let at: Grown | null = t
+    while (at && at.plate === undefined && !this.isPlate(at.face, at.normal)) {
+      way.push(at)
+      at = this.grown[at.parent] ?? null
+    }
+    const found = at && at.plate !== undefined ? at.plate : at
+    for (const w of way) w.plate = found
+    return found
   }
 
   /** Whether the sheet covers anything turned about FOLD_BACK_DEG or more from `normal`. */
   private facesAway(normal: V3): boolean {
     for (const n of this.facings.values()) if (dot(n, normal) < COS_FOLD + FACING_SLACK) return true
-    return false
-  }
-
-  /**
-   * Whether the side of a part facing away from `normal`, around `at` on its
-   * face `start`, is RIM_HEIGHT_MM or more across whichever way it is
-   * measured. A rib's side is long, but no higher than the rib.
-   */
-  private isBroad(start: number, normal: V3, at: V3): boolean {
-    let broad = this.broad.get(start)
-    if (broad === undefined) {
-      broad = this.measureBroad(start, normal, at)
-      this.broad.set(start, broad)
-    }
-    return broad
-  }
-
-  private measureBroad(start: number, normal: V3, at: V3): boolean {
-    const graph = this.model
-    const x = unit(cross(normal, Math.abs(normal[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]))
-    const y = cross(normal, x)
-    // Way i of SIDE_WAYS over half a turn, and how far the side reaches along it.
-    const ways = new Float64Array(SIDE_WAYS * 3)
-    for (let i = 0; i < SIDE_WAYS; i++) {
-      const angle = (i * Math.PI) / SIDE_WAYS
-      ways.set(plus(scaled(x, Math.cos(angle)), scaled(y, Math.sin(angle))), i * 3)
-    }
-    const lo = new Float64Array(SIDE_WAYS).fill(Infinity)
-    const hi = new Float64Array(SIDE_WAYS).fill(-Infinity)
-    const { cornerPos, neighbor } = graph
-    const seen = new Set([start])
-    const queue = [start]
-    for (let i = 0; i < queue.length; i++) {
-      const f = queue[i]!
-      const n = normalOf(graph, f)
-      if (n && dot(n, normal) >= COS_FOLD) continue
-      // Only the part around here: the side may run on for a long way.
-      let near = true
-      for (let axis = 0; axis < 3 && near; axis++) {
-        const o = f * 9 + axis
-        const p = cornerPos[o]! - at[axis]!
-        const q = cornerPos[o + 3]! - at[axis]!
-        const r = cornerPos[o + 6]! - at[axis]!
-        near = Math.min(p, q, r) <= RIM_HEIGHT_MM && Math.max(p, q, r) >= -RIM_HEIGHT_MM
-      }
-      if (!near) continue
-      let wide = true
-      for (let w = 0; w < SIDE_WAYS; w++) {
-        for (let o = f * 9; o < f * 9 + 9; o += 3) {
-          const d =
-            (cornerPos[o]! - at[0]) * ways[w * 3]! +
-            (cornerPos[o + 1]! - at[1]) * ways[w * 3 + 1]! +
-            (cornerPos[o + 2]! - at[2]) * ways[w * 3 + 2]!
-          if (d < lo[w]!) lo[w] = d
-          if (d > hi[w]!) hi[w] = d
-        }
-        if (hi[w]! - lo[w]! < RIM_HEIGHT_MM) wide = false
-      }
-      if (wide) return true
-      for (let k = 0; k < 3; k++) {
-        const g = neighbor[f * 3 + k]!
-        if (g >= 0 && !seen.has(g)) {
-          seen.add(g)
-          queue.push(g)
-        }
-      }
-    }
     return false
   }
 

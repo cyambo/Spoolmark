@@ -9,7 +9,7 @@
  * unit tests build them in memory.
  */
 import * as THREE from 'three'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export interface TestModel {
   /** File name without extension. */
@@ -163,6 +163,17 @@ function ribbedBlock() {
   return new THREE.ExtrudeGeometry(s, { depth: 30, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 15, 0)
 }
 
+/** A figure built as people model them: a ball, an arm and a foot stuck into a body. */
+function overlappingBodies(): THREE.BufferGeometry {
+  const parts = [
+    new THREE.CylinderGeometry(10, 12, 30, 64).rotateX(Math.PI / 2),
+    new THREE.SphereGeometry(11, 48, 32).translate(0, 0, 20),
+    new THREE.CapsuleGeometry(3.5, 18, 12, 32).rotateZ(Math.PI / 2.6).translate(13, 0, 6),
+    new THREE.BoxGeometry(30, 30, 6).translate(0, 0, -15),
+  ].map((g) => (g.index ? g.toNonIndexed() : g))
+  return mergeGeometries(parts)!
+}
+
 export const TEST_MODELS: TestModel[] = [
   { name: 'thin_plate', note: '1.2 mm plate with through-holes', build: () => finish(thinPlate()), closed: true },
   { name: 'nail', note: 'small, thin, round', build: () => finish(nail()), closed: true },
@@ -171,6 +182,12 @@ export const TEST_MODELS: TestModel[] = [
   { name: 'open_bowl', note: 'open, zero-thickness mesh', build: () => finish(openBowl()), closed: false },
   { name: 'tiny_cube', note: 'smaller than the sticker', build: () => finish(tinyCube()), closed: true },
   { name: 'huge_block', note: '300 mm: the sticker is a speck', build: () => finish(hugeBlock()), closed: true },
+  {
+    name: 'overlapping_bodies',
+    note: 'separate closed bodies pushed into each other, never joined',
+    build: () => finish(overlappingBodies()),
+    closed: true,
+  },
   { name: 'ribbed_block', note: 'ribs near the cell size', build: () => finish(ribbedBlock()), closed: true },
 ]
 

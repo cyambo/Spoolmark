@@ -124,6 +124,32 @@ export function localSurface(graph: SurfaceGraph, face: number, at: P3, reach: n
     }
     return m
   }
+  /** The points an edge ends up with, from a to b. */
+  const chain = (a: number, b: number): number[] => {
+    const m = middle(a, b)
+    return m < 0 ? [a, b] : [...chain(a, m), ...chain(m, b).slice(1)]
+  }
+  /**
+   * A needle (a, b, c with only ca short enough) is cut into rungs from one
+   * long edge to the other. Halving it would leave a long diagonal each time,
+   * to be halved in turn, and a tall cylinder would end up in crumbs.
+   */
+  const ladder = (a: number, b: number, c: number, out: (...ids: number[]) => void) => {
+    const left = chain(a, b)
+    const right = chain(c, b)
+    let i = 0
+    let j = 0
+    for (;;) {
+      const [p, q] = [left[i]!, right[j]!]
+      const [up, over] = [left[i + 1]!, right[j + 1]!]
+      if (up === b && over === b) return out(p, b, q)
+      const first = over === b || (up !== b && gap2(points[up]!, points[q]!) <= gap2(points[p]!, points[over]!))
+      if (first) out(p, up, q)
+      else out(p, over, q)
+      if (first) i++
+      else j++
+    }
+  }
   // Whether an edge is cut never changes, so a triangle left whole is done.
   const done: number[] = []
   const doneSource: number[] = []
@@ -150,7 +176,12 @@ export function localSurface(graph: SurfaceGraph, face: number, at: P3, reach: n
       if (cuts === 2) k = (m.findIndex((x) => x < 0) + 1) % 3
       const [a, b, c] = [v[k]!, v[(k + 1) % 3]!, v[(k + 2) % 3]!]
       const [ab, bc, ca] = [m[k]!, m[(k + 1) % 3]!, m[(k + 2) % 3]!]
-      if (cuts === 1) out(from, a, ab, c, ab, b, c)
+      if (cuts === 2 && gap2(points[c]!, points[a]!) <= size2) {
+        ladder(a, b, c, (...ids) => {
+          done.push(...ids)
+          doneSource.push(from)
+        })
+      } else if (cuts === 1) out(from, a, ab, c, ab, b, c)
       else if (cuts === 3) out(from, a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca)
       // The four-sided rest is halved along its shorter diagonal.
       else if (gap2(points[a]!, points[bc]!) < gap2(points[ab]!, points[c]!)) out(from, ab, b, bc, a, ab, bc, a, bc, c)

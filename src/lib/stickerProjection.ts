@@ -6,6 +6,7 @@ import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { ensureBoundsTree } from './boundsTree'
 import { cacheRoom } from './cacheRoom'
 import { stickerSurface } from './outerSurface'
+import { partSides } from './partSides'
 import { surfaceGraph } from './surfaceGraph'
 import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
 import {
@@ -224,17 +225,10 @@ export function projectStickerField(
   frame.origin.copy(anchor.point)
 
   const graph = surfaceGraph(bvh)
-  const inward = new THREE.Ray()
-  const through = (p: [number, number, number], dir: [number, number, number]) => {
-    inward.direction.set(...dir)
-    inward.origin.set(...p).addScaledVector(inward.direction, 1e-4)
-    const hit = bvh.raycastFirst(inward, THREE.BackSide)
-    return hit?.faceIndex != null ? { face: hit.faceIndex, mm: hit.distance } : null
-  }
   // A cell past the sticker's edge, so its outermost grid points are inside.
   const patch =
     mapping === 'wrap'
-      ? wrapPatch(graph, anchor.face, frame, { frontOnly: !!target.noWrapBack, margin: cell, through })
+      ? wrapPatch(graph, anchor.face, frame, { frontOnly: !!target.noWrapBack, margin: cell, sides: partSides(graph, bvh) })
       : projectPatch(graph, anchor.face, frame, wrapDeg, cell)
   const index = indexPatch(patch, frame.width, frame.height, cell * 4)
 

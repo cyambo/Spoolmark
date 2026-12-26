@@ -92,7 +92,8 @@ work changes, start a new branch with a new name.
   - Placing: `stickerProjection.ts` (the shared cell field),
     `surfacePatch.ts` (Project and Wrap: which triangles a sticker lies on,
     and where on it each one goes), `localSurface.ts` (splits big triangles
-    for Wrap), `outerSurface.ts` (overlapping bodies joined into the surface
+    for Wrap), `partSides.ts` (where a part is a plate, whose rim stops a Wrap,
+    and not a rib or a lip), `outerSurface.ts` (overlapping bodies joined into the surface
     stickers lie on; prepare it before projecting on a new model),
     `surfaceGraph.ts` (which faces touch), `stickerFrame.ts` (On top / Flush
     heights).

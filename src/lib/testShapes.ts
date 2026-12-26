@@ -184,6 +184,44 @@ export const TEST_SHAPES: TestShape[] = [
       return seat(Manifold.hull(points).scale(30 / Math.hypot(1, t)))
     },
   },
+  {
+    name: 'undercut-grooves',
+    tests: 'Grooves wider below than at the surface, as between the folds of a brain: walls that face away',
+    genus: 0,
+    build: ({ Manifold, CrossSection }) => {
+      // A slot 1.5 mm wide that opens into a 4 mm round channel.
+      const slot = CrossSection.square([1.5, 8], true).translate([0, 1]).add(CrossSection.circle(2, 32).translate([0, -3]))
+      const channels = [-18, -9, 0, 9, 18].map((x) => slot.extrude(60, 0, 0, [1, 1], true).rotate([90, 0, 0]).translate([x, 0, 7]))
+      return seat(Manifold.cube([50, 40, 20], true).subtract(Manifold.union(channels)))
+    },
+  },
+  {
+    name: 'eaves',
+    tests: 'A roof reaching out over walls, and a room with a window: surfaces behind and below others',
+    genus: 1,
+    build: ({ Manifold }) => {
+      const base = Manifold.cube([60, 50, 4], true)
+      const walls = Manifold.cube([30, 24, 22], true).translate([0, 0, 12])
+      const room = Manifold.cube([26, 20, 18], true).translate([0, 0, 12])
+      const windows = Manifold.cube([12, 60, 9], true).translate([0, 0, 13])
+      const roof = Manifold.cube([42, 36, 2.5], true).translate([0, 0, 24])
+      return seat(base.add(walls).subtract(room).subtract(windows).add(roof))
+    },
+  },
+  {
+    name: 'molding',
+    tests: 'A post with a stepped band, a fine lip and raised lettering-like bars: small steps to drape over',
+    genus: 0,
+    build: ({ Manifold }) => {
+      const parts = [
+        Manifold.cylinder(40, 14, 14, 96),
+        Manifold.cylinder(5, 14.6, 14.6, 96).translate([0, 0, 18]),
+        Manifold.cylinder(2, 15.4, 15.4, 96).translate([0, 0, 21]),
+        ...[0, 1, 2, 3].map((i) => Manifold.cube([1, 4, 8], true).translate([13.5, 0, 9]).rotate([0, 0, i * 9])),
+      ]
+      return seat(Manifold.union(parts))
+    },
+  },
 ]
 
 /** Manifold solid → indexed three.js geometry with vertex normals. */

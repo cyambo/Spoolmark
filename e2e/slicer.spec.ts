@@ -211,7 +211,7 @@ test.describe('slicer', () => {
     expect(errors).toEqual([])
   })
 
-  for (const model of ['thin_plate', 'gear', 'noisy_sphere', 'huge_block', 'ribbed_block', 'tiny_cube']) {
+  for (const model of ['thin_plate', 'gear', 'noisy_sphere', 'huge_block', 'ribbed_block', 'tiny_cube', 'overlapping_bodies']) {
     test(`${model} wrap on top`, async ({ page }) => {
       const errors = await setUp(page, `testdata/fixtures/models/${model}.stl`)
       // Off center first: the plate and the gear have holes in the middle.

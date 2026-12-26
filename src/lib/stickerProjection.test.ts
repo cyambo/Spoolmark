@@ -10,6 +10,8 @@ import {
   stickerProjectionRes,
   projectionFrame,
 } from './stickerProjection'
+import { ensureBoundsTree } from './boundsTree'
+import { TEST_MODELS } from './testModels'
 import { twistedSpiralCylinder } from './sampleSpiral'
 
 function cube() {
@@ -550,7 +552,42 @@ function testClickInsideAHollowStaysInside() {
   for (const h of field.hits) assert.ok(!h || Math.abs(h.point.y + 8) < 0.01, `left the floor: ${h?.point.toArray()}`)
 }
 
+/**
+ * Down a hole in a thin plate, round its wall and out at the bottom past the
+ * hole: a wrap must not end up on the underside. There it would take the place
+ * of the plate's first layer, which holds it to the bed.
+ */
+function testStaysOnTopOfAPlateWithHoles() {
+  const plate = TEST_MODELS.find((m) => m.name === 'thin_plate')!.build()
+  plate.computeBoundingBox()
+  const { min } = plate.boundingBox!
+  const bvh = ensureBoundsTree(plate)
+  for (const [x, y] of [[20.1, -2.6], [-9.7, 6.2], [-10.1, 6.4], [21, 1.8], [-20.3, -5.9]]) {
+    const hit = bvh.raycastFirst(new THREE.Ray(new THREE.Vector3(x, y, 50), new THREE.Vector3(0, 0, -1)), THREE.FrontSide)!
+    for (const noWrapBack of [true, false]) {
+      for (let rotation = 0; rotation < 6; rotation += 1.5) {
+        const field = projectStickerField(
+          plate,
+          { position: hit.point.toArray(), normal: [0, 0, 1], rotation, width: 20, height: 20, mapping: 'wrap', noWrapBack } as Parameters<typeof projectStickerField>[1],
+          50,
+          50,
+        )
+        const w = field.gridW + 1
+        for (let j = 0; j < field.gridH; j++) {
+          for (let i = 0; i < field.gridW; i++) {
+            const [a, b, c, d] = [0, 1, w, w + 1].map((o) => field.hits[j * w + i + o]?.point)
+            const flat = a && b && c && d && [a, b, c, d].every((p) => p.z < min.z + 1e-3)
+            // Cells squeezed onto the rim itself have no area below it.
+            assert.ok(!flat || a.distanceTo(d) < 0.2, `click ${x}, ${y}: a cell on the underside`)
+          }
+        }
+      }
+    }
+  }
+}
+
 const tests: [string, () => void][] = [
+  ['staysOnTopOfAPlateWithHoles', testStaysOnTopOfAPlateWithHoles],
   ['steepWallStillJoins', testSteepWallStillJoins],
   ['doesNotPaintBelowAnEave', testDoesNotPaintBelowAnEave],
   ['clickInsideAHollowStaysInside', testClickInsideAHollowStaysInside],
