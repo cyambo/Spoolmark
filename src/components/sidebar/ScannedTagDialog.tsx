@@ -3,6 +3,7 @@ import { findMyFilament, type MyFilament } from '../../lib/myFilaments'
 import type { ScannedSpool } from '../../lib/spoolTags'
 import type { Filament } from '../../types'
 import { parseTd } from './filamentActions'
+import { onDialogClosed } from '../onDialogClosed'
 
 const optionalText = (s: string) => (s.trim() ? s.trim() : undefined)
 /** "an OpenSpool tag", "a Bambu Lab tag", "a TigerTag". */
@@ -55,7 +56,7 @@ export function ScannedTagDialog({
       ref={ref}
       className="import-dialog"
       aria-labelledby="scanned-tag-title"
-      onClose={form.onClose}
+      onClose={onDialogClosed(form.onClose)}
       onClick={(e) => {
         if (e.target === e.currentTarget) form.onClose()
       }}

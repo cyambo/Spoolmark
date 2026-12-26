@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { myFilamentSummary, type ClashChoice, type ImportClash } from '../../lib/myFilaments'
 import type { FilamentFile } from '../../lib/filamentLibrary'
+import { onDialogClosed } from '../onDialogClosed'
 
 /** An imported file waiting on what to do with names already saved. */
 export type PendingImport = { fileName: string; read: FilamentFile; clashes: ImportClash[] }
@@ -55,9 +56,9 @@ export function ImportClashDialog({
       ref={ref}
       className="import-dialog preferences-dialog restore-settings-dialog"
       aria-labelledby={titleId}
-      onClose={() => {
+      onClose={onDialogClosed(() => {
         if (open) onClose()
-      }}
+      })}
     >
       {pending ? (
         <form

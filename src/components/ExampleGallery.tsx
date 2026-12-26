@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { exampleAssetUrl, parseExampleManifest, type Example } from '../lib/examples'
+import { onDialogClosed } from './onDialogClosed'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -79,7 +80,7 @@ export function ExampleGallery({
       ref={ref}
       className="help-dialog example-gallery"
       aria-labelledby="example-gallery-title"
-      onClose={close}
+      onClose={onDialogClosed(close)}
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}

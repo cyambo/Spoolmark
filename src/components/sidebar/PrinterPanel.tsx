@@ -22,6 +22,7 @@ import { PrinterPicker } from './PrinterPicker'
 import { SavedPrinters } from './SavedPrinters'
 import { ConfirmDialog, NumInput, Panel, type OpenHelp } from './ui'
 import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
+import { onDialogClosed } from '../onDialogClosed'
 
 const SLICERS: { id: SlicerTarget; label: string }[] = [
   { id: 'orca', label: 'Orca' },
@@ -259,7 +260,7 @@ export function PrinterSettings({
         ref={tooBigDialog}
         className="import-dialog"
         aria-labelledby="too-big-dialog-title"
-        onClose={() => setTooBig(null)}
+        onClose={onDialogClosed(() => setTooBig(null))}
         onClick={(e) => {
           if (e.target === e.currentTarget) setTooBig(null)
         }}

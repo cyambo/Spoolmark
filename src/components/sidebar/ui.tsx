@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
 import { SLIDER_KEYS, useNumericDraft, useRememberedOpen, type OpenHelp } from './uiState'
+import { onDialogClosed } from '../onDialogClosed'
 
 export type { OpenHelp }
 
@@ -739,9 +740,9 @@ export function ConfirmDialog({
       ref={ref}
       className="import-dialog"
       aria-labelledby={titleId}
-      onClose={() => {
+      onClose={onDialogClosed(() => {
         if (open) onCancel()
-      }}
+      })}
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel()
       }}

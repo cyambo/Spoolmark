@@ -30,6 +30,7 @@ import { MyFilamentsPicker } from './MyFilaments'
 import { ImportClashDialog, type PendingImport } from './ImportClashDialog'
 import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
+import { onDialogClosed } from '../onDialogClosed'
 
 const MATERIAL_LIST_ID = 'filament-material-suggestions'
 
@@ -650,7 +651,7 @@ export function FilamentSettings({
           ref={importedDialog}
           className="import-dialog"
           aria-labelledby="import-dialog-title"
-          onClose={() => closeImported()}
+          onClose={onDialogClosed(closeImported)}
           onClick={(e) => {
             if (e.target === e.currentTarget) closeImported()
           }}

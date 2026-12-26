@@ -146,6 +146,11 @@ test('importing a saved name with another color asks first', async ({ page }) =>
   expect(await saved()).toEqual(['PLA Red #CC1111'])
 
   await importFile()
+  await expect(box).toBeVisible()
+  // Chromium sends a dialog's close event a frame late: Cancel's can arrive
+  // after the box has opened again, and mustn't close it.
+  await box.dispatchEvent('close')
+  await expect(box).toBeVisible()
   await box.getByRole('button', { name: 'Import' }).click()
   await expect(page.locator('p.status')).toContainText('Imported 1 filament into My filaments')
   expect(await saved()).toEqual(['PLA Red #CC1111', 'PLA Red (2) #FF0000'])

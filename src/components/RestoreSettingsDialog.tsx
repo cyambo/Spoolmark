@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { BackupInfo, GroupChanges, SettingsGroup } from '../lib/settingsBackup'
+import { onDialogClosed } from './onDialogClosed'
 
 /** A backup file read and compared with this browser, waiting on the user. */
 export type PendingRestore = {
@@ -59,9 +60,9 @@ export function RestoreSettingsDialog({
       ref={ref}
       className="import-dialog preferences-dialog restore-settings-dialog"
       aria-labelledby={titleId}
-      onClose={() => {
+      onClose={onDialogClosed(() => {
         if (open) onClose()
-      }}
+      })}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}

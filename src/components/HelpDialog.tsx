@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { onDialogClosed } from './onDialogClosed'
 
 export type HelpTopicId =
   | 'start'
@@ -1098,7 +1099,7 @@ export function HelpDialog({
       ref={ref}
       className="help-dialog"
       aria-labelledby="help-dialog-title"
-      onClose={onClose}
+      onClose={onDialogClosed(onClose)}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}

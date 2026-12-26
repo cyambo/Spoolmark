@@ -3,6 +3,7 @@ import { useGoogleFontsAllowed, useHiddenSlicers, useTagReaderEnabled, useTd1sEn
 import { setGoogleFontsAllowed, setSlicerShown, setTagReaderEnabled, setTd1sEnabled } from '../lib/preferences'
 import { isWebSerialSupported } from '../lib/td1s'
 import { SLICER_NAMES, SLICER_TARGETS } from '../types'
+import { onDialogClosed } from './onDialogClosed'
 
 /**
  * File › Preferences…: choices for this browser that aren't part of a
@@ -29,9 +30,9 @@ export function PreferencesDialog({ open, onClose }: { open: boolean; onClose: (
       ref={ref}
       className="import-dialog preferences-dialog"
       aria-labelledby={titleId}
-      onClose={() => {
+      onClose={onDialogClosed(() => {
         if (open) onClose()
-      }}
+      })}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
