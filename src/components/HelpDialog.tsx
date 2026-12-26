@@ -421,7 +421,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Wrap</strong> (the default) lays the sticker on the surface like vinyl: it
             follows curves and edges, goes all the way round a cylinder and laps over itself when it
             is wider than the way round. It runs right to the rim of thin parts and stops there,
-            and goes down into grooves and between ribs and back up.
+            and goes down into grooves and between ribs and back up. On shapes that don't unroll
+            flat (a ball, a brain) the sheet hardly stretches: it creases, or is trimmed to a seam
+            where it meets itself.
           </li>
           <li>
             Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
@@ -438,9 +440,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             run that far round the model.
           </li>
           <li>
-            <strong>Project</strong> casts the sticker straight along its direction, best on rough,
-            bumpy models. <strong>Edge cut-off</strong> (Project) sets how far the surface may turn
-            from the sticker's direction before it stops.
+            <strong>Project</strong> casts the sticker straight along its direction, so it looks
+            undistorted from there. It stays on the part you click: another part behind it, or
+            below an overhang, isn't colored. <strong>Edge cut-off</strong> (Project) sets the
+            steepest surface that still gets color.
           </li>
           <li>Older projects open in Project.</li>
         </ul>

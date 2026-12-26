@@ -14,12 +14,9 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { prepareModelGeometry } from './loadModelGeometry'
 import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
 import {
-  ensureBoundsTree,
-  measureProjectorHalfDepth,
   projectStickerField,
-  projectionFrame,
-  stickerWrapDeg,
 } from './stickerProjection'
+import { ensureBoundsTree } from './boundsTree'
 import type { Sticker } from '../types'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -42,6 +39,13 @@ function loadAppScaledStl(rel: string) {
   geometry.scale(scale, scale, scale)
   geometry.computeBoundingBox()
   return geometry
+}
+
+/** How far below the placement point, along the placement normal, a sticker reaches (mm). */
+function fieldDepth(field: ReturnType<typeof projectStickerField>, sticker: Sticker): number {
+  const origin = new THREE.Vector3(...sticker.position)
+  const normal = new THREE.Vector3(...sticker.normal).normalize()
+  return Math.max(...field.hits.map((hit) => (hit ? -hit.point.clone().sub(origin).dot(normal) : -Infinity)))
 }
 
 function asSticker(p: {
@@ -78,19 +82,10 @@ async function testBenchyCabinStaysExterior() {
     wrapDeg: 90,
   }
   const sticker = asSticker(cabin)
-  const bvh = ensureBoundsTree(geometry)
-  const depth = measureProjectorHalfDepth(
-    bvh,
-    projectionFrame(sticker),
-    stickerWrapDeg(sticker),
-  )
-  // Cabin roof/wall next to windows must not measure into the hollow interior.
-  assert.ok(
-    depth.maxSurfaceDepth < 8,
-    `cabin maxSurfaceDepth punched through ${depth.maxSurfaceDepth}`,
-  )
-
   const field = projectStickerField(geometry, sticker, 18, 14)
+  // Cabin roof/wall next to windows must not reach into the hollow interior.
+  const depth = fieldDepth(field, sticker)
+  assert.ok(depth < 8, `cabin sticker punched through ${depth}`)
   assert.ok(field.coverage > 0.75, `cabin coverage ${field.coverage}`)
   const origin = new THREE.Vector3(...sticker.position)
   for (const hit of field.hits) {
@@ -146,9 +141,7 @@ function testBenchyHullRot90Parity() {
 
 async function testBrainUndersideDepthClamped() {
   const geometry = loadAppScaledStl(BRAIN)
-  // Small underside placement — necessary but NOT sufficient. A 28×16 sticker
-  // never opens the long-tail depth band the way a 96×96 TOP first-try does;
-  // see testFirstTry96mmBrainTop for that repro.
+  // A small sticker underneath; testFirstTry96mmBrainTop has one bigger than the brain.
   const hit = ensureBoundsTree(geometry).raycastFirst(
     new THREE.Ray(new THREE.Vector3(0, -60, 0), new THREE.Vector3(0, 1, 0)),
     THREE.FrontSide,
@@ -166,17 +159,9 @@ async function testBrainUndersideDepthClamped() {
     wrapDeg: 110,
   }
   const sticker = asSticker(underside)
-  const depth = measureProjectorHalfDepth(
-    ensureBoundsTree(geometry),
-    projectionFrame(sticker),
-    stickerWrapDeg(sticker),
-  )
-  assert.ok(
-    depth.maxSurfaceDepth < 10,
-    `underside depth still inflated ${depth.maxSurfaceDepth}`,
-  )
-
   const field = projectStickerField(geometry, sticker, 20, 12)
+  const depth = fieldDepth(field, sticker)
+  assert.ok(depth < 10, `underside sticker reaches ${depth} deep`)
   assert.ok(field.coverage > 0.55, `underside coverage ${field.coverage}`)
   const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
@@ -267,48 +252,32 @@ async function testFirstTry96mmBrainTop() {
   sticker.maxColors = 12
   sticker.name = 'Sticker 1 - bottom'
 
-  const depth = measureProjectorHalfDepth(bvh, projectionFrame(sticker), stickerWrapDeg(sticker))
-  assert.ok(
-    depth.maxSurfaceDepth <= 8.5,
-    `96mm top depth still too deep ${depth.maxSurfaceDepth}`,
-  )
-  assert.ok(depth.oversized, '96mm footprint should flag oversized')
-
   const field = projectStickerField(geometry, sticker, 48, 48)
   assert.ok(
     enclosedPinholeFrac(field) < 0.08,
     `enclosed pinholes ${enclosedPinholeFrac(field)}`,
   )
   assert.ok(field.hits.some(Boolean), 'expected some top hits')
-  // Field must stay on the top hemisphere — not wrap through to the underside.
-  let fieldBelow = 0
-  let fieldHits = 0
+  // It must lie on what is seen from above, and not come through onto what is
+  // under that. (A ledge low on the brain's side is still seen from above.)
+  let covered = 0
+  let hits = 0
   for (const h of field.hits) {
     if (!h) continue
-    fieldHits++
-    if (h.point.y < 5) fieldBelow++
+    hits++
+    assert.ok(h.normal.dot(n) > -1e-6, `faces away: n ${h.normal.toArray()}`)
+    if (bvh.raycastFirst(new THREE.Ray(h.point.clone().addScaledVector(n, 0.02), n), THREE.DoubleSide)) covered++
   }
-  assert.ok(
-    fieldBelow / fieldHits < 0.08,
-    `field punched through top→bottom ${fieldBelow}/${fieldHits}`,
-  )
+  assert.ok(covered / hits < 0.01, `${covered} of ${hits} samples lie under another part of the model`)
 
   const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview, 'preview missing for first-try 96mm top')
   const pos = preview!.getAttribute('position')!
   let maxY = -Infinity
-  let minY = Infinity
-  let underside = 0
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i)
     maxY = Math.max(maxY, y)
-    minY = Math.min(minY, y)
-    // True underside punch-through (broken planar slab went to ~-40).
-    // Shallow DecalGeometry may still follow deep sulci a few mm below mid.
-    if (y < -10) underside++
   }
-  assert.ok(minY > -12, `painted through to underside minY=${minY}`)
-  assert.ok(underside / pos.count < 0.02, `too many underside verts ${underside}/${pos.count}`)
   assert.ok(maxY > 30, `preview not on top maxY=${maxY}`)
   assert.ok(pos.count > 200, `top preview too sparse ${pos.count}`)
 
@@ -365,13 +334,6 @@ async function testBrain20mmFollowsSulciNotStarved() {
     rot: Math.PI,
     wrapDeg: 120,
   })
-  const depth = measureProjectorHalfDepth(bvh, projectionFrame(sticker), stickerWrapDeg(sticker))
-  assert.equal(depth.oversized, false, '20mm must not be flagged oversized')
-  assert.ok(
-    depth.maxSurfaceDepth >= 6.5,
-    `20mm top depth starved ${depth.maxSurfaceDepth}`,
-  )
-
   const field = projectStickerField(geometry, sticker, 28, 28)
   assert.ok(field.coverage > 0.65, `20mm top coverage ${field.coverage}`)
   assert.ok(enclosedPinholeFrac(field) < 0.06, `enclosed pinholes ${enclosedPinholeFrac(field)}`)

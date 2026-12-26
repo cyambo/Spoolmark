@@ -5,7 +5,6 @@ import { shellsByMix } from './projectedStickers'
 import { cellSolid, projectStickerField, shellOffsets, wrapSideAngles } from './stickerProjection'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
 import { RAISE_OVERSHOOT_MM } from './stickerFrame'
-import { wrapOverlapLayers } from './stickerWrap'
 import { TEST_MODELS } from './testModels'
 
 type V3 = [number, number, number]
@@ -210,38 +209,31 @@ function testNoWrapBackStopsAtSides() {
 }
 
 /**
- * Where a wrap bunches up on a tight rim, cells a few apart land on the same
- * spot facing the same way without going round anything. That is a crumple,
- * not a lap: lifting it left blocks of the sticker standing off the model.
+ * Folded down into a groove and up again, or run over a bump and back to
+ * itself, a sheet has not been round anything: that is no lap. Lifting it as
+ * one left blocks of the sticker standing off the model.
  */
-function testCrumpleIsNotALap() {
-  // One row of 16 cells that runs out 8 cells and folds flat back on itself.
-  const gridW = 16
-  const gridH = 1
-  const cell = 0.5
-  const up = new THREE.Vector3(0, 0, 1)
-  const hits: { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number }[] = []
-  for (let j = 0; j <= gridH; j++) {
-    for (let i = 0; i <= gridW; i++) {
-      const x = (i <= 8 ? i : 16 - i) * cell
-      hits.push({ point: new THREE.Vector3(x, j * cell, 0), normal: up, u: i / gridW, v: j / gridH })
-    }
+function testFoldsAreNotLaps() {
+  // A plate with a deep groove and, across it, a tall round bump.
+  const plate = new THREE.PlaneGeometry(40, 40, 120, 120)
+  const pos = plate.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const y = pos.getY(i)
+    const groove = Math.max(0, 1 - Math.abs(x - 3) / 1.2) * 5
+    const bump = 4 * Math.exp(-((x + 5) ** 2 + (y - 2) ** 2) / 3)
+    pos.setZ(i, bump - groove)
   }
-  const layers = wrapOverlapLayers(hits, gridW, gridH, gridW * cell, gridH * cell)
-  assert.ok(layers.every((l) => l === 0), `crumple lifted: ${[...layers].join(',')}`)
-
-  // The same row bent once round a cylinder does lap (the normal turns 360°).
-  const ring = 12
-  const round: typeof hits = []
-  for (let j = 0; j <= gridH; j++) {
-    for (let i = 0; i <= gridW; i++) {
-      const a = (i / ring) * Math.PI * 2
-      const n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a))
-      round.push({ point: n.clone().multiplyScalar(2).setY(j * cell), normal: n, u: i / gridW, v: j / gridH })
-    }
-  }
-  const lapped = wrapOverlapLayers(round, gridW, gridH, gridW * cell, gridH * cell)
-  assert.ok(lapped.some((l) => l > 0), 'a real lap round a cylinder was not lifted')
+  const g = plate.toNonIndexed()
+  g.computeVertexNormals()
+  const field = projectStickerField(
+    g,
+    wrapSticker({ position: [0, 0, 0], normal: [0, 0, 1], rotation: 0, width: 24, height: 24 }),
+    96,
+    96,
+  )
+  assert.ok(field.overlapLayer!.every((l) => l === 0), 'a fold was lifted as a lap')
+  assert.ok(field.coverage > 0.9, `coverage ${field.coverage}`)
 }
 
 /**
@@ -295,7 +287,7 @@ function testReachesRimOfCurvedShell() {
  * Inside a box (a tray): a sticker bigger than the floor climbs the walls,
  * and in each inside corner the sheet coming up from the floor and the one
  * coming round from the next wall used to meet on the same wall, both on the
- * model, and print as specks of both. The part laid first stays.
+ * model, and print as specks of both. Each spot gets one of them.
  */
 function testInsideCornerDoesNotDoubleUp() {
   // The inside of a 20 mm box: flip the winding so the faces look inwards.
@@ -311,6 +303,7 @@ function testInsideCornerDoesNotDoubleUp() {
   const field = projectStickerField(box, sticker, 88, 88)
   const cols = field.gridW + 1
   type Cell = { gx: number; gy: number; c: THREE.Vector3; n: THREE.Vector3 }
+  const [a0, a1] = [new THREE.Vector3(), new THREE.Vector3()]
   const cells: Cell[] = []
   let onFloor = 0
   for (let gy = 0; gy < field.gridH; gy++) {
@@ -326,7 +319,11 @@ function testInsideCornerDoesNotDoubleUp() {
       c.multiplyScalar(0.25)
       n.normalize()
       if (n.z > 0.9) onFloor++
-      cells.push({ gx, gy, c, n })
+      // Slack is taken up in a crease into the corner: cells squeezed small
+      // there lie close together, in one layer still.
+      const at = corners.map((k) => field.hits[k]!.point)
+      const area = a0.subVectors(at[3]!, at[0]!).cross(a1.subVectors(at[2]!, at[1]!)).length() / 2
+      if (area > 0.3 * 0.25) cells.push({ gx, gy, c, n })
     }
   }
   // The whole floor (20 × 20 mm of 0.5 mm cells) is still covered.
@@ -354,7 +351,8 @@ function testInsideCornerDoesNotDoubleUp() {
     }
   }
   assert.equal(doubled, 0, `${doubled} cells lie on another part of the sticker`)
-  assert.ok(field.crumpled, 'expected the corners to crumple')
+  // Four corners of the sheet have nowhere to go but there: they are trimmed.
+  assert.ok(field.coverage < 0.9, `nothing trimmed: coverage ${field.coverage}`)
 }
 
 
@@ -426,6 +424,36 @@ function testFollowsRibs() {
   }
 }
 
+/**
+ * A molding with a small lip under it (a boat's gunwale): as thin as a plate,
+ * but the lip is a step, not the plate's other side. The wrap goes on below.
+ */
+function testCrossesLipOfMolding() {
+  const shape = new THREE.Shape(
+    [[0, 0], [10, 0], [10, 17], [10.6, 17], [10.6, 20], [0, 20]].map(([x, y]) => new THREE.Vector2(x, y)),
+  )
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 30, bevelEnabled: false })
+  g.computeVertexNormals()
+  for (const noWrapBack of [true, false]) {
+    const at = wrapSticker({ position: [10.6, 18.5, 15], normal: [1, 0, 0], rotation: 0, width: 8, height: 8, noWrapBack })
+    const field = projectStickerField(g, at, 40, 40)
+    const below = field.hits.filter((h) => h && h.point.x < 10.01 && h.point.y < 16.9).length
+    assert.ok(below > 200, `noWrapBack ${noWrapBack}: ${below} samples below the lip`)
+    assert.ok(field.coverage > 0.95, `noWrapBack ${noWrapBack}: coverage ${field.coverage}`)
+  }
+}
+
+/** How a flat side is cut into triangles says nothing about the model, so nothing about the sticker either. */
+function testTriangulationDoesNotMatter() {
+  const covered = [1, 4, 20].map((n) => {
+    const box = new THREE.BoxGeometry(40, 30, 20, n, n, n)
+    const at = wrapSticker({ position: [18, 13, 10], normal: [0, 0, 1], rotation: 0.4, width: 12, height: 12 })
+    return projectStickerField(box, at, 60, 60).coverage
+  })
+  assert.ok(Math.min(...covered) > 0.85, `coverage ${covered}`)
+  assert.ok(Math.max(...covered) - Math.min(...covered) < 0.04, `coverage ${covered}`)
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['followsRibs', testFollowsRibs],
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
@@ -437,10 +465,12 @@ const tests: [string, () => void | Promise<void>][] = [
   ['crossesDegeneratePole', testCrossesDegeneratePole],
   ['stopsAtThinRim', testStopsAtThinRim],
   ['noWrapBackStopsAtSides', testNoWrapBackStopsAtSides],
-  ['crumpleIsNotALap', testCrumpleIsNotALap],
+  ['foldsAreNotLaps', testFoldsAreNotLaps],
   ['insideCornerDoesNotDoubleUp', testInsideCornerDoesNotDoubleUp],
   ['stopsAtRimOfHollow', testStopsAtRimOfHollow],
   ['reachesRimOfCurvedShell', testReachesRimOfCurvedShell],
+  ['crossesLipOfMolding', testCrossesLipOfMolding],
+  ['triangulationDoesNotMatter', testTriangulationDoesNotMatter],
 ]
 
 let failed = 0

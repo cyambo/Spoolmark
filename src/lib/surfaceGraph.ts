@@ -2,10 +2,9 @@ import type * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
 
 /**
- * Triangle adjacency over welded vertices, cached per geometry. Lets the
- * connectivity pass ask "are these two hits joined by a short walk over the
- * surface?" — the difference between a groove floor (joined via its wall) and
- * another part of the model that merely sits behind the sticker.
+ * Triangle adjacency over welded vertices, cached per geometry. Lets a
+ * sticker be laid on from face to face, so it stays on the surface it was put
+ * on and never lands on another part that merely sits behind it.
  */
 export type SurfaceGraph = {
   faceCount: number
@@ -18,8 +17,6 @@ export type SurfaceGraph = {
   centroid: Float32Array
   /** Max centroid → vertex distance per face (so big faces aren't pruned). */
   radius: Float32Array
-  visited: Int32Array
-  stamp: number
 }
 
 const surfaceGraphs = new WeakMap<THREE.BufferGeometry, SurfaceGraph>()
@@ -144,8 +141,6 @@ export function surfaceGraph(bvh: MeshBVH): SurfaceGraph {
     cornerPos,
     centroid,
     radius,
-    visited: new Int32Array(faceCount),
-    stamp: 0,
   }
   surfaceGraphs.set(geometry, graph)
   return graph

@@ -7,8 +7,8 @@
  * how many grid samples hit the model, how many cells print, the shell's
  * triangle count and the hits' centroid.
  *
- * stickerProjection.ts and projectionPolicy.ts are full of hand-tuned
- * thresholds; most of them change the output without any other test noticing.
+ * A small change to how the patch of surface under a sticker is grown or laid
+ * out (surfacePatch.ts) can move the output without any other test noticing.
  * This test notices. When a change to the projection is intended, look at the
  * diff it prints, then rewrite the snapshot:
  *
@@ -22,6 +22,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
+import type { MeshBVH } from 'three-mesh-bvh'
+import { ensureBoundsTree } from './boundsTree'
 import {
   buildProjectedShell,
   cellSolid,
@@ -62,6 +64,21 @@ function seededRandom(seed: number) {
 
 const round = (n: number, step: number) => Math.round(n / step) * step
 
+/** Where a click lands: the first thing hit looking at the model from somewhere around it. */
+function click(bvh: MeshBVH, random: () => number) {
+  for (;;) {
+    const up = random() * 2 - 1
+    const turn = random() * 2 * Math.PI
+    const flat = Math.sqrt(1 - up * up)
+    const from = new THREE.Vector3(flat * Math.cos(turn), flat * Math.sin(turn), up)
+    // Aim a little off the middle, or every click would face it.
+    const aim = new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(30)
+    const ray = new THREE.Ray(aim.addScaledVector(from, 200), from.clone().negate())
+    const hit = bvh.raycastFirst(ray, THREE.FrontSide)
+    if (hit?.face) return { position: hit.point.toArray(), normal: hit.face.normal.toArray() }
+  }
+}
+
 function runCases(): Record<string, CaseResult> {
   const models: [string, THREE.BufferGeometry][] = [
     ['benchy', loadStl('testdata/fixtures/benchy.stl')],
@@ -74,13 +91,9 @@ function runCases(): Record<string, CaseResult> {
   const random = seededRandom(12345)
   const out: Record<string, CaseResult> = {}
   for (const [name, geometry] of models) {
-    const pos = geometry.getAttribute('position')
-    const nrm = geometry.getAttribute('normal')
+    const bvh = ensureBoundsTree(geometry)
     for (let p = 0; p < PLACEMENTS; p++) {
-      // A mesh vertex and its normal: where a click on the model lands.
-      const vi = Math.floor(random() * pos.count)
-      const position: [number, number, number] = [pos.getX(vi), pos.getY(vi), pos.getZ(vi)]
-      const normal: [number, number, number] = [nrm.getX(vi), nrm.getY(vi), nrm.getZ(vi)]
+      const { position, normal } = click(bvh, random)
       for (const size of [8, 25, 70]) {
         for (const cellMm of [0.4, 1.2]) {
           for (const mapping of ['project', 'wrap'] as const) {

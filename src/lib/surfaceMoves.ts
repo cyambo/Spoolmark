@@ -10,7 +10,8 @@
 import * as THREE from 'three'
 import type { Sticker } from '../types'
 import { stickerBasis, stickerUpVector, uprightRotation } from './stickerFrame'
-import { ensureBoundsTree } from './stickerProjection'
+import { ensureBoundsTree } from './boundsTree'
+import { stickerSurface } from './outerSurface'
 import { wrapRotation } from './stickerSize'
 
 type Vec3 = [number, number, number]
@@ -43,11 +44,12 @@ function faceNormal(geometry: THREE.BufferGeometry, faceIndex: number): THREE.Ve
  * nearest point on the model, if that is within reach and on the same side.
  */
 export function surfaceAt(
-  geometry: THREE.BufferGeometry,
+  model: THREE.BufferGeometry,
   point: Vec3,
   facing: Vec3,
   reach: number,
 ): SurfaceSpot | null {
+  const geometry = stickerSurface(model)
   const bvh = ensureBoundsTree(geometry)
   const p = vec(point)
   const n = vec(facing).normalize()
@@ -71,7 +73,8 @@ export function surfaceAt(
 }
 
 /** The nearest point on the model to `point`, whichever side it is on. */
-export function nearestSpot(geometry: THREE.BufferGeometry, point: Vec3): SurfaceSpot | null {
+export function nearestSpot(model: THREE.BufferGeometry, point: Vec3): SurfaceSpot | null {
+  const geometry = stickerSurface(model)
   const near = ensureBoundsTree(geometry).closestPointToPoint(vec(point))
   if (!near) return null
   return { position: arr(near.point), normal: arr(faceNormal(geometry, near.faceIndex)) }
@@ -135,7 +138,8 @@ function boundsOf(geometry: THREE.BufferGeometry): THREE.Box3 {
  * Middle of the model as seen looking straight at the sticker's face: the
  * point of the face's side that lines up with the model's center.
  */
-export function centerSticker(geometry: THREE.BufferGeometry, sticker: Placed): Placement | null {
+export function centerSticker(model: THREE.BufferGeometry, sticker: Placed): Placement | null {
+  const geometry = stickerSurface(model)
   const bvh = ensureBoundsTree(geometry)
   const box = boundsOf(geometry)
   const size = box.getSize(new THREE.Vector3()).length()

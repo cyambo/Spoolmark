@@ -497,7 +497,63 @@ function testDefaultDetailIsHalfANozzleLine() {
   assert.equal(stickerProjectionRes({ width: 76, height: 10, cellMm: 0.2 }).gridW, 380)
 }
 
+/** A solid cut from x, y points and 30 mm deep, centered on z. */
+function extruded(points: [number, number][], hole?: [number, number][]) {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))
+  if (hole) shape.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))))
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 30, bevelEnabled: false }).translate(0, 0, -15)
+  g.computeVertexNormals()
+  return g
+}
+
+/** Edge cut-off says how steep a face may be and still get color, not what a steep face cuts off. */
+function testSteepWallStillJoins() {
+  const step = extruded([[-20, -5], [20, -5], [20, 0], [3, 0], [3, 3], [-20, 3]])
+  for (const wrapDeg of [50, 110]) {
+    const field = projectStickerField(
+      step,
+      { position: [0, 3, 0], normal: [0, 1, 0], rotation: 0, width: 16, height: 16, wrapDeg },
+      40,
+      40,
+    )
+    const lower = field.hits.filter((h) => h && h.point.x > 3.01 && Math.abs(h.point.y) < 0.01).length
+    assert.ok(lower > 300, `cut-off ${wrapDeg}: ${lower} samples on the lower step`)
+  }
+}
+
+/** The floor under an eave is seen beside it, but is a different place on the part. */
+function testDoesNotPaintBelowAnEave() {
+  // A roof 2 mm thick reaching 6 mm out over the base it stands on.
+  const eave = extruded([[-20, 0], [20, 0], [20, 4], [0, 4], [0, 9], [6, 9], [6, 11], [-20, 11]])
+  const field = projectStickerField(
+    eave,
+    { position: [3, 11, 0], normal: [0, 1, 0], rotation: 0, width: 16, height: 16 },
+    40,
+    40,
+  )
+  for (const h of field.hits) assert.ok(!h || h.point.y > 8.99, `painted the base at ${h?.point.toArray()}`)
+}
+
+/** Put on the back wall of a hollow, seen through its opening: it stays in there. */
+function testClickInsideAHollowStaysInside() {
+  const box = extruded(
+    [[-10, -10], [10, -10], [10, 10], [-10, 10]],
+    [[-8, -8], [8, -8], [8, 8], [-8, 8]],
+  )
+  const field = projectStickerField(
+    box,
+    { position: [0, -8, 0], normal: [0, 1, 0], rotation: 0, width: 24, height: 24 },
+    40,
+    40,
+  )
+  assert.ok(field.coverage > 0.4, `coverage ${field.coverage}`)
+  for (const h of field.hits) assert.ok(!h || Math.abs(h.point.y + 8) < 0.01, `left the floor: ${h?.point.toArray()}`)
+}
+
 const tests: [string, () => void][] = [
+  ['steepWallStillJoins', testSteepWallStillJoins],
+  ['doesNotPaintBelowAnEave', testDoesNotPaintBelowAnEave],
+  ['clickInsideAHollowStaysInside', testClickInsideAHollowStaysInside],
   ['defaultDetailIsHalfANozzleLine', testDefaultDetailIsHalfANozzleLine],
   ['frontFaceCoverage', testFrontFaceCoverage],
   ['dropsOffCubeEdge', testDropsOffCubeEdge],

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Sticker } from '../types'
+import { scaleStickerSurface } from './outerSurface'
 import { printRotation, type Vec3 } from './printOrientation'
 
 /**
@@ -40,6 +41,7 @@ export function scaleGeometry(geometry: THREE.BufferGeometry, scale: number): TH
   g.scale(scale, scale, scale)
   g.computeBoundingBox()
   g.computeBoundingSphere()
+  scaleStickerSurface(geometry, g, scale)
   return g
 }
 

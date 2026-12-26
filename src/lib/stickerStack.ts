@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import type { Filament, FilamentMix, Sticker } from '../types'
+import { ensureBoundsTree } from './boundsTree'
+import { stickerSurface } from './outerSurface'
 import {
   apparentOverBase,
   apparentOverBaseWithAlpha,
@@ -27,7 +29,6 @@ import {
 } from './cellColors'
 import {
   cellTopDrops,
-  ensureBoundsTree,
   projectStickerFieldCached,
   shellChamferFor,
   type ProjectionField,
@@ -268,8 +269,6 @@ export function fieldCellCenters(field: ProjectionField): ({ c: THREE.Vector3; n
   const out: ({ c: THREE.Vector3; n: THREE.Vector3 } | null)[] = new Array(field.gridW * field.gridH).fill(null)
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
-      // Left out of the sticker (see ProjectionField.crumpled): covers nothing.
-      if (field.crumpled?.[gy * field.gridW + gx]) continue
       const corners = [
         field.hits[gy * cols + gx],
         field.hits[gy * cols + gx + 1],
@@ -304,7 +303,7 @@ export function cellWallThicknessMm(
 ): Float32Array {
   const cached = wallCache.get(field)
   if (cached) return cached
-  const bvh = ensureBoundsTree(baseGeometry)
+  const bvh = ensureBoundsTree(stickerSurface(baseGeometry))
   const centers = fieldCellCenters(field)
   const out = new Float32Array(centers.length).fill(NaN)
   // Start a hair inside so the ray doesn't hit the face it starts on.

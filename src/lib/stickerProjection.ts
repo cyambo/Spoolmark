@@ -1,16 +1,23 @@
 import * as THREE from 'three'
-import { MeshBVH } from 'three-mesh-bvh'
+import type { MeshBVH } from 'three-mesh-bvh'
 import type { Sticker, StickerMapping } from '../types'
-import {
-  selectSurfaceBandDepth,
-  steepFacingFloor,
-  surfaceDepthLimit,
-} from './projectionPolicy'
 import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame'
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
+import { ensureBoundsTree } from './boundsTree'
+import { stickerSurface } from './outerSurface'
 import { surfaceGraph } from './surfaceGraph'
 import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
-import { wrapGrid, wrapLayout } from './stickerWrap'
+import {
+  indexPatch,
+  nearestEdgePoint,
+  patchPosition,
+  projectorReach,
+  projectPatch,
+  sheetLaps,
+  trianglesAt,
+  wrapPatch,
+  type PatchPoint,
+} from './surfacePatch'
 import { reliefRangeMm, reliefVertexDrops, stickerHasRelief } from './stickerRelief'
 
 export interface ProjectionFrame {
@@ -48,13 +55,7 @@ export interface ProjectionField {
    * layers up.
    */
   overlapLayer?: Uint8Array
-  /**
-   * Wrap only: per cell, 1 where the sheet crumpled onto an earlier part of
-   * itself (an inside corner). Those cells are left out of the sticker.
-   */
-  crumpled?: Uint8Array
 }
-
 
 export function stickerMapping(sticker: { mapping?: StickerMapping }): StickerMapping {
   return sticker.mapping === 'wrap' ? 'wrap' : 'project'
@@ -71,16 +72,6 @@ export interface ProjectionTarget {
   /** Wrap only: stop where the surface turns past 90° from the placement normal. */
   noWrapBack?: boolean
 }
-
-const _ray = new THREE.Ray()
-const _planePoint = new THREE.Vector3()
-const _closest = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
-const _triA = new THREE.Vector3()
-const _triB = new THREE.Vector3()
-const _triC = new THREE.Vector3()
-const _ab = new THREE.Vector3()
-const _ac = new THREE.Vector3()
-const _faceN = new THREE.Vector3()
 
 export function stickerWrapDeg(sticker: { wrapDeg?: number }): number {
   // Default allows steep groove walls (brains, flutes); still rejects full backfaces.
@@ -147,14 +138,6 @@ export function projectionFrame(target: ProjectionTarget): ProjectionFrame {
   }
 }
 
-export function ensureBoundsTree(geometry: THREE.BufferGeometry): MeshBVH {
-  const tagged = geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH }
-  if (tagged.boundsTree) return tagged.boundsTree
-  const bvh = new MeshBVH(geometry)
-  tagged.boundsTree = bvh
-  return bvh
-}
-
 function vertexCount(gridW: number, gridH: number) {
   return (gridW + 1) * (gridH + 1)
 }
@@ -163,496 +146,169 @@ function vertIndex(gridW: number, i: number, j: number) {
   return j * (gridW + 1) + i
 }
 
-function triangleNormal(geometry: THREE.BufferGeometry, faceIndex: number): THREE.Vector3 {
-  const pos = geometry.getAttribute('position')
+/**
+ * The triangle a sticker is placed on, and the point on it. The click came
+ * down along the placement normal, so look back along it first: on an edge the
+ * faces either side are equally near, and the one facing the click is meant.
+ * A point off the surface (typed in, or from an older file) takes the nearest.
+ */
+function anchorFace(bvh: MeshBVH, frame: ProjectionFrame): { face: number; point: THREE.Vector3 } | null {
+  const near = bvh.closestPointToPoint(frame.origin)
+  if (!near) return null
+  const lift = Math.max(1e-3, near.distance * 2)
+  const ray = new THREE.Ray(frame.origin.clone().addScaledVector(frame.z, lift), frame.z.clone().negate())
+  const hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, lift * 2)
+  if (hit?.faceIndex != null) return { face: hit.faceIndex, point: hit.point.clone() }
+  return { face: near.faceIndex, point: near.point.clone() }
+}
+
+const _tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const
+const _nrm = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const
+
+/** The model's surface normal at a point on one of its faces, from its vertex normals. */
+function surfaceNormal(geometry: THREE.BufferGeometry, face: number, point: THREE.Vector3): THREE.Vector3 {
   const index = geometry.getIndex()
-  const ia = index ? index.getX(faceIndex * 3) : faceIndex * 3
-  const ib = index ? index.getX(faceIndex * 3 + 1) : faceIndex * 3 + 1
-  const ic = index ? index.getX(faceIndex * 3 + 2) : faceIndex * 3 + 2
-  _triA.fromBufferAttribute(pos, ia)
-  _triB.fromBufferAttribute(pos, ib)
-  _triC.fromBufferAttribute(pos, ic)
-  _ab.subVectors(_triB, _triA)
-  _ac.subVectors(_triC, _triA)
-  return _faceN.copy(_ab).cross(_ac).normalize().clone()
-}
-
-function hitNormal(geometry: THREE.BufferGeometry, hit: THREE.Intersection): THREE.Vector3 {
+  const pos = geometry.getAttribute('position')
   const nrm = geometry.getAttribute('normal')
-  const face = hit.face
-  if (nrm && face) {
-    const a = new THREE.Vector3().fromBufferAttribute(nrm, face.a)
-    const b = new THREE.Vector3().fromBufferAttribute(nrm, face.b)
-    const c = new THREE.Vector3().fromBufferAttribute(nrm, face.c)
-    const bary = hit.barycoord
-    if (bary) {
-      return a.multiplyScalar(bary.x).add(b.multiplyScalar(bary.y)).add(c.multiplyScalar(bary.z)).normalize()
-    }
-    return a.add(b).add(c).normalize()
+  for (let k = 0; k < 3; k++) {
+    const v = index ? index.getX(face * 3 + k) : face * 3 + k
+    _tri[k]!.fromBufferAttribute(pos, v)
+    if (nrm) _nrm[k]!.fromBufferAttribute(nrm, v)
   }
-  if (face) return face.normal.clone().normalize()
-  if (typeof hit.faceIndex === 'number') return triangleNormal(geometry, hit.faceIndex)
-  return new THREE.Vector3(0, 0, 1)
+  const out = new THREE.Vector3()
+  if (nrm && THREE.Triangle.getInterpolation(point, ..._tri, ..._nrm, out) && out.lengthSq() > 1e-12) {
+    return out.normalize()
+  }
+  return THREE.Triangle.getNormal(..._tri, out)
 }
 
-function surfaceNormal(
-  geometry: THREE.BufferGeometry,
-  faceIndex: number,
-  previous: THREE.Vector3,
-): THREE.Vector3 {
-  const n = triangleNormal(geometry, faceIndex)
-  if (n.dot(previous) < 0) n.negate()
-  return n
-}
+/** A grid point this close (cells) to the sheet's edge already is on it. */
+const EDGE_SLIVER = 0.2
 
 /**
- * Fallback depth budget from sticker size alone (no mesh probe yet).
- * Real depth is measured per-placement in measureProjectorHalfDepth.
- */
-export function projectorHalfDepth(frame: ProjectionFrame, wrapDeg: number): number {
-  const span = Math.hypot(frame.width, frame.height)
-  const wrapRad = (wrapDeg * Math.PI) / 180
-  const curveBudget = Math.tan(Math.min(wrapRad, Math.PI / 2 - 0.08)) * span * 0.35
-  return Math.max(1.2, Math.min(14, Math.max(span * 0.28, curveBudget)))
-}
-
-/**
- * Probe the mesh under the sticker footprint and return how far the projector
- * must reach to cover ridges AND grooves (e.g. brain sulci), without punching
- * through to a far wall on thin / cut models.
- */
-export function measureProjectorHalfDepth(
-  bvh: MeshBVH,
-  frame: ProjectionFrame,
-  wrapDeg: number,
-): {
-  halfDepth: number
-  maxSurfaceDepth: number
-  bimodal?: boolean
-  oversized?: boolean
-  /** First far-cluster depth when hollow/bimodal; preview stays below this. */
-  punchThroughAt?: number
-} {
-  const fallback = projectorHalfDepth(frame, wrapDeg)
-  const probe = Math.max(fallback * 4, Math.hypot(frame.width, frame.height) * 1.1, 12)
-  const minDot = Math.cos((Math.min(wrapDeg, 160) * Math.PI) / 180)
-  const depths: number[] = []
-  const samples = 9
-  for (let j = 0; j <= samples; j++) {
-    for (let i = 0; i <= samples; i++) {
-      const u = i / samples
-      const v = j / samples
-      const lx = (u - 0.5) * frame.width
-      const ly = (0.5 - v) * frame.height
-      _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
-      _ray.origin.copy(_planePoint).addScaledVector(frame.z, probe)
-      _ray.direction.copy(frame.z).multiplyScalar(-1)
-      // Prefer the FIRST facing hit on each ray. raycastFirst alone can miss when
-      // a grazing lip is first; scan the sorted hit list for the near surface.
-      const casts = bvh.raycast(_ray, THREE.FrontSide, 0, probe * 2) as THREE.Intersection[]
-      if (!casts.length) continue
-      casts.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
-      let nearDepth: number | null = null
-      for (const cast of casts) {
-        if (!cast.point) continue
-        // Flat face normals on purpose, unlike the field's smoothed hitNormal:
-        // the probe only sizes the ray slab, and the lenient facet normal lets
-        // it reach a little further round curves. Smoothed normals here were
-        // tried and lost ~1% of hits on cylinders for no net gain elsewhere.
-        const n = cast.face?.normal ?? frame.z
-        if (n.dot(frame.z) < minDot) continue
-        const depth = frame.origin.dot(frame.z) - cast.point.dot(frame.z)
-        if (depth <= -fallback) continue
-        nearDepth = Math.max(0, depth)
-        break
-      }
-      if (nearDepth != null) depths.push(nearDepth)
-    }
-  }
-  if (depths.length < 4) {
-    return { halfDepth: fallback, maxSurfaceDepth: fallback, oversized: false }
-  }
-  depths.sort((a, b) => a - b)
-  const { maxSurface, bimodal, p50, punchThroughAt } = selectSurfaceBandDepth(depths)
-  // Only footprints that rival the whole model need the hard plane-slab clamp.
-  // Applying it to ordinary stickers starves grooves (e.g. brain sulci).
-  const span = Math.hypot(frame.width, frame.height)
-  const oversized = span >= 0.8 * modelLongAxis(bvh)
-  let maxSurfaceDepth = Math.max(0.5, maxSurface)
-  if (oversized) {
-    const spanCap = Math.max(3.5, Math.min(8, span * 0.12 + 1.2))
-    const grooveCap = p50 + 5
-    maxSurfaceDepth = Math.max(0.5, Math.min(maxSurfaceDepth, spanCap, grooveCap))
-  } else {
-    // Local groove budget for normal stickers — enough for brain sulci without
-    // the huge-footprint through-mesh path.
-    maxSurfaceDepth = Math.max(0.5, Math.min(maxSurfaceDepth, p50 + 10, 16))
-  }
-  // Rays must reach measured grooves (hit depth ≤ halfDepth from the plane).
-  const halfDepth = Math.min(
-    oversized ? 12 : 22,
-    Math.max(1.2, maxSurfaceDepth + 0.75, Math.min(fallback, maxSurfaceDepth + 2.5)),
-  )
-  return {
-    halfDepth,
-    maxSurfaceDepth,
-    bimodal,
-    oversized,
-    punchThroughAt,
-  }
-}
-
-function modelLongAxis(bvh: MeshBVH): number {
-  const geometry = bvh.geometry
-  if (!geometry.boundingBox) geometry.computeBoundingBox()
-  const size = new THREE.Vector3()
-  geometry.boundingBox!.getSize(size)
-  return Math.max(size.x, size.y, size.z) || 80
-}
-
-function snapOrigin(
-  bvh: MeshBVH,
-  geometry: THREE.BufferGeometry,
-  frame: ProjectionFrame,
-  halfDepth: number,
-): { point: THREE.Vector3; normal: THREE.Vector3 } | null {
-  const closest = bvh.closestPointToPoint(frame.origin, _closest, 0, 3)
-  if (closest && closest.distance < 0.85) {
-    const normal = surfaceNormal(geometry, closest.faceIndex, frame.z)
-    frame.origin.copy(closest.point)
-    return { point: closest.point.clone(), normal }
-  }
-  _ray.origin.copy(frame.origin).addScaledVector(frame.z, halfDepth)
-  _ray.direction.copy(frame.z).multiplyScalar(-1)
-  const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth * 2)
-  if (cast?.point) {
-    const normal = hitNormal(geometry, cast)
-    if (normal.dot(frame.z) < 0) normal.negate()
-    frame.origin.copy(cast.point)
-    return { point: cast.point.clone(), normal }
-  }
-  if (!closest) return null
-  const normal = surfaceNormal(geometry, closest.faceIndex, frame.z)
-  frame.origin.copy(closest.point)
-  return { point: closest.point.clone(), normal }
-}
-
-function acceptHit(
-  frame: ProjectionFrame,
-  point: THREE.Vector3,
-  normal: THREE.Vector3,
-  u: number,
-  v: number,
-  minDot: number,
-  maxSurfaceDepth: number,
-  opts?: { allowSteep?: boolean },
-): ProjectedHit | null {
-  // Only allow tiny numerical flips — full backfaces are far walls / undersides.
-  const facing = normal.dot(frame.z)
-  if (facing < -0.12) return null
-  if (facing < 0) normal.negate()
-  // Groove walls may need a slightly looser facing gate than wrapDeg, but never
-  // jump all the way to cos(160°) — that made wrapDeg a no-op on cylinders.
-  let steepFloor = minDot
-  if (opts?.allowSteep) {
-    const wrapRad = Math.acos(THREE.MathUtils.clamp(minDot, -1, 1))
-    steepFloor = Math.cos(Math.min(Math.PI - 0.05, wrapRad + (25 * Math.PI) / 180))
-    // Absolute floor so extreme wrapDeg still rejects full backfaces.
-    steepFloor = Math.max(steepFloor, steepFacingFloor(160))
-  }
-  if (normal.dot(frame.z) < steepFloor) return null
-  // Drop punch-through hits deeper than the measured surface band.
-  const depth = frame.origin.dot(frame.z) - point.dot(frame.z)
-  if (depth > surfaceDepthLimit(maxSurfaceDepth)) return null
-  return {
-    point: point.clone(),
-    normal,
-    u,
-    v,
-    dist: frame.origin.distanceTo(point),
-  }
-}
-
-/**
- * Orthographic (parallel) ray from the sticker plane onto the mesh.
- * Same model as DecalGeometry / vinyl-sticker projection: UVs live in the
- * tangent plane; depth + wrapDeg keep hits on the near, facing surface.
- *
- * Ray/triangle cracks (edge/vertex misses) leave pinholes in the grid, so a
- * tight closest-point fallback reseals those samples without leaping to far walls.
- */
-function projectPoint(
-  bvh: MeshBVH,
-  geometry: THREE.BufferGeometry,
-  frame: ProjectionFrame,
-  u: number,
-  v: number,
-  halfDepth: number,
-  minDot: number,
-  maxSurfaceDepth: number,
-  opts?: { allowSteep?: boolean },
-): ProjectedHit | null {
-  const allowSteep = opts?.allowSteep !== false
-  const lx = (u - 0.5) * frame.width
-  const ly = (0.5 - v) * frame.height
-
-  _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
-  _ray.origin.copy(_planePoint).addScaledVector(frame.z, halfDepth)
-  _ray.direction.copy(frame.z).multiplyScalar(-1)
-
-  let sawGeometry = false
-  // Collect all hits so overhanging ridges don't steal groove-floor samples.
-  const casts = bvh.raycast(_ray, THREE.FrontSide, 0, halfDepth * 2) as THREE.Intersection[]
-  if (casts.length) {
-    sawGeometry = true
-    casts.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
-    const scored = casts
-      .map((c) => {
-        const n = hitNormal(geometry, c)
-        const facing = n.dot(frame.z)
-        const depth = frame.origin.dot(frame.z) - c.point.dot(frame.z)
-        return { c, n, facing, depth }
-      })
-      .filter((s) => s.depth <= surfaceDepthLimit(maxSurfaceDepth))
-    if (scored.length) {
-      const nearest = scored[0]
-      // If the nearest hit is a steep overhang lip, prefer a deeper upward-facing hit.
-      const preferred =
-        nearest.facing < 0.35
-          ? (scored.find((s) => s.facing >= 0.35) ?? nearest)
-          : nearest
-      const hit = acceptHit(
-        frame,
-        preferred.c.point,
-        preferred.n,
-        u,
-        v,
-        minDot,
-        maxSurfaceDepth,
-        { allowSteep },
-      )
-      if (hit) return hit
-    }
-  }
-
-  // Tiny UV jitters catch most watertight cracks before we snap.
-  const jitter = Math.max(frame.width, frame.height) * 0.0025
-  for (const [jx, jy] of [
-    [jitter, 0],
-    [-jitter, 0],
-    [0, jitter],
-    [0, -jitter],
-  ] as const) {
-    _planePoint
-      .copy(frame.origin)
-      .addScaledVector(frame.x, lx + jx)
-      .addScaledVector(frame.y, ly + jy)
-    _ray.origin.copy(_planePoint).addScaledVector(frame.z, halfDepth)
-    const retry = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth * 2)
-    if (retry?.point) {
-      sawGeometry = true
-      const hit = acceptHit(
-        frame,
-        retry.point,
-        hitNormal(geometry, retry),
-        u,
-        v,
-        minDot,
-        maxSurfaceDepth,
-        { allowSteep },
-      )
-      if (hit) return hit
-    }
-  }
-
-  // Shallow snap only for true ray misses (cracks) — not deep wraps around edges.
-  if (!sawGeometry) {
-    _planePoint.copy(frame.origin).addScaledVector(frame.x, lx).addScaledVector(frame.y, ly)
-    const snap = bvh.closestPointToPoint(_planePoint, _closest, 0, Math.min(halfDepth * 0.45, 2.2))
-    if (!snap) return null
-    const normal = surfaceNormal(geometry, snap.faceIndex, frame.z)
-    const sx = snap.point.x - _planePoint.x
-    const sy = snap.point.y - _planePoint.y
-    const sz = snap.point.z - _planePoint.z
-    const along = -(sx * frame.z.x + sy * frame.z.y + sz * frame.z.z)
-    const latSq = sx * sx + sy * sy + sz * sz - along * along
-    if (along < -0.1) return null
-    if (latSq > (Math.max(frame.width, frame.height) * 0.06) ** 2) return null
-    return acceptHit(frame, snap.point, normal, u, v, minDot, maxSurfaceDepth)
-  }
-
-  // Closest snap from points pushed into the volume — reaches groove floors
-  // under overhanging gyri that the first parallel ray clipped on a ridge wall.
-  // Only when a ray already saw geometry (not empty space past a hard edge).
-  const pushDepths = [
-    Math.min(halfDepth * 0.25, maxSurfaceDepth * 0.25),
-    Math.min(halfDepth * 0.55, maxSurfaceDepth * 0.55),
-    Math.min(halfDepth * 0.85, maxSurfaceDepth * 0.85),
-  ]
-  for (const push of pushDepths) {
-    _planePoint
-      .copy(frame.origin)
-      .addScaledVector(frame.x, lx)
-      .addScaledVector(frame.y, ly)
-      .addScaledVector(frame.z, -push)
-    const snap = bvh.closestPointToPoint(_planePoint, _closest, 0, halfDepth * 1.35)
-    if (!snap) continue
-    const normal = surfaceNormal(geometry, snap.faceIndex, frame.z)
-    const planeX = frame.origin.x + frame.x.x * lx + frame.y.x * ly
-    const planeY = frame.origin.y + frame.x.y * lx + frame.y.y * ly
-    const planeZ = frame.origin.z + frame.x.z * lx + frame.y.z * ly
-    const sx = snap.point.x - planeX
-    const sy = snap.point.y - planeY
-    const sz = snap.point.z - planeZ
-    const along = -(sx * frame.z.x + sy * frame.z.y + sz * frame.z.z)
-    const latSq = sx * sx + sy * sy + sz * sz - along * along
-    if (along < -0.15) continue
-    if (latSq > (Math.max(frame.width, frame.height) * 0.1) ** 2) continue
-    const hit = acceptHit(frame, snap.point, normal, u, v, minDot, maxSurfaceDepth, {
-      allowSteep,
-    })
-    if (hit) return hit
-  }
-  return null
-}
-
-/**
- * Build a regular UV → surface field by parallel projection from the sticker
- * plane. Preview patches and printable shells share this field.
+ * Build a sticker's UV → surface field: grow the patch of surface it lies on
+ * from the clicked triangle, laid out in the sticker's millimeters (see
+ * surfacePatch.ts), and look every grid point up in it. Preview patches and
+ * printable shells share this field.
  */
 export function projectStickerField(
-  geometry: THREE.BufferGeometry,
+  model: THREE.BufferGeometry,
   target: ProjectionTarget,
   gridW: number,
   gridH: number,
 ): ProjectionField {
-  if (stickerMapping(target) === 'wrap') return wrapStickerField(geometry, target, gridW, gridH)
+  const geometry = stickerSurface(model)
+  const mapping = stickerMapping(target)
   const frame = projectionFrame(target)
-  const bvh = ensureBoundsTree(geometry)
   const wrapDeg = stickerWrapDeg(target)
-  const { halfDepth, maxSurfaceDepth, oversized } = measureProjectorHalfDepth(
-    bvh,
-    frame,
-    wrapDeg,
-  )
-  const wrapDot = Math.cos((wrapDeg * Math.PI) / 180)
-  // Huge stickers on organic meshes: a tilted plane slab + loose wrapDeg lets
-  // sidewall rays paint the far hemisphere (96mm on brain TOP looked like it
-  // shredded through to the bottom). Keep facing near the placement normal.
-  const minDot = oversized
-    ? Math.max(wrapDot, Math.cos((65 * Math.PI) / 180))
-    : wrapDot
-  const start = snapOrigin(bvh, geometry, frame, halfDepth)
-
-  const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH)).fill(null)
-  if (start) {
-    // Keep the click/placement normal as the projector axis. Re-basing onto a
-    // faceted triangle normal tilts parallel rays so the center sample can miss.
-    for (let j = 0; j <= gridH; j++) {
-      for (let i = 0; i <= gridW; i++) {
-        const u = i / gridW
-        const v = j / gridH
-        hits[vertIndex(gridW, i, j)] = projectPoint(
-          bvh,
-          geometry,
-          frame,
-          u,
-          v,
-          halfDepth,
-          minDot,
-          maxSurfaceDepth,
-          { allowSteep: !oversized },
-        )
-      }
-    }
-  }
-
   const cellW = frame.width / gridW
   const cellH = frame.height / gridH
-  // Multiple passes: sealing one crack can enclose the next.
-  const filled = [
-    ...fillGridPinholes(hits, gridW, gridH),
-    ...fillGridPinholes(hits, gridW, gridH),
-    ...fillGridPinholes(hits, gridW, gridH),
-  ]
-  const connected = keepConnectedHits(
+  const cell = Math.max(cellW, cellH)
+  const hits: (ProjectedHit | null)[] = new Array(vertexCount(gridW, gridH)).fill(null)
+  const field: ProjectionField = {
+    gridW,
+    gridH,
     hits,
-    gridW,
-    gridH,
-    cellW,
-    cellH,
-    frame,
-    maxSurfaceDepth,
-    !!oversized,
-    bvh,
-  )
-  // A filled sample is its neighbors' average, which between a ridge and a
-  // groove or over a corner lies off the model (in the air or inside it) by
-  // about the sticker's thickness: the sticker floated or sank there. Put it
-  // on the surface. Only now, after keepConnectedHits: the average is what
-  // keeps a crack from splitting the grid, and moving it sideways onto a wall
-  // could cut a piece off.
-  for (const hit of filled) {
-    if (!connected[hit.index]) continue
-    const snap = bvh.closestPointToPoint(hit.hit.point, _closest)
-    if (!snap) continue
-    hit.hit.point.copy(snap.point)
-    hit.hit.dist = frame.origin.distanceTo(snap.point)
-  }
-  const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
-
-  return {
-    gridW,
-    gridH,
-    hits: connected,
-    coverage: kept / hits.length,
+    coverage: 0,
     wrapDeg,
     cellW,
     cellH,
     projectorZ: [frame.z.x, frame.z.y, frame.z.z],
-    mapping: 'project',
+    mapping,
   }
-}
-
-/** Wrap mapping: walk the sticker grid over the surface (see stickerWrap.ts). */
-function wrapStickerField(
-  geometry: THREE.BufferGeometry,
-  target: ProjectionTarget,
-  gridW: number,
-  gridH: number,
-): ProjectionField {
-  const frame = projectionFrame(target)
+  if (mapping === 'wrap') field.overlapLayer = new Uint8Array(gridW * gridH)
   const bvh = ensureBoundsTree(geometry)
-  const xs = Array.from({ length: gridW + 1 }, (_, i) => (i / gridW - 0.5) * frame.width)
-  const ys = Array.from({ length: gridH + 1 }, (_, j) => (0.5 - j / gridH) * frame.height)
-  const samples = wrapGrid(bvh, frame.origin, frame, xs, ys, { stopAtBack: !!target.noWrapBack })
-  const hits: (ProjectedHit | null)[] = samples.map((sample, k) => {
-    if (!sample) return null
-    const i = k % (gridW + 1)
-    const j = Math.floor(k / (gridW + 1))
-    return {
-      point: sample.point,
-      normal: sample.normal,
-      u: i / gridW,
-      v: j / gridH,
-      dist: frame.origin.distanceTo(sample.point),
-    }
-  })
-  const kept = hits.reduce((n, hit) => n + (hit ? 1 : 0), 0)
-  const { layers, crumpled } = wrapLayout(hits, gridW, gridH, frame.width, frame.height)
-  return {
-    gridW,
-    gridH,
-    hits,
-    coverage: kept / hits.length,
-    wrapDeg: stickerWrapDeg(target),
-    cellW: frame.width / gridW,
-    cellH: frame.height / gridH,
-    projectorZ: [frame.z.x, frame.z.y, frame.z.z],
-    mapping: 'wrap',
-    overlapLayer: layers,
-    crumpled: crumpled.some(Boolean) ? crumpled : undefined,
+  const anchor = anchorFace(bvh, frame)
+  if (!anchor) return field
+  frame.origin.copy(anchor.point)
+
+  const graph = surfaceGraph(bvh)
+  const inward = new THREE.Ray()
+  const through = (p: [number, number, number], dir: [number, number, number]) => {
+    inward.direction.set(...dir)
+    inward.origin.set(...p).addScaledVector(inward.direction, 1e-4)
+    const hit = bvh.raycastFirst(inward, THREE.BackSide)
+    return hit?.faceIndex != null ? { face: hit.faceIndex, mm: hit.distance } : null
   }
+  // A cell past the sticker's edge, so its outermost grid points are inside.
+  const patch =
+    mapping === 'wrap'
+      ? wrapPatch(graph, anchor.face, frame, { frontOnly: !!target.noWrapBack, margin: cell, through })
+      : projectPatch(graph, anchor.face, frame, wrapDeg, cell)
+  const index = indexPatch(patch, frame.width, frame.height, cell * 4)
+
+  const at: (PatchPoint | null)[] = new Array(hits.length).fill(null)
+  const xOf = (i: number) => (i / gridW - 0.5) * frame.width
+  const yOf = (j: number) => (0.5 - j / gridH) * frame.height
+  const point = new THREE.Vector3()
+  // Project: the outermost surface covers the others, as seen from the front.
+  // The projector stands as far off as the sticker reaches sideways, or closer
+  // where something hangs over the click, and throws as far the other way: a
+  // click through a window stays inside, and a hole's far end isn't painted.
+  const throwMm = projectorReach(frame)
+  const clickZ = anchor.point.dot(frame.z)
+  const floor = clickZ - throwMm
+  let ceiling = clickZ + throwMm
+  if (mapping === 'project') {
+    const up = new THREE.Ray(anchor.point.clone().addScaledVector(frame.z, 1e-3), frame.z)
+    const above = bvh.raycastFirst(up, THREE.DoubleSide, 0, throwMm)
+    if (above) ceiling = Math.min(ceiling, clickZ + above.distance)
+  }
+  const pick = (x: number, y: number): PatchPoint | null => {
+    const found = trianglesAt(index, x, y)
+    if (mapping === 'wrap') return found[0] ?? null
+    let best: PatchPoint | null = null
+    let top = -Infinity
+    for (const f of found) {
+      const z = patchPosition(patch, f, point).dot(frame.z)
+      if (z > top && z > floor && z < ceiling) {
+        top = z
+        best = f
+      }
+    }
+    return best
+  }
+  for (let j = 0; j <= gridH; j++) {
+    for (let i = 0; i <= gridW; i++) {
+      at[vertIndex(gridW, i, j)] = pick(xOf(i), yOf(j))
+    }
+  }
+
+  // Grid points just off the sheet move onto its edge, so the sticker runs
+  // right to a rim instead of ending up to a cell short of it.
+  const edge: [number, PatchPoint][] = []
+  for (let j = 0; j <= gridH; j++) {
+    for (let i = 0; i <= gridW; i++) {
+      const v = vertIndex(gridW, i, j)
+      if (at[v]) continue
+      const beside =
+        (i > 0 && at[v - 1]) || (i < gridW && at[v + 1]) || (j > 0 && at[v - gridW - 1]) || (j < gridH && at[v + gridW + 1])
+      if (!beside) continue
+      const near = nearestEdgePoint(index, xOf(i), yOf(j), cell * (1 - EDGE_SLIVER))
+      // Two outlines can line up from the front: take the one in front.
+      const on = near && pick(near.x, near.y)
+      if (on) edge.push([v, on])
+    }
+  }
+  for (const [v, near] of edge) at[v] = near
+
+  let kept = 0
+  for (let v = 0; v < at.length; v++) {
+    const p = at[v]
+    if (!p) continue
+    kept++
+    const on = patchPosition(patch, p, new THREE.Vector3())
+    hits[v] = {
+      point: on,
+      normal: surfaceNormal(geometry, patch.face[p.tri]!, on),
+      u: (v % (gridW + 1)) / gridW,
+      v: Math.floor(v / (gridW + 1)) / gridH,
+      dist: frame.origin.distanceTo(on),
+    }
+  }
+  field.coverage = kept / hits.length
+  if (mapping === 'wrap') field.overlapLayer = sheetLaps(index, gridW, gridH, frame.width, frame.height)
+  return field
 }
 
 export type WrapSideAngles = { left: number; right: number; top: number; bottom: number }
@@ -725,261 +381,6 @@ export function projectStickerFieldCached(
   return field
 }
 
-/**
- * Interpolate isolated null samples from their hit neighbors.
- * Seals single-cell ray cracks that jitter/closest-point still missed.
- * Returns the samples it filled (see projectStickerField, which puts them on
- * the surface).
- */
-function fillGridPinholes(
-  hits: (ProjectedHit | null)[],
-  gridW: number,
-  gridH: number,
-): { index: number; hit: ProjectedHit }[] {
-  const patches: { index: number; hit: ProjectedHit }[] = []
-  for (let j = 0; j <= gridH; j++) {
-    for (let i = 0; i <= gridW; i++) {
-      const index = vertIndex(gridW, i, j)
-      if (hits[index]) continue
-      const neighbors = [
-        [i - 1, j],
-        [i + 1, j],
-        [i, j - 1],
-        [i, j + 1],
-      ]
-        .filter(([x, y]) => x >= 0 && y >= 0 && x <= gridW && y <= gridH)
-        .map(([x, y]) => hits[vertIndex(gridW, x, y)])
-        .filter((h): h is ProjectedHit => !!h)
-      // Prefer four cardinals (enclosed crack). Allow three when depths agree so
-      // oversized footprints on folded meshes (brain sulci) don't stay Swiss cheese.
-      if (neighbors.length < 3) continue
-      if (neighbors.length === 3) {
-        const ds = neighbors.map((n) => n.dist)
-        const spread = Math.max(...ds) - Math.min(...ds)
-        if (spread > 1.75) continue
-      }
-
-      const point = new THREE.Vector3()
-      const normal = new THREE.Vector3()
-      let dist = 0
-      for (const n of neighbors) {
-        point.add(n.point)
-        normal.add(n.normal)
-        dist += n.dist
-      }
-      const inv = 1 / neighbors.length
-      point.multiplyScalar(inv)
-      normal.normalize()
-      // Reject if neighbors themselves span an opening (far apart in 3D).
-      let maxPair = 0
-      let nearPair = Infinity
-      for (let a = 0; a < neighbors.length; a++) {
-        for (let b = a + 1; b < neighbors.length; b++) {
-          const d = neighbors[a].point.distanceToSquared(neighbors[b].point)
-          maxPair = Math.max(maxPair, d)
-          nearPair = Math.min(nearPair, d)
-        }
-      }
-      if (nearPair < Infinity && nearPair > 1e-10 && maxPair > nearPair * 8) continue
-      patches.push({
-        index,
-        hit: {
-          point,
-          normal,
-          u: i / gridW,
-          v: j / gridH,
-          dist: dist * inv,
-        },
-      })
-    }
-  }
-  for (const { index, hit } of patches) hits[index] = hit
-  return patches
-}
-
-function keepConnectedHits(
-  hits: (ProjectedHit | null)[],
-  gridW: number,
-  gridH: number,
-  cellW: number,
-  cellH: number,
-  frame: ProjectionFrame,
-  maxSurfaceDepth: number,
-  oversized: boolean,
-  bvh: MeshBVH,
-) {
-  // Drop islands separated by openings (windows) so shells don't bridge.
-  // Compare LATERAL distance in the sticker plane so ridge↔groove neighbors
-  // (large depth delta, small UV step) stay connected on brain-like surfaces.
-  const limit = Math.max(cellW, cellH) * (oversized ? 2.4 : 3.6)
-  const limitSq = limit * limit
-  // Reject UV neighbors that sit almost on the same projector ray but at very
-  // different depths (roof → chimney / near wall → far cabin through a window).
-  // Oversized organic meshes: a loose jump walks the BFS around the silhouette
-  // onto the far hemisphere (96mm brain TOP → bottom shreds).
-  // Oversized: also cap the per-step slope (~65°) so fine grids can't creep
-  // down steep sides one small step at a time.
-  const depthJumpLimit = oversized
-    ? Math.min(Math.max(1.8, maxSurfaceDepth * 0.35 + 0.6), Math.max(0.5, Math.max(cellW, cellH) * 2.2))
-    : Math.max(3.5, maxSurfaceDepth * 0.95 + 1.75)
-  // Depth steps past this get the (slower) walk-over-the-surface check.
-  const gapCheckDepth = Math.max(1.5, Math.max(cellW, cellH) * 3)
-  let start = vertIndex(gridW, Math.round(gridW / 2), Math.round(gridH / 2))
-  if (!hits[start]) {
-    let best = -1
-    let bestD = Infinity
-    for (let i = 0; i < hits.length; i++) {
-      const hit = hits[i]
-      if (!hit) continue
-      const d = (hit.u - 0.5) ** 2 + (hit.v - 0.5) ** 2
-      if (d < bestD) {
-        bestD = d
-        best = i
-      }
-    }
-    start = best
-  }
-  if (start < 0 || !hits[start]) return hits.map(() => null)
-
-  const neighborOk = (a: ProjectedHit, b: ProjectedHit) => {
-    const dx = a.point.x - b.point.x
-    const dy = a.point.y - b.point.y
-    const dz = a.point.z - b.point.z
-    const along = dx * frame.z.x + dy * frame.z.y + dz * frame.z.z
-    const latSq = dx * dx + dy * dy + dz * dz - along * along
-    if (latSq > limitSq) return false
-    if (Math.abs(along) > depthJumpLimit) return false
-    // A big depth step is fine down a groove wall, but not onto a different
-    // part of the model that only sits behind the sticker (a knot's other
-    // strand, a handle): those are far apart when walking over the surface.
-    if (Math.abs(along) > gapCheckDepth) {
-      const step = Math.sqrt(latSq + along * along)
-      if (!surfaceConnected(bvh, a.point, b.point, step * 2.5 + 2)) return false
-    }
-    return true
-  }
-
-  const keep = new Array(hits.length).fill(false)
-  const queue = [start]
-  keep[start] = true
-  const cols = gridW + 1
-  while (queue.length) {
-    const i = queue.pop()!
-    const x = i % cols
-    const y = Math.floor(i / cols)
-    const here = hits[i]
-    if (!here) continue
-    const neighbors = [
-      [x + 1, y],
-      [x - 1, y],
-      [x, y + 1],
-      [x, y - 1],
-    ]
-    for (const [nx, ny] of neighbors) {
-      if (nx < 0 || ny < 0 || nx > gridW || ny > gridH) continue
-      const j = vertIndex(gridW, nx, ny)
-      const next = hits[j]
-      if (!next || keep[j]) continue
-      if (!neighborOk(here, next)) continue
-      keep[j] = true
-      queue.push(j)
-    }
-  }
-  return hits.map((hit, i) => (keep[i] ? hit : null))
-}
-
-const _nearA = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
-const _nearB = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
-/** Give up (and trust the depth gates) past this many faces per query. */
-const SURFACE_WALK_MAX_FACES = 60000
-
-/**
- * True when `a` and `b` are joined by a walk over the mesh surface that stays
- * inside the ellipsoid |x − a| + |x − b| ≤ maxLen. A groove floor is reached
- * down its wall; a separate part of the model that only sits behind the
- * sticker (a knot's other strand, a handle) is not.
- */
-export function surfaceConnected(
-  bvh: MeshBVH,
-  a: THREE.Vector3,
-  b: THREE.Vector3,
-  maxLen: number,
-): boolean {
-  const fa = bvh.closestPointToPoint(a, _nearA)?.faceIndex
-  const fb = bvh.closestPointToPoint(b, _nearB)?.faceIndex
-  if (fa == null || fb == null) return true
-  if (fa === fb) return true
-  const graph = surfaceGraph(bvh)
-  const { neighbor, centroid, radius, visited } = graph
-  const stamp = ++graph.stamp
-  if (stamp >= 0x7fffffff) {
-    visited.fill(0)
-    graph.stamp = 1
-  }
-  const inside = (f: number) => {
-    const x = centroid[f * 3]
-    const y = centroid[f * 3 + 1]
-    const z = centroid[f * 3 + 2]
-    const da = Math.hypot(x - a.x, y - a.y, z - a.z)
-    const db = Math.hypot(x - b.x, y - b.y, z - b.z)
-    return da + db - 2 * radius[f] <= maxLen
-  }
-  // Best-first toward b: connected pairs (the common case) finish quickly.
-  const heap: number[] = []
-  const key: number[] = []
-  const push = (f: number) => {
-    const d = Math.hypot(centroid[f * 3] - b.x, centroid[f * 3 + 1] - b.y, centroid[f * 3 + 2] - b.z)
-    heap.push(f)
-    key.push(d)
-    let i = heap.length - 1
-    while (i > 0) {
-      const parent = (i - 1) >> 1
-      if (key[parent] <= key[i]) break
-      ;[heap[parent], heap[i]] = [heap[i], heap[parent]]
-      ;[key[parent], key[i]] = [key[i], key[parent]]
-      i = parent
-    }
-  }
-  const pop = (): number => {
-    const top = heap[0]
-    const lastF = heap.pop()!
-    const lastK = key.pop()!
-    if (heap.length) {
-      heap[0] = lastF
-      key[0] = lastK
-      let i = 0
-      for (;;) {
-        const l = i * 2 + 1
-        const r = l + 1
-        let m = i
-        if (l < heap.length && key[l] < key[m]) m = l
-        if (r < heap.length && key[r] < key[m]) m = r
-        if (m === i) break
-        ;[heap[m], heap[i]] = [heap[i], heap[m]]
-        ;[key[m], key[i]] = [key[i], key[m]]
-        i = m
-      }
-    }
-    return top
-  }
-  visited[fa] = stamp
-  push(fa)
-  let seen = 0
-  while (heap.length) {
-    const f = pop()
-    if (f === fb) return true
-    if (++seen > SURFACE_WALK_MAX_FACES) return true
-    for (let k: number = f * 3; k < f * 3 + 3; k++) {
-      const g = neighbor[k]
-      if (g < 0 || visited[g] === stamp) continue
-      visited[g] = stamp
-      if (!inside(g)) continue
-      push(g)
-    }
-  }
-  return false
-}
-
 function cellCorners(
   field: ProjectionField,
   gx: number,
@@ -1007,16 +408,19 @@ export function cellSolid(
   gy: number,
   mask?: readonly { alpha: number }[],
 ): boolean {
-  if (field.crumpled?.[gy * field.gridW + gx]) return false
   const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
   // Shells and the preview patch both need a full quad.
   return count === 4 && cellRenderable(field, a!, b!, c!, d!)
 }
 
 /**
- * A full quad that isn't torn: its corners neither stretch far apart in 3D
- * nor step across a groove cliff in depth.
+ * How far (cell diagonals) a cell may stretch and still print: past it the
+ * cell spans a step the projection looks straight down (a cliff, a deep
+ * groove's wall), where one flat cell would bridge open air.
  */
+const MAX_STRETCH = 2.8
+
+/** A full quad that isn't torn (stretched over a step) or turned over. */
 function cellRenderable(
   field: ProjectionField,
   a: ProjectedHit,
@@ -1024,25 +428,12 @@ function cellRenderable(
   c: ProjectedHit,
   d: ProjectedHit,
 ): boolean {
-  // Cells torn like this become the floating "shred" triangles on brain-like
-  // meshes: corners on either side of a sulcus land far apart (stretched) or
-  // at very different depths along the ray (a cliff).
   const pts = [a, b, c, d]
-  let maxCornerDistance = 0
-  let maxDepthDelta = 0
-  for (let i = 0; i < pts.length; i++) {
-    for (let j = i + 1; j < pts.length; j++) {
-      maxCornerDistance = Math.max(maxCornerDistance, pts[i].point.distanceTo(pts[j].point))
-      maxDepthDelta = Math.max(maxDepthDelta, Math.abs(pts[i].dist - pts[j].dist))
-    }
+  const limit = (Math.hypot(field.cellW, field.cellH) * MAX_STRETCH) ** 2
+  for (let i = 0; i < 4; i++) {
+    for (let j = i + 1; j < 4; j++) if (pts[i]!.point.distanceToSquared(pts[j]!.point) > limit) return false
   }
-  const cellDiagonal = Math.hypot(field.cellW, field.cellH)
-  if (maxCornerDistance > cellDiagonal * 2.8) return false
-  if (maxDepthDelta > Math.max(2.2, cellDiagonal * 1.1)) return false
-  // Wrap: a cell whose corners came out in mirror order has folded over (two
-  // columns or rows crossed where the surface pinches) — a crumple, not vinyl.
-  if (field.mapping === 'wrap' && cellFolded(a, b, c, d)) return false
-  return true
+  return field.mapping !== 'wrap' || !cellFolded(a, b, c, d)
 }
 
 const _diagA = new THREE.Vector3()

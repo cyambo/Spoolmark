@@ -89,9 +89,13 @@ work changes, start a new branch with a new name.
 - `src/lib/`: pure logic, free of React so it is tested in Node.
   - Models: `loadModelGeometry.ts`, `load3mf.ts`, `meshRepair.ts`,
     `modelScale.ts`, `printOrientation.ts` (print up, Auto orient).
-  - Placing: `stickerProjection.ts` (Project, and the shared cell field),
-    `stickerWrap.ts` and `surfaceGraph.ts` (Wrap, by geodesics),
-    `projectionPolicy.ts`, `stickerFrame.ts` (On top / Flush heights).
+  - Placing: `stickerProjection.ts` (the shared cell field),
+    `surfacePatch.ts` (Project and Wrap: which triangles a sticker lies on,
+    and where on it each one goes), `localSurface.ts` (splits big triangles
+    for Wrap), `outerSurface.ts` (overlapping bodies joined into the surface
+    stickers lie on; prepare it before projecting on a new model),
+    `surfaceGraph.ts` (which faces touch), `stickerFrame.ts` (On top / Flush
+    heights).
   - Stacking and shells: `stickerStack.ts` (overlaps, lift, the resolved
     filament stack), `projectedStickers.ts` (shell meshes), `cellSplits.ts`,
     `stickerRelief.ts` (Relief: heights from brightness or a grayscale map;

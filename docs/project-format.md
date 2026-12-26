@@ -228,17 +228,23 @@ How the image reaches the surface depends on `mapping`:
 
 - **`project`**: the image lies on the plane through `position` at right
   angles to **z**, and each point is cast straight along −**z** onto the model,
-  to the first surface it meets. `widthMm` and `heightMm` are measured on
-  that plane. Surfaces facing more than `wrapDeg` degrees away from **z** get
-  no color.
-- **`wrap`**: the image is laid on the surface like vinyl. Its horizontal
-  center line follows the straightest path along the surface from `position`
-  in direction **x**, and each column follows the straightest path from that
-  line in direction **y**. `widthMm` and `heightMm` are measured along the
+  to the first surface it meets that is joined to `position` over the surface
+  under the sticker. (Another part behind it, or the floor below an overhang,
+  gets nothing.) It reaches as far above and below `position` as the image's
+  corners are from its center. `widthMm` and `heightMm` are measured on that
+  plane. Surfaces facing more than `wrapDeg` degrees away from **z** get no
+  color.
+- **`wrap`**: the image is laid on the surface like vinyl: the surface around
+  `position` is unfolded flat, with `position` at the image's center and **x**
+  pointing right there. `widthMm` and `heightMm` are measured along the
   surface. On surfaces that unroll flat (cylinders, cones, folded box faces)
-  this is exact. On others, tools may differ slightly: Spoolmark's
-  implementation (`stickerWrap.ts`) is the reference. With `noWrapBack`, the
+  this is exact. On others the sheet is laid so that it stretches as little as
+  it can, and tools may differ slightly: Spoolmark's implementation
+  (`surfacePatch.ts`) is the reference. With `noWrapBack`, the
   sticker stops where the surface turns more than 90° away from **z**.
+
+Where a model is made of several closed bodies that run into each other, both
+lie on their outside, as if the bodies were joined into one.
 
 The image is then printed as a thin shell over that area:
 

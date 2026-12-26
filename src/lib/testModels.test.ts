@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { assertManifold } from './manifold'
-import { buildProjectedShell, ensureBoundsTree, projectStickerField, shellOffsets } from './stickerProjection'
+import { ensureBoundsTree } from './boundsTree'
+import { buildProjectedShell, projectStickerField, shellOffsets } from './stickerProjection'
 import { TEST_MODELS, toBinaryStl, type TestModel } from './testModels'
 import type { StickerMapping } from '../types'
 

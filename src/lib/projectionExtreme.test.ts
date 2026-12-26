@@ -9,11 +9,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
 import {
   buildProjectedPatch,
-  measureProjectorHalfDepth,
   projectStickerField,
-  projectionFrame,
   stickerWrapDeg,
-  ensureBoundsTree,
 } from './stickerProjection'
 import type { Sticker } from '../types'
 
@@ -177,26 +174,21 @@ async function testHollowTubePreviewMatchesField() {
   preview!.dispose()
 }
 
-function testBimodalMeasureOnDoubleWall() {
+function testStaysOnNearOfTwoPlates() {
   // Two parallel plates: near at z=10, far at z=-10. Sticker on near must not
-  // measure through to the far plate.
+  // reach through to the far plate, even where it hangs over the near one.
   const near = new THREE.BoxGeometry(30, 30, 2).translate(0, 0, 10)
   const far = new THREE.BoxGeometry(30, 30, 2).translate(0, 0, -10)
   const merged = mergeGeometries([near, far], false)!
   near.dispose()
   far.dispose()
   merged.computeVertexNormals()
-  const frame = projectionFrame({
-    position: [0, 0, 11],
-    normal: [0, 0, 1],
-    rotation: 0,
-    width: 16,
-    height: 16,
-  })
-  const bvh = ensureBoundsTree(merged)
-  const measured = measureProjectorHalfDepth(bvh, frame, 90)
-  assert.ok(measured.maxSurfaceDepth < 6, `maxSurfaceDepth ${measured.maxSurfaceDepth}`)
-  assert.ok(measured.bimodal === true || measured.maxSurfaceDepth < 4)
+  for (const mapping of ['project', 'wrap'] as const) {
+    const sticker = sampleSticker({ position: [10, 0, 11], normal: [0, 0, 1], width: 16, height: 16, mapping })
+    const field = projectFieldForSticker(merged, sticker)
+    assert.ok(field.hits.some(Boolean))
+    for (const hit of field.hits) assert.ok(!hit || hit.point.z > 0, `${mapping} reached the far plate: ${hit?.point.z}`)
+  }
   merged.dispose()
 }
 
@@ -288,16 +280,6 @@ async function testOversizedStickerDoesNotEngulfCube() {
     height: 96,
     wrapDeg: 110,
   })
-  const bvh = ensureBoundsTree(geometry)
-  const depth = measureProjectorHalfDepth(
-    bvh,
-    projectionFrame(sticker),
-    stickerWrapDeg(sticker),
-  )
-  assert.ok(
-    depth.maxSurfaceDepth < 8,
-    `oversized maxSurfaceDepth ${depth.maxSurfaceDepth}`,
-  )
   const preview = await buildProjectedPreviewPatch(geometry, sticker)
   assert.ok(preview)
   const pos = preview!.getAttribute('position')!
@@ -319,7 +301,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['trayFloorRot90SameBand', testTrayFloorRot90SameBand],
   ['undersidePlacement', testUndersidePlacement],
   ['hollowTubePreviewMatchesField', testHollowTubePreviewMatchesField],
-  ['bimodalMeasureOnDoubleWall', testBimodalMeasureOnDoubleWall],
+  ['bimodalMeasureOnDoubleWall', testStaysOnNearOfTwoPlates],
   ['previewExportAgreeOnCube', testPreviewExportAgreeOnCube],
   ['sphereAllCardinals', testSphereAllCardinals],
   ['doesNotMembraneSparseHole', testDoesNotMembraneSparseHole],

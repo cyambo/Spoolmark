@@ -33,7 +33,8 @@ import {
   type ModelKind,
 } from '../lib/loadModelGeometry'
 import { describe3mfImport } from '../lib/load3mf'
-import { describeMeshRepair } from '../lib/meshRepair'
+import { describeMeshRepair, type MeshRepairReport } from '../lib/meshRepair'
+import { disposeModel, prepareStickerSurface } from '../lib/outerSurface'
 import { scaleGeometry } from '../lib/modelScale'
 import { PrinterBed, type BedProps } from './PrinterBed'
 import { PRINT_ALPHA_MIN } from '../lib/limits'
@@ -160,7 +161,11 @@ export function ModelMesh({
   /** The chosen printer's bed and build volume to draw under the model; null = none. */
   bed?: BedProps | null
 }) {
-  const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
+  const [loadedModel, setLoadedModel] = useState<{
+    raw: THREE.BufferGeometry
+    geometry: THREE.BufferGeometry
+    repair: MeshRepairReport
+  } | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const meshRef = useRef<THREE.Mesh>(null)
   const [hover, setHover] = useState<PlaceHit | null>(null)
@@ -188,12 +193,20 @@ export function ModelMesh({
           return
         }
         loaded = geo
-        setRawGeometry(geo)
+        const prepared = prepareModelGeometry(geo)
+        // Stickers lie on the model's outside, so work that out before any can be placed.
+        // Without it (the WASM didn't load) they lie on the mesh as it is.
+        await prepareStickerSurface(prepared.geometry).catch((err) => console.warn('No joined surface', err))
+        if (cancelled) {
+          disposeModel(prepared.geometry)
+          return
+        }
+        setLoadedModel({ raw: geo, ...prepared })
         setLoadError(null)
       } catch (err) {
         if (!cancelled) {
           const message = err instanceof Error ? err.message : String(err)
-          setRawGeometry(null)
+          setLoadedModel(null)
           setLoadError(message)
           // Say so: otherwise the status still reads "Loaded …" over an empty view.
           notifyModel(`Could not read this model: ${message || 'unknown error'}`)
@@ -206,11 +219,7 @@ export function ModelMesh({
     }
   }, [url, kind])
 
-  const preparedModel = useMemo(
-    () => (rawGeometry ? prepareModelGeometry(rawGeometry) : null),
-    [rawGeometry],
-  )
-  const filePrepared = preparedModel?.geometry ?? null
+  const filePrepared = loadedModel?.geometry ?? null
   // Model scale: everything below (view, stickers, checks, export) works on the scaled copy.
   const prepared = useMemo(
     () => (filePrepared ? scaleGeometry(filePrepared, modelScale) : null),
@@ -218,16 +227,15 @@ export function ModelMesh({
   )
 
   useEffect(() => {
-    if (!preparedModel || !rawGeometry) return
+    if (!loadedModel) return
+    const { raw, repair: report } = loadedModel
     const notes: string[] = []
-    const threeMf = rawGeometry.userData.threeMf
-      ? describe3mfImport(rawGeometry.userData.threeMf)
-      : null
+    const threeMf = raw.userData.threeMf ? describe3mfImport(raw.userData.threeMf) : null
     if (threeMf) notes.push(threeMf)
-    const repair = describeMeshRepair(preparedModel.repair)
+    const repair = describeMeshRepair(report)
     if (repair) notes.push(repair)
     if (notes.length) notifyModel(notes.join(' · '))
-  }, [preparedModel, rawGeometry])
+  }, [loadedModel])
 
   const display = useMemo(
     () => (prepared ? modelDisplayTransform(prepared, kind) : null),
@@ -243,10 +251,15 @@ export function ModelMesh({
     return () => reportGeometry(null)
   }, [prepared])
 
-  useEffect(() => () => filePrepared?.dispose(), [filePrepared])
   useEffect(
     () => () => {
-      if (prepared && prepared !== filePrepared) prepared.dispose()
+      if (filePrepared) disposeModel(filePrepared)
+    },
+    [filePrepared],
+  )
+  useEffect(
+    () => () => {
+      if (prepared && prepared !== filePrepared) disposeModel(prepared)
     },
     [prepared, filePrepared],
   )

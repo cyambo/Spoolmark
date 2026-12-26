@@ -19,6 +19,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Placing stickers is rewritten for complex models. **Wrap** covers bumpy and folded models (a brain, a figure) without holes, tears or specks, runs over moldings, ribs and box corners, and no longer depends on how a model is cut into triangles. **Project** stays on the part you click and no longer sprays onto parts behind it or below an overhang.
+- Stickers run across models made of several bodies pushed into each other, instead of following a body inside its neighbor.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.
 - Errors, such as a model that can't be read, show over the 3D view, not only in the folded System panel.
