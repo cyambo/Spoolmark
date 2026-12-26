@@ -13,17 +13,21 @@ import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
 import { downloadBlob } from '../../lib/download'
 import {
   findLoadedFilament,
-  findMyFilament,
+  importClashes,
   myFilamentState,
+  savedEntry,
+  type ClashChoice,
 } from '../../lib/myFilaments'
 import {
   LIBRARY_FILE_NAME,
   LIBRARY_MIME,
   readFilamentFile,
+  type FilamentFile,
   serializeFilamentLibrary,
 } from '../../lib/filamentLibrary'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
+import { ImportClashDialog, type PendingImport } from './ImportClashDialog'
 import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
@@ -102,7 +106,7 @@ function MyFilamentStar({ store, filament }: { store: AppStore; filament: Filame
       disabled={!name}
       onClick={() => {
         if (state === 'saved') {
-          const m = findMyFilament(store.myFilaments, filament)
+          const m = savedEntry(store.myFilaments, filament)
           if (m) store.removeMyFilament(m.id)
           store.setStatus(`Removed ${name} from My filaments`)
         } else {
@@ -245,6 +249,27 @@ export function FilamentSettings({
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
   const serialOk = isWebSerialSupported()
+  const [importAsk, setImportAsk] = useState<PendingImport | null>(null)
+  const finishImport = (
+    { fileName, read }: { fileName: string; read: FilamentFile },
+    choices?: Record<string, ClashChoice>,
+  ) => {
+    const { imported, skipped, dropped } = store.importMyFilaments(read.filaments, choices)
+    const spools = (n: number) => `${n} ${n === 1 ? 'filament' : 'filaments'}`
+    store.setStatus(
+      !imported
+        ? dropped
+          ? `My filaments is full: ${fileName} was not imported`
+          : skipped
+            ? `Skipped ${spools(skipped)}: My filaments is unchanged`
+            : `${fileName} has no filaments to import`
+        : dropped
+          ? `Imported ${imported} of ${read.filaments.length} filaments (My filaments is full)`
+          : (read.kind === 'openprinttag'
+              ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
+              : `Imported ${spools(imported)} into My filaments`) + (skipped ? ` · ${skipped} skipped` : ''),
+    )
+  }
   const unloadedMine = store.myFilaments.filter((m) => !findLoadedFilament(store.filaments, m))
   const full = store.filaments.length >= MAX_FILAMENTS
   const pickObjectFilament = (value: string) => {
@@ -511,24 +536,25 @@ export function FilamentSettings({
               .arrayBuffer()
               .then((buffer) => {
                 const read = readFilamentFile(new Uint8Array(buffer))
-                const n = store.importMyFilaments(read.filaments)
-                store.setStatus(
-                  !n
-                    ? read.filaments.length
-                      ? `My filaments is full: ${file.name} was not imported`
-                      : `${file.name} has no filaments to import`
-                    : read.kind === 'openprinttag'
-                      ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
-                      : n < read.filaments.length
-                        ? `Imported ${n} of ${read.filaments.length} filaments (My filaments is full)`
-                        : `Imported ${n} ${n === 1 ? 'filament' : 'filaments'} into My filaments`,
-                )
+                const pending = { fileName: file.name, read }
+                const clashes = importClashes(store.myFilaments, read.filaments)
+                if (clashes.length) setImportAsk({ ...pending, clashes })
+                else finishImport(pending)
               })
               .catch((err: unknown) =>
                 store.setStatus(`${file.name}: ${err instanceof Error ? err.message : 'could not import it'}`),
               )
           },
         }}
+      />
+
+      <ImportClashDialog
+        pending={importAsk}
+        onImport={(choices) => {
+          if (importAsk) finishImport(importAsk, choices)
+          setImportAsk(null)
+        }}
+        onClose={() => setImportAsk(null)}
       />
 
       <FilamentLibraryPicker

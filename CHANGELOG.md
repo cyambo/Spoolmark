@@ -14,6 +14,12 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
 - **Remove specks** no longer removes an area that has grown past the set size by taking in smaller specks.
+- A session that can't be restored is no longer erased from the browser.
+- Closing or reloading the tab with an example open no longer replaces your filaments, slicer and layer settings with the example's.
+- **Replace model** with a file that can't be read keeps the model and its stickers.
+- A 3MF with control characters in a sticker or filament name is now valid.
+- Importing filaments no longer loses one of two that share a name but differ: both are kept, and a clash with a saved spool asks **Replace**, **Keep both** or **Skip**.
+- Saving two loaded filaments that share a name keeps both, the second numbered, instead of only the last.
 
 ## [0.1.0] — first public release
 

@@ -63,7 +63,7 @@ const black: Filament = { id: 'b', name: 'Black', color: '#000000', source: 'td1
   assert.ok(!validate({ ...base, filaments: [{ name: 'A', color: 'gold' }] }))
 }
 
-// Import: unusable entries are dropped, the first of a repeated name is kept, fields are checked.
+// Import: unusable entries are dropped, a repeated name is numbered, fields are checked.
 {
   const read = parseFilamentLibrary({
     format: LIBRARY_FORMAT,
@@ -81,6 +81,7 @@ const black: Filament = { id: 'b', name: 'Black', color: '#000000', source: 'td1
     read.map((f) => [f.name, f.color, f.td, f.tdApprox, f.material]),
     [
       ['Gold', '#D4AF37', undefined, undefined, undefined],
+      ['gold (2)', '#000000', undefined, undefined, undefined],
       ['Red', '#FF0000', undefined, undefined, undefined],
     ],
   )

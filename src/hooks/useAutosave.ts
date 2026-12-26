@@ -64,6 +64,8 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
   /** The model data URL last written, so the (large) model is only written when it changes. */
   const savedModel = useRef<string | null | undefined>(undefined)
   const failedOnce = useRef(false)
+  /** The last session is still stored but couldn't be opened: an empty page mustn't erase it. */
+  const restoreFailed = useRef(false)
 
   const restore = useEffectEvent(async (saved: Awaited<ReturnType<typeof readAutosave>> | Error) => {
     try {
@@ -79,6 +81,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
         `Restored your last session${project.modelName ? ` (${project.modelName})` : ''} · ${n} sticker${n === 1 ? '' : 's'}`,
       )
     } catch (err) {
+      restoreFailed.current = true
       store.setStatus(
         `Couldn't restore your last session: ${err instanceof Error ? err.message : String(err)}`,
       )
@@ -108,7 +111,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
     const project = of()
     try {
       if (!project.modelDataUrl && !project.stickers.length) {
-        await clearAutosave()
+        if (!restoreFailed.current) await clearAutosave()
         savedModel.current = null
       } else {
         const modelChanged = project.modelDataUrl !== savedModel.current
@@ -119,6 +122,8 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
           : undefined
         await writeAutosave(serializeProject({ ...project, modelDataUrl: null }), model)
         savedModel.current = project.modelDataUrl
+        // Replaced by this work, so clearing it is right again.
+        restoreFailed.current = false
       }
       failedOnce.current = false
       setLast({ of, ok: true })

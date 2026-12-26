@@ -49,14 +49,18 @@ Each entry is a filament exactly as the project format defines it (see
 defaults and checks, and two more rules:
 
 - `name` is required and must not be blank: a library matches spools by
-  name, trimmed and ignoring case. An entry without one is skipped, and when
-  two entries share a name the first is kept.
+  name, trimmed and ignoring case. An entry without one is skipped. When two
+  entries share a name, Spoolmark drops the second if it has the same color,
+  TD, material and brand, and otherwise keeps it as "Name (2)".
 - `id` names the entry in the file. It is optional, and a reader may give the
   entry its own id: Spoolmark keeps the id it already has for a spool of that
   name, or makes a new one.
 
-On import Spoolmark adds each entry to My filaments, replacing any spool
-saved under the same name, up to 300 spools. Files exported by Spoolmark
+On import Spoolmark adds each entry to My filaments, up to 300 spools. A
+spool already saved under the same name, or a numbered copy of it, with the
+same color, TD, material and brand isn't added again. When the saved spool of
+that name differs, Spoolmark asks whether to replace it, keep both (the new
+one as "Name (2)") or skip the entry. Files exported by Spoolmark
 before this format (`{ "app": "spoolmark", "kind": "my-filaments", "version":
 1, "filaments": […] }`, or a bare list of entries) still import.
 

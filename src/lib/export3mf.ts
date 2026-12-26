@@ -13,8 +13,13 @@ import { slotFilamentInfo } from './slicerFilament'
 import { PRINT_ALPHA_MIN } from './limits'
 import { DEFAULT_LAYER_HEIGHT_MM, mixPrintSettingsFor } from './mixLayers'
 
+/** Characters XML 1.0 can't hold at all: a name from a file or a spool tag may. */
+// eslint-disable-next-line no-control-regex
+const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g
+
 function escapeXml(s: string): string {
   return s
+    .replace(NOT_XML, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

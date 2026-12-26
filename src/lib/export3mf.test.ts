@@ -53,6 +53,12 @@ function testPrusaModelConfig() {
   assert.match(xml, /key="name" value="Logo_Red"/)
 }
 
+function testNamesStayValidXml() {
+  // A spool tag or another tool's project can name things with control characters.
+  const xml = buildPrusaModelConfig('a\u0001b\u0000c\uFFFF', [])
+  assert.ok(xml.includes('value="abc"'))
+}
+
 function testPrusaFullSpectrumSolidSlots() {
   const slots = [
     sampleMix({ id: 'p0', color: '#F2F2F0', isPure: true }),
@@ -548,6 +554,7 @@ const tests: [string, () => void][] = [
   ['insetPartFollowsBase', testInsetPartFollowsBase],
   ['filamentColorHex', testFilamentColorHex],
   ['prusaModelConfig', testPrusaModelConfig],
+  ['namesStayValidXml', testNamesStayValidXml],
   ['prusaFullSpectrumSolidSlots', testPrusaFullSpectrumSolidSlots],
 ]
 

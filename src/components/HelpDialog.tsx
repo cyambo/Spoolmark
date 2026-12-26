@@ -113,7 +113,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
               3D view. Opening another model removes the stickers on this one, so if there are any
               Spoolmark asks first (<strong>Replace model?</strong>), except while an example or the demo
-              is open. Opening a project over stickers asks too (<strong>Replace project?</strong>).
+              is open. A file that can't be read leaves the model and stickers as they were. Opening a
+              project over stickers asks too (<strong>Replace project?</strong>).
             </li>
             <li>
               Add an image (PNG, JPEG, WebP, SVG) or type text in the Stickers panel, then click the
@@ -205,7 +206,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             match and compare. <strong>Larger</strong> / <strong>Smaller</strong> resize the photo,
             clicking it shows it full size, the arrows step through the photos and{' '}
             <strong>Hide</strong> folds it into a small button. <strong>Close example</strong> puts
-            your own filaments, object filament and slicer back (the example's model stays open).
+            your own filaments, object filament, slicer and layer settings back (the example's model
+            stays open). They are also what you get if you close the tab with an example open.
             Opening an example replaces the open model, so if it has stickers Spoolmark asks first.
           </p>
           <p className="hint">
@@ -710,7 +712,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             under that name with other values: click it to update the saved one. After a TD-1 scan,
             tick <strong>Save to My filaments</strong> in the <strong>Imported filament</strong>{' '}
             box. <strong>Save all</strong> saves every filament in the project. Spools are matched
-            by name, so saving one under a name already saved replaces it.
+            by name, so saving an edited filament updates the saved one. Two filaments loaded
+            together under one name are two spools, saved as “PLA Red” and “PLA Red (2)”.
           </dd>
           <dt>Before filaments are replaced</dt>
           <dd>
@@ -740,9 +743,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             <strong>Export…</strong> downloads <code>my-filaments.json</code>, a filament library
             file with every saved spool and its TD, material and brand, to back it up or move it to
-            another browser or computer. <strong>Import…</strong> adds the spools in such a file,
-            replacing any saved under the same name; files exported by earlier versions of
-            Spoolmark import too.
+            another browser or computer. <strong>Import…</strong> adds the spools in such a file.
+            If a name is already saved with another color, TD, material or brand, the{' '}
+            <strong>Same name, different filament</strong> box asks: <strong>Replace</strong>,{' '}
+            <strong>Keep both</strong> (the new one is numbered, like “PLA Red (2)”) or{' '}
+            <strong>Skip</strong>. Two such spools in one file are both kept. Files exported by
+            earlier versions of Spoolmark import too.
           </dd>
           <dt>OpenPrintTag</dt>
           <dd>
