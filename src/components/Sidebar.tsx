@@ -28,8 +28,8 @@ import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
 import { Panel, type OpenHelp } from './sidebar/ui'
-import { useTd1Scan, type Td1Scan } from './sidebar/filamentActions'
-import { useTagScan, type TagScan } from './sidebar/tagScanActions'
+import type { Td1Scan } from './sidebar/filamentActions'
+import type { TagScan } from './sidebar/tagScanActions'
 import { ScannedTagDialog } from './sidebar/ScannedTagDialog'
 import { BrandLogo } from './BrandLogo'
 import { resetSpoolmark } from './appActions'
@@ -64,8 +64,15 @@ export function Sidebar({
   onOpenExamples,
   themePreference,
   onThemePreference,
+  td1,
+  tags,
+  onManageLibrary,
 }: {
   store: AppStore
+  /** The app's scanners, shared with the My filaments window. */
+  td1: Td1Scan
+  tags: TagScan
+  onManageLibrary: () => void
   /** Whether the open project is saved in this browser. */
   autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
@@ -78,8 +85,6 @@ export function Sidebar({
   onThemePreference: (next: ThemePreference) => void
 }) {
   const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
-  const td1 = useTd1Scan(store)
-  const tags = useTagScan(store)
   const print = useMemo(
     () =>
       buildDirectionForStore({
@@ -136,8 +141,10 @@ export function Sidebar({
           tags={tags}
           unusedIds={unusedFilaments}
           onHelp={onOpenHelp}
+          onManageLibrary={onManageLibrary}
         />
         <ScannedTagDialog
+          libraryOnly={tags.libraryOnly}
           scanned={tags.scanned}
           myFilaments={store.myFilaments}
           materialListId="filament-material-suggestions"

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { useTagReaderEnabled } from '../../hooks/usePreferences'
 import { MAX_FILAMENTS } from '../../lib/limits'
+import { upsertMyFilaments } from '../../lib/myFilaments'
 import { NotPn532Error } from '../../lib/pn532'
 import { dumpIsTigerTag, spoolFromDump, type ScannedSpool } from '../../lib/spoolTags'
 import {
@@ -29,18 +30,21 @@ export function useTagScan(store: AppStore) {
   const abortRef = useRef<AbortController | null>(null)
   /** What the place that started the scan does with the new filament. */
   const onAddedRef = useRef<((f: Filament) => void) | undefined>(undefined)
+  /** The scan was started to save a spool only, not to add it to the project. */
+  const [libraryOnly, setLibraryOnly] = useState(false)
   /** The last port wasn't a PN532: the next scan opens the port picker. */
   const pickNextRef = useRef(false)
 
-  const scan = async (options: { onAdded?: (f: Filament) => void } = {}) => {
+  const scan = async (options: { onAdded?: (f: Filament) => void; libraryOnly?: boolean } = {}) => {
     if (!isWebSerialSupported()) {
       store.setStatus('Scanning tags needs Chrome or Edge on a computer')
       return
     }
-    if (store.filaments.length >= MAX_FILAMENTS) {
+    if (!options.libraryOnly && store.filaments.length >= MAX_FILAMENTS) {
       store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
       return
     }
+    setLibraryOnly(!!options.libraryOnly)
     const abort = new AbortController()
     abortRef.current = abort
     onAddedRef.current = options.onAdded
@@ -87,6 +91,12 @@ export function useTagScan(store: AppStore) {
 
   /** Add the checked filament to the project, and to My filaments when asked. */
   const add = (filament: Omit<Filament, 'id'>, saveToMine: boolean) => {
+    if (libraryOnly) {
+      store.changeMyFilaments(upsertMyFilaments(store.myFilaments, [{ ...filament, id: '' }]))
+      store.setStatus(`Saved ${filament.name} to My filaments`)
+      setScanned(null)
+      return
+    }
     if (store.filaments.length >= MAX_FILAMENTS) {
       store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
       return
@@ -106,6 +116,7 @@ export function useTagScan(store: AppStore) {
     scan,
     cancel: () => abortRef.current?.abort(),
     scanned,
+    libraryOnly,
     add,
     close: () => {
       onAddedRef.current = undefined

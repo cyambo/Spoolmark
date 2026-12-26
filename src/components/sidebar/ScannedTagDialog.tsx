@@ -27,6 +27,8 @@ type FormProps = {
   scanned: ScannedSpool
   myFilaments: readonly MyFilament[]
   materialListId?: string
+  /** Only save to My filaments: nothing is added to the project. */
+  libraryOnly?: boolean
   /** Add the filament to the project, and save it to My filaments when ticked. */
   onAdd: (filament: Omit<Filament, 'id'>, saveToMine: boolean) => void
   onClose: () => void
@@ -65,7 +67,7 @@ export function ScannedTagDialog({
   )
 }
 
-function ScannedTagForm({ scanned, myFilaments, materialListId, onAdd, onClose }: FormProps) {
+function ScannedTagForm({ scanned, myFilaments, materialListId, libraryOnly, onAdd, onClose }: FormProps) {
   const f = scanned.filament
   const [name, setName] = useState(f.name)
   const [material, setMaterial] = useState(f.material ?? '')
@@ -157,17 +159,19 @@ function ScannedTagForm({ scanned, myFilaments, materialListId, onAdd, onClose }
           {note}
         </p>
       ))}
-      <label className="inline-label filament-library-check">
-        <input type="checkbox" checked={saveToMine} onChange={(e) => setSaveToMine(e.target.checked)} />
-        Save to My filaments
-      </label>
-      {saveToMine && replaces && <p className="hint warn">This replaces “{replaces.name}” in My filaments.</p>}
+      {!libraryOnly && (
+        <label className="inline-label filament-library-check">
+          <input type="checkbox" checked={saveToMine} onChange={(e) => setSaveToMine(e.target.checked)} />
+          Save to My filaments
+        </label>
+      )}
+      {(saveToMine || libraryOnly) && replaces && <p className="hint warn">This replaces “{replaces.name}” in My filaments.</p>}
       <div className="mode-row">
         <button type="button" className="btn ghost" onClick={onClose}>
           Cancel
         </button>
         <button type="submit" className="btn primary" disabled={!trimmed}>
-          Add filament
+          {libraryOnly ? 'Save filament' : 'Add filament'}
         </button>
       </div>
     </form>

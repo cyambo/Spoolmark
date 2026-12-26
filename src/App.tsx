@@ -31,6 +31,10 @@ import { markSetupSeen } from './lib/setupSeen'
 import { DEMO_EXAMPLE_ID } from './lib/examples'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
+import { FilamentManager } from './components/FilamentManager'
+import { ProjectSyncDialog } from './components/ProjectSyncDialog'
+import { useTd1Scan } from './components/sidebar/filamentActions'
+import { useTagScan } from './components/sidebar/tagScanActions'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
 import { clampSize, wrapRotation } from './lib/stickerSize'
@@ -192,9 +196,25 @@ export default function App() {
     setHelpOpen(true)
   }, [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
+  const td1 = useTd1Scan(store)
+  const tags = useTagScan(store)
+  // The My filaments window, over the 3D view (which stays loaded under it).
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const openLibrary = useCallback(() => setLibraryOpen(true), [])
+  const closeLibrary = useCallback(() => setLibraryOpen(false), [])
+  // Anything that needs the model closes it: placing or moving a sticker,
+  // picking a face, or another model.
+  const needsView = !!(store.placeMode || store.repositionId || store.facePick)
+  const [libraryModel, setLibraryModel] = useState(store.modelUrl)
+  if (libraryModel !== store.modelUrl) {
+    setLibraryModel(store.modelUrl)
+    setLibraryOpen(false)
+  }
+  if (libraryOpen && needsView) setLibraryOpen(false)
   const [tourOpen, setTourOpen] = useState(false)
   const startTour = useCallback(() => {
     setHelpOpen(false)
+    setLibraryOpen(false)
     setTourOpen(true)
   }, [])
   const closeTour = useCallback(() => setTourOpen(false), [])
@@ -306,6 +326,8 @@ export default function App() {
       store.redo()
       return
     }
+    // The model is out of sight behind My filaments: no sticker shortcuts there.
+    if (libraryOpen) return
     // Sticker mode: [ ] resize the brush, , . turn it 15°.
     if (store.placeMode && !store.repositionId && !mod) {
       if (e.key === '[' || e.key === ']') {
@@ -538,11 +560,25 @@ export default function App() {
             onStartSetup={startSetup}
             onOpenExamples={openGallery}
             onOpenPreferences={openPreferences}
+            onOpenLibrary={openLibrary}
           />
         }
       />
+      {libraryOpen && (
+        <FilamentManager
+          store={store}
+          td1={td1}
+          tags={tags}
+          onClose={closeLibrary}
+          onHelp={openHelp}
+        />
+      )}
+      <ProjectSyncDialog store={store} />
       <Sidebar
         store={store}
+        td1={td1}
+        tags={tags}
+        onManageLibrary={openLibrary}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
