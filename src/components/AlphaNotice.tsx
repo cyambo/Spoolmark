@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ISSUES_NEW_URL } from '../lib/bugReport'
 import { MOBILE_NOTICE_SEEN_KEY, WELCOME_SEEN_KEY } from '../lib/layoutKeys'
 import { isMobileDevice } from '../lib/mobileDevice'
+import { onDialogClosed } from './onDialogClosed'
 
 const SEEN_KEY = WELCOME_SEEN_KEY
 const MOBILE_SEEN_KEY = MOBILE_NOTICE_SEEN_KEY
@@ -77,7 +78,7 @@ export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => v
       ref={ref}
       className="help-dialog alpha-notice"
       aria-labelledby="alpha-notice-title"
-      onClose={dismiss}
+      onClose={(e) => onDialogClosed(dismiss)(e)}
     >
       <div className="alpha-notice-body">
         <h2 id="alpha-notice-title">

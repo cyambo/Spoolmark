@@ -9,6 +9,7 @@ import {
   type CustomPrinter,
 } from '../../lib/customPrinters'
 import { MAX_FILAMENTS } from '../../lib/printerSetups'
+import { onDialogClosed } from '../onDialogClosed'
 
 type Draft = { id: string | null; name: string; width: string; depth: string; height: string; filaments: string }
 
@@ -119,7 +120,7 @@ export function CustomPrinters({ store }: { store: AppStore }) {
         ref={dialog}
         className="import-dialog"
         aria-labelledby="custom-printer-dialog-title"
-        onClose={() => setDraft(null)}
+        onClose={onDialogClosed(() => setDraft(null))}
         onClick={(e) => {
           if (e.target === e.currentTarget) setDraft(null)
         }}
