@@ -790,7 +790,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             archived spools are left out, as is any filament without a single color. Spoolman has no
             TD of its own: an extra field named <code>td</code> is read.{' '}
             <strong>Export for HueForge…</strong> downloads your saved spools as a HueForge library;
-            a spool without a TD gets Spoolmark's estimate.
+            a spool without a TD gets Spoolmark's estimate. My filaments holds 300 spools, so only the first 300 of a longer file are read.
           </dd>
           <dt>OpenPrintTag</dt>
           <dd>

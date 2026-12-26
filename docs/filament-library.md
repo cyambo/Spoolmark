@@ -73,14 +73,16 @@ with projects, it checks what a writer writes; readers are more forgiving.
 
 **Import…** also reads these (`src/lib/filamentInterchange.ts`). Entries with
 the same name from different brands get the brand in front of the name, and an
-entry without a single color is left out.
+entry without a single color is left out. At most 300 spools are read.
 
 **HueForge** filament libraries: JSON (`{ "Filaments": [...] }`) or CSV. `Name`,
 `Color`, `Type` (material), `Brand` and `Transmissivity` or `TD` are read. When
 any entry is `Owned`, only those are read. **Export for HueForge…** writes the
 JSON form, every spool `Owned`. A spool without a TD is written with
 Spoolmark's estimate and tagged `spoolmark:no-td`, and an approximate TD is
-tagged `spoolmark:td-approx`, so both read back as they were.
+tagged `spoolmark:td-approx`. A spool without a material is written as PLA and
+tagged `spoolmark:no-material`, and one picked from FilamentColors keeps its
+entry in `spoolmark:library-id=<number>`, so an export reads back unchanged.
 
 **Spoolman** exports of spools or filaments, JSON or CSV: the filament's `name`,
 `color_hex`, `material`, `vendor.name` and the extra field `td`. Archived

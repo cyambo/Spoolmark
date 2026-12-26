@@ -53,12 +53,18 @@ assert.deepEqual(brief('color_hex,density,diameter,id,material,name,vendor.name\
 
 // A HueForge export reads back as the same spools, TD flags included.
 const mine: Filament[] = [
-  { id: crypto.randomUUID(), name: 'No TD', color: '#112233', source: 'manual', material: 'PLA' },
-  { id: 'x', name: 'Rough', color: '#445566', source: 'manual', td: 2, tdApprox: true, material: 'PETG', brand: 'B' },
+  { id: crypto.randomUUID(), name: 'No TD', color: '#112233', source: 'manual' },
+  { id: 'x', name: 'Rough', color: '#445566', source: 'manual', td: 2, tdApprox: true, material: 'PETG', brand: 'B', libraryId: 42 },
 ]
 const back = read(serializeHueForge(mine)).filaments
 assert.equal(back.length, 2)
 mine.forEach((f, i) => assert.ok(sameFilament(f, back[i]!), f.name))
+
+// A library longer than My filaments holds says it was cut.
+const long = Array.from({ length: 301 }, (_, i) => ({ Name: `S${i}`, Color: '#000000', Owned: true }))
+const cut = readFilamentFile(new TextEncoder().encode(JSON.stringify({ Filaments: long })))
+assert.ok('cut' in cut && cut.cut && cut.filaments.length === 300)
+assert.equal((read(hf) as { cut?: boolean }).cut, false)
 
 assert.throws(() => readFilamentFile(new TextEncoder().encode('a,color\n1,2\n')), /HueForge or Spoolman/)
 

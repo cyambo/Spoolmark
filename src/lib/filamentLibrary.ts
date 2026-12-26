@@ -1,6 +1,6 @@
 import type { Filament } from '../types'
 import { filamentToJson } from './projectFile'
-import { sanitizeMyFilaments, type MyFilament } from './myFilaments'
+import { MAX_MY_FILAMENTS, sanitizeMyFilaments, type MyFilament } from './myFilaments'
 import { openPrintTagToFilament } from './openPrintTag'
 import { readForeignCsv, readForeignJson, type ForeignRead } from './filamentInterchange'
 
@@ -64,7 +64,7 @@ export function parseFilamentLibrary(value: unknown): MyFilament[] {
 export type FilamentFile =
   | { kind: 'library'; filaments: MyFilament[] }
   | { kind: 'openprinttag'; filaments: [MyFilament] }
-  | { kind: ForeignRead['kind']; filaments: MyFilament[]; left: number }
+  | { kind: ForeignRead['kind']; filaments: MyFilament[]; left: number; cut: boolean }
 
 /**
  * Read a file picked with Import…: a filament library (JSON), a HueForge or
@@ -101,5 +101,8 @@ export function readFilamentFile(bytes: Uint8Array): FilamentFile {
 
 /** Another app's entries, checked and numbered like a library's own. */
 function fromForeign({ kind, filaments, left }: ForeignRead): FilamentFile {
-  return { kind, filaments: sanitizeMyFilaments(filaments), left }
+  const kept = sanitizeMyFilaments(filaments)
+  // My filaments is full at this many, so the rest of a long library was never read.
+  const cut = kept.length === MAX_MY_FILAMENTS && filaments.length > kept.length
+  return { kind, filaments: kept, left, cut }
 }

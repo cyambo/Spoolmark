@@ -145,6 +145,24 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
   await expect(status).toContainText('Imported 1 filament into My filaments')
   await expect(list.locator('li')).toHaveCount(5)
 
+  // Export for HueForge…: a HueForge library that imports again with nothing changed.
+  const [hueforge] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Export for HueForge…' }).click(),
+  ])
+  expect(hueforge.suggestedFilename()).toBe('spoolmark-hueforge-filaments.json')
+  await importInput.setInputFiles(await hueforge.path())
+  await expect(status).toContainText('Imported 5 filaments into My filaments')
+  await expect(list.locator('li')).toHaveCount(5)
+
+  // A Spoolman CSV export.
+  await importInput.setInputFiles({
+    name: 'filaments.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('color_hex,density,diameter,id,material,name,vendor.name\n0000FF,1.24,1.75,1,PLA,Sky,V\n'),
+  })
+  await expect(list.locator('li')).toHaveCount(6)
+
   // Anything else says why it can't be read.
   await importInput.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
   await expect(status).toContainText('notes.txt: Not an OpenPrintTag file')

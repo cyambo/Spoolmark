@@ -25,6 +25,7 @@ import {
   type FilamentFile,
   serializeFilamentLibrary,
 } from '../../lib/filamentLibrary'
+import { MAX_MY_FILAMENTS } from '../../lib/myFilaments'
 import { HUEFORGE_FILE_NAME, serializeHueForge } from '../../lib/filamentInterchange'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
@@ -284,7 +285,8 @@ export function FilamentSettings({
               ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
               : `Imported ${spools(imported)} into My filaments`) +
             (skipped ? ` · ${skipped} skipped` : '') +
-            ('left' in read && read.left ? ` · ${read.left} in the file left out` : ''),
+            ('left' in read && read.left ? ` · ${read.left} in the file left out` : '') +
+            ('cut' in read && read.cut ? ` · only the first ${MAX_MY_FILAMENTS} were read` : ''),
     )
   }
   const unloadedMine = store.myFilaments.filter((m) => !findLoadedFilament(store.filaments, m))
