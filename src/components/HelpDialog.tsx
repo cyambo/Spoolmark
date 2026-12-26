@@ -325,7 +325,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
             sticker would not show: add a filament nearer the image's colors (a dark one for
-            black), or change the <strong>Object filament</strong>.
+            black), or change the <strong>Object filament</strong>. A note naming colors your
+            filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
+            means the sticker will print but won't look like the picture: add a filament nearer to
+            them. The sticker's Color section shows the same note.
           </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the

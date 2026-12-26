@@ -63,6 +63,8 @@ import {
 import { groupCandidates } from '../../lib/stickerGroups'
 import { describeAdjust, isNeutralAdjust } from '../../lib/imageAdjust'
 import { EditImageDialog, LazyPart } from '../lazyParts'
+import { useFarColors } from '../../hooks/useFarColors'
+import { FarColorsNote } from './FarColorsNote'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
   { id: 'raise', label: 'On top', title: 'Stands on the surface, as thick as Thickness' },
@@ -701,6 +703,7 @@ function ColourSection({
   const realCell = effectiveCellMm(sticker)
   const smoothing = stickerSmoothing(sticker)
   const speckMm2 = stickerSpeckMm2(sticker)
+  const far = useFarColors(sticker, store.filaments, objectFilament)
   return (
     <Section id="colour" title="Color" help="color" onHelp={onHelp}>
       <PosterizePreview
@@ -714,6 +717,7 @@ function ColourSection({
         geometry={geometry}
         print={buildDirectionForStore(store).print}
       />
+      <FarColorsNote far={far} />
       <SliderField
         label={`Mix colors (${sticker.maxColors})`}
         value={Math.min(max, Math.max(min, sticker.maxColors))}

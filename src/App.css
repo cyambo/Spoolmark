@@ -3440,3 +3440,13 @@ button.colour-pick-card:hover {
 .position-row input {
   width: 100%;
 }
+
+.far-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.25em;
+  border-radius: 3px;
+  border: 1px solid var(--ink);
+  vertical-align: -0.05em;
+}

@@ -70,3 +70,15 @@ test('duplicate lands beside the sticker, and it can be nudged, centered and mir
   expect((await positions(page)).map((p) => p[0])).toEqual([-8, 8])
   expect(errors).toEqual([])
 })
+
+test('a color no mix comes close to is named before and after placing', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page, MUG)
+  // Yellow and black, with White, Black and Red loaded.
+  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await expect(page.locator('dialog[open]').getByTestId('far-colors')).toContainText('yellow')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await placeSticker(page)
+  await page.locator('.sidebar-right').getByRole('button', { name: /^Sticker 1 · bottom/ }).click()
+  await expect(page.locator('.sidebar-right').getByTestId('far-colors')).toContainText('yellow')
+})

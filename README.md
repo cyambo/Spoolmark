@@ -52,7 +52,7 @@ Each filament has a **Material** and **Brand** (filled in from FilamentColors, t
 
 Spoolmark used to have a separate Standard mode for full-color GLB stickers. It was folded into the GLB export above; projects saved in Standard mode still open, with their stickers matched to filaments.
 
-**Choose colors** — adding an image first shows it as it prints, side by side at a few **Mix colors** settings with the print check's verdict on each, plus **Smoothing** and **Remove specks** sliders. **Place sticker** places the one picked. Colors are matched in OKLab, and colors your filaments can't reach keep their hue (see Notes). Mixes are chosen greedily, then refined by swaps, and a small color that stands out (a thin outline) keeps a slot of its own.
+**Choose colors** — adding an image first shows it as it prints, side by side at a few **Mix colors** settings with the print check's verdict on each, plus **Smoothing** and **Remove specks** sliders. When part of the picture is a color no mix of your filaments gets close to, a note names it (the sticker's **Color** section says the same). **Place sticker** places the one picked. Colors are matched in OKLab, and colors your filaments can't reach keep their hue (see Notes). Mixes are chosen greedily, then refined by swaps, and a small color that stands out (a thin outline) keeps a slot of its own.
 
 **Not used** — a filament in the Filaments panel that neither the model nor any sticker prints with is tagged **Not used**, with a count above the list. It still takes a slot in the 3MF: remove it to free an AMS or MMU slot, or raise a sticker's **Mix colors** so the match can use it. It reads the same colors the 3MF gets, counting hidden stickers, and appears once a sticker is placed.
 
