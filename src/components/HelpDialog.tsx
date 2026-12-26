@@ -1039,6 +1039,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Allow Google Fonts</strong>; the other fonts still work.
           </li>
           <li>
+            Your browser keeps a copy of Spoolmark after the first visit, so it opens and works
+            without a connection (except loading a Google Font). A new version is used once every
+            Spoolmark tab has been closed and it is opened again.
+          </li>
+          <li>
             Spoolmark is free and open source under the AGPL-3.0-or-later: there is no paid tier,
             and anything you make with it is yours to use, commercially or not, without
             attribution. It was built with AI: Claude, Anthropic's coding agent, wrote most of the

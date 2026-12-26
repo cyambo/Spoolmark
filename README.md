@@ -8,6 +8,8 @@ I've been seeing creators releasing their 3d printing utilities that serve a rea
 
 Everything runs in your browser: your models and images are never uploaded anywhere, the app makes no calls to third-party services (fonts and filament data are bundled; the one exception is a Google Font you choose to load for a text sticker, which **Preferences** can turn off), and there's no account or sign-up.
 
+After the first visit Spoolmark also works offline: the browser keeps a copy of the site (`public/sw.js`), and a new version takes over once every Spoolmark tab has been closed.
+
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
 ## Why Spoolmark

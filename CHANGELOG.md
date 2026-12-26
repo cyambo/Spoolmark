@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a **Mirror copy** on the other side of the model.
 - **Place face on bed…** and **Sticker up** choose the print orientation by hand.
 - Paste an image to add it as a sticker.
+- Spoolmark works offline after the first visit.
 - A note names the image colors your filaments can't get close to, when choosing colors and in the sticker's **Color** section.
 
 ### Fixed

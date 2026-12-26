@@ -32,6 +32,8 @@ export interface BugReportInfo {
   tagReader?: boolean
   /** Preferences › Google Fonts; missing = on. */
   googleFonts?: boolean
+  /** The page is served through the offline copy (public/sw.js). */
+  offlineCopy?: boolean
   /** The desktop app, not a browser; missing = browser. */
   desktop?: boolean
   /** Slicers hidden in Preferences. */
@@ -46,6 +48,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Page: ${info.location}`,
     `Browser: ${info.userAgent}`,
     ...(info.desktop ? ['Desktop app: yes'] : []),
+    ...(info.offlineCopy ? ['Offline copy: in use'] : []),
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}, TD-1S ${info.td1s ? 'on' : 'off'}, tag reader ${info.tagReader ? 'on' : 'off'}`,
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
