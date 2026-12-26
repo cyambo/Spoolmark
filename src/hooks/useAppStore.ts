@@ -783,6 +783,31 @@ export function useAppStore() {
   }
 
   /**
+   * Load a suggested set in place of the current filaments. Ones already
+   * loaded keep their ids, so pins and sticker colors still name them; new
+   * ones (entries of My filaments) get their own.
+   */
+  const loadFilamentSet = (set: readonly Filament[]) => {
+    const loaded = new Set(filaments.map((f) => f.id))
+    const next = set.map((f) => (loaded.has(f.id) ? f : { ...f, id: crypto.randomUUID() }))
+    if (next.length < MIN_FILAMENTS || next.length > MAX_FILAMENTS) return
+    const kept = new Set(next.map((f) => f.id))
+    const dropped = filaments.filter((f) => !kept.has(f.id))
+    const objectId = resolvedBaseFilamentId
+    guardFilaments(dropped, 'Using the suggested filaments replaces some of yours.', () => {
+      recordSettings('suggestedFilaments')
+      setFilaments(next)
+      commitStickers(
+        (prev) => prev.map((s) => ({ ...s, maxColors: clampMaxColors(s.maxColors, next.length) })),
+        { record: false },
+      )
+      setBaseFilamentIdState(objectId && kept.has(objectId) ? objectId : null)
+      setPrinterUndo(null)
+      setStatus(`Loaded ${next.length} suggested filaments`)
+    })
+  }
+
+  /**
    * Save the current slicer, printer, filament setup and nozzle under a name.
    * A printer already saved under that name is updated. Filaments are not
    * saved with it: they belong in My filaments.
@@ -2037,6 +2062,7 @@ export function useAppStore() {
     setFilamentSetupId,
     filamentCapacity,
     keepFilaments,
+    loadFilamentSet,
     canUndoPrinterChange,
     undoPrinterChange,
     savedPrinters,

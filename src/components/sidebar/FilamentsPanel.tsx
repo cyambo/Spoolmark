@@ -28,6 +28,7 @@ import {
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
 import { MyFilamentsPicker } from './MyFilaments'
 import { ImportClashDialog, type PendingImport } from './ImportClashDialog'
+import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
 import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
@@ -207,6 +208,7 @@ export function FilamentsPanel({
   unusedIds: readonly string[]
   onHelp: OpenHelp
 }) {
+  const [suggesting, setSuggesting] = useState(false)
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
       <FilamentSettings
@@ -216,7 +218,16 @@ export function FilamentsPanel({
         tags={tags}
         unusedIds={unusedIds}
         onHelp={onHelp}
+        onSuggest={() => setSuggesting(true)}
       />
+      {suggesting && (
+        <SuggestFilamentsDialog
+          store={store}
+          objectFilament={objectFilament}
+          onClose={() => setSuggesting(false)}
+          onHelp={onHelp}
+        />
+      )}
     </Panel>
   )
 }
@@ -233,9 +244,12 @@ export function FilamentSettings({
   tags,
   unusedIds,
   onHelp,
+  onSuggest,
 }: {
   store: AppStore
   objectFilament: Filament | null
+  /** Opens Suggest filaments; leave it out to hide the button. */
+  onSuggest?: () => void
   /** The TD-1 scanner; leave it out to hide scanning. */
   td1?: Td1Scan
   /** The NFC tag scanner; leave it out to hide it. */
@@ -547,6 +561,12 @@ export function FilamentSettings({
           },
         }}
       />
+
+      {onSuggest && store.myFilaments.length > 0 && (
+        <button type="button" className="btn secondary" onClick={onSuggest} disabled={scanning}>
+          Suggest filaments…
+        </button>
+      )}
 
       <ImportClashDialog
         pending={importAsk}
