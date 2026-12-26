@@ -21,6 +21,7 @@ import {
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
+import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
 import { openModelOrProject } from './components/appActions'
 import { useDesktopFiles } from './hooks/useDesktopFiles'
 import { useExampleSession } from './hooks/useExampleSession'
@@ -136,16 +137,38 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return target.isContentEditable
 }
 
+/** Arrow key → direction across the sticker: [right, up]. */
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+}
+
+/** True when nothing under the key press (or open over the page) uses arrows. */
+function ownsNoArrows(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented || document.querySelector('.tour, [aria-modal="true"]')) return false
+  return !(
+    e.target instanceof Element &&
+    e.target.closest('[role="menubar"], [role="listbox"], [role="radiogroup"], [role="separator"]')
+  )
+}
+
 export default function App() {
   const store = useAppStore()
   const geometryRef = useRef<THREE.BufferGeometry | null>(null)
   // State (not only a ref) so the sidebar re-renders once the model's
   // geometry is ready: its previews and exports work on it.
   const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null)
-  const onGeometry = useCallback((g: THREE.BufferGeometry | null) => {
-    geometryRef.current = g
-    setGeometry(g)
-  }, [])
+  const { setModelGeometry } = store
+  const onGeometry = useCallback(
+    (g: THREE.BufferGeometry | null) => {
+      geometryRef.current = g
+      setGeometry(g)
+      setModelGeometry(g)
+    },
+    [setModelGeometry],
+  )
   const dropRef = useRef<HTMLDivElement>(null)
   const sidebars = useSidebarWidths()
   const theme = useTheme()
@@ -209,7 +232,7 @@ export default function App() {
     markTourSeen()
     setDemoHintClosed(false)
     exampleSession.openDemo().catch((err) =>
-      store.setStatus(err instanceof Error ? err.message : 'Could not open the demo'),
+      store.notify(err instanceof Error ? err.message : 'Could not open the demo'),
     )
   }, [exampleSession, store])
   const onNoticeDone = useCallback(
@@ -316,6 +339,19 @@ export default function App() {
         return
       }
     }
+    if (e.key === 'Escape' && store.facePick) {
+      e.preventDefault()
+      store.cancelFacePick()
+      return
+    }
+    // Arrows nudge the selected sticker, unless something else owns them.
+    const nudge = ARROWS[e.key]
+    if (nudge && !mod && !e.altKey && sel && !sel.locked && !store.placeMode && ownsNoArrows(e)) {
+      e.preventDefault()
+      const step = e.shiftKey ? 10 : 1
+      store.nudgeSticker(sel.id, nudge[0] * step, nudge[1] * step)
+      return
+    }
     if (e.key === 'Escape' && store.placeMode) {
       e.preventDefault()
       store.cancelPlaceMode()
@@ -371,28 +407,40 @@ export default function App() {
     [printPreview, store.nozzleMm, build.layerHeightMm],
   )
 
+  const placeImage = useCallback(
+    (file: File) => {
+      void store.beginPlaceImageFile(file).catch((err) =>
+        store.notify(err instanceof Error ? err.message : 'Could not read image'),
+      )
+    },
+    [store],
+  )
+
+  // A pasted image (a screenshot, "Copy image") is added like a dropped one.
+  const onPaste = useEffectEvent((e: ClipboardEvent) => {
+    if (isEditableTarget(e.target) || document.querySelector('dialog[open]')) return
+    const file = [...(e.clipboardData?.files ?? [])].find(isStickerImage)
+    if (!file) return
+    e.preventDefault()
+    placeImage(file)
+  })
+  useEffect(() => {
+    const listener = (e: ClipboardEvent) => onPaste(e)
+    window.addEventListener('paste', listener)
+    return () => window.removeEventListener('paste', listener)
+  }, [])
+
   const onDrop = useCallback(
     (e: DragEvent) => {
       e.preventDefault()
       dropRef.current?.classList.remove('dragover')
       const file = e.dataTransfer.files?.[0]
       if (!file) return
-      const lower = file.name.toLowerCase()
       if (openModelOrProject(store, file)) return
-      if (
-        file.type.startsWith('image/') ||
-        lower.endsWith('.svg') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.webp')
-      ) {
-        void store.beginPlaceImageFile(file).catch((err) =>
-          store.setStatus(err instanceof Error ? err.message : 'Could not read image'),
-        )
-      }
+      if (isStickerImage(file)) placeImage(file)
+      else store.notify(cannotOpenMessage(file.name))
     },
-    [store],
+    [store, placeImage],
   )
 
   return (
@@ -457,6 +505,9 @@ export default function App() {
         viewResetToken={store.viewResetToken}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         onPlace={store.placeStickerAt}
+        notice={store.notice}
+        onDismissNotice={store.dismissNotice}
+        onPickFace={store.facePick ? store.pickBedFace : undefined}
         onSelectSticker={store.setSelectedStickerId}
         onGeometry={onGeometry}
         onDemo={startDemo}

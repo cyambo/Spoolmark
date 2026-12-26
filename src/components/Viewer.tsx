@@ -1,6 +1,6 @@
 import type { StickerBrush } from '../lib/stickerBrush'
 import type { MixPrintSettings } from '../lib/mixLayers'
-import { Component, Suspense, useRef, useState } from 'react'
+import { Component, Suspense, useRef, useState, useEffect, useEffectEvent } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
@@ -44,6 +44,9 @@ export function Viewer({
   viewResetToken,
   printView,
   onPlace,
+  onPickFace,
+  notice,
+  onDismissNotice,
   onSelectSticker,
   onDropSticker,
   onDemo,
@@ -92,6 +95,11 @@ export function Viewer({
   /** Print orientation to show (file coordinates); each new token turns the view to it. */
   printView?: { up: [number, number, number]; token: number }
   onPlace: (hit: PlaceHit) => void
+  /** Set while picking the face that goes on the bed; gets its flat normal. */
+  onPickFace?: (normal: [number, number, number]) => void
+  /** Something to tell the person now; `id` restarts it when it repeats. */
+  notice: { id: number; text: string } | null
+  onDismissNotice: () => void
   onSelectSticker: (id: string) => void
   /** The selected sticker was dragged to a new spot on the model. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
@@ -157,6 +165,7 @@ export function Viewer({
                 fullColor={fullColor}
                 asPrinted={asPrinted}
                 onPlace={onPlace}
+                onPickFace={onPickFace}
                 onSelectSticker={onSelectSticker}
                 onDropSticker={onDropSticker}
                 onStickerDrag={(dragging) => {
@@ -218,6 +227,7 @@ export function Viewer({
           )}
         </div>
       )}
+      {notice && <Notice key={notice.id} text={notice.text} onDismiss={onDismissNotice} />}
       {placeMode && (
         <div className="viewer-banner">
           {repositioning
@@ -381,6 +391,26 @@ function MergeBanner({ offer }: { offer: MergeOffer }) {
 }
 
 /** Keep the sidebar usable when WebGL or a 3D asset fails. */
+/** How long a notice stays up. */
+const NOTICE_MS = 8000
+
+/** A message over the bottom of the view that goes away by itself. */
+function Notice({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  const done = useEffectEvent(onDismiss)
+  useEffect(() => {
+    const timer = window.setTimeout(() => done(), NOTICE_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return (
+    <div className="viewer-banner viewer-notice" role="alert">
+      <span>{text}</span>
+      <button type="button" className="btn ghost" aria-label="Dismiss" onClick={onDismiss}>
+        ×
+      </button>
+    </div>
+  )
+}
+
 class ViewerErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null }
 

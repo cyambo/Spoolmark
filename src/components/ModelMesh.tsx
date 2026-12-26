@@ -109,6 +109,7 @@ export function ModelMesh({
   fullColor = false,
   asPrinted = null,
   onPlace,
+  onPickFace,
   onSelectSticker,
   onDropSticker,
   onStickerDrag,
@@ -141,6 +142,8 @@ export function ModelMesh({
   /** Print preview: draw the stickers as this nozzle and layer height print them; null = as designed. */
   asPrinted?: AsPrinted | null
   onPlace: (hit: PlaceHit) => void
+  /** Set while picking the face that goes on the bed; gets its flat normal. */
+  onPickFace?: (normal: [number, number, number]) => void
   onSelectSticker: (id: string) => void
   /** The selected sticker was dragged across the model and dropped here. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
@@ -364,6 +367,14 @@ export function ModelMesh({
         receiveShadow
         onClick={(e) => {
           e.stopPropagation()
+          if (onPickFace) {
+            // The triangle's own normal: a face is what lies on the bed.
+            if (e.face && e.delta <= DRAG_PX) {
+              const n = e.face.normal
+              onPickFace([n.x, n.y, n.z])
+            }
+            return
+          }
           if (!placeMode || !e.face) return
           // A drag turns the model (placement stays on); only a click places.
           if (e.delta > DRAG_PX) return
@@ -379,7 +390,7 @@ export function ModelMesh({
           setHover(localHit(e))
         }}
         onPointerOver={() => {
-          document.body.style.cursor = placeMode ? 'crosshair' : 'grab'
+          document.body.style.cursor = placeMode || onPickFace ? 'crosshair' : 'grab'
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'default'
@@ -405,7 +416,7 @@ export function ModelMesh({
           }
           // Mid-drag the cursor is over the sticker itself: let the model
           // under it take the pointer, so the ghost follows the surface.
-          placeMode={placeMode || !!draggingId}
+          placeMode={placeMode || !!draggingId || !!onPickFace}
           filaments={filaments}
           objectFilament={objectFilament}
           mixPrint={mixPrint}

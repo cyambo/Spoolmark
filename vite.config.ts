@@ -1,8 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vite'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { join, relative, resolve, sep } from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
 import { formatAppVersion } from './src/lib/appVersion.ts'
+import { writeOfflineFiles } from './src/lib/offlineCopy.ts'
 
 /** The commit the build comes from, shown in bug reports. */
 function appCommit(): string {
@@ -36,9 +39,33 @@ const packageVersion: string = JSON.parse(
 ).version
 const commit = appCommit()
 
+/** Writes the built site's file list into its service worker (public/sw.js). */
+function offlineCopy(): Plugin {
+  let out = 'dist'
+  return {
+    name: 'spoolmark-offline-copy',
+    apply: 'build',
+    configResolved(config) {
+      out = resolve(config.root, config.build.outDir)
+    },
+    // After public/ has been copied in.
+    closeBundle() {
+      const files = readdirSync(out, { recursive: true, withFileTypes: true })
+        .filter((f) => f.isFile())
+        .map((f) => relative(out, join(f.parentPath, f.name)).split(sep).join('/'))
+        .sort()
+      // Named by the contents, so any change to any file is a new copy.
+      const hash = createHash('sha256')
+      for (const f of files) hash.update(f).update(readFileSync(join(out, f)))
+      const worker = join(out, 'sw.js')
+      writeFileSync(worker, writeOfflineFiles(readFileSync(worker, 'utf8'), files, hash.digest('hex').slice(0, 12)))
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offlineCopy()],
   define: {
     __APP_COMMIT__: JSON.stringify(commit),
     __APP_VERSION__: JSON.stringify(

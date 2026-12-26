@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "src/lib/appVersion.ts", "playwright.config.ts", "e2e"]
+  "include": ["vite.config.ts", "src/lib/appVersion.ts", "src/lib/offlineCopy.ts", "playwright.config.ts", "e2e"]
 }
