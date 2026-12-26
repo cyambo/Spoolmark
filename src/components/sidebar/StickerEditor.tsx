@@ -41,6 +41,7 @@ import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActio
 import type { TagScan } from './tagScanActions'
 import { TextStickerForm } from './TextStickerForm'
 import {
+  CommitNumber,
   More,
   Reason,
   RotationControl,
@@ -193,6 +194,14 @@ export function StickerEditor({
   )
 }
 
+/** Nudge buttons: label, arrow, then the step to the image's right and top. */
+const NUDGES = [
+  ['Nudge left', '←', -1, 0],
+  ['Nudge up', '↑', 0, 1],
+  ['Nudge down', '↓', 0, -1],
+  ['Nudge right', '→', 1, 0],
+] as const
+
 function PlaceSection({
   store,
   sticker,
@@ -254,6 +263,72 @@ function PlaceSection({
           store.updateSticker(sticker.id, { rotation: wrapRotation((deg * Math.PI) / 180) })
         }
       />
+      <div className="mode-row nudge-row" role="group" aria-label="Nudge">
+        {NUDGES.map(([label, arrow, dx, dy]) => (
+          <button
+            key={label}
+            type="button"
+            className="btn ghost"
+            aria-label={label}
+            title={`${label} 1 mm (${arrow} key; Shift: 10 mm)`}
+            disabled={!store.modelUrl}
+            onClick={(e) => {
+              const step = e.shiftKey ? 10 : 1
+              store.nudgeSticker(sticker.id, dx * step, dy * step)
+            }}
+          >
+            {arrow}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!store.modelUrl}
+          onClick={() => store.centerSticker(sticker.id)}
+          title="Put it in the middle of the model, as seen facing the sticker"
+        >
+          Center
+        </button>
+      </div>
+      <More id="place" names="Position, Mirror copy">
+        <div className="position-row" role="group" aria-label="Position (mm)">
+          {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+            <label key={axis}>
+              {axis} (mm)
+              <CommitNumber
+                label={`Position ${axis} (mm)`}
+                signed
+                value={Math.round(sticker.position[i]! * 100) / 100}
+                onCommit={(v) => {
+                  const next = [...sticker.position] as [number, number, number]
+                  next[i] = v
+                  store.setStickerPosition(sticker.id, next)
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <span className="meta">The sticker goes to the surface nearest what you type.</span>
+        <div className="mode-row" role="group" aria-label="Mirror copy">
+          <span className="meta">Mirror copy across</span>
+          {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+            <button
+              key={axis}
+              type="button"
+              className="btn ghost"
+              aria-label={`Mirror copy across ${axis}`}
+              disabled={!store.modelUrl}
+              onClick={() =>
+                void store
+                  .mirrorSticker(sticker.id, i as 0 | 1 | 2)
+                  .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Mirror failed'))
+              }
+            >
+              {axis}
+            </button>
+          ))}
+        </div>
+      </More>
     </Section>
   )
 }

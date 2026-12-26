@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {
   autoOrient,
+  upFrom,
   bedContactMm2,
   describeUp,
   effectivePrintUp,
@@ -87,5 +88,9 @@ function patch(normal: Vec3, mixed: boolean, cells = 100): StickerFaceSample[] {
   assert.equal(result.smallBedContact, true)
   sphere.dispose()
 }
+
+// A chosen direction: the file's own up is stored as null.
+assert.equal(upFrom([0, 0, 3]), null)
+assert.deepEqual(upFrom([2, 0, 0]), [1, 0, 0])
 
 console.log('printOrientation.test.ts: ok')

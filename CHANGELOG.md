@@ -9,9 +9,16 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
+- Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a **Mirror copy** on the other side of the model.
+- **Place face on bed…** and **Sticker up** choose the print orientation by hand.
+- Paste an image to add it as a sticker.
 
 ### Fixed
 
+- **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
+- Dropping an image with no model open no longer starts placing it.
+- Errors, such as a model that can't be read, show over the 3D view, not only in the folded System panel.
+- A dropped file Spoolmark can't open says so, and GIFs are refused as the file picker refuses them.
 - The container image serves its files with their proper types again, so the app loads from it.
 - White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
 - **Remove specks** no longer removes an area that has grown past the set size by taking in smaller specks.

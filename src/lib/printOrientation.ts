@@ -57,6 +57,12 @@ function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/** The `printUp` for a chosen direction: null when it is the file as it is. */
+export function upFrom(direction: Vec3): Vec3 | null {
+  const up = norm(direction)
+  return sameDir(up, FILE_UP) ? null : up
+}
+
 /** Rotation that turns `printUp` (file coordinates) to +Z. */
 export function printRotation(printUp: Vec3 | null | undefined): THREE.Quaternion {
   const q = new THREE.Quaternion()

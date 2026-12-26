@@ -352,7 +352,7 @@ function StickersPanel({
     if (!file) return
     void store
       .beginPlaceImageFile(file)
-      .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Could not read image'))
+      .catch((err) => store.notify(err instanceof Error ? err.message : 'Could not read image'))
   }
 
   return (

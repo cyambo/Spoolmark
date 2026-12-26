@@ -3,8 +3,10 @@ import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import type { SettingsBackup } from '../lib/settingsBackup'
 import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
+import type * as THREE from 'three'
 import {
   copyStickerName,
+  modelUpAxis,
   nextStickerName,
   normalizeStickerMode,
   sizeForAspect,
@@ -75,8 +77,9 @@ import {
   moveRow,
   ungroup,
 } from '../lib/stickerGroups'
-import type { Vec3 } from '../lib/printOrientation'
+import { upFrom, type Vec3 } from '../lib/printOrientation'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
+import * as surfaceMoves from '../lib/surfaceMoves'
 import { defaultChangeSeconds } from '../lib/printTime'
 import { findPrinter, NO_PRINTER, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
 import {
@@ -153,6 +156,8 @@ export type { StampGrouping }
 
 export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
+  /** Waiting for a click on the face that goes on the bed. */
+  const [facePick, setFacePick] = useState(false)
   const [modelUrl, setModelUrl] = useState<string | null>(null)
   const [modelName, setModelName] = useState<string | null>(null)
   const [modelKind, setModelKind] = useState<ModelKind | null>(null)
@@ -210,6 +215,18 @@ export function useAppStore() {
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
   const [status, setStatus] = useState<string | null>(null)
+  /** A status that must be seen: also shown over the 3D view for a while. */
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null)
+  const noticeIdRef = useRef(0)
+  /**
+   * For something the person asked for that didn't happen, and why. The status
+   * line alone sits in the System panel, which starts folded.
+   */
+  const notify = useCallback((text: string) => {
+    setStatus(text)
+    setNotice({ id: ++noticeIdRef.current, text })
+  }, [])
+  const dismissNotice = useCallback(() => setNotice(null), [])
   /**
    * An example's filaments, slicer and layer settings are loaded: the stored
    * ones stay the user's own, so closing the tab on an example can't lose them.
@@ -892,6 +909,13 @@ export function useAppStore() {
     [myFilaments],
   )
 
+  /** The loaded model's mesh, as the view built it, for edits that walk its surface. */
+  const geometryRef = useRef<THREE.BufferGeometry | null>(null)
+  const setModelGeometry = useCallback((geometry: THREE.BufferGeometry | null) => {
+    geometryRef.current = geometry
+    if (!geometry) setFacePick(false)
+  }, [])
+
   const clearPlacement = useCallback(() => {
     pendingImageRef.current = null
     repositionIdRef.current = null
@@ -938,7 +962,7 @@ export function useAppStore() {
         } catch (err) {
           URL.revokeObjectURL(url)
           const why = err instanceof Error ? err.message : String(err)
-          setStatus(`Could not read ${file.name}: ${why}. Kept the current model.`)
+          notify(`Could not read ${file.name}: ${why}. Kept the current model.`)
           return
         }
       }
@@ -976,7 +1000,7 @@ export function useAppStore() {
           : `Loaded ${file.name}`,
       )
     },
-    [modelUrl, clearPlacement, syncHistoryFlags, resetStickers],
+    [modelUrl, clearPlacement, syncHistoryFlags, resetStickers, notify],
   )
 
   /**
@@ -1090,6 +1114,7 @@ export function useAppStore() {
   }, [filamentSlotCount, commitStickers, recordSettings])
 
   const beginPlaceSticker = useCallback((imageDataUrl: string) => {
+    setFacePick(false)
     pendingImageRef.current = imageDataUrl
     pendingTextRef.current = null
     pendingColoursRef.current = null
@@ -1112,6 +1137,7 @@ export function useAppStore() {
       setStatus(`${sticker.name} is locked — unlock it to move it`)
       return
     }
+    setFacePick(false)
     pendingImageRef.current = sticker.imageDataUrl
     repositionIdRef.current = id
     moveScaleRef.current = 1
@@ -1358,6 +1384,10 @@ export function useAppStore() {
     (id: string) => {
       const src = stickersRef.current.find((s) => s.id === id)
       if (!src) return
+      // Beside the original: a copy on top of it looks the same as one
+      // sticker, and prints as two.
+      const geometry = geometryRef.current
+      const spot = geometry ? surfaceMoves.duplicateSpot(geometry, src) : null
       const copy: Sticker = {
         ...src,
         id: crypto.randomUUID(),
@@ -1373,6 +1403,7 @@ export function useAppStore() {
         // A copy is for editing: it starts unlocked and visible.
         locked: undefined,
         hidden: undefined,
+        ...spot,
       }
       commitStickers((prev) => {
         const last = lastInGroup(prev, id)
@@ -1383,9 +1414,120 @@ export function useAppStore() {
         return next
       })
       setSelectedStickerId(copy.id)
-      setStatus(src.groupId ? 'Copy added to the group' : 'Sticker duplicated')
+      const done = src.groupId ? 'Copy added to the group' : 'Sticker duplicated'
+      if (spot || !geometry) {
+        setStatus(done)
+        return
+      }
+      // No room beside it: let the person say where it goes.
+      beginRepositionSticker(copy.id)
+      setStatus(`${done}. It is on top of the original: click the model where it should go`)
+    },
+    [commitStickers, beginRepositionSticker],
+  )
+
+  /** The sticker to move by nudge, center or typed position, and the mesh to move it on. */
+  const movable = useCallback((id: string) => {
+    const sticker = stickersRef.current.find((s) => s.id === id)
+    const geometry = geometryRef.current
+    if (!sticker || !geometry) return null
+    if (sticker.locked) {
+      notify(`${sticker.name} is locked — unlock it to move it`)
+      return null
+    }
+    return { sticker, geometry }
+  }, [notify])
+
+  const placeOn = useCallback(
+    (id: string, patch: Partial<Sticker>, message: string) => {
+      commitStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+      setStatus(message)
     },
     [commitStickers],
+  )
+
+  /** Move `dx` mm to the image's right and `dy` mm toward its top. */
+  const nudgeSticker = useCallback(
+    (id: string, dx: number, dy: number) => {
+      const m = movable(id)
+      if (!m) return
+      const to = surfaceMoves.slideSticker(m.geometry, m.sticker, dx, dy)
+      if (to) placeOn(id, to, `Moved ${Math.hypot(dx, dy)} mm`)
+      else notify('No surface that way')
+    },
+    [movable, placeOn, notify],
+  )
+
+  const centerSticker = useCallback(
+    (id: string) => {
+      const m = movable(id)
+      if (!m) return
+      const to = surfaceMoves.centerSticker(m.geometry, m.sticker)
+      if (to) placeOn(id, to, 'Sticker centered')
+      else notify('The model has no surface at its middle on this side')
+    },
+    [movable, placeOn, notify],
+  )
+
+  /** Put the sticker on the surface nearest a typed point. */
+  const setStickerPosition = useCallback(
+    (id: string, position: Vec3) => {
+      const m = movable(id)
+      if (!m) return
+      const spot = surfaceMoves.nearestSpot(m.geometry, position)
+      if (!spot) return
+      const moved = movedSticker(m.sticker, spot, modelUpAxis(modelKind))
+      placeOn(id, moved, 'Sticker moved to the nearest surface')
+    },
+    [movable, placeOn, modelKind],
+  )
+
+  /** A copy reflected to the other side of the model, its picture mirrored with it. */
+  const mirrorSticker = useCallback(
+    async (id: string, axis: surfaceMoves.MirrorAxis) => {
+      const src = stickersRef.current.find((s) => s.id === id)
+      const geometry = geometryRef.current
+      if (!src || !geometry) return
+      const spot = surfaceMoves.mirrorSpot(geometry, src, axis)
+      const name = 'XYZ'[axis]
+      if (spot === 'same') {
+        notify(`${src.name} is already centered across ${name}: a mirror copy would cover it`)
+        return
+      }
+      if (!spot) {
+        notify(`The model has no surface there: it isn’t symmetrical across ${name}`)
+        return
+      }
+      // Text stays readable; a picture is mirrored like the shape it sits on.
+      const flip = (url: string) =>
+        src.text ? Promise.resolve(url) : flipImageDataUrl(url, { horizontal: true })
+      const imageDataUrl = await flip(src.imageDataUrl)
+      const map = src.relief?.imageDataUrl
+      const relief = src.relief && map ? { ...src.relief, imageDataUrl: await flip(map) } : src.relief
+      const [copy] = cloneStickers([src])
+      Object.assign(copy!, spot, {
+        id: crypto.randomUUID(),
+        name: copyStickerName(
+          src.name,
+          stickersRef.current.map((s) => s.name),
+        ),
+        imageDataUrl,
+        relief,
+        groupId: undefined,
+        locked: undefined,
+        hidden: undefined,
+      })
+      commitStickers((prev) => {
+        const last = lastInGroup(prev, id)
+        const i = prev.findIndex((s) => s.id === last)
+        const next = [...prev]
+        next.splice(i < 0 ? prev.length : i + 1, 0, copy!)
+        return next
+      })
+      setSelectedStickerId(copy!.id)
+      setStatus(`Mirrored copy added across ${name}`)
+    },
+    [commitStickers, notify],
   )
 
   /** Use a separate grayscale image as the sticker's Relief height map. */
@@ -1584,10 +1726,15 @@ export function useAppStore() {
 
   /** An added image opens the color pick first (Choose colors). */
   const beginPlaceImageFile = useCallback(async (file: File) => {
+    // The buttons are disabled with no model; drop and paste come here too.
+    if (!modelUrl) {
+      notify('Open a model first, then add the image')
+      return
+    }
     const dataUrl = await fileToStickerDataUrl(file)
     setColourPickImage(dataUrl)
     setStatus('Choose how the sticker’s colors print, then place it')
-  }, [])
+  }, [modelUrl, notify])
 
   /** Color pick: place the image with these settings, or (null) close it without placing. */
   const finishColourPick = useCallback(
@@ -1731,6 +1878,39 @@ export function useAppStore() {
     setPrintViewToken((t) => t + 1)
   }, [recordSettings])
 
+  const beginFacePick = useCallback(() => {
+    if (!geometryRef.current) return
+    clearPlacement()
+    setFacePick(true)
+    setStatus('Click the face that goes on the bed (Esc to cancel)')
+  }, [clearPlacement])
+
+  const cancelFacePick = useCallback(() => {
+    setFacePick(false)
+    setStatus(null)
+  }, [])
+
+  /** The clicked face goes on the bed: the print's up is straight out of the other side. */
+  const pickBedFace = useCallback(
+    (normal: Vec3) => {
+      setFacePick(false)
+      setPrintUp(upFrom([-normal[0], -normal[1], -normal[2]]))
+      setStatus('That face is on the bed')
+    },
+    [setPrintUp],
+  )
+
+  /** Print with this sticker facing up. */
+  const turnStickerUp = useCallback(
+    (id: string) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      setPrintUp(upFrom(sticker.normal))
+      setStatus(`Print orientation: ${sticker.name} faces up`)
+    },
+    [setPrintUp],
+  )
+
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
     setStatus('View reset')
@@ -1845,7 +2025,7 @@ export function useAppStore() {
   const replaceProject = (file: File) => {
     guardFilaments(filaments, 'Opening a project replaces your filaments with its own.', () => {
       void loadProject(file).catch((err) =>
-        setStatus(err instanceof Error ? err.message : 'Could not load project'),
+        notify(err instanceof Error ? err.message : 'Could not load project'),
       )
     })
   }
@@ -1993,6 +2173,19 @@ export function useAppStore() {
     removeFilament,
     beginPlaceSticker,
     beginPlaceImageFile,
+    notice,
+    notify,
+    dismissNotice,
+    setModelGeometry,
+    nudgeSticker,
+    centerSticker,
+    setStickerPosition,
+    mirrorSticker,
+    facePick,
+    beginFacePick,
+    cancelFacePick,
+    pickBedFace,
+    turnStickerUp,
     colourPickImage,
     finishColourPick,
     beginPlaceTextSticker,

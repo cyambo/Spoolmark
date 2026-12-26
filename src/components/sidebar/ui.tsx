@@ -237,10 +237,13 @@ export function CommitNumber({
   onFocus,
   onKeyDown,
   className,
+  signed = false,
 }: {
   id?: string
   value: number
   label: string
+  /** Zero and below are values too (a position); otherwise only above zero. */
+  signed?: boolean
   onCommit: (v: number) => void
   onFocus?: () => void
   /** Runs before the field's own key handling; call preventDefault to replace it. */
@@ -252,7 +255,7 @@ export function CommitNumber({
     if (draft == null) return
     const v = Number(draft.trim().replace(',', '.'))
     setDraft(null)
-    if (draft.trim() !== '' && Number.isFinite(v) && v > 0 && v !== value) onCommit(v)
+    if (draft.trim() !== '' && Number.isFinite(v) && (signed || v > 0) && v !== value) onCommit(v)
   }
   return (
     <input
@@ -262,7 +265,7 @@ export function CommitNumber({
       inputMode="decimal"
       aria-label={label}
       title={label}
-      min={0}
+      min={signed ? undefined : 0}
       step="any"
       value={draft ?? String(value)}
       onFocus={onFocus}

@@ -201,6 +201,23 @@ body,
   box-shadow: var(--shadow);
 }
 
+/* Above the Controls button and view cube, clear of the banners at the top. */
+.viewer-notice {
+  top: auto;
+  bottom: 4.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: min(32rem, calc(100% - 2rem));
+  border-radius: 14px;
+}
+
+.viewer-notice .btn {
+  color: inherit;
+  padding: 0 0.4rem;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -3403,4 +3420,23 @@ button.colour-pick-card:hover {
   color: inherit;
   border: 1px solid currentColor;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+/* Sticker position: nudge arrows share a row, X / Y / Z share another. */
+.nudge-row .btn {
+  flex: 1;
+}
+
+.position-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.position-row label {
+  flex: 1;
+  min-width: 0;
+}
+
+.position-row input {
+  width: 100%;
 }

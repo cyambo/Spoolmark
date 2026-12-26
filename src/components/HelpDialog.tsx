@@ -47,6 +47,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
+  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 1 mm (Shift: 10 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
@@ -111,7 +112,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
-              3D view. Opening another model removes the stickers on this one, so if there are any
+              3D view. Images can be dropped or pasted too, once a model is open. Opening another model removes the stickers on this one, so if there are any
               Spoolmark asks first (<strong>Replace model?</strong>), except while an example or the demo
               is open. A file that can't be read leaves the model and stickers as they were. Opening a
               project over stickers asks too (<strong>Replace project?</strong>).
@@ -308,8 +309,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>Choose colors:</strong> <strong>Add sticker image</strong> (or dropping an
-            image on the view) first shows the image as it prints in your filaments, side by side
+            <strong>Choose colors:</strong> <strong>Add sticker image</strong> (or dropping or
+            pasting an image once a model is open) first shows the image as it prints in your filaments, side by side
             at a few <strong>Mix colors</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
@@ -378,7 +379,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
           <li>
-            <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy on top of the stack.
+            <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy beside the sticker. Where
+            the face has no room for one, the copy starts in <strong>Move</strong>: click where it
+            goes.
+          </li>
+          <li>
+            <strong>←</strong> <strong>↑</strong> <strong>↓</strong> <strong>→</strong> (or the arrow
+            keys) nudge the sticker 1 mm across the surface, 10 mm with <kbd>Shift</kbd>, in the
+            directions its image reads. <strong>Center</strong> puts it in the middle of the model,
+            as seen facing the sticker.
+          </li>
+          <li>
+            Under <strong>More</strong>, <strong>X</strong>, <strong>Y</strong> and{' '}
+            <strong>Z</strong> show where the sticker is on the model in mm; type a value and it goes
+            to the surface nearest that point. <strong>Mirror copy across</strong> X, Y or Z adds a
+            copy on the matching spot on the other side of the model, with the picture mirrored (text
+            stays readable). It needs the model to be symmetrical there.
           </li>
           <li>
             <strong>W</strong> and <strong>H</strong> (width and height) are in mm, measured
@@ -897,8 +913,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             the model. Among equally good ways up it keeps the current one, or else picks the one
             with the most model flat on the bed. It only looks at the stickers: check strength,
             supports and bed adhesion in the slicer, which may be better another way up. The view
-            turns to show the model as it will sit on the bed; <strong>Show on bed</strong> does
-            that again, and <strong>Use file orientation</strong> goes back to the file's own way
+            turns to show the model as it will sit on the bed. To choose yourself, press{' '}
+            <strong>Place face on bed…</strong> and click a face (<kbd>Esc</kbd> cancels), or{' '}
+            <strong>Sticker up</strong> to print with the selected sticker facing up.{' '}
+            <strong>Show on bed</strong> turns the view
+            that way again, and <strong>Use file orientation</strong> goes back to the file's own way
             up. Print check measures steep faces against this orientation. It is saved with the
             project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
           </dd>
