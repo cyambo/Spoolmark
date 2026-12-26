@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- The container image serves its files with their proper types again, so the app loads from it.
 - White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
 - **Remove specks** no longer removes an area that has grown past the set size by taking in smaller specks.
 - A session that can't be restored is no longer erased from the browser.
