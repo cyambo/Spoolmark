@@ -4,6 +4,7 @@ import type { Sticker, StickerMapping } from '../types'
 import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame'
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { ensureBoundsTree } from './boundsTree'
+import { cacheRoom } from './cacheRoom'
 import { stickerSurface } from './outerSurface'
 import { surfaceGraph } from './surfaceGraph'
 import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
@@ -338,7 +339,6 @@ export function wrapSideAngles(field: ProjectionField): WrapSideAngles {
 
 type FieldCacheEntry = { key: string; field: ProjectionField }
 const fieldCache = new WeakMap<THREE.BufferGeometry, FieldCacheEntry[]>()
-const FIELD_CACHE_SIZE = 24
 
 /**
  * The one sticker → surface field used by the preview, the stack resolver and
@@ -377,7 +377,7 @@ export function projectStickerFieldCached(
   }
   const field = projectStickerField(geometry, sticker, gridW, gridH)
   entries.push({ key, field })
-  if (entries.length > FIELD_CACHE_SIZE) entries.shift()
+  while (entries.length > cacheRoom()) entries.shift()
   return field
 }
 

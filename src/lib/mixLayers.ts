@@ -85,6 +85,24 @@ export function blendLayersAt(
 }
 
 /**
+ * The same settings for a flat plate facing +Z, tilted so that a shell on it
+ * spans as many layers as one on a face with `normal`. The up direction is
+ * the same for every face with that many layers, so matches can be reused.
+ */
+export function printOnPlate(
+  thicknessMm: number,
+  normal: { x: number; y: number; z: number },
+  print: MixPrintSettings | null | undefined,
+): MixPrintSettings | null {
+  if (!print || blendLayersAt(thicknessMm, normal, print) >= UNLIMITED_LAYERS) return null
+  const h = clampLayerHeight(print.layerHeightMm)
+  const passes = print.sublayers ? 2 : 1
+  const whole = blendLayersAt(thicknessMm, normal, print) / passes
+  const cos = Math.min(1, thicknessMm / ((whole + 0.5) * h))
+  return { ...print, up: [Math.sqrt(1 - cos * cos), 0, cos] }
+}
+
+/**
  * Whether `layers` layers can be shared out close to the mix's ratios
  * (largest-remainder rounding, every filament at least one layer).
  */

@@ -1,7 +1,12 @@
-import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
-import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
+import { DEFAULT_BRUSH, movedSticker, type StickerBrush } from '../lib/stickerBrush'
+import { mixPrintKey, printOnPlate, type MixPrintSettings } from '../lib/mixLayers'
+import { placeStamp, type Stamp } from '../lib/stickerDefaults'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { Line } from '@react-three/drei'
+import { acceleratedRaycast } from 'three-mesh-bvh'
+import { patchOutline } from '../lib/patchOutline'
+import { ensureBoundsTree } from '../lib/boundsTree'
 import type { Filament, Sticker } from '../types'
 import {
   cachedStickerLayer,
@@ -21,6 +26,7 @@ import { asPrintedKey, asPrintedLayer, asPrintedSticker, type AsPrinted } from '
 import type { CellSplits } from '../lib/cellSplits'
 import {
   layerSplits,
+  resolveFilamentStack,
   resolveStandardStack,
   STACK_GAP_MM,
   type ResolvedStackLayer,
@@ -102,7 +108,7 @@ export function ModelMesh({
   pendingImage,
   repositioning,
   moveScale = 1,
-  stampTemplate,
+  stamp,
   brush,
   filaments,
   objectFilament,
@@ -130,8 +136,8 @@ export function ModelMesh({
   repositioning?: boolean
   /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
-  /** Stamp mode: the next click places a copy of this sticker. */
-  stampTemplate?: Sticker | null
+  /** What the next click places; null when it doesn't place a new sticker. */
+  stamp?: Stamp | null
   /** Sticker mode's Size / Rotate. */
   brush?: StickerBrush
   filaments: Filament[]
@@ -247,6 +253,8 @@ export function ModelMesh({
 
   const reportGeometry = useEffectEvent((g: THREE.BufferGeometry | null) => onGeometry(g))
   useEffect(() => {
+    // The search tree the pointer's raycast (acceleratedRaycast) uses.
+    if (prepared) ensureBoundsTree(prepared)
     reportGeometry(prepared)
     return () => reportGeometry(null)
   }, [prepared])
@@ -272,49 +280,16 @@ export function ModelMesh({
     : draggingId
       ? (stickers.find((s) => s.id === draggingId) ?? null)
       : null
-  // Sticker mode: later stamps copy the last one's settings.
-  const stampBase: Sticker | null =
-    !repositioning && pendingImage
-      ? stampTemplate
-        ? { ...stampTemplate, hidden: undefined }
-        : {
+  // The ghost is the very sticker the click will place, or move.
+  const ghostSticker: Sticker | null = !hoverHit
+    ? null
+    : movingSticker
+      ? { ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1), id: 'ghost', hidden: undefined }
+      : placeMode && stamp
+        ? {
+            ...placeStamp(stamp, brush ?? DEFAULT_BRUSH, { ...hoverHit, up, size: placeSize, aspect: pendingAspect }),
             id: 'ghost',
-            name: 'ghost',
-            imageDataUrl: pendingImage,
-            position: [0, 0, 0],
-            normal: [0, 0, 1],
-            rotation: 0,
-            width: 1,
-            height: 1,
-            mode: 'raise',
-            raiseMm: 0.4,
-            maxColors: 8,
-            mapping: 'wrap',
-            wrapDeg: 110,
           }
-      : null
-  // The ghost shows exactly where and how the click will place the sticker.
-  const ghostSticker: Sticker | null =
-    hoverHit && movingSticker
-      ? {
-          ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1),
-          id: 'ghost',
-          hidden: undefined,
-        }
-      : placeMode && pendingImage && hoverHit
-        ? stampBase
-          ? {
-              ...stampBase,
-              id: 'ghost',
-              position: hoverHit.position,
-              normal: hoverHit.normal,
-              ...stampPlacement(
-                brush ?? DEFAULT_BRUSH,
-                { normal: hoverHit.normal, up, size: placeSize },
-                stampTemplate ? stampTemplate.width / stampTemplate.height : pendingAspect,
-              ),
-            }
-          : null
         : null
 
   /**
@@ -376,6 +351,8 @@ export function ModelMesh({
       <mesh
         ref={meshRef}
         geometry={prepared}
+        // Every pointer move asks what is under it: search the tree, not each triangle.
+        raycast={acceleratedRaycast}
         castShadow
         receiveShadow
         onClick={(e) => {
@@ -472,7 +449,15 @@ export function ModelMesh({
   )
 }
 
-/** Image alpha (0–255) from which a cell prints: the export's cutoff (alphaCellMask). */
+/**
+ * What the hover ghost's colors are matched on: a flat plate, facing +Z with
+ * its top at 0. The real spot changes with every pointer move and takes too
+ * long to match each time; on the plate one match serves them all.
+ */
+const GHOST_PLATE = new THREE.BoxGeometry(2000, 2000, 50).translate(0, 0, -25)
+
+/** Outline of the selected sticker: the accent color, seen on light and dark models alike. */
+const SELECTED_COLOR = '#f26b21'
 
 /** Wait before re-resolving the stack under a sticker after a lower one changes. */
 const LIFT_SETTLE_MS = 60
@@ -527,25 +512,33 @@ function ProjectedSticker({
   )
   // The sticker with its depth rounded to whole layers; null when no layer prints.
   const shown = useMemo(() => (asp ? asPrintedSticker(sticker, asp.layerHeightMm) : sticker), [sticker, asp])
-  const adjustedUrl = useAdjustedImageUrl(fullColor && !ghost ? sticker : { imageDataUrl: sticker.imageDataUrl })
+  const adjustedUrl = useAdjustedImageUrl(fullColor ? sticker : { imageDataUrl: sticker.imageDataUrl })
   const posterizedUrl = usePosterizedImage(
     sticker.imageDataUrl,
     filaments,
     sticker.maxColors,
-    // The ghost matches over the object alone (its stack would re-resolve on
-    // every move), so its colors are close to, not exactly, the placed ones.
+    // The ghost is matched as a placed sticker is, but over the object alone:
+    // stickers under the pointer may still shift its colors a little.
     // Full color shows the image itself, as the full-color GLB prints it.
     !fullColor,
     objectFilament,
     stickerMatchThicknessMm(sticker),
-    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint, asPrinted: asp } : undefined,
+    ghost
+      ? {
+          stickers: [{ ...sticker, position: [0, 0, 0], normal: [0, 0, 1], rotation: 0 }],
+          stickerId: sticker.id,
+          baseGeometry: GHOST_PLATE,
+          print: printOnPlate(stickerMatchThicknessMm(sticker), new THREE.Vector3(...sticker.normal), mixPrint),
+        }
+      : { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint, asPrinted: asp },
   )
   // Full color draws the image itself, as adjusted (as the GLB prints it).
   const displayUrl = fullColor ? adjustedUrl : posterizedUrl
+  const ghostUrl = ghost ? displayUrl : undefined
 
   // Lower stack layers: the preview lifts each sample exactly as the export
-  // lifts that cell. Lift only depends on which lower cells are opaque and how
-  // thick they print, so the full-color resolver serves here too.
+  // lifts that cell, so it reads the layers that export stacks. The filament
+  // one leaves out cells in the object's color, and lifts nothing over them.
   const [lower, setLower] = useState<{
     layers: ResolvedStackLayer[] | null
     fallbackLift: number
@@ -560,11 +553,15 @@ function ProjectedSticker({
     // dragged, this sticker keeps its last lift until the release.
     const cancelTimer = afterInputSettles(async () => {
       try {
-        const layers = await resolveStandardStack({
-          baseGeometry: source,
-          stickers: lowerStickers,
-          objectColorHex: baseColor,
-        })
+        const layers = await (fullColor || !filaments.length
+          ? resolveStandardStack({ baseGeometry: source, stickers: lowerStickers, objectColorHex: baseColor })
+          : resolveFilamentStack({
+              baseGeometry: source,
+              stickers: lowerStickers,
+              filaments,
+              objectFilament,
+              print: mixPrint,
+            }))
         if (!cancelled) setLower({ layers, fallbackLift: 0 })
       } catch {
         if (!cancelled) {
@@ -582,7 +579,7 @@ function ProjectedSticker({
       cancelled = true
       cancelTimer()
     }
-  }, [stacked, stackIndex, stickers, source, baseColor])
+  }, [stacked, stackIndex, stickers, source, baseColor, fullColor, filaments, objectFilament, mixPrint])
 
   const lowerLayers = stacked ? (lower?.layers ?? undefined) : undefined
   const extraOffset = stacked ? (lower?.fallbackLift ?? 0) : 0
@@ -594,8 +591,11 @@ function ProjectedSticker({
     t.flipY = false
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
+    // Printed colors come cell by cell: smoothing between them close up would
+    // show colors no filament prints, and dark edges beside empty cells.
+    if (!fullColor) t.magFilter = THREE.NearestFilter
     return t
-  }, [displayUrl])
+  }, [displayUrl, fullColor])
 
   useEffect(() => () => texture.dispose(), [texture])
 
@@ -662,6 +662,7 @@ function ProjectedSticker({
         }
         const next = await buildProjectedPreviewParts(source, shown, {
           ghost: !!ghost,
+          shownImageUrl: ghostUrl,
           extraOffsetMm: extraOffset,
           lowerLayers,
           cellMask,
@@ -687,9 +688,10 @@ function ProjectedSticker({
       cancelled = true
       for (const g of built) g.dispose()
     }
-  }, [source, shown, ghost, extraOffset, lowerLayers, cellMask, cellSplits, cellRelief])
+  }, [source, shown, ghost, ghostUrl, extraOffset, lowerLayers, cellMask, cellSplits, cellRelief])
 
   useEffect(() => () => patch?.dispose(), [patch])
+  const outline = useMemo(() => (selected && patch ? patchOutline(patch) : []), [selected, patch])
   useEffect(() => () => riser?.dispose(), [riser])
 
   if (!patch) return null
@@ -773,13 +775,27 @@ function ProjectedSticker({
           // Equal depth passes, so the pre-pass's nearest surface draws.
           depthFunc={THREE.LessEqualDepth}
           depthTest
-          color={selected ? '#ffe8d8' : '#ffffff'}
           polygonOffset
           polygonOffsetFactor={offsetFactor}
           polygonOffsetUnits={offsetUnits}
           side={THREE.FrontSide}
         />
       </mesh>
+      {outline.length > 0 && (
+        // Selected: an outline, as a tint would change the colors being judged.
+        <Line
+          points={outline}
+          segments
+          color={SELECTED_COLOR}
+          lineWidth={3}
+          raycast={() => undefined}
+          renderOrder={renderOrder + 1}
+          polygonOffset
+          // Well in front: it runs along the sticker's foot, half sunk in the model.
+          polygonOffsetFactor={offsetFactor}
+          polygonOffsetUnits={offsetUnits - 1500}
+        />
+      )}
     </group>
   )
 }

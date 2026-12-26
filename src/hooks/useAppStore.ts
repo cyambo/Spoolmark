@@ -52,7 +52,6 @@ import {
   moveScaleAfterWheel,
   movedSticker,
   scaledSize,
-  stampPlacement,
   wrapSpinDeg,
   type StickerBrush,
 } from '../lib/stickerBrush'
@@ -147,8 +146,9 @@ import {
   splitCopyName,
   clampMaxColors,
   cloneStickers,
-  defaultStickerFields,
   sizeKeepingHeight,
+  nextStamp,
+  placeStamp,
   stampTemplate,
 } from '../lib/stickerDefaults'
 
@@ -179,10 +179,9 @@ export function useAppStore() {
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
-  /** Text and font of the text sticker being placed, or null for an image. */
-  const pendingTextRef = useRef<StickerText | null>(null)
-  /** Color settings chosen in the color pick for the sticker being placed. */
-  const pendingColoursRef = useRef<ColourPreviewSettings | null>(null)
+  /** Settings chosen before placing: the color pick's, or a text sticker's text. */
+  const [pendingChosen, setPendingChosen] = useState<Partial<Sticker>>({})
+  const pendingChosenRef = useRef<Partial<Sticker>>({})
   /** An added image waiting in the color pick (Choose colors), or null. */
   const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
@@ -1138,11 +1137,11 @@ export function useAppStore() {
     setBaseFilamentIdState((cur) => (cur === id ? null : cur))
   }, [filamentSlotCount, commitStickers, recordSettings])
 
-  const beginPlaceSticker = useCallback((imageDataUrl: string) => {
+  const beginPlaceSticker = useCallback((imageDataUrl: string, chosen: Partial<Sticker> = {}) => {
     setFacePick(false)
     pendingImageRef.current = imageDataUrl
-    pendingTextRef.current = null
-    pendingColoursRef.current = null
+    pendingChosenRef.current = chosen
+    setPendingChosen(chosen)
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -1190,6 +1189,20 @@ export function useAppStore() {
     [commitStickers],
   )
 
+  const stamp = useMemo(
+    () =>
+      placeMode && pendingImage && !repositionId
+        ? nextStamp({
+            image: pendingImage,
+            chosen: pendingChosen,
+            template: stampTemplate(stickers, stampSourceId, stampSnapshot),
+            filamentCount: filaments.length,
+            nozzleMm,
+          })
+        : null,
+    [placeMode, pendingImage, repositionId, pendingChosen, stickers, stampSourceId, stampSnapshot, filaments.length, nozzleMm],
+  )
+
   const placeStickerAt = useCallback(
     (hit: {
       position: [number, number, number]
@@ -1214,31 +1227,22 @@ export function useAppStore() {
       const image = pendingImageRef.current
       if (!image) return
       const names = stickersRef.current.map((s) => s.name)
-      // Later stamps copy the last one's settings (mode, mapping, colors,
-      // flips…); size and spin come from the brush.
       const template = stampTemplate(
         stickersRef.current,
         stampSourceIdRef.current,
         stampSnapshotRef.current,
       )
-      const base: Sticker = template
-        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
-        : {
-            ...defaultStickerFields(image, '', filaments.length, nozzleMm),
-            ...pendingColoursRef.current,
-            text: pendingTextRef.current ?? undefined,
-          }
+      const stamp = nextStamp({
+        image,
+        chosen: pendingChosenRef.current,
+        template,
+        filamentCount: filaments.length,
+        nozzleMm,
+      })
       const sticker: Sticker = {
-        ...base,
+        ...placeStamp(stamp, brushRef.current, hit),
         id: crypto.randomUUID(),
         name: nextStickerName(names),
-        position: hit.position,
-        normal: hit.normal,
-        ...stampPlacement(
-          brushRef.current,
-          hit,
-          template ? template.width / template.height : hit.aspect,
-        ),
       }
       commitStickers((prev) => [...prev, sticker])
       setSelectedStickerId(sticker.id)
@@ -1742,8 +1746,7 @@ export function useAppStore() {
       }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
-      beginPlaceSticker(dataUrl)
-      pendingTextRef.current = text
+      beginPlaceSticker(dataUrl, { text })
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],
@@ -1771,8 +1774,7 @@ export function useAppStore() {
         setStatus(null)
         return
       }
-      beginPlaceSticker(image)
-      pendingColoursRef.current = settings
+      beginPlaceSticker(image, settings)
     },
     [colourPickImage, beginPlaceSticker],
   )
@@ -2166,8 +2168,8 @@ export function useAppStore() {
     repositionId,
     moveScale,
     scaleMove,
-    /** Stamp mode: what the next click will place, or null for a fresh sticker. */
-    stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
+    /** What the next click will place, or null when it won't place a new sticker. */
+    stamp,
     stampCount,
     /** Ids of a finished stamp run the user is being asked to merge, else null. */
     mergeOffer: liveMergeOffer,

@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { buildFilamentMixPalette, selectMixIndicesForPixels } from './color'
 import {
   blendLayersAt,
+  printOnPlate,
   mixPrintableInLayers,
   mixPrintKey,
   mixPrintSettingsFor,
@@ -240,6 +241,22 @@ async function testStack() {
 }
 
 /** Choose colors' preview: one layer count for every cell. */
+/** The placing preview matches on a flat plate, tilted to give the face's layer count. */
+function testPrintOnPlate() {
+  for (const sublayers of [false, true]) {
+    for (const mm of [0.2, 0.4, 0.6, 1]) {
+      for (let deg = 0; deg <= 90; deg += 5) {
+        const a = (deg * Math.PI) / 180
+        const print = { up: [0, 0, 1] as [number, number, number], layerHeightMm: 0.2, sublayers }
+        const face = { x: Math.sin(a), y: 0, z: Math.cos(a) }
+        const plate = printOnPlate(mm, face, print)
+        assert.equal(blendLayersAt(mm, { x: 0, y: 0, z: 1 }, plate), blendLayersAt(mm, face, print), `${mm} mm at ${deg}°`)
+      }
+    }
+  }
+  console.log("ok - the placing preview's plate prints as many layers as the face")
+}
+
 async function testPreview() {
   const preview = (layers?: number) =>
     colourPreview({
@@ -268,5 +285,6 @@ testBlendLayers()
 testPrintable()
 testSettings()
 testSelection()
+testPrintOnPlate()
 await testStack()
 await testPreview()

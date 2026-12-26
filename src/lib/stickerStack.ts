@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Filament, FilamentMix, Sticker } from '../types'
 import { ensureBoundsTree } from './boundsTree'
+import { cacheRoom, makeRoomForStickers } from './cacheRoom'
 import { stickerSurface } from './outerSurface'
 import {
   apparentOverBase,
@@ -733,7 +734,6 @@ type MemoEntry = {
  * replaced, never edited in place, so the object stands for its settings.
  */
 const layerMemo: MemoEntry[] = []
-const LAYER_MEMO_SIZE = 24
 
 function cachedLayer(
   geometry: THREE.BufferGeometry,
@@ -758,7 +758,8 @@ function cachedLayer(
     if (i >= 0) layerMemo.splice(i, 1)
   })
   layerMemo.push(entry)
-  if (layerMemo.length > LAYER_MEMO_SIZE) layerMemo.shift()
+  // Twice: the filament view and the full-color one resolve their own.
+  while (layerMemo.length > 2 * cacheRoom()) layerMemo.shift()
   return entry.layer
 }
 
@@ -1003,6 +1004,7 @@ export async function resolveFilamentStack(options: {
   const { baseGeometry, stickers, filaments, objectFilament, print } = options
   const resolved: ResolvedStackLayer[] = []
   const settings = JSON.stringify([filaments, objectFilament, print ?? null])
+  makeRoomForStickers(stickers.length)
 
   for (const sticker of stickers) {
     resolved.push(
@@ -1171,52 +1173,47 @@ export async function resolveStandardStack(options: {
 }): Promise<ResolvedStackLayer[]> {
   const { baseGeometry, stickers, objectColorHex } = options
   const resolved: ResolvedStackLayer[] = []
-
+  const settings = `image:${objectColorHex}`
+  makeRoomForStickers(stickers.length)
   for (const sticker of stickers) {
-    const thicknessMm = stickerMatchThicknessMm(sticker)
-    const field = await projectField(baseGeometry, sticker)
-    const image = await loadStickerImageData(sticker)
-    const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
-    const centers = fieldCellCenters(field)
-    const mixes: FilamentMix[] = []
-    const below = layersUnder(sticker, resolved)
-
-    for (let gy = 0; gy < field.gridH; gy++) {
-      for (let gx = 0; gx < field.gridW; gx++) {
-        const u = (gx + 0.5) / field.gridW
-        const v = (gy + 0.5) / field.gridH
-        const rgba = sampleImageData(image, u, v)
-        if (rgba.a < PRINT_ALPHA_MIN) continue
-
-        const center = centers[gy * field.gridW + gx]
-        if (!center) continue
-        const recipeHex = rgbToHex({ r: rgba.r, g: rgba.g, b: rgba.b })
-        const td = estimateTdFromHex(recipeHex)
-        const under = undercolorAtPoint(below, center.c, objectColorHex, center.n)
-        const compositedHex = apparentOverBaseWithAlpha(
-          recipeHex,
-          under,
-          td,
-          thicknessMm,
-          rgba.a,
-        )
-        cells[gy * field.gridW + gx] = {
-          recipeHex,
-          compositedHex,
-          td,
-          thicknessMm,
-          alpha: rgba.a,
-          mixIndex: 0,
-        }
-      }
-    }
-
+    const lower = resolved.slice()
     resolved.push(
-      finishLayer({ sticker, field, mixes, cells, relief: await loadStickerReliefHeights(sticker, field, image) }, resolved),
+      await cachedLayer(baseGeometry, sticker, settings, lower, () =>
+        resolveImageLayer(baseGeometry, sticker, objectColorHex, lower),
+      ),
     )
   }
-
   return applyFlushStackDown(resolved)
+}
+
+/** One sticker's layer in the image's own colors over the ones below it. */
+async function resolveImageLayer(
+  baseGeometry: THREE.BufferGeometry,
+  sticker: Sticker,
+  objectColorHex: string,
+  lower: ResolvedStackLayer[],
+): Promise<ResolvedStackLayer> {
+  const thicknessMm = stickerMatchThicknessMm(sticker)
+  const field = await projectField(baseGeometry, sticker)
+  const image = await loadStickerImageData(sticker)
+  const cells: (StackLayerCell | null)[] = new Array(field.gridW * field.gridH).fill(null)
+  const centers = fieldCellCenters(field)
+  const below = layersUnder(sticker, lower)
+  for (let gy = 0; gy < field.gridH; gy++) {
+    for (let gx = 0; gx < field.gridW; gx++) {
+      const rgba = sampleImageData(image, (gx + 0.5) / field.gridW, (gy + 0.5) / field.gridH)
+      if (rgba.a < PRINT_ALPHA_MIN) continue
+      const center = centers[gy * field.gridW + gx]
+      if (!center) continue
+      const recipeHex = rgbToHex({ r: rgba.r, g: rgba.g, b: rgba.b })
+      const td = estimateTdFromHex(recipeHex)
+      const under = undercolorAtPoint(below, center.c, objectColorHex, center.n)
+      const compositedHex = apparentOverBaseWithAlpha(recipeHex, under, td, thicknessMm, rgba.a)
+      cells[gy * field.gridW + gx] = { recipeHex, compositedHex, td, thicknessMm, alpha: rgba.a, mixIndex: 0 }
+    }
+  }
+  const relief = await loadStickerReliefHeights(sticker, field, image)
+  return finishLayer({ sticker, field, mixes: [], cells, relief }, lower)
 }
 
 function estimateTdFromHex(hex: string): number {

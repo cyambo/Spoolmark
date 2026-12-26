@@ -472,7 +472,7 @@ export default function App() {
         onDropSticker={store.dropSticker}
         moveScale={store.moveScale}
         onMoveWheel={store.scaleMove}
-        stampTemplate={store.stampTemplate}
+        stamp={store.stamp}
         stampCount={store.stampCount}
         restoredSession={
           autosave.restored && autosave.restored.modelName === store.modelName

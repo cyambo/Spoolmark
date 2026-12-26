@@ -21,6 +21,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - Placing stickers is rewritten for complex models. **Wrap** covers bumpy and folded models (a brain, a figure) without holes, tears or specks, runs over moldings, ribs and box corners, and no longer depends on how a model is cut into triangles. **Project** stays on the part you click and no longer sprays onto parts behind it or below an overhang.
 - Stickers run across models made of several bodies pushed into each other, instead of following a body inside its neighbor.
+- The preview under the pointer is the sticker the click places: the same settings from **Choose colors**, detail and matched colors, with the parts left out that won't print.
+- Colors in the 3D view match the filaments. They were darkened and washed out, and the selected sticker was tinted, so white looked tan; it now has an outline instead.
+- Stickers on top of others are drawn at the height they print at, also over parts of a lower sticker that are left out.
+- Models with more than 24 stickers no longer slow down with every edit.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.
 - Errors, such as a model that can't be read, show over the 3D view, not only in the folded System panel.

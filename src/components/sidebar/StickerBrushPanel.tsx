@@ -17,7 +17,7 @@ export function StickerBrushPanel({
 }) {
   const autoSize = defaultStickerSize(geometry)
   const size = store.brush.size ?? autoSize
-  const image = store.stampTemplate?.imageDataUrl ?? store.pendingImage
+  const image = store.stamp?.sticker.imageDataUrl ?? store.pendingImage
   const sliderMax = Math.max(BRUSH_MIN_MM + 1, Math.min(BRUSH_MAX_MM, Math.ceil(autoSize * 5)))
   return (
     <div className="brush-panel">

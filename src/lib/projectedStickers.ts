@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { cacheRoom } from './cacheRoom'
 import { foldTouchedCells } from './foldSafeOffset'
 import { printedTriangles, triangleMix, type CellSplits } from './cellSplits'
 import type { Sticker } from '../types'
@@ -39,7 +40,6 @@ import { yieldToPage } from './yieldToPage'
  * time was most of that rebuild. Masks are shared: callers must not mutate them.
  */
 const maskCache = new Map<string, Promise<readonly { alpha: number }[]>>()
-const MASK_CACHE_SIZE = 32
 const maskImageIds = new Map<string, number>()
 let nextMaskImageId = 1
 
@@ -68,7 +68,7 @@ export function alphaCellMask(
     if (maskCache.get(key) === pending) maskCache.delete(key)
   })
   maskCache.set(key, pending)
-  while (maskCache.size > MASK_CACHE_SIZE) maskCache.delete(maskCache.keys().next().value!)
+  while (maskCache.size > cacheRoom()) maskCache.delete(maskCache.keys().next().value!)
   return pending
 }
 
@@ -122,6 +122,8 @@ export function projectFieldForSticker(
 }
 
 export type PreviewPatchOptions = {
+  /** The picture drawn on it, whose clear parts don't print; the sticker's own image if omitted. */
+  shownImageUrl?: string
   ghost?: boolean
   extraOffsetMm?: number
   /** Lower stack layers: each sample rides the same lift the export gives it. */
@@ -188,7 +190,7 @@ export async function buildProjectedPreviewParts(
     if (options.splits?.diag.length === field.gridW * field.gridH) splits = options.splits
   } else {
     try {
-      mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
+      mask = await alphaCellMask(options?.shownImageUrl ?? sticker.imageDataUrl, field.gridW, field.gridH)
     } catch {
       mask = undefined
     }

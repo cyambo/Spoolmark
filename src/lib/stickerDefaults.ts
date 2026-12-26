@@ -2,6 +2,7 @@
 import type { Sticker } from '../types'
 import { printCheckSpeckMm2 } from './cellColors'
 import { MAX_MIX_COLORS } from './limits'
+import { stampPlacement, type StickerBrush } from './stickerBrush'
 import { nextStickerName } from './stickerFrame'
 import { defaultCellMm } from './stickerProjection'
 import { clampSize } from './stickerSize'
@@ -71,4 +72,44 @@ export function stampTemplate(
 ): Sticker | null {
   if (!id) return null
   return stickers.find((s) => s.id === id) ?? snapshot
+}
+
+/** What the next click places, before it has a spot: the click and the preview under the pointer both use it. */
+export type Stamp = {
+  sticker: Sticker
+  /** Image width / height when it is known; null = take it from the image. */
+  aspect: number | null
+}
+
+export function nextStamp(options: {
+  image: string
+  /** Settings chosen before placing (Choose colors, a text sticker's text). */
+  chosen: Partial<Sticker>
+  /** The last stamp of this run: later ones copy its settings (mode, mapping, colors, flips…). */
+  template: Sticker | null
+  filamentCount: number
+  nozzleMm: number
+}): Stamp {
+  const { image, chosen, template, filamentCount, nozzleMm } = options
+  if (template) {
+    return {
+      sticker: { ...template, locked: undefined, hidden: undefined, groupId: undefined },
+      aspect: template.width / template.height,
+    }
+  }
+  return { sticker: { ...defaultStickerFields(image, '', filamentCount, nozzleMm), ...chosen }, aspect: null }
+}
+
+/** The stamp put down at `hit`. Size and spin come from the brush. */
+export function placeStamp(
+  stamp: Stamp,
+  brush: StickerBrush,
+  hit: Parameters<typeof stampPlacement>[1] & { position: [number, number, number]; aspect?: number | null },
+): Sticker {
+  return {
+    ...stamp.sticker,
+    position: hit.position,
+    normal: hit.normal,
+    ...stampPlacement(brush, hit, stamp.aspect ?? hit.aspect),
+  }
 }

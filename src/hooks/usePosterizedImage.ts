@@ -19,6 +19,7 @@ import {
   type ResolvedStackLayer,
 } from '../lib/stickerStack'
 import { MAX_MIX_COLORS } from '../lib/limits'
+import { cacheRoom } from '../lib/cacheRoom'
 
 const geometryIds = new WeakMap<BufferGeometry, number>()
 let nextGeometryId = 1
@@ -40,7 +41,6 @@ function geometryKey(geometry: BufferGeometry | null): number {
  * with the same key: they now share one computation instead of three.
  */
 const resultCache = new Map<string, Promise<string>>()
-const RESULT_CACHE_SIZE = 48
 
 function cachedResult(key: string): Promise<string> | undefined {
   const hit = resultCache.get(key)
@@ -56,7 +56,7 @@ function storeResult(key: string, pending: Promise<string>): Promise<string> {
     if (resultCache.get(key) === pending) resultCache.delete(key)
   })
   resultCache.set(key, pending)
-  while (resultCache.size > RESULT_CACHE_SIZE) resultCache.delete(resultCache.keys().next().value!)
+  while (resultCache.size > 2 * cacheRoom()) resultCache.delete(resultCache.keys().next().value!)
   return pending
 }
 
@@ -115,7 +115,6 @@ export function stackRequestKey(
 
 /** Resolved stack layers by request key, least recently used first. */
 const layerCache = new Map<string, Promise<ResolvedStackLayer>>()
-const LAYER_CACHE_SIZE = 24
 
 /**
  * One sticker's resolved filament layer, shared by the viewer texture, the
@@ -142,7 +141,7 @@ export function cachedStickerLayer(options: {
     if (layerCache.get(key) === pending) layerCache.delete(key)
   })
   layerCache.set(key, pending)
-  while (layerCache.size > LAYER_CACHE_SIZE) layerCache.delete(layerCache.keys().next().value!)
+  while (layerCache.size > cacheRoom()) layerCache.delete(layerCache.keys().next().value!)
   return pending
 }
 
