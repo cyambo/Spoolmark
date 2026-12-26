@@ -16,6 +16,8 @@ import { loadImageData } from '../../lib/stickerStack'
 import type { Filament } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
+import { FarColorsNote } from './FarColorsNote'
+import { farColors, type FarColors } from '../../lib/farColors'
 import type { Td1Scan } from './filamentActions'
 import type { TagScan } from './tagScanActions'
 import { MAX_MIX_COLORS } from '../../lib/limits'
@@ -114,7 +116,7 @@ export function ColourPickDialog({
   const [speckMm2, setSpeckMm2] = useState(() => printCheckSpeckMm2(store.nozzleMm))
   const [picked, setPicked] = useState<number | null>(null)
   const [aspect, setAspect] = useState(1)
-  const [cards, setCards] = useState<{ key: string; list: Card[] } | null>(null)
+  const [cards, setCards] = useState<{ key: string; list: Card[]; far: FarColors | null } | null>(null)
   const chosen = picked != null && presets.includes(picked) ? picked : nearestPreset
 
   // A new image starts from the defaults.
@@ -149,6 +151,16 @@ export function ColourPickDialog({
       setAspect(a)
       const { width, height } = sizeForAspect(longEdge, a)
       const list: Card[] = []
+      const far = farColors({
+        image: data,
+        filaments,
+        objectFilament,
+        thicknessMm: NEW_STICKER_THICKNESS_MM,
+        widthMm: width,
+        heightMm: height,
+        cellMm,
+        smoothing,
+      })
       for (const maxColors of presets) {
         const settings: ColourPreviewSettings = { maxColors, smoothing, speckMm2 }
         const preview = await colourPreview({
@@ -166,7 +178,7 @@ export function ColourPickDialog({
         if (isCancelled()) return
         list.push({ maxColors, preview, url: previewUrl(preview) })
         // Show each as it comes in.
-        setCards({ key, list: [...list] })
+        setCards({ key, list: [...list], far })
         await new Promise((r) => setTimeout(r, 0))
       }
     } catch (err) {
@@ -188,6 +200,7 @@ export function ColourPickDialog({
 
   const stale = !cards || cards.key !== requestKey
   const list = cards?.list ?? []
+  const far = cards?.far ?? null
   const place = () =>
     store.finishColourPick({ maxColors: chosen, smoothing, speckMm2: Math.round(speckMm2 * 100) / 100 })
   const cancel = () => store.finishColourPick(null)
@@ -265,8 +278,11 @@ export function ColourPickDialog({
                       {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
                     </strong>
                     {card && (
-                      <span className={card.preview.clean && card.preview.colours > 0 ? 'ok' : 'warn'}>
+                      <span
+                        className={card.preview.clean && card.preview.colours > 0 && !far ? 'ok' : 'warn'}
+                      >
                         {card.preview.colours} used · {badge(card.preview)}
+                        {far && card.preview.colours > 0 ? ' · colors off' : ''}
                       </span>
                     )}
                   </span>
@@ -282,6 +298,7 @@ export function ColourPickDialog({
               <strong>Object filament</strong> in the Filaments panel.
             </p>
           )}
+          {!nothingPrints && <FarColorsNote far={far} />}
           <div className="colour-pick-sliders">
             <SliderField
               label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}

@@ -212,6 +212,30 @@ export function ExportPanel({
           </button>
         )}
       </div>
+      <div className="mode-row" role="group" aria-label="Choose the way up">
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!geometry}
+          onClick={() => (store.facePick ? store.cancelFacePick() : store.beginFacePick())}
+        >
+          {store.facePick ? 'Cancel picking' : 'Place face on bed…'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!geometry || !store.selectedSticker}
+          onClick={() => store.selectedSticker && store.turnStickerUp(store.selectedSticker.id)}
+          title="Turn the print so the selected sticker faces up"
+        >
+          Sticker up
+        </button>
+      </div>
+      {store.facePick && (
+        <p className="hint" role="status">
+          Click the face of the model that goes on the bed. Esc cancels.
+        </p>
+      )}
       <p className="hint">
         {store.printUp
           ? `The 3MF is turned so ${describeUp(store.printUp)} faces up.`
