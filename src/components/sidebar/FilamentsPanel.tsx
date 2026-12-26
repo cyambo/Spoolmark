@@ -14,6 +14,7 @@ import { findLoadedFilament, myFilamentState, savedEntry } from '../../lib/myFil
 import { MyFilamentsPicker } from './MyFilaments'
 import { ImportClashDialog } from './ImportClashDialog'
 import { useMyFilamentFiles } from './myFilamentFiles'
+import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
 import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
@@ -196,6 +197,7 @@ export function FilamentsPanel({
   unusedIds: readonly string[]
   onHelp: OpenHelp
 }) {
+  const [suggesting, setSuggesting] = useState(false)
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
       <FilamentSettings
@@ -206,7 +208,16 @@ export function FilamentsPanel({
         unusedIds={unusedIds}
         onHelp={onHelp}
         onManageLibrary={onManageLibrary}
+        onSuggest={() => setSuggesting(true)}
       />
+      {suggesting && (
+        <SuggestFilamentsDialog
+          store={store}
+          objectFilament={objectFilament}
+          onClose={() => setSuggesting(false)}
+          onHelp={onHelp}
+        />
+      )}
     </Panel>
   )
 }
@@ -224,11 +235,14 @@ export function FilamentSettings({
   unusedIds,
   onHelp,
   onManageLibrary,
+  onSuggest,
 }: {
   store: AppStore
   objectFilament: Filament | null
   /** Opens the My filaments window; left out where it can't open (setup). */
   onManageLibrary?: () => void
+  /** Opens Suggest filaments; leave it out to hide the button. */
+  onSuggest?: () => void
   /** The TD-1 scanner; leave it out to hide scanning. */
   td1?: Td1Scan
   /** The NFC tag scanner; leave it out to hide it. */
@@ -494,6 +508,12 @@ export function FilamentSettings({
       {onManageLibrary && (
         <button type="button" className="btn ghost" onClick={onManageLibrary}>
           Manage My filaments…
+        </button>
+      )}
+
+      {onSuggest && store.myFilaments.length > 0 && (
+        <button type="button" className="btn secondary" onClick={onSuggest} disabled={scanning}>
+          Suggest filaments…
         </button>
       )}
 
