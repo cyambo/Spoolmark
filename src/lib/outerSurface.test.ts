@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { ensureBoundsTree } from './boundsTree'
 import { scaleGeometry } from './modelScale'
 import { prepareStickerSurface, stickerSurface } from './outerSurface'
 import { cellSolid, projectStickerField, type ProjectionTarget } from './stickerProjection'
@@ -100,12 +101,41 @@ async function testFollowsModelScale() {
   assert.ok(Math.abs(volume(stickerSurface(twice)) - 8 * volume(stickerSurface(model))) < 1)
 }
 
+/**
+ * A model far finer than any sticker: the needless detail is left out of the
+ * surface, and what is laid on it still lies on the model itself.
+ */
+async function testFineModelIsSimplified() {
+  const flat = new THREE.BoxGeometry(40, 40, 4, 120, 120, 2).toNonIndexed()
+  const round = new THREE.SphereGeometry(20, 300, 150).toNonIndexed()
+  for (const [name, model, target, most] of [
+    ['box', flat, sticker('wrap'), 100],
+    ['ball', round, sticker('wrap', { position: [0, 0, 20] }), 45_000],
+  ] as const) {
+    await prepareStickerSurface(model)
+    const faces = stickerSurface(model).getAttribute('position').count / 3
+    assert.ok(faces <= most, `${name}: ${faces} faces left of ${model.getAttribute('position').count / 3}`)
+    const field = projectStickerField(model, target, 96, 64)
+    assert.ok(field.coverage > 0.99, `${name}: coverage ${field.coverage}`)
+    const bvh = ensureBoundsTree(model)
+    for (const hit of field.hits) {
+      if (hit) assert.ok(bvh.closestPointToPoint(hit.point)!.distance < 1e-4, `${name}: off the model`)
+    }
+  }
+  // Scaled up, the slack in finding the model again grows with it.
+  const big = scaleGeometry(round, 25)
+  const field = projectStickerField(big, sticker('wrap', { position: [0, 0, 500], width: 600, height: 400 }), 48, 32)
+  const bvh = ensureBoundsTree(big)
+  for (const hit of field.hits) if (hit) assert.ok(bvh.closestPointToPoint(hit.point)!.distance < 1e-2)
+}
+
 for (const test of [
   testCoversWhereBodiesMeet,
   testOneBodyIsLeftAlone,
   testInsideOutBodies,
   testOpenBodyStays,
   testFollowsModelScale,
+  testFineModelIsSimplified,
 ]) {
   await test()
   console.log(`ok - ${test.name}`)

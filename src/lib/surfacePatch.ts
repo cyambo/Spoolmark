@@ -8,8 +8,8 @@
  * 2. Give every patch vertex a 2D place on the sticker. Project: its shadow
  *    along the placement normal. Wrap: the sheet is laid on like vinyl, from
  *    the click outwards. Each ring is unfolded triangle by triangle and then
- *    relaxed before the next goes on, so what can't lie flat is spread out;
- *    the sheet hardly stretches, and creases where there is too much of it.
+ *    relaxed before the next goes on, so what can't lie flat is spread out
+ *    by stretching a little, and trimmed where that isn't enough.
  * 3. Look each grid point of the sticker up in that 2D patch.
  *
  * Grid points aren't found by rays, so there are no cracks to fall through.
@@ -20,7 +20,7 @@
  * are trimmed to a seam if not. Only a lap covers a place twice.
  */
 import * as THREE from 'three'
-import { localSurface, type LocalSurface } from './localSurface'
+import { LocalSurface } from './localSurface'
 import { COS_FOLD, type PartSides } from './partSides'
 import type { SurfaceGraph } from './surfaceGraph'
 
@@ -262,16 +262,18 @@ type Grown = {
 
 const edgeKey = (a: number, b: number) => Math.min(a, b) * 0x4000000 + Math.max(a, b)
 
-/** Whether an edge of triangle `p` (counterclockwise) has all of `q` on its far side. */
-function apart(p: number[], q: number[]): boolean {
+/** Whether an edge of the triangle at `o` in `p` (counterclockwise) has all of the one at `i` in `q` on its far side. */
+function apart(p: ArrayLike<number>, o: number, q: ArrayLike<number>, i: number): boolean {
   for (let k = 0; k < 6; k += 2) {
     const n = (k + 2) % 6
-    const ex = p[n]! - p[k]!
-    const ey = p[n + 1]! - p[k + 1]!
+    const x = p[o + k]!
+    const y = p[o + k + 1]!
+    const ex = p[o + n]! - x
+    const ey = p[o + n + 1]! - y
     if (
-      ex * (q[1]! - p[k + 1]!) - ey * (q[0]! - p[k]!) <= 0 &&
-      ex * (q[3]! - p[k + 1]!) - ey * (q[2]! - p[k]!) <= 0 &&
-      ex * (q[5]! - p[k + 1]!) - ey * (q[4]! - p[k]!) <= 0
+      ex * (q[i + 1]! - y) - ey * (q[i]! - x) <= 0 &&
+      ex * (q[i + 3]! - y) - ey * (q[i + 2]! - x) <= 0 &&
+      ex * (q[i + 5]! - y) - ey * (q[i + 4]! - x) <= 0
     )
       return true
   }
@@ -363,7 +365,7 @@ export function wrapPatch(
   // A sheet touches nothing further off than it is long.
   const furthest = reach * (1 + MAX_GIVE)
   const at: V3 = [frame.origin.x, frame.origin.y, frame.origin.z]
-  const local = localSurface(graph, anchor, at, furthest, reach * PIECE)
+  const local = new LocalSurface(graph, anchor, at, furthest, reach * PIECE)
   const sheet = new Sheet(local, frame, options)
   let ring = reach * FIRST_RING
   for (; ring < furthest; ring *= RING_GROWTH) {
@@ -416,10 +418,11 @@ class Sheet {
   /** The ways the covered faces face, one of each about FACING_SLACK apart. */
   private facings = new Map<number, V3>()
   /** The edges the sheet turned away from the front at. */
-  private turns: [number, number][] = []
+  private turns = new Turns(this.uv)
   /** Triangles by where in the sheet they lie. */
   private places: number[][] = Array.from({ length: PLACE_BINS * PLACE_BINS }, () => [])
-  private scratch: number[] = [0, 0, 0, 0, 0, 0]
+  /** Where in the sheet each triangle lies: x, y of its corners. */
+  private spots: number[] = []
   /** Edges to grow across (triangle * 3 + edge), nearest the click first. */
   private heap = new Heap()
   /** Edges whose next triangle lay off the sticker: tried again after relaxing. */
@@ -496,7 +499,7 @@ class Sheet {
   }
 
   private sourceOf(piece: number): number {
-    return this.graph.source ? this.graph.source[piece]! : piece
+    return this.graph.source[piece]!
   }
 
   private at(v: number): V3 {
@@ -524,7 +527,7 @@ class Sheet {
     const b = from.ids[(k + 1) % 3]!
     if (this.onEdge.get(edgeKey(a, b))! >= 2) return
     // Patch corners keep mesh order: edge k of the triangle is edge k of its face.
-    const g = graph.neighbor[from.face * 3 + k]!
+    const g = graph.across(from.face, k)
     if (g < 0) return
     // g's corners on the shared edge, and the third.
     let ka = -1
@@ -544,10 +547,10 @@ class Sheet {
     // A sliver has no facing of its own: it carries on that of the last face.
     const normal = area ?? from.normal
     const back = this.frontOnly && dot(normal, front) < -1e-6
-    if (back !== from.back) this.turns.push([a, b])
+    if (back !== from.back) this.turns.add(a, b)
     // `from` is far enough past where it turned away to be the back: stop
     // there, unless it turns out to be nearer another place it turned.
-    if (back && from.back && gapToTurns(uv, this.turns, from.edge) > FRONT_RIM_MM) {
+    if (back && from.back && !this.turns.near(from.edge)) {
       this.parked.push(item)
       return
     }
@@ -568,25 +571,30 @@ class Sheet {
     const wx = uv[a * 2]! + ex * along * scale + ey * out
     const wy = uv[a * 2 + 1]! + ey * along * scale - ex * out
 
-    // The corner may be in the sheet already, reached another way. Close to
-    // where it lies, the sheet gives a little and joins up. Too far off for
-    // that, either the sheet has been all the way round the part and goes on
-    // as a second layer, or it has more surface to cover than fits (or less):
-    // it is trimmed, with a seam where the two sides meet.
+    // The corner may be in the sheet already, reached another way. Unless the
+    // two are further from each other than from the click, they are joined, and
+    // relaxing spreads the difference out. Too far off for that, either the
+    // sheet has been all the way round the part and goes on as a second layer,
+    // or it has more surface to cover than fits (or less): it is trimmed, with
+    // a seam where the two sides meet.
     const step = rotationBetween(from.normal, normal)
     const turned = plus(from.turned, step)
     const bent = from.bent + len(step)
     const far = Math.hypot(wx, wy)
     const id = graph.corner[g * 3 + kw]!
     const others = this.copies.get(id) ?? []
+    /** Whether the sheet has been all the way round the part since it was here with this turn and bend. */
+    const isLap = (then: V3, bentThen: number) => {
+      const round = len(sub(turned, then))
+      return round >= LAP_TURN && round >= LAP_STEADY * (bent + bentThen)
+    }
     let w = -1
     let nearest = Infinity
     let lap = true
     for (const c of others) {
       const gap = Math.hypot(uv[c * 2]! - wx, uv[c * 2 + 1]! - wy)
-      const round = len(sub(turned, this.turnedAt[c]!))
-      if (round < LAP_TURN || round < LAP_STEADY * (bent + this.bentAt[c]!)) lap = false
-      if (gap >= nearest || gap > MAX_GIVE * (Math.hypot(uv[c * 2]!, uv[c * 2 + 1]!) + far)) continue
+      if (!isLap(this.turnedAt[c]!, this.bentAt[c]!)) lap = false
+      if (gap >= nearest || gap > (Math.hypot(uv[c * 2]!, uv[c * 2 + 1]!) + far) / 2) continue
       nearest = gap
       w = c
     }
@@ -596,6 +604,9 @@ class Sheet {
       return
     }
     if (area && (this.thinRim(from, g, normal, pa) || this.overRim(t, k, normal, pa, pb))) return
+    // Come upon from the other side of a seam, it is in the sheet already.
+    const laid = this.layers.get(g) ?? []
+    if (laid.some((i) => !isLap(this.grown[i]!.turned, this.grown[i]!.bent))) return
     // One surface to a place: where the sheet already lies, there is no room.
     // And no part of a sheet can be further from the click than it is within
     // the sheet; one that is got there by a detour round a seam.
@@ -610,7 +621,6 @@ class Sheet {
     ids[ka] = a
     ids[kb] = b
     ids[kw] = w
-    if (this.layers.get(g)?.some((i) => this.grown[i]!.ids.every((v, j) => v === ids[j]))) return
     this.lay({ face: g, ids, parent: t, edge: [a, b], normal, turned, bent, back })
   }
 
@@ -644,27 +654,32 @@ class Sheet {
       tri[k] = cx + (tri[k]! - cx) * PLACE_CORE
       tri[k + 1] = cy + (tri[k + 1]! - cy) * PLACE_CORE
     }
-    const { places, grown } = this
-    const other = this.scratch
+    const { places } = this
+    const { spots } = this
+    const left = Math.min(tri[0]!, tri[2]!, tri[4]!)
+    const right = Math.max(tri[0]!, tri[2]!, tri[4]!)
+    const low = Math.min(tri[1]!, tri[3]!, tri[5]!)
+    const high = Math.max(tri[1]!, tri[3]!, tri[5]!)
     const [x0, x1, y0, y1] = this.binsOf(tri)
     for (let by = y0; by <= y1; by++) {
       for (let bx = x0; bx <= x1; bx++) {
         const bin = places[by * PLACE_BINS + bx]!
         for (let i = 0; i < bin.length; i++) {
-          this.cornersOf(grown[bin[i]!]!.ids, other)
-          if (!apart(tri, other) && !apart(other, tri)) return true
+          const o = bin[i]! * 6
+          // Most in the bin are beside it: their bounding boxes tell.
+          const ax = spots[o]!
+          const bx = spots[o + 2]!
+          const cx = spots[o + 4]!
+          if ((ax < left && bx < left && cx < left) || (ax > right && bx > right && cx > right)) continue
+          const ay = spots[o + 1]!
+          const by = spots[o + 3]!
+          const cy = spots[o + 5]!
+          if ((ay < low && by < low && cy < low) || (ay > high && by > high && cy > high)) continue
+          if (!apart(tri, 0, spots, o) && !apart(spots, o, tri, 0)) return true
         }
       }
     }
     return false
-  }
-
-  private cornersOf(ids: V3, out: number[]) {
-    const { uv } = this
-    for (let k = 0; k < 3; k++) {
-      out[k * 2] = uv[ids[k]! * 2]!
-      out[k * 2 + 1] = uv[ids[k]! * 2 + 1]!
-    }
   }
 
   /** The bin of a coordinate (what lies off the sticker goes in the end bins). */
@@ -684,8 +699,10 @@ class Sheet {
 
   /** Note where triangle `t` lies, for `taken`. */
   private place(t: number) {
-    const tri = this.scratch
-    this.cornersOf(this.grown[t]!.ids, tri)
+    const { uv } = this
+    const { ids } = this.grown[t]!
+    const tri = ids.flatMap((v) => [uv[v * 2]!, uv[v * 2 + 1]!])
+    for (let k = 0; k < 6; k++) this.spots[t * 6 + k] = tri[k]!
     const [x0, x1, y0, y1] = this.binsOf(tri)
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.places[y * PLACE_BINS + x]!.push(t)
   }
@@ -716,7 +733,7 @@ class Sheet {
 
   /** The model's face close behind a piece, or −1. */
   private behind(piece: number, normal: V3): number {
-    if (!this.graph.source) return this.sides.behind(piece)
+    if (this.graph.whole(piece)) return this.sides.behind(this.sourceOf(piece))
     // A face laid in pieces may be thin at one end only: look behind this one.
     let face = this.behindPiece.get(piece)
     if (face === undefined) {
@@ -727,7 +744,7 @@ class Sheet {
   }
 
   private isPlate(piece: number, normal: V3): boolean {
-    if (!this.graph.source) return this.sides.isPlate(piece)
+    if (this.graph.whole(piece)) return this.sides.isPlate(this.sourceOf(piece))
     let plate = this.platePiece.get(piece)
     if (plate === undefined) {
       plate = this.sides.isPlateAt(this.sourceOf(piece), centroid(this.graph, piece), normal)
@@ -790,6 +807,7 @@ class Sheet {
       this.putBack()
       for (const bin of this.places) bin.length = 0
       this.grown.forEach((_, t) => this.place(t))
+      this.turns.moved()
     }
     return moved
   }
@@ -873,26 +891,76 @@ function withoutBack(grown: Grown[], uv: number[]): boolean[] {
       else if (t.back !== grown[other]!.back) turnsAt.push([t.back ? i : other, [a, b]])
     }
   })
-  const turns = new Map<number, [number, number][]>()
-  for (const [i, edge] of turnsAt) {
-    const list = turns.get(find(i))
-    if (list) list.push(edge)
-    else turns.set(find(i), [edge])
+  const turns = new Map<number, Turns>()
+  for (const [i, [a, b]] of turnsAt) {
+    let list = turns.get(find(i))
+    if (!list) turns.set(find(i), (list = new Turns(uv)))
+    list.add(a, b)
   }
   const far = new Set<number>()
   grown.forEach((t, i) => {
     if (!t.back || far.has(find(i))) return
-    if (gapToTurns(uv, turns.get(find(i)) ?? [], t.edge) > FRONT_RIM_MM) far.add(find(i))
+    if (!turns.get(find(i))?.near(t.edge)) far.add(find(i))
   })
   return grown.map((t, i) => !t.back || !far.has(find(i)))
 }
 
-/** How far (mm in the sheet) an edge is from the nearest of `turns`; stops looking once within FRONT_RIM_MM. */
-function gapToTurns(uv: number[], turns: [number, number][], edge: [number, number]): number {
-  let gap = Infinity
-  // The latest first: it is most likely the one just crossed.
-  for (let i = turns.length - 1; i >= 0 && gap > FRONT_RIM_MM; i--) gap = Math.min(gap, segmentGap(uv, turns[i]!, edge))
-  return gap
+/** The edges where the sheet turned away, by where in the sheet they lie. */
+class Turns {
+  private readonly uv: number[]
+  private readonly edges = new Map<number, [number, number]>()
+  /** Edges by square of FRONT_RIM_MM. */
+  private readonly squares = new Map<number, [number, number][]>()
+
+  constructor(uv: number[]) {
+    this.uv = uv
+  }
+
+  add(a: number, b: number) {
+    const key = edgeKey(a, b)
+    if (this.edges.has(key)) return
+    this.edges.set(key, [a, b])
+    this.file([a, b])
+  }
+
+  /** The sheet has moved: file them all again. */
+  moved() {
+    this.squares.clear()
+    for (const edge of this.edges.values()) this.file(edge)
+  }
+
+  private file(edge: [number, number]) {
+    this.around(edge, 0, (key) => {
+      const list = this.squares.get(key)
+      if (list) list.push(edge)
+      else this.squares.set(key, [edge])
+      return false
+    })
+  }
+
+  /** Go through the squares within `more` squares of an edge's bounding box until `visit` says to stop. */
+  private around([a, b]: [number, number], more: number, visit: (key: number) => boolean): boolean {
+    const { uv } = this
+    const square = (v: number) => Math.floor(v / FRONT_RIM_MM)
+    const [ax, ay, bx, by] = [uv[a * 2]!, uv[a * 2 + 1]!, uv[b * 2]!, uv[b * 2 + 1]!]
+    const x1 = square(Math.max(ax, bx)) + more
+    const y1 = square(Math.max(ay, by)) + more
+    for (let y = square(Math.min(ay, by)) - more; y <= y1; y++) {
+      for (let x = square(Math.min(ax, bx)) - more; x <= x1; x++) if (visit(y * 0x10000 + x)) return true
+    }
+    return false
+  }
+
+  /** Whether an edge is within FRONT_RIM_MM (in the sheet) of one of them. */
+  near(edge: [number, number]): boolean {
+    return this.around(edge, 1, (key) => {
+      const list = this.squares.get(key)
+      if (!list) return false
+      // The latest first: it is most likely the one just crossed.
+      for (let i = list.length - 1; i >= 0; i--) if (segmentGap(this.uv, list[i]!, edge) <= FRONT_RIM_MM) return true
+      return false
+    })
+  }
 }
 
 /** Relaxation stops once no vertex moves further than this (mm). */
@@ -1007,10 +1075,8 @@ class SheetShape {
 
 /**
  * Relaxation of the unfolded sheet, as vinyl settles: every triangle tries to
- * keep its true shape, turned however it likes. Taut parts share the stretch
- * out (least squares). Where the sheet has slack, a triangle pulls less the
- * further off its shape it is, so the slack gathers in a crease (into the
- * corner of a box) and the sheet stays true around it. On a surface that unrolls
+ * keep its true shape, turned however it likes, and what doesn't fit is shared
+ * out (least squares). On a surface that unrolls
  * the unfolding is already exact and nothing moves. The sheet as a whole may
  * drift (see putBack). Edits `uv`; false when nothing had to move.
  */

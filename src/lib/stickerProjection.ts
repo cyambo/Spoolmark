@@ -5,7 +5,7 @@ import { RAISE_OVERSHOOT_MM, stickerBasis, stickerInsetMm } from './stickerFrame
 import { foldGuide, guidedOffset, type FoldGuide } from './foldSafeOffset'
 import { ensureBoundsTree } from './boundsTree'
 import { cacheRoom } from './cacheRoom'
-import { stickerSurface } from './outerSurface'
+import { onModel, stickerSurface } from './outerSurface'
 import { partSides } from './partSides'
 import { surfaceGraph } from './surfaceGraph'
 import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
@@ -292,10 +292,16 @@ export function projectStickerField(
     const p = at[v]
     if (!p) continue
     kept++
-    const on = patchPosition(patch, p, new THREE.Vector3())
+    let on = patchPosition(patch, p, new THREE.Vector3())
+    let normal = surfaceNormal(geometry, patch.face[p.tri]!, on)
+    const exact = onModel(model, on, normal)
+    if (exact) {
+      on = exact.point
+      normal = surfaceNormal(model, exact.face, on)
+    }
     hits[v] = {
       point: on,
-      normal: surfaceNormal(geometry, patch.face[p.tri]!, on),
+      normal,
       u: (v % (gridW + 1)) / gridW,
       v: Math.floor(v / (gridW + 1)) / gridH,
       dist: frame.origin.distanceTo(on),

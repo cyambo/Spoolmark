@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   buildProjectedPreviewPatch,
-  GHOST_GRID,
+  GHOST_CELLS,
   ghostGridOverride,
   projectFieldForSticker,
 } from './projectedStickers'
@@ -93,12 +93,18 @@ async function testPreviewAndExportShareField() {
 function testGhostMatchesPlacedGrid() {
   // A normal-sized sticker: the ghost samples the exact field the click places.
   assert.equal(ghostGridOverride(sampleSticker()), undefined)
-  // A huge one: the ghost caps its grid to stay fast.
-  const big = sampleSticker({ width: 200, height: 100 })
-  assert.equal(ghostGridOverride(big), GHOST_GRID)
+  // So does a line of text, whichever way round it is.
+  assert.equal(ghostGridOverride(sampleSticker({ width: 80, height: 12, cellMm: 0.4 })), undefined)
+  assert.equal(ghostGridOverride(sampleSticker({ width: 12, height: 80, cellMm: 0.4 })), undefined)
+  // Huge ones: the ghost caps its cells to stay fast, and keeps them square.
   const geometry = cube()
-  const field = projectFieldForSticker(geometry, big, { gridOverride: ghostGridOverride(big) })
-  assert.equal(field.gridW, GHOST_GRID)
+  for (const [width, height] of [[140, 70], [70, 140], [150, 40]] as const) {
+    const big = sampleSticker({ width, height, cellMm: 0.4 })
+    const { gridW, gridH } = projectFieldForSticker(geometry, big, { gridOverride: ghostGridOverride(big) })
+    assert.ok(gridW * gridH <= GHOST_CELLS * 1.02 && gridW * gridH > GHOST_CELLS * 0.9, `${gridW} x ${gridH}`)
+    const [cellW, cellH] = [width / gridW, height / gridH]
+    assert.ok(Math.abs(cellW / cellH - 1) < 0.05, `cells ${cellW} x ${cellH}`)
+  }
   geometry.dispose()
 }
 

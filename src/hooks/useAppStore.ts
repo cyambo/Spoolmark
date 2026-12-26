@@ -32,7 +32,9 @@ import {
   ensureTextStickerFont,
   fileToStickerDataUrl,
   flipImageDataUrl,
+  drawTextSticker,
   renderTextSticker,
+  textFontPx,
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
@@ -1606,20 +1608,22 @@ export function useAppStore() {
     async (id: string, text: StickerText, fontFamily: string) => {
       const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
       await ensureTextStickerFont(options)
-      const dataUrl = renderTextSticker(options)
-      const img = await loadImage(dataUrl)
-      const w = img.naturalWidth || img.width
-      const h = img.naturalHeight || img.height
-      // Keep the letters the same height: the width follows the new text.
+      const next = drawTextSticker(options)
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      const old = await loadImage(sticker.imageDataUrl)
+      const oldFontPx = textFontPx({ ...options, text: sticker.text?.text ?? text.text }, old.naturalWidth || old.width)
+      // Keep the letters the same size: width and height follow the new text.
+      const grow = oldFontPx / (old.naturalHeight || old.height) / next.fontPx
       commitStickers((prev) => {
         const ids = new Set(groupMemberIds(prev, id))
         return prev.map((s) =>
           ids.has(s.id)
             ? {
                 ...s,
-                imageDataUrl: dataUrl,
+                imageDataUrl: next.dataUrl,
                 text,
-                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
+                ...sizeKeepingHeight(s.height * grow * next.height, next.width / next.height),
               }
             : s,
         )

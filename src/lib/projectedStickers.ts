@@ -48,7 +48,7 @@ export function alphaCellMask(
   imageDataUrl: string,
   gridW: number,
   gridH: number,
-  threshold = 24,
+  threshold = PRINT_ALPHA_MIN,
 ): Promise<readonly { alpha: number }[]> {
   let imageId = maskImageIds.get(imageDataUrl)
   if (imageId == null) {
@@ -102,15 +102,19 @@ export type ProjectFieldOptions = {
 }
 
 /**
- * Most cells along the width the hover ghost samples. Up to this the ghost
- * uses the placed sticker's own grid (same field, same look, and the click
- * reuses the cached field); past it, a coarser grid keeps hovering fast.
+ * Most cells the hover ghost samples. Up to this the ghost uses the placed
+ * sticker's own grid (same field, same look, and the click reuses the cached
+ * field); past it, a coarser grid keeps hovering fast. Cells in all, not along
+ * one side: a line of text is wide and low, and needs its own cells for its
+ * letters to be read.
  */
-export const GHOST_GRID = 64
+export const GHOST_CELLS = 10_000
 
-/** Grid override for the hover ghost: none when its own grid is fine enough. */
+/** Grid override for the hover ghost: none when its own grid is small enough. */
 export function ghostGridOverride(sticker: ProjectionTarget & { cellMm?: number }): number | undefined {
-  return stickerProjectionRes(sticker).gridW > GHOST_GRID ? GHOST_GRID : undefined
+  const { gridW, gridH } = stickerProjectionRes(sticker)
+  const share = GHOST_CELLS / (gridW * gridH)
+  return share < 1 ? Math.floor(gridW * Math.sqrt(share)) : undefined
 }
 
 export function projectFieldForSticker(

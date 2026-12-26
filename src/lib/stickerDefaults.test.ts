@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { DEFAULT_BRUSH } from './stickerBrush'
-import { defaultStickerFields, nextStamp, placeStamp } from './stickerDefaults'
+import { defaultStickerFields, nextStamp, placeStamp, sizeKeepingHeight } from './stickerDefaults'
 
 const hit = {
   position: [1, 2, 3] as [number, number, number],
@@ -46,3 +46,8 @@ function testLaterStamps() {
 testFirstStamp()
 testLaterStamps()
 console.log('ok - stamps: the preview and the click build the same sticker')
+
+// Redrawn text keeps its height to the hundredth and its shape, and only gets lower when it is too long.
+assert.deepEqual(sizeKeepingHeight(3.3, 4), { width: 13.2, height: 3.3 })
+assert.deepEqual(sizeKeepingHeight(10, 48), { width: 240, height: 5 })
+assert.deepEqual(sizeKeepingHeight(480, 0.25), { width: 60, height: 240 })

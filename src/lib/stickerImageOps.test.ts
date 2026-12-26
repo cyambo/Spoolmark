@@ -3,10 +3,16 @@ import {
   clearAllLight,
   clearEdgeBackground,
   downscaledSize,
+  inkBounds,
+  layoutText,
   RASTER_LONG_SIDE,
   renderTextSticker,
   resizeSvgForRaster,
   svgToPngDataUrl,
+  TEXT_FONT_PX,
+  TEXT_LONG_SIDE,
+  withSvgNamespaces,
+  withSvgViewBox,
 } from './stickerImageOps.js'
 
 // Node lacks a real canvas Image/DOM for flip/drop; cover text + SVG paths that
@@ -79,6 +85,62 @@ import {
   assert.equal(resizeSvgForRaster('<svg><rect/></svg>'), null)
   assert.equal(resizeSvgForRaster('<svg width="100%" height="100%"></svg>'), null)
   assert.equal(resizeSvgForRaster('not an svg'), null)
+}
+
+{
+  // A ">" in a value doesn't end the tag, and a commented-out root isn't the root.
+  const r = resizeSvgForRaster('<!-- <svg width="1" height="9"> --><svg data-a="a>b" viewBox="0 0 100 50"><g/></svg>', 1000)
+  assert.ok(r)
+  assert.equal(r.height, 500)
+  assert.match(r.svg, /^<!-- <svg width="1" height="9"> --><svg [^]* viewBox="0 0 100 50"><g\/><\/svg>$/)
+  // A prefixed root is still named so.
+  assert.match(resizeSvgForRaster('<svg:svg viewBox="0 0 1 1"></svg:svg>')!.svg, /^<svg:svg /)
+}
+
+{
+  // Copied from a page: the namespaces a file needs are added, and only if missing.
+  const bare = withSvgNamespaces('<svg viewBox="0 0 1 1"><use xlink:href="#a"/></svg>')
+  assert.match(bare, /^<svg[^>]* xmlns="http:\/\/www.w3.org\/2000\/svg"/)
+  assert.match(bare, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/)
+  assert.equal(withSvgNamespaces(bare), bare)
+}
+
+// The box asked for wins over a relative size or a style on the root.
+assert.equal(
+  withSvgViewBox('<svg width="100%" style="width:9px"><g/></svg>', 1, 2, 30, 40),
+  '<svg viewBox="1 2 30 40" height="40" width="30" style="overflow:hidden"><g/></svg>',
+)
+
+{
+  const data = new Uint8Array(6 * 4 * 4)
+  assert.equal(inkBounds(data, 6, 4), null)
+  data[(1 * 6 + 2) * 4 + 3] = 9
+  data[(3 * 6 + 4) * 4 + 3] = 255
+  assert.deepEqual(inkBounds(data, 6, 4), { left: 2, top: 1, right: 5, bottom: 4 })
+}
+
+{
+  const ink = (width: number, over: object = {}) => ({
+    width,
+    actualBoundingBoxLeft: 0,
+    actualBoundingBoxRight: width,
+    actualBoundingBoxAscent: 0,
+    actualBoundingBoxDescent: 100,
+    ...over,
+  })
+  // Ordinary letters: the same margin all round, two lines of 1.2 letters.
+  const plain = layoutText([ink(300), ink(200)])
+  assert.deepEqual([plain.width, plain.height, plain.left, plain.top], [348, Math.ceil(2.4 * TEXT_FONT_PX + 48), 24, 24])
+  // Accents and a script's tails that reach past the margin get room.
+  const script = layoutText([
+    ink(300, { actualBoundingBoxLeft: 40, actualBoundingBoxRight: 350, actualBoundingBoxAscent: 50, actualBoundingBoxDescent: 220 }),
+  ])
+  assert.ok(script.left >= 40 && script.top >= 50)
+  assert.ok(script.width >= script.left + 350 && script.height >= script.top + 220)
+  // Very long text is drawn smaller, to a canvas every browser can make.
+  const long = layoutText([ink(50_000)])
+  assert.equal(long.width, TEXT_LONG_SIDE)
+  assert.ok(Math.abs(long.scale - TEXT_LONG_SIDE / 50_048) < 1e-9)
 }
 
 // Big photos are scaled to RASTER_LONG_SIDE on upload; small ones are left alone.

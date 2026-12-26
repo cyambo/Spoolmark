@@ -20,6 +20,12 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Fixed
 
 - Placing stickers is rewritten for complex models. **Wrap** covers bumpy and folded models (a brain, a figure) without holes, tears or specks, runs over moldings, ribs and box corners, and no longer depends on how a model is cut into triangles. **Project** stays on the part you click and no longer sprays onto parts behind it or below an overhang.
+- Wrapped stickers close up in deep folds and inside corners where they used to leave gaps.
+- Placing on very detailed models is faster.
+- SVGs that state no size are no longer cut off, and SVG code copied from a web page opens.
+- Text stickers no longer lose accents or the tails of script fonts, very long text always draws, and changing the text keeps the size of its letters, also when a line is added.
+- The preview under the pointer shows wide text as sharply as it will be placed.
+- The outline of a selected sticker no longer covers small text.
 - Stickers run across models made of several bodies pushed into each other, instead of following a body inside its neighbor.
 - The preview under the pointer is the sticker the click places: the same settings from **Choose colors**, detail and matched colors, with the parts left out that won't print.
 - Colors in the 3D view match the filaments. They were darkened and washed out, and the selected sticker was tinted, so white looked tan; it now has an outline instead.

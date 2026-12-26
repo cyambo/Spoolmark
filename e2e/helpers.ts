@@ -3,6 +3,7 @@
  * a sticker, download an export.
  */
 import { expect, type Page } from '@playwright/test'
+import { strFromU8, unzipSync } from 'fflate'
 import fs from 'node:fs'
 
 export const BENCHY = 'testdata/fixtures/benchy.stl'
@@ -52,6 +53,35 @@ export async function clickModel(page: Page, fx = 0.5, fy = 0.5) {
   await page.mouse.click(x, y)
 }
 
+/** An image on disk, or one made up by the test. */
+type StickerFile = string | { name: string; mimeType: string; buffer: Buffer }
+
+export const svgFile = (name: string, svg: string): StickerFile => ({
+  name: `${name}.svg`,
+  mimeType: 'image/svg+xml',
+  buffer: Buffer.from(svg),
+})
+
+/** A checkerboard with only its red squares drawn: the others are clear. */
+export const CLEAR_CHECKER = svgFile(
+  'clear-checker',
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" fill="#d00">${Array.from({ length: 32 }, (_, i) => {
+    const y = Math.floor(i / 4)
+    return `<rect x="${(i % 4) * 2 + (y % 2)}" y="${y}" width="1" height="1"/>`
+  }).join('')}</svg>`,
+)
+
+/** Type a text sticker and click the model with it at (fx, fy). */
+export async function placeText(page: Page, text: string, [fx, fy]: [number, number]) {
+  await page.getByRole('button', { name: 'Add text sticker' }).click()
+  await page.getByPlaceholder('Name, logo wordmark…').first().fill(text)
+  await page.getByRole('button', { name: 'Place text' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
+  await clickModel(page, fx, fy)
+  await expect(page.getByRole('button', { name: 'Done placing (1)' })).toBeVisible()
+  await page.keyboard.press('Escape')
+}
+
 /**
  * Pick an image and click the model with it `stamps` times, at (fx + 0.1·i, fy).
  * `fallback` points are tried in turn when a click misses (holes, thin parts).
@@ -59,10 +89,10 @@ export async function clickModel(page: Page, fx = 0.5, fy = 0.5) {
 export async function placeSticker(
   page: Page,
   stamps = 1,
-  options: { at?: [number, number]; fallback?: [number, number][] } = {},
+  options: { at?: [number, number]; fallback?: [number, number][]; file?: StickerFile } = {},
 ) {
   const [fx, fy] = options.at ?? [0.45, 0.5]
-  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(options.file ?? CHECKER)
   // Choose colors shows the image at a few Mix colors settings first.
   await page.getByRole('button', { name: 'Place sticker' }).click()
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
@@ -114,4 +144,43 @@ export async function menuCommand(page: Page, menu: string, item: string) {
   await page.getByRole('menuitem', { name: menu, exact: true }).click()
   // An item's name includes its shortcut ("Undo Ctrl+Z"), so match the start.
   await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
+}
+
+export interface Part {
+  name: string
+  extruder: number
+  /** mm³ */
+  volume: number
+}
+
+/** A PrusaSlicer 3MF's parts, from Slic3r_PE_model.config, with their mesh volumes. */
+export function partsOf(threeMf: Uint8Array): Part[] {
+  const zip = unzipSync(threeMf)
+  const model = strFromU8(zip['3D/3dmodel.model']!)
+  const config = strFromU8(zip['Metadata/Slic3r_PE_model.config']!)
+  const vertices = [...model.matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g)].map((m) => [
+    Number(m[1]),
+    Number(m[2]),
+    Number(m[3]),
+  ])
+  const triangles = [...model.matchAll(/<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"/g)].map((m) => [
+    Number(m[1]),
+    Number(m[2]),
+    Number(m[3]),
+  ])
+  const parts: Part[] = []
+  for (const m of config.matchAll(/<volume firstid="(\d+)" lastid="(\d+)">([\s\S]*?)<\/volume>/g)) {
+    const meta = (key: string) => m[3]!.match(new RegExp(`key="${key}" value="([^"]*)"`))?.[1] ?? ''
+    let volume = 0
+    for (let t = Number(m[1]); t <= Number(m[2]); t++) {
+      const [a, b, c] = triangles[t]!.map((i) => vertices[i]!)
+      volume +=
+        (a![0]! * (b![1]! * c![2]! - b![2]! * c![1]!) -
+          a![1]! * (b![0]! * c![2]! - b![2]! * c![0]!) +
+          a![2]! * (b![0]! * c![1]! - b![1]! * c![0]!)) /
+        6
+    }
+    parts.push({ name: meta('name'), extruder: Number(meta('extruder')), volume })
+  }
+  return parts
 }

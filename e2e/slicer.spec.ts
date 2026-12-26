@@ -9,15 +9,17 @@
  * job). Run on its own with: npm run test:slicer
  */
 import { expect, test, type Page } from '@playwright/test'
-import { strFromU8, unzipSync } from 'fflate'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import {
   BENCHY,
+  CLEAR_CHECKER,
   download,
   loadModel,
   openApp,
+  partsOf,
   placeSticker,
+  placeText,
   updateAllStickers,
   watchErrors,
 } from './helpers.ts'
@@ -31,45 +33,6 @@ const RELIEF_MAP = `data:image/png;base64,${fs.readFileSync('testdata/fixtures/s
 
 /** Least share of a sticker part's volume the slicer must print. */
 const MIN_PRINTED = 0.5
-
-interface Part {
-  name: string
-  extruder: number
-  /** mm³ */
-  volume: number
-}
-
-/** The 3MF's parts, from Slic3r_PE_model.config, with their mesh volumes. */
-function partsOf(threeMf: Uint8Array): Part[] {
-  const zip = unzipSync(threeMf)
-  const model = strFromU8(zip['3D/3dmodel.model']!)
-  const config = strFromU8(zip['Metadata/Slic3r_PE_model.config']!)
-  const vertices = [...model.matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g)].map((m) => [
-    Number(m[1]),
-    Number(m[2]),
-    Number(m[3]),
-  ])
-  const triangles = [...model.matchAll(/<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"/g)].map((m) => [
-    Number(m[1]),
-    Number(m[2]),
-    Number(m[3]),
-  ])
-  const parts: Part[] = []
-  for (const m of config.matchAll(/<volume firstid="(\d+)" lastid="(\d+)">([\s\S]*?)<\/volume>/g)) {
-    const meta = (key: string) => m[3]!.match(new RegExp(`key="${key}" value="([^"]*)"`))?.[1] ?? ''
-    let volume = 0
-    for (let t = Number(m[1]); t <= Number(m[2]); t++) {
-      const [a, b, c] = triangles[t]!.map((i) => vertices[i]!)
-      volume +=
-        (a![0]! * (b![1]! * c![2]! - b![2]! * c![1]!) -
-          a![1]! * (b![0]! * c![2]! - b![2]! * c![0]!) +
-          a![2]! * (b![0]! * c![1]! - b![1]! * c![0]!)) /
-        6
-    }
-    parts.push({ name: meta('name'), extruder: Number(meta('extruder')), volume })
-  }
-  return parts
-}
 
 /**
  * A bed far larger than any fixture, centered on the origin: these specs check
@@ -208,6 +171,15 @@ test.describe('slicer', () => {
     await placeSticker(page, 2)
     await page.getByRole('button', { name: 'Merge into one' }).click()
     await sliceAndCheck(page, 'benchy-stamps')
+    expect(errors).toEqual([])
+  })
+
+  // Clear parts, thin strokes and a wide, low image: every piece must still print.
+  test('see-through checkerboard and text', async ({ page }) => {
+    const errors = await setUp(page, 'testdata/fixtures/models/huge_block.stl')
+    await placeSticker(page, 1, { at: [0.45, 0.5], file: CLEAR_CHECKER })
+    await placeText(page, 'Ågy', [0.6, 0.5])
+    await sliceAndCheck(page, 'clear-and-text')
     expect(errors).toEqual([])
   })
 

@@ -783,13 +783,17 @@ function ProjectedSticker({
       </mesh>
       {outline.length > 0 && (
         // Selected: an outline, as a tint would change the colors being judged.
+        // The sticker is drawn over it and hides its inner half: a line on top
+        // would cover small letters altogether.
         <Line
           points={outline}
           segments
           color={SELECTED_COLOR}
-          lineWidth={3}
+          lineWidth={5}
           raycast={() => undefined}
-          renderOrder={renderOrder + 1}
+          transparent
+          depthWrite={false}
+          renderOrder={renderOrder - 0.5}
           polygonOffset
           // Well in front: it runs along the sticker's foot, half sunk in the model.
           polygonOffsetFactor={offsetFactor}

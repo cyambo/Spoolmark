@@ -302,57 +302,54 @@ function testInsideCornerDoesNotDoubleUp() {
   const sticker = wrapSticker({ position: [2, 1, -10], normal: [0, 0, 1], rotation: 0.3, width: 44, height: 44 })
   const field = projectStickerField(box, sticker, 88, 88)
   const cols = field.gridW + 1
-  type Cell = { gx: number; gy: number; c: THREE.Vector3; n: THREE.Vector3 }
-  const [a0, a1] = [new THREE.Vector3(), new THREE.Vector3()]
-  const cells: Cell[] = []
+  // Each cell drawn on the wall it lies on, in 0.1 mm dots: a dot drawn twice
+  // is where two parts of the image share a spot. (There is no way round a
+  // tray, so a second layer would be as wrong.) A crease may be squeezed
+  // small, but it is one layer still.
+  const DOTS = 200
+  const drawn = new Map<string, Uint8Array>()
   let onFloor = 0
+  let lone = 0
+  let doubled = 0
   for (let gy = 0; gy < field.gridH; gy++) {
     for (let gx = 0; gx < field.gridW; gx++) {
       if (!cellSolid(field, gx, gy)) continue
-      const corners = [gy * cols + gx, gy * cols + gx + 1, (gy + 1) * cols + gx, (gy + 1) * cols + gx + 1]
-      const c = new THREE.Vector3()
+      const at = [gy * cols + gx, gy * cols + gx + 1, (gy + 1) * cols + gx + 1, (gy + 1) * cols + gx].map((k) => field.hits[k]!)
       const n = new THREE.Vector3()
-      for (const k of corners) {
-        c.add(field.hits[k]!.point)
-        n.add(field.hits[k]!.normal)
+      for (const h of at) n.add(h.normal)
+      if (n.normalize().z > 0.9) onFloor++
+      // The wall all four corners lie on; one bent over an edge is on none.
+      const flat = [0, 1, 2].flatMap((axis) => [-10, 10].map((side) => ({ axis, side })))
+        .find(({ axis, side }) => at.every((h) => Math.abs(h.point.getComponent(axis) - side) < 1e-3))
+      if (!flat) continue
+      const q = at.map((h) => [0, 1, 2].filter((a) => a !== flat.axis).map((a) => (h.point.getComponent(a) + 10) * (DOTS / 20)))
+      const key = `${flat.axis},${flat.side}`
+      if (!drawn.has(key)) drawn.set(key, new Uint8Array(DOTS * DOTS))
+      const dots = drawn.get(key)!
+      const [xs, ys] = [q.map((p) => p[0]!), q.map((p) => p[1]!)]
+      for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(DOTS, Math.max(...ys)); y++) {
+        for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(DOTS, Math.max(...xs)); x++) {
+          let inside = false
+          for (let k = 0; k < 4; k++) {
+            const [[ax, ay], [bx, by]] = [q[k]!, q[(k + 1) % 4]!] as [[number, number], [number, number]]
+            if (ay > y + 0.5 !== by > y + 0.5 && x + 0.5 < ax + ((y + 0.5 - ay) / (by - ay)) * (bx - ax)) inside = !inside
+          }
+          if (!inside) continue
+          if (dots[y * DOTS + x]) doubled++
+          else lone++
+          dots[y * DOTS + x] = 1
+        }
       }
-      c.multiplyScalar(0.25)
-      n.normalize()
-      if (n.z > 0.9) onFloor++
-      // Slack is taken up in a crease into the corner: cells squeezed small
-      // there lie close together, in one layer still.
-      const at = corners.map((k) => field.hits[k]!.point)
-      const area = a0.subVectors(at[3]!, at[0]!).cross(a1.subVectors(at[2]!, at[1]!)).length() / 2
-      if (area > 0.3 * 0.25) cells.push({ gx, gy, c, n })
     }
   }
   // The whole floor (20 × 20 mm of 0.5 mm cells) is still covered.
   assert.ok(onFloor >= 0.95 * 40 * 40, `floor cells ${onFloor}`)
-  // No two parts of the image share a spot.
-  const key = (v: THREE.Vector3) => `${Math.round(v.x / 0.5)},${Math.round(v.y / 0.5)},${Math.round(v.z / 0.5)}`
-  const at = new Map<string, Cell[]>()
-  for (const cell of cells) {
-    const k = key(cell.c)
-    const list = at.get(k)
-    if (list) list.push(cell)
-    else at.set(k, [cell])
-  }
-  let doubled = 0
-  for (const list of at.values()) {
-    for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; j++) {
-        const a = list[i]!
-        const b = list[j]!
-        if (Math.abs(a.gx - b.gx) <= 3 && Math.abs(a.gy - b.gy) <= 3) continue
-        // A lap lifted onto the layer below is fine; two sheets on one layer are not.
-        if (field.overlapLayer![a.gy * field.gridW + a.gx] !== field.overlapLayer![b.gy * field.gridW + b.gx]) continue
-        if (a.n.dot(b.n) > 0.5 && a.c.distanceTo(b.c) < 0.3) doubled++
-      }
-    }
-  }
-  assert.equal(doubled, 0, `${doubled} cells lie on another part of the sticker`)
-  // Four corners of the sheet have nowhere to go but there: they are trimmed.
-  assert.ok(field.coverage < 0.9, `nothing trimmed: coverage ${field.coverage}`)
+  // No two parts of the image share a spot. Cells have straight sides, so in a
+  // crease neighbors lie a hair over each other; two sheets on one wall would
+  // come to several times that.
+  assert.ok(doubled < 0.006 * lone, `${doubled} of ${lone} dots lie on another part of the sticker`)
+  // The slack goes into creases in the four corners, rather than leaving gaps.
+  assert.ok(field.coverage > 0.95, `gaps in the corners: coverage ${field.coverage}`)
 }
 
 

@@ -14,6 +14,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { prepareModelGeometry } from './loadModelGeometry'
 import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
 import {
+  cellSolid,
   projectStickerField,
 } from './stickerProjection'
 import { ensureBoundsTree } from './boundsTree'
@@ -396,6 +397,34 @@ function testFilledPinholesSitOnSurface() {
   geometry.dispose()
 }
 
+/**
+ * Big stickers over the brain's folds: where the sheet came down two sides of
+ * a groove it often didn't close at the bottom, and left up to a third of the
+ * image out. Clicks spread over the top and sides.
+ */
+function testBrainFoldsAreFilled() {
+  const geometry = loadAppScaledStl(BRAIN)
+  const bvh = ensureBoundsTree(geometry)
+  let solid = 0
+  let cells = 0
+  for (let i = 0; i < 12; i++) {
+    const [turn, up] = [i * 2.4, 0.15 + (i / 12) * 0.8]
+    const flat = Math.sqrt(1 - up * up)
+    const from = new THREE.Vector3(flat * Math.cos(turn), flat * Math.sin(turn), up)
+    const hit = bvh.raycastFirst(new THREE.Ray(from.clone().multiplyScalar(200), from.clone().negate()), THREE.FrontSide)!
+    const field = projectStickerField(
+      geometry,
+      { position: hit.point.toArray(), normal: hit.face!.normal.toArray(), rotation: 0, width: 30, height: 30, mapping: 'wrap' },
+      48,
+      48,
+    )
+    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (cellSolid(field, x, y)) solid++
+    cells += 48 * 48
+  }
+  // The rest is seams, where the folds have more surface than the image.
+  assert.ok(solid / cells > 0.87, `filled ${solid / cells}`)
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['benchyCabinStaysExterior', testBenchyCabinStaysExterior],
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
@@ -404,6 +433,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['firstTry96mmBrainTop', testFirstTry96mmBrainTop],
   ['brain20mmFollowsSulciNotStarved', testBrain20mmFollowsSulciNotStarved],
   ['filledPinholesSitOnSurface', testFilledPinholesSitOnSurface],
+  ['brainFoldsAreFilled', testBrainFoldsAreFilled],
 ]
 
 async function main() {

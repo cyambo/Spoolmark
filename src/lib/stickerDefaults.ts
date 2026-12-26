@@ -5,7 +5,7 @@ import { MAX_MIX_COLORS } from './limits'
 import { stampPlacement, type StickerBrush } from './stickerBrush'
 import { nextStickerName } from './stickerFrame'
 import { defaultCellMm } from './stickerProjection'
-import { clampSize } from './stickerSize'
+import { SIZE_MAX } from './stickerSize'
 
 /** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
 export function splitCopyName(base: string, taken: string[]): string {
@@ -58,10 +58,14 @@ export function defaultStickerFields(
   }
 }
 
-/** A size with this aspect (width / height) and, within the size limits, this height. */
+/**
+ * A size with this aspect (width / height) and this height, or less where it
+ * would be too long. Not snapped to half millimeters as a typed size is: that
+ * would squash small text, and change its size each time it is redrawn.
+ */
 export function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
-  const width = clampSize(height * aspect)
-  return { width, height: clampSize(width / aspect) }
+  const h = height * Math.min(1, SIZE_MAX / (height * Math.max(1, aspect)))
+  return { width: h * aspect, height: h }
 }
 
 /** The sticker the next stamp copies: the live last stamp, else its snapshot. */
