@@ -90,6 +90,8 @@ export function useTd1Scan(store: AppStore) {
     fallbackColor?: string
     /** Gets the new filament. */
     onAdded?: (f: Filament) => void
+    /** Take the reading only: nothing is added to the project. */
+    onRead?: (f: Omit<Filament, 'id'>) => void
   } = {}) => {
     if (!isWebSerialSupported()) {
       store.setStatus('Web Serial needs Chrome or Edge on desktop')
@@ -132,18 +134,23 @@ export function useTd1Scan(store: AppStore) {
       const color = m.hasColor ? m.color : (options.fallbackColor ?? '#C45C26').toUpperCase()
       const name =
         options.name?.trim() || (m.hasColor ? `TD-1S ${m.color}` : `TD-0 TD ${m.td}`)
-      const added = store.addFilament({ name, color, td: m.td, source: 'td1s' })
-      options.onAdded?.(added)
-      setImported({
-        id: added.id,
-        defaultName: name,
-        name,
-        color,
-        td: m.td,
-        hasColor: m.hasColor,
-        material: '',
-        brand: '',
-      })
+      const reading = { name, color, td: m.td, source: 'td1s' as const }
+      if (options.onRead) {
+        options.onRead(reading)
+      } else {
+        const added = store.addFilament(reading)
+        options.onAdded?.(added)
+        setImported({
+          id: added.id,
+          defaultName: name,
+          name,
+          color,
+          td: m.td,
+          hasColor: m.hasColor,
+          material: '',
+          brand: '',
+        })
+      }
       store.setStatus(
         m.hasColor
           ? `Scanned ${m.color} · TD ${m.td}`

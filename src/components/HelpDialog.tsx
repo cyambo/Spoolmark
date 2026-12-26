@@ -734,6 +734,37 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             by name, so saving an edited filament updates the saved one. Two filaments loaded
             together under one name are two spools, saved as “PLA Red” and “PLA Red (2)”.
           </dd>
+          <dt>The My filaments window</dt>
+          <dd>
+            <strong>Manage My filaments…</strong> (in the Filaments panel and the View menu) opens
+            your spools as a table over the 3D view. <strong>Back to model</strong> or Esc closes
+            it. Click a heading to sort; search, or filter by brand, material, <strong>No TD</strong>,{' '}
+            <strong>Possible duplicates</strong> (names that differ only by a number, or the same
+            color, brand and material) or <strong>In this project</strong>. Edit a color, name,
+            brand, material or TD in the table: Enter or leaving the field saves it, Esc undoes the
+            typing.
+          </dd>
+          <dt>Several at once</dt>
+          <dd>
+            Tick rows, then <strong>Add to project</strong>, <strong>Set brand</strong>,{' '}
+            <strong>Set material</strong> (empty clears it), <strong>Export selected…</strong> or{' '}
+            <strong>Remove</strong>. <strong>Export all…</strong> saves the whole list. Changes to
+            My filaments are not part of Undo.
+          </dd>
+          <dt>Adding there</dt>
+          <dd>
+            Under <strong>Add filaments</strong>, type one and <strong>Save</strong> it, save one
+            from <strong>Browse FilamentColors…</strong>, <strong>Import…</strong> a file, or scan.{' '}
+            <strong>Scan with TD-1 (USB)</strong> fills the fields for you to check and{' '}
+            <strong>Save</strong>; <strong>Scan tag (USB)</strong> saves the spool without adding it
+            to the project. The scan buttons show when turned on in Preferences.
+          </dd>
+          <dt>Spools your project uses</dt>
+          <dd>
+            When a change in My filaments reaches a spool that is in the open project, Spoolmark
+            asks: <strong>Update project</strong> copies the changed values to it (one Undo step),{' '}
+            <strong>Keep the project as it is</strong> leaves it.
+          </dd>
           <dt>Before filaments are replaced</dt>
           <dd>
             Opening a project replaces your filaments with its own, and{' '}

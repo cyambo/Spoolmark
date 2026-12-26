@@ -47,6 +47,7 @@ export function AppMenu({
   onStartSetup,
   onOpenExamples,
   onOpenPreferences,
+  onOpenLibrary,
 }: {
   store: AppStore
   fullColor: boolean
@@ -61,6 +62,7 @@ export function AppMenu({
   onStartSetup: () => void
   onOpenExamples: () => void
   onOpenPreferences: () => void
+  onOpenLibrary: () => void
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
@@ -208,6 +210,7 @@ export function AppMenu({
       label: 'View',
       items: [
         { kind: 'action', label: 'Reset view', onSelect: () => store.resetView() },
+        { kind: 'action', label: 'Manage My filaments…', onSelect: onOpenLibrary },
         {
           kind: 'check',
           label: 'Full color',

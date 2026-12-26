@@ -114,6 +114,7 @@ import {
   filamentsToSave,
   type MyFilament,
 } from '../lib/myFilaments'
+import { planProjectSync, type ProjectSync } from '../lib/spoolLibrary'
 import { DEFAULT_CELL_MM, defaultCellMm } from '../lib/stickerProjection'
 import { isStarterFilamentSet, starterFilaments } from '../lib/starterFilaments'
 import { resolveObjectFilament } from '../lib/objectFilament'
@@ -894,6 +895,19 @@ export function useAppStore() {
     setMyFilaments((prev) => prev.filter((m) => m.id !== id))
   }, [])
 
+  /** Saved spools changed that are also in the project: ask before changing those. */
+  const [projectSync, setProjectSync] = useState<ProjectSync[] | null>(null)
+
+  /** Replace My filaments after an edit, noting the project filaments it reaches. */
+  const changeMyFilaments = useCallback(
+    (next: MyFilament[]) => {
+      const sync = planProjectSync(myFilaments, next, filaments)
+      setMyFilaments(next)
+      if (sync.length) setProjectSync(sync)
+    },
+    [myFilaments, filaments],
+  )
+
   /**
    * Merge filaments read from a filament library or OpenPrintTag file
    * (filamentLibrary.ts), following the choices made for names already saved
@@ -903,10 +917,10 @@ export function useAppStore() {
   const importMyFilaments = useCallback(
     (read: readonly Filament[], choices?: Record<string, ClashChoice>) => {
       const { list, ...counts } = mergeImport(myFilaments, read, choices)
-      setMyFilaments(list)
+      changeMyFilaments(list)
       return counts
     },
-    [myFilaments],
+    [myFilaments, changeMyFilaments],
   )
 
   /** The loaded model's mesh, as the view built it, for edits that walk its surface. */
@@ -1068,23 +1082,27 @@ export function useAppStore() {
 
   const cancelNewProject = useCallback(() => setNewProjectAsked(false), [])
 
-  const addFilament = useCallback((filament: Omit<Filament, 'id'>) => {
-    const next: Filament = { ...filament, id: crypto.randomUUID() }
-    recordSettings(`addFilament:${next.id}`)
-    setFilaments((prev) => {
-      if (prev.length >= MAX_FILAMENTS) return prev
-      return [...prev, next]
-    })
+  /** Add filaments, as many as there is room for, in one undo step. */
+  const addFilaments = useCallback((list: readonly Omit<Filament, 'id'>[]) => {
+    const added: Filament[] = list.map((filament) => ({ ...filament, id: crypto.randomUUID() }))
+    if (!added.length) return added
+    recordSettings(`addFilament:${added[0]!.id}`)
+    setFilaments((prev) => [...prev, ...added].slice(0, Math.max(prev.length, MAX_FILAMENTS)))
     commitStickers(
       (prev) =>
         prev.map((s) => ({
           ...s,
-          maxColors: clampMaxColors(s.maxColors, Math.min(MAX_FILAMENTS, filamentSlotCount + 1)),
+          maxColors: clampMaxColors(s.maxColors, Math.min(MAX_FILAMENTS, filamentSlotCount + added.length)),
         })),
       { record: false },
     )
-    return next
+    return added
   }, [filamentSlotCount, commitStickers, recordSettings])
+
+  const addFilament = useCallback(
+    (filament: Omit<Filament, 'id'>) => addFilaments([filament])[0]!,
+    [addFilaments],
+  )
 
   const updateFilament = useCallback(
     (id: string, patch: Partial<Filament>) => {
@@ -1093,6 +1111,20 @@ export function useAppStore() {
       setFilaments((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)))
     },
     [recordSettings],
+  )
+
+  /** Answer "update the project too?" after a saved spool changed. */
+  const answerProjectSync = useCallback(
+    (update: boolean) => {
+      const sync = projectSync
+      setProjectSync(null)
+      if (!sync || !update) return
+      recordSettings(`syncFilaments:${crypto.randomUUID()}`)
+      setFilaments((prev) =>
+        prev.map((f) => ({ ...f, ...sync.find((s) => s.filamentId === f.id)?.patch })),
+      )
+    },
+    [projectSync, recordSettings],
   )
 
   const removeFilament = useCallback((id: string) => {
@@ -2244,6 +2276,10 @@ export function useAppStore() {
     saveToMyFilaments,
     removeMyFilament,
     importMyFilaments,
+    changeMyFilaments,
+    projectSync,
+    answerProjectSync,
+    addFilaments,
     undo,
     redo,
     canUndo,

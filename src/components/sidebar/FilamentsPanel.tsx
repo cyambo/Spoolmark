@@ -10,24 +10,10 @@ import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
 import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
-import { downloadBlob } from '../../lib/download'
-import {
-  findLoadedFilament,
-  importClashes,
-  myFilamentState,
-  savedEntry,
-  type ClashChoice,
-} from '../../lib/myFilaments'
-import {
-  LIBRARY_FILE_NAME,
-  LIBRARY_MIME,
-  readFilamentFile,
-  type FilamentFile,
-  serializeFilamentLibrary,
-} from '../../lib/filamentLibrary'
-import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
+import { findLoadedFilament, myFilamentState, savedEntry } from '../../lib/myFilaments'
 import { MyFilamentsPicker } from './MyFilaments'
-import { ImportClashDialog, type PendingImport } from './ImportClashDialog'
+import { ImportClashDialog } from './ImportClashDialog'
+import { useMyFilamentFiles } from './myFilamentFiles'
 import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
 
@@ -196,9 +182,12 @@ export function FilamentsPanel({
   tags,
   unusedIds,
   onHelp,
+  onManageLibrary,
 }: {
   store: AppStore
   objectFilament: Filament | null
+  /** Opens the My filaments window over the model. */
+  onManageLibrary: () => void
   /** The app's TD-1 scanner (shared with a sticker's Change color…). */
   td1: Td1Scan
   /** The app's NFC tag scanner, used the same way. */
@@ -216,6 +205,7 @@ export function FilamentsPanel({
         tags={tags}
         unusedIds={unusedIds}
         onHelp={onHelp}
+        onManageLibrary={onManageLibrary}
       />
     </Panel>
   )
@@ -233,9 +223,12 @@ export function FilamentSettings({
   tags,
   unusedIds,
   onHelp,
+  onManageLibrary,
 }: {
   store: AppStore
   objectFilament: Filament | null
+  /** Opens the My filaments window; left out where it can't open (setup). */
+  onManageLibrary?: () => void
   /** The TD-1 scanner; leave it out to hide scanning. */
   td1?: Td1Scan
   /** The NFC tag scanner; leave it out to hide it. */
@@ -249,27 +242,7 @@ export function FilamentSettings({
   const [manualColor, setManualColor] = useState('#C45C26')
   const [manualTd, setManualTd] = useState('')
   const serialOk = isWebSerialSupported()
-  const [importAsk, setImportAsk] = useState<PendingImport | null>(null)
-  const finishImport = (
-    { fileName, read }: { fileName: string; read: FilamentFile },
-    choices?: Record<string, ClashChoice>,
-  ) => {
-    const { imported, skipped, dropped } = store.importMyFilaments(read.filaments, choices)
-    const spools = (n: number) => `${n} ${n === 1 ? 'filament' : 'filaments'}`
-    store.setStatus(
-      !imported
-        ? dropped
-          ? `My filaments is full: ${fileName} was not imported`
-          : skipped
-            ? `Skipped ${spools(skipped)}: My filaments is unchanged`
-            : `${fileName} has no filaments to import`
-        : dropped
-          ? `Imported ${imported} of ${read.filaments.length} filaments (My filaments is full)`
-          : (read.kind === 'openprinttag'
-              ? `Imported ${read.filaments[0].name} from an OpenPrintTag file into My filaments`
-              : `Imported ${spools(imported)} into My filaments`) + (skipped ? ` · ${skipped} skipped` : ''),
-    )
-  }
+  const files = useMyFilamentFiles(store)
   const unloadedMine = store.myFilaments.filter((m) => !findLoadedFilament(store.filaments, m))
   const full = store.filaments.length >= MAX_FILAMENTS
   const pickObjectFilament = (value: string) => {
@@ -513,49 +486,18 @@ export function FilamentSettings({
             store.removeMyFilament(entry.id)
             store.setStatus(`Removed ${entry.name} from My filaments`)
           },
-          onExport: () => {
-            const json = serializeFilamentLibrary(store.myFilaments)
-            downloadBlob(new Blob([json], { type: LIBRARY_MIME }), LIBRARY_FILE_NAME)
-            const n = store.myFilaments.length
-            store.setStatus(`Exported ${n} ${n === 1 ? 'filament' : 'filaments'}`)
-          },
-          onExportTag: (entry) => {
-            try {
-              const bytes = filamentToOpenPrintTag(entry)
-              downloadBlob(
-                new Blob([bytes as BlobPart], { type: 'application/octet-stream' }),
-                openPrintTagFileName(entry),
-              )
-              store.setStatus(`Exported ${entry.name} as an OpenPrintTag file`)
-            } catch (err) {
-              store.setStatus(err instanceof Error ? err.message : `Could not export ${entry.name}`)
-            }
-          },
-          onImport: (file) => {
-            void file
-              .arrayBuffer()
-              .then((buffer) => {
-                const read = readFilamentFile(new Uint8Array(buffer))
-                const pending = { fileName: file.name, read }
-                const clashes = importClashes(store.myFilaments, read.filaments)
-                if (clashes.length) setImportAsk({ ...pending, clashes })
-                else finishImport(pending)
-              })
-              .catch((err: unknown) =>
-                store.setStatus(`${file.name}: ${err instanceof Error ? err.message : 'could not import it'}`),
-              )
-          },
+          onExport: () => files.exportList(store.myFilaments),
+          onExportTag: files.exportTag,
+          onImport: files.importFile,
         }}
       />
+      {onManageLibrary && (
+        <button type="button" className="btn ghost" onClick={onManageLibrary}>
+          Manage My filaments…
+        </button>
+      )}
 
-      <ImportClashDialog
-        pending={importAsk}
-        onImport={(choices) => {
-          if (importAsk) finishImport(importAsk, choices)
-          setImportAsk(null)
-        }}
-        onClose={() => setImportAsk(null)}
-      />
+      <ImportClashDialog {...files.clashDialog} />
 
       <FilamentLibraryPicker
         disabled={scanning || store.filaments.length >= MAX_FILAMENTS}

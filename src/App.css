@@ -81,6 +81,149 @@ body,
   min-height: 280px;
 }
 
+/* The My filaments window: over the 3D view, which stays loaded under it. */
+.filament-manager {
+  grid-column: 2;
+  grid-row: 1;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.filament-manager-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.filament-manager-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.filament-manager-head .meta {
+  margin-right: auto;
+}
+
+.filament-manager-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.8rem 1rem 1.2rem;
+}
+
+.filament-manager-body > * {
+  flex-shrink: 0;
+}
+
+.filament-manager-body p {
+  margin: 0;
+}
+
+.filament-manager-add summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.filament-manager-add > :not(summary) {
+  margin-top: 0.6rem;
+}
+
+.filament-manager-form,
+.filament-manager-filters,
+.filament-manager-bulk,
+.filament-manager-bulk form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.filament-manager-form input[type='text'],
+.filament-manager-filters input[type='search'],
+.filament-manager-filters .select-input {
+  width: auto;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.filament-manager-bulk input[type='text'] {
+  width: 7rem;
+}
+
+.filament-manager-filters input[type='search'] {
+  border: 1px solid var(--line);
+  background: var(--field-2);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+}
+
+.filament-manager-table th {
+  color: var(--muted);
+}
+
+.filament-manager-scroll {
+  overflow-x: auto;
+}
+
+.filament-manager-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.filament-manager-table th,
+.filament-manager-table td {
+  padding: 0.25rem 0.3rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.filament-manager-table th button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filament-manager-table tr.picked {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.filament-manager-table td input:not([type='checkbox'], [type='color']) {
+  width: 100%;
+  min-width: 6rem;
+}
+
+.filament-manager-table td input.td-input {
+  min-width: 0;
+  width: 4rem;
+}
+
+@media (max-width: 900px) {
+  .filament-manager {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+  }
+}
+
 .viewer canvas {
   width: 100% !important;
   height: 100% !important;
@@ -3449,4 +3592,13 @@ button.colour-pick-card:hover {
   border-radius: 3px;
   border: 1px solid var(--ink);
   vertical-align: -0.05em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
