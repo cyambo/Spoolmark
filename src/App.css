@@ -3432,6 +3432,11 @@ button.colour-pick-card:hover {
   overflow-y: auto;
 }
 
+.suggest-dialog label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .suggest-dialog .inline-label {
   flex-direction: row;
   justify-content: flex-start;

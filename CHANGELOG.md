@@ -6,7 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images.
+- **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images. The note about colors your filaments can't get close to opens it too.
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).

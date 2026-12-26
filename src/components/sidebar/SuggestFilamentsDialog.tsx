@@ -61,11 +61,14 @@ type Result = {
 export function SuggestFilamentsDialog({
   store,
   objectFilament,
+  pending,
   onClose,
   onHelp,
 }: {
   store: AppStore
   objectFilament: Filament | null
+  /** An image still in Choose colors, as the sticker it would be placed as. */
+  pending?: Sticker
   onClose: () => void
   onHelp: OpenHelp
 }) {
@@ -89,7 +92,7 @@ export function SuggestFilamentsDialog({
     keep,
     sameMaterial ? (objectFilament?.material ?? '') : null,
   )
-  const stickers = matchedStickers(store.stickers)
+  const stickers = matchedStickers(pending ? [pending, ...store.stickers] : store.stickers)
   const [result, setResult] = useState<Result | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   // The dialog is modal, so these are all that can change under it.
