@@ -1,4 +1,5 @@
-/** Limits shared across the app. A leaf module: it imports nothing. */
+/** Limits shared across the app. A leaf module: it imports only types. */
+import type { SlicerTarget } from '../types'
 
 /** Most filaments a project can have. */
 export const MAX_FILAMENTS = 16
@@ -28,3 +29,12 @@ export const CELL_MM_MAX = 2
 /** Flush depth (`insetMm`), mm. */
 export const INSET_MM_MIN = 0.2
 export const INSET_MM_MAX = 2
+
+/**
+ * Most filament slots each slicer takes, mixes included: Bambu Studio and
+ * Orca's mixed slots stop at about 16; Snapmaker Orca numbers up to 64
+ * filaments, physical and virtual together.
+ */
+export function slicerSlotLimit(slicer: SlicerTarget): number {
+  return slicer === 'snapmaker' ? 64 : 16
+}

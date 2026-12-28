@@ -54,7 +54,15 @@ purpose and GitHub Pages is not set up yet. Until then, the `deploy` job in
 footer's Source code and Report a bug, the PR links in `CHANGELOG.md`) don't
 work for anyone else. That is expected: don't treat it as a bug or try to fix
 it in code. When 0.1.0 is released (the repo goes public and Pages is turned
-on), delete this paragraph in the same change.
+on), delete this paragraph and the list below in the same change.
+
+Still to do before 0.1.0:
+
+- Print the calibration print (**Download calibration print** under Export) and
+  compare it with its `expected-colors.svg`. If colors are clearly off, decide
+  whether to build a way to enter measured colors.
+- Add photos of real prints to the demo.
+- Move the demo's note card off the logo.
 
 `stranded-branches.yml` runs `scripts/check-stranded-branches.mjs` every
 Monday. It lists commits that never reached `main`: pushed after the

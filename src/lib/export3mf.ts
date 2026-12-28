@@ -10,7 +10,9 @@ import { printRotation, type Vec3 } from './printOrientation'
 import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 import { slotFilamentInfo } from './slicerFilament'
-import { PRINT_ALPHA_MIN } from './limits'
+import { PRINT_ALPHA_MIN, slicerSlotLimit } from './limits'
+
+export { slicerSlotLimit }
 import { DEFAULT_LAYER_HEIGHT_MM, mixPrintSettingsFor } from './mixLayers'
 
 /** Characters XML 1.0 can't hold at all: a name from a file or a spool tag may. */
@@ -136,15 +138,6 @@ function physicalFilamentMeta(f: Filament) {
 
 /** Snapmaker Orca's version, as its 3MF `Application` tag and project settings name it. */
 const SNAPMAKER_ORCA_VERSION = '2.4.2'
-
-/**
- * Most filament slots each slicer takes, mixes included: Bambu Studio and
- * Orca's mixed slots stop at about 16; Snapmaker Orca numbers up to 64
- * filaments, physical and virtual together.
- */
-export function slicerSlotLimit(slicer: SlicerTarget): number {
-  return slicer === 'snapmaker' ? 64 : 16
-}
 
 /** A Snapmaker Orca layer pattern weight: small whole numbers in the ratios' proportion. */
 function mixWeights(ratios: number[]): number[] {
