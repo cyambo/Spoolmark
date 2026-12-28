@@ -32,8 +32,11 @@ function autosaved(page: Page, value?: string) {
 test('a session that fails to restore is kept', async ({ page }) => {
   await openApp(page)
   const newer = JSON.stringify({ format: 'spoolmark', version: '99.0', filaments: [], stickers: [] })
+  // Planted while the app isn't running: just after it opens empty it clears the
+  // autosave, which would take this record with it.
+  await page.goto('/favicon.svg')
   await autosaved(page, newer)
-  await page.reload()
+  await page.goto('/')
   await expect(page.locator('p.status')).toContainText("Couldn't restore your last session")
   // Longer than the autosave's delay.
   await page.waitForTimeout(2_000)
