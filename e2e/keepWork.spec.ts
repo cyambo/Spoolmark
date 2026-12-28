@@ -32,8 +32,11 @@ function autosaved(page: Page, value?: string) {
 test('a session that fails to restore is kept', async ({ page }) => {
   await openApp(page)
   const newer = JSON.stringify({ format: 'spoolmark', version: '99.0', filaments: [], stickers: [] })
+  // Planted while the app isn't running: just after it opens empty it clears the
+  // autosave, which would take this record with it.
+  await page.goto('/favicon.svg')
   await autosaved(page, newer)
-  await page.reload()
+  await page.goto('/')
   await expect(page.locator('p.status')).toContainText("Couldn't restore your last session")
   // Longer than the autosave's delay.
   await page.waitForTimeout(2_000)
@@ -146,6 +149,11 @@ test('importing a saved name with another color asks first', async ({ page }) =>
   expect(await saved()).toEqual(['PLA Red #CC1111'])
 
   await importFile()
+  await expect(box).toBeVisible()
+  // Chromium sends a dialog's close event a frame late: Cancel's can arrive
+  // after the box has opened again, and mustn't close it.
+  await box.dispatchEvent('close')
+  await expect(box).toBeVisible()
   await box.getByRole('button', { name: 'Import' }).click()
   await expect(page.locator('p.status')).toContainText('Imported 1 filament into My filaments')
   expect(await saved()).toEqual(['PLA Red #CC1111', 'PLA Red (2) #FF0000'])

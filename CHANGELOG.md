@@ -8,7 +8,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
-- **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images.
+- **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images. The note about colors your filaments can't get close to opens it too.
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
@@ -20,6 +20,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.
 - Errors, such as a model that can't be read, show over the 3D view, not only in the folded System panel.
@@ -32,7 +33,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Replace model** with a file that can't be read keeps the model and its stickers.
 - A 3MF with control characters in a sticker or filament name is now valid.
 - Importing filaments no longer loses one of two that share a name but differ: both are kept, and a clash with a saved spool asks **Replace**, **Keep both** or **Skip**.
+- On a slow computer, a question box opened again right after **Cancel** no longer closes by itself.
 - Saving two loaded filaments that share a name keeps both, the second numbered, instead of only the last.
+- **Remove specks** no longer gives part of a sticker a mixed color that its layers there can't print.
 
 ## [0.1.0] — first public release
 

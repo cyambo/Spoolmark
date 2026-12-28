@@ -8,6 +8,7 @@ import { setGoogleFontsAllowed, setTagReaderEnabled, setTd1sEnabled } from '../l
 import { FilamentSettings } from './sidebar/FilamentsPanel'
 import { PrinterSettings } from './sidebar/PrinterPanel'
 import type { OpenHelp } from './sidebar/ui'
+import { onDialogClosed } from './onDialogClosed'
 
 /** What to do once the setup closes. */
 export type SetupNext = 'tour' | 'model' | 'example'
@@ -84,11 +85,7 @@ export function SetupDialog({
       ref={ref}
       className="help-dialog setup-dialog"
       aria-labelledby="setup-title"
-      onClose={(e) => {
-        // React passes on close events from the dialogs inside (the too-big
-        // warning, the filament pickers): only this dialog's own close ends it.
-        if (e.target === e.currentTarget) onClose(nextOnClose.current)
-      }}
+      onClose={(e) => onDialogClosed(() => onClose(nextOnClose.current))(e)}
     >
       {open ? (
         <div className="setup-body">

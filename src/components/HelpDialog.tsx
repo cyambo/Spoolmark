@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { onDialogClosed } from './onDialogClosed'
 
 export type HelpTopicId =
   | 'start'
@@ -328,7 +329,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             black), or change the <strong>Object filament</strong>. A note naming colors your
             filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
             means the sticker will print but won't look like the picture: add a filament nearer to
-            them. The sticker's Color section shows the same note.
+            them. The sticker's Color section shows the same note. Once My filaments has a spool, the
+            note has a <strong>Suggest filaments…</strong> button (see My filaments); from Choose
+            colors it counts the image you are adding.
           </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
@@ -822,7 +825,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             archived spools are left out, as is any filament without a single color. Spoolman has no
             TD of its own: an extra field named <code>td</code> is read.{' '}
             <strong>Export for HueForge…</strong> downloads your saved spools as a HueForge library;
-            a spool without a TD gets Spoolmark's estimate.
+            a spool without a TD gets Spoolmark's estimate. My filaments holds 300 spools, so only the first 300 of a longer file are read.
           </dd>
           <dt>OpenPrintTag</dt>
           <dd>
@@ -1180,7 +1183,7 @@ export function HelpDialog({
       ref={ref}
       className="help-dialog"
       aria-labelledby="help-dialog-title"
-      onClose={onClose}
+      onClose={onDialogClosed(onClose)}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}

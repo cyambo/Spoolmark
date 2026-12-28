@@ -13,10 +13,11 @@ import { defaultStickerSize } from '../../lib/loadModelGeometry'
 import { sizeForAspect } from '../../lib/stickerFrame'
 import { defaultCellMm } from '../../lib/stickerProjection'
 import { loadImageData } from '../../lib/stickerStack'
-import type { Filament } from '../../types'
+import type { Filament, Sticker } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
 import { FarColorsNote } from './FarColorsNote'
+import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
 import { farColors, type FarColors } from '../../lib/farColors'
 import type { Td1Scan } from './filamentActions'
 import type { TagScan } from './tagScanActions'
@@ -119,6 +120,8 @@ export function ColourPickDialog({
   const [cards, setCards] = useState<{ key: string; list: Card[]; far: FarColors | null } | null>(null)
   const chosen = picked != null && presets.includes(picked) ? picked : nearestPreset
 
+  const [suggesting, setSuggesting] = useState(false)
+
   // A new image starts from the defaults.
   const [forImage, setForImage] = useState<string | null>(null)
   if (image !== forImage) {
@@ -127,6 +130,7 @@ export function ColourPickDialog({
     setSmoothing(PICK_DEFAULT_SMOOTHING)
     setSpeckMm2(printCheckSpeckMm2(store.nozzleMm))
     setCards(null)
+    setSuggesting(false)
   }
 
   const longEdge = defaultStickerSize(geometry)
@@ -209,127 +213,164 @@ export function ColourPickDialog({
   const nothingPrints =
     !stale && list.length === presets.length && list.every((c) => c.preview.colours === 0)
 
+  // The image as the sticker it would be placed as, for Suggest filaments.
+  const pending: Sticker | null = image
+    ? {
+        id: 'colour-pick',
+        name: 'New sticker',
+        imageDataUrl: image,
+        position: [0, 0, 0],
+        normal: [0, 0, 1],
+        rotation: 0,
+        ...size,
+        mode: 'raise',
+        raiseMm: NEW_STICKER_THICKNESS_MM,
+        maxColors: chosen,
+        cellMm,
+        smoothing,
+        speckMm2,
+      }
+    : null
+
+  // Suggest filaments sits beside the dialog, not inside it: React would pass
+  // its Escape and backdrop clicks on to Choose colors and cancel the pick.
   return (
-    <dialog
-      ref={dialog}
-      className="import-dialog colour-pick-dialog"
-      aria-labelledby="colour-pick-title"
-      onCancel={(e) => {
-        e.preventDefault()
-        cancel()
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) cancel()
-      }}
-    >
-      {image ? (
-        <div className="colour-pick-body">
-          <div className="colour-pick-head">
-            <h2 id="colour-pick-title">Choose colors</h2>
-            <HelpLink topic="color" onHelp={onHelp} label="Choose colors" />
-          </div>
-          <p className="meta">
-            How the image prints in your filaments at {size.width.toFixed(0)} × {size.height.toFixed(0)}{' '}
-            mm, {cellMm} mm cells, over{' '}
-            {objectFilament ? objectFilament.name : 'the model'}. Pick one, adjust, then place it.
-            Everything here can be changed later in the sticker’s Color section.
-          </p>
-          <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colors">
-            <figure className="colour-pick-card original">
-              <div
-                className="colour-pick-swatch"
-                style={{ background: objectFilament?.color ?? '#ccc', aspectRatio: `${aspect}` }}
-              >
-                <img src={image} alt="" />
-              </div>
-              <figcaption>
-                <strong>Original</strong>
-              </figcaption>
-            </figure>
-            {presets.map((n) => {
-              const card = list.find((c) => c.maxColors === n)
-              const selected = n === chosen
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  className={`colour-pick-card${selected ? ' selected' : ''}${
-                    stale ? ' stale' : ''
-                  }`}
-                  onClick={() => setPicked(n)}
-                  onDoubleClick={() => {
-                    setPicked(n)
-                    store.finishColourPick({ maxColors: n, smoothing, speckMm2 })
-                  }}
+    <>
+      <dialog
+        ref={dialog}
+        className="import-dialog colour-pick-dialog"
+        aria-labelledby="colour-pick-title"
+        onCancel={(e) => {
+          e.preventDefault()
+          cancel()
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) cancel()
+        }}
+      >
+        {image ? (
+          <div className="colour-pick-body">
+            <div className="colour-pick-head">
+              <h2 id="colour-pick-title">Choose colors</h2>
+              <HelpLink topic="color" onHelp={onHelp} label="Choose colors" />
+            </div>
+            <p className="meta">
+              How the image prints in your filaments at {size.width.toFixed(0)} × {size.height.toFixed(0)}{' '}
+              mm, {cellMm} mm cells, over{' '}
+              {objectFilament ? objectFilament.name : 'the model'}. Pick one, adjust, then place it.
+              Everything here can be changed later in the sticker’s Color section.
+            </p>
+            <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colors">
+              <figure className="colour-pick-card original">
+                <div
+                  className="colour-pick-swatch"
+                  style={{ background: objectFilament?.color ?? '#ccc', aspectRatio: `${aspect}` }}
                 >
-                  <div
-                    className="colour-pick-swatch"
-                    style={{
-                      background: objectFilament?.color ?? '#ccc',
-                      aspectRatio: `${aspect}`,
+                  <img src={image} alt="" />
+                </div>
+                <figcaption>
+                  <strong>Original</strong>
+                </figcaption>
+              </figure>
+              {presets.map((n) => {
+                const card = list.find((c) => c.maxColors === n)
+                const selected = n === chosen
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`colour-pick-card${selected ? ' selected' : ''}${
+                      stale ? ' stale' : ''
+                    }`}
+                    onClick={() => setPicked(n)}
+                    onDoubleClick={() => {
+                      setPicked(n)
+                      store.finishColourPick({ maxColors: n, smoothing, speckMm2 })
                     }}
                   >
-                    {card ? <img src={card.url} alt={`${n} mix colors`} /> : <span>Working…</span>}
-                  </div>
-                  <span className="colour-pick-caption">
-                    <strong>
-                      {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
-                    </strong>
-                    {card && (
-                      <span
-                        className={card.preview.clean && card.preview.colours > 0 && !far ? 'ok' : 'warn'}
-                      >
-                        {card.preview.colours} used · {badge(card.preview)}
-                        {far && card.preview.colours > 0 ? ' · colors off' : ''}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-            })}
+                    <div
+                      className="colour-pick-swatch"
+                      style={{
+                        background: objectFilament?.color ?? '#ccc',
+                        aspectRatio: `${aspect}`,
+                      }}
+                    >
+                      {card ? <img src={card.url} alt={`${n} mix colors`} /> : <span>Working…</span>}
+                    </div>
+                    <span className="colour-pick-caption">
+                      <strong>
+                        {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
+                      </strong>
+                      {card && (
+                        <span
+                          className={card.preview.clean && card.preview.colours > 0 && !far ? 'ok' : 'warn'}
+                        >
+                          {card.preview.colours} used · {badge(card.preview)}
+                          {far && card.preview.colours > 0 ? ' · colors off' : ''}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            {nothingPrints && (
+              <p className="hint warn" role="status">
+                Nothing prints: every color in the image is closest to{' '}
+                {objectFilament ? objectFilament.name : 'the model color'}, so the sticker would not
+                show. Add a filament nearer the image’s colors (a dark one for black), or change the{' '}
+                <strong>Object filament</strong> in the Filaments panel.
+              </p>
+            )}
+            {!nothingPrints && (
+              <FarColorsNote
+                far={far}
+                onSuggest={store.myFilaments.length ? () => setSuggesting(true) : undefined}
+              />
+            )}
+            <div className="colour-pick-sliders">
+              <SliderField
+                label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}
+                value={smoothing}
+                min={0}
+                max={MAX_SMOOTHING}
+                step={1}
+                onChange={setSmoothing}
+                note="Flattens grain and noise into even areas and snaps soft edges to one side. Higher for photos, off for clean artwork."
+              />
+              <SliderField
+                label={`Remove specks (${speckMm2 > 0 ? `under ${speckMm2.toFixed(2)} mm²` : 'off'})`}
+                value={speckMm2}
+                min={0}
+                max={MAX_SPECK_MM2}
+                step={0.02}
+                onChange={setSpeckMm2}
+                note={`Color islands smaller than this, and thin seams of an in-between color along edges, join the color around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
+              />
+            </div>
+            <ColourPickFilaments store={store} td1={td1} tags={tags} onHelp={onHelp} />
+            <div className="colour-pick-actions">
+              <button type="button" className="btn ghost" onClick={cancel}>
+                Cancel
+              </button>
+              <button type="button" className="btn primary" onClick={place} autoFocus>
+                Place sticker
+              </button>
+            </div>
           </div>
-          {nothingPrints && (
-            <p className="hint warn" role="status">
-              Nothing prints: every color in the image is closest to{' '}
-              {objectFilament ? objectFilament.name : 'the model color'}, so the sticker would not
-              show. Add a filament nearer the image’s colors (a dark one for black), or change the{' '}
-              <strong>Object filament</strong> in the Filaments panel.
-            </p>
-          )}
-          {!nothingPrints && <FarColorsNote far={far} />}
-          <div className="colour-pick-sliders">
-            <SliderField
-              label={`Smoothing (${smoothing ? `${smoothing} cell${smoothing === 1 ? '' : 's'}` : 'off'})`}
-              value={smoothing}
-              min={0}
-              max={MAX_SMOOTHING}
-              step={1}
-              onChange={setSmoothing}
-              note="Flattens grain and noise into even areas and snaps soft edges to one side. Higher for photos, off for clean artwork."
-            />
-            <SliderField
-              label={`Remove specks (${speckMm2 > 0 ? `under ${speckMm2.toFixed(2)} mm²` : 'off'})`}
-              value={speckMm2}
-              min={0}
-              max={MAX_SPECK_MM2}
-              step={0.02}
-              onChange={setSpeckMm2}
-              note={`Color islands smaller than this, and thin seams of an in-between color along edges, join the color around them. Print check flags islands under ${checkMm2.toFixed(2)} mm² (${store.nozzleMm} mm nozzle).`}
-            />
-          </div>
-          <ColourPickFilaments store={store} td1={td1} tags={tags} onHelp={onHelp} />
-          <div className="colour-pick-actions">
-            <button type="button" className="btn ghost" onClick={cancel}>
-              Cancel
-            </button>
-            <button type="button" className="btn primary" onClick={place} autoFocus>
-              Place sticker
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </dialog>
+        ) : null}
+      </dialog>
+      {suggesting && pending && (
+        <SuggestFilamentsDialog
+          store={store}
+          objectFilament={objectFilament}
+          pending={pending}
+          onClose={() => setSuggesting(false)}
+          onHelp={onHelp}
+        />
+      )}
+    </>
   )
 }

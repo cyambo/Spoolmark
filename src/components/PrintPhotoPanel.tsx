@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { exampleAssetUrl, type Example } from '../lib/examples'
+import { onDialogClosed } from './onDialogClosed'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -122,7 +123,7 @@ export function PrintPhotoPanel({ example, onClose }: { example: Example; onClos
         ref={zoomRef}
         className="print-photo-lightbox"
         aria-label="Print photo, full size"
-        onClose={() => setZoomed(false)}
+        onClose={onDialogClosed(() => setZoomed(false))}
         onClick={() => setZoomed(false)}
       >
         {zoomed && photo ? (

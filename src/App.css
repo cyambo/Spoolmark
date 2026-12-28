@@ -282,19 +282,49 @@ body,
   font-size: 1rem;
 }
 
+/* The 3D view's grid cell, so the note follows the view as the sidebars
+   resize; clicks outside the note reach the model. */
+.demo-hint-area {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 5;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+/* Along the bottom, under the demo's stickers: right of the view cube and
+   above the Controls button. */
 .demo-hint {
   position: absolute;
-  z-index: 5;
-  left: calc(var(--sidebar-left-w) + 1rem);
-  /* Below the menu pills, clear of the controls hint at the bottom. */
-  top: 4.25rem;
-  width: min(280px, 30vw);
+  right: 0.9rem;
+  bottom: 3.75rem;
+  width: min(28rem, calc(100% - 10.75rem));
+  pointer-events: auto;
   padding: 0.85rem 1rem 1rem;
   background: var(--panel);
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: var(--shadow);
+}
+
+/* A narrow view has no room beside the cube, and the full text would reach
+   the stickers: keep the title and the two buttons. */
+@container (max-width: 30rem) {
+  .demo-hint {
+    width: calc(100% - 1.8rem);
+  }
+
+  .demo-hint p {
+    display: none;
+  }
+
+  .demo-hint h2 {
+    margin-bottom: 0.6rem;
+  }
 }
 
 .demo-hint h2 {
@@ -1516,7 +1546,7 @@ input[type='color'] {
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(42vh, 1fr) auto auto;
+    grid-template-rows: minmax(42vh, 1fr) auto auto auto;
   }
 
   .viewer {
@@ -1535,14 +1565,48 @@ input[type='color'] {
   }
 
   .sidebar-left {
-    grid-row: 2;
-  }
-
-  .sidebar-right {
     grid-row: 3;
   }
 
+  .sidebar-right {
+    grid-row: 4;
+  }
+
   .sidebar-resizer {
+    display: none;
+  }
+
+  /* The view is too short to put the demo note over it. */
+  .demo-hint-area {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .demo-hint {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    margin: 0.6rem 0.9rem;
+  }
+
+  /* A phone's width fits the four menus on one row beside the gizmo's axes,
+     which don't fill their box. */
+  .viewer-top {
+    right: 6rem;
+  }
+
+  /* The empty view's prompt sits along its bottom, under the logo; the view
+     cube has nothing to turn yet and would lie under it. */
+  .viewer-empty {
+    justify-content: flex-end;
+    gap: 0.4rem;
+    padding-top: 0;
+    padding-bottom: 3.75rem;
+    font-size: 1.05rem;
+  }
+
+  .viewer:has(.viewer-empty) .view-cube {
     display: none;
   }
 }
@@ -2348,6 +2412,8 @@ input[type='color'] {
 /* Menu bar: each title is its own pill, like the toolbar buttons. */
 .menubar {
   display: flex;
+  /* Onto a second row rather than over the axis gizmo in a narrow view. */
+  flex-wrap: wrap;
   gap: 0.35rem;
 }
 
@@ -3573,6 +3639,11 @@ button.colour-pick-card:hover {
 .suggest-dialog .colour-pick-body {
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
+}
+
+.suggest-dialog label {
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .suggest-dialog .inline-label {
