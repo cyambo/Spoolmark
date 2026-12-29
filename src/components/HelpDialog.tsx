@@ -201,7 +201,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             button. A note over the view offers <strong>Open my model</strong> and{' '}
             <strong>Take the tour</strong>; opening your own model puts your filaments back.</p>
           <p className="hint">
-            <strong>Examples…</strong> (File menu) shows real prints made with Spoolmark.{' '}
+            <strong>Examples…</strong> (Help menu) shows real prints made with Spoolmark.{' '}
             <strong>Open in 3D</strong> loads one with its model, stickers and filaments, and pins
             photos of the print to the top right of the 3D view, so you can turn the preview to
             match and compare. <strong>Larger</strong> / <strong>Smaller</strong> resize the photo,
@@ -226,7 +226,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             models and projects and has <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
-            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
+            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>Source code</strong> and{' '}
             <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
