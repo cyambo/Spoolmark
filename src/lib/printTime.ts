@@ -33,7 +33,7 @@ export type FilamentChangeEstimate = {
  * project in Snapmaker Orca, 51 and 13 changes, differed by about 6 s a change;
  * 10 leaves some margin). A second nozzle swaps without unloading; feeder units (AMS, MMU3,
  * CFS) cut, unload, load and purge. These are typical figures, and the
- * Export panel lets the user set their own.
+ * Export window lets the user set their own.
  */
 export function defaultChangeSeconds(
   setupId: string | null | undefined,

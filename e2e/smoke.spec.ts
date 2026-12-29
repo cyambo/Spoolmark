@@ -8,7 +8,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import fs from 'node:fs'
 import {
   clickModel,
-  download,
+  downloadExport,
   loadModel,
   menuCommand,
   openPrinterSettings,
@@ -36,7 +36,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
 
   // 3MF: the model plus at least one sticker part.
-  const threeMf = await download(page, /^Download 3MF for/)
+  const threeMf = await downloadExport(page, /^Download 3MF for/)
   expect(threeMf.name).toMatch(/\.3mf$/)
   const zip = unzipSync(threeMf.bytes)
   const modelFiles = Object.keys(zip).filter((f) => f.endsWith('.model'))
@@ -48,7 +48,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   expect(objects, '3MF holds the model and the sticker').toBeGreaterThanOrEqual(2)
 
   // GLB: a binary glTF.
-  const glb = await download(page, 'Download full-color GLB')
+  const glb = await downloadExport(page, 'Download full-color GLB')
   expect(glb.name).toMatch(/\.glb$/)
   expect(strFromU8(glb.bytes.slice(0, 4))).toBe('glTF')
 
@@ -390,7 +390,7 @@ test('Snapmaker Orca 3MF lists the physical filaments and numbers mixes after th
   await closePrinterSettings(page)
   await placeSticker(page)
 
-  const threeMf = await download(page, /^Download 3MF for Snapmaker Orca/)
+  const threeMf = await downloadExport(page, /^Download 3MF for Snapmaker Orca/)
   const zip = unzipSync(threeMf.bytes)
   expect(strFromU8(zip['3D/3dmodel.model']!)).toContain('<metadata name="Application">Snapmaker_Orca-')
   const settings = JSON.parse(strFromU8(zip['Metadata/project_settings.config']!)) as Record<string, unknown>
@@ -524,13 +524,17 @@ test('drag the selected sticker to move it, and undo the move in one step', asyn
   expect(errors).toEqual([])
 })
 
-test('Export panel estimates color changes once a sticker is placed', async ({ page }) => {
+test('Export window estimates color changes once a sticker is placed', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
   const estimate = page.getByTestId('change-estimate')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  await menuCommand(page, 'File', 'Export')
   await expect(estimate).toContainText('None: every layer prints one filament.', { timeout: 20_000 })
+  await dialog.getByRole('button', { name: 'Close' }).click()
   await placeSticker(page)
+  await menuCommand(page, 'File', 'Export')
   await expect(estimate).toContainText(/About \d+ changes? · /, { timeout: 30_000 })
   const before = await estimate.locator('.change-estimate-value').textContent()
   // A slower change time scales the time, not the count.
@@ -539,7 +543,7 @@ test('Export panel estimates color changes once a sticker is placed', async ({ p
   await seconds.press('Enter')
   await expect(estimate.getByRole('button', { name: 'Reset' })).toBeVisible()
   await expect(estimate.locator('.change-estimate-value')).not.toHaveText(before ?? '')
-  await page.locator('[data-panel="export"]').screenshot({ path: 'test-results/change-estimate.png' })
+  await dialog.screenshot({ path: 'test-results/change-estimate.png' })
   expect(errors).toEqual([])
 })
 
@@ -792,7 +796,7 @@ test('the Printer menu saves, checks and loads printers', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('File › Export… downloads without the print orientation controls', async ({ page }) => {
+test('File › Export… downloads the 3MF', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
@@ -800,7 +804,6 @@ test('File › Export… downloads without the print orientation controls', asyn
   await menuCommand(page, 'File', 'Export')
   const dialog = page.getByRole('dialog', { name: 'Export' })
   await expect(dialog.getByTestId('change-estimate')).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Auto orient' })).toHaveCount(0)
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     dialog.getByRole('button', { name: /^Download 3MF/ }).click(),
@@ -810,5 +813,25 @@ test('File › Export… downloads without the print orientation controls', asyn
   await page.screenshot({ path: test.info().outputPath('export-dialog.png') })
   await dialog.getByRole('button', { name: 'Close' }).click()
   await expect(dialog).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('Orientation in the Model panel turns the print and goes back', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  const row = page.getByRole('group', { name: 'Orientation' })
+  const usual = row.getByRole('button', { name: 'Default' })
+  await expect(usual).toHaveAttribute('aria-pressed', 'true')
+  await row.getByRole('button', { name: 'Lay Face On Bed' }).click()
+  await clickModel(page)
+  await expect(usual).toHaveAttribute('aria-pressed', 'false')
+  await usual.click()
+  await expect(usual).toHaveAttribute('aria-pressed', 'true')
+  await row.getByRole('button', { name: 'Auto' }).click()
+  await expect(row.getByRole('status')).toContainText('Auto orient:', { timeout: 30_000 })
+  await row.screenshot({ path: 'test-results/orientation.png' })
+  await page.locator('[data-panel="model"]').screenshot({ path: 'test-results/model-panel.png' })
   expect(errors).toEqual([])
 })

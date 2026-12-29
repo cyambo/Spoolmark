@@ -1229,28 +1229,17 @@ input[type='color'] {
   color: var(--muted);
 }
 
-.print-orientation {
+.model-orientation {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--line);
 }
 
-.print-orientation h3 {
-  margin: 0;
-  font-size: 0.82rem;
-}
-
-.print-up {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.82rem;
-}
-
-.print-up span {
-  flex: 1;
+/* All three on one line, even in a narrow sidebar. */
+.model-orientation .btn {
+  flex: 1 0 auto;
+  padding-inline: 0.4rem;
+  font-size: 0.78rem;
 }
 
 .mode-row {
@@ -3407,7 +3396,7 @@ button.colour-pick-card:hover {
   margin: 0;
 }
 
-/* Export panel: the color change estimate above the downloads. */
+/* Export window: the color change estimate above the downloads. */
 .change-estimate {
   display: flex;
   flex-direction: column;

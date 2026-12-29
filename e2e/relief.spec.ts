@@ -4,7 +4,7 @@
  * flat sticker is thin, and the page must stay free of console errors.
  */
 import { expect, test } from '@playwright/test'
-import { loadModel, openApp, placeSticker, download, watchErrors } from './helpers.ts'
+import { loadModel, openApp, placeSticker, downloadExport, watchErrors } from './helpers.ts'
 
 const MAP = 'testdata/fixtures/stickers/brain_grad.png'
 
@@ -32,7 +32,7 @@ test('relief from brightness and from a grayscale image', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Replace map…' })).toBeVisible()
   await page.screenshot({ path: process.env.RELIEF_SHOT ?? 'test-results/relief.png' })
 
-  const threeMf = await download(page, /^Download 3MF for/)
+  const threeMf = await downloadExport(page, /^Download 3MF for/)
   expect(threeMf.name).toMatch(/\.3mf$/)
 
   // Flush stickers stay flat: the control is gone.

@@ -269,7 +269,7 @@ export function useAppStore() {
   /** Other tools' project-level data from the opened file, written back on save. */
   const [projectExtensions, setProjectExtensions] = useState<Extensions | undefined>(undefined)
   /**
-   * Seconds per filament change for the Export panel's estimate, or null for
+   * Seconds per filament change for the Export window's estimate, or null for
    * the printer setup's typical time. Only the estimate reads it.
    */
   const [changeSecondsSetting, setChangeSecondsSetting] = useState<number | null>(() => loadChangeSeconds())
@@ -1957,17 +1957,6 @@ export function useAppStore() {
     [setPrintUp],
   )
 
-  /** Print with this sticker facing up. */
-  const turnStickerUp = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      setPrintUp(upFrom(sticker.normal))
-      setStatus(`Print orientation: ${sticker.name} faces up`)
-    },
-    [setPrintUp],
-  )
-
   const resetView = useCallback(() => {
     setViewResetToken((t) => t + 1)
     setStatus('View reset')
@@ -2242,7 +2231,6 @@ export function useAppStore() {
     beginFacePick,
     cancelFacePick,
     pickBedFace,
-    turnStickerUp,
     colourPickImage,
     finishColourPick,
     beginPlaceTextSticker,

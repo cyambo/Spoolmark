@@ -90,6 +90,16 @@ export async function download(page: Page, button: string | RegExp) {
   return downloadFrom(page, () => page.getByRole('button', { name: button }).click())
 }
 
+/** Download through File › Export…, then close the window. */
+export async function downloadExport(page: Page, button: string | RegExp) {
+  await menuCommand(page, 'File', 'Export')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  const file = await download(page, button)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toBeHidden()
+  return file
+}
+
 export async function saveProject(page: Page) {
   return downloadFrom(page, () => menuCommand(page, 'File', 'Save project'))
 }

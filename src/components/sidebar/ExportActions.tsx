@@ -11,10 +11,7 @@ import { NumInput } from './ui'
 
 const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
-/**
- * The color change estimate and the downloads: the part of the Export panel
- * that File › Export… shows too, so both export the same way.
- */
+/** The color change estimate and the downloads, shown by File › Export…. */
 export function ExportActions({
   store,
   geometry,

@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import {
   BENCHY,
-  download,
+  downloadExport,
   loadModel,
   openApp,
   placeSticker,
@@ -120,7 +120,7 @@ function slice(file: string, extruders: number): number[] {
 
 /** Export the PrusaSlicer 3MF, slice it, and check every part prints. */
 async function sliceAndCheck(page: Page, label: string) {
-  const threeMf = await download(page, /^Download 3MF for/)
+  const threeMf = await downloadExport(page, /^Download 3MF for/)
   const file = test.info().outputPath(`${label}.3mf`)
   fs.writeFileSync(file, threeMf.bytes)
   const parts = partsOf(threeMf.bytes)
