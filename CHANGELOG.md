@@ -10,6 +10,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Export…** in the File menu opens the Export panel's color change estimate and downloads in a window, without the print orientation controls. [#233]
 - A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
@@ -22,6 +23,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Paste an image to add it as a sticker.
 - Spoolmark works offline after the first visit.
 - A note names the image colors your filaments can't get close to, when choosing colors and in the sticker's **Color** section.
+
+### Changed
+
+- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers ([#231]).
 
 ### Fixed
 
@@ -249,4 +254,6 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#117]: https://github.com/cyambo/spoolmark/pull/117
 [#229]: https://github.com/cyambo/spoolmark/pull/229
 [#230]: https://github.com/cyambo/spoolmark/pull/230
+[#231]: https://github.com/cyambo/spoolmark/pull/231
 [#232]: https://github.com/cyambo/spoolmark/pull/232
+[#233]: https://github.com/cyambo/spoolmark/pull/233

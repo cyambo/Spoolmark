@@ -315,7 +315,7 @@ export function useAppStore() {
    * be loaded (swapped by hand): the sidebar warns.
    */
   const filamentCapacity = setupCapacity(filamentSetup)
-  const changeSeconds = changeSecondsSetting ?? defaultChangeSeconds(filamentSetupId, filamentSetup?.slots ?? 1)
+  const changeSeconds = changeSecondsSetting ?? defaultChangeSeconds(filamentSetupId, filamentSetup?.slots ?? 1, printer?.id)
   /**
    * The slicer, printer and setup before the last change to them, and the
    * filaments then: Cancel in the too-many-filaments pop-up puts them back,

@@ -18,6 +18,7 @@ import {
   SetupDialog,
   Tour,
 } from './components/lazyParts'
+import { ExportDialog } from './components/ExportDialog'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
@@ -224,6 +225,7 @@ export default function App() {
   const closeTour = useCallback(() => setTourOpen(false), [])
   const [preferencesOpen, setPreferencesOpen] = useState(false)
   const openPreferences = useCallback(() => setPreferencesOpen(true), [])
+  const [exportOpen, setExportOpen] = useState(false)
   const closePreferences = useCallback(() => setPreferencesOpen(false), [])
   const [galleryOpen, setGalleryOpen] = useState(false)
   const openGallery = useCallback(() => setGalleryOpen(true), [])
@@ -567,6 +569,7 @@ export default function App() {
             onStartSetup={startSetup}
             onOpenExamples={openGallery}
             onOpenPreferences={openPreferences}
+            onOpenExport={() => setExportOpen(true)}
             onOpenLibrary={openLibrary}
             onOpenSystem={openSystem}
             onOpenPrinter={setPrinterDialog}
@@ -583,6 +586,13 @@ export default function App() {
         />
       )}
       <ProjectSyncDialog store={store} />
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        store={store}
+        geometry={geometry}
+        objectFilament={objectFilament}
+      />
       <PrinterDialogs
         open={printerDialog}
         store={store}

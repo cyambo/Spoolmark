@@ -55,6 +55,7 @@ export function AppMenu({
   onOpenPreferences,
   onOpenLibrary,
   onOpenSystem,
+  onOpenExport,
   onOpenPrinter,
 }: {
   store: AppStore
@@ -72,6 +73,7 @@ export function AppMenu({
   onOpenPreferences: () => void
   onOpenLibrary: () => void
   onOpenSystem: () => void
+  onOpenExport: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
 }) {
   const hiddenSlicers = useHiddenSlicers()
@@ -135,6 +137,7 @@ export function AppMenu({
         },
         { kind: 'separator' },
         { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
+        { kind: 'action', label: 'Export…', disabled: !store.modelUrl, onSelect: onOpenExport },
         { kind: 'separator' },
         { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
         {

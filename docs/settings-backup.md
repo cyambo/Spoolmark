@@ -129,7 +129,7 @@ the file unreadable. Spoolmark always writes every group and field.
 | `nozzleMm` | 0.2, 0.4, 0.6 or 0.8 | |
 | `layerHeightMm` | number | Clamped to 0.04–0.6. |
 | `mixSublayers` | boolean | **Sub-layers** (Orca's Mixed color sublayer). |
-| `changeSeconds` | number or `null` | **Seconds per change**, clamped to 1–600; `null` is the setup's typical time. |
+| `changeSeconds` | number or `null` | **Seconds per change**, clamped to 1–600; `null` is the typical time for the printer and setup. |
 | `savedPrinters` | list | **Saved printers**: `{ id, name, slicerTarget, printerId, filamentSetupId?, nozzleMm }`. Entries without a name are skipped. |
 | `customPrinters` | list | **Custom printers**: `{ id, name, bed: [width, depth], height, filaments }`, sizes in mm (10–2000). An `id` starts with `custom-`; entries with a missing or out-of-range size are skipped. |
 

@@ -1,0 +1,213 @@
+import * as THREE from 'three'
+import type { AppStore } from '../../hooks/useAppStore'
+import { buildDirectionForStore, stickersWithPrintIssues } from '../../hooks/useStickerCheck'
+import { modelBaseName } from '../../lib/loadModelGeometry'
+import { printerPresetName } from '../../lib/printerProfiles'
+import { modelUpAxis } from '../../lib/stickerFrame'
+import { SLICER_NAMES, type Filament } from '../../types'
+import { useFilamentChanges } from '../../hooks/useFilamentChanges'
+import { clampChangeSeconds, formatDuration, MAX_CHANGE_SECONDS, MIN_CHANGE_SECONDS } from '../../lib/printTime'
+import { NumInput } from './ui'
+
+const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
+
+/**
+ * The color change estimate and the downloads: the part of the Export panel
+ * that File › Export… shows too, so both export the same way.
+ */
+export function ExportActions({
+  store,
+  geometry,
+  objectFilament,
+  exporting,
+  setExporting,
+}: {
+  store: AppStore
+  geometry: THREE.BufferGeometry | null
+  objectFilament: Filament | null
+  exporting: boolean
+  setExporting: (exporting: boolean) => void
+}) {
+  // GLB export turns the model to glTF's +Y up from the file's own up axis.
+  const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
+  const changes = useFilamentChanges({
+    stickers: store.stickers,
+    geometry,
+    filaments: store.filaments,
+    objectFilament,
+    layerHeightMm: store.layerHeightMm,
+    build: buildDirectionForStore(store),
+  })
+
+  /** " · …" note naming stickers the print check flags, or "". */
+  const printIssueNote = async (g: THREE.BufferGeometry) => {
+    const names = await stickersWithPrintIssues({
+      stickers: store.stickers,
+      geometry: g,
+      filaments: store.filaments,
+      objectFilament,
+      nozzleMm: store.nozzleMm,
+      build: buildDirectionForStore(store),
+    })
+    if (!names.length) return ''
+    const list =
+      names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+    return ` · print check: detail too small for a ${store.nozzleMm} mm nozzle in ${list}`
+  }
+
+  const doExport = async () => {
+    if (!geometry) {
+      store.setStatus('Load a model first')
+      return
+    }
+    setExporting(true)
+    const baseName = modelBaseName(store.modelName, 'model')
+    try {
+      if (store.filaments.length === 0) {
+        store.setStatus('Add at least one filament')
+        return
+      }
+      const slicerLabel = SLICER_NAMES[store.slicerTarget]
+      store.setStatus(`Building 3MF for ${slicerLabel}…`)
+      // The exporters (and Manifold's loader) load on first use, not with the page.
+      const { exportPrintable3mf } = await import('../../lib/export3mf')
+      const result = await exportPrintable3mf({
+        baseGeometry: geometry,
+        baseName: `${baseName}_base`,
+        stickers: store.stickers,
+        filaments: store.filaments,
+        objectFilamentId: store.baseFilamentId,
+        slicer: store.slicerTarget,
+        printer: store.printer,
+        nozzleMm: store.nozzleMm,
+        printUp: store.printUp,
+        layerHeightMm: store.layerHeightMm,
+        mixSublayers: store.mixSublayers,
+        filename: `${baseName}-stickers.3mf`,
+      })
+      const warn =
+        store.slicerTarget === 'prusa'
+          ? result.slotCount > 5
+            ? ` · note: ${result.slotCount} solid slots (MMU often has 5; XL has 5 tools)`
+            : ' · open as project'
+          : result.overSlotLimit
+            ? ` · note: ${result.slotCount} slots (more than ${slicerLabel} takes)`
+            : ''
+      const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
+      const mixLabel =
+        store.slicerTarget === 'prusa' ? `${result.mixCount} solid mix slots` : `${result.mixCount} mixes`
+      const meshWarn = result.baseNotWatertight
+        ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
+        : ''
+      const printerNote = store.printer
+        ? store.printer.custom || store.slicerTarget === 'prusa'
+          ? ` · centered on a ${store.printer.label} bed`
+          : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
+        : ''
+      store.setStatus(
+        `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
+      )
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  /** Full-color textured GLB: the image's own colors, for full-color printers and renders. */
+  const doExportGlb = async () => {
+    if (!geometry) {
+      store.setStatus('Load a model first')
+      return
+    }
+    setExporting(true)
+    try {
+      store.setStatus('Building full-color GLB…')
+      const baseName = modelBaseName(store.modelName, 'model')
+      const { exportPrintableGlb } = await import('../../lib/exportGlb')
+      const glb = await exportPrintableGlb({
+        baseGeometry: geometry,
+        baseColor: objectFilament?.color ?? '#D8D2C8',
+        baseName: `${baseName}_base`,
+        stickers: store.stickers,
+        modelUp,
+        filename: `${baseName}-stickers.glb`,
+      })
+      store.setStatus(
+        'Full-color GLB downloaded — textured stickers, model in the object filament color' +
+          (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
+      )
+    } catch (err) {
+      store.setStatus(err instanceof Error ? err.message : 'GLB export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <>
+      {geometry && (
+        <div className="change-estimate" data-testid="change-estimate">
+          <p className="hint">Color changes</p>
+          <p className="change-estimate-value" aria-live="polite">
+            {!changes
+              ? 'Estimating…'
+              : changes.changes === 0
+                ? 'None: every layer prints one filament.'
+                : `About ${changes.changes} ${changes.changes === 1 ? 'change' : 'changes'} · ${formatDuration(changes.changes * store.changeSeconds)}`}
+          </p>
+          <label className="inline-label change-seconds">
+            Seconds per change
+            <NumInput
+              label="Seconds per change"
+              value={store.changeSeconds}
+              min={MIN_CHANGE_SECONDS}
+              max={MAX_CHANGE_SECONDS}
+              step={5}
+              onChange={(v) => store.setChangeSeconds(clampChangeSeconds(v))}
+            />
+            {store.changeSecondsCustom && (
+              <button type="button" className="btn ghost" onClick={() => store.setChangeSeconds(null)}>
+                Reset
+              </button>
+            )}
+          </label>
+          <p className="hint">
+            {changes && changes.multiFilamentLayers > 0
+              ? `${changes.multiFilamentLayers} of ${changes.layers} layers print more than one filament (at ${store.layerHeightMm} mm). `
+              : ''}
+            Only the time spent swapping filament: your slicer shows the full print time.
+          </p>
+        </div>
+      )}
+      <button
+        type="button"
+        className="btn primary wide"
+        disabled={!store.modelUrl || exporting}
+        onClick={doExport}
+      >
+        {exporting ? 'Exporting…' : `Download 3MF for ${SLICER_SHORT[store.slicerTarget]}`}
+      </button>
+      <p className="hint">
+        {store.slicerTarget === 'prusa'
+          ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
+          : store.slicerTarget === 'snapmaker'
+            ? 'Snapmaker Orca project: your filaments, with each mix as one of its mixed filaments.'
+            : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
+        Change the slicer under Printer.
+      </p>
+      <button
+        type="button"
+        className="btn ghost wide"
+        disabled={!store.modelUrl || exporting}
+        onClick={doExportGlb}
+      >
+        Download full-color GLB
+      </button>
+      <p className="hint">
+        Textured GLB that keeps each image's own colors, not filament mixes — for full-color
+        printers, print services and renders. Flush stickers aren't cut into the model.
+      </p>
+    </>
+  )
+}
