@@ -62,38 +62,43 @@ export function ExportPanel({
 
   return (
     <Panel title="Export" help="export" onHelp={onHelp} className="export">
-      <p className="hint">Print orientation</p>
-      <div className="mode-row" role="group" aria-label="Print orientation">
+      <div className="print-orientation" role="group" aria-label="Print orientation">
+        <h3>Print orientation</h3>
+        <div className="print-up">
+          <span>
+            {store.printUp
+              ? `Turned: ${describeUp(store.printUp)} is up`
+              : 'As in the file (+Z is up)'}
+          </span>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!geometry}
+            onClick={() => store.setPrintUp(store.printUp)}
+            title="Turn the view to show the model as it sits on the bed"
+          >
+            View
+          </button>
+          {store.printUp && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => store.setPrintUp(null)}
+              title="Go back to the file's own way up"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+        <p className="hint">Turn it:</p>
         <button
           type="button"
           className="btn ghost"
           disabled={!geometry || !store.stickers.length || orienting || exporting}
           onClick={doAutoOrient}
+          title="Turn the print so the stickers print best: mixed colors up, as little as possible facing down"
         >
-          {orienting ? 'Orienting…' : 'Auto orient'}
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={!geometry}
-          onClick={() => store.setPrintUp(store.printUp)}
-        >
-          Show on bed
-        </button>
-        {store.printUp && (
-          <button type="button" className="btn ghost" onClick={() => store.setPrintUp(null)}>
-            Use file orientation
-          </button>
-        )}
-      </div>
-      <div className="mode-row" role="group" aria-label="Choose the way up">
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={!geometry}
-          onClick={() => (store.facePick ? store.cancelFacePick() : store.beginFacePick())}
-        >
-          {store.facePick ? 'Cancel picking' : 'Place face on bed…'}
+          {orienting ? 'Orienting…' : 'Auto orient for stickers'}
         </button>
         <button
           type="button"
@@ -102,27 +107,28 @@ export function ExportPanel({
           onClick={() => store.selectedSticker && store.turnStickerUp(store.selectedSticker.id)}
           title="Turn the print so the selected sticker faces up"
         >
-          Sticker up
+          Selected sticker up
         </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!geometry}
+          onClick={() => (store.facePick ? store.cancelFacePick() : store.beginFacePick())}
+          title="Click the face of the model that goes on the bed"
+        >
+          {store.facePick ? 'Cancel picking' : 'Place face on bed…'}
+        </button>
+        {store.facePick && (
+          <p className="hint" role="status">
+            Click the face of the model that goes on the bed. Esc cancels.
+          </p>
+        )}
+        {store.printUp && (
+          <p className="hint warn" role="note">
+            Check strength, supports and bed adhesion in the slicer.
+          </p>
+        )}
       </div>
-      {store.facePick && (
-        <p className="hint" role="status">
-          Click the face of the model that goes on the bed. Esc cancels.
-        </p>
-      )}
-      <p className="hint">
-        {store.printUp
-          ? `The 3MF is turned so ${describeUp(store.printUp)} faces up.`
-          : 'The 3MF prints the way up the file is (its +Z up).'}{' '}
-        Auto orient turns it so the stickers print best: mixed colors facing up, nothing facing
-        down.
-      </p>
-      {store.printUp && (
-        <p className="hint warn" role="note">
-          Turned for the stickers only. It may not be the best way up for strength, supports or bed
-          adhesion: check it in the slicer before printing.
-        </p>
-      )}
       <ExportActions
         store={store}
         geometry={geometry}

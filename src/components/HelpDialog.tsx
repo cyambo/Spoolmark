@@ -985,7 +985,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Print orientation</dt>
           <dd>
             Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z
-            up). <strong>Auto orient</strong> turns it so the stickers print best: mixed colors
+            up). The Export panel says which way is up now. <strong>Auto orient for stickers</strong> turns it so the stickers print best: mixed colors
             facing up, where the layers blend, and as little as possible facing down onto supports
             or the bed. Pure-filament stickers print fine on walls, so on their own they don't move
             the model. Among equally good ways up it keeps the current one, or else picks the one
@@ -993,9 +993,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             supports and bed adhesion in the slicer, which may be better another way up. The view
             turns to show the model as it will sit on the bed. To choose yourself, press{' '}
             <strong>Place face on bed…</strong> and click a face (<kbd>Esc</kbd> cancels), or{' '}
-            <strong>Sticker up</strong> to print with the selected sticker facing up.{' '}
-            <strong>Show on bed</strong> turns the view
-            that way again, and <strong>Use file orientation</strong> goes back to the file's own way
+            <strong>Selected sticker up</strong> to print with the selected sticker facing up.{' '}
+            <strong>View</strong> turns the view
+            that way again, and <strong>Reset</strong> goes back to the file's own way
             up. Print check measures steep faces against this orientation. It is saved with the
             project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
           </dd>

@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- **Print orientation** in the Export panel shows which way is up, with **View** and **Reset** beside it and the ways to turn it below. **Sticker up** is now **Selected sticker up**, and **Auto orient** is now **Auto orient for stickers**.
 - The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window. [#232]
 
 ### Added
@@ -19,7 +20,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
 - Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a **Mirror copy** on the other side of the model.
-- **Place face on bed…** and **Sticker up** choose the print orientation by hand.
+- **Place face on bed…** and **Selected sticker up** choose the print orientation by hand.
 - Paste an image to add it as a sticker.
 - Spoolmark works offline after the first visit.
 - A note names the image colors your filaments can't get close to, when choosing colors and in the sticker's **Color** section.

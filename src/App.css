@@ -1221,6 +1221,30 @@ input[type='color'] {
   color: var(--muted);
 }
 
+.print-orientation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.print-orientation h3 {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.print-up {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.print-up span {
+  flex: 1;
+}
+
 .mode-row {
   display: flex;
   flex-wrap: wrap;
