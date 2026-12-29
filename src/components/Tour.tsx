@@ -30,7 +30,7 @@ const STEPS: Step[] = [
         <strong>D</strong> or <strong>H</strong>, step it with ▲ ▼, or click the number for a
         slider. Your work is kept in this browser as you go; <strong>Save project</strong> and{' '}
         <strong>Open project…</strong> in File give you a file to keep or share.{' '}
-        <strong>Examples…</strong> there opens real prints to compare with their 3D preview.
+        <strong>Examples…</strong> in <strong>Help</strong> opens real prints to compare with their 3D preview.
       </p>
     ),
   },
@@ -54,13 +54,12 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        Pick your printer (it picks its maker's slicer, or Orca; hide slicers you don't use in
-        Preferences), the slicer you use and the
-        nozzle and the <strong>Layer height</strong> you slice with, and under{' '}
-        <strong>Filament setup</strong> how it's fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
-        size. The 3D view draws its bed and build volume under the model.{' '}
-        <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
-        to collapse it.
+        This shows your printer, slicer, nozzle and <strong>Layer height</strong>. Click any of
+        them to pick your printer (it picks its maker's slicer, or Orca; hide slicers you don't
+        use in Preferences), how it's fed under <strong>Filament setup</strong> (an AMS, MMU3 and
+        so on), or <strong>Add custom printer</strong> if yours isn't listed. The 3D view draws its
+        bed and build volume under the model. The <strong>Printer</strong> menu switches between
+        saved printers. Click any panel's heading to collapse it.
       </p>
     ),
   },
@@ -110,7 +109,8 @@ const STEPS: Step[] = [
         <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-color
         GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
         strength and supports in the slicer. <strong>Color changes</strong> estimates the time
-        spent swapping filament.
+        spent swapping filament.{' '}
+        <strong>Export…</strong> in <strong>File</strong> downloads from a window too.
       </p>
     ),
   },
@@ -121,7 +121,7 @@ const STEPS: Step[] = [
       <p>
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
         next to each heading opens help on just that part. Status messages are in{' '}
-        <strong>System</strong>, folded at the bottom of the right column; the theme is also in
+        <strong>System…</strong> in the <strong>Help</strong> menu; the theme is in
         the <strong>View</strong> menu and <strong>Reset Spoolmark…</strong> in{' '}
         <strong>File</strong>. To see this tour again,
         press <strong>Take the tour</strong> in Help or the <strong>Help</strong> menu;{' '}

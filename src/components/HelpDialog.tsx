@@ -201,7 +201,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             button. A note over the view offers <strong>Open my model</strong> and{' '}
             <strong>Take the tour</strong>; opening your own model puts your filaments back.</p>
           <p className="hint">
-            <strong>Examples…</strong> (File menu) shows real prints made with Spoolmark.{' '}
+            <strong>Examples…</strong> (Help menu) shows real prints made with Spoolmark.{' '}
             <strong>Open in 3D</strong> loads one with its model, stickers and filaments, and pins
             photos of the print to the top right of the 3D view, so you can turn the preview to
             match and compare. <strong>Larger</strong> / <strong>Smaller</strong> resize the photo,
@@ -221,14 +221,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            The <strong>File</strong>, <strong>Edit</strong>, <strong>Filaments</strong>,{' '}
-            <strong>View</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
-            models and projects and has <strong>Preferences…</strong>,{' '}
+            The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong>,{' '}
+            <strong>Printer</strong>, <strong>Filaments</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
+            models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
-            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
-            <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
+            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
+            <strong>Source code</strong> and <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
             <strong>Open with</strong> for <code>.stl</code>, <code>.obj</code> and <code>.3mf</code>{' '}
@@ -301,8 +301,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
           </li>
           <li>
-            <strong>Theme</strong> (in the <strong>System</strong> panel at the bottom of the right
-            column) switches between light and dark.
+            <strong>Theme</strong>, in the <strong>View</strong> menu, switches between light and dark.{' '}
+            <strong>Auto</strong> follows your browser or system setting.
           </li>
         </ul>
       )
@@ -872,6 +872,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             each mix as one of its mixed filaments, numbered after them. PrusaSlicer gets a solid
             extruder slot per color.
           </dd>
+          <dt>Printer panel and menu</dt>
+          <dd>
+            The <strong>Printer</strong> panel shows the current <strong>Printer</strong>,{' '}
+            <strong>Slicer</strong>, <strong>Nozzle</strong> and <strong>Layer height</strong>. Click
+            any of them to open <strong>Printer settings</strong>, with everything below. The{' '}
+            <strong>Printer</strong> menu has shortcuts: <strong>Saved printers</strong> (a check
+            marks the one that matches your setup), <strong>Save current…</strong>,{' '}
+            <strong>Select printer model…</strong>, <strong>Create custom printer…</strong>,{' '}
+            <strong>Nozzle size</strong>, <strong>Slicer</strong> and{' '}
+            <strong>Layer height…</strong> (with <strong>Sub-layers</strong>).
+          </dd>
           <dt>Printer</dt>
           <dd>
             Lists every printer Orca or Bambu Studio ships a preset for (several hundred, grouped by
@@ -907,7 +918,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Add custom printer</strong>, give it a name, its <strong>Bed width</strong>,{' '}
             <strong>Bed depth</strong> and <strong>Max height</strong> in mm, and how many{' '}
             <strong>Filaments</strong> it holds at once, then press <strong>Save</strong>. The new
-            printer is selected in the Printer menu. The model is centered on its bed, the too-big
+            printer is selected. The model is centered on its bed, the too-big
             warning uses its size, and its Filament setup holds the filaments you gave it. The 3MF
             doesn't name a printer preset for it: the slicer keeps the printer it has selected, so
             pick your own preset there. <strong>Edit</strong> changes a custom printer and{' '}
@@ -952,8 +963,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Saved printers</dt>
           <dd>
-            Keeps your printers for next time, at the top of the Printer panel. Type a name and
-            press <strong>Save current</strong> to save the slicer, Printer, Filament setup and
+            Keeps your printers for next time, at the top of Printer settings. Type a name and
+            press <strong>Save current</strong> (or pick <strong>Save current…</strong> in the
+            Printer menu) to save the slicer, Printer, Filament setup and
             Nozzle as they are now. <strong>Load</strong> puts them back and leaves your filaments
             as they are: spools are kept in My filaments, not with a printer. <strong>×</strong>{' '}
             deletes a saved printer. Saving under a name already in
@@ -965,6 +977,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'export':
       return (
         <dl className="help-defs">
+          <dt>Export… in the File menu</dt>
+          <dd>
+            Opens <strong>Color changes</strong>, <strong>Download 3MF</strong> and{' '}
+            <strong>Download full-color GLB</strong> in a window, as in the Export panel. The print
+            orientation is set in the panel.
+          </dd>
           <dt>Print orientation</dt>
           <dd>
             Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z
@@ -991,7 +1009,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             in the print orientation, from the same colors the 3MF gets. In Orca and Bambu Studio
             a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
             each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
-            for the Filament setup (about 90 s for an AMS, 20 s for toolheads); set your own if you
+            for the Filament setup (about 90 s for an AMS, 20 s for toolheads, 10 s for the Snapmaker
+            U1); set your own if you
             know it, and <strong>Reset</strong> goes back. It is only the swapping: your slicer
             shows the full print time, and it may order filaments differently.
           </dd>
@@ -1000,8 +1019,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
             asked about multiple parts, load them as separate objects. In Snapmaker Orca the mixes
             are listed under its mixed filaments; when you send the print, map only your physical
-            filaments to toolheads. The status message in the{' '}
-            <strong>System</strong> panel names any sticker Print check flags.
+            filaments to toolheads. The status message in{' '}
+            <strong>System…</strong> (Help menu) names any sticker Print check flags.
           </dd>
           <dt>What the 3MF says about each filament</dt>
           <dd>
@@ -1039,17 +1058,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>System</strong> sits at the bottom of the right column and starts folded; click
-            its heading to open it. Open or shut is remembered.
+            <strong>System…</strong>, in the <strong>Help</strong> menu, opens the System window.
           </li>
           <li>
             The dark box at the top shows the latest status message: what a load, export, scan or
             placement just did, or why it failed.
-          </li>
-          <li>
-            <strong>Theme</strong> switches between light and dark. <strong>Auto</strong> follows
-            your browser or system setting; <strong>Light</strong> and <strong>Dark</strong> keep
-            that look on this browser.
           </li>
           <li>
             <strong>Back up all settings</strong> (File menu) downloads every setting Spoolmark keeps
@@ -1106,7 +1119,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             and anything you make with it is yours to use, commercially or not, without
             attribution. It was built with AI: Claude, Anthropic's coding agent, wrote most of the
             code, under human direction and testing. <strong>Source code</strong> in the{' '}
-            <strong>System</strong> panel links to it.
+            <strong>Help</strong> menu links to it.
           </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported).
@@ -1133,8 +1146,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> in the <strong>System</strong> panel at the
-            bottom of the right column. The version you are running is shown at the end of that
+            problem? Use <strong>Report a bug</strong> in <strong>System…</strong> (Help menu). The version you are running is shown at the end of that
             line, and the bug report includes it.
           </li>
         </ul>

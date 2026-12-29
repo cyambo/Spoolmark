@@ -4,8 +4,14 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+### Changed
+
+- The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window. [#232]
+
 ### Added
 
+- **Export…** in the File menu opens the Export panel's color change estimate and downloads in a window, without the print orientation controls. [#233]
+- A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
 - **Scan with TD-1 (USB)** and **Scan tag (USB)** are always offered in **Add filament…** (grayed out where the browser can't reach USB devices): the two switches for them in **Preferences…** and the setup are gone. Settings backups are now format 2.0, and older ones still restore.
@@ -20,12 +26,16 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Spoolmark works offline after the first visit.
 - A note names the image colors your filaments can't get close to, when choosing colors and in the sticker's **Color** section.
 
+### Changed
+
+- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers ([#231]).
+
 ### Fixed
 
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.
-- Errors, such as a model that can't be read, show over the 3D view, not only in the folded System panel.
+- Errors, such as a model that can't be read, show over the 3D view, not only in the System window.
 - A dropped file Spoolmark can't open says so, and GIFs are refused as the file picker refuses them.
 - The container image serves its files with their proper types again, so the app loads from it.
 - White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
@@ -42,8 +52,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Changed
 
 - The Filaments panel holds the object filament, the filament list and **Add filament…**. Scanning, My filaments, FilamentColors and Suggest are in that window or the **Filaments** menu; **Manage My filaments…** moved there from the View menu.
+- The **System** panel is gone. **System…** in the **Help** menu opens its status message, **Reset Spoolmark**, links and version; the theme is in the **View** menu. [#234]
 - The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
-- The Model panel holds only the file name, size and scale. Open model, Examples, Save project, Open project and New project are in the File menu, and Reset view in the View menu. [#229]
+- The Model panel holds only the file name, size and scale. Open model, Save project, Open project and New project are in the File menu, Examples in the Help menu and Reset view in the View menu. [#229] [#230]
 
 ## [0.1.0] — first public release
 
@@ -244,3 +255,8 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#101]: https://github.com/cyambo/spoolmark/pull/101
 [#117]: https://github.com/cyambo/spoolmark/pull/117
 [#229]: https://github.com/cyambo/spoolmark/pull/229
+[#230]: https://github.com/cyambo/spoolmark/pull/230
+[#231]: https://github.com/cyambo/spoolmark/pull/231
+[#232]: https://github.com/cyambo/spoolmark/pull/232
+[#233]: https://github.com/cyambo/spoolmark/pull/233
+[#234]: https://github.com/cyambo/spoolmark/pull/234

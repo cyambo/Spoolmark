@@ -3,17 +3,8 @@ import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
-import type { ThemePreference } from '../hooks/useTheme'
-import { bugReportUrl } from '../lib/bugReport'
-import { desktopBridge } from '../lib/desktopMenu'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
-import { stickerHasRelief } from '../lib/stickerRelief'
-import { isWebSerialSupported } from '../lib/td1s'
-import {
-  useGoogleFontsAllowed,
-  useHiddenSlicers,
-} from '../hooks/usePreferences'
 import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
@@ -30,10 +21,9 @@ import { Panel, type OpenHelp } from './sidebar/ui'
 import type { Td1Scan } from './sidebar/filamentActions'
 import type { TagScan } from './sidebar/tagScanActions'
 import { ScannedTagDialog } from './sidebar/ScannedTagDialog'
+import { SystemDialog } from './SystemDialog'
 import { BrandLogo } from './BrandLogo'
-import { resetSpoolmark } from './appActions'
 import type { AutosaveState } from '../hooks/useAutosave'
-import { isNeutralAdjust } from '../lib/imageAdjust'
 
 /** Scroll the Filaments panel into view and flash it, then focus its first field. */
 function showFilamentsPanel() {
@@ -49,22 +39,17 @@ function showFilamentsPanel() {
   panel.querySelector<HTMLInputElement>('.filament-list .inline-input:not(.meta-input)')?.focus({ preventScroll: true })
 }
 
-const THEME_OPTIONS: [ThemePreference, string, string][] = [
-  ['system', 'Auto', 'Follow your browser / system light or dark setting'],
-  ['light', 'Light', 'Always use the light theme'],
-  ['dark', 'Dark', 'Always use the dark theme'],
-]
-
 export function Sidebar({
   store,
   autosave,
   geometry,
   onOpenHelp,
-  themePreference,
-  onThemePreference,
+  systemOpen,
+  onCloseSystem,
   td1,
   tags,
   onAddFilament,
+  onOpenPrinterSettings,
 }: {
   store: AppStore
   /** The app's scanners, shared with the My filaments window. */
@@ -72,15 +57,16 @@ export function Sidebar({
   tags: TagScan
   /** Opens the Add filament window. */
   onAddFilament: () => void
+  onOpenPrinterSettings: () => void
   /** Whether the open project is saved in this browser. */
   autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
   onOpenHelp: OpenHelp
-  /** Appearance: follow the system, or force light / dark. */
-  themePreference: ThemePreference
-  onThemePreference: (next: ThemePreference) => void
+  /** Help › System…: status, Reset Spoolmark and the license line. */
+  systemOpen: boolean
+  onCloseSystem: () => void
 }) {
   const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
   const print = useMemo(
@@ -130,7 +116,7 @@ export function Sidebar({
           geometry={geometry}
           onHelp={onOpenHelp}
         />
-        <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
+        <PrinterPanel store={store} onOpenSettings={onOpenPrinterSettings} onHelp={onOpenHelp} />
         <FilamentsPanel
           store={store}
           objectFilament={objectFilament}
@@ -163,7 +149,6 @@ export function Sidebar({
           objectFilament={objectFilament}
           onHelp={onOpenHelp}
         />
-
       </aside>
       <aside className="sidebar sidebar-right" aria-label="Stickers">
         <StickersPanel
@@ -174,135 +159,15 @@ export function Sidebar({
           tags={tags}
           onHelp={onOpenHelp}
         />
-        <SystemPanel
-          store={store}
-          unusedFilamentCount={unusedFilaments.length}
-          onHelp={onOpenHelp}
-          themePreference={themePreference}
-          onThemePreference={onThemePreference}
-        />
       </aside>
+      <SystemDialog
+        open={systemOpen}
+        onClose={onCloseSystem}
+        store={store}
+        unusedFilamentCount={unusedFilaments.length}
+        onHelp={onOpenHelp}
+      />
     </>
-  )
-}
-
-/**
- * Status messages, the theme switch, Reset Spoolmark and the license line, folded shut at the
- * bottom of the right column until opened.
- */
-function SystemPanel({
-  store,
-  unusedFilamentCount,
-  onHelp,
-  themePreference,
-  onThemePreference,
-}: {
-  store: AppStore
-  unusedFilamentCount: number
-  onHelp: OpenHelp
-  themePreference: ThemePreference
-  onThemePreference: (next: ThemePreference) => void
-}) {
-  const googleFonts = useGoogleFontsAllowed()
-  const hiddenSlicers = useHiddenSlicers()
-  return (
-    <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
-      {store.status ? (
-        <p className="status" role="status">
-          {store.status}
-        </p>
-      ) : (
-        <p className="hint">No messages yet.</p>
-      )}
-      <div className="theme-toggle" role="radiogroup" aria-label="Theme">
-        <span className="theme-toggle-label">Theme</span>
-        {THEME_OPTIONS.map(([value, label, hint]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={themePreference === value}
-            className={`chip${themePreference === value ? ' on' : ''}`}
-            title={hint}
-            onClick={() => onThemePreference(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <button
-        type="button"
-        className="btn ghost danger tiny system-reset"
-        title="Forget every saved setting, filament and printer in this browser and start fresh"
-        onClick={resetSpoolmark}
-      >
-        Reset Spoolmark
-      </button>
-      <p className="system-legal">
-        Free and open source under{' '}
-        <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">
-          AGPL-3.0-or-later
-        </a>
-        {' · Built with Claude · '}
-        <a href="https://github.com/cyambo/Spoolmark" target="_blank" rel="noreferrer">
-          Source code
-        </a>
-        {' · '}
-        <a
-          href="https://github.com/cyambo/Spoolmark/discussions"
-          target="_blank"
-          rel="noreferrer"
-          title="Ask a question, share a print or suggest an idea on GitHub"
-        >
-          Discussions
-        </a>
-        {' · '}
-        <a
-          href={bugReportUrl({
-            version: __APP_VERSION__,
-            commit: __APP_COMMIT__,
-            slicerTarget: store.slicerTarget,
-            layerHeightMm: store.layerHeightMm,
-            mixSublayers: store.mixSublayers,
-            changeSeconds: store.changeSecondsCustom ? store.changeSeconds : null,
-            modelKind: store.modelKind,
-            stickerCount: store.stickers.length,
-            adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
-            reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,
-            filamentCount: store.filaments.length,
-            unusedFilamentCount,
-            userAgent: navigator.userAgent,
-            webSerial: isWebSerialSupported(),
-            googleFonts,
-            hiddenSlicers,
-            desktop: !!desktopBridge(),
-            offlineCopy: !!navigator.serviceWorker?.controller,
-            location: window.location.origin + window.location.pathname,
-          })}
-          target="_blank"
-          rel="noreferrer"
-          title="Opens a new GitHub issue with diagnostics filled in. Nothing is sent until you submit it."
-        >
-          Report a bug
-        </a>
-        {' · '}
-        <a href="https://buymeacoffee.com/_cristiana" target="_blank" rel="noreferrer">
-          Buy me a coffee
-        </a>
-        {' · '}
-        <a
-          href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Notices
-        </a>
-        {' · '}
-        <span className="app-version" title={`Build ${__APP_COMMIT__}`}>
-          v{__APP_VERSION__}
-        </span>
-      </p>
-    </Panel>
   )
 }
 

@@ -59,12 +59,12 @@ test('an example leaves the saved filaments alone, even when the tab closes on i
     ),
   )
   await page.reload()
-  await menuCommand(page, 'File', 'Examples')
+  await menuCommand(page, 'Help', 'Examples')
   await page.locator('dialog[open] li button').first().click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   expect(await names()).toEqual(['My blue', 'My red'])
   // Opening an example over an open one keeps them too.
-  await menuCommand(page, 'File', 'Examples')
+  await menuCommand(page, 'Help', 'Examples')
   await page.locator('dialog[open] li button').first().click()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   await page.waitForTimeout(1_000)
@@ -92,7 +92,7 @@ test('a replacement model that cannot be read leaves the model and stickers', as
 
 test('settings restored while an example is open are kept', async ({ page }) => {
   await openApp(page)
-  await menuCommand(page, 'File', 'Examples')
+  await menuCommand(page, 'Help', 'Examples')
   await page.locator('dialog[open] li button').first().click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   const filaments = [

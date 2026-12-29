@@ -11,6 +11,8 @@ import {
   download,
   loadModel,
   menuCommand,
+  openPrinterSettings,
+  closePrinterSettings,
   openApp,
   placeSticker,
   stickerCount,
@@ -319,12 +321,16 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
 
   // A printer change undoes and redoes like a sticker change.
   const nozzle = page.getByRole('group', { name: 'Nozzle' })
+  const settings = page.getByRole('dialog', { name: 'Printer settings' })
+  await openPrinterSettings(page)
   await nozzle.getByRole('button', { name: '0.6 mm' }).click()
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
+  await settings.getByRole('button', { name: 'Close' }).click()
+  const row = page.getByRole('button', { name: /^Nozzle/ })
   await menuCommand(page, 'Edit', 'Undo')
-  await expect(nozzle.getByRole('button', { name: '0.4 mm' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(row).toContainText('0.4 mm')
   await menuCommand(page, 'Edit', 'Redo')
-  await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(row).toContainText('0.6 mm')
   expect(errors).toEqual([])
 })
 
@@ -379,7 +385,9 @@ test('Snapmaker Orca 3MF lists the physical filaments and numbers mixes after th
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
+  await openPrinterSettings(page)
   await page.getByRole('button', { name: 'Snapmaker Orca', exact: true }).click()
+  await closePrinterSettings(page)
   await placeSticker(page)
 
   const threeMf = await download(page, /^Download 3MF for Snapmaker Orca/)
@@ -465,6 +473,7 @@ test("picking a printer switches to its maker's slicer, and the printer stays on
 }) => {
   const errors = watchErrors(page)
   await openApp(page)
+  await openPrinterSettings(page)
   const printerMenu = page.locator('#export-printer')
   // The Printer menu is a combo box: type to filter, then click the printer.
   const pick = async (search: string, label?: string) => {
@@ -573,7 +582,7 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await menuCommand(page, 'Edit', 'Undo')
   expect(await stickerCount(page)).toBe(1)
 
-  // Keyboard: ↓ opens Edit at its first item, → moves to Filaments, Esc closes it
+  // Keyboard: ↓ opens Edit at its first item, → moves to View, Esc closes it
   // without leaving anything else (Delete in a menu must not delete the sticker).
   await edit.focus()
   await page.keyboard.press('ArrowDown')
@@ -581,10 +590,10 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.keyboard.press('Delete')
   expect(await stickerCount(page)).toBe(1)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('menu', { name: 'Filaments' })).toBeVisible()
+  await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(page.getByRole('menuitem', { name: 'Filaments', exact: true })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'View', exact: true })).toBeFocused()
 
   // View › Dark sets the theme; a click outside closes an open menu.
   await page.getByRole('menuitem', { name: 'View', exact: true }).click()
@@ -631,6 +640,7 @@ test('Preferences can turn Google Fonts off for text stickers', async ({ page })
 test('hiding a slicer in Preferences, and picking a printer that uses it', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
+  await openPrinterSettings(page)
   const printerMenu = page.locator('#export-printer')
   const pick = async (search: string, label: string) => {
     await printerMenu.click()
@@ -646,11 +656,13 @@ test('hiding a slicer in Preferences, and picking a printer that uses it', async
   const chip = (name: string) => slicers.getByRole('button', { name, exact: true })
 
   // Hide Bambu Studio and PrusaSlicer; their chips go.
+  await closePrinterSettings(page)
   await menuCommand(page, 'File', 'Preferences')
   const prefs = page.getByRole('dialog', { name: 'Preferences' })
   await prefs.getByRole('checkbox', { name: 'Bambu Studio' }).uncheck()
   await prefs.getByRole('checkbox', { name: 'PrusaSlicer' }).uncheck()
   await prefs.getByRole('button', { name: 'Done' }).click()
+  await openPrinterSettings(page)
   await expect(chip('Bambu')).toHaveCount(0)
   await expect(chip('Prusa')).toHaveCount(0)
   await expect(chip('Orca')).toHaveAttribute('aria-pressed', 'true')
@@ -675,6 +687,7 @@ test('hiding a slicer in Preferences, and picking a printer that uses it', async
   await ask.getByRole('button', { name: 'Turn on Bambu Studio' }).click()
   await expect(chip('Bambu')).toHaveAttribute('aria-pressed', 'true')
   await expect(printerMenu).toHaveValue('Bambu A1 mini')
+  await closePrinterSettings(page)
   await menuCommand(page, 'File', 'Preferences')
   await expect(prefs.getByRole('checkbox', { name: 'Bambu Studio' })).toBeChecked()
   await expect(prefs.getByRole('checkbox', { name: 'PrusaSlicer' })).not.toBeChecked()
@@ -714,5 +727,89 @@ test('View › Print preview shows the nozzle and layer height, and excludes Ful
   await expect(banner).toBeVisible()
   await toggleView(page, 'Print preview')
   await expect(banner).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the Printer menu saves, checks and loads printers', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const menuItem = async (submenu: string, name: string) => {
+    await page.getByRole('menuitem', { name: 'Printer', exact: true }).click()
+    await page.getByRole('menuitem', { name: submenu }).click()
+    return page.getByRole('menu', { name: submenu }).getByRole('menuitemcheckbox', { name })
+  }
+  const nozzle = page.getByRole('button', { name: /^Nozzle/ })
+
+  await menuCommand(page, 'Printer', 'Save current')
+  const save = page.getByRole('dialog', { name: 'Save current printer' })
+  await save.getByRole('textbox', { name: 'Saved printer name' }).fill('Workshop')
+  await save.getByRole('button', { name: 'Save' }).click()
+  await expect(save).toBeHidden()
+  await expect(await menuItem('Saved printers', 'Workshop')).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  await (await menuItem('Nozzle size', '0.6 mm')).click()
+  await expect(nozzle).toContainText('0.6 mm')
+  const saved = await menuItem('Saved printers', 'Workshop')
+  await expect(saved).toHaveAttribute('aria-checked', 'false')
+  await saved.click()
+  await expect(nozzle).toContainText('0.4 mm')
+
+  // By keyboard: into a submenu and back out.
+  await page.getByRole('menuitem', { name: 'Printer', exact: true }).press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Workshop' })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('menuitem', { name: 'Saved printers' })).toBeFocused()
+  await page.keyboard.press('Escape')
+
+  await menuCommand(page, 'Printer', 'Create custom printer')
+  const custom = page.getByRole('dialog', { name: 'Add custom printer' })
+  await custom.getByRole('textbox', { name: 'Name' }).fill('Homemade')
+  // Room for the three starter filaments, so nothing asks to remove any.
+  await custom.getByRole('spinbutton', { name: 'Filaments' }).fill('4')
+  await custom.getByRole('button', { name: 'Save' }).click()
+  await expect(custom).toBeHidden()
+  await expect(page.getByRole('button', { name: /^Printer Homemade/ })).toBeVisible()
+  // It opens again after being saved.
+  await menuCommand(page, 'Printer', 'Create custom printer')
+  await custom.getByRole('button', { name: 'Cancel' }).click()
+  await expect(custom).toBeHidden()
+
+  await menuCommand(page, 'Printer', 'Select printer model')
+  const model = page.getByRole('dialog', { name: 'Select printer model' })
+  await model.getByRole('combobox', { name: 'Printer' }).click()
+  await model.getByRole('combobox', { name: 'Printer' }).fill('x1 carbon')
+  await model.getByRole('option').first().click()
+  await model.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('button', { name: /^Slicer/ })).toContainText('Bambu Studio')
+
+  await menuCommand(page, 'Printer', 'Layer height')
+  const layer = page.getByRole('dialog', { name: 'Layer height' })
+  await layer.getByRole('spinbutton', { name: 'Layer height (mm)' }).fill('0.12')
+  await layer.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('button', { name: /^Layer height/ })).toContainText('0.12 mm')
+  expect(errors).toEqual([])
+})
+
+test('File › Export… downloads without the print orientation controls', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  await menuCommand(page, 'File', 'Export')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  await expect(dialog.getByTestId('change-estimate')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Auto orient' })).toHaveCount(0)
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: /^Download 3MF/ }).click(),
+  ])
+  expect(file.suggestedFilename()).toMatch(/\.3mf$/)
+  await expect(dialog.getByRole('status')).toContainText('3MF for')
+  await page.screenshot({ path: test.info().outputPath('export-dialog.png') })
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toBeHidden()
   expect(errors).toEqual([])
 })

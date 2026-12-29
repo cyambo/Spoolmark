@@ -18,8 +18,10 @@ import {
   SetupDialog,
   Tour,
 } from './components/lazyParts'
+import { ExportDialog } from './components/ExportDialog'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
+import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
 import { openModelOrProject } from './components/appActions'
@@ -198,6 +200,9 @@ export default function App() {
     setHelpOpen(true)
   }, [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
+  const [systemOpen, setSystemOpen] = useState(false)
+  const openSystem = useCallback(() => setSystemOpen(true), [])
+  const closeSystem = useCallback(() => setSystemOpen(false), [])
   const td1 = useTd1Scan(store)
   const tags = useTagScan(store)
   // The My filaments window, over the 3D view (which stays loaded under it).
@@ -225,6 +230,7 @@ export default function App() {
   const closeTour = useCallback(() => setTourOpen(false), [])
   const [preferencesOpen, setPreferencesOpen] = useState(false)
   const openPreferences = useCallback(() => setPreferencesOpen(true), [])
+  const [exportOpen, setExportOpen] = useState(false)
   const closePreferences = useCallback(() => setPreferencesOpen(false), [])
   const [galleryOpen, setGalleryOpen] = useState(false)
   const openGallery = useCallback(() => setGalleryOpen(true), [])
@@ -236,6 +242,9 @@ export default function App() {
   useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
   useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
+  const [printerDialog, setPrinterDialog] = useState<PrinterDialogId | null>(null)
+  const openPrinterSettings = useCallback(() => setPrinterDialog('settings'), [])
+  const closePrinterDialog = useCallback(() => setPrinterDialog(null), [])
   const [setupOpen, setSetupOpen] = useState(false)
   // The dialogs load the first time they open (see lazyLoaders.ts).
   const helpLoaded = useOpenedOnce(helpOpen)
@@ -565,8 +574,11 @@ export default function App() {
             onStartSetup={startSetup}
             onOpenExamples={openGallery}
             onOpenPreferences={openPreferences}
+            onOpenExport={() => setExportOpen(true)}
             onOpenLibrary={openLibrary}
             onOpenFilaments={setFilamentWindow}
+            onOpenSystem={openSystem}
+            onOpenPrinter={setPrinterDialog}
           />
         }
       />
@@ -588,16 +600,30 @@ export default function App() {
         onHelp={openHelp}
       />
       <ProjectSyncDialog store={store} />
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        store={store}
+        geometry={geometry}
+        objectFilament={objectFilament}
+      />
+      <PrinterDialogs
+        open={printerDialog}
+        store={store}
+        geometry={geometry}
+        onClose={closePrinterDialog}
+      />
       <Sidebar
         store={store}
         td1={td1}
         tags={tags}
         onAddFilament={openAddFilament}
+        onOpenPrinterSettings={openPrinterSettings}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
-        themePreference={theme.preference}
-        onThemePreference={theme.setPreference}
+        systemOpen={systemOpen}
+        onCloseSystem={closeSystem}
       />
       {exampleSession.example?.id === DEMO_EXAMPLE_ID && !demoHintClosed ? (
         <DemoHint
