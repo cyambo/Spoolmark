@@ -3,8 +3,6 @@ import type { AppStore } from '../hooks/useAppStore'
 import {
   useGoogleFontsAllowed,
   useHiddenSlicers,
-  useTagReaderEnabled,
-  useTd1sEnabled,
 } from '../hooks/usePreferences'
 import { bugReportUrl } from '../lib/bugReport'
 import { desktopBridge } from '../lib/desktopMenu'
@@ -36,8 +34,6 @@ export function SystemDialog({
   const titleId = useId()
   const googleFonts = useGoogleFontsAllowed()
   const hiddenSlicers = useHiddenSlicers()
-  const td1s = useTd1sEnabled()
-  const tagReader = useTagReaderEnabled()
 
   useEffect(() => {
     const d = ref.current
@@ -124,8 +120,6 @@ export function SystemDialog({
               unusedFilamentCount,
               userAgent: navigator.userAgent,
               webSerial: isWebSerialSupported(),
-              td1s,
-              tagReader,
               googleFonts,
               hiddenSlicers,
               desktop: !!desktopBridge(),

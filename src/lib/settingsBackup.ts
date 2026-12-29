@@ -49,12 +49,6 @@ import {
   isThemePreference,
   setGoogleFontsAllowed,
   setHiddenSlicers,
-  setTagReaderEnabled,
-  setTd1sEnabled,
-  TAG_READER_KEY,
-  tagReaderEnabled,
-  TD1S_KEY,
-  td1sEnabled,
   THEME_KEY,
   themePreference,
   type ThemePreference,
@@ -94,8 +88,8 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '1.1'
-const SETTINGS_MAJOR = 1
+export const SETTINGS_VERSION = '2.0'
+const SETTINGS_MAJOR = 2
 
 export const SETTINGS_MIME = 'application/json'
 /** What Restore settings… offers to open. */
@@ -112,8 +106,6 @@ export type BackupPreferences = {
   googleFonts: boolean
   /** Slicers hidden from the Printer panel; never all of them. */
   hiddenSlicers: SlicerTarget[]
-  td1s: boolean
-  tagReader: boolean
   stampGrouping: StampGrouping
   /** USB ids of the NFC tag reader last picked, so scans find it without asking; null = none. */
   tagReaderPort: UsbPortIds | null
@@ -199,8 +191,6 @@ export const BACKED_UP_KEYS: readonly string[] = [
   THEME_KEY,
   GOOGLE_FONTS_KEY,
   HIDDEN_SLICERS_KEY,
-  TD1S_KEY,
-  TAG_READER_KEY,
   STAMP_GROUP_KEY,
   TAG_READER_PORT_KEY,
   IMAGE_PRESETS_KEY,
@@ -235,8 +225,6 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
       theme: themePreference(storage),
       googleFonts: googleFontsAllowed(prefStorage),
       hiddenSlicers: [...hiddenSlicers(prefStorage)],
-      td1s: td1sEnabled(prefStorage),
-      tagReader: tagReaderEnabled(prefStorage),
       stampGrouping: loadStampGrouping(storage),
       tagReaderPort: parseJson(storage.getItem(TAG_READER_PORT_KEY), sanitizePortIds),
       imagePresets: loadImagePresets(storage),
@@ -355,7 +343,9 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
   if (Number(m[1]) > SETTINGS_MAJOR) {
     throw new Error(`This settings backup needs a newer version of Spoolmark (format ${value.version})`)
   }
-  if (Number(m[1]) !== SETTINGS_MAJOR) throw new Error(`Unsupported settings backup version: ${value.version}`)
+  // 1.x differs only in td1s and tagReader, the switches that showed the scan
+  // buttons. The buttons always show now, so reading past them migrates it.
+  if (Number(m[1]) < 1) throw new Error(`Unsupported settings backup version: ${value.version}`)
 
   const backup: SettingsBackup = {}
   const prefs = groupOf(value, 'preferences')
@@ -368,8 +358,6 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
       // Hiding every slicer would leave nothing to export for.
       if (list.length < SLICER_TARGETS.length) p.hiddenSlicers = list
     }
-    if (typeof prefs.td1s === 'boolean') p.td1s = prefs.td1s
-    if (typeof prefs.tagReader === 'boolean') p.tagReader = prefs.tagReader
     if (isStampGrouping(prefs.stampGrouping)) p.stampGrouping = prefs.stampGrouping
     if (prefs.tagReaderPort === null) p.tagReaderPort = null
     else if (sanitizePortIds(prefs.tagReaderPort)) p.tagReaderPort = sanitizePortIds(prefs.tagReaderPort)
@@ -484,8 +472,6 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
     if (b.hiddenSlicers && !sameList(a.hiddenSlicers, b.hiddenSlicers)) {
       c.push(`Hidden slicers: ${slicerList(a.hiddenSlicers)} → ${slicerList(b.hiddenSlicers)}`)
     }
-    change(c, 'Use a TD-1S scanner', a.td1s, b.td1s, onOff)
-    change(c, 'Use an NFC tag reader', a.tagReader, b.tagReader, onOff)
     change(c, 'After stamping copies', a.stampGrouping, b.stampGrouping, stampName)
     if (b.tagReaderPort !== undefined && !sameJson(a.tagReaderPort, b.tagReaderPort)) {
       c.push(`NFC tag reader's USB port: ${a.tagReaderPort ? 'remembered' : 'none'} → ${b.tagReaderPort ? 'the backup’s reader' : 'none'}`)
@@ -646,8 +632,6 @@ export function pickGroups(backup: SettingsBackup, groups: ReadonlySet<SettingsG
 export function applyBrowserPreferences(p: Partial<BackupPreferences>, storage?: Storage | null) {
   if (p.googleFonts !== undefined) setGoogleFontsAllowed(p.googleFonts, storage)
   if (p.hiddenSlicers !== undefined) setHiddenSlicers(p.hiddenSlicers, storage)
-  if (p.td1s !== undefined) setTd1sEnabled(p.td1s, storage)
-  if (p.tagReader !== undefined) setTagReaderEnabled(p.tagReader, storage)
   if (p.tagReaderPort !== undefined) {
     writeItem(storage, TAG_READER_PORT_KEY, p.tagReaderPort ? JSON.stringify(p.tagReaderPort) : null)
   }

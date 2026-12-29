@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
-import { useGoogleFontsAllowed, useTagReaderEnabled, useTd1sEnabled } from '../hooks/usePreferences'
-import { isWebSerialSupported } from '../lib/td1s'
+import { useGoogleFontsAllowed } from '../hooks/usePreferences'
 import { resolveObjectFilament } from '../lib/objectFilament'
-import { setGoogleFontsAllowed, setTagReaderEnabled, setTd1sEnabled } from '../lib/preferences'
+import { setGoogleFontsAllowed } from '../lib/preferences'
 import { FilamentSettings } from './sidebar/FilamentsPanel'
 import { PrinterSettings } from './sidebar/PrinterPanel'
-import type { OpenHelp } from './sidebar/ui'
 import { onDialogClosed } from './onDialogClosed'
 
 /** What to do once the setup closes. */
@@ -25,7 +23,7 @@ const TITLES: Record<StepId, string> = {
 
 /**
  * First-visit setup, between the welcome notice and the tour: the printer and
- * slicer, the filaments (and whether the user has a TD-1S), whether Google Fonts may be used, and where to
+ * slicer, the filaments, whether Google Fonts may be used, and where to
  * start. Each step shows the same controls as its panel, so nothing here is
  * a separate setting, and every step can be skipped and changed later.
  */
@@ -33,13 +31,14 @@ export function SetupDialog({
   open,
   store,
   geometry,
-  onHelp,
+  onAddFilament,
   onClose,
 }: {
   open: boolean
   store: AppStore
   geometry: THREE.BufferGeometry | null
-  onHelp: OpenHelp
+  /** Opens the Add filament window, over this one. */
+  onAddFilament: () => void
   /** Called once when the setup closes, with where to go next. */
   onClose: (next: SetupNext) => void
 }) {
@@ -119,26 +118,23 @@ export function SetupDialog({
                 <p className="setup-lead">
                   Set these to the spools you have. Sticker colors are mixed from them, so the
                   preview only looks like your print once they match. Choose the{' '}
-                  <strong>object filament</strong> the model prints in, and add the others from{' '}
-                  <strong>Browse FilamentColors…</strong>, your <strong>My filaments</strong> or by
-                  hand.
+                  <strong>object filament</strong> the model prints in, and add the others with{' '}
+                  <strong>Add filament…</strong>: by hand, from <strong>Browse FilamentColors…</strong>{' '}
+                  or from your <strong>My filaments</strong>.
                 </p>
                 <FilamentSettings
                   store={store}
                   objectFilament={objectFilament}
                   unusedIds={[]}
-                  onHelp={onHelp}
+                  onAddFilament={onAddFilament}
                 />
-                <Td1sChoice />
-                <TagReaderChoice />
               </>
             )}
             {step === 'fonts' && <FontsStep />}
             {step === 'start' && (
               <>
                 <p className="setup-lead">
-                  Everything here is in the Printer and Filaments panels, and the TD-1S scanner and
-                  Google Fonts are in <strong>Preferences…</strong> (File menu), so you can change it
+                  Everything here is in the Printer and Filaments panels, and Google Fonts is in <strong>Preferences…</strong> (File menu), so you can change it
                   any time. Where would you like
                   to start?
                 </p>
@@ -185,50 +181,6 @@ export function SetupDialog({
         </div>
       ) : null}
     </dialog>
-  )
-}
-
-/**
- * Whether the user has a TD-1S: the same switch as Use a TD-1S scanner in
- * Preferences. Ticking it shows Scan with TD-1 (USB) in the Filaments panel.
- */
-function Td1sChoice() {
-  const enabled = useTd1sEnabled()
-  return (
-    <label className="setup-choice">
-      <input type="checkbox" checked={enabled} onChange={(e) => setTd1sEnabled(e.target.checked)} />
-      <span>
-        <strong>I have a TD-1S scanner</strong>
-        <span className="hint">
-          Shows <strong>Scan with TD-1 (USB)</strong> in the Filaments panel, to read a spool's
-          color and TD over USB.
-          {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
-          Preferences (File menu) can change it later.
-        </span>
-      </span>
-    </label>
-  )
-}
-
-/**
- * Whether the user has an NFC tag reader: the same switch as Use an NFC tag
- * reader in Preferences. Ticking it shows Scan tag (USB) beside the TD-1 buttons.
- */
-function TagReaderChoice() {
-  const enabled = useTagReaderEnabled()
-  return (
-    <label className="setup-choice">
-      <input type="checkbox" checked={enabled} onChange={(e) => setTagReaderEnabled(e.target.checked)} />
-      <span>
-        <strong>I have an NFC tag reader</strong>
-        <span className="hint">
-          Shows <strong>Scan tag (USB)</strong> in the Filaments panel, to read a spool's tag
-          (OpenSpool, TigerTag or Bambu Lab) with a PN532 reader.
-          {isWebSerialSupported() ? '' : ' Scanning needs Chrome or Edge on a desktop computer.'}{' '}
-          Preferences (File menu) can change it later.
-        </span>
-      </span>
-    </label>
   )
 }
 

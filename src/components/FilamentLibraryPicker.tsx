@@ -23,6 +23,8 @@ type Props = {
   onStatus?: (message: string) => void
   /** Label of each row's button (default Add). */
   addLabel?: string
+  /** Show the library at once, without the button that opens it. */
+  inline?: boolean
 }
 
 const PAGE = 40
@@ -39,11 +41,12 @@ function familyHint(filamentType: string): string {
     : ` (${fam})`
 }
 
-export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, addLabel = 'Add' }: Props) {
+export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, addLabel = 'Add', inline }: Props) {
   const searchId = useId()
   const brandId = useId()
   const familyId = useId()
-  const [open, setOpen] = useState(false)
+  const [toggled, setOpen] = useState(false)
+  const open = inline || toggled
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState('')
   const [family, setFamily] = useState<MaterialFamily | ''>('')
@@ -122,19 +125,21 @@ export function FilamentLibraryPicker({ disabled, addedIds, onAdd, onStatus, add
 
   return (
     <div className="filament-library">
-      <button
-        type="button"
-        className="btn secondary"
-        disabled={disabled}
-        onClick={() => {
-          // Opening again after a failed load retries it from a clean state.
-          setError(null)
-          setOpen((v) => !v)
-        }}
-        aria-expanded={open}
-      >
-        {open ? 'Hide FilamentColors library' : 'Browse FilamentColors…'}
-      </button>
+      {!inline && (
+        <button
+          type="button"
+          className="btn secondary"
+          disabled={disabled}
+          onClick={() => {
+            // Opening again after a failed load retries it from a clean state.
+            setError(null)
+            setOpen((v) => !v)
+          }}
+          aria-expanded={open}
+        >
+          {open ? 'Hide FilamentColors library' : 'Browse FilamentColors…'}
+        </button>
+      )}
 
       {open && (
         <div className="filament-library-panel">

@@ -441,7 +441,8 @@ test('opening a project asks to save filaments that are not in My filaments', as
   await dialog.getByRole('button', { name: 'Save to My filaments' }).click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   await expect(page.getByLabel('Filament name').first()).toHaveValue('White')
-  await expect(page.getByRole('button', { name: 'My filaments (1)…' })).toBeVisible()
+  await menuCommand(page, 'Filaments', 'My filaments…')
+  await expect(page.getByRole('dialog', { name: 'My filaments' }).locator('.my-filament-list > li')).toHaveCount(1)
 
   expect(errors).toEqual([])
 })

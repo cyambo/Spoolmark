@@ -6,7 +6,8 @@ import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { ExportPanel } from './sidebar/ExportPanel'
-import { FilamentsPanel } from './sidebar/FilamentsPanel'
+import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
+import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
@@ -47,14 +48,15 @@ export function Sidebar({
   onCloseSystem,
   td1,
   tags,
-  onManageLibrary,
+  onAddFilament,
   onOpenPrinterSettings,
 }: {
   store: AppStore
   /** The app's scanners, shared with the My filaments window. */
   td1: Td1Scan
   tags: TagScan
-  onManageLibrary: () => void
+  /** Opens the Add filament window. */
+  onAddFilament: () => void
   onOpenPrinterSettings: () => void
   /** Whether the open project is saved in this browser. */
   autosave: AutosaveState
@@ -118,17 +120,16 @@ export function Sidebar({
         <FilamentsPanel
           store={store}
           objectFilament={objectFilament}
-          td1={td1}
-          tags={tags}
           unusedIds={unusedFilaments}
           onHelp={onOpenHelp}
-          onManageLibrary={onManageLibrary}
+          onAddFilament={onAddFilament}
         />
+        <ImportedFilamentDialog store={store} td1={td1} materialListId={MATERIAL_LIST_ID} />
         <ScannedTagDialog
           libraryOnly={tags.libraryOnly}
           scanned={tags.scanned}
           myFilaments={store.myFilaments}
-          materialListId="filament-material-suggestions"
+          materialListId={MATERIAL_LIST_ID}
           onAdd={tags.add}
           onClose={tags.close}
         />

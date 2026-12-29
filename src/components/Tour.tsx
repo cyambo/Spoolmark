@@ -45,7 +45,7 @@ const STEPS: Step[] = [
         <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
         are in Edit, <strong>Full color</strong> in View switches the stickers between the
         filament preview and their own colors, and <strong>Preferences…</strong> in File sets the
-        slicers you use, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
+        slicers you use and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
       </p>
     ),
   },
@@ -72,13 +72,12 @@ const STEPS: Step[] = [
         <strong>object filament</strong> the model prints in. Sticker colors are mixed from these
         filaments, so the preview only looks like your print once they match (until then a note
         here and in the Stickers panel reminds you). The panel shows how many your
-        printer's <strong>Filament setup</strong> holds. Click <strong>☆</strong> to keep a spool
-        in <strong>My filaments</strong> and add it to any project later; its{' '}
-        <strong>Export…</strong> and <strong>Import…</strong> move your spools to another browser
-        or share them as a file, and <strong>Manage My filaments…</strong> opens them as a table to
-        sort and edit; <strong>Suggest filaments…</strong> picks the spools that suit your
-        stickers. <strong>Scan tag (USB)</strong> adds a spool from its NFC tag
-        (turn on the reader in Preferences). A filament that nothing prints with is tagged{' '}
+        printer's <strong>Filament setup</strong> holds. <strong>Add filament…</strong> adds a spool by hand or from a TD-1 or tag scan, and the <strong>Filaments</strong> menu has the rest. Click <strong>☆</strong> to keep a spool
+        in <strong>My filaments</strong> and add it to any project later: that menu's{' '}
+        <strong>Export filaments…</strong> and <strong>Import filaments…</strong> move your spools to
+        another browser or share them as a file, <strong>Manage My filaments…</strong> opens them as
+        a table to sort and edit, and <strong>Suggest My Filaments…</strong> picks the spools that
+        suit your stickers. A filament that nothing prints with is tagged{' '}
         <strong>Not used</strong>, so you can free its slot.
       </p>
     ),
