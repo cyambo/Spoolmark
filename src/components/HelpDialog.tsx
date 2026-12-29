@@ -138,7 +138,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             <strong>Set up</strong> (at the top of this screen) asks for your printer and slicer,
-            your filaments, whether you have a TD-1S scanner or an NFC tag reader and whether Google Fonts may be used, one step at a time, with the same
+            your filaments and whether Google Fonts may be used, one step at a time, with the same
             controls as the Printer and Filaments panels. It doesn't open by itself: the first-visit
             welcome leads to a demo or your own model first, so open it here before you rely on the
             preview matching your print. <strong>Next</strong> going on from the filaments step counts them as
@@ -221,11 +221,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong> and{' '}
-            <strong>Help</strong> menus float at the top left of the view. File opens and saves
+            The <strong>File</strong>, <strong>Edit</strong>, <strong>Filaments</strong>,{' '}
+            <strong>View</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects and has <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
-            shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
+            shortcuts; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
+            filaments topics); View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Source code</strong> and{' '}
             <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
@@ -319,8 +320,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             all three settings stay in the sticker's Color section.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
             name, color and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>{' '}
-            (with <strong>Use a TD-1S scanner</strong> on in Preferences), <strong>Scan tag (USB)</strong>{' '}
-            (with <strong>Use an NFC tag reader</strong> on), pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
+            <strong>Scan tag (USB)</strong>, pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
             It goes into the Filaments panel and the
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
@@ -329,7 +329,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
             means the sticker will print but won't look like the picture: add a filament nearer to
             them. The sticker's Color section shows the same note. Once My filaments has a spool, the
-            note has a <strong>Suggest filaments…</strong> button (see My filaments); from Choose
+            note has a <strong>Suggest My Filaments…</strong> button (see My filaments); from Choose
             colors it counts the image you are adding.
           </li>
           <li>
@@ -551,9 +551,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             A sticker that prints in one color shows <strong>Sticker color</strong> with a{' '}
             <strong>Change color…</strong> button. Pick one of your filaments, use{' '}
-            <strong>Scan with TD-1 (USB)</strong> to scan a spool (with the TD-1S turned on in
-            Preferences), <strong>Scan tag (USB)</strong> to read its NFC tag (with the tag reader
-            turned on), or <strong>Use</strong> one from
+            <strong>Scan with TD-1 (USB)</strong> to scan a spool, <strong>Scan tag (USB)</strong> to read its NFC tag, or <strong>Use</strong> one from
             My filaments or the FilamentColors library; scanned and library filaments are added to
             your list. The
             whole sticker then prints in that filament, and the Colors list is hidden.{' '}
@@ -671,11 +669,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             time; scroll it for the rest.
           </li>
           <li>
-            Add filaments by color, with a <strong>TD-1S</strong> over USB (Chrome or Edge on
-            desktop; tick <strong>Use a TD-1S scanner</strong> in <strong>Preferences…</strong>, or{' '}
-            <strong>I have a TD-1S scanner</strong> in the setup, to show its button), from a spool's NFC
-            tag with <strong>Scan tag (USB)</strong> (tick <strong>Use an NFC tag reader</strong> in
-            Preferences; see <strong>Scan tag</strong> under My filaments), or with <strong>Browse FilamentColors…</strong>. TD values marked{' '}
+            <strong>Add filament…</strong>, in this panel or the <strong>Filaments</strong> menu, opens a
+            window to add one by color: type a name, color and TD and press <strong>Add</strong>, or use a{' '}
+            <strong>TD-1S</strong> over USB (Chrome or Edge on
+            desktop), from a spool's NFC
+            tag with <strong>Scan tag (USB)</strong> (see <strong>Scan tag</strong> under My filaments). The window's{' '}
+            <strong>My filaments…</strong> and <strong>Browse FilamentColors…</strong> buttons (also in
+            the Filaments menu) add a saved spool or a measured color instead. TD values marked{' '}
             <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
             color and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
             opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
@@ -687,7 +687,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Click <strong>☆</strong> on a filament to keep it in <strong>My filaments</strong>,
             your own library of spools, and add it to other projects later.{' '}
-            <strong>Suggest filaments…</strong> picks the saved spools that suit your stickers. See{' '}
+            <strong>Suggest My Filaments…</strong> in the Filaments menu picks the saved spools that suit
+            your stickers. See{' '}
             <strong>My filaments</strong> in the help topics.
           </li>
           <li>
@@ -739,7 +740,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>The My filaments window</dt>
           <dd>
-            <strong>Manage My filaments…</strong> (in the Filaments panel and the View menu) opens
+            <strong>Manage My filaments…</strong> (in the Filaments menu) opens
             your spools as a table over the 3D view. <strong>Back to model</strong> or Esc closes
             it. Click a heading to sort; search, or filter by brand, material, <strong>No TD</strong>,{' '}
             <strong>Possible duplicates</strong> (names that differ only by a number, or the same
@@ -761,7 +762,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             from <strong>Browse FilamentColors…</strong>, <strong>Import…</strong> a file, or scan.{' '}
             <strong>Scan with TD-1 (USB)</strong> fills the fields for you to check and{' '}
             <strong>Save</strong>; <strong>Scan tag (USB)</strong> saves the spool without adding it
-            to the project. The scan buttons show when turned on in Preferences.
+            to the project. The scan buttons need Chrome or Edge on a computer.
           </dd>
           <dt>Spools your project uses</dt>
           <dd>
@@ -780,7 +781,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Adding to a project</dt>
           <dd>
-            Open <strong>My filaments (…)</strong> in the Filaments panel and click{' '}
+            Choose <strong>My filaments…</strong> in the Filaments menu (or in{' '}
+            <strong>Add filament…</strong>) and click{' '}
             <strong>Add</strong>; spools already in the project show <strong>Added</strong>. The{' '}
             <strong>Object filament</strong> menu lists your saved spools that aren't in the
             project under a line: choosing one adds it and makes it the object filament. A
@@ -789,10 +791,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Add filament…</strong> in Choose colors. A search box appears once you have
             more than eight.
           </dd>
-          <dt>Suggest filaments</dt>
+          <dt>Suggest My Filaments</dt>
           <dd>
-            <strong>Suggest filaments…</strong> in the Filaments panel (shown once My filaments has
-            a spool) finds the spools, loaded or saved, that print your stickers closest to their images (the starter White, Black and Red only count once you have set up your filaments). Choose
+            <strong>Suggest My Filaments…</strong> in the Filaments menu finds the spools, loaded or saved, that print your stickers closest to their images (the starter White, Black and Red only count once you have set up your filaments). Choose
             how many <strong>Filaments to load, counting those kept</strong>: the object filament
             and any a sticker is set to print in always stay. By default only spools of the object
             filament's material are tried. It shows the set, the average color difference now and
@@ -802,10 +803,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Removing</dt>
           <dd>
-            <strong>×</strong> next to a spool in the My filaments list deletes it from the library.
+            <strong>×</strong> next to a spool in the <strong>My filaments…</strong> window deletes it from the library.
           </dd>
           <dt>Export and import</dt>
           <dd>
+            <strong>Export filaments…</strong> and <strong>Import filaments…</strong> in the Filaments
+            menu open these; the <strong>My filaments…</strong> window has the same buttons.{' '}
             <strong>Export…</strong> downloads <code>my-filaments.json</code>, a filament library
             file with every saved spool and its TD, material and brand, to back it up or move it to
             another browser or computer. <strong>Import…</strong> adds the spools in such a file.
@@ -837,11 +840,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Scan tag</dt>
           <dd>
-            <strong>Scan tag (USB)</strong> sits beside the TD-1 buttons: in the Filaments panel,
-            in <strong>Add filament…</strong> in Choose colors and in a sticker's{' '}
-            <strong>Change color…</strong>. Tick <strong>Use an NFC tag reader</strong> in{' '}
-            <strong>Preferences…</strong> (or <strong>I have an NFC tag reader</strong> in the setup)
-            to show it. It reads the NFC tag on a spool with a PN532 reader plugged in over USB, in
+            <strong>Scan tag (USB)</strong> sits beside the TD-1 buttons: in <strong>Add filament…</strong> (the Filaments panel, menu
+            and Choose colors) and in a sticker's{' '}
+            <strong>Change color…</strong>. It reads the NFC tag on a spool with a PN532 reader plugged in over USB, in
             Chrome or Edge on a computer: OpenSpool and TigerTag tags (NTAG) and Bambu Lab spool
             tags. The first scan asks for the reader's USB port; then hold the tag flat on the
             reader. The <strong>Scanned filament</strong> box shows what the tag says: check the
@@ -1115,10 +1116,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             file.
           </li>
           <li>
-            TD-1S scanning needs Chrome or Edge on desktop and a data USB cable, and{' '}
-            <strong>Use a TD-1S scanner</strong> ticked in <strong>Preferences…</strong> (File
-            menu): it is off until you turn it on, so the scan buttons stay hidden for people
-            without one. Close HueForge if it
+            TD-1S scanning needs Chrome or Edge on desktop and a data USB cable. Close HueForge if it
             has the port open. <strong>Scan with TD-1 (USB)</strong> reuses a paired port only if it
             is a TD-1 (or the port you picked this session); otherwise it asks you to pick one, so
             other USB devices are never opened. If the remembered port won't open, it asks you to
@@ -1130,8 +1128,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Scan tag (USB)</strong> reads a spool's NFC tag in the browser; the tag data is
-            never sent anywhere. It shows with <strong>Use an NFC tag reader</strong> ticked in{' '}
-            <strong>Preferences…</strong>. Like the TD-1 scan, it reuses a paired USB port only when
+            never sent anywhere. Like the TD-1 scan, it reuses a paired USB port only when
             it is clearly the tag reader's (the one you picked); otherwise it asks you to pick one.
           </li>
           <li>

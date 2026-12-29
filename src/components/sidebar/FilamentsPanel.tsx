@@ -1,25 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { isWebSerialSupported } from '../../lib/td1s'
 import { MIN_FILAMENTS, setupShortName } from '../../lib/printerSetups'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { stickerMatchThicknessMm } from '../../lib/stickerFrame'
 import type { Filament } from '../../types'
-import { FilamentLibraryPicker } from '../FilamentLibraryPicker'
 import { Panel, type OpenHelp } from './ui'
 import { useNumericDraft } from './uiState'
-import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './filamentActions'
+import { addMyFilament, parseTd } from './filamentActions'
 import { MATERIAL_SUGGESTIONS } from '../../lib/slicerFilament'
 import { findLoadedFilament, myFilamentState, savedEntry } from '../../lib/myFilaments'
-import { MyFilamentsPicker } from './MyFilaments'
-import { ImportClashDialog } from './ImportClashDialog'
-import { useMyFilamentFiles } from './myFilamentFiles'
-import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
-import type { TagScan } from './tagScanActions'
 import { MAX_FILAMENTS, MAX_MIX_COLORS } from '../../lib/limits'
-import { onDialogClosed } from '../onDialogClosed'
 
-const MATERIAL_LIST_ID = 'filament-material-suggestions'
+export const MATERIAL_LIST_ID = 'filament-material-suggestions'
 
 /** Optional text field: trimmed, empty = unset. */
 function optionalText(text: string): string | undefined {
@@ -180,84 +172,52 @@ function TdInput({
 export function FilamentsPanel({
   store,
   objectFilament,
-  td1,
-  tags,
   unusedIds,
   onHelp,
-  onManageLibrary,
+  onAddFilament,
 }: {
   store: AppStore
   objectFilament: Filament | null
-  /** Opens the My filaments window over the model. */
-  onManageLibrary: () => void
-  /** The app's TD-1 scanner (shared with a sticker's Change color…). */
-  td1: Td1Scan
-  /** The app's NFC tag scanner, used the same way. */
-  tags: TagScan
   /** Filaments neither the model nor any sticker prints with. */
   unusedIds: readonly string[]
   onHelp: OpenHelp
+  /** Opens the Add filament window. */
+  onAddFilament: () => void
 }) {
-  const [suggesting, setSuggesting] = useState(false)
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
       <FilamentSettings
+        setupNote
         store={store}
         objectFilament={objectFilament}
-        td1={td1}
-        tags={tags}
         unusedIds={unusedIds}
-        onHelp={onHelp}
-        onManageLibrary={onManageLibrary}
-        onSuggest={() => setSuggesting(true)}
+        onAddFilament={onAddFilament}
       />
-      {suggesting && (
-        <SuggestFilamentsDialog
-          store={store}
-          objectFilament={objectFilament}
-          onClose={() => setSuggesting(false)}
-          onHelp={onHelp}
-        />
-      )}
     </Panel>
   )
 }
 
 /**
- * The Filaments panel's controls. The first-visit setup shows them too,
- * without the TD-1 and tag scanners (their dialogs belong to the panel's copy) and
- * without the "set these up first" note, which the setup step replaces.
+ * The Filaments panel's controls. The first-visit setup shows them too, without
+ * the "set these up first" note, which the setup step replaces.
  */
 export function FilamentSettings({
   store,
   objectFilament,
-  td1,
-  tags,
   unusedIds,
-  onHelp,
-  onManageLibrary,
-  onSuggest,
+  onAddFilament,
+  setupNote = false,
 }: {
   store: AppStore
   objectFilament: Filament | null
-  /** Opens the My filaments window; left out where it can't open (setup). */
-  onManageLibrary?: () => void
-  /** Opens Suggest filaments; leave it out to hide the button. */
-  onSuggest?: () => void
-  /** The TD-1 scanner; leave it out to hide scanning. */
-  td1?: Td1Scan
-  /** The NFC tag scanner; leave it out to hide it. */
-  tags?: TagScan
   /** Filaments neither the model nor any sticker prints with. */
   unusedIds: readonly string[]
-  onHelp: OpenHelp
+  /** Opens the Add filament window. */
+  onAddFilament: () => void
+  /** Show the "set these to your spools first" note. */
+  setupNote?: boolean
 }) {
   const listRef = useFilamentListHeight(store.filaments.length)
-  const [manualName, setManualName] = useState('')
-  const [manualColor, setManualColor] = useState('#C45C26')
-  const [manualTd, setManualTd] = useState('')
-  const serialOk = isWebSerialSupported()
-  const files = useMyFilamentFiles(store)
   const unloadedMine = store.myFilaments.filter((m) => !findLoadedFilament(store.filaments, m))
   const full = store.filaments.length >= MAX_FILAMENTS
   const pickObjectFilament = (value: string) => {
@@ -272,37 +232,6 @@ export function FilamentSettings({
     store.setBaseFilamentId(f.id)
     store.setStatus(`Added ${f.name} from My filaments as the object filament`)
   }
-  const scanning = (td1?.scanning ?? false) || (tags?.scanning ?? false)
-  const showTd1 = !!td1 && (td1.enabled || td1.scanning)
-  const showTags = !!tags && (tags.enabled || tags.scanning)
-  const imported = td1?.imported ?? null
-  const setImported = (next: typeof imported) => td1?.setImported(next)
-  const [saveImported, setSaveImported] = useState(false)
-  const importedDialog = useRef<HTMLDialogElement>(null)
-  const closeImported = () => {
-    if (imported && !imported.name.trim()) {
-      store.updateFilament(imported.id, { name: imported.defaultName })
-    }
-    if (imported && saveImported) {
-      const f = store.filaments.find((x) => x.id === imported.id)
-      const name = imported.name.trim() || imported.defaultName
-      if (f) {
-        store.saveToMyFilaments([{ ...f, name }])
-        store.setStatus(`Saved ${name} to My filaments`)
-      }
-    }
-    setImported(null)
-  }
-  useEffect(() => {
-    const d = importedDialog.current
-    if (!d) return
-    if (imported && !d.open) {
-      setSaveImported(false)
-      d.showModal()
-    }
-    else if (!imported && d.open) d.close()
-  }, [imported])
-
   const mixPaletteSize = useMemo(
     () =>
       buildFilamentMixPalette(store.filaments, MAX_MIX_COLORS, {
@@ -312,34 +241,9 @@ export function FilamentSettings({
     [store.filaments, objectFilament, store.selectedSticker],
   )
 
-  const addManual = () => {
-    if (store.filaments.length >= MAX_FILAMENTS) {
-      store.setStatus(`Maximum ${MAX_FILAMENTS} filaments`)
-      return
-    }
-    const name = manualName.trim() || `Filament ${store.filaments.length + 1}`
-    store.addFilament({
-      name,
-      color: manualColor.toUpperCase(),
-      td: parseTd(manualTd),
-      source: 'manual',
-    })
-    setManualName('')
-    setManualTd('')
-    store.setStatus(`Added ${name}`)
-  }
-
-  const scanTd1s = () =>
-    td1?.scan({
-      // The Add row's name and color (TD-0 has no color sensor) are used for the scan.
-      name: manualName,
-      fallbackColor: manualColor,
-      onAdded: () => setManualName(''),
-    })
-
   return (
     <>
-      {td1 && store.filamentsNeedSetup && (
+      {setupNote && store.filamentsNeedSetup && (
         <div className="setup-callout" role="note">
           <p>
             <strong>Set these to your spools first.</strong> Sticker colors are mixed from them,
@@ -347,7 +251,7 @@ export function FilamentSettings({
             White, Black and Red.
           </p>
           <p className="hint">
-            Change a name or color, add filaments below, or load one of your{' '}
+            Change a name or color, use <strong>Add filament…</strong> below, or load one of your{' '}
             <strong>Saved printers</strong>.
           </p>
           <button type="button" className="btn ghost" onClick={() => store.confirmFilaments()}>
@@ -469,232 +373,16 @@ export function FilamentSettings({
         ))}
       </datalist>
 
-      {store.filaments.length < MAX_FILAMENTS && (
-        <div className="row">
-          <input placeholder="Name" value={manualName} onChange={(e) => setManualName(e.target.value)} />
-          <input type="color" value={manualColor} onChange={(e) => setManualColor(e.target.value)} />
-          <input
-            placeholder="TD"
-            value={manualTd}
-            onChange={(e) => setManualTd(e.target.value)}
-            className="td-input"
-          />
-          <button type="button" className="btn" onClick={addManual}>
-            Add
-          </button>
-        </div>
-      )}
-
-      <MyFilamentsPicker
-        entries={store.myFilaments}
-        loaded={store.filaments}
-        disabled={scanning || store.filaments.length >= MAX_FILAMENTS}
-        onAdd={(entry) => void addMyFilament(store, entry)}
-        onHelp={() => onHelp('myfilaments')}
-        manage={{
-          onSaveAll: () => {
-            store.saveToMyFilaments(store.filaments)
-            const n = store.filaments.filter((f) => f.name.trim()).length
-            store.setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
-          },
-          onRemove: (entry) => {
-            store.removeMyFilament(entry.id)
-            store.setStatus(`Removed ${entry.name} from My filaments`)
-          },
-          onExport: () => files.exportList(store.myFilaments),
-          onExportHueForge: () => files.exportHueForge(store.myFilaments),
-          onExportTag: files.exportTag,
-          onImport: files.importFile,
-        }}
-      />
-      {onManageLibrary && (
-        <button type="button" className="btn ghost" onClick={onManageLibrary}>
-          Manage My filaments…
-        </button>
-      )}
-
-      {onSuggest && store.myFilaments.length > 0 && (
-        <button type="button" className="btn secondary" onClick={onSuggest} disabled={scanning}>
-          Suggest filaments…
-        </button>
-      )}
-
-      <ImportClashDialog {...files.clashDialog} />
-
-      <FilamentLibraryPicker
-        disabled={scanning || store.filaments.length >= MAX_FILAMENTS}
-        addedIds={store.filaments.map((f) => f.libraryId)}
-        onAdd={(filament) => void addLibraryFilament(store, filament)}
-        onStatus={(message) => store.setStatus(message)}
-      />
-
-      {(showTd1 || showTags) && (
-        <>
-          {!serialOk && (
-            <p className="hint warn" role="note">
-              Scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
-              devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead
-              {showTags ? ', and for a tagged spool, Import… a tag file in My filaments' : ''}.
-            </p>
-          )}
-          {showTd1 && (
-            <>
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => void scanTd1s()}
-                disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
-                title={serialOk ? undefined : 'TD-1 scanning needs Chrome or Edge on desktop'}
-              >
-                {td1?.scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
-              </button>
-              {td1?.scanning && (
-                <button type="button" className="btn ghost" onClick={td1.cancel}>
-                  Cancel scan
-                </button>
-              )}
-            </>
-          )}
-          {showTags && tags && (
-            <>
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => void tags.scan()}
-                disabled={!serialOk || scanning || store.filaments.length >= MAX_FILAMENTS}
-                title={
-                  serialOk
-                    ? 'Read a spool’s NFC tag (OpenSpool, TigerTag, Bambu Lab) with a PN532 reader'
-                    : 'Scanning tags needs Chrome or Edge on desktop'
-                }
-              >
-                {tags.scanning ? 'Reading tag…' : 'Scan tag (USB)'}
-              </button>
-              {tags.scanning && (
-                <button type="button" className="btn ghost" onClick={tags.cancel}>
-                  Cancel scan
-                </button>
-              )}
-            </>
-          )}
-          {serialOk && showTd1 && (
-            <details className="trouble">
-              <summary>Trouble connecting?</summary>
-              <p className="hint">
-                Spoolmark listens for the TD-1's readings (and sends <code>connect</code> →{' '}
-                <code>P</code> only if it stays silent). The name in the Add row is used for the scan. If
-                Chrome shows <code>TD-1 … Paired</code> with Connect grayed out, Cancel and use{' '}
-                <strong>Scan with TD-1 (USB)</strong> (no dialog). First time, Scan asks for the port:
-                pick <code>cu.usbmodem…</code> → Connect, then <strong>insert filament</strong>. If a
-                remembered port won't open, Scan asks again; if it stays silent, click Scan again to
-                pick another. Close
-                HueForge if it locks the port. Only a port that reports as a TD-1, or one you picked,
-                is reused without asking.
-              </p>
-            </details>
-          )}
-          {serialOk && showTags && (
-            <details className="trouble">
-              <summary>Trouble reading tags?</summary>
-              <p className="hint">
-                <strong>Scan tag (USB)</strong> needs a PN532 reader in its serial (HSU) mode (a
-                switch or jumpers on the board). The first scan asks for its USB port; then hold the
-                tag flat on the reader until the Scanned filament box opens. If no PN532 answers on a
-                port, the next scan asks for the port again. It reads OpenSpool, TigerTag and Bambu
-                Lab tags; Prusa's OpenPrintTag tags need another kind of reader, so Import… their
-                file in My filaments.
-              </p>
-            </details>
-          )}
-        </>
-      )}
-
-      {td1 && (
-        <dialog
-          ref={importedDialog}
-          className="import-dialog"
-          aria-labelledby="import-dialog-title"
-          onClose={onDialogClosed(closeImported)}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeImported()
-          }}
-        >
-          {imported ? (
-            <form method="dialog" className="import-dialog-body">
-              <h2 id="import-dialog-title">Imported filament</h2>
-              <div className="import-dialog-swatch" style={{ background: imported.color }} />
-              <label className="import-dialog-name">
-                <span className="meta">Name</span>
-                <input
-                  type="text"
-                  value={imported.name}
-                  placeholder={imported.defaultName}
-                  autoFocus
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => {
-                    const name = e.target.value
-                    setImported({ ...imported, name })
-                    store.updateFilament(imported.id, { name: name.trim() || imported.defaultName })
-                  }}
-                />
-              </label>
-              <div className="import-dialog-material">
-                <label className="import-dialog-name">
-                  <span className="meta">Material</span>
-                  <input
-                    type="text"
-                    list={MATERIAL_LIST_ID}
-                    placeholder="PLA"
-                    value={imported.material}
-                    onChange={(e) => {
-                      const material = e.target.value
-                      setImported({ ...imported, material })
-                      store.updateFilament(imported.id, { material: optionalText(material) })
-                    }}
-                  />
-                </label>
-                <label className="import-dialog-name">
-                  <span className="meta">Brand</span>
-                  <input
-                    type="text"
-                    placeholder="Generic"
-                    value={imported.brand}
-                    onChange={(e) => {
-                      const brand = e.target.value
-                      setImported({ ...imported, brand })
-                      store.updateFilament(imported.id, { brand: optionalText(brand) })
-                    }}
-                  />
-                </label>
-              </div>
-              <dl className="import-dialog-stats">
-                <div>
-                  <dt>Color</dt>
-                  <dd>{imported.color}</dd>
-                </div>
-                <div>
-                  <dt>TD</dt>
-                  <dd>{imported.td}</dd>
-                </div>
-              </dl>
-              <label className="inline-label filament-library-check">
-                <input
-                  type="checkbox"
-                  checked={saveImported}
-                  onChange={(e) => setSaveImported(e.target.checked)}
-                />
-                Save to My filaments
-              </label>
-              {!imported.hasColor ? (
-                <p className="meta">No color sensor on this unit — color taken from the Add row.</p>
-              ) : null}
-              <button type="submit" className="btn primary wide">
-                OK
-              </button>
-            </form>
-          ) : null}
-        </dialog>
-      )}
+      <button
+        type="button"
+        className="btn secondary"
+        aria-haspopup="dialog"
+        disabled={store.filaments.length >= MAX_FILAMENTS}
+        title={store.filaments.length >= MAX_FILAMENTS ? `Maximum ${MAX_FILAMENTS} filaments` : undefined}
+        onClick={onAddFilament}
+      >
+        Add filament…
+      </button>
     </>
   )
 }

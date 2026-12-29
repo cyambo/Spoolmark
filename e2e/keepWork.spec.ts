@@ -128,7 +128,7 @@ test('importing a saved name with another color asks first', async ({ page }) =>
     ),
   )
   await page.reload()
-  await page.getByRole('button', { name: /^My filaments \(/ }).click()
+  await menuCommand(page, 'Filaments', 'My filaments…')
   const importFile = () =>
     page.getByLabel('Import filaments').setInputFiles({
       name: 'spools.json',
@@ -171,7 +171,7 @@ test('Save all keeps two filaments that share a name', async ({ page }) => {
     ),
   )
   await page.reload()
-  await page.getByRole('button', { name: /^My filaments \(/ }).click()
+  await menuCommand(page, 'Filaments', 'My filaments…')
   await page.getByRole('button', { name: 'Save all' }).click()
   // Both rows show as saved.
   await expect(page.getByRole('button', { name: 'Saved in My filaments · click to remove it' })).toHaveCount(2)
@@ -195,7 +195,7 @@ test('saving an edited filament updates it instead of adding a copy', async ({ p
     )
   await page.getByRole('button', { name: 'Saved in My filaments with other values · click to update it' }).click()
   expect(await saved()).toEqual(['PLA Red 3'])
-  await page.getByRole('button', { name: /^My filaments \(/ }).click()
+  await menuCommand(page, 'Filaments', 'My filaments…')
   await page.getByRole('button', { name: 'Save all' }).click()
   await expect(page.locator('.my-filament-list > li')).toHaveCount(2)
   expect(await saved()).toEqual(['PLA Red 3', 'White -'])

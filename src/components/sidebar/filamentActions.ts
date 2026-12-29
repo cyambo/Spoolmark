@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { useTd1sEnabled } from '../../hooks/usePreferences'
 import {
   acquireTd1sPort,
   getGrantedTd1sPorts,
@@ -70,8 +69,6 @@ export function addMyFilament(store: AppStore, entry: MyFilament): Filament | nu
  */
 export function useTd1Scan(store: AppStore) {
   const [scanning, setScanning] = useState(false)
-  // The scan buttons show only with TD-1S turned on in Preferences or the setup.
-  const enabled = useTd1sEnabled()
   const abortRef = useRef<AbortController | null>(null)
   const [imported, setImported] = useState<ImportedFilament | null>(null)
 
@@ -175,7 +172,6 @@ export function useTd1Scan(store: AppStore) {
   }
 
   return {
-    enabled,
     scanning,
     scan,
     cancel: () => abortRef.current?.abort(),

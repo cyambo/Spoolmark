@@ -433,7 +433,8 @@ test('opening a project asks to save filaments that are not in My filaments', as
   await dialog.getByRole('button', { name: 'Save to My filaments' }).click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   await expect(page.getByLabel('Filament name').first()).toHaveValue('White')
-  await expect(page.getByRole('button', { name: 'My filaments (1)…' })).toBeVisible()
+  await menuCommand(page, 'Filaments', 'My filaments…')
+  await expect(page.getByRole('dialog', { name: 'My filaments' }).locator('.my-filament-list > li')).toHaveCount(1)
 
   expect(errors).toEqual([])
 })
@@ -572,7 +573,7 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await menuCommand(page, 'Edit', 'Undo')
   expect(await stickerCount(page)).toBe(1)
 
-  // Keyboard: ↓ opens Edit at its first item, → moves to View, Esc closes it
+  // Keyboard: ↓ opens Edit at its first item, → moves to Filaments, Esc closes it
   // without leaving anything else (Delete in a menu must not delete the sticker).
   await edit.focus()
   await page.keyboard.press('ArrowDown')
@@ -580,10 +581,10 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.keyboard.press('Delete')
   expect(await stickerCount(page)).toBe(1)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
+  await expect(page.getByRole('menu', { name: 'Filaments' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(page.getByRole('menuitem', { name: 'View', exact: true })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'Filaments', exact: true })).toBeFocused()
 
   // View › Dark sets the theme; a click outside closes an open menu.
   await page.getByRole('menuitem', { name: 'View', exact: true }).click()

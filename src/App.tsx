@@ -32,6 +32,8 @@ import { DEMO_EXAMPLE_ID } from './lib/examples'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
 import { FilamentManager } from './components/FilamentManager'
+import { FilamentWindows } from './components/FilamentWindows'
+import type { FilamentWindow } from './components/filamentWindow'
 import { ProjectSyncDialog } from './components/ProjectSyncDialog'
 import { useTd1Scan } from './components/sidebar/filamentActions'
 import { useTagScan } from './components/sidebar/tagScanActions'
@@ -202,6 +204,9 @@ export default function App() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   const openLibrary = useCallback(() => setLibraryOpen(true), [])
   const closeLibrary = useCallback(() => setLibraryOpen(false), [])
+  // The window a Filaments menu item opened, if any.
+  const [filamentWindow, setFilamentWindow] = useState<FilamentWindow | null>(null)
+  const openAddFilament = useCallback(() => setFilamentWindow('add'), [])
   // Anything that needs the model closes it: placing or moving a sticker,
   // picking a face, or another model.
   const needsView = !!(store.placeMode || store.repositionId || store.facePick)
@@ -561,6 +566,7 @@ export default function App() {
             onOpenExamples={openGallery}
             onOpenPreferences={openPreferences}
             onOpenLibrary={openLibrary}
+            onOpenFilaments={setFilamentWindow}
           />
         }
       />
@@ -573,12 +579,20 @@ export default function App() {
           onHelp={openHelp}
         />
       )}
+      <FilamentWindows
+        open={filamentWindow}
+        onOpen={setFilamentWindow}
+        store={store}
+        td1={td1}
+        tags={tags}
+        onHelp={openHelp}
+      />
       <ProjectSyncDialog store={store} />
       <Sidebar
         store={store}
         td1={td1}
         tags={tags}
-        onManageLibrary={openLibrary}
+        onAddFilament={openAddFilament}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
@@ -637,7 +651,7 @@ export default function App() {
             open={setupOpen}
             store={store}
             geometry={geometry}
-            onHelp={openHelp}
+            onAddFilament={openAddFilament}
             onClose={closeSetup}
           />
         </LazyPart>

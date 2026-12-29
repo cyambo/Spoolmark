@@ -3725,3 +3725,36 @@ button.colour-pick-card:hover {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The windows the Filaments menu opens. */
+.filament-window {
+  width: min(440px, calc(100vw - 2rem));
+}
+
+.filament-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+}
+
+.filament-window-body .filament-library-results {
+  max-height: min(340px, 45vh);
+}
+
+.filament-window-body .filament-library-filters label,
+.filament-window-body .filament-library-panel > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.filament-window-body .filament-library-panel > label.filament-library-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+}

@@ -18,9 +18,6 @@ import {
   GOOGLE_FONTS_KEY,
   HIDDEN_SLICERS_KEY,
   hiddenSlicers,
-  TAG_READER_KEY,
-  TD1S_KEY,
-  td1sEnabled,
   THEME_KEY,
 } from './preferences'
 import { SAVED_PRINTERS_KEY } from './savedPrinters'
@@ -77,7 +74,6 @@ function setUpBrowser(): Storage {
     [THEME_KEY]: 'dark',
     [GOOGLE_FONTS_KEY]: 'off',
     [HIDDEN_SLICERS_KEY]: JSON.stringify(['prusa']),
-    [TD1S_KEY]: 'on',
     [STAMP_GROUP_KEY]: 'merge',
     [SLICER_KEY]: 'bambu',
     [PRINTER_KEY]: JSON.stringify({ bambu: 'custom-1' }),
@@ -110,8 +106,6 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
     theme: 'dark',
     googleFonts: false,
     hiddenSlicers: ['prusa'],
-    td1s: true,
-    tagReader: false,
     stampGrouping: 'merge',
     tagReaderPort: { usbVendorId: 1659, usbProductId: 8963 },
     imagePresets: [{ id: 'ip1', name: 'Beach', adjust: { warmth: 30, fade: 10 } }],
@@ -134,7 +128,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '1.1')
+  assert.equal(file.version, '2.0')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -160,7 +154,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.throws(() => readSettingsFile(new TextEncoder().encode('not json')), /isn’t readable JSON/)
   assert.throws(() => parseSettingsBackup({ format: 'spoolmark-filaments', version: '1.0' }), /Not a Spoolmark settings backup/)
   assert.throws(() => parseSettingsBackup([]), /Not a Spoolmark settings backup/)
-  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '2.0' }), /newer version of Spoolmark/)
+  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '3.0' }), /newer version of Spoolmark/)
   assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: 'one' }), /Unsupported/)
   assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', printer: [] }), /printer is not an object/)
   assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', myFilaments: {} }), /not a list/)
@@ -198,7 +192,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.equal(backup.layout?.seen?.tour, true)
 }
 
-// The schema: 1.0 and 1.1 are closed, later minors may add fields, every group is optional.
+// The schema: 1.0, 1.1 and 2.0 are closed, later minors may add fields, every group is optional.
 {
   const base = { format: SETTINGS_FORMAT, version: '1.0' }
   assert.ok(validate(base), errors())
@@ -211,8 +205,21 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.ok(!validate({ ...base, version: '1.1', preferences: { imagePresets: [{ name: '', adjust: {} }] } }))
   assert.ok(!validate({ ...base, version: '1.1', preferences: { imagePresets: [{ name: 'Hot', adjust: { warmth: 300 } }] } }))
   assert.ok(validate({ ...base, version: '1.2', extra: 1, preferences: { ink: true } }), errors())
+  const switches = { td1s: true, tagReader: false }
+  assert.ok(validate({ ...base, version: '1.1', preferences: switches }), errors())
+  assert.ok(!validate({ ...base, version: '2.0', preferences: switches }), 'the scan switches went in 2.0')
   assert.ok(!validate({ ...base, preferences: { hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'] } }))
   assert.ok(!validate({ ...base, myFilaments: [{ color: '#FFFFFF' }] }))
+}
+
+// A 1.x backup still restores: the removed scan switches are skipped.
+{
+  const { backup } = parseSettingsBackup({
+    format: SETTINGS_FORMAT,
+    version: '1.1',
+    preferences: { theme: 'dark', td1s: true, tagReader: true },
+  })
+  assert.deepEqual(backup.preferences, { theme: 'dark' })
 }
 
 // Restore: what each group would change, from a fresh browser.
@@ -225,9 +232,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.ok(prefs.includes('Theme: Auto → Dark'), prefs.join('\n'))
   assert.ok(prefs.includes('Allow Google Fonts: on → off'))
   assert.ok(prefs.includes('Hidden slicers: none → PrusaSlicer'))
-  assert.ok(prefs.includes('Use a TD-1S scanner: off → on'))
   assert.ok(prefs.includes('After stamping copies: ask → always merge'))
-  assert.ok(!prefs.some((c) => c.startsWith('Use an NFC tag reader')))
   const printer = groups[1]!.changes
   assert.ok(printer.includes('Slicer: Orca Slicer → Bambu Studio'), printer.join('\n'))
   assert.ok(printer.includes('Printer for Bambu Studio: none → Shop Voron'), printer.join('\n'))
@@ -281,16 +286,12 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
 // Restore: the browser preferences are written where Preferences… keeps them.
 {
   const storage = memoryStorage()
-  applyBrowserPreferences({ googleFonts: false, hiddenSlicers: ['snapmaker'], td1s: true, tagReader: true }, storage)
+  applyBrowserPreferences({ googleFonts: false, hiddenSlicers: ['snapmaker'] }, storage)
   assert.equal(storage.getItem(GOOGLE_FONTS_KEY), 'off')
   assert.deepEqual(hiddenSlicers(storage), ['snapmaker'])
-  assert.equal(td1sEnabled(storage), true)
-  assert.equal(storage.getItem(TAG_READER_KEY), 'on')
   applyBrowserPreferences({ googleFonts: true, hiddenSlicers: [] }, storage)
   assert.equal(storage.getItem(GOOGLE_FONTS_KEY), null)
   assert.equal(storage.getItem(HIDDEN_SLICERS_KEY), null)
-  // A field the backup doesn't hold is left alone.
-  assert.equal(storage.getItem(TD1S_KEY), 'on')
 }
 
 // Restore: the layout and notices are written where the components read them.

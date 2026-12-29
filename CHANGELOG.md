@@ -8,7 +8,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
-- **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images. The note about colors your filaments can't get close to opens it too.
+- **Scan with TD-1 (USB)** and **Scan tag (USB)** are always offered in **Add filament…** (grayed out where the browser can't reach USB devices): the two switches for them in **Preferences…** and the setup are gone. Settings backups are now format 2.0, and older ones still restore.
+- A **Filaments** menu: **Add filament…**, **My filaments…**, **Manage My filaments…**, **Suggest My Filaments…**, **Browse FilamentColors…**, **Import filaments…** and **Export filaments…**, each in its own window.
+- **Suggest My Filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images. The note about colors your filaments can't get close to opens it too.
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
@@ -39,6 +41,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The Filaments panel holds the object filament, the filament list and **Add filament…**. Scanning, My filaments, FilamentColors and Suggest are in that window or the **Filaments** menu; **Manage My filaments…** moved there from the View menu.
 - The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
 - The Model panel holds only the file name, size and scale. Open model, Examples, Save project, Open project and New project are in the File menu, and Reset view in the View menu. [#229]
 
@@ -86,9 +89,8 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 
 - Stickers are posterized to mixes of your loaded filaments, matched using each filament's TD (transmission distance) over the object filament underneath ([#2], [#3], [#26], [#47]).
 - The **Mix colors** slider goes from pure filaments up to 32 blends.
-- **Use a TD-1S scanner** in **Preferences…**, and **I have a TD-1S scanner** in the setup, show or hide **Scan with TD-1 (USB)**; it is off until you turn it on.
 - **TD-1S** support over Web Serial. An **Imported filament** dialog appears after each scan ([#4], [#12], [#14], [#42], [#48], [#69]).
-- **Scan tag (USB)** reads a spool's NFC tag with a PN532 reader plugged in over USB, in Chrome or Edge on a computer, and adds a filament from it: OpenSpool and TigerTag tags (material, brand, color, and TD where the tag has it) and Bambu Lab spool tags (type and color). It shows once **Use an NFC tag reader** is ticked in **Preferences…**. Check the details in the **Scanned filament** box, then **Add filament**. In Safari, Firefox and on phones, read the tag with a phone app and use **Import…** in My filaments.
+- **Scan tag (USB)** reads a spool's NFC tag with a PN532 reader plugged in over USB, in Chrome or Edge on a computer, and adds a filament from it: OpenSpool and TigerTag tags (material, brand, color, and TD where the tag has it) and Bambu Lab spool tags (type and color). Check the details in the **Scanned filament** box, then **Add filament**. In Safari, Firefox and on phones, read the tag with a phone app and use **Import…** in My filaments.
 - Filaments without a TD get one estimated from their color and material, fitted to the library's TD readings: dark and gray filaments read as far more opaque than before, vivid colors as more translucent, PETG about 1.4× as translucent as PLA and ABS about 0.77×.
 - **Browse FilamentColors…**: a bundled library of measured filament colors you can browse by brand and material or search, with approximate TD where it is listed. It is licensed CC BY 4.0 ([#30], [#54], [#55], [#95]).
 - The **Colors** panel lists the colors the match chose. Pin any of them to another color or force a single filament ([#60]).

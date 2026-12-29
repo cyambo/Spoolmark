@@ -13,11 +13,10 @@ import { isWebSerialSupported } from '../lib/td1s'
 import {
   useGoogleFontsAllowed,
   useHiddenSlicers,
-  useTagReaderEnabled,
-  useTd1sEnabled,
 } from '../hooks/usePreferences'
 import { ExportPanel } from './sidebar/ExportPanel'
-import { FilamentsPanel } from './sidebar/FilamentsPanel'
+import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
+import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
@@ -65,13 +64,14 @@ export function Sidebar({
   onThemePreference,
   td1,
   tags,
-  onManageLibrary,
+  onAddFilament,
 }: {
   store: AppStore
   /** The app's scanners, shared with the My filaments window. */
   td1: Td1Scan
   tags: TagScan
-  onManageLibrary: () => void
+  /** Opens the Add filament window. */
+  onAddFilament: () => void
   /** Whether the open project is saved in this browser. */
   autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
@@ -134,17 +134,16 @@ export function Sidebar({
         <FilamentsPanel
           store={store}
           objectFilament={objectFilament}
-          td1={td1}
-          tags={tags}
           unusedIds={unusedFilaments}
           onHelp={onOpenHelp}
-          onManageLibrary={onManageLibrary}
+          onAddFilament={onAddFilament}
         />
+        <ImportedFilamentDialog store={store} td1={td1} materialListId={MATERIAL_LIST_ID} />
         <ScannedTagDialog
           libraryOnly={tags.libraryOnly}
           scanned={tags.scanned}
           myFilaments={store.myFilaments}
-          materialListId="filament-material-suggestions"
+          materialListId={MATERIAL_LIST_ID}
           onAdd={tags.add}
           onClose={tags.close}
         />
@@ -206,8 +205,6 @@ function SystemPanel({
 }) {
   const googleFonts = useGoogleFontsAllowed()
   const hiddenSlicers = useHiddenSlicers()
-  const td1s = useTd1sEnabled()
-  const tagReader = useTagReaderEnabled()
   return (
     <Panel title="System" help="system" onHelp={onHelp} className="system-panel" defaultOpen={false}>
       {store.status ? (
@@ -276,8 +273,6 @@ function SystemPanel({
             unusedFilamentCount,
             userAgent: navigator.userAgent,
             webSerial: isWebSerialSupported(),
-            td1s,
-            tagReader,
             googleFonts,
             hiddenSlicers,
             desktop: !!desktopBridge(),

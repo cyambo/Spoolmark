@@ -256,16 +256,12 @@ export function FilamentManager({
             </button>
           </form>
           <div className="mode-row">
-            {(td1.enabled || td1.scanning) && (
-              <button type="button" className="btn ghost" disabled={!serialOk || scanning} onClick={() => void scanTd1()}>
-                {td1.scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
-              </button>
-            )}
-            {(tags.enabled || tags.scanning) && (
-              <button type="button" className="btn ghost" disabled={!serialOk || scanning} onClick={() => void tags.scan({ libraryOnly: true })}>
-                {tags.scanning ? 'Reading tag…' : 'Scan tag (USB)'}
-              </button>
-            )}
+            <button type="button" className="btn ghost" disabled={!serialOk || scanning} onClick={() => void scanTd1()}>
+              {td1.scanning ? 'Listening for TD-1…' : 'Scan with TD-1 (USB)'}
+            </button>
+            <button type="button" className="btn ghost" disabled={!serialOk || scanning} onClick={() => void tags.scan({ libraryOnly: true })}>
+              {tags.scanning ? 'Reading tag…' : 'Scan tag (USB)'}
+            </button>
             {scanning && (
               <button type="button" className="btn ghost" onClick={td1.scanning ? td1.cancel : tags.cancel}>
                 Cancel scan

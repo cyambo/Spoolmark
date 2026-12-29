@@ -99,52 +99,48 @@ export function ColourPickFilaments({
               </button>
             </div>
           )}
-          {(td1.enabled || td1.scanning || tags.enabled || tags.scanning) && (
-            <div className="mode-row">
-              {(td1.enabled || td1.scanning) &&
-                (td1.scanning ? (
-                  <button type="button" className="btn ghost" onClick={td1.cancel}>
-                    Cancel scan
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    disabled={full || !serialOk || tags.scanning}
-                    title={
-                      !serialOk
-                        ? 'TD-1 scanning needs Chrome or Edge on desktop'
-                        : 'Scan a spool and add it to your filaments'
-                    }
-                    onClick={() =>
-                      void td1.scan({ name, fallbackColor: color, onAdded: () => setName('') })
-                    }
-                  >
-                    Scan with TD-1 (USB)
-                  </button>
-                ))}
-              {(tags.enabled || tags.scanning) &&
-                (tags.scanning ? (
-                  <button type="button" className="btn ghost" onClick={tags.cancel}>
-                    Cancel scan
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    disabled={full || !serialOk || td1.scanning}
-                    title={
-                      !serialOk
-                        ? 'Scanning tags needs Chrome or Edge on desktop'
-                        : 'Read a spool’s NFC tag and add it to your filaments'
-                    }
-                    onClick={() => void tags.scan()}
-                  >
-                    Scan tag (USB)
-                  </button>
-                ))}
-            </div>
-          )}
+          <div className="mode-row">
+            {td1.scanning ? (
+              <button type="button" className="btn ghost" onClick={td1.cancel}>
+                Cancel scan
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={full || !serialOk || tags.scanning}
+                title={
+                  !serialOk
+                    ? 'TD-1 scanning needs Chrome or Edge on desktop'
+                    : 'Scan a spool and add it to your filaments'
+                }
+                onClick={() =>
+                  void td1.scan({ name, fallbackColor: color, onAdded: () => setName('') })
+                }
+              >
+                Scan with TD-1 (USB)
+              </button>
+            )}
+            {tags.scanning ? (
+              <button type="button" className="btn ghost" onClick={tags.cancel}>
+                Cancel scan
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={full || !serialOk || td1.scanning}
+                title={
+                  !serialOk
+                    ? 'Scanning tags needs Chrome or Edge on desktop'
+                    : 'Read a spool’s NFC tag and add it to your filaments'
+                }
+                onClick={() => void tags.scan()}
+              >
+                Scan tag (USB)
+              </button>
+            )}
+          </div>
           <MyFilamentsPicker
             entries={store.myFilaments}
             loaded={filaments}

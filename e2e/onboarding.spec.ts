@@ -3,7 +3,7 @@
  * setup or tour in the way. The setup and tour open from Help.
  */
 import { expect, test } from '@playwright/test'
-import { menuCommand, watchErrors } from './helpers.ts'
+import { menuCommand, openApp, watchErrors } from './helpers.ts'
 
 /** Dismiss the welcome the way a person who wants to look around does. */
 async function skipWelcome(page: import('@playwright/test').Page) {
@@ -156,30 +156,12 @@ test('the setup asks about Google Fonts with the Preferences switch', async ({ p
   expect(errors).toEqual([])
 })
 
-test('the setup asks about the TD-1S with the Preferences switch', async ({ page }) => {
+test('Add filament offers both scans without turning anything on', async ({ page }) => {
   const errors = watchErrors(page)
-  await skipWelcome(page)
-  await openSetup(page)
-  await page.getByRole('button', { name: 'Next' }).click()
-  const step = page.getByRole('dialog', { name: 'Your filaments' })
-  // Off until turned on, so nobody is offered a scanner they don't have.
-  const td1s = step.getByRole('checkbox', { name: /I have a TD-1S scanner/ })
-  await expect(td1s).not.toBeChecked()
-  await expect(step.getByRole('button', { name: 'Scan with TD-1 (USB)' })).toHaveCount(0)
-  await td1s.check()
-  expect(await page.evaluate(() => localStorage.getItem('spoolmark-td1s'))).toBe('on')
-  await step.getByRole('button', { name: 'Skip setup' }).click()
-  await page.getByRole('button', { name: 'Skip tour' }).click()
-
-  // The Filaments panel shows the scan button now; Preferences turns it off again.
-  const panelScan = page.locator('[data-panel="filaments"]').getByRole('button', { name: 'Scan with TD-1 (USB)' })
-  await expect(panelScan).toBeVisible()
-  await menuCommand(page, 'File', 'Preferences')
-  const prefs = page.getByRole('dialog', { name: 'Preferences' })
-  const pref = prefs.getByRole('checkbox', { name: 'Use a TD-1S scanner' })
-  await expect(pref).toBeChecked()
-  await pref.uncheck()
-  await prefs.getByRole('button', { name: 'Done' }).click()
-  await expect(panelScan).toHaveCount(0)
+  await openApp(page)
+  await menuCommand(page, 'Filaments', 'Add filament…')
+  const add = page.getByRole('dialog', { name: 'Add filament', exact: true })
+  await expect(add.getByRole('button', { name: 'Scan with TD-1 (USB)' })).toBeVisible()
+  await expect(add.getByRole('button', { name: 'Scan tag (USB)' })).toBeVisible()
   expect(errors).toEqual([])
 })

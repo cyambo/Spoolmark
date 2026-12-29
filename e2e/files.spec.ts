@@ -94,9 +94,9 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
   const errors = watchErrors(page)
   await openApp(page)
   page.on('dialog', (d) => void d.accept())
-  const panel = page.locator('[data-panel="filaments"]')
   const status = page.locator('p.status')
-  await panel.getByRole('button', { name: 'My filaments (0)…' }).click()
+  await menuCommand(page, 'Filaments', 'My filaments…')
+  const panel = page.getByRole('dialog', { name: 'My filaments' })
   await panel.getByRole('button', { name: 'Save all' }).click()
   const list = panel.locator('.my-filament-list')
   await expect(list.locator('li')).toHaveCount(3)
@@ -242,12 +242,12 @@ test('Scan tag (USB) reads an OpenSpool tag into the project and My filaments', 
   memory.splice(12, 4, 0xe1, 0x10, 0x3f, 0x00)
   memory.splice(16, record.length + 3, 0x03, record.length, ...record, 0xfe)
   await page.addInitScript(fakeTagReader, { memory, uid })
-  // The scan buttons show with the tag reader turned on in Preferences.
-  await page.addInitScript(() => localStorage.setItem('spoolmark-tag-reader', 'on'))
   await openApp(page)
   const panel = page.locator('[data-panel="filaments"]')
   const status = page.locator('p.status')
-  await panel.getByRole('button', { name: 'Scan tag (USB)' }).click()
+  await panel.getByRole('button', { name: 'Add filament…' }).click()
+  const add = page.getByRole('dialog', { name: 'Add filament', exact: true })
+  await add.getByRole('button', { name: 'Scan tag (USB)' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Scanned filament' })
   await expect(dialog).toBeVisible()
@@ -264,8 +264,8 @@ test('Scan tag (USB) reads an OpenSpool tag into the project and My filaments', 
 
   // In the project's filaments, and saved in My filaments.
   await expect(panel.getByRole('textbox', { name: 'Filament name' }).last()).toHaveValue('Generic PETG Blue')
-  await panel.getByRole('button', { name: 'My filaments (1)…' }).click()
-  const list = panel.locator('.my-filament-list')
+  await add.getByRole('button', { name: 'My filaments…' }).click()
+  const list = page.getByRole('dialog', { name: 'My filaments' }).locator('.my-filament-list')
   await expect(list).toContainText('Generic PETG Blue')
   await expect(list).toContainText('#2266AA · TD 2.5 · PETG · Generic')
   expect(errors).toEqual([])
@@ -276,20 +276,20 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   await openApp(page)
   const html = page.locator('html')
   const prefs = page.getByRole('dialog', { name: 'Preferences' })
-  const td1s = prefs.getByRole('checkbox', { name: 'Use a TD-1S scanner' })
+  const fonts = prefs.getByRole('checkbox', { name: 'Allow Google Fonts' })
   const setTheme = async (name: 'Dark' | 'Light') => {
     await page.getByRole('menuitem', { name: 'View', exact: true }).click()
     await page.getByRole('menuitemradio', { name }).click()
     await expect(html).toHaveAttribute('data-theme', name.toLowerCase())
   }
-  const setTd1s = async (on: boolean) => {
+  const setFonts = async (on: boolean) => {
     await menuCommand(page, 'File', 'Preferences')
-    await td1s.setChecked(on)
+    await fonts.setChecked(on)
     await prefs.getByRole('button', { name: 'Done' }).click()
   }
 
   await setTheme('Dark')
-  await setTd1s(true)
+  await setFonts(false)
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     menuCommand(page, 'File', 'Back up all settings'),
@@ -304,8 +304,8 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'))
   expect(backup).toMatchObject({
     format: 'spoolmark-settings',
-    version: '1.1',
-    preferences: { theme: 'dark', td1s: true },
+    version: '2.0',
+    preferences: { theme: 'dark', googleFonts: false },
     printer: { slicer: 'orca' },
     layout: { seen: { setup: true, tour: true } },
   })
@@ -313,7 +313,7 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
 
   // Change them, then restore: the box lists what would change and asks first.
   await setTheme('Light')
-  await setTd1s(false)
+  await setFonts(true)
   // Pass the bytes, not the path: the test's output folder has a non-ASCII "…" in its name,
   // and in some environments Chromium receives no file from such a path.
   await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles({
@@ -323,7 +323,7 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   })
   const restore = page.getByRole('dialog', { name: 'Restore settings' })
   await expect(restore).toContainText('Theme: Light → Dark')
-  await expect(restore).toContainText('Use a TD-1S scanner: off → on')
+  await expect(restore).toContainText('Allow Google Fonts: on → off')
   // Nothing changes before Restore.
   await expect(html).toHaveAttribute('data-theme', 'light')
   await restore.getByRole('button', { name: 'Restore' }).click()
@@ -331,7 +331,7 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('p.status')).toContainText(`from ${file.suggestedFilename()}`)
   await menuCommand(page, 'File', 'Preferences')
-  await expect(td1s).toBeChecked()
+  await expect(fonts).not.toBeChecked()
   await prefs.getByRole('button', { name: 'Done' }).click()
 
   // A file that isn't a backup changes nothing and says why.

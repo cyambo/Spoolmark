@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
-import { useTagReaderEnabled } from '../../hooks/usePreferences'
 import { MAX_FILAMENTS } from '../../lib/limits'
 import { upsertMyFilaments } from '../../lib/myFilaments'
 import { NotPn532Error } from '../../lib/pn532'
@@ -23,8 +22,6 @@ import type { Filament } from '../../types'
  * for the user to check before `add` puts it in the project.
  */
 export function useTagScan(store: AppStore) {
-  // The buttons show only with the tag reader turned on in Preferences or the setup.
-  const enabled = useTagReaderEnabled()
   const [scanning, setScanning] = useState(false)
   const [scanned, setScanned] = useState<ScannedSpool | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -110,7 +107,6 @@ export function useTagScan(store: AppStore) {
   }
 
   return {
-    enabled,
     supported: isWebSerialSupported(),
     scanning,
     scan,
