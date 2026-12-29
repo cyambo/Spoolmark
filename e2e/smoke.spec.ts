@@ -238,7 +238,7 @@ test('new project asks first, then clears the model and stickers', async ({ page
   await loadModel(page)
   await placeSticker(page)
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
-  await page.getByRole('button', { name: 'New project' }).click()
+  await menuCommand(page, 'File', 'New project')
   const dialog = page.getByRole('dialog', { name: 'Start a new project?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
