@@ -115,8 +115,8 @@ export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => v
                 <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
                   submit a bug report
                 </a>{' '}
-                on GitHub. You can also use <strong>Report a bug</strong> in the{' '}
-                <strong>System</strong> panel at the bottom of the right column, which fills in
+                on GitHub. You can also use <strong>Report a bug</strong> in{' '}
+                <strong>System…</strong> in the <strong>Help</strong> menu, which fills in
                 details about your setup for you.
               </p>
             </details>

@@ -84,7 +84,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
   ],
   "layout": {
     "panelWidths": { "left": 320, "right": 380 },
-    "openPanels": { "system": false },
+    "openPanels": { "export": false },
     "viewControlsHidden": false,
     "keepAllFilaments": null,
     "seen": { "welcome": true, "mobileNotice": false, "setup": true, "tour": true }
