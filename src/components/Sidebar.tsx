@@ -61,7 +61,6 @@ export function Sidebar({
   autosave,
   geometry,
   onOpenHelp,
-  onOpenExamples,
   themePreference,
   onThemePreference,
   td1,
@@ -79,7 +78,6 @@ export function Sidebar({
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
   onOpenHelp: OpenHelp
-  onOpenExamples: () => void
   /** Appearance: follow the system, or force light / dark. */
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
@@ -131,7 +129,6 @@ export function Sidebar({
           autosave={autosave}
           geometry={geometry}
           onHelp={onOpenHelp}
-          onOpenExamples={onOpenExamples}
         />
         <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
         <FilamentsPanel

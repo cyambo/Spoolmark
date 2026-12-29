@@ -115,9 +115,6 @@ export function AppMenu({
           title: 'Start over with no model and no stickers. Filaments and printer setup stay.',
           onSelect: () => store.requestNewProject(),
         },
-        { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
-        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
-        { kind: 'separator' },
         { kind: 'action', label: 'Open project…', onSelect: () => projectInput.current?.click() },
         {
           kind: 'action',
@@ -125,6 +122,10 @@ export function AppMenu({
           disabled: !hasProject,
           onSelect: () => saveProject(store),
         },
+        { kind: 'separator' },
+        { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
+        { kind: 'separator' },
+        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
         { kind: 'separator' },
         { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
         {

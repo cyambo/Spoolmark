@@ -45,7 +45,7 @@ const stickerIds = (page: Page) =>
 test('the project format samples open as expected', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
-  const input = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+  const input = page.locator('input[type=file][accept^=".spoolmark"]')
   const status = page.locator('p.status')
   // A sample's filaments may be ones the next sample would drop: don't keep them.
   const saveDialog = page.getByRole('dialog', { name: 'Save your filaments first?' })
@@ -78,7 +78,7 @@ test('saving an opened project gives the same file again', async ({ page }) => {
   await openApp(page)
   await loadModel(page)
   await placeSticker(page, 2)
-  const input = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+  const input = page.locator('input[type=file][accept^=".spoolmark"]')
   const save = async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), menuCommand(page, 'File', 'Save project')])
     return fs.readFileSync(await download.path())
