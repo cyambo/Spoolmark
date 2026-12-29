@@ -10,6 +10,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Export…** in the File menu opens the Export panel's color change estimate and downloads in a window, without the print orientation controls.
 - A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
