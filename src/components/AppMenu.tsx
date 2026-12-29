@@ -134,8 +134,6 @@ export function AppMenu({
         { kind: 'separator' },
         { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
         { kind: 'separator' },
-        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
-        { kind: 'separator' },
         { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
         {
           kind: 'action',
@@ -315,6 +313,7 @@ export function AppMenu({
         { kind: 'action', label: 'Help', shortcut: shortcut('help'), onSelect: () => onOpenHelp() },
         { kind: 'action', label: 'Shortcuts', onSelect: () => onOpenHelp('keys') },
         { kind: 'action', label: 'Take the tour', onSelect: onStartTour },
+        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
         { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
         { kind: 'separator' },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
