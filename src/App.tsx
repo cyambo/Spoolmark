@@ -198,6 +198,9 @@ export default function App() {
     setHelpOpen(true)
   }, [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
+  const [systemOpen, setSystemOpen] = useState(false)
+  const openSystem = useCallback(() => setSystemOpen(true), [])
+  const closeSystem = useCallback(() => setSystemOpen(false), [])
   const td1 = useTd1Scan(store)
   const tags = useTagScan(store)
   // The My filaments window, over the 3D view (which stays loaded under it).
@@ -568,6 +571,7 @@ export default function App() {
             onOpenPreferences={openPreferences}
             onOpenExport={() => setExportOpen(true)}
             onOpenLibrary={openLibrary}
+            onOpenSystem={openSystem}
             onOpenPrinter={setPrinterDialog}
           />
         }
@@ -604,8 +608,8 @@ export default function App() {
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
-        themePreference={theme.preference}
-        onThemePreference={theme.setPreference}
+        systemOpen={systemOpen}
+        onCloseSystem={closeSystem}
       />
       {exampleSession.example?.id === DEMO_EXAMPLE_ID && !demoHintClosed ? (
         <DemoHint

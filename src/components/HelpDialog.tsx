@@ -226,8 +226,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
-            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>Source code</strong> and{' '}
-            <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
+            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
+            <strong>Source code</strong> and <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
             <strong>Open with</strong> for <code>.stl</code>, <code>.obj</code> and <code>.3mf</code>{' '}
@@ -300,8 +300,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
           </li>
           <li>
-            <strong>Theme</strong> (in the <strong>System</strong> panel at the bottom of the right
-            column) switches between light and dark.
+            <strong>Theme</strong>, in the <strong>View</strong> menu, switches between light and dark.{' '}
+            <strong>Auto</strong> follows your browser or system setting.
           </li>
         </ul>
       )
@@ -1018,8 +1018,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
             asked about multiple parts, load them as separate objects. In Snapmaker Orca the mixes
             are listed under its mixed filaments; when you send the print, map only your physical
-            filaments to toolheads. The status message in the{' '}
-            <strong>System</strong> panel names any sticker Print check flags.
+            filaments to toolheads. The status message in{' '}
+            <strong>System…</strong> (Help menu) names any sticker Print check flags.
           </dd>
           <dt>What the 3MF says about each filament</dt>
           <dd>
@@ -1057,17 +1057,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>System</strong> sits at the bottom of the right column and starts folded; click
-            its heading to open it. Open or shut is remembered.
+            <strong>System…</strong>, in the <strong>Help</strong> menu, opens the System window.
           </li>
           <li>
             The dark box at the top shows the latest status message: what a load, export, scan or
             placement just did, or why it failed.
-          </li>
-          <li>
-            <strong>Theme</strong> switches between light and dark. <strong>Auto</strong> follows
-            your browser or system setting; <strong>Light</strong> and <strong>Dark</strong> keep
-            that look on this browser.
           </li>
           <li>
             <strong>Back up all settings</strong> (File menu) downloads every setting Spoolmark keeps
@@ -1124,7 +1118,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             and anything you make with it is yours to use, commercially or not, without
             attribution. It was built with AI: Claude, Anthropic's coding agent, wrote most of the
             code, under human direction and testing. <strong>Source code</strong> in the{' '}
-            <strong>System</strong> panel links to it.
+            <strong>Help</strong> menu links to it.
           </li>
           <li>
             Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported).
@@ -1155,8 +1149,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> in the <strong>System</strong> panel at the
-            bottom of the right column. The version you are running is shown at the end of that
+            problem? Use <strong>Report a bug</strong> in <strong>System…</strong> (Help menu). The version you are running is shown at the end of that
             line, and the bug report includes it.
           </li>
         </ul>

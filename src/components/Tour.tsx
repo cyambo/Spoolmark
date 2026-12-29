@@ -122,7 +122,7 @@ const STEPS: Step[] = [
       <p>
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
         next to each heading opens help on just that part. Status messages are in{' '}
-        <strong>System</strong>, folded at the bottom of the right column; the theme is also in
+        <strong>System…</strong> in the <strong>Help</strong> menu; the theme is in
         the <strong>View</strong> menu and <strong>Reset Spoolmark…</strong> in{' '}
         <strong>File</strong>. To see this tour again,
         press <strong>Take the tour</strong> in Help or the <strong>Help</strong> menu;{' '}

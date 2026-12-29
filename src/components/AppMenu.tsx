@@ -54,6 +54,7 @@ export function AppMenu({
   onOpenExamples,
   onOpenPreferences,
   onOpenLibrary,
+  onOpenSystem,
   onOpenExport,
   onOpenPrinter,
 }: {
@@ -71,6 +72,7 @@ export function AppMenu({
   onOpenExamples: () => void
   onOpenPreferences: () => void
   onOpenLibrary: () => void
+  onOpenSystem: () => void
   onOpenExport: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
 }) {
@@ -318,6 +320,7 @@ export function AppMenu({
         { kind: 'action', label: 'Take the tour', onSelect: onStartTour },
         { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
         { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
+        { kind: 'action', label: 'System…', onSelect: onOpenSystem },
         { kind: 'separator' },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
         {
