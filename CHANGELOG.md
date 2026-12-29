@@ -6,7 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- **Print orientation** in the Export panel shows which way is up, with **View** and **Reset** beside it and the ways to turn it below. **Sticker up** is now **Selected sticker up**, and **Auto orient** is now **Auto orient for stickers**.
+- **Print orientation** in the Export panel shows which way is up, with **View** and **Reset** beside it and the ways to turn it below. **Sticker up** is now **Selected sticker up**, and **Auto orient** is now **Auto orient for stickers**. [#235]
 - The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window. [#232]
 
 ### Added
@@ -257,3 +257,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#231]: https://github.com/cyambo/spoolmark/pull/231
 [#232]: https://github.com/cyambo/spoolmark/pull/232
 [#233]: https://github.com/cyambo/spoolmark/pull/233
+[#235]: https://github.com/cyambo/spoolmark/pull/235
