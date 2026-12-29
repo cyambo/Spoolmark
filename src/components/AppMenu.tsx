@@ -32,11 +32,12 @@ import {
   saveProject,
 } from './appActions'
 import type { HelpTopicId } from './HelpDialog'
+import type { FilamentWindow } from './filamentWindow'
 import { MenuBar, type Menu } from './MenuBar'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
- * The app's File / Edit / View / Printer / Help menus. Every item runs a command the
+ * The app's File / Edit / View / Printer / Filaments / Help menus. Every item runs a command the
  * sidebar or a shortcut already has, and shows only shortcuts the app
  * already handles.
  */
@@ -54,6 +55,7 @@ export function AppMenu({
   onOpenExamples,
   onOpenPreferences,
   onOpenLibrary,
+  onOpenFilaments,
   onOpenSystem,
   onOpenExport,
   onOpenPrinter,
@@ -72,6 +74,7 @@ export function AppMenu({
   onOpenExamples: () => void
   onOpenPreferences: () => void
   onOpenLibrary: () => void
+  onOpenFilaments: (window: FilamentWindow) => void
   onOpenSystem: () => void
   onOpenExport: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
@@ -223,7 +226,6 @@ export function AppMenu({
       label: 'View',
       items: [
         { kind: 'action', label: 'Reset view', onSelect: () => store.resetView() },
-        { kind: 'action', label: 'Manage My filaments…', onSelect: onOpenLibrary },
         {
           kind: 'check',
           label: 'Full color',
@@ -309,6 +311,20 @@ export function AppMenu({
           })),
         },
         { kind: 'action', label: 'Layer height…', onSelect: () => onOpenPrinter('layer') },
+      ],
+    },
+    {
+      id: 'filaments',
+      label: 'Filaments',
+      items: [
+        { kind: 'action', label: 'Add filament…', onSelect: () => onOpenFilaments('add') },
+        { kind: 'action', label: 'My filaments…', onSelect: () => onOpenFilaments('mine') },
+        { kind: 'action', label: 'Manage My filaments…', onSelect: onOpenLibrary },
+        { kind: 'action', label: 'Suggest My Filaments…', onSelect: () => onOpenFilaments('suggest') },
+        { kind: 'action', label: 'Browse FilamentColors…', onSelect: () => onOpenFilaments('browse') },
+        { kind: 'separator' },
+        { kind: 'action', label: 'Import filaments…', onSelect: () => onOpenFilaments('import') },
+        { kind: 'action', label: 'Export filaments…', onSelect: () => onOpenFilaments('export') },
       ],
     },
     {

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { openApp, watchErrors } from './helpers.ts'
+import { menuCommand, openApp, watchErrors } from './helpers.ts'
 
 test('the My filaments window edits spools and asks before the project changes', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
-  await page.getByRole('button', { name: 'Manage My filaments…' }).click()
+  await menuCommand(page, 'Filaments', 'Manage My filaments…')
   const manager = page.getByRole('main').filter({ has: page.getByRole('heading', { name: 'My filaments' }) })
 
   // Add two spools by hand; neither joins the project.
@@ -43,5 +43,36 @@ test('the My filaments window edits spools and asks before the project changes',
   await page.screenshot({ path: test.info().outputPath('manager.png') })
   await page.keyboard.press('Escape')
   await expect(manager).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the Filaments menu and the panel open the filament windows', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const rows = page.locator('.filament-list li')
+  await page.locator('[data-panel="filaments"]').getByRole('button', { name: 'Add filament…' }).click()
+  const add = page.getByRole('dialog', { name: 'Add filament', exact: true })
+  await add.getByLabel('Name').fill('Teal')
+  await add.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(rows).toHaveCount(4)
+  await add.getByRole('button', { name: 'Done' }).click()
+  await expect(add).toHaveCount(0)
+
+  for (const [item, title] of [
+    ['Add filament…', 'Add filament'],
+    ['My filaments…', 'My filaments'],
+    ['Suggest My Filaments…', 'Suggest My Filaments'],
+    ['Browse FilamentColors…', 'Browse FilamentColors'],
+    ['Import filaments…', 'Import filaments'],
+    ['Export filaments…', 'Export filaments'],
+  ]) {
+    await menuCommand(page, 'Filaments', item!)
+    const dialog = page.getByRole('dialog', { name: title, exact: true })
+    await expect(dialog).toBeVisible()
+    if (item === 'Browse FilamentColors…') await expect(dialog.getByLabel('Search brand or color')).toBeEnabled()
+    await page.screenshot({ path: test.info().outputPath(`${title}.png`) })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
   expect(errors).toEqual([])
 })

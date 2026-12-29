@@ -27,7 +27,7 @@ export function FarColorsNote({
         <>
           {' '}
           <button type="button" className="btn ghost" onClick={onSuggest}>
-            Suggest filaments…
+            Suggest My Filaments…
           </button>
         </>
       )}

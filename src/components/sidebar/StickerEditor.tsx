@@ -768,18 +768,10 @@ function ColourSection({
         baseFilamentId={store.baseFilamentId}
         scanning={td1.scanning}
         onPick={(filamentId) => store.setStickerSolidFilament(sticker.id, filamentId)}
-        onScan={
-          td1.enabled
-            ? () => void td1.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })
-            : undefined
-        }
+        onScan={() => void td1.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })}
         onCancelScan={td1.cancel}
         tagScanning={tags.scanning}
-        onScanTag={
-          tags.enabled || tags.scanning
-            ? () => void tags.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })
-            : undefined
-        }
+        onScanTag={() => void tags.scan({ onAdded: (f) => store.setStickerSolidFilament(sticker.id, f.id) })}
         onCancelTagScan={tags.cancel}
         onAddLibrary={(filament) => {
           const f = addLibraryFilament(store, filament)

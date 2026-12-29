@@ -52,6 +52,7 @@ export function MyFilamentsPicker({
   disabled,
   manage,
   onHelp,
+  inline,
 }: {
   entries: readonly MyFilament[]
   /** The project's filaments: entries already loaded show as Added. */
@@ -62,8 +63,11 @@ export function MyFilamentsPicker({
   manage?: Manage
   /** Opens the My filaments help. */
   onHelp?: () => void
+  /** Show the list at once, without the button that opens it. */
+  inline?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [toggled, setOpen] = useState(false)
+  const open = inline || toggled
   const [query, setQuery] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const q = query.trim().toLowerCase()
@@ -75,15 +79,17 @@ export function MyFilamentsPicker({
 
   return (
     <div className="filament-library my-filaments">
-      <button
-        type="button"
-        className="btn secondary"
-        disabled={disabled && !manage}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? 'Hide My filaments' : `My filaments (${entries.length})…`}
-      </button>
+      {!inline && (
+        <button
+          type="button"
+          className="btn secondary"
+          disabled={disabled && !manage}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? 'Hide My filaments' : `My filaments (${entries.length})…`}
+        </button>
+      )}
       {open && (
         <div className="filament-library-panel">
           {entries.length > SEARCH_FROM && (
