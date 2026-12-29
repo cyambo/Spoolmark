@@ -40,7 +40,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Changed
 
 - The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
-- The Model panel holds only the file name, size and scale. Open model, Examples, Save project, Open project and New project are in the File menu, and Reset view in the View menu. [#229]
+- The Model panel holds only the file name, size and scale. Open model, Save project, Open project and New project are in the File menu, Examples in the Help menu and Reset view in the View menu. [#229]
 
 ## [0.1.0] — first public release
 

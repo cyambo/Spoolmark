@@ -30,7 +30,7 @@ const STEPS: Step[] = [
         <strong>D</strong> or <strong>H</strong>, step it with ▲ ▼, or click the number for a
         slider. Your work is kept in this browser as you go; <strong>Save project</strong> and{' '}
         <strong>Open project…</strong> in File give you a file to keep or share.{' '}
-        <strong>Examples…</strong> there opens real prints to compare with their 3D preview.
+        <strong>Examples…</strong> in <strong>Help</strong> opens real prints to compare with their 3D preview.
       </p>
     ),
   },
