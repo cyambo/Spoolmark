@@ -43,7 +43,7 @@ test('first visit: the demo opens in one click, then offers the tour', async ({ 
 
   // Next visit: none of it again.
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
+  await expect(page.locator('[data-panel="model"]')).toBeVisible()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -118,7 +118,7 @@ test('returning users see no welcome; Help can open the setup', async ({ page })
     localStorage.setItem('spoolmark.tourSeen', '1')
   })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
+  await expect(page.locator('[data-panel="model"]')).toBeVisible()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Help', exact: true }).click()

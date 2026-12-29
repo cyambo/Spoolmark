@@ -112,7 +112,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               the printer picks its maker's slicer).
             </li>
             <li>
-              <strong>Upload STL / OBJ / 3MF</strong> in the Model panel, or drop the file onto the
+              <strong>Open model…</strong> in the File menu, or drop the file onto the
               3D view. Images can be dropped or pasted too, once a model is open. Opening another model removes the stickers on this one, so if there are any
               Spoolmark asks first (<strong>Replace model?</strong>), except while an example or the demo
               is open. A file that can't be read leaves the model and stickers as they were. Opening a
@@ -170,15 +170,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
-            stickers and filaments. Open it again with <strong>Open…</strong> or by dropping it on
+            stickers and filaments. Open it again with <strong>Open project…</strong> in the File menu or by dropping it on
             the view. An unchanged project saves as exactly the same file, so its hash (such as
             SHA-256) tells you whether a copy is the right one. A file that would unpack to more
             than 1 GiB, or that holds two files of the same name, is refused.
           </p>
           <p className="hint">
             <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in
-            this browser's storage as you work, and opens again next time. The Model panel shows{' '}
-            <strong>Saved in this browser</strong> when it is up to date. Closing the tab only warns
+            this browser's storage as you work, and opens again next time. Closing the tab only warns
             if the latest changes aren't saved yet. While an example is open nothing is saved, so
             your own last session stays. Autosave stays on this computer and browser: use{' '}
             <strong>Save project</strong> for a file you can move or share. Only one tab autosaves:
@@ -202,7 +201,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             button. A note over the view offers <strong>Open my model</strong> and{' '}
             <strong>Take the tour</strong>; opening your own model puts your filaments back.</p>
           <p className="hint">
-            <strong>Examples…</strong> (Model panel) shows real prints made with Spoolmark.{' '}
+            <strong>Examples…</strong> (File menu) shows real prints made with Spoolmark.{' '}
             <strong>Open in 3D</strong> loads one with its model, stickers and filaments, and pins
             photos of the print to the top right of the 3D view, so you can turn the preview to
             match and compare. <strong>Larger</strong> / <strong>Smaller</strong> resize the photo,
@@ -270,7 +269,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             with Z pointing up from the bed.
           </li>
           <li>
-            <strong>Reset view</strong> (Model panel) turns the model back to the top view at its
+            <strong>Reset view</strong> (View menu) turns the model back to the top view at its
             normal size, centered.
           </li>
           <li>Click a sticker on the model to select it.</li>
