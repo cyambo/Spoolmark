@@ -6,11 +6,11 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window.
+- The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window. [#232]
 
 ### Added
 
-- A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**.
+- A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
 - **Suggest filaments…** picks the spools, loaded or in My filaments, that print your stickers closest to their images. The note about colors your filaments can't get close to opens it too.
@@ -247,3 +247,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#101]: https://github.com/cyambo/spoolmark/pull/101
 [#117]: https://github.com/cyambo/spoolmark/pull/117
 [#229]: https://github.com/cyambo/spoolmark/pull/229
+[#232]: https://github.com/cyambo/spoolmark/pull/232
