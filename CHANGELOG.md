@@ -20,7 +20,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers.
+- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers ([#231]).
 
 ### Fixed
 
@@ -246,3 +246,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#101]: https://github.com/cyambo/spoolmark/pull/101
 [#117]: https://github.com/cyambo/spoolmark/pull/117
 [#229]: https://github.com/cyambo/spoolmark/pull/229
+[#231]: https://github.com/cyambo/spoolmark/pull/231
