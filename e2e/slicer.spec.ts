@@ -14,9 +14,11 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import {
   BENCHY,
+  closePrinterSettings,
   download,
   loadModel,
   openApp,
+  openPrinterSettings,
   placeSticker,
   updateAllStickers,
   watchErrors,
@@ -168,7 +170,9 @@ const AROUND: [number, number][] = [
 async function setUp(page: Page, model: string) {
   const errors = watchErrors(page)
   await openApp(page)
+  await openPrinterSettings(page)
   await page.getByRole('button', { name: 'Prusa', exact: true }).click()
+  await closePrinterSettings(page)
   await loadModel(page, model)
   return errors
 }
