@@ -24,12 +24,13 @@ const STEPS: Step[] = [
     title: 'Open a model',
     body: (
       <p>
-        <strong>Upload STL / OBJ / 3MF</strong> here, or drop the file onto the 3D view.{' '}
-        Once it's open, <strong>Size (mm)</strong> resizes it: the nozzle doesn't shrink, so size
-        changes how stickers print; type a <strong>W</strong>, <strong>D</strong> or{' '}
-        <strong>H</strong>, step it with ▲ ▼, or click the number for a slider. Your work is kept in this browser as you go;{' '}
-        <strong>Save project</strong> and <strong>Open…</strong> give you a file to keep or share.{' '}
-        <strong>Examples…</strong> opens real prints to compare with their 3D preview.
+        Choose <strong>Open model…</strong> in the <strong>File</strong> menu, or drop the file onto
+        the 3D view. This panel then shows its name, and <strong>Size (mm)</strong> resizes it: the
+        nozzle doesn't shrink, so size changes how stickers print; type a <strong>W</strong>,{' '}
+        <strong>D</strong> or <strong>H</strong>, step it with ▲ ▼, or click the number for a
+        slider. Your work is kept in this browser as you go; <strong>Save project</strong> and{' '}
+        <strong>Open project…</strong> in File give you a file to keep or share.{' '}
+        <strong>Examples…</strong> there opens real prints to compare with their 3D preview.
       </p>
     ),
   },

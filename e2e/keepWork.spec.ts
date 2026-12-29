@@ -2,7 +2,7 @@
  * Things that must not cost the user their work or their setup.
  */
 import { expect, test, type Page } from '@playwright/test'
-import { BENCHY, loadModel, openApp, placeSticker } from './helpers.ts'
+import { BENCHY, loadModel, menuCommand, openApp, placeSticker } from './helpers.ts'
 
 /** The autosaved project's JSON, or writes `value` over it. */
 function autosaved(page: Page, value?: string) {
@@ -59,18 +59,18 @@ test('an example leaves the saved filaments alone, even when the tab closes on i
     ),
   )
   await page.reload()
-  await page.getByRole('button', { name: 'Examples…' }).click()
+  await menuCommand(page, 'File', 'Examples')
   await page.locator('dialog[open] li button').first().click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   expect(await names()).toEqual(['My blue', 'My red'])
   // Opening an example over an open one keeps them too.
-  await page.getByRole('button', { name: 'Examples…' }).click()
+  await menuCommand(page, 'File', 'Examples')
   await page.locator('dialog[open] li button').first().click()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   await page.waitForTimeout(1_000)
   expect(await names()).toEqual(['My blue', 'My red'])
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
+  await expect(page.locator('[data-panel="model"]')).toBeVisible()
   expect(await names()).toEqual(['My blue', 'My red'])
 })
 
@@ -92,7 +92,7 @@ test('a replacement model that cannot be read leaves the model and stickers', as
 
 test('settings restored while an example is open are kept', async ({ page }) => {
   await openApp(page)
-  await page.getByRole('button', { name: 'Examples…' }).click()
+  await menuCommand(page, 'File', 'Examples')
   await page.locator('dialog[open] li button').first().click()
   await expect(page.locator('p.status')).toContainText('Loaded project')
   const filaments = [
@@ -112,7 +112,7 @@ test('settings restored while an example is open are kept', async ({ page }) => 
   await page.getByRole('dialog', { name: 'Restore settings' }).getByRole('button', { name: 'Restore' }).click()
   await expect(page.locator('p.status')).toContainText('from backup.json')
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
+  await expect(page.locator('[data-panel="model"]')).toBeVisible()
   const names = await page.evaluate(() =>
     (JSON.parse(localStorage.getItem('spoolmark-filaments') ?? '[]') as { name: string }[]).map((f) => f.name),
   )

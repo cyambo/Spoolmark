@@ -31,7 +31,7 @@ export async function openApp(page: Page) {
   })
   await page.goto('/')
   // The app is up (and its keyboard shortcuts listening) once the model panel shows.
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
+  await expect(page.locator('[data-panel="model"]')).toBeVisible()
 }
 
 export async function loadModel(page: Page, file = BENCHY) {
@@ -87,10 +87,15 @@ export const stickerCount = (page: Page) =>
   page.evaluate(() => (globalThis as unknown as { __spoolmark: { getStickers(): unknown[] } }).__spoolmark.getStickers().length)
 
 export async function download(page: Page, button: string | RegExp) {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: button }).click(),
-  ])
+  return downloadFrom(page, () => page.getByRole('button', { name: button }).click())
+}
+
+export async function saveProject(page: Page) {
+  return downloadFrom(page, () => menuCommand(page, 'File', 'Save project'))
+}
+
+async function downloadFrom(page: Page, start: () => Promise<void>) {
+  const [file] = await Promise.all([page.waitForEvent('download'), start()])
   const path = await file.path()
   return { name: file.suggestedFilename(), bytes: new Uint8Array(fs.readFileSync(path)) }
 }

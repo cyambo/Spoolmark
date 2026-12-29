@@ -17,6 +17,7 @@ import {
   placeSticker,
   stickerCount,
   watchErrors,
+  saveProject,
 } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
@@ -52,7 +53,7 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   expect(strFromU8(glb.bytes.slice(0, 4))).toBe('glTF')
 
   // Save, start again, open the saved project: the sticker comes back.
-  const saved = await download(page, 'Save project')
+  const saved = await saveProject(page)
   expect(saved.name).toMatch(/\.spoolmark$/)
   const savedZip = unzipSync(saved.bytes)
   const project1 = JSON.parse(strFromU8(savedZip['project.json']!))
@@ -79,10 +80,10 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
       }),
   )
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Upload STL / OBJ / 3MF' })).toBeVisible()
+  await expect(page.locator('[data-panel="model"]')).toBeVisible()
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await page
-    .locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+    .locator('input[type=file][accept^=".spoolmark"]')
     .setInputFiles(test.info().outputPath('saved.spoolmark'))
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
@@ -239,16 +240,17 @@ test('new project asks first, then clears the model and stickers', async ({ page
   await loadModel(page)
   await placeSticker(page)
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
-  await page.getByRole('button', { name: 'New project' }).click()
+  await menuCommand(page, 'File', 'New project')
   const dialog = page.getByRole('dialog', { name: 'Start a new project?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.locator('.sticker-list > li')).toHaveCount(1)
-  await page.getByRole('button', { name: 'New project' }).click()
+  await menuCommand(page, 'File', 'New project')
   await dialog.getByRole('button', { name: 'New project' }).click()
   await expect(page.locator('.sticker-list > li')).toHaveCount(0)
   await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'New project' })).toBeDisabled()
+  await page.getByRole('menuitem', { name: 'File', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /^New project/ })).toBeDisabled()
   expect(errors).toEqual([])
 })
 
@@ -413,10 +415,10 @@ test('opening a project asks to save filaments that are not in My filaments', as
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
-  const saved = await download(page, 'Save project')
+  const saved = await saveProject(page)
   const file = test.info().outputPath('saved.spoolmark')
   fs.writeFileSync(file, saved.bytes)
-  const projectInput = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+  const projectInput = page.locator('input[type=file][accept^=".spoolmark"]')
   const dialog = page.getByRole('dialog', { name: 'Save your filaments first?' })
 
   // The starter filaments are nothing to lose: the project opens straight away.
@@ -448,11 +450,11 @@ test('opening a project over stickers asks first', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
-  const saved = await download(page, 'Save project')
+  const saved = await saveProject(page)
   const file = test.info().outputPath('saved.spoolmark')
   fs.writeFileSync(file, saved.bytes)
   await placeSticker(page, 1)
-  const projectInput = page.locator('.sidebar-left input[type=file][accept^=".spoolmark"]')
+  const projectInput = page.locator('input[type=file][accept^=".spoolmark"]')
   const dialog = page.getByRole('dialog', { name: 'Replace project?' })
 
   await projectInput.setInputFiles(file)

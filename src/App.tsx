@@ -594,7 +594,6 @@ export default function App() {
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
-        onOpenExamples={openGallery}
         themePreference={theme.preference}
         onThemePreference={theme.setPreference}
       />
