@@ -53,13 +53,12 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        Pick your printer (it picks its maker's slicer, or Orca; hide slicers you don't use in
-        Preferences), the slicer you use and the
-        nozzle and the <strong>Layer height</strong> you slice with, and under{' '}
-        <strong>Filament setup</strong> how it's fed (an AMS, MMU3 and so on). Not listed? <strong>Add custom printer</strong> with its bed
-        size. The 3D view draws its bed and build volume under the model.{' '}
-        <strong>Saved printers</strong> keeps them for next time. Click any panel's heading
-        to collapse it.
+        This shows your printer, slicer, nozzle and <strong>Layer height</strong>. Click any of
+        them to pick your printer (it picks its maker's slicer, or Orca; hide slicers you don't
+        use in Preferences), how it's fed under <strong>Filament setup</strong> (an AMS, MMU3 and
+        so on), or <strong>Add custom printer</strong> if yours isn't listed. The 3D view draws its
+        bed and build volume under the model. The <strong>Printer</strong> menu switches between
+        saved printers. Click any panel's heading to collapse it.
       </p>
     ),
   },

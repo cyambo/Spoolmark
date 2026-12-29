@@ -115,3 +115,15 @@ export async function menuCommand(page: Page, menu: string, item: string) {
   // An item's name includes its shortcut ("Undo Ctrl+Z"), so match the start.
   await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
 }
+
+/** Open the Printer settings window from the Printer panel. */
+export async function openPrinterSettings(page: Page) {
+  await page.getByRole('button', { name: /^Nozzle/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Printer settings' })).toBeVisible()
+}
+
+export async function closePrinterSettings(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Printer settings' })
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}

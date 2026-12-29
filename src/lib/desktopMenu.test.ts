@@ -18,6 +18,17 @@ const menus: Menu[] = [
     label: 'Edit',
     items: [{ kind: 'action', label: 'Hide sticker', shortcut: 'H', onSelect: () => ran.push('hide') }],
   },
+  {
+    id: 'printer',
+    label: 'Printer',
+    items: [
+      {
+        kind: 'submenu',
+        label: 'Slicer',
+        items: [{ kind: 'check', label: 'Orca Slicer', checked: true, onSelect: () => ran.push('orca') }],
+      },
+    ],
+  },
   { id: 'help', label: 'Help', items: [{ kind: 'link', label: 'Source code', href: 'https://x.test' }] },
 ]
 
@@ -28,7 +39,8 @@ runMenuCommand(menus, 'file:Save project', () => {})
 runMenuCommand(menus, 'file:Nothing', () => {})
 runMenuCommand(menus, 'edit:Hide sticker', () => {})
 runMenuCommand(menus, 'help:Source code', (href) => ran.push(href))
-assert.deepEqual(ran, ['hide', 'https://x.test'])
+runMenuCommand(menus, 'printer:Slicer:Orca Slicer', () => {})
+assert.deepEqual(ran, ['hide', 'https://x.test', 'orca'])
 
 assert.equal(accelerator('⇧⌘Z'), 'Shift+Command+Z')
 assert.equal(accelerator('Ctrl+Y'), 'Control+Y')
@@ -40,7 +52,8 @@ const find = (t: TemplateItem[], label: string) =>
 const win = menuTemplate(data, { mac: false, dev: false, run })
 assert.equal(find(win, 'Hide sticker')?.registerAccelerator, false, 'shown, never taken from the page')
 assert.equal(find(win, 'Save project')?.enabled, false)
-assert.deepEqual(win.map((m) => m.label), ['File', 'Edit', 'Help'])
+assert.deepEqual(win.map((m) => m.label), ['File', 'Edit', 'Printer', 'Help'])
+assert.equal(find(win, 'Slicer')?.submenu?.[0].checked, true)
 
 const mac = menuTemplate(data, { mac: true, dev: false, run })
 assert.equal(find(mac, 'Hide sticker')?.accelerator, undefined, 'a bare key would eat typing')
