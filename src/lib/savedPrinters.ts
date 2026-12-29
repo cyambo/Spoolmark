@@ -69,6 +69,22 @@ export function loadSavedPrinters(storage: Pick<Storage, 'getItem'> = localStora
 }
 
 /**
+ * Whether this saved printer is what is set up now, for the check mark in the
+ * Printer menu. An entry without a filament setup matches any.
+ */
+export function isCurrentSavedPrinter(
+  saved: SavedPrinter,
+  current: Pick<SavedPrinter, 'slicerTarget' | 'printerId' | 'filamentSetupId' | 'nozzleMm'>,
+): boolean {
+  return (
+    saved.slicerTarget === current.slicerTarget &&
+    saved.printerId === current.printerId &&
+    saved.nozzleMm === current.nozzleMm &&
+    (!saved.filamentSetupId || saved.filamentSetupId === current.filamentSetupId)
+  )
+}
+
+/**
  * Add a saved printer, or replace the one with the same name (case
  * insensitive) so saving twice under one name updates it.
  */

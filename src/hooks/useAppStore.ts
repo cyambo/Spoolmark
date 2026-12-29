@@ -221,7 +221,7 @@ export function useAppStore() {
   const noticeIdRef = useRef(0)
   /**
    * For something the person asked for that didn't happen, and why. The status
-   * line alone sits in the System panel, which starts folded.
+   * line alone sits in the System window, which is shut until asked for.
    */
   const notify = useCallback((text: string) => {
     setStatus(text)

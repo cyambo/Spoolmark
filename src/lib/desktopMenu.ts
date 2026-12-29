@@ -13,6 +13,7 @@ export type DesktopMenuItem = {
   disabled?: boolean
   checked?: boolean
   title?: string
+  items?: DesktopMenuItem[]
 }
 
 export type DesktopMenu = { id: string; label: string; items: DesktopMenuItem[] }
@@ -35,34 +36,39 @@ declare global {
 export const desktopBridge = (): DesktopBridge | undefined =>
   typeof window === 'undefined' ? undefined : window.spoolmarkDesktop
 
-const itemId = (menu: Menu, item: MenuItem) => `${menu.id}:${'label' in item ? item.label : ''}`
+const itemId = (parent: string, item: MenuItem) => `${parent}:${'label' in item ? item.label : ''}`
+
+function toDesktopItem(parent: string, item: MenuItem): DesktopMenuItem {
+  const data: DesktopMenuItem = { id: itemId(parent, item), kind: item.kind }
+  if ('label' in item) data.label = item.label
+  if ('title' in item) data.title = item.title
+  if (item.kind === 'action') {
+    data.shortcut = item.shortcut
+    data.disabled = item.disabled
+  }
+  if (item.kind === 'check' || item.kind === 'radio') data.checked = item.checked
+  if (item.kind === 'submenu') data.items = item.items.map((i) => toDesktopItem(data.id, i))
+  return data
+}
 
 export function toDesktopMenus(menus: Menu[]): DesktopMenu[] {
   return menus.map((menu) => ({
     id: menu.id,
     label: menu.label,
-    items: menu.items.map((item) => {
-      const data: DesktopMenuItem = { id: itemId(menu, item), kind: item.kind }
-      if ('label' in item) data.label = item.label
-      if ('title' in item) data.title = item.title
-      if (item.kind === 'action') {
-        data.shortcut = item.shortcut
-        data.disabled = item.disabled
-      }
-      if (item.kind === 'check' || item.kind === 'radio') data.checked = item.checked
-      return data
-    }),
+    items: menu.items.map((item) => toDesktopItem(menu.id, item)),
   }))
 }
 
 /** Run the command behind an id; disabled and unknown items do nothing. */
 export function runMenuCommand(menus: Menu[], id: string, openLink: (href: string) => void): void {
-  for (const menu of menus) {
-    for (const item of menu.items) {
-      if (item.kind === 'separator' || item.kind === 'heading' || itemId(menu, item) !== id) continue
+  const run = (parent: string, items: MenuItem[]): boolean =>
+    items.some((item) => {
+      if (item.kind === 'separator' || item.kind === 'heading') return false
+      if (item.kind === 'submenu') return run(itemId(parent, item), item.items)
+      if (itemId(parent, item) !== id) return false
       if (item.kind === 'link') openLink(item.href)
       else if (!(item.kind === 'action' && item.disabled)) item.onSelect()
-      return
-    }
-  }
+      return true
+    })
+  menus.some((menu) => run(menu.id, menu.items))
 }

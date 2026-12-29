@@ -3,6 +3,12 @@ import type { AppStore } from '../hooks/useAppStore'
 import type { ThemePreference } from '../hooks/useTheme'
 import { desktopBridge, runMenuCommand, toDesktopMenus } from '../lib/desktopMenu'
 import { shortcut } from '../lib/shortcuts'
+import { useHiddenSlicers } from '../hooks/usePreferences'
+import { NOZZLE_OPTIONS_MM } from '../lib/printCheck'
+import { isCurrentSavedPrinter } from '../lib/savedPrinters'
+import { SLICER_NAMES } from '../types'
+import type { PrinterDialogId } from './sidebar/PrinterDialogs'
+import { SLICERS } from './sidebar/slicers'
 import {
   applyBrowserLayout,
   applyBrowserPreferences,
@@ -30,7 +36,7 @@ import { MenuBar, type Menu } from './MenuBar'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
- * The app's File / Edit / View / Help menus. Every item runs a command the
+ * The app's File / Edit / View / Printer / Help menus. Every item runs a command the
  * sidebar or a shortcut already has, and shows only shortcuts the app
  * already handles.
  */
@@ -49,6 +55,7 @@ export function AppMenu({
   onOpenPreferences,
   onOpenLibrary,
   onOpenSystem,
+  onOpenPrinter,
 }: {
   store: AppStore
   fullColor: boolean
@@ -65,7 +72,9 @@ export function AppMenu({
   onOpenPreferences: () => void
   onOpenLibrary: () => void
   onOpenSystem: () => void
+  onOpenPrinter: (dialog: PrinterDialogId) => void
 }) {
+  const hiddenSlicers = useHiddenSlicers()
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const settingsInput = useRef<HTMLInputElement>(null)
@@ -126,8 +135,6 @@ export function AppMenu({
         },
         { kind: 'separator' },
         { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
-        { kind: 'separator' },
-        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
         { kind: 'separator' },
         { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
         {
@@ -252,12 +259,63 @@ export function AppMenu({
       ],
     },
     {
+      id: 'printer',
+      label: 'Printer',
+      items: [
+        {
+          kind: 'submenu',
+          label: 'Saved printers',
+          items: store.savedPrinters.length
+            ? store.savedPrinters.map((p) => ({
+                kind: 'check' as const,
+                label: p.name,
+                checked: isCurrentSavedPrinter(p, {
+                  slicerTarget: store.slicerTarget,
+                  printerId: store.printerId,
+                  filamentSetupId: store.filamentSetupId,
+                  nozzleMm: store.nozzleMm,
+                }),
+                onSelect: () => store.applySavedPrinter(p.id),
+              }))
+            : [{ kind: 'action', label: 'No saved printers yet', disabled: true, onSelect: () => {} }],
+        },
+        { kind: 'action', label: 'Save current…', onSelect: () => onOpenPrinter('save') },
+        { kind: 'action', label: 'Select printer model…', onSelect: () => onOpenPrinter('model') },
+        { kind: 'action', label: 'Create custom printer…', onSelect: () => onOpenPrinter('custom') },
+        { kind: 'separator' },
+        {
+          kind: 'submenu',
+          label: 'Nozzle size',
+          items: NOZZLE_OPTIONS_MM.map((mm) => ({
+            kind: 'check' as const,
+            label: `${mm} mm`,
+            checked: store.nozzleMm === mm,
+            onSelect: () => store.setNozzleMm(mm),
+          })),
+        },
+        {
+          kind: 'submenu',
+          label: 'Slicer',
+          items: SLICERS.filter(
+            (s) => !hiddenSlicers.includes(s.id) || s.id === store.slicerTarget,
+          ).map((s) => ({
+            kind: 'check' as const,
+            label: SLICER_NAMES[s.id],
+            checked: store.slicerTarget === s.id,
+            onSelect: () => store.setSlicerTarget(s.id),
+          })),
+        },
+        { kind: 'action', label: 'Layer height…', onSelect: () => onOpenPrinter('layer') },
+      ],
+    },
+    {
       id: 'help',
       label: 'Help',
       items: [
         { kind: 'action', label: 'Help', shortcut: shortcut('help'), onSelect: () => onOpenHelp() },
         { kind: 'action', label: 'Shortcuts', onSelect: () => onOpenHelp('keys') },
         { kind: 'action', label: 'Take the tour', onSelect: onStartTour },
+        { kind: 'action', label: 'Examples…', onSelect: onOpenExamples },
         { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
         { kind: 'action', label: 'System…', onSelect: onOpenSystem },
         { kind: 'separator' },

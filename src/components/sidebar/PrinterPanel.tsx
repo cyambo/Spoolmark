@@ -15,40 +15,57 @@ import {
 } from '../../lib/printerProfiles'
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import { SLICER_NAMES, type SlicerTarget } from '../../types'
+import { SLICERS } from './slicers'
 import { useHiddenSlicers } from '../../hooks/usePreferences'
 import { setSlicerShown } from '../../lib/preferences'
 import { CustomPrinters } from './CustomPrinters'
-import { PrinterPicker } from './PrinterPicker'
+import { KEEP_LABEL, PrinterPicker } from './PrinterPicker'
 import { SavedPrinters } from './SavedPrinters'
 import { ConfirmDialog, NumInput, Panel, type OpenHelp } from './ui'
 import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
 import { onDialogClosed } from '../onDialogClosed'
 
-const SLICERS: { id: SlicerTarget; label: string }[] = [
-  { id: 'orca', label: 'Orca' },
-  { id: 'bambu', label: 'Bambu' },
-  { id: 'snapmaker', label: 'Snapmaker Orca' },
-  { id: 'prusa', label: 'Prusa' },
-]
-
-/** Slicer, printer and nozzle: what the 3MF is set up for and what Print check measures against. */
+/**
+ * The printer as it is set: printer, slicer, nozzle and layer height. Clicking
+ * any of them opens all the printer settings.
+ */
 export function PrinterPanel({
   store,
-  geometry,
+  onOpenSettings,
   onHelp,
 }: {
   store: AppStore
-  geometry: THREE.BufferGeometry | null
+  onOpenSettings: () => void
   onHelp: OpenHelp
 }) {
+  const rows = [
+    ['Printer', store.printer?.label ?? KEEP_LABEL],
+    ['Slicer', SLICER_NAMES[store.slicerTarget]],
+    ['Nozzle', `${store.nozzleMm} mm`],
+    ['Layer height', `${Math.round(store.layerHeightMm * 100) / 100} mm`],
+  ]
   return (
     <Panel title="Printer" help="printer" onHelp={onHelp}>
-      <PrinterSettings store={store} geometry={geometry} />
+      <div className="printer-summary">
+        {rows.map(([name, value]) => (
+          <button
+            key={name}
+            type="button"
+            className="printer-summary-row"
+            aria-haspopup="dialog"
+            title="Change printer settings"
+            onClick={onOpenSettings}
+          >
+            <span className="printer-summary-name">{name}</span>
+            <span className="printer-summary-value">{value}</span>
+          </button>
+        ))}
+      </div>
     </Panel>
   )
 }
 
-/** The Printer panel's controls, also shown in the first-visit setup. */
+/** Every printer setting: in the Printer settings window and the first-visit setup. */
 export function PrinterSettings({
   store,
   geometry,
@@ -62,65 +79,12 @@ export function PrinterSettings({
   /** Saved printers; the first-visit setup leaves them out, as there are none yet. */
   showSaved?: boolean
 }) {
-  /** Printer just picked that the model doesn't fit; shown as a warning only. */
-  const [tooBig, setTooBig] = useState<{
-    printer: PrinterProfile
-    over: ReturnType<typeof printerOverflow>
-  } | null>(null)
-  const tooBigDialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = tooBigDialog.current
-    if (!d) return
-    if (tooBig && !d.open) d.showModal()
-    else if (!tooBig && d.open) d.close()
-  }, [tooBig])
-
-  // The catalog doesn't change, so the picker's filtering can rely on one list.
-  const allGroups = useMemo(() => printersByBrand('all'), [])
-
   const hidden = useHiddenSlicers()
-  /** A printer whose maker's slicer is hidden in Preferences: ask before using it. */
-  const [askSlicer, setAskSlicer] = useState<{
-    id: string
-    brand: string
-    own: SlicerTarget
-    fallback: SlicerTarget
-  } | null>(null)
-
-  const choosePrinter = (id: string) => {
-    const own = printerSlicer(id, store.slicerTarget, store.customProfiles)
-    if (own !== store.slicerTarget && hidden.includes(own)) {
-      const fallback = shownPrinterSlicer(id, store.slicerTarget, store.customProfiles, hidden)
-      const brand = findPrinter(id, own, store.customProfiles)?.brand ?? 'This'
-      setAskSlicer({ id, brand, own, fallback })
-      return
-    }
-    applyPrinter(id, own)
-  }
-
-  const applyPrinter = (id: string, slicer: SlicerTarget) => {
-    store.setPrinterId(id, slicer)
-    const p = findPrinter(id, slicer, store.customProfiles)
-    if (!p || !geometry) return
-    // As it prints: in its print orientation, at its current scale.
-    const over = printerOverflow(p, bedPlacement(geometry, store.printUp).size)
-    if (over.length) setTooBig({ printer: p, over })
-  }
 
   return (
     <>
       {showSaved && <SavedPrinters store={store} />}
-      <label className="hint" htmlFor={`${idPrefix}export-printer`}>
-        Printer
-      </label>
-      <PrinterPicker
-        id={`${idPrefix}export-printer`}
-        value={store.printerId}
-        selected={store.printer}
-        custom={store.customProfiles}
-        groups={allGroups}
-        onChange={choosePrinter}
-      />
+      <PrinterModelField store={store} geometry={geometry} idPrefix={idPrefix} />
       <p className="hint">Slicer (the 3MF opens as a project there; picking a printer picks its maker's, else Orca)</p>
       <div className="mode-row" role="group" aria-label="Slicer">
         {/* The slicer in use stays, even if hidden (an older project, a saved printer). */}
@@ -169,6 +133,101 @@ export function PrinterSettings({
               }.`}
         </p>
       )}
+      <CustomPrinters store={store} />
+      <p className="hint">Nozzle</p>
+      <div className="mode-row" role="group" aria-label="Nozzle">
+        {NOZZLE_OPTIONS_MM.map((mm) => (
+          <button
+            key={mm}
+            type="button"
+            className={`chip ${store.nozzleMm === mm ? 'on' : ''}`}
+            aria-pressed={store.nozzleMm === mm}
+            onClick={() => store.setNozzleMm(mm)}
+          >
+            {mm} mm
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        Print check measures against the nozzle, and new stickers print one color cell per nozzle
+        line (Detail).
+      </p>
+      <LayerHeightFields store={store} />
+    </>
+  )
+}
+
+/**
+ * The Printer menu field, with the questions picking a printer can raise: its
+ * maker's slicer is hidden, or the model doesn't fit it.
+ */
+export function PrinterModelField({
+  store,
+  geometry,
+  idPrefix = '',
+}: {
+  store: AppStore
+  geometry: THREE.BufferGeometry | null
+  idPrefix?: string
+}) {
+  /** Printer just picked that the model doesn't fit; shown as a warning only. */
+  const [tooBig, setTooBig] = useState<{
+    printer: PrinterProfile
+    over: ReturnType<typeof printerOverflow>
+  } | null>(null)
+  const tooBigDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = tooBigDialog.current
+    if (!d) return
+    if (tooBig && !d.open) d.showModal()
+    else if (!tooBig && d.open) d.close()
+  }, [tooBig])
+
+  // The catalog doesn't change, so the picker's filtering can rely on one list.
+  const allGroups = useMemo(() => printersByBrand('all'), [])
+
+  const hidden = useHiddenSlicers()
+  /** A printer whose maker's slicer is hidden in Preferences: ask before using it. */
+  const [askSlicer, setAskSlicer] = useState<{
+    id: string
+    brand: string
+    own: SlicerTarget
+    fallback: SlicerTarget
+  } | null>(null)
+
+  const choosePrinter = (id: string) => {
+    const own = printerSlicer(id, store.slicerTarget, store.customProfiles)
+    if (own !== store.slicerTarget && hidden.includes(own)) {
+      const fallback = shownPrinterSlicer(id, store.slicerTarget, store.customProfiles, hidden)
+      const brand = findPrinter(id, own, store.customProfiles)?.brand ?? 'This'
+      setAskSlicer({ id, brand, own, fallback })
+      return
+    }
+    applyPrinter(id, own)
+  }
+
+  const applyPrinter = (id: string, slicer: SlicerTarget) => {
+    store.setPrinterId(id, slicer)
+    const p = findPrinter(id, slicer, store.customProfiles)
+    if (!p || !geometry) return
+    // As it prints: in its print orientation, at its current scale.
+    const over = printerOverflow(p, bedPlacement(geometry, store.printUp).size)
+    if (over.length) setTooBig({ printer: p, over })
+  }
+
+  return (
+    <>
+      <label className="hint" htmlFor={`${idPrefix}export-printer`}>
+        Printer
+      </label>
+      <PrinterPicker
+        id={`${idPrefix}export-printer`}
+        value={store.printerId}
+        selected={store.printer}
+        custom={store.customProfiles}
+        groups={allGroups}
+        onChange={choosePrinter}
+      />
       <ConfirmDialog
         open={!!askSlicer}
         title={askSlicer ? `Turn on ${SLICER_NAMES[askSlicer.own]}?` : ''}
@@ -203,25 +262,46 @@ export function PrinterSettings({
           </p>
         )}
       </ConfirmDialog>
-      <CustomPrinters store={store} />
-      <p className="hint">Nozzle</p>
-      <div className="mode-row" role="group" aria-label="Nozzle">
-        {NOZZLE_OPTIONS_MM.map((mm) => (
-          <button
-            key={mm}
-            type="button"
-            className={`chip ${store.nozzleMm === mm ? 'on' : ''}`}
-            aria-pressed={store.nozzleMm === mm}
-            onClick={() => store.setNozzleMm(mm)}
-          >
-            {mm} mm
-          </button>
-        ))}
-      </div>
-      <p className="hint">
-        Print check measures against the nozzle, and new stickers print one color cell per nozzle
-        line (Detail).
-      </p>
+      <dialog
+        ref={tooBigDialog}
+        className="import-dialog"
+        aria-labelledby="too-big-dialog-title"
+        onClose={onDialogClosed(() => setTooBig(null))}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setTooBig(null)
+        }}
+      >
+        {tooBig ? (
+          <form method="dialog" className="import-dialog-body">
+            <h2 id="too-big-dialog-title">Model too big</h2>
+            <p>The model is bigger than the {tooBig.printer.label} can print:</p>
+            <dl className="import-dialog-stats too-big-stats">
+              {tooBig.over.map((o) => (
+                <div key={o.axis}>
+                  <dt>{o.axis[0].toUpperCase() + o.axis.slice(1)}</dt>
+                  <dd>
+                    {o.model.toFixed(1)} mm (max {o.max} mm)
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="meta">
+              Scale it down under Model › Size, or export it as it is.
+            </p>
+            <button type="submit" className="btn primary wide" autoFocus>
+              OK
+            </button>
+          </form>
+        ) : null}
+      </dialog>
+    </>
+  )
+}
+
+/** Layer height and, where the slicer has it, Sub-layers. */
+export function LayerHeightFields({ store }: { store: AppStore }) {
+  return (
+    <>
       <label className="inline-label layer-height">
         Layer height (mm)
         <NumInput
@@ -255,39 +335,6 @@ export function PrinterSettings({
           </p>
         </>
       )}
-
-      <dialog
-        ref={tooBigDialog}
-        className="import-dialog"
-        aria-labelledby="too-big-dialog-title"
-        onClose={onDialogClosed(() => setTooBig(null))}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setTooBig(null)
-        }}
-      >
-        {tooBig ? (
-          <form method="dialog" className="import-dialog-body">
-            <h2 id="too-big-dialog-title">Model too big</h2>
-            <p>The model is bigger than the {tooBig.printer.label} can print:</p>
-            <dl className="import-dialog-stats too-big-stats">
-              {tooBig.over.map((o) => (
-                <div key={o.axis}>
-                  <dt>{o.axis[0].toUpperCase() + o.axis.slice(1)}</dt>
-                  <dd>
-                    {o.model.toFixed(1)} mm (max {o.max} mm)
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <p className="meta">
-              Scale it down under Model › Size, or export it as it is.
-            </p>
-            <button type="submit" className="btn primary wide" autoFocus>
-              OK
-            </button>
-          </form>
-        ) : null}
-      </dialog>
     </>
   )
 }

@@ -48,12 +48,14 @@ export function Sidebar({
   td1,
   tags,
   onManageLibrary,
+  onOpenPrinterSettings,
 }: {
   store: AppStore
   /** The app's scanners, shared with the My filaments window. */
   td1: Td1Scan
   tags: TagScan
   onManageLibrary: () => void
+  onOpenPrinterSettings: () => void
   /** Whether the open project is saved in this browser. */
   autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
@@ -112,7 +114,7 @@ export function Sidebar({
           geometry={geometry}
           onHelp={onOpenHelp}
         />
-        <PrinterPanel store={store} geometry={geometry} onHelp={onOpenHelp} />
+        <PrinterPanel store={store} onOpenSettings={onOpenPrinterSettings} onHelp={onOpenHelp} />
         <FilamentsPanel
           store={store}
           objectFilament={objectFilament}
