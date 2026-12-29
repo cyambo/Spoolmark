@@ -24,6 +24,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Spoolmark works offline after the first visit.
 - A note names the image colors your filaments can't get close to, when choosing colors and in the sticker's **Color** section.
 
+### Changed
+
+- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers ([#231]).
+
 ### Fixed
 
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
@@ -249,5 +253,6 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#117]: https://github.com/cyambo/spoolmark/pull/117
 [#229]: https://github.com/cyambo/spoolmark/pull/229
 [#230]: https://github.com/cyambo/spoolmark/pull/230
+[#231]: https://github.com/cyambo/spoolmark/pull/231
 [#232]: https://github.com/cyambo/spoolmark/pull/232
 [#233]: https://github.com/cyambo/spoolmark/pull/233

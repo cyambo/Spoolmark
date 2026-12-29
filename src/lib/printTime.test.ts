@@ -94,6 +94,8 @@ const base = { modelRange: [0, 10] as [number, number], objectFilamentIndex: 0, 
 
 // Change times by setup, and clamping.
 assert.equal(defaultChangeSeconds('tools-4', 4), 20)
+assert.equal(defaultChangeSeconds('tools-4', 4, 'snapmaker-u1'), 10)
+assert.equal(defaultChangeSeconds('tools-5', 5, 'prusa-xl-5t'), 20)
 assert.equal(defaultChangeSeconds('ams-2', 8), 90)
 assert.equal(defaultChangeSeconds('none', 2), 30)
 assert.equal(defaultChangeSeconds(null, 1), 90)

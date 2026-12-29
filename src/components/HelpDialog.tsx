@@ -1008,7 +1008,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             in the print orientation, from the same colors the 3MF gets. In Orca and Bambu Studio
             a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
             each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
-            for the Filament setup (about 90 s for an AMS, 20 s for toolheads); set your own if you
+            for the Filament setup (about 90 s for an AMS, 20 s for toolheads, 10 s for the Snapmaker
+            U1); set your own if you
             know it, and <strong>Reset</strong> goes back. It is only the swapping: your slicer
             shows the full print time, and it may order filaments differently.
           </dd>

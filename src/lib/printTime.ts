@@ -29,13 +29,19 @@ export type FilamentChangeEstimate = {
 /**
  * Seconds a filament change usually takes, purge included, for a printer
  * setup (see printerSetups.ts). Toolheads only park one head and pick up
- * another; a second nozzle swaps without unloading; feeder units (AMS, MMU3,
+ * another, and the Snapmaker U1 does that quicker than most (two slices of one
+ * project in Snapmaker Orca, 51 and 13 changes, differed by about 6 s a change;
+ * 10 leaves some margin). A second nozzle swaps without unloading; feeder units (AMS, MMU3,
  * CFS) cut, unload, load and purge. These are typical figures, and the
  * Export panel lets the user set their own.
  */
-export function defaultChangeSeconds(setupId: string | null | undefined, slots: number): number {
+export function defaultChangeSeconds(
+  setupId: string | null | undefined,
+  slots: number,
+  printerId?: string | null,
+): number {
   if (!setupId) return 90
-  if (setupId.startsWith('tools-')) return 20
+  if (setupId.startsWith('tools-')) return printerId === 'snapmaker-u1' ? 10 : 20
   if (setupId === 'none') return slots > 1 ? 30 : 90
   if (setupId.startsWith('ams-lite')) return 75
   if (setupId.startsWith('mmu3')) return 80
