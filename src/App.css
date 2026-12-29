@@ -3725,3 +3725,95 @@ button.colour-pick-card:hover {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Menu popouts: beside their item, or under it where there is no room. */
+.menubar-sub {
+  position: relative;
+}
+
+.menubar-menu.menubar-submenu {
+  top: -0.35rem;
+  left: 100%;
+  min-width: 12rem;
+}
+
+.menubar-menu.menubar-submenu.flip {
+  left: auto;
+  right: 100%;
+}
+
+@media (max-width: 640px) {
+  .menubar-menu.menubar-submenu {
+    position: static;
+    min-width: 0;
+    box-shadow: none;
+  }
+}
+
+/* The Printer panel: what is set, each row opening the settings. */
+.printer-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.printer-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.printer-summary-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.printer-summary-name {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.printer-summary-value {
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.printer-dialog.wide {
+  width: min(420px, calc(100vw - 2rem));
+}
+
+.printer-dialog-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.printer-dialog-body h2 {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+
+.printer-dialog-body .panel {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+/* Inline in a window: a floating list would be cut off at its edge. */
+.printer-dialog .printer-picker-list {
+  position: static;
+  margin-top: 4px;
+}

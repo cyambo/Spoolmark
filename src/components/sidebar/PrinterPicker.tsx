@@ -6,7 +6,7 @@ import {
   type PrinterProfile,
 } from '../../lib/printerProfiles'
 
-const KEEP_LABEL = "Keep the slicer's printer"
+export const KEEP_LABEL = "Keep the slicer's printer"
 
 /**
  * The Printer menu: a text field that is also the dropdown. Typing filters the

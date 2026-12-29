@@ -20,6 +20,7 @@ import {
 } from './components/lazyParts'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
+import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
 import { openModelOrProject } from './components/appActions'
@@ -231,6 +232,9 @@ export default function App() {
   useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
   useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
+  const [printerDialog, setPrinterDialog] = useState<PrinterDialogId | null>(null)
+  const openPrinterSettings = useCallback(() => setPrinterDialog('settings'), [])
+  const closePrinterDialog = useCallback(() => setPrinterDialog(null), [])
   const [setupOpen, setSetupOpen] = useState(false)
   // The dialogs load the first time they open (see lazyLoaders.ts).
   const helpLoaded = useOpenedOnce(helpOpen)
@@ -561,6 +565,7 @@ export default function App() {
             onOpenExamples={openGallery}
             onOpenPreferences={openPreferences}
             onOpenLibrary={openLibrary}
+            onOpenPrinter={setPrinterDialog}
           />
         }
       />
@@ -574,11 +579,18 @@ export default function App() {
         />
       )}
       <ProjectSyncDialog store={store} />
+      <PrinterDialogs
+        open={printerDialog}
+        store={store}
+        geometry={geometry}
+        onClose={closePrinterDialog}
+      />
       <Sidebar
         store={store}
         td1={td1}
         tags={tags}
         onManageLibrary={openLibrary}
+        onOpenPrinterSettings={openPrinterSettings}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
