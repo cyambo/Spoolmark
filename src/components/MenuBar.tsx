@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 
 /**
  * A row of floating menu pills (File, Edit, View, Help) at the top of the 3D
@@ -24,6 +24,8 @@ export type MenuItem =
   | { kind: 'link'; label: string; href: string; title?: string }
   | { kind: 'heading'; label: string }
   | { kind: 'separator' }
+  /** Opens a popout beside the menu. */
+  | { kind: 'submenu'; label: string; items: MenuItem[] }
 
 export type Menu = { id: string; label: string; items: MenuItem[] }
 
@@ -33,13 +35,16 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
   const [active, setActive] = useState(0)
   const barRef = useRef<HTMLDivElement>(null)
   const titleRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // The submenu (by index) popped out of the open menu.
+  const [sub, setSub] = useState<number | null>(null)
+  const focusSub = useRef(false)
   // Which item to focus once the open menu has rendered.
   const focusOnOpen = useRef<'first' | 'last' | null>(null)
 
-  // The open menu's items that take focus (disabled ones are skipped).
-  const enabledItems = () =>
-    Array.from(
-      barRef.current?.querySelectorAll<HTMLElement>('[role="menu"] [data-focusable="true"]') ?? [],
+  // The items of one menu or submenu that take focus (disabled ones are skipped).
+  const enabledItems = (within = barRef.current?.querySelector('[role="menu"]')) =>
+    Array.from(within?.querySelectorAll<HTMLElement>('[data-focusable="true"]') ?? []).filter(
+      (el) => el.closest('[role="menu"]') === within,
     )
 
   // A click anywhere outside the bar closes the open menu, and so does Esc
@@ -68,6 +73,16 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
   // Before paint, so a key pressed right after a menu opens (or the one it
   // replaced unmounts) never lands on the page instead.
   useLayoutEffect(() => {
+    const popout = barRef.current?.querySelector<HTMLElement>('.menubar-submenu')
+    if (popout) {
+      // To the left instead when there is no room on the right.
+      popout.classList.toggle(
+        'flip',
+        popout.parentElement!.getBoundingClientRect().right + popout.offsetWidth > window.innerWidth,
+      )
+      if (focusSub.current) enabledItems(popout)[0]?.focus()
+    }
+    focusSub.current = false
     if (open === null || !focusOnOpen.current) return
     const where = focusOnOpen.current
     focusOnOpen.current = null
@@ -81,6 +96,7 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
   const openMenu = (i: number, focus: 'first' | 'last' | null) => {
     focusOnOpen.current = focus
     setActive(i)
+    setSub(null)
     setOpen(i)
   }
 
@@ -123,10 +139,35 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
     }
   }
 
+  const openSub = (j: number) => {
+    focusSub.current = true
+    setSub(j)
+  }
+
+  const closeSub = () => {
+    barRef.current?.querySelector<HTMLElement>('[aria-haspopup="menu"][data-sub-open]')?.focus()
+    setSub(null)
+  }
+
   const onMenuKey = (e: ReactKeyboardEvent) => {
     if (open === null) return
-    const items = enabledItems()
-    const at = items.indexOf(document.activeElement as HTMLElement)
+    const focused = document.activeElement as HTMLElement
+    const within = focused.closest('[role="menu"]')
+    const inSub = !!within?.classList.contains('menubar-submenu')
+    const items = enabledItems(within)
+    const at = items.indexOf(focused)
+    if (inSub && (e.key === 'ArrowLeft' || e.key === 'Escape')) {
+      e.preventDefault()
+      e.stopPropagation()
+      closeSub()
+      return
+    }
+    const opens = focused.dataset.sub
+    if (opens && (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      openSub(Number(opens))
+      return
+    }
     switch (e.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
@@ -161,11 +202,119 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
 
   const run = (fn: () => void) => {
     // Close first, so a dialog the command opens gets the focus.
+    setSub(null)
     setOpen(null)
     fn()
   }
 
   const menu = open === null ? null : menus[open]
+
+  const renderItem = (item: MenuItem, j: number, inSub: boolean): ReactNode => {
+    const leave = inSub ? {} : { onPointerEnter: () => setSub(null) }
+    switch (item.kind) {
+      case 'submenu':
+      return (
+        <div key={j} role="presentation" className="menubar-sub">
+          <button
+            type="button"
+            role="menuitem"
+            className="menubar-item"
+            aria-haspopup="menu"
+            aria-expanded={sub === j}
+            data-sub={j}
+            data-sub-open={sub === j || undefined}
+            data-focusable="true"
+            tabIndex={-1}
+            onPointerEnter={() => setSub(j)}
+            onClick={() => setSub(j)}
+          >
+            <span className="menubar-check" aria-hidden="true" />
+            <span className="menubar-label">{item.label}</span>
+            <span className="menubar-shortcut" aria-hidden="true">
+              ▸
+            </span>
+          </button>
+          {sub === j && (
+            <div className="menubar-menu menubar-submenu" role="menu" aria-label={item.label}>
+              {item.items.map((child, k) => renderItem(child, k, true))}
+            </div>
+          )}
+        </div>
+      )
+    case 'separator':
+        return <div key={j} role="separator" className="menubar-separator" />
+      case 'heading':
+        return (
+          <div key={j} role="presentation" className="menubar-heading">
+            {item.label}
+          </div>
+        )
+      case 'link':
+        return (
+          <a
+            key={j}
+            role="menuitem"
+            className="menubar-item"
+          {...leave}
+            href={item.href}
+            target="_blank"
+            rel="noreferrer"
+            title={item.title}
+            tabIndex={-1}
+            data-focusable="true"
+            onClick={() => setOpen(null)}
+          >
+            <span className="menubar-check" aria-hidden="true" />
+            <span className="menubar-label">{item.label}</span>
+            <span className="menubar-shortcut" aria-hidden="true">
+              ↗
+            </span>
+          </a>
+        )
+      case 'check':
+      case 'radio':
+        return (
+          <button
+            key={j}
+            type="button"
+            role={item.kind === 'check' ? 'menuitemcheckbox' : 'menuitemradio'}
+            aria-checked={item.checked}
+            className="menubar-item"
+          {...leave}
+            title={item.title}
+            tabIndex={-1}
+            data-focusable="true"
+            onClick={() => run(item.onSelect)}
+          >
+            <span className="menubar-check" aria-hidden="true">
+              {item.checked ? (item.kind === 'check' ? '✓' : '•') : ''}
+            </span>
+            <span className="menubar-label">{item.label}</span>
+            <span className="menubar-shortcut" />
+          </button>
+        )
+      case 'action':
+        return (
+          <button
+            key={j}
+            type="button"
+            role="menuitem"
+            className="menubar-item"
+          {...leave}
+            title={item.title}
+            disabled={item.disabled}
+            aria-disabled={item.disabled || undefined}
+            tabIndex={-1}
+            data-focusable={item.disabled ? 'false' : 'true'}
+            onClick={() => run(item.onSelect)}
+          >
+            <span className="menubar-check" aria-hidden="true" />
+            <span className="menubar-label">{item.label}</span>
+            <span className="menubar-shortcut">{item.shortcut ?? ''}</span>
+          </button>
+        )
+    }
+  }
 
   return (
     <div className="menubar" role="menubar" aria-label={label} ref={barRef}>
@@ -197,79 +346,7 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
               aria-labelledby={`menubar-${m.id}`}
               onKeyDown={onMenuKey}
             >
-              {menu.items.map((item, j) => {
-                switch (item.kind) {
-                  case 'separator':
-                    return <div key={j} role="separator" className="menubar-separator" />
-                  case 'heading':
-                    return (
-                      <div key={j} role="presentation" className="menubar-heading">
-                        {item.label}
-                      </div>
-                    )
-                  case 'link':
-                    return (
-                      <a
-                        key={j}
-                        role="menuitem"
-                        className="menubar-item"
-                        href={item.href}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={item.title}
-                        tabIndex={-1}
-                        data-focusable="true"
-                        onClick={() => setOpen(null)}
-                      >
-                        <span className="menubar-check" aria-hidden="true" />
-                        <span className="menubar-label">{item.label}</span>
-                        <span className="menubar-shortcut" aria-hidden="true">
-                          ↗
-                        </span>
-                      </a>
-                    )
-                  case 'check':
-                  case 'radio':
-                    return (
-                      <button
-                        key={j}
-                        type="button"
-                        role={item.kind === 'check' ? 'menuitemcheckbox' : 'menuitemradio'}
-                        aria-checked={item.checked}
-                        className="menubar-item"
-                        title={item.title}
-                        tabIndex={-1}
-                        data-focusable="true"
-                        onClick={() => run(item.onSelect)}
-                      >
-                        <span className="menubar-check" aria-hidden="true">
-                          {item.checked ? (item.kind === 'check' ? '✓' : '•') : ''}
-                        </span>
-                        <span className="menubar-label">{item.label}</span>
-                        <span className="menubar-shortcut" />
-                      </button>
-                    )
-                  case 'action':
-                    return (
-                      <button
-                        key={j}
-                        type="button"
-                        role="menuitem"
-                        className="menubar-item"
-                        title={item.title}
-                        disabled={item.disabled}
-                        aria-disabled={item.disabled || undefined}
-                        tabIndex={-1}
-                        data-focusable={item.disabled ? 'false' : 'true'}
-                        onClick={() => run(item.onSelect)}
-                      >
-                        <span className="menubar-check" aria-hidden="true" />
-                        <span className="menubar-label">{item.label}</span>
-                        <span className="menubar-shortcut">{item.shortcut ?? ''}</span>
-                      </button>
-                    )
-                }
-              })}
+              {menu.items.map((item, j) => renderItem(item, j, false))}
             </div>
           )}
         </div>

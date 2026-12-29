@@ -24,6 +24,9 @@ function shortcutProps(label, mac) {
 function toItem(item, mac, run) {
   if (item.kind === 'separator') return { type: 'separator' }
   if (item.kind === 'heading') return { label: item.label, enabled: false }
+  if (item.kind === 'submenu') {
+    return { label: item.label, submenu: item.items.map((i) => toItem(i, mac, run)) }
+  }
   return {
     label: item.label,
     ...(item.title ? { toolTip: item.title } : {}),
