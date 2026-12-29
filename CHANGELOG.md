@@ -49,7 +49,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- The **System** panel is gone. **System…** in the **Help** menu opens its status message, **Reset Spoolmark**, links and version; the theme is in the **View** menu.
+- The **System** panel is gone. **System…** in the **Help** menu opens its status message, **Reset Spoolmark**, links and version; the theme is in the **View** menu. [#234]
 - The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
 - The Model panel holds only the file name, size and scale. Open model, Save project, Open project and New project are in the File menu, Examples in the Help menu and Reset view in the View menu. [#229] [#230]
 
@@ -257,3 +257,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#231]: https://github.com/cyambo/spoolmark/pull/231
 [#232]: https://github.com/cyambo/spoolmark/pull/232
 [#233]: https://github.com/cyambo/spoolmark/pull/233
+[#234]: https://github.com/cyambo/spoolmark/pull/234
