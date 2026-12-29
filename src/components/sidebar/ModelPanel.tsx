@@ -4,13 +4,7 @@ import type { AppStore } from '../../hooks/useAppStore'
 import type { AutosaveState } from '../../hooks/useAutosave'
 import { bedPlacement, MODEL_SCALE_MAX, MODEL_SCALE_MIN, scalePercent } from '../../lib/modelScale'
 import { printerOverflow } from '../../lib/printerProfiles'
-import {
-  canSaveProject,
-  MODEL_ACCEPT,
-  openModelFile,
-  PROJECT_ACCEPT,
-  saveProject,
-} from '../appActions'
+import { MODEL_ACCEPT, openModelFile } from '../appActions'
 import { ConfirmDialog, Panel, StepperNumber, type OpenHelp } from './ui'
 
 const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
@@ -27,7 +21,6 @@ export function ModelPanel({
   autosave,
   geometry,
   onHelp,
-  onOpenExamples,
 }: {
   store: AppStore
   /** Whether the open project is saved in this browser. */
@@ -35,14 +28,11 @@ export function ModelPanel({
   /** The loaded model at its current scale, or null. */
   geometry: THREE.BufferGeometry | null
   onHelp: OpenHelp
-  onOpenExamples: () => void
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
-  const projectInput = useRef<HTMLInputElement>(null)
   const pending = store.pendingModelName
   const count = store.stickers.length
   const stickerCount = `${count} sticker${count === 1 ? '' : 's'}`
-
 
   return (
     <Panel title="Model" help="start" onHelp={onHelp}>
@@ -57,63 +47,21 @@ export function ModelPanel({
           e.target.value = ''
         }}
       />
-      <input
-        ref={projectInput}
-        type="file"
-        accept={PROJECT_ACCEPT}
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (!file) return
-          store.openProjectFile(file)
-          e.target.value = ''
-        }}
-      />
-      <button type="button" className="btn primary" onClick={() => modelInput.current?.click()}>
-        Upload STL / OBJ / 3MF
-      </button>
-      <button type="button" className="btn ghost" onClick={onOpenExamples} aria-haspopup="dialog">
-        Examples…
-      </button>
-      {store.modelName && <p className="meta">{store.modelName}</p>}
+      {store.modelName ? (
+        <p className="meta">{store.modelName}</p>
+      ) : (
+        <p className="meta">No model open. Use File › Open model…</p>
+      )}
       {geometry && <ModelSize store={store} geometry={geometry} />}
-      <div className="mode-row">
-        <button type="button" className="btn ghost" onClick={() => store.resetView()}>
-          Reset view
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => saveProject(store)}
-          disabled={!canSaveProject(store)}
-        >
-          Save project
-        </button>
-        <button type="button" className="btn ghost" onClick={() => projectInput.current?.click()}>
-          Open…
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => store.requestNewProject()}
-          disabled={!canSaveProject(store)}
-          title="Start over with no model and no stickers. Filaments and printer setup stay."
-        >
-          New project
-        </button>
-      </div>
+      {/* Shown only when the work isn't being saved; otherwise read out by screen readers. */}
       {(store.modelUrl || store.stickers.length > 0) && (
         <p
-          className={`meta autosave-state${autosave === 'failed' || autosave === 'elsewhere' ? ' warn' : ''}`}
+          className={autosave === 'failed' || autosave === 'elsewhere' ? 'meta autosave-state warn' : 'visually-hidden'}
           role="status"
-          title="Spoolmark keeps the open project in this browser and reopens it next time. Use Save project for a file you can move or share."
         >
           {AUTOSAVE_LABEL[autosave]}
         </p>
       )}
-      <p className="hint">
-        Drag to turn the model, scroll to zoom, right-drag to pan. Press <kbd>?</kbd> for help and keyboard shortcuts.
-      </p>
 
       <ConfirmDialog
         open={!!pending}
