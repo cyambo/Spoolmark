@@ -223,7 +223,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong> and{' '}
             <strong>Help</strong> menus float at the top left of the view. File opens and saves
-            models and projects and has <strong>Preferences…</strong>,{' '}
+            models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
             shortcuts; View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>Source code</strong> and{' '}
@@ -976,6 +976,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
     case 'export':
       return (
         <dl className="help-defs">
+          <dt>Export… in the File menu</dt>
+          <dd>
+            Opens <strong>Color changes</strong>, <strong>Download 3MF</strong> and{' '}
+            <strong>Download full-color GLB</strong> in a window, as in the Export panel. The print
+            orientation is set in the panel.
+          </dd>
           <dt>Print orientation</dt>
           <dd>
             Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z

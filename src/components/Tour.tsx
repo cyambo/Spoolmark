@@ -110,7 +110,8 @@ const STEPS: Step[] = [
         <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-color
         GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
         strength and supports in the slicer. <strong>Color changes</strong> estimates the time
-        spent swapping filament.
+        spent swapping filament.{' '}
+        <strong>Export…</strong> in <strong>File</strong> downloads from a window too.
       </p>
     ),
   },

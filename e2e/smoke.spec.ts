@@ -791,3 +791,24 @@ test('the Printer menu saves, checks and loads printers', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Layer height/ })).toContainText('0.12 mm')
   expect(errors).toEqual([])
 })
+
+test('File › Export… downloads without the print orientation controls', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  await menuCommand(page, 'File', 'Export')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  await expect(dialog.getByTestId('change-estimate')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Auto orient' })).toHaveCount(0)
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: /^Download 3MF/ }).click(),
+  ])
+  expect(file.suggestedFilename()).toMatch(/\.3mf$/)
+  await expect(dialog.getByRole('status')).toContainText('3MF for')
+  await page.screenshot({ path: test.info().outputPath('export-dialog.png') })
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toBeHidden()
+  expect(errors).toEqual([])
+})
