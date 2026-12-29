@@ -48,6 +48,7 @@ export function AppMenu({
   onOpenExamples,
   onOpenPreferences,
   onOpenLibrary,
+  onOpenSystem,
 }: {
   store: AppStore
   fullColor: boolean
@@ -63,6 +64,7 @@ export function AppMenu({
   onOpenExamples: () => void
   onOpenPreferences: () => void
   onOpenLibrary: () => void
+  onOpenSystem: () => void
 }) {
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
@@ -257,6 +259,7 @@ export function AppMenu({
         { kind: 'action', label: 'Shortcuts', onSelect: () => onOpenHelp('keys') },
         { kind: 'action', label: 'Take the tour', onSelect: onStartTour },
         { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
+        { kind: 'action', label: 'System…', onSelect: onOpenSystem },
         { kind: 'separator' },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
         {

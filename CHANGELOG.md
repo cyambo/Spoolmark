@@ -23,7 +23,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.
-- Errors, such as a model that can't be read, show over the 3D view, not only in the folded System panel.
+- Errors, such as a model that can't be read, show over the 3D view, not only in the System window.
 - A dropped file Spoolmark can't open says so, and GIFs are refused as the file picker refuses them.
 - The container image serves its files with their proper types again, so the app loads from it.
 - White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
@@ -39,6 +39,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The **System** panel is gone. **System…** in the **Help** menu opens its status message, **Reset Spoolmark**, links and version; the theme is in the **View** menu.
 - The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
 - The Model panel holds only the file name, size and scale. Open model, Examples, Save project, Open project and New project are in the File menu, and Reset view in the View menu. [#229]
 
