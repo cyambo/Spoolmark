@@ -39,8 +39,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- The File menu starts with **New project…**, **Open project…** and **Save project**, together.
-- The Model panel holds only the file name, size and scale. Open model, Examples, Save project, Open project and New project are in the File menu, and Reset view in the View menu.
+- The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
+- The Model panel holds only the file name, size and scale. Open model, Examples, Save project, Open project and New project are in the File menu, and Reset view in the View menu. [#229]
 
 ## [0.1.0] — first public release
 
@@ -241,3 +241,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#99]: https://github.com/cyambo/spoolmark/pull/99
 [#101]: https://github.com/cyambo/spoolmark/pull/101
 [#117]: https://github.com/cyambo/spoolmark/pull/117
+[#229]: https://github.com/cyambo/spoolmark/pull/229
