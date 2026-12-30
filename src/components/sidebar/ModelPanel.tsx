@@ -5,6 +5,7 @@ import type { AutosaveState } from '../../hooks/useAutosave'
 import { bedPlacement, MODEL_SCALE_MAX, MODEL_SCALE_MIN, scalePercent } from '../../lib/modelScale'
 import { printerOverflow } from '../../lib/printerProfiles'
 import { MODEL_ACCEPT, openModelFile } from '../appActions'
+import { ModelOrientation } from './ModelOrientation'
 import { ConfirmDialog, Panel, StepperNumber, type OpenHelp } from './ui'
 
 const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
@@ -182,6 +183,7 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
           Reset
         </button>
       </div>
+      <ModelOrientation store={store} geometry={geometry} />
       {over.length > 0 && store.printer && (
         <p className="hint warn">
           Bigger than the {store.printer.label}'s build volume:{' '}

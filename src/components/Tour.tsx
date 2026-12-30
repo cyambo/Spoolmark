@@ -28,7 +28,9 @@ const STEPS: Step[] = [
         the 3D view. This panel then shows its name, and <strong>Size (mm)</strong> resizes it: the
         nozzle doesn't shrink, so size changes how stickers print; type a <strong>W</strong>,{' '}
         <strong>D</strong> or <strong>H</strong>, step it with ▲ ▼, or click the number for a
-        slider. Your work is kept in this browser as you go; <strong>Save project</strong> and{' '}
+        slider. <strong>Orientation</strong> sets which way up it prints. When your stickers are on,{' '}
+        <strong>Export…</strong> in <strong>File</strong> downloads a 3MF for your slicer or a
+        full-color GLB. Your work is kept in this browser as you go; <strong>Save project</strong> and{' '}
         <strong>Open project…</strong> in File give you a file to keep or share.{' '}
         <strong>Examples…</strong> in <strong>Help</strong> opens real prints to compare with their 3D preview.
       </p>
@@ -98,19 +100,6 @@ const STEPS: Step[] = [
         turns and flips the picture, starts from a preset look, drops a background color and
         sets Exposure, Contrast, Saturation and more, with the result shown before you
         press <strong>Done</strong>.
-      </p>
-    ),
-  },
-  {
-    target: '[data-panel="export"]',
-    title: 'Export',
-    body: (
-      <p>
-        <strong>Download 3MF</strong> for the slicer picked in the Printer panel, or a full-color
-        GLB. <strong>Auto orient</strong> turns the print so the stickers print best; check
-        strength and supports in the slicer. <strong>Color changes</strong> estimates the time
-        spent swapping filament.{' '}
-        <strong>Export…</strong> in <strong>File</strong> downloads from a window too.
       </p>
     ),
   },

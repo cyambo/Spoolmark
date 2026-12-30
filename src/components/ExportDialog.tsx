@@ -5,7 +5,7 @@ import type { Filament } from '../types'
 import { onDialogClosed } from './onDialogClosed'
 import { ExportActions } from './sidebar/ExportActions'
 
-/** File › Export…: the Export panel without its print orientation controls. */
+/** File › Export…: the color change estimate and the downloads. */
 export function ExportDialog({
   open,
   onClose,

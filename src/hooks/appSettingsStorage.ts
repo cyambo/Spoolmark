@@ -30,7 +30,7 @@ export const FILAMENTS_CONFIRMED_KEY = 'spoolmark.filamentsConfirmed'
 export const PRINTER_KEY = 'spoolmark-printer'
 export const SETUP_KEY = 'spoolmark-printer-setup'
 export const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
-/** Seconds per filament change for the Export panel's estimate; unset = the printer's typical time. */
+/** Seconds per filament change for the Export window's estimate; unset = the printer's typical time. */
 export const CHANGE_SECONDS_KEY = 'spoolmark-change-seconds'
 
 /** Where settings are kept: localStorage in the app, a stand-in in tests and backups. */

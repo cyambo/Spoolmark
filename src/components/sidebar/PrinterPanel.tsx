@@ -314,7 +314,7 @@ export function LayerHeightFields({ store }: { store: AppStore }) {
         />
       </label>
       {store.slicerTarget === 'prusa' ? (
-        <p className="hint">Set it as in your slicer: the color change estimate under Export counts layers.</p>
+        <p className="hint">Set it as in your slicer: the color change estimate in File › Export… counts layers.</p>
       ) : (
         <>
           {store.slicerTarget !== 'snapmaker' && (

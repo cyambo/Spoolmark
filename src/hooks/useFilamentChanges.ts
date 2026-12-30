@@ -60,7 +60,7 @@ export async function computeFilamentChanges(options: Options): Promise<Filament
 }
 
 /**
- * The filament change estimate for the Export panel, once input settles.
+ * The filament change estimate for the Export window, once input settles.
  * Null until a model is loaded and the first result is in.
  */
 export function useFilamentChanges(options: Omit<Options, 'geometry'> & { geometry: BufferGeometry | null }): FilamentChangeEstimate | null {

@@ -5,7 +5,6 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
-import { ExportPanel } from './sidebar/ExportPanel'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -141,12 +140,6 @@ export function Sidebar({
           objectFilament={objectFilament}
           td1={td1}
           tags={tags}
-          onHelp={onOpenHelp}
-        />
-        <ExportPanel
-          store={store}
-          geometry={geometry}
-          objectFilament={objectFilament}
           onHelp={onOpenHelp}
         />
       </aside>

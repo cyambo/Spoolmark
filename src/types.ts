@@ -39,7 +39,7 @@ export type SlicerTarget = 'orca' | 'bambu' | 'snapmaker' | 'prusa'
 /** Every target, in the order the Printer panel lists them. */
 export const SLICER_TARGETS: readonly SlicerTarget[] = ['orca', 'bambu', 'snapmaker', 'prusa']
 
-/** Each target's full name, as status lines and the Export panel spell it. */
+/** Each target's full name, as status lines and the Export window spell it. */
 export const SLICER_NAMES: Record<SlicerTarget, string> = {
   orca: 'Orca Slicer',
   bambu: 'Bambu Studio',

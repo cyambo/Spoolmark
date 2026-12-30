@@ -128,11 +128,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               <strong>Place</strong>, <strong>Surface</strong>, <strong>Height</strong>,{' '}
               <strong>Color</strong> and <strong>Image</strong> (or <strong>Text</strong>).
             </li>
-            <li>Export from the Export panel.</li>
+            <li>
+              Export with <strong>Export…</strong> in the File menu.
+            </li>
           </ol>
           <p className="hint">
             Click a panel's heading (<strong>Model</strong>, <strong>Printer</strong>,{' '}
-            <strong>Filaments</strong>, <strong>Stickers</strong>, <strong>Export</strong>) to
+            <strong>Filaments</strong>, <strong>Stickers</strong>) to
             collapse it and make room; click it again to expand it. Spoolmark remembers which are
             open on this browser.
           </p>
@@ -195,7 +197,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             On your first visit the welcome offers <strong>See a demo</strong>: one large Spoolmark logo and the word
             SPOOLMARK on a mug, mixed from cyan, magenta, yellow and white filaments. Both are{' '}
             <strong>Flush</strong>, sunk in level with the mug. The mug lies on its side so the logo
-            faces up, as <strong>Auto orient</strong> would turn a part, and the print check has
+            faces up, as <strong>Auto</strong> orientation would turn a part, and the print check has
             nothing to report. You can see the result before you bring anything of your own.
             The empty 3D view has the same <strong>or see a demo</strong>{' '}
             button. A note over the view offers <strong>Open my model</strong> and{' '}
@@ -584,7 +586,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             use a low <strong>Mix colors</strong>, set mixes in <strong>Colors</strong> to print as
             a single filament, or place the sticker on a top face. If the part can print lying on
             its side, the best fix is often to turn it so the sticker faces up{' '}
-            (<strong>Auto orient</strong> in the Export panel, or in the slicer): the mixes then
+            (<strong>Auto</strong> beside <strong>Orientation</strong> in the Model panel, or in the slicer): the mixes then
             blend as they do in the preview. Print check marks the cells it affects (not for
             PrusaSlicer, which prints every mix as a solid filament).
           </li>
@@ -959,7 +961,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             per layer (Orca's Mixed color sublayer). Snapmaker Orca has no Sub-layers setting: it
             gives each filament whole layers. PrusaSlicer prints each mix as its own solid slot, so
             this doesn't apply there; there Layer height is only used for the color change
-            estimate under Export.
+            estimate in <strong>Export…</strong>.
           </dd>
           <dt>Saved printers</dt>
           <dd>
@@ -980,25 +982,22 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Export… in the File menu</dt>
           <dd>
             Opens <strong>Color changes</strong>, <strong>Download 3MF</strong> and{' '}
-            <strong>Download full-color GLB</strong> in a window, as in the Export panel. The print
-            orientation is set in the panel.
+            <strong>Download full-color GLB</strong> in a window.
           </dd>
-          <dt>Print orientation</dt>
+          <dt>Orientation</dt>
           <dd>
-            Which way up the model goes on the bed in the 3MF. It starts as the file is (its +Z
-            up). <strong>Auto orient</strong> turns it so the stickers print best: mixed colors
-            facing up, where the layers blend, and as little as possible facing down onto supports
-            or the bed. Pure-filament stickers print fine on walls, so on their own they don't move
-            the model. Among equally good ways up it keeps the current one, or else picks the one
-            with the most model flat on the bed. It only looks at the stickers: check strength,
-            supports and bed adhesion in the slicer, which may be better another way up. The view
-            turns to show the model as it will sit on the bed. To choose yourself, press{' '}
-            <strong>Place face on bed…</strong> and click a face (<kbd>Esc</kbd> cancels), or{' '}
-            <strong>Sticker up</strong> to print with the selected sticker facing up.{' '}
-            <strong>Show on bed</strong> turns the view
-            that way again, and <strong>Use file orientation</strong> goes back to the file's own way
-            up. Print check measures steep faces against this orientation. It is saved with the
-            project, and only changes the 3MF: the full-color GLB keeps the file's orientation.
+            Which way up the model goes on the bed in the 3MF, set in the Model panel under the
+            scale. <strong>Default</strong> is the way up the file is (its +Z up).{' '}
+            <strong>Auto</strong> turns it so the stickers print best: mixed colors facing up,
+            where the layers blend, and as little as possible facing down onto supports or the
+            bed. Pure-filament stickers print fine on walls, so on their own they don't move the
+            model. Among equally good ways up it keeps the current one, or else picks the one with
+            the most model flat on the bed. It only looks at the stickers: check strength,
+            supports and bed adhesion in the slicer, which may be better another way up. To choose
+            yourself, press <strong>Lay Face On Bed</strong> and click a face (<kbd>Esc</kbd>{' '}
+            cancels). The view turns to show the model as it will sit on the bed. Print check
+            measures steep faces against this orientation. It is saved with the project, and only
+            changes the 3MF: the full-color GLB keeps the file's orientation.
           </dd>
           <dt>Color changes</dt>
           <dd>

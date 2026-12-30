@@ -6,11 +6,12 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The **Export** panel is gone: export with **Export…** in the **File** menu. Print orientation moved to the Model panel, under the scale, as **Orientation**: **Default**, **Auto** and **Lay Face On Bed**. **Sticker up** and **Show on bed** are gone. [#235]
 - The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window. [#232]
 
 ### Added
 
-- **Export…** in the File menu opens the Export panel's color change estimate and downloads in a window, without the print orientation controls. [#233]
+- **Export…** in the File menu opens the color change estimate and downloads in a window. [#233]
 - A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.
 - **Import…** in My filaments reads HueForge filament libraries and Spoolman exports, and **Export for HueForge…** writes one.
@@ -21,7 +22,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
 - Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a **Mirror copy** on the other side of the model.
-- **Place face on bed…** and **Sticker up** choose the print orientation by hand.
+- **Lay Face On Bed** chooses the print orientation by hand.
 - Paste an image to add it as a sticker.
 - Spoolmark works offline after the first visit.
 - A note names the image colors your filaments can't get close to, when choosing colors and in the sticker's **Color** section.
@@ -260,3 +261,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#232]: https://github.com/cyambo/spoolmark/pull/232
 [#233]: https://github.com/cyambo/spoolmark/pull/233
 [#234]: https://github.com/cyambo/spoolmark/pull/234
+[#235]: https://github.com/cyambo/spoolmark/pull/235
