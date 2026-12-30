@@ -18,7 +18,6 @@ import {
   stickerMatchThicknessMm,
   stickerThicknessMm,
   thicknessPatch,
-  modelUpAxis,
 } from '../../lib/stickerFrame'
 import {
   DEFAULT_CELL_MM,
@@ -42,11 +41,9 @@ import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActio
 import type { TagScan } from './tagScanActions'
 import { TextStickerForm } from './TextStickerForm'
 import {
-  CommitNumber,
   HelpLink,
   More,
   Reason,
-  Section,
   SliderField,
   type OpenHelp,
 } from './ui'
@@ -78,23 +75,21 @@ function effectiveCellMm(sticker: { width: number; height: number; cellMm?: numb
 }
 
 /**
- * The rest of the selected sticker's placing (nudge, center, position, mirror),
- * under the list. Its color, and its
- * surface, height and image, open in the main area from its row.
+ * The selected sticker's group, hide and lock controls and its print check,
+ * under the list. Its color, and its surface, height and image, open in the
+ * main area from its row.
  */
 export function StickerEditor({
   store,
   sticker,
   check,
   copies,
-  onHelp,
 }: {
   store: AppStore
   sticker: Sticker
   check: StickerCheck | null
   /** Copies in the sticker's group (1 when on its own). */
   copies: number
-  onHelp: OpenHelp
 }) {
   const locked = !!sticker.locked
   const id = sticker.id
@@ -122,10 +117,6 @@ export function StickerEditor({
       )}
 
       <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
-
-      <fieldset className="plain-fieldset" disabled={locked}>
-        <PlaceSection store={store} sticker={sticker} onHelp={onHelp} />
-      </fieldset>
     </div>
   )
 }
@@ -286,108 +277,6 @@ function EditGroup({
       </div>
       {children}
     </section>
-  )
-}
-
-/** Nudge buttons: label, arrow, then the step to the image's right and top. */
-const NUDGES = [
-  ['Nudge left', '←', -1, 0],
-  ['Nudge up', '↑', 0, 1],
-  ['Nudge down', '↓', 0, -1],
-  ['Nudge right', '→', 1, 0],
-] as const
-
-function PlaceSection({
-  store,
-  sticker,
-  onHelp,
-}: {
-  store: AppStore
-  sticker: Sticker
-  onHelp: OpenHelp
-}) {
-  // Which way each axis runs: OBJ is Y-up, STL and 3MF are Z-up.
-  const zUp = modelUpAxis(store.modelKind)[2] === 1
-  const across = { way: 'left–right', mirror: 'Left ↔ Right' }
-  const depth = { way: 'front–back', mirror: 'Front ↔ Back' }
-  const height = { way: 'up–down', mirror: 'Top ↔ Bottom' }
-  const sides = zUp ? [across, depth, height] : [across, height, depth]
-  return (
-    <Section id="place" title="Place" help="place" onHelp={onHelp}>
-      <div className="mode-row nudge-row" role="group" aria-label="Nudge">
-        {NUDGES.map(([label, arrow, dx, dy]) => (
-          <button
-            key={label}
-            type="button"
-            className="btn ghost"
-            aria-label={label}
-            title={`${label} 1 mm (${arrow} key; Shift: 10 mm)`}
-            disabled={!store.modelUrl}
-            onClick={(e) => {
-              const step = e.shiftKey ? 10 : 1
-              store.nudgeSticker(sticker.id, dx * step, dy * step)
-            }}
-          >
-            {arrow}
-          </button>
-        ))}
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={!store.modelUrl}
-          onClick={() => store.centerSticker(sticker.id)}
-          title="Put it in the middle of the model, as seen facing the sticker"
-        >
-          Center
-        </button>
-      </div>
-      <More id="place" names="Exact position, Mirrored copy">
-        <div className="place-part">
-          <strong>Move to exact coordinates</strong>
-          <div className="position-row" role="group" aria-label="Position (mm)">
-            {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-              <label key={axis}>
-                {axis}, {sides[i]!.way} (mm)
-                <CommitNumber
-                  label={`Position ${axis} (mm)`}
-                  signed
-                  value={Math.round(sticker.position[i]! * 100) / 100}
-                  onCommit={(v) => {
-                    const next = [...sticker.position] as [number, number, number]
-                    next[i] = v
-                    store.setStickerPosition(sticker.id, next)
-                  }}
-                />
-              </label>
-            ))}
-          </div>
-          <span className="meta">
-            Where the sticker’s center is now. Type a number and press Enter to move it.
-          </span>
-        </div>
-        <div className="place-part">
-          <strong>Add a mirrored copy on the other side</strong>
-          <div className="mode-row" role="group" aria-label="Mirrored copy">
-            {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-              <button
-                key={axis}
-                type="button"
-                className="btn ghost"
-                disabled={!store.modelUrl}
-                title={`Mirror across ${axis}`}
-                onClick={() =>
-                  void store
-                    .mirrorSticker(sticker.id, i as 0 | 1 | 2)
-                    .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Mirror failed'))
-                }
-              >
-                {sides[i]!.mirror}
-              </button>
-            ))}
-          </div>
-        </div>
-      </More>
-    </Section>
   )
 }
 

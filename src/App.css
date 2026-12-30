@@ -2692,13 +2692,6 @@ input[type='color'] {
   padding: 0.35rem 0.55rem;
 }
 
-.place-part {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.82rem;
-}
-
 /* Menu bar: each title is its own pill, like the toolbar buttons. */
 .menubar {
   display: flex;
@@ -3971,25 +3964,6 @@ button.colour-pick-card:hover {
   font-size: 0.8rem;
   color: var(--muted);
   overflow-wrap: anywhere;
-}
-
-/* Sticker position: nudge arrows share a row, X / Y / Z share another. */
-.nudge-row .btn {
-  flex: 1;
-}
-
-.position-row {
-  display: flex;
-  gap: 0.4rem;
-}
-
-.position-row label {
-  flex: 1;
-  min-width: 0;
-}
-
-.position-row input {
-  width: 100%;
 }
 
 .far-swatch {

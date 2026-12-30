@@ -6,7 +6,6 @@ import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type Sli
 import type * as THREE from 'three'
 import {
   copyStickerName,
-  modelUpAxis,
   nextStickerName,
   normalizeStickerMode,
   sizeForAspect,
@@ -1554,78 +1553,6 @@ export function useAppStore() {
     [movable, placeOn, notify],
   )
 
-  const centerSticker = useCallback(
-    (id: string) => {
-      const m = movable(id)
-      if (!m) return
-      const to = surfaceMoves.centerSticker(m.geometry, m.sticker)
-      if (to) placeOn(id, to, 'Sticker centered')
-      else notify('The model has no surface at its middle on this side')
-    },
-    [movable, placeOn, notify],
-  )
-
-  /** Put the sticker on the surface nearest a typed point. */
-  const setStickerPosition = useCallback(
-    (id: string, position: Vec3) => {
-      const m = movable(id)
-      if (!m) return
-      const spot = surfaceMoves.nearestSpot(m.geometry, position)
-      if (!spot) return
-      const moved = movedSticker(m.sticker, spot, modelUpAxis(modelKind))
-      placeOn(id, moved, 'Sticker moved to the nearest surface')
-    },
-    [movable, placeOn, modelKind],
-  )
-
-  /** A copy reflected to the other side of the model, its picture mirrored with it. */
-  const mirrorSticker = useCallback(
-    async (id: string, axis: surfaceMoves.MirrorAxis) => {
-      const src = stickersRef.current.find((s) => s.id === id)
-      const geometry = geometryRef.current
-      if (!src || !geometry) return
-      const spot = surfaceMoves.mirrorSpot(geometry, src, axis)
-      const name = 'XYZ'[axis]
-      if (spot === 'same') {
-        notify(`${src.name} is already centered across ${name}: a mirror copy would cover it`)
-        return
-      }
-      if (!spot) {
-        notify(`The model has no surface there: it isn’t symmetrical across ${name}`)
-        return
-      }
-      // Text stays readable; a picture is mirrored like the shape it sits on.
-      const flip = (url: string) =>
-        src.text ? Promise.resolve(url) : flipImageDataUrl(url, { horizontal: true })
-      const imageDataUrl = await flip(src.imageDataUrl)
-      const map = src.relief?.imageDataUrl
-      const relief = src.relief && map ? { ...src.relief, imageDataUrl: await flip(map) } : src.relief
-      const [copy] = cloneStickers([src])
-      Object.assign(copy!, spot, {
-        id: crypto.randomUUID(),
-        name: copyStickerName(
-          src.name,
-          stickersRef.current.map((s) => s.name),
-        ),
-        imageDataUrl,
-        relief,
-        groupId: undefined,
-        locked: undefined,
-        hidden: undefined,
-      })
-      commitStickers((prev) => {
-        const last = lastInGroup(prev, id)
-        const i = prev.findIndex((s) => s.id === last)
-        const next = [...prev]
-        next.splice(i < 0 ? prev.length : i + 1, 0, copy!)
-        return next
-      })
-      setSelectedStickerId(copy!.id)
-      setStatus(`Mirrored copy added across ${name}`)
-    },
-    [commitStickers, notify],
-  )
-
   /** Use a separate grayscale image as the sticker's Relief height map. */
   const setStickerReliefMap = useCallback(
     async (id: string, file: File) => {
@@ -2263,9 +2190,6 @@ export function useAppStore() {
     dismissNotice,
     setModelGeometry,
     nudgeSticker,
-    centerSticker,
-    setStickerPosition,
-    mirrorSticker,
     facePick,
     beginFacePick,
     cancelFacePick,
