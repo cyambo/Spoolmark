@@ -33,6 +33,7 @@ import { markSetupSeen } from './lib/setupSeen'
 import { DEMO_EXAMPLE_ID } from './lib/examples'
 import { useTheme } from './hooks/useTheme'
 import { Sidebar } from './components/Sidebar'
+import type { StickerSettings } from './components/sidebar/StickerEditor'
 import { FilamentManager } from './components/FilamentManager'
 import { FilamentWindows } from './components/FilamentWindows'
 import type { FilamentWindow } from './components/filamentWindow'
@@ -209,7 +210,16 @@ export default function App() {
   const tags = useTagScan(store)
   // The My filaments window, over the 3D view (which stays loaded under it).
   const [libraryOpen, setLibraryOpen] = useState(false)
-  const openLibrary = useCallback(() => setLibraryOpen(true), [])
+  // A sticker's Color or Edit view takes the same place, so one closes the other.
+  const [stickerSettings, setStickerSettings] = useState<StickerSettings | null>(null)
+  const openLibrary = useCallback(() => {
+    setStickerSettings(null)
+    setLibraryOpen(true)
+  }, [])
+  const showStickerSettings = useCallback((kind: StickerSettings | null) => {
+    if (kind) setLibraryOpen(false)
+    setStickerSettings(kind)
+  }, [])
   const closeLibrary = useCallback(() => setLibraryOpen(false), [])
   // The window a Filaments menu item opened, if any.
   const [filamentWindow, setFilamentWindow] = useState<FilamentWindow | null>(null)
@@ -223,12 +233,15 @@ export default function App() {
   if (libraryModel !== store.modelUrl) {
     setLibraryModel(store.modelUrl)
     setLibraryOpen(false)
+    setStickerSettings(null)
   }
   if (libraryOpen && needsView) setLibraryOpen(false)
+  if (stickerSettings && needsView) setStickerSettings(null)
   const [tourOpen, setTourOpen] = useState(false)
   const startTour = useCallback(() => {
     setHelpOpen(false)
     setLibraryOpen(false)
+    setStickerSettings(null)
     setTourOpen(true)
   }, [])
   const closeTour = useCallback(() => setTourOpen(false), [])
@@ -345,7 +358,7 @@ export default function App() {
       return
     }
     // The model is out of sight behind My filaments: no sticker shortcuts there.
-    if (libraryOpen) return
+    if (libraryOpen || stickerSettings) return
     // Sticker mode: [ ] resize the brush, , . turn it 15°.
     if (store.placeMode && !store.repositionId && !mod) {
       if (e.key === '[' || e.key === ']') {
@@ -630,6 +643,8 @@ export default function App() {
         tags={tags}
         onAddFilament={openAddFilament}
         onOpenPrinterSettings={openPrinterSettings}
+        stickerSettings={stickerSettings}
+        onStickerSettings={showStickerSettings}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}

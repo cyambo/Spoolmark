@@ -372,9 +372,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Each row has <strong>Hide</strong>, <strong>Lock</strong>, <strong>Color</strong> and{' '}
-            <strong>Edit</strong>. <strong>Color</strong> opens a window with the sticker's colors.{' '}
-            <strong>Edit</strong> opens one with the name, Surface, Height and Image (or Text). The windows
-            sit to one side so you can watch the model; <strong>Done</strong> closes them. A
+            <strong>Edit</strong>. <strong>Color</strong> shows the sticker's colors in the main area.{' '}
+            <strong>Edit</strong> shows the image large, with its tools, the name, Surface and
+            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view. A
             selected sticker's <strong>Place</strong> settings are under the list. Rarer settings
             are under <strong>More</strong>, which names what it holds.
           </li>

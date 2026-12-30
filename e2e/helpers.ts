@@ -135,15 +135,15 @@ export async function menuCommand(page: Page, menu: string, item: string) {
 export async function openStickerSettings(page: Page, button: 'Color' | 'Edit', nth = 0) {
   const row = page.locator('.sticker-list > li').nth(nth)
   await row.getByRole('button', { name: button, exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: button === 'Color' ? 'Color' : 'Edit sticker' })
+  const dialog = page.getByRole('region', { name: button === 'Color' ? 'Color' : 'Edit sticker' })
   await expect(dialog).toBeVisible()
   return dialog
 }
 
 /** Close a sticker's Color or Edit window. */
 export async function closeStickerSettings(page: Page) {
-  await page.locator('.sticker-settings-dialog').getByRole('button', { name: 'Done' }).click()
-  await expect(page.locator('.sticker-settings-dialog')).toHaveCount(0)
+  await page.locator('.sticker-view').getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.sticker-view')).toHaveCount(0)
 }
 
 /** Open the Printer settings window from the Printer panel. */

@@ -11,7 +11,7 @@ import { addStickerImage, IMAGE_ACCEPT } from './appActions'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
-import { StickerEditor, StickerSettingsWindow, type StickerSettings } from './sidebar/StickerEditor'
+import { StickerEditor, StickerSettingsView, type StickerSettings } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
@@ -50,7 +50,12 @@ export function Sidebar({
   tags,
   onAddFilament,
   onOpenPrinterSettings,
+  stickerSettings,
+  onStickerSettings,
 }: {
+  /** The sticker view over the main area (Color or Edit), if one is open. */
+  stickerSettings: StickerSettings | null
+  onStickerSettings: (kind: StickerSettings | null) => void
   store: AppStore
   /** The app's scanners, shared with the My filaments window. */
   td1: Td1Scan
@@ -146,6 +151,8 @@ export function Sidebar({
       </aside>
       <aside className="sidebar sidebar-right" aria-label="Stickers">
         <StickersPanel
+          settings={stickerSettings}
+          onSettings={onStickerSettings}
           store={store}
           geometry={geometry}
           objectFilament={objectFilament}
@@ -166,6 +173,8 @@ export function Sidebar({
 }
 
 function StickersPanel({
+  settings,
+  onSettings,
   store,
   geometry,
   objectFilament,
@@ -173,6 +182,8 @@ function StickersPanel({
   tags,
   onHelp,
 }: {
+  settings: StickerSettings | null
+  onSettings: (kind: StickerSettings | null) => void
   store: AppStore
   geometry: THREE.BufferGeometry | null
   objectFilament: AppStore['filaments'][number] | null
@@ -182,9 +193,8 @@ function StickersPanel({
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
-  const [settings, setSettings] = useState<StickerSettings | null>(null)
   // Nothing selected (deleted, cleared): there is nothing to set.
-  if (settings && !store.selectedSticker) setSettings(null)
+  if (settings && !store.selectedSticker) onSettings(null)
   const build = useMemo(
     () =>
       buildDirectionForStore({
@@ -287,7 +297,7 @@ function StickersPanel({
             )
           const open = (kind: StickerSettings) => {
             select()
-            setSettings(kind)
+            onSettings(kind)
           }
           return (
           <StickerListItem
@@ -331,7 +341,7 @@ function StickersPanel({
         />
       )}
       {settings && store.selectedSticker && (
-        <StickerSettingsWindow
+        <StickerSettingsView
           key={`${settings}:${store.selectedSticker.id}`}
           kind={settings}
           store={store}
@@ -343,7 +353,7 @@ function StickersPanel({
           td1={td1}
           tags={tags}
           onHelp={onHelp}
-          onClose={() => setSettings(null)}
+          onClose={() => onSettings(null)}
         />
       )}
     </Panel>
