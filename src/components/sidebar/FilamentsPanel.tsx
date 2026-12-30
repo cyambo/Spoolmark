@@ -109,29 +109,61 @@ const UNUSED_TITLE =
 /** Object filament options for My filaments entries not in the project. */
 const MY_OPTION = 'my:'
 
-/** Rows the filament list shows before it scrolls. */
+/** Rows the filament list always shows, even when the column has no room left. */
 const VISIBLE_FILAMENTS = 4
 
 /**
- * Size the list to show exactly VISIBLE_FILAMENTS rows, measured from the
- * first row so fonts, theme and panel width don't leave a row cut in half.
+ * Measure what the list's CSS needs to run to the bottom of the column: the
+ * height of the first VISIBLE_FILAMENTS rows (the list's smallest size, so
+ * fonts, theme and panel width don't leave one of them cut in half), and the
+ * panel's height with every row showing (where the panel stops growing).
  */
 function useFilamentListHeight(count: number) {
   const ref = useRef<HTMLUListElement>(null)
   useEffect(() => {
     const ul = ref.current
+    const panel = ul?.closest<HTMLElement>('.panel')
     const first = ul?.firstElementChild as HTMLElement | null
-    if (!ul || !first) return
+    if (!ul || !panel || !first) return
     const fit = () => {
+      // A folded panel has no heights to measure.
+      if (!ul.offsetHeight) return
       const rows = [...ul.children].slice(0, VISIBLE_FILAMENTS) as HTMLElement[]
       const last = rows[rows.length - 1]
       const h = last.offsetTop + last.offsetHeight - first.offsetTop
       ul.style.setProperty('--filament-list-max', `${Math.ceil(h) + 1}px`)
+      // From the rows, not scrollHeight, which is never less than the list's
+      // own height and so would keep the panel too tall after it shrinks.
+      const end = ul.lastElementChild as HTMLElement
+      const content = end.offsetTop + end.offsetHeight - first.offsetTop + 6
+      // Where the panel's last button ends, not the panel's own height, which
+      // is stale while the cap holds it too short or too tall.
+      const style = getComputedStyle(panel)
+      const natural =
+        panel.lastElementChild!.getBoundingClientRect().bottom -
+        panel.getBoundingClientRect().top +
+        parseFloat(style.paddingBottom) +
+        parseFloat(style.borderBottomWidth)
+      const full = natural - ul.offsetHeight + content
+      panel.style.setProperty('--filament-panel-max', `${Math.ceil(full)}px`)
     }
     fit()
+    // The panel's other parts too: a note appearing or rewrapping changes the
+    // total without the list or a capped panel changing size.
     const ro = new ResizeObserver(fit)
-    ro.observe(first)
-    return () => ro.disconnect()
+    const watch = () => {
+      for (const el of [ul, ...ul.children, ...panel.children]) ro.observe(el)
+    }
+    watch()
+    const added = new MutationObserver(() => {
+      watch()
+      fit()
+    })
+    added.observe(panel, { childList: true })
+    return () => {
+      ro.disconnect()
+      added.disconnect()
+    }
   }, [count])
   return ref
 }
