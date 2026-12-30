@@ -13,6 +13,7 @@ export type ShortcutId =
   | 'hide'
   | 'lock'
   | 'reposition'
+  | 'deselect'
   | 'help'
   | MenuCommand
 
@@ -29,6 +30,15 @@ export type MenuCommand =
   | 'resetView'
   | 'fullColor'
   | 'printPreview'
+  | 'stickerColor'
+  | 'stickerSettings'
+  | 'moveUp'
+  | 'moveDown'
+  | 'group'
+  | 'ungroup'
+  | 'printerSettings'
+  | 'addFilament'
+  | 'myFilaments'
 
 /** The letter that opens each menu with Alt (⌥ on a Mac). Filaments is L: F is File's. */
 export const MENU_LETTERS: Record<string, string> = {
@@ -61,6 +71,15 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   resetView: { key: '0' },
   fullColor: { key: 'c' },
   printPreview: { key: 'p' },
+  stickerColor: { key: 'o' },
+  stickerSettings: { key: 'e' },
+  moveUp: { key: ']', mod: true },
+  moveDown: { key: '[', mod: true },
+  group: { key: 'g', mod: true },
+  ungroup: { key: 'g', mod: true, shift: true },
+  printerSettings: { key: 's' },
+  addFilament: { key: 'a' },
+  myFilaments: { key: 'm' },
 }
 
 const commandKey = (id: MenuCommand, desktop: boolean) =>
@@ -92,6 +111,8 @@ export function shortcutLabel(id: ShortcutId, mac: boolean, desktop = false): st
       return 'L'
     case 'reposition':
       return 'R'
+    case 'deselect':
+      return 'Esc'
     case 'help':
       return '?'
     default: {

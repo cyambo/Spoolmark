@@ -1,6 +1,8 @@
 import { bedTabLabel } from './lib/bedTab'
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { buildDirectionForStore } from './hooks/useStickerCheck'
+import { useUnusedFilaments } from './hooks/useFilamentUsage'
+import { resolveObjectFilament } from './lib/objectFilament'
 import { defaultStickerSize } from './lib/loadModelGeometry'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -256,7 +258,6 @@ export default function App() {
   const autosave = useAutosave(store, exampleSession.example !== null)
   useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
   const [printerDialog, setPrinterDialog] = useState<PrinterDialogId | null>(null)
-  const openPrinterSettings = useCallback(() => setPrinterDialog('settings'), [])
   const closePrinterDialog = useCallback(() => setPrinterDialog(null), [])
   const [setupOpen, setSetupOpen] = useState(false)
   // The dialogs load the first time they open (see lazyLoaders.ts).
@@ -416,6 +417,12 @@ export default function App() {
       store.resolveMergeOffer(e.key === 'Enter')
       return
     }
+    // Nothing else to leave: Esc deselects (not while a menu or the tour has it).
+    if (e.key === 'Escape' && sel && !e.defaultPrevented && !document.querySelector('.tour, [role="menu"]')) {
+      e.preventDefault()
+      store.setSelectedStickerId(null)
+      return
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedStickerId) {
       e.preventDefault()
       store.removeSticker(store.selectedStickerId)
@@ -454,6 +461,13 @@ export default function App() {
   // Layer limit on mixes, as the export uses it (see mixLayers.ts).
   const build = buildDirectionForStore(store)
   const mixPrint = build.print
+  const unusedFilaments = useUnusedFilaments({
+    stickers: store.stickers,
+    geometry,
+    filaments: store.filaments,
+    objectFilament: resolveObjectFilament(store.filaments, store.baseFilamentId),
+    print: mixPrint,
+  })
   const asPrinted = useMemo(
     () => (printPreview ? { nozzleMm: store.nozzleMm, layerHeightMm: build.layerHeightMm } : null),
     [printPreview, store.nozzleMm, build.layerHeightMm],
@@ -561,6 +575,7 @@ export default function App() {
         onDismissNotice={store.dismissNotice}
         onPickFace={store.facePick ? store.pickBedFace : undefined}
         onSelectSticker={store.setSelectedStickerId}
+        onDeselect={() => store.setSelectedStickerId(null)}
         onGeometry={onGeometry}
         onDemo={startDemo}
         onModelNotice={store.setStatus}
@@ -597,6 +612,8 @@ export default function App() {
               onOpenSystem={openSystem}
               onOpenPrinter={setPrinterDialog}
               onOpenStickers={setStickerWindow}
+              onStickerSettings={showStickerSettings}
+              unusedFilamentCount={unusedFilaments.length}
             />
             {store.selectedSticker && !store.placeMode && !store.repositionId && (
               <StickerBar store={store} sticker={store.selectedSticker} />
@@ -646,7 +663,8 @@ export default function App() {
         td1={td1}
         tags={tags}
         onAddFilament={openAddFilament}
-        onOpenPrinterSettings={openPrinterSettings}
+        onOpenPrinter={setPrinterDialog}
+        unusedFilaments={unusedFilaments}
         stickerSettings={stickerSettings}
         onStickerSettings={showStickerSettings}
         autosave={autosave.state}

@@ -15,7 +15,7 @@ test('relief from brightness and from a grayscale image', async ({ page }) => {
   await placeSticker(page)
 
   // Relief is a Height control in the Edit window, On top only.
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   const relief = page.getByRole('button', { name: 'Relief', exact: true })
   await relief.click()
   await expect(relief).toHaveAttribute('aria-pressed', 'true')
@@ -38,7 +38,7 @@ test('relief from brightness and from a grayscale image', async ({ page }) => {
   expect(threeMf.name).toMatch(/\.3mf$/)
 
   // Flush stickers stay flat: the control is gone.
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   await page.getByRole('button', { name: 'Flush', exact: true }).click()
   await expect(relief).toHaveCount(0)
   expect(errors).toEqual([])

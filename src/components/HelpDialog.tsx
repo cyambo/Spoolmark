@@ -73,7 +73,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Numpad +', 'Numpad −'], what: 'Zoom in / out' },
   { keys: ['Numpad .'], what: 'Frame the model (center it at its normal size, same angle)' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
-  { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour' },
+  { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour; deselect the sticker' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
   { keys: ['?'], what: 'Open this help' },
   ...Object.keys(MENU_LETTERS).map((id) => ({
@@ -90,6 +90,15 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['preferences', 'Preferences…'],
       ['addImage', 'Add image…'],
       ['addText', 'Add text…'],
+      ['stickerColor', 'Color…'],
+      ['stickerSettings', 'Sticker settings…'],
+      ['moveUp', 'Move up (in the print stack)'],
+      ['moveDown', 'Move down'],
+      ['group', 'Group with copies'],
+      ['ungroup', 'Ungroup'],
+      ['printerSettings', 'Printer settings…'],
+      ['addFilament', 'Add filament…'],
+      ['myFilaments', 'My filaments…'],
       ['resetView', 'Reset view'],
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
@@ -145,7 +154,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               Select a sticker to move, size and turn it in the bar under the menus. On its row,{' '}
-              <strong>Color</strong> opens its colors and <strong>Edit</strong> its name, surface,
+              <strong>Color</strong> opens its colors and <strong>Settings</strong> its name, surface,
               height and image.
             </li>
             <li>
@@ -234,8 +243,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Opening an example replaces the open model, so if it has stickers Spoolmark asks first.
           </p>
           <p className="hint">
-            Spoolmark is made for a desktop or laptop browser. It isn't optimized for phones and
-            tablets: the layout may not fit and some features may not work.
+            Spoolmark is made for a desktop or laptop browser window of at least 1280 × 600. Phones,
+            tablets and low-resolution screens aren't supported: you get a warning, and the layout
+            may not fit.
           </p>
         </>
       )
@@ -246,11 +256,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             The <strong>File</strong>, <strong>Edit</strong>, <strong>Stickers</strong>, <strong>View</strong>,{' '}
             <strong>Printer</strong>, <strong>Filaments</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
-            <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
-            shortcuts; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
+            <strong>Back up all settings</strong> and <strong>Restore settings…</strong>;{' '}
+            <strong>Edit</strong> has Undo, Redo and the selected sticker's commands; <strong>Stickers</strong> adds, sets up,
+            orders and groups stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
-            <strong>Source code</strong> and <strong>Discussions</strong>. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
+            <strong>Report a bug</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
+            <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
             <strong>Open with</strong> for <code>.stl</code>, <code>.obj</code> and <code>.3mf</code>{' '}
@@ -352,7 +364,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
             means the sticker will print but won't look like the picture: add a filament nearer to
             them. The sticker's <strong>Color</strong> window shows the same note. Once My filaments has a spool, the
-            note has a <strong>Suggest My Filaments…</strong> button (see My filaments); from Choose
+            note has a <strong>Suggest filaments…</strong> button (see My filaments); from Choose
             colors it counts the image you are adding.
           </li>
           <li>
@@ -369,21 +381,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             or <strong>Keep separate</strong>. Tick <strong>Do this every time</strong> to stop
             asking; <strong>Ask each time</strong> in the brush panel turns the question back on. A
             group is one row in the list: edits apply to every copy. <strong>Ungroup</strong> splits
-            it again. Kept them separate? Group them later with{' '}
-            <strong>Group…</strong> in the <strong>Stickers</strong> menu.
+            it again. Kept them separate? Select one and click <strong>Group with copies…</strong>{' '}
+            in the bar under the menus to group it with the other stickers that use the same image; they take its settings and
+            keep their own places.
           </li>
           <li>
             The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
-            <strong>Add text…</strong>, <strong>Group…</strong> and <strong>Clear all</strong>.{' '}
-            <strong>Group…</strong> opens a window of the stickers that share an image: tick the
-            ones to join and click <strong>Group</strong> (they take the selected sticker's settings and keep
-            their own places), or <strong>Ungroup</strong> a group.{' '}
-            <strong>Clear all</strong> removes every sticker that isn't locked; Undo puts them back.
-            <strong>Cancel</strong> in the group window undoes what you did there.
+            <strong>Add text…</strong>, the selected sticker's <strong>Color…</strong> and{' '}
+            <strong>Sticker settings…</strong>, <strong>Move up</strong>, <strong>Move down</strong>,{' '}
+            <strong>Group with copies</strong> (every sticker using the same image),{' '}
+            <strong>Ungroup</strong> and <strong>Clear all</strong>, which removes every sticker that
+            isn't locked; Undo puts them back.
           </li>
           <li>
-            Stickers stack in list order, bottom of the stack first; the ▲ ▼ buttons beside a row
-            move it up and down the list. Where a
+            The top of the list prints on top; the ▲ ▼ buttons beside a row move it up and down. Where a
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.
           </li>
@@ -394,8 +405,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Each row has <strong>Hide</strong>, <strong>Lock</strong>, <strong>Color</strong> and{' '}
-            <strong>Edit</strong>. <strong>Color</strong> shows the sticker's colors in the main area.{' '}
-            <strong>Edit</strong> shows the image large, with its tools, the name, Surface and
+            <strong>Settings</strong>. <strong>Color</strong> shows the sticker's colors in the main area.{' '}
+            <strong>Settings</strong> shows the image large, with its tools, the name, Surface and
             Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view, and{' '}
             <strong>Cancel</strong> goes back with the sticker as it was when you opened it. <strong>Delete</strong>{' '}
             removes the row. Rarer settings
@@ -417,8 +428,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             A selected sticker has a bar under the menus with <strong>Move</strong>,{' '}
             <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
-            and <strong>−15°</strong> / <strong>+15°</strong>. <strong>Delete</strong> is on its row
-            in the list; a group's row deletes every copy.
+            and <strong>−15°</strong> / <strong>+15°</strong>. When other stickers use the same
+            image, <strong>Group with copies…</strong> is there too. <strong>Delete</strong> is on its
+            row in the list; a group's row deletes every copy.
           </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
@@ -600,8 +612,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             smooth line instead of square steps. Square corners stay square.
           </li>
           <li>
-            <strong>Print check</strong> (at the top of the selected sticker) shows one line for
-            each problem; click a line for the full explanation, or <strong>How to fix</strong>. It
+            <strong>Print check</strong> (under the sticker list, and in the Color and Settings views)
+            says how many issues the selected sticker has; open it for one line each, and click a line for the full explanation, or <strong>How to fix</strong>. It
             warns about detail,
             gaps and color specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
@@ -659,7 +671,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The sliders keep the image itself, so <strong>Reset adjustments</strong> under Image in the
-            sticker's <strong>Edit</strong> window always goes back. Raise Contrast or Vibrance when a faded photo matches to too
+            sticker's <strong>Settings</strong> view always goes back. Raise Contrast or Vibrance when a faded photo matches to too
             few colors; lower Saturation for a grayscale print; Warmth and Tint fix a photo taken
             in yellow or green light.
           </li>
@@ -707,8 +719,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>TD-1S</strong> over USB (Chrome or Edge on
             desktop), from a spool's NFC
             tag with <strong>Scan tag (USB)</strong> (see <strong>Scan tag</strong> under My filaments). The window's{' '}
-            <strong>My filaments…</strong> and <strong>Browse FilamentColors…</strong> buttons (also in
-            the Filaments menu) add a saved spool or a measured color instead. TD values marked{' '}
+            <strong>My filaments</strong> and <strong>Browse FilamentColors…</strong> buttons add a saved
+            spool or a measured color instead. TD values marked{' '}
             <code>~</code> are approximate. A filament with no TD gets a rough estimate from its
             color and <strong>Material</strong> (PETG reads more translucent than PLA, ABS more
             opaque; often off by 2× or more, and it can't tell silk, metallic or translucent
@@ -718,13 +730,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             tag reader.
           </li>
           <li>
-            In the <strong>Filaments</strong> menu's windows, <strong>Cancel</strong> undoes what you
-            added, imported or removed there; <strong>Done</strong> keeps it.
+            In the <strong>Add filament</strong> and <strong>Browse FilamentColors</strong> windows,{' '}
+            <strong>Cancel</strong> undoes what you added there; <strong>Done</strong> keeps it.
           </li>
           <li>
             Click <strong>☆</strong> on a filament to keep it in <strong>My filaments</strong>,
             your own library of spools, and add it to other projects later.{' '}
-            <strong>Suggest My Filaments…</strong> in the Filaments menu picks the saved spools that suit
+            <strong>Suggest filaments…</strong> in the Filaments menu picks the saved spools that suit
             your stickers. See{' '}
             <strong>My filaments</strong> in the help topics.
           </li>
@@ -740,8 +752,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Sticker colors are matched as they look over it.
           </li>
           <li>
-            Change a filament's color, name or TD in its row, or remove it with{' '}
-            <strong>×</strong>. Spoolmark needs at least two filaments, so with two loaded the{' '}
+            Change a filament's color (the square), name or TD in its row, or remove it with{' '}
+            <strong>×</strong>. <strong>TD ~</strong> marks an approximate TD, and{' '}
+            <strong>est.</strong> one estimated from the color. The object filament's square has a
+            ring. Spoolmark needs at least two filaments, so with two loaded the{' '}
             <strong>×</strong> is off: add the replacement first, then remove the old one.
           </li>
           <li>
@@ -760,7 +774,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             Your own library of spools, kept in this browser and shared by every project. Pick a
             saved spool into a project instead of typing or scanning it again. Clearing the
-            browser's site data clears it, so <strong>Export…</strong> it to keep a copy, or use{' '}
+            browser's site data clears it, so use <strong>Export filaments</strong> to keep a copy, or use{' '}
             <strong>Back up all settings</strong> in the File menu, which keeps it with every other
             setting.
           </dd>
@@ -771,13 +785,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             filament stays in the project). A colored <strong>☆</strong> means a spool is saved
             under that name with other values: click it to update the saved one. After a TD-1 scan,
             tick <strong>Save to My filaments</strong> in the <strong>Imported filament</strong>{' '}
-            box. <strong>Save all</strong> saves every filament in the project. Spools are matched
+            box. <strong>Save all from project</strong>, under <strong>Add filaments</strong> in the My filaments table, saves every filament in
+            the project. Spools are matched
             by name, so saving an edited filament updates the saved one. Two filaments loaded
             together under one name are two spools, saved as “PLA Red” and “PLA Red (2)”.
           </dd>
-          <dt>The My filaments window</dt>
+          <dt>The My filaments table</dt>
           <dd>
-            <strong>Manage My filaments…</strong> (in the Filaments menu) opens
+            <strong>My filaments…</strong> (in the Filaments menu) opens
             your spools as a table over the 3D view. <strong>Back to model</strong> or Esc closes
             it. Click a heading to sort; search, or filter by brand, material, <strong>No TD</strong>,{' '}
             <strong>Possible duplicates</strong> (names that differ only by a number, or the same
@@ -796,7 +811,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Adding there</dt>
           <dd>
             Under <strong>Add filaments</strong>, type one and <strong>Save</strong> it, save one
-            from <strong>Browse FilamentColors…</strong>, <strong>Import…</strong> a file, or scan.{' '}
+            from <strong>Browse FilamentColors…</strong>, <strong>Import…</strong> a file,{' '}
+            <strong>Save all from project</strong>, or scan.{' '}
             <strong>Scan with TD-1 (USB)</strong> fills the fields for you to check and{' '}
             <strong>Save</strong>; <strong>Scan tag (USB)</strong> saves the spool without adding it
             to the project. The scan buttons need Chrome or Edge on a computer.
@@ -818,19 +834,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Adding to a project</dt>
           <dd>
-            Choose <strong>My filaments…</strong> in the Filaments menu (or in{' '}
-            <strong>Add filament…</strong>) and click{' '}
-            <strong>Add</strong>; spools already in the project show <strong>Added</strong>. The{' '}
+            In the My filaments table click <strong>Add</strong>, or open <strong>My filaments</strong>{' '}
+            inside <strong>Add filament…</strong>; spools already in the project show as added. The{' '}
             <strong>Object filament</strong> menu lists your saved spools that aren't in the
             project under a line: choosing one adds it and makes it the object filament. A
             sticker's <strong>Change color…</strong> has My filaments too (<strong>Use</strong>{' '}
             adds the spool and prints the sticker in it), and so does{' '}
-            <strong>Add filament…</strong> in Choose colors. A search box appears once you have
-            more than eight.
+            <strong>Add filament…</strong> in Choose colors. In that list, a search box appears once you have more than eight.
           </dd>
-          <dt>Suggest My Filaments</dt>
+          <dt>Suggest filaments</dt>
           <dd>
-            <strong>Suggest My Filaments…</strong> in the Filaments menu finds the spools, loaded or saved, that print your stickers closest to their images (the starter White, Black and Red only count once you have set up your filaments). Choose
+            <strong>Suggest filaments…</strong> in the Filaments menu finds the spools, loaded or saved, that print your stickers closest to their images (the starter White, Black and Red only count once you have set up your filaments). Choose
             how many <strong>Filaments to load, counting those kept</strong>: the object filament
             and any a sticker is set to print in always stay. By default only spools of the object
             filament's material are tried. It shows the set, the average color difference now and
@@ -840,15 +854,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Removing</dt>
           <dd>
-            <strong>×</strong> next to a spool in the <strong>My filaments…</strong> window deletes it from the library.
+            <strong>×</strong> next to a spool in the My filaments table deletes it from the library.
           </dd>
           <dt>Export and import</dt>
           <dd>
-            <strong>Export filaments…</strong> and <strong>Import filaments…</strong> in the Filaments
-            menu open these; the <strong>My filaments…</strong> window has the same buttons.{' '}
-            <strong>Export…</strong> downloads <code>my-filaments.json</code>, a filament library
+            <strong>Export filaments</strong> and <strong>Import filaments…</strong> in the Filaments menu;
+            the My filaments table has <strong>Export all…</strong> and <strong>Import…</strong>.{' '}
+            Exporting downloads <code>my-filaments.json</code>, a filament library
             file with every saved spool and its TD, material and brand, to back it up or move it to
-            another browser or computer. <strong>Import…</strong> adds the spools in such a file.
+            another browser or computer. Importing adds the spools in such a file.
             If a name is already saved with another color, TD, material or brand, the{' '}
             <strong>Same name, different filament</strong> box asks: <strong>Replace</strong>,{' '}
             <strong>Keep both</strong> (the new one is numbered, like “PLA Red (2)”) or{' '}
@@ -863,7 +877,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             library only the spools marked owned are added, or all of them when none is. Spoolman's
             archived spools are left out, as is any filament without a single color. Spoolman has no
             TD of its own: an extra field named <code>td</code> is read.{' '}
-            <strong>Export for HueForge…</strong> downloads your saved spools as a HueForge library;
+            <strong>Export for HueForge</strong> downloads your saved spools as a HueForge library;
             a spool without a TD gets Spoolmark's estimate. My filaments holds 300 spools, so only the first 300 of a longer file are read.
           </dd>
           <dt>OpenPrintTag</dt>
@@ -912,14 +926,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Printer panel and menu</dt>
           <dd>
             The <strong>Printer</strong> panel shows the current <strong>Printer</strong>,{' '}
-            <strong>Slicer</strong>, <strong>Nozzle</strong> and <strong>Layer height</strong>. Click
-            any of them to open <strong>Printer settings</strong>, with everything below. The{' '}
-            <strong>Printer</strong> menu has shortcuts: <strong>Saved printers</strong> (a check
-            marks the one that matches your setup), <strong>Save current…</strong>,{' '}
+            <strong>Filament setup</strong> (once a printer is picked), <strong>Slicer</strong>,{' '}
+            <strong>Nozzle</strong> and <strong>Layer height</strong>. Click one to change just that.
+            The <strong>Printer</strong> menu has <strong>Saved printers</strong> (a check marks the
+            one that matches your setup), <strong>Save current…</strong>,{' '}
             <strong>Select printer model…</strong>, <strong>Create custom printer…</strong>,{' '}
-            <strong>Nozzle size</strong>, <strong>Slicer</strong> and{' '}
-            <strong>Layer height…</strong> (with <strong>Sub-layers</strong>). <strong>Cancel</strong> in a printer window puts back
-            the settings it opened with; <strong>Close</strong> keeps the changes.
+            <strong>Filament setup…</strong>, <strong>Nozzle size</strong>, <strong>Slicer</strong>,{' '}
+            <strong>Layer height…</strong> (with <strong>Sub-layers</strong>) and{' '}
+            <strong>Printer settings…</strong>, which has everything in one window.{' '}
+            <strong>Cancel</strong> in a printer window puts back the settings it opened with;{' '}
+            <strong>Done</strong> keeps the changes.
           </dd>
           <dt>Printer</dt>
           <dd>
@@ -1003,8 +1019,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             Keeps your printers for next time, at the top of Printer settings. Type a name and
             press <strong>Save current</strong> (or pick <strong>Save current…</strong> in the
-            Printer menu) to save the slicer, Printer, Filament setup and
-            Nozzle as they are now. <strong>Load</strong> puts them back and leaves your filaments
+            Printer menu) to save the slicer, Printer, Filament setup, Nozzle, Layer height and
+            Sub-layers as they are now. <strong>Load</strong> puts them back and leaves your filaments
             as they are: spools are kept in My filaments, not with a printer. <strong>×</strong>{' '}
             deletes a saved printer. Saving under a name already in
             the list shows <strong>Update</strong> and replaces it. Saved printers are kept in this
@@ -1111,22 +1127,20 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Restore settings…</strong> opens a backup, on this browser or another one, and
             lists what each part would change. Untick a part to keep what you have; ticked parts
             replace it when you press <strong>Restore</strong> (My filaments is replaced, not
-            merged: use <strong>Import…</strong> in My filaments to add spools to yours). The open
+            merged: use <strong>Import filaments…</strong> to add spools to yours). The open
             model and stickers stay, and Undo takes back the loaded filaments and the printer, slicer,
             nozzle and layer settings. The layout takes effect the next time you open Spoolmark.
           </li>
           <li>
-            <strong>Reset Spoolmark</strong> forgets everything Spoolmark has saved in this browser
-            (your filaments, My filaments, printers, theme, panel layout, Preferences, and the
-            welcome, setup and tour flags) and the autosaved project, then reloads the page, closing the current model. It
-            asks first and cannot be undone.
+            <strong>Reset Spoolmark…</strong> (File menu) forgets everything Spoolmark has saved in
+            this browser (your filaments, My filaments, printers, theme, panel layout, Preferences,
+            and the welcome, setup and tour flags) and the autosaved project, then reloads the page,
+            closing the current model. It asks first and cannot be undone.
           </li>
           <li>
-            The last line has the license (<strong>AGPL-3.0-or-later</strong>), a note that
+            The window's last line has the license (<strong>AGPL-3.0-or-later</strong>), a note that
             Spoolmark was built with Claude, <strong>Source code</strong>,{' '}
-            <strong>Discussions</strong> (questions, prints and ideas), <strong>Report a bug</strong>,{' '}
-            <strong>Buy me a coffee</strong> (to support Spoolmark), third-party{' '}
-            <strong>Notices</strong> and the version you are running.
+            <strong>Buy me a coffee</strong> (to support Spoolmark) and the version you are running.
           </li>
         </ul>
       )
@@ -1181,8 +1195,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> in <strong>System…</strong> (Help menu). The version you are running is shown at the end of that
-            line, and the bug report includes it.
+            problem? Use <strong>Report a bug</strong> in the <strong>Help</strong> menu. It fills in your
+            version and setup for you.
           </li>
         </ul>
       )

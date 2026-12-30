@@ -21,6 +21,9 @@ import type { ResolvedTheme } from '../hooks/useTheme'
 import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
 
 
+/** A press that moves farther than this (px) is a drag, not a click. */
+const CLICK_PX = 4
+
 export function Viewer({
   modelUrl,
   modelKind,
@@ -48,6 +51,7 @@ export function Viewer({
   notice,
   onDismissNotice,
   onSelectSticker,
+  onDeselect,
   onDropSticker,
   onDemo,
   onGeometry,
@@ -101,6 +105,8 @@ export function Viewer({
   notice: { id: number; text: string } | null
   onDismissNotice: () => void
   onSelectSticker: (id: string) => void
+  /** A click on empty space. */
+  onDeselect: () => void
   /** The selected sticker was dragged to a new spot on the model. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
   /** Open the demo: offered on the empty view. */
@@ -120,6 +126,7 @@ export function Viewer({
   const modelGroup = useRef<THREE.Group>(null)
   // A sticker drag holds the pointer: the view must not turn with it.
   const stickerDrag = useRef(false)
+  const pressedAt = useRef([0, 0])
   const kind = modelKind ?? 'stl'
 
   return (
@@ -128,8 +135,15 @@ export function Viewer({
       <Canvas
         camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 5000 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
-        onPointerMissed={() => {
+        onPointerDown={(e) => {
+          pressedAt.current = [e.clientX, e.clientY]
+        }}
+        onPointerMissed={(e) => {
           document.body.style.cursor = 'default'
+          // A click on empty space deselects; the end of a drag that turned the model doesn't.
+          const [x, y] = pressedAt.current
+          if (e.button !== 0 || Math.hypot(e.clientX - x, e.clientY - y) > CLICK_PX) return
+          if (!placeMode && !onPickFace) onDeselect()
         }}
       >
         <color attach="background" args={[theme === 'dark' ? '#1b1916' : '#e8e2d6']} />
@@ -244,12 +258,8 @@ export function Viewer({
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
-      {/* The gizmo is last in the stack, so it sits under the menus and the
-          sticker bar however they wrap. */}
-      <div className="viewer-top">
-        {menu}
-        <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
-      </div>
+      {menu && <div className="viewer-top">{menu}</div>}
+      <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
     </div>
   )
 }

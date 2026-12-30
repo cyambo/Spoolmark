@@ -1,4 +1,4 @@
-# Settings backup files, format 2.0
+# Settings backup files, format 2.1
 
 **File › Back up all settings** downloads every setting Spoolmark keeps in
 the browser as one JSON file, and **File › Restore settings…** reads one
@@ -45,7 +45,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 ```json
 {
   "format": "spoolmark-settings",
-  "version": "2.0",
+  "version": "2.1",
   "spoolmarkVersion": "0.1.0",
   "savedAt": "2026-12-20T21:00:00.000Z",
   "preferences": {
@@ -93,7 +93,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 | Field | Type | Notes |
 | --- | --- | --- |
 | `format` | `"spoolmark-settings"` | Required: anything else is not a settings backup. |
-| `version` | `"2.0"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
+| `version` | `"2.1"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
 | `spoolmarkVersion` | string | The Spoolmark that wrote it. For people; not used when reading. |
 | `savedAt` | string | When it was written, as an ISO 8601 time. For people; not used when reading. |
 | `preferences`, `printer`, `filaments`, `myFilaments`, `layout` | | The groups below. |
@@ -126,7 +126,7 @@ the file unreadable. Spoolmark always writes every group and field.
 | `layerHeightMm` | number | Clamped to 0.04–0.6. |
 | `mixSublayers` | boolean | **Sub-layers** (Orca's Mixed color sublayer). |
 | `changeSeconds` | number or `null` | **Seconds per change**, clamped to 1–600; `null` is the typical time for the printer and setup. |
-| `savedPrinters` | list | **Saved printers**: `{ id, name, slicerTarget, printerId, filamentSetupId?, nozzleMm }`. Entries without a name are skipped. |
+| `savedPrinters` | list | **Saved printers**: `{ id, name, slicerTarget, printerId, filamentSetupId?, nozzleMm, layerHeightMm?, mixSublayers? }`. Entries without a name are skipped. `layerHeightMm` and `mixSublayers` are new in 2.1; a saved printer without them leaves the current values when loaded. |
 | `customPrinters` | list | **Custom printers**: `{ id, name, bed: [width, depth], height, filaments }`, sizes in mm (10–2000). An `id` starts with `custom-`; entries with a missing or out-of-range size are skipped. |
 
 ### `filaments`
@@ -153,7 +153,7 @@ read.
 | `openPanels` | object | Open (`true`) or folded (`false`), by panel or section id. |
 | `viewControlsHidden` | boolean | The Controls box over the 3D view is collapsed. It starts collapsed, so a browser that never opened it is `true`. |
 | `keepAllFilaments` | string or `null` | The slicer, printer and setup **Keep all** was pressed for in the too-many-filaments box. |
-| `seen` | `{ welcome, mobileNotice, setup, tour }` | Booleans: the welcome notice, the phone and tablet notice, the first-visit setup and the tour have been seen, so they don't open by themselves. |
+| `seen` | `{ welcome, mobileNotice, setup, tour }` | Booleans: the welcome notice, the unsupported screen notice (phones, tablets, low resolution), the first-visit setup and the tour have been seen, so they don't open by themselves. |
 
 The layout is read when the page opens, so a restored layout shows the next
 time Spoolmark opens.
@@ -169,6 +169,7 @@ filament setup, nozzle and layer settings.
 
 ## Versions
 
+- **2.1** adds `layerHeightMm` and `mixSublayers` to saved printers.
 - **2.0** removes `preferences.td1s` and `preferences.tagReader`, the switches
   that showed the TD-1 and tag scan buttons, which now always show. 1.x files
   still restore; the two fields are skipped.

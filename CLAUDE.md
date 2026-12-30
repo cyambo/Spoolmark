@@ -22,6 +22,10 @@ before changing behavior.
   `hooks/usePosterizedImage.ts`). Change sampling or matching in that shared
   code, never in one path only, and pass any new input (as the layer limit's
   `print` setting is) to every caller and into the cache keys.
+- **Desktop screens only.** Phones, tablets and low-resolution screens (a
+  window under 1280 × 600) aren't supported: the visitor gets a warning
+  (`lib/mobileDevice.ts`, shown by `AlphaNotice.tsx`) and no layout work is
+  done for them. Don't add or fix layouts for smaller screens.
 - **License:** AGPL-3.0-or-later. A new runtime dependency must have a
   compatible license, and `npm run licenses` must be run so
   `THIRD_PARTY_NOTICES.md` (root and `public/`) is regenerated. `npm test`
@@ -50,8 +54,8 @@ Pages (spoolmark.com) through `pages.yml`, so `main` must always build.
 
 **Before the first public release (0.1.0):** the GitHub repo is private on
 purpose and GitHub Pages is not set up yet. Until then, the `deploy` job in
-`pages.yml` fails on every push to `main`, and links to the repo (the
-footer's Source code and Report a bug, the PR links in `CHANGELOG.md`) don't
+`pages.yml` fails on every push to `main`, and links to the repo (Source
+code and Report a bug in the Help menu, the PR links in `CHANGELOG.md`) don't
 work for anyone else. That is expected: don't treat it as a bug or try to fix
 it in code. When 0.1.0 is released (the repo goes public and Pages is turned
 on), delete this paragraph in the same change.
@@ -316,16 +320,16 @@ shows up only at release time.
 
 ## Bug report diagnostics
 
-The footer's **Report a bug** link opens a GitHub issue with a Diagnostics
+**Report a bug** in the **Help** menu opens a GitHub issue with a Diagnostics
 section built by `bugReportDiagnostics` in `src/lib/bugReport.ts` (called from
-`src/components/Sidebar.tsx`).
+`src/components/useBugReportHref.ts`).
 
 When you add a new option, mode, setting, export target, input type or
 feature that could change how the app behaves, add it to the diagnostics
 when it would help someone reproduce a bug:
 
 - Add a field to `BugReportInfo`, a line in `bugReportDiagnostics`, and pass
-  the value from `Sidebar.tsx`.
+  the value from `useBugReportHref.ts`.
 - Show settings that apply to one mode only when that mode is on, as
   the slicer target is.
 - Report settings and counts, never user content: no file names, image data,

@@ -826,7 +826,7 @@ export function useAppStore() {
   }
 
   /**
-   * Save the current slicer, printer, filament setup and nozzle under a name.
+   * Save the current slicer, printer, filament setup, nozzle and layer settings under a name.
    * A printer already saved under that name is updated. Filaments are not
    * saved with it: they belong in My filaments.
    */
@@ -841,16 +841,18 @@ export function useAppStore() {
         printerId: printerChoice[slicerTarget] ?? NO_PRINTER,
         ...(printer ? { filamentSetupId } : {}),
         nozzleMm,
+        layerHeightMm,
+        mixSublayers,
       }
       const existed = savedPrinters.some((p) => p.name.trim().toLowerCase() === trimmed.toLowerCase())
       setSavedPrinters((prev) => upsertSavedPrinter(prev, entry))
       setStatus(existed ? `Updated saved printer: ${trimmed}` : `Saved printer: ${trimmed}`)
     },
-    [slicerTarget, printerChoice, printer, filamentSetupId, nozzleMm, savedPrinters],
+    [slicerTarget, printerChoice, printer, filamentSetupId, nozzleMm, layerHeightMm, mixSublayers, savedPrinters],
   )
 
   /**
-   * Load a saved printer: slicer, printer preset, filament setup and nozzle.
+   * Load a saved printer: slicer, printer preset, filament setup, nozzle and layer settings.
    * The loaded filaments stay; like picking the printer by hand, a setup too
    * small for them opens the too-many-filaments pop-up, whose Cancel undoes this.
    */
@@ -866,6 +868,8 @@ export function useAppStore() {
       setSetupChoice((prev) => ({ ...prev, [saved.printerId]: setupId }))
     }
     setNozzleMm(saved.nozzleMm)
+    if (saved.layerHeightMm !== undefined) setLayerHeightState(saved.layerHeightMm)
+    if (saved.mixSublayers !== undefined) setMixSublayers(saved.mixSublayers)
     setStatus(`Printer: ${saved.name}`)
   }
 

@@ -74,47 +74,29 @@ function effectiveCellMm(sticker: { width: number; height: number; cellMm?: numb
 }
 
 /**
- * The selected sticker's group, hide and lock controls and its print check,
- * under the list. Its color, and its surface, height and image, open in the
- * main area from its row.
+ * The selected sticker's print check, under the list. Its color, and its
+ * surface, height and image, open in the main area from its row.
  */
 export function StickerEditor({
   store,
   sticker,
   check,
-  copies,
 }: {
   store: AppStore
   sticker: Sticker
   check: StickerCheck | null
-  /** Copies in the sticker's group (1 when on its own). */
-  copies: number
 }) {
   const locked = !!sticker.locked
-  const id = sticker.id
 
   return (
     <div className="sticker-editor">
-      {copies > 1 && (
-        <div className="group-bar">
-          <span className="meta">
-            Group of {copies} — edits apply to every copy. Move (R) and delete (Del) act on the copy
-            you picked in the view.
-          </span>
-          <div className="mode-row">
-            <button type="button" className="btn ghost" onClick={() => store.ungroupSticker(id)}>
-              Ungroup
-            </button>
-          </div>
-        </div>
-      )}
       {locked && (
         <p className="hint">
           Locked — clicks in the view go through it to whatever is below. Unlock to edit.
         </p>
       )}
 
-      <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
+      <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} collapsed />
     </div>
   )
 }
@@ -166,7 +148,7 @@ export function StickerSettingsView({
   }, [])
   // What the view opened on, for Cancel.
   const [revert] = useState(() => store.beginStickerEdit(sticker.id))
-  const title = kind === 'color' ? 'Color' : 'Edit sticker'
+  const title = kind === 'color' ? 'Color' : 'Sticker settings'
   const locked = !!sticker.locked
   // It is opened from the sidebar but belongs in the page's middle column.
   return createPortal(

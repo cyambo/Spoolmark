@@ -69,4 +69,18 @@ assert.equal(matchMenuKey(press('0', 'Numpad0'), false, false), null)
 assert.equal(matchMenuKey(press('h', 'KeyH'), false, false), null)
 assert.deepEqual(matchMenuKey(press('i', 'KeyI'), false, false), { command: 'addImage' })
 
+// Stack order, grouping and the newer windows.
+assert.equal(shortcutLabel('moveUp', true), '⌘]')
+assert.equal(shortcutLabel('moveDown', false), 'Ctrl+[')
+assert.equal(shortcutLabel('ungroup', false), 'Ctrl+Shift+G')
+assert.equal(shortcutLabel('deselect', false), 'Esc')
+assert.deepEqual(matchMenuKey(press(']', 'BracketRight', { ctrlKey: true }), false, false), { command: 'moveUp' })
+assert.equal(matchMenuKey(press(']', 'BracketRight'), false, false), null, 'a bare ] resizes the sticker')
+assert.deepEqual(matchMenuKey(press('G', 'KeyG', { metaKey: true, shiftKey: true }), true, false), {
+  command: 'ungroup',
+})
+for (const [key, command] of [['a', 'addFilament'], ['m', 'myFilaments'], ['s', 'printerSettings'], ['o', 'stickerColor'], ['e', 'stickerSettings']]) {
+  assert.deepEqual(matchMenuKey(press(key!, `Key${key!.toUpperCase()}`), false, false), { command })
+}
+
 console.log('shortcuts: ok')

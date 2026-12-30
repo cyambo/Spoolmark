@@ -16,6 +16,7 @@ import {
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import { SLICER_NAMES, type SlicerTarget } from '../../types'
 import { SLICERS } from './slicers'
+import type { PrinterDialogId } from './PrinterDialogs'
 import { useHiddenSlicers } from '../../hooks/usePreferences'
 import { setSlicerShown } from '../../lib/preferences'
 import { CustomPrinters } from './CustomPrinters'
@@ -26,35 +27,41 @@ import { MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM } from '../../lib/mixLayers'
 import { onDialogClosed } from '../onDialogClosed'
 
 /**
- * The printer as it is set: printer, slicer, nozzle and layer height. Clicking
- * any of them opens all the printer settings.
+ * The printer as it is set: printer, filament setup, slicer, nozzle and layer
+ * height. Clicking one opens just that setting; Printer settings… in the
+ * Printer menu has them all.
  */
 export function PrinterPanel({
   store,
-  onOpenSettings,
+  onOpen,
   onHelp,
 }: {
   store: AppStore
-  onOpenSettings: () => void
+  onOpen: (dialog: PrinterDialogId) => void
   onHelp: OpenHelp
 }) {
-  const rows = [
-    ['Printer', store.printer?.label ?? KEEP_LABEL],
-    ['Slicer', SLICER_NAMES[store.slicerTarget]],
-    ['Nozzle', `${store.nozzleMm} mm`],
-    ['Layer height', `${Math.round(store.layerHeightMm * 100) / 100} mm`],
+  const setup =
+    store.printer &&
+    (setupsFor(store.printer).find((s) => s.id === store.filamentSetupId)?.label ??
+      `Custom (${store.filamentCapacity} filaments)`)
+  const rows: [string, string, PrinterDialogId][] = [
+    ['Printer', store.printer?.label ?? KEEP_LABEL, 'model'],
+    ...(setup ? [['Filament setup', setup, 'setup'] as [string, string, PrinterDialogId]] : []),
+    ['Slicer', SLICER_NAMES[store.slicerTarget], 'slicer'],
+    ['Nozzle', `${store.nozzleMm} mm`, 'nozzle'],
+    ['Layer height', `${Math.round(store.layerHeightMm * 100) / 100} mm`, 'layer'],
   ]
   return (
     <Panel title="Printer" help="printer" onHelp={onHelp}>
       <div className="printer-summary">
-        {rows.map(([name, value]) => (
+        {rows.map(([name, value, dialog]) => (
           <button
             key={name}
             type="button"
             className="printer-summary-row"
             aria-haspopup="dialog"
-            title="Change printer settings"
-            onClick={onOpenSettings}
+            title={`Change the ${name.toLowerCase()}`}
+            onClick={() => onOpen(dialog)}
           >
             <span className="printer-summary-name">{name}</span>
             <span className="printer-summary-value">{value}</span>
@@ -79,47 +86,12 @@ export function PrinterSettings({
   /** Saved printers; the first-visit setup leaves them out, as there are none yet. */
   showSaved?: boolean
 }) {
-  const hidden = useHiddenSlicers()
-
   return (
     <>
       {showSaved && <SavedPrinters store={store} />}
       <PrinterModelField store={store} geometry={geometry} idPrefix={idPrefix} />
-      <p className="hint">Slicer (the 3MF opens as a project there; picking a printer picks its maker's, else Orca)</p>
-      <div className="mode-row" role="group" aria-label="Slicer">
-        {/* The slicer in use stays, even if hidden (an older project, a saved printer). */}
-        {SLICERS.filter((s) => !hidden.includes(s.id) || s.id === store.slicerTarget).map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className={`chip ${store.slicerTarget === s.id ? 'on' : ''}`}
-            aria-pressed={store.slicerTarget === s.id}
-            onClick={() => store.setSlicerTarget(s.id)}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      {store.printer && (
-        <>
-          <label className="hint" htmlFor={`${idPrefix}printer-filament-setup`}>
-            Filament setup
-          </label>
-          <select
-            id={`${idPrefix}printer-filament-setup`}
-            className="select-input"
-            value={store.filamentSetupId}
-            onChange={(e) => store.setFilamentSetupId(e.target.value)}
-          >
-            {setupsFor(store.printer).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-            <option value={CUSTOM_SETUP}>Custom (2–{MAX_FILAMENTS} filaments)</option>
-          </select>
-        </>
-      )}
+      <SlicerChips store={store} />
+      <FilamentSetupField store={store} idPrefix={idPrefix} />
       {store.printer && (
         <p className="hint">
           {store.printer.custom
@@ -134,24 +106,7 @@ export function PrinterSettings({
         </p>
       )}
       <CustomPrinters store={store} />
-      <p className="hint">Nozzle</p>
-      <div className="mode-row" role="group" aria-label="Nozzle">
-        {NOZZLE_OPTIONS_MM.map((mm) => (
-          <button
-            key={mm}
-            type="button"
-            className={`chip ${store.nozzleMm === mm ? 'on' : ''}`}
-            aria-pressed={store.nozzleMm === mm}
-            onClick={() => store.setNozzleMm(mm)}
-          >
-            {mm} mm
-          </button>
-        ))}
-      </div>
-      <p className="hint">
-        Print check measures against the nozzle, and new stickers print one color cell per nozzle
-        line (Detail).
-      </p>
+      <NozzleChips store={store} />
       <LayerHeightFields store={store} />
     </>
   )
@@ -328,13 +283,79 @@ export function LayerHeightFields({ store }: { store: AppStore }) {
             </label>
           )}
           <p className="hint">
-            Set these as in your slicer. A mix gives each filament a share of the layers, so a thin
-            sticker on a flat top only has room for coarse mixes (at 0.2 mm, a 0.4 mm sticker gets
-            pure filaments and 50/50). Colors are matched to what each spot can print; walls,
-            thicker stickers{store.slicerTarget !== 'snapmaker' ? ' or Sub-layers' : ''} allow finer mixes.
+            Set these as in your slicer. Thinner layers{store.slicerTarget !== 'snapmaker' ? ' or Sub-layers' : ''} allow finer color mixes.
           </p>
         </>
       )}
+    </>
+  )
+}
+
+export function SlicerChips({ store }: { store: AppStore }) {
+  const hidden = useHiddenSlicers()
+  return (
+    <>
+      <p className="hint">Slicer the 3MF opens in</p>
+      <div className="mode-row" role="group" aria-label="Slicer">
+        {/* The slicer in use stays, even if hidden (an older project, a saved printer). */}
+        {SLICERS.filter((s) => !hidden.includes(s.id) || s.id === store.slicerTarget).map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`chip ${store.slicerTarget === s.id ? 'on' : ''}`}
+            aria-pressed={store.slicerTarget === s.id}
+            onClick={() => store.setSlicerTarget(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** How the chosen printer is fed (AMS, MMU3, …); nothing without a printer. */
+export function FilamentSetupField({ store, idPrefix = '' }: { store: AppStore; idPrefix?: string }) {
+  if (!store.printer) return null
+  return (
+    <>
+      <label className="hint" htmlFor={`${idPrefix}printer-filament-setup`}>
+        Filament setup
+      </label>
+      <select
+        id={`${idPrefix}printer-filament-setup`}
+        className="select-input"
+        value={store.filamentSetupId}
+        onChange={(e) => store.setFilamentSetupId(e.target.value)}
+      >
+        {setupsFor(store.printer).map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+        <option value={CUSTOM_SETUP}>Custom (2–{MAX_FILAMENTS} filaments)</option>
+      </select>
+    </>
+  )
+}
+
+export function NozzleChips({ store }: { store: AppStore }) {
+  return (
+    <>
+      <p className="hint">Nozzle</p>
+      <div className="mode-row" role="group" aria-label="Nozzle">
+        {NOZZLE_OPTIONS_MM.map((mm) => (
+          <button
+            key={mm}
+            type="button"
+            className={`chip ${store.nozzleMm === mm ? 'on' : ''}`}
+            aria-pressed={store.nozzleMm === mm}
+            onClick={() => store.setNozzleMm(mm)}
+          >
+            {mm} mm
+          </button>
+        ))}
+      </div>
     </>
   )
 }

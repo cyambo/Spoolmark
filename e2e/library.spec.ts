@@ -4,7 +4,7 @@ import { menuCommand, openApp, watchErrors } from './helpers.ts'
 test('the My filaments window edits spools and asks before the project changes', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
-  await menuCommand(page, 'Filaments', 'Manage My filaments…')
+  await menuCommand(page, 'Filaments', 'My filaments…')
   const manager = page.getByRole('main').filter({ has: page.getByRole('heading', { name: 'My filaments' }) })
 
   // Add two spools by hand; neither joins the project.
@@ -60,11 +60,8 @@ test('the Filaments menu and the panel open the filament windows', async ({ page
 
   for (const [item, title] of [
     ['Add filament…', 'Add filament'],
-    ['My filaments…', 'My filaments'],
-    ['Suggest My Filaments…', 'Suggest My Filaments'],
+    ['Suggest filaments…', 'Suggest filaments'],
     ['Browse FilamentColors…', 'Browse FilamentColors'],
-    ['Import filaments…', 'Import filaments'],
-    ['Export filaments…', 'Export filaments'],
   ]) {
     await menuCommand(page, 'Filaments', item!)
     const dialog = page.getByRole('dialog', { name: title, exact: true })
@@ -74,5 +71,10 @@ test('the Filaments menu and the panel open the filament windows', async ({ page
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
   }
+  // My filaments… is the table over the view, not a window.
+  await menuCommand(page, 'Filaments', 'My filaments…')
+  await expect(page.getByRole('heading', { name: 'My filaments' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: 'My filaments' })).toHaveCount(0)
   expect(errors).toEqual([])
 })

@@ -51,7 +51,7 @@ function MaterialBrandInputs({
   )
 }
 
-/** The line under a filament's name: slot, color, TD and where it came from. */
+/** A filament row's tooltip: slot, color, TD and where it came from. */
 function filamentMeta(f: Filament, i: number, isObject: boolean): string {
   return [
     `#${i + 1}`,
@@ -184,7 +184,8 @@ function TdInput({
     <input
       className="td-input"
       inputMode="decimal"
-      placeholder="TD"
+      placeholder="est."
+      aria-label="TD"
       value={draft.text(value != null ? String(value) : '')}
       onChange={(e) => {
         const td = parseTd(e.target.value)
@@ -278,13 +279,7 @@ export function FilamentSettings({
       {setupNote && store.filamentsNeedSetup && (
         <div className="setup-callout" role="note">
           <p>
-            <strong>Set these to your spools first.</strong> Sticker colors are mixed from them,
-            so the preview only looks like your print once they match. These are the starter
-            White, Black and Red.
-          </p>
-          <p className="hint">
-            Change a name or color, use <strong>Add filament…</strong> below, or load one of your{' '}
-            <strong>Saved printers</strong>.
+            <strong>Set these to your spools first.</strong> Sticker colors are mixed from them.
           </p>
           <button type="button" className="btn ghost" onClick={() => store.confirmFilaments()}>
             These are my filaments
@@ -296,7 +291,7 @@ export function FilamentSettings({
           {store.filaments.length > store.filamentCapacity
             ? `More than the ${store.filamentCapacity} the ${store.printer.label} with ${setupShortName(store.filamentSetup)} holds: swap the rest by hand during the print.`
             : `The ${store.printer.label} with ${setupShortName(store.filamentSetup)} holds ${store.filamentCapacity}.`}{' '}
-          Change it under <strong>Filament setup</strong> in the Printer panel.
+          Change it at <strong>Filament setup</strong> in the Printer panel.
           {store.filaments.length <= store.filamentCapacity &&
             store.filamentSetup.slots < MIN_FILAMENTS &&
             ' Stickers need a second filament: without a multi-material unit, swap it by hand.'}
@@ -329,10 +324,7 @@ export function FilamentSettings({
           )}
         </select>
       </label>
-      <p className="hint">
-        The model prints in this filament. Sticker mixes are matched using TD + color as they
-        appear over it ({mixPaletteSize} mix colors available).
-      </p>
+      <p className="hint">The model prints in this. {mixPaletteSize} mix colors available.</p>
       {unusedIds.length > 0 && (
         <p className="hint filament-unused-hint">
           {unusedIds.length === 1
@@ -343,28 +335,42 @@ export function FilamentSettings({
       <ul className="filament-list" ref={listRef}>
         {store.filaments.map((f, i) => (
           <li key={f.id} className={unusedIds.includes(f.id) ? 'unused' : undefined}>
-            <button
-              type="button"
-              className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
-              style={{ background: f.color }}
-              title="Set as object filament"
-              onClick={() => store.setBaseFilamentId(f.id)}
-            />
-            <input
-              className="inline-input"
-              aria-label="Filament name"
-              value={f.name}
-              onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
-            />
             <input
               type="color"
+              className={store.baseFilamentId === f.id ? 'base' : undefined}
               value={f.color}
               onChange={(e) => store.updateFilament(f.id, { color: e.target.value.toUpperCase() })}
-              title="Color"
+              title={`Color · ${filamentMeta(f, i, store.baseFilamentId === f.id)}`}
+              aria-label="Filament color"
             />
-            <TdInput
-              value={f.td}
-              onChange={(td) => store.updateFilament(f.id, { td, tdApprox: undefined })}
+            <div className="filament-name-line">
+              <input
+                className="inline-input"
+                aria-label="Filament name"
+                title={f.name}
+                value={f.name}
+                onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
+              />
+              {unusedIds.includes(f.id) && (
+                <span className="filament-unused" title={UNUSED_TITLE}>
+                  Not used
+                </span>
+              )}
+            </div>
+            <span className="meta filament-slot" title={filamentMeta(f, i, store.baseFilamentId === f.id)}>
+              #{i + 1}
+            </span>
+            <label className="meta filament-td">
+              {f.tdApprox ? 'TD ~' : 'TD'}
+              <TdInput
+                value={f.td}
+                onChange={(td) => store.updateFilament(f.id, { td, tdApprox: undefined })}
+              />
+            </label>
+            <MaterialBrandInputs
+              material={f.material}
+              brand={f.brand}
+              onChange={(patch) => store.updateFilament(f.id, patch)}
             />
             <MyFilamentStar store={store} filament={f} />
             <button
@@ -381,21 +387,6 @@ export function FilamentSettings({
             >
               ×
             </button>
-            <span
-              className="meta filament-meta"
-              title={
-                (unusedIds.includes(f.id) ? `${UNUSED_TITLE}\n` : '') +
-                filamentMeta(f, i, store.baseFilamentId === f.id)
-              }
-            >
-              {unusedIds.includes(f.id) && <span className="filament-unused">Not used</span>}
-              {filamentMeta(f, i, store.baseFilamentId === f.id)}
-            </span>
-            <MaterialBrandInputs
-              material={f.material}
-              brand={f.brand}
-              onChange={(patch) => store.updateFilament(f.id, patch)}
-            />
           </li>
         ))}
       </ul>

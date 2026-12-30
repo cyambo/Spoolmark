@@ -6,9 +6,23 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons are gone, as is **Group with copies…** (use **Group…** in the **Stickers** menu).
+- The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone.
+- The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
+- The sticker row's **Edit** button is **Settings**.
+- Filament rows are two lines, so more fit, and names get the full width. The object filament is picked from the **Object filament** menu, not by clicking a row's swatch.
+- **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
+- **Group…** and its window are gone: group and ungroup in the selected sticker's bar, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
+- Each row of the **Printer** panel opens just that setting, with a new **Filament setup** row.
+- Saved printers keep the layer height and Sub-layers. Settings backups are now format 2.1, and older ones still restore.
+- The print check is one line with the number of issues until you open it, and isn't shown twice beside the Color and Settings views.
+- **Report a bug** is in the **Help** menu. **Reset Spoolmark…** is only in the **File** menu.
+- Windows end with **Done** and **Cancel**, or **Close** when there is nothing to undo; **Preferences…** gained **Cancel**.
+- Phones, tablets and low-resolution screens (under 1280 × 600) aren't supported, and get a warning.
+- Shorter notes in the Filaments and Stickers panels, the printer settings and Browse FilamentColors.
+- **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups. In a narrow window the message goes on a second row. [#248]
+- Pointing at a menu’s name no longer shows its key in a tooltip, which covered the open menu. The keys are listed in **Help** under **Shortcuts**.
 - The print check shows one line for each problem; open a line for the explanation. [#245]
-- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo sits below them. [#245]
+- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo stays in the upper right corner, and moves down only when they would cover it. [#245] [#247]
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
 - Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone. [#245]
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
@@ -22,6 +36,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Color…**, **Sticker settings…**, **Move up**, **Move down**, **Group with copies**, **Ungroup** and **Deselect sticker** commands, and **Filament setup…** and **Printer settings…** in the **Printer** menu, with keys. **Esc** or a click on empty space deselects.
 - Keys for the menus (Alt, or ⌥ on a Mac, and the menu's letter) and for their main commands, such as ⌘/Ctrl+S to **Save project** and ⌘/Ctrl+E for **Export…**. Each is shown beside its command, written for your platform.
 - A **Stickers** menu: **Add image…**, **Add text…**, **Group…** (a window to group and ungroup stickers that share an image) and **Clear all**. [#239]
 - **Export…** in the File menu opens the color change estimate and downloads in a window. [#233]
@@ -281,4 +296,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#241]: https://github.com/cyambo/spoolmark/pull/241
 [#242]: https://github.com/cyambo/spoolmark/pull/242
 [#245]: https://github.com/cyambo/spoolmark/pull/245
+[#247]: https://github.com/cyambo/spoolmark/pull/247
 [#246]: https://github.com/cyambo/spoolmark/pull/246

@@ -275,6 +275,18 @@ export function FilamentManager({
             >
               Import…
             </button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                store.saveToMyFilaments(store.filaments)
+                const n = store.filaments.filter((f) => f.name.trim()).length
+                store.setStatus(`Saved ${count(n)} to My filaments`)
+              }}
+              title="Save every filament in this project to My filaments"
+            >
+              Save all from project
+            </button>
             <input
               ref={fileRef}
               type="file"

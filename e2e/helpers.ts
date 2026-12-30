@@ -94,7 +94,7 @@ export async function downloadExport(page: Page, button: string | RegExp) {
   await menuCommand(page, 'File', 'Export')
   const dialog = page.getByRole('dialog', { name: 'Export' })
   const file = await download(page, button)
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog).toBeHidden()
   return file
 }
@@ -130,29 +130,29 @@ export async function menuCommand(page: Page, menu: string, item: string) {
   await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
 }
 
-/** Open a sticker's Color or Edit window from its row (the first row unless told). */
-export async function openStickerSettings(page: Page, button: 'Color' | 'Edit', nth = 0) {
+/** Open a sticker's Color or Settings view from its row (the first row unless told). */
+export async function openStickerSettings(page: Page, button: 'Color' | 'Settings', nth = 0) {
   const row = page.locator('.sticker-list > li').nth(nth)
   await row.getByRole('button', { name: button, exact: true }).click()
-  const dialog = page.getByRole('region', { name: button === 'Color' ? 'Color' : 'Edit sticker' })
+  const dialog = page.getByRole('region', { name: button === 'Color' ? 'Color' : 'Sticker settings' })
   await expect(dialog).toBeVisible()
   return dialog
 }
 
-/** Close a sticker's Color or Edit window. */
+/** Close a sticker's Color or Settings view. */
 export async function closeStickerSettings(page: Page) {
   await page.locator('.sticker-view').getByRole('button', { name: 'Done' }).click()
   await expect(page.locator('.sticker-view')).toHaveCount(0)
 }
 
-/** Open the Printer settings window from the Printer panel. */
+/** Open the Printer settings window from the Printer menu. */
 export async function openPrinterSettings(page: Page) {
-  await page.getByRole('button', { name: /^Nozzle/ }).click()
+  await menuCommand(page, 'Printer', 'Printer settings')
   await expect(page.getByRole('dialog', { name: 'Printer settings' })).toBeVisible()
 }
 
 export async function closePrinterSettings(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Printer settings' })
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(dialog).toBeHidden()
 }

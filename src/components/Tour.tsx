@@ -114,12 +114,13 @@ const STEPS: Step[] = [
         <p>
           Select a sticker to get a bar under the menus with <strong>Move</strong>,{' '}
           <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, and rotation. You
-          can also drag it on the model.
+          can also drag it on the model. Stickers that share an image can be joined there with{' '}
+          <strong>Group with copies…</strong>. Click empty space, or press <kbd>Esc</kbd>, to deselect.
         </p>
         <p>
-          Its row here has <strong>▲ ▼</strong> to change the print stack, <strong>Hide</strong>,{' '}
+          The top of the list prints on top. Its row has <strong>▲ ▼</strong> to move it, <strong>Hide</strong>,{' '}
           <strong>Lock</strong>, <strong>Delete</strong>, <strong>Color</strong> for its colors and{' '}
-          <strong>Edit</strong> for its name, surface, height and image.
+          <strong>Settings</strong> for its name, surface, height and image.
         </p>
       </>
     ),
