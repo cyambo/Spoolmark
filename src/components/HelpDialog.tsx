@@ -609,7 +609,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             smooth line instead of square steps. Square corners stay square.
           </li>
           <li>
-            <strong>Print check</strong> (at the top of the selected sticker) warns about detail,
+            <strong>Print check</strong> (at the top of the selected sticker) shows one line for
+            each problem; click a line for the full explanation, or <strong>How to fix</strong>. It
+            warns about detail,
             gaps and color specks narrower than a nozzle line, flush stickers sunk so deep that
             too little model is left behind them (counting the Flush stickers stacked over them),
             tops or floors smoothed over a groove or ridge, mixed colors on steep faces, and a Thickness
@@ -697,8 +699,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <ul>
           <li>
             Set these up first. While they are still the starter White, Black and Red, a note at
-            the top of this panel and of the Stickers panel says so; <strong>Set up filaments</strong>{' '}
-            in the Stickers panel brings you here. Changing a filament or adding one clears it, and
+            the top of this panel says so. Changing a filament or adding one clears it, and
             if the starter set really is what you have, press{' '}
             <strong>These are my filaments</strong>.
           </li>

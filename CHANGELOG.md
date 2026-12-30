@@ -6,6 +6,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The print check shows one line for each problem; open a line for the explanation.
+- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window.
+- **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row.
+- Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone.
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
 - The Filaments, Printer and **Group stickers** windows and the sticker **Color** and **Edit** views have a **Cancel** button that undoes what you changed there. **Export…** and **System…** have one that closes them.
 - A selected sticker's **Move**, **Duplicate**, **W** / **H** and rotation are in a bar under the menus. [#241] [#242]

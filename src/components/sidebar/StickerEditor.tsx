@@ -115,26 +115,6 @@ export function StickerEditor({
         </div>
       )}
       {!locked && <GroupWithBar store={store} sticker={sticker} />}
-      <div className="mode-row">
-        <button
-          type="button"
-          className={`chip ${sticker.hidden ? 'on' : ''}`}
-          aria-pressed={!!sticker.hidden}
-          onClick={() => store.setStickerHidden(id, !sticker.hidden)}
-          title="Hide in the 3D view (H). Hidden stickers are still exported."
-        >
-          {sticker.hidden ? 'Hidden in view' : 'Hide in view'}
-        </button>
-        <button
-          type="button"
-          className={`chip ${locked ? 'on' : ''}`}
-          aria-pressed={locked}
-          onClick={() => store.setStickerLocked(id, !locked)}
-          title="Lock (L): clicks in the view pass through it; it can't be moved, edited or deleted"
-        >
-          {locked ? 'Sticker locked' : 'Lock sticker'}
-        </button>
-      </div>
       {locked && (
         <p className="hint">
           Locked — clicks in the view go through it to whatever is below. Unlock to edit.

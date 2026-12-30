@@ -1834,6 +1834,14 @@ input[type='color'] {
   line-height: 1.35;
 }
 
+.print-check summary {
+  cursor: pointer;
+}
+
+.print-check details p {
+  margin: 0.25rem 0 0;
+}
+
 .print-check-image {
   width: 100%;
   max-height: 180px;
@@ -2599,8 +2607,8 @@ input[type='color'] {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.25rem 0.35rem;
+  gap: 0.2rem;
+  padding: 0.25rem 0.3rem;
   background: var(--panel);
   border: 1px solid var(--line);
   /* Still round when a narrow view wraps it onto two lines. */
@@ -2621,7 +2629,7 @@ input[type='color'] {
 }
 
 .viewer-top > .sticker-bar .btn {
-  padding: 0 0.6rem;
+  padding: 0 0.45rem;
 }
 
 .sticker-bar .aspect-lock {
@@ -2637,12 +2645,12 @@ input[type='color'] {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.2rem;
   margin: 0;
 }
 
 .sticker-bar .width-height-field .stepper-wrap {
-  width: 4rem;
+  width: 3.6rem;
 }
 
 .sticker-bar .num-input {
@@ -2657,15 +2665,22 @@ input[type='color'] {
 }
 
 .sticker-bar-rotate input[type='range'] {
-  width: 4rem;
+  width: 3rem;
   min-width: 0;
   margin: 0;
 }
 
 .sticker-bar-rotate .slider-with-num .num-input {
-  width: 3rem;
+  width: 2.6rem;
   padding: 0 0.2rem;
   text-align: center;
+}
+
+/* In a narrower window the pill would reach the axis gizmo: start it below. */
+@media (max-width: 1360px) {
+  .viewer-top > .sticker-bar {
+    margin-top: 2.25rem;
+  }
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {
@@ -2694,7 +2709,8 @@ input[type='color'] {
   display: flex;
   /* Onto a second row rather than over the axis gizmo in a narrow view. */
   flex-wrap: wrap;
-  gap: 0.35rem;
+  /* Tight enough, with the titles below, for one row in a 1280 px window. */
+  gap: 0.2rem;
 }
 
 .menubar-entry {
@@ -2708,10 +2724,10 @@ input[type='color'] {
   color: var(--ink);
   box-shadow: var(--shadow);
   border-radius: 999px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.45rem 0.48rem;
   font: inherit;
   font-weight: 500;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
