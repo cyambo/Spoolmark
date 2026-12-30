@@ -196,6 +196,8 @@ test('saving an edited filament updates it instead of adding a copy', async ({ p
   await page.getByRole('button', { name: 'Saved in My filaments with other values · click to update it' }).click()
   expect(await saved()).toEqual(['PLA Red 3'])
   await menuCommand(page, 'Filaments', 'My filaments…')
+  // With spools already saved, the add section starts closed.
+  await page.getByText('Add filaments', { exact: true }).click()
   await page.getByRole('button', { name: 'Save all from project' }).click()
   await expect(page.locator('.filament-manager tbody tr')).toHaveCount(2)
   expect(await saved()).toEqual(['PLA Red 3', 'White -'])

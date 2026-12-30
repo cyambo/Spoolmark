@@ -2663,8 +2663,12 @@ input[type='color'] {
   gap: 0.25rem;
 }
 
+.sticker-list .mode-row {
+  gap: 0.25rem;
+}
+
 .sticker-list .mode-row .btn {
-  padding: 0.35rem 0.55rem;
+  padding: 0.35rem 0.4rem;
 }
 
 /* Menu bar: each title is its own pill, like the toolbar buttons. */
