@@ -207,6 +207,32 @@ work changes, start a new branch with a new name.
   format changes. It doubles as the user manual, and `CHANGELOG.md` lists
   each change under its release.
 
+## Give new menus and options keys
+
+Every new menu, and every new menu option people are likely to use often, gets a
+key command in the same change, without being asked. Leave destructive commands
+(Clear all, Reset Spoolmark…) without one.
+
+- **A new menu:** add its letter to `MENU_LETTERS` in `src/lib/shortcuts.ts`
+  (Alt, or ⌥ on a Mac, plus the letter; each letter used once). Add the same
+  letter to `accessKey` in `desktop/menuTemplate.js`, so the desktop app's menu
+  bar opens with it too.
+- **A new option:** add it to `MenuCommand` and `COMMAND_KEYS` in
+  `shortcuts.ts`, and give its item in `AppMenu.tsx` both
+  `shortcut: shortcut(id)` and `command: id`. `useMenuKeys` runs it, and the menu
+  shows the key.
+- **Picking a key:** check the key isn't already used (menu commands, the
+  sticker keys in `App.tsx`, and `SHORTCUTS` in `HelpDialog.tsx`). Don't use one
+  the browser keeps for itself, such as ⌘/Ctrl+N, T or W; the desktop app may
+  use it, as New project does.
+- **Show it for the platform:** labels come from `shortcutLabel` and
+  `menuKeyLabel` (⌘, ⌥ and ⇧ on a Mac, Ctrl+, Alt+ and Shift+ elsewhere). Don't
+  write a key into UI text by hand.
+- **Both apps:** check the key shows and works in the browser and in the desktop
+  app's native menus.
+- Add the key to `SHORTCUTS` (menu letters are listed automatically), the README
+  and `shortcuts.test.ts`.
+
 ## Keep the help screen up to date
 
 The in-app help screen lives in `src/components/HelpDialog.tsx` (opened by the Help button at the top of the left column, or `?`).
