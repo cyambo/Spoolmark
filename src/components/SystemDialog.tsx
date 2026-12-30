@@ -85,6 +85,11 @@ export function SystemDialog({
         >
           Reset Spoolmark
         </button>
+        <div className="dialog-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
         <p className="system-legal">
           Free and open source under{' '}
           <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">

@@ -75,6 +75,7 @@ import {
   groupCandidates,
   mergeIntoGroup,
   moveRow,
+  revertStickers,
   ungroup,
 } from '../lib/stickerGroups'
 import { upFrom, type Vec3 } from '../lib/printOrientation'
@@ -919,6 +920,44 @@ export function useAppStore() {
   const removeMyFilament = useCallback((id: string) => {
     setMyFilaments((prev) => prev.filter((m) => m.id !== id))
   }, [])
+
+  /**
+   * For a window's Cancel: remember everything a window can change, and return
+   * a function that puts it back. The undo history goes back too, as though
+   * the window had never been opened.
+   */
+  const beginEdit = () => {
+    const entry = snapshotEntry()
+    const past = pastRef.current
+    const future = futureRef.current
+    const saved = { myFilaments, savedPrinters, customPrinters, changeSecondsSetting }
+    return () => {
+      applyEntry(entry)
+      pastRef.current = past
+      futureRef.current = future
+      setMyFilaments(saved.myFilaments)
+      setSavedPrinters(saved.savedPrinters)
+      setCustomPrinters(saved.customPrinters)
+      setChangeSecondsSetting(saved.changeSecondsSetting)
+      setPrinterUndo(null)
+      syncHistoryFlags()
+      setStatus('Canceled')
+    }
+  }
+
+  /**
+   * For Cancel in a sticker's Color and Edit views. The sidebars stay usable
+   * beside them, so only this sticker and its group go back, as one undo step.
+   */
+  const beginStickerEdit = (id: string) => {
+    const before = cloneStickers(stickersRef.current)
+    const scale = modelScale
+    return (scaleNow: number) => {
+      commitStickers((prev) =>
+        revertStickers(prev, scaleStickers(before, scaleNow / scale), id),
+      )
+    }
+  }
 
   /** Saved spools changed that are also in the project: ask before changing those. */
   const [projectSync, setProjectSync] = useState<ProjectSync[] | null>(null)
@@ -2289,6 +2328,8 @@ export function useAppStore() {
     myFilaments,
     saveToMyFilaments,
     removeMyFilament,
+    beginEdit,
+    beginStickerEdit,
     importMyFilaments,
     changeMyFilaments,
     projectSync,

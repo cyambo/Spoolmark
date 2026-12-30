@@ -8,6 +8,7 @@ import {
   groupSets,
   mergeIntoGroup,
   moveRow,
+  revertStickers,
   stickerRows,
   ungroup,
 } from './stickerGroups'
@@ -139,6 +140,19 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   // A group on its own, locked or not, can still be split.
   const group = [sticker('a', { groupId: 'g', locked: true }), sticker('b', { groupId: 'g', locked: true })]
   assert.deepEqual(ids(group), [['a']])
+}
+
+// Cancel in a sticker's views: that sticker and its group go back, others don't.
+{
+  const before = [sticker('a'), sticker('b'), sticker('c')]
+  const edited = [sticker('a', { name: 'A2' }), sticker('b', { name: 'B2' }), sticker('c')]
+  assert.deepEqual(
+    revertStickers(edited, before, 'a').map((s) => s.name),
+    ['a', 'B2', 'c'],
+  )
+  const grouped = mergeIntoGroup(before, ['a', 'c'], 'g', 'a')
+  assert.deepEqual(revertStickers(grouped, before, 'a'), before, 'grouping and stack order')
+  assert.deepEqual(revertStickers([edited[1]!], before, 'a'), [edited[1]], 'deleted stays deleted')
 }
 
 console.log('stickerGroups tests passed')
