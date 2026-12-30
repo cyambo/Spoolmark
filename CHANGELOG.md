@@ -6,6 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- A selected sticker's **Move**, **Duplicate**, **W** / **H** and rotation are in a bar under the menus. [#241]
+- **Delete** is on each sticker row; the **Delete sticker**, **Delete all** and **Clear all stickers** buttons are gone (**Clear all** is in the **Stickers** menu). [#241]
 - Sticker rows have **▲ ▼**, **Hide**, **Lock**, **Color** and **Edit**. Color settings, and Name, Surface, Height and Image, moved from under the list into the **Color** and **Edit** views, which take the main area. [#239] [#240]
 - The filament list grows with your filaments down to the bottom of the left column, then scrolls. It always shows at least four. [#238]
 - The **Export** panel is gone: export with **Export…** in the **File** menu. Print orientation moved to the Model panel, under the scale, as **Orientation**: **Default**, **Auto** and **Lay Face On Bed**. **Sticker up** and **Show on bed** are gone. [#235]
@@ -24,7 +26,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
-- Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a **Mirror copy** on the other side of the model.
+- Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a mirrored copy on the other side of the model.
 - **Lay Face On Bed** chooses the print orientation by hand.
 - Paste an image to add it as a sticker.
 - Spoolmark works offline after the first visit.
@@ -268,3 +270,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#238]: https://github.com/cyambo/spoolmark/pull/238
 [#239]: https://github.com/cyambo/spoolmark/pull/239
 [#240]: https://github.com/cyambo/spoolmark/pull/240
+[#241]: https://github.com/cyambo/spoolmark/pull/241

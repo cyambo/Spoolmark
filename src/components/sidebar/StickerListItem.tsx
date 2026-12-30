@@ -20,6 +20,7 @@ export function StickerListItem({
   onSelect,
   onColor,
   onEdit,
+  onDelete,
   onMove,
   onToggleHidden,
   onToggleLocked,
@@ -40,6 +41,8 @@ export function StickerListItem({
   /** Open the sticker's Color or Edit window. */
   onColor: () => void
   onEdit: () => void
+  /** Delete the row: every copy of a group. */
+  onDelete: () => void
   onMove: (delta: number) => void
   onToggleHidden: () => void
   onToggleLocked: () => void
@@ -157,6 +160,21 @@ export function StickerListItem({
           title={sticker.locked ? 'Unlock to edit' : 'Surface, height and image'}
         >
           Edit
+        </button>
+        <button
+          type="button"
+          className="btn ghost danger"
+          disabled={!!sticker.locked}
+          onClick={onDelete}
+          title={
+            sticker.locked
+              ? 'Unlock to delete'
+              : copies > 1
+                ? `Delete all ${copies} copies`
+                : 'Delete'
+          }
+        >
+          Delete
         </button>
       </div>
     </li>

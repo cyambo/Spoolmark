@@ -113,7 +113,7 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await expect.poll(() => stickerCount(page)).toBe(3)
-  await page.getByRole('button', { name: 'Delete sticker' }).click()
+  await page.locator('.sticker-list > li').last().getByRole('button', { name: 'Delete' }).click()
   await expect.poll(() => stickerCount(page)).toBe(2)
   await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(() => stickerCount(page)).toBe(3)
