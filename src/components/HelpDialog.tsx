@@ -751,8 +751,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Sticker colors are matched as they look over it.
           </li>
           <li>
-            Change a filament's color, name or TD in its row, or remove it with{' '}
-            <strong>×</strong>. Spoolmark needs at least two filaments, so with two loaded the{' '}
+            Change a filament's color (the square), name or TD in its row, or remove it with{' '}
+            <strong>×</strong>. <strong>TD ~</strong> marks an approximate TD, and{' '}
+            <strong>est.</strong> one estimated from the color. The object filament's square has a
+            ring. Spoolmark needs at least two filaments, so with two loaded the{' '}
             <strong>×</strong> is off: add the replacement first, then remove the old one.
           </li>
           <li>
