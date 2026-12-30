@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
@@ -7,7 +7,6 @@ import type { PrinterDialogId } from './sidebar/PrinterDialogs'
 import { stickerRows } from '../lib/stickerGroups'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
-import { addStickerImage, IMAGE_ACCEPT } from './appActions'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
@@ -35,7 +34,6 @@ export function Sidebar({
   tags,
   onAddFilament,
   onOpenPrinter,
-  onAddText,
   unusedFilaments,
   stickerSettings,
   onStickerSettings,
@@ -50,8 +48,6 @@ export function Sidebar({
   /** Opens the Add filament window. */
   onAddFilament: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
-  /** Opens the Add text sticker window. */
-  onAddText: () => void
   /** Filaments neither the model nor any sticker prints with. */
   unusedFilaments: readonly string[]
   /** Whether the open project is saved in this browser. */
@@ -132,7 +128,6 @@ export function Sidebar({
           td1={td1}
           tags={tags}
           onHelp={onOpenHelp}
-          onAddText={onAddText}
         />
       </aside>
       <SystemDialog
@@ -154,9 +149,7 @@ function StickersPanel({
   td1,
   tags,
   onHelp,
-  onAddText,
 }: {
-  onAddText: () => void
   settings: StickerSettings | null
   onSettings: (kind: StickerSettings | null) => void
   store: AppStore
@@ -166,7 +159,6 @@ function StickersPanel({
   tags: TagScan
   onHelp: OpenHelp
 }) {
-  const imgInput = useRef<HTMLInputElement>(null)
   // Nothing selected (deleted, cleared): there is nothing to set.
   if (settings && !store.selectedSticker) onSettings(null)
   const build = useMemo(
@@ -195,33 +187,7 @@ function StickersPanel({
     : 1
 
   return (
-    <Panel title="Stickers" help="stickers" onHelp={onHelp}>
-      <input
-        ref={imgInput}
-        type="file"
-        accept={IMAGE_ACCEPT}
-        hidden
-        onChange={(e) => {
-          addStickerImage(store, e.target.files?.[0])
-          e.target.value = ''
-        }}
-      />
-      <button
-        type="button"
-        className="btn primary"
-        disabled={!store.modelUrl}
-        onClick={() => imgInput.current?.click()}
-      >
-        Add sticker image
-      </button>
-      <button
-        type="button"
-        className="btn secondary"
-        disabled={!store.modelUrl}
-        onClick={onAddText}
-      >
-        Add text sticker
-      </button>
+    <Panel title="Stickers" help="stickers" onHelp={onHelp} collapsible={false}>
       {store.placeMode && !store.repositionId && store.pendingImage && (
         <StickerBrushPanel store={store} geometry={geometry} />
       )}
@@ -236,11 +202,6 @@ function StickersPanel({
         </button>
       )}
 
-      {rows.length === 0 ? (
-        <p className="hint">Add an image (PNG, JPEG, WebP or SVG) or text.</p>
-      ) : (
-        rows.length > 1 && <p className="hint">Top of the list prints on top.</p>
-      )}
       <ul className="sticker-list">
         {rows.toReversed().map(({ lead: s, members }, at) => {
           const i = rows.length - 1 - at
