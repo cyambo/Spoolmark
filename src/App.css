@@ -2622,8 +2622,8 @@ input[type='color'] {
 }
 
 .sticker-bar-rotate {
-  flex: 1;
-  min-width: 11rem;
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 
 .sticker-bar-rotate label {
@@ -2636,6 +2636,36 @@ input[type='color'] {
 
 .sticker-bar-rotate .slider-with-num {
   flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(2rem, 1fr) 3.2rem;
+}
+
+.sticker-bar-rotate input[type='range'] {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Tight enough for one line in the middle column of a laptop screen. */
+.viewer-top > .sticker-bar .btn {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+/* The row's five buttons on one line. */
+.sticker-list .mode-row {
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+}
+
+.sticker-list .mode-row .btn {
+  padding: 0.35rem 0.55rem;
+}
+
+.place-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.82rem;
 }
 
 /* Keep the bar below the axis gizmo, and the banners below the bar. */

@@ -26,7 +26,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
-- Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a **Mirror copy** on the other side of the model.
+- Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a mirrored copy on the other side of the model.
 - **Lay Face On Bed** chooses the print orientation by hand.
 - Paste an image to add it as a sticker.
 - Spoolmark works offline after the first visit.

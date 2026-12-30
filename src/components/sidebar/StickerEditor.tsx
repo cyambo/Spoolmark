@@ -18,6 +18,7 @@ import {
   stickerMatchThicknessMm,
   stickerThicknessMm,
   thicknessPatch,
+  modelUpAxis,
 } from '../../lib/stickerFrame'
 import {
   DEFAULT_CELL_MM,
@@ -313,6 +314,12 @@ function PlaceSection({
   sticker: Sticker
   onHelp: OpenHelp
 }) {
+  // Which way each axis runs: OBJ is Y-up, STL and 3MF are Z-up.
+  const zUp = modelUpAxis(store.modelKind)[2] === 1
+  const across = { way: 'left–right', mirror: 'Left ↔ Right' }
+  const depth = { way: 'front–back', mirror: 'Front ↔ Back' }
+  const height = { way: 'up–down', mirror: 'Top ↔ Bottom' }
+  const sides = zUp ? [across, depth, height] : [across, height, depth]
   return (
     <Section id="place" title="Place" help="place" onHelp={onHelp}>
       <div className="mode-row nudge-row" role="group" aria-label="Nudge">
@@ -342,43 +349,50 @@ function PlaceSection({
           Center
         </button>
       </div>
-      <More id="place" names="Position, Mirror copy">
-        <div className="position-row" role="group" aria-label="Position (mm)">
-          {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-            <label key={axis}>
-              {axis} (mm)
-              <CommitNumber
-                label={`Position ${axis} (mm)`}
-                signed
-                value={Math.round(sticker.position[i]! * 100) / 100}
-                onCommit={(v) => {
-                  const next = [...sticker.position] as [number, number, number]
-                  next[i] = v
-                  store.setStickerPosition(sticker.id, next)
-                }}
-              />
-            </label>
-          ))}
+      <More id="place" names="Exact position, Mirrored copy">
+        <div className="place-part">
+          <strong>Move to exact coordinates</strong>
+          <div className="position-row" role="group" aria-label="Position (mm)">
+            {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+              <label key={axis}>
+                {axis}, {sides[i]!.way} (mm)
+                <CommitNumber
+                  label={`Position ${axis} (mm)`}
+                  signed
+                  value={Math.round(sticker.position[i]! * 100) / 100}
+                  onCommit={(v) => {
+                    const next = [...sticker.position] as [number, number, number]
+                    next[i] = v
+                    store.setStickerPosition(sticker.id, next)
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <span className="meta">
+            Where the sticker’s center is now. Type a number and press Enter to move it.
+          </span>
         </div>
-        <span className="meta">The sticker goes to the surface nearest what you type.</span>
-        <div className="mode-row" role="group" aria-label="Mirror copy">
-          <span className="meta">Mirror copy across</span>
-          {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-            <button
-              key={axis}
-              type="button"
-              className="btn ghost"
-              aria-label={`Mirror copy across ${axis}`}
-              disabled={!store.modelUrl}
-              onClick={() =>
-                void store
-                  .mirrorSticker(sticker.id, i as 0 | 1 | 2)
-                  .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Mirror failed'))
-              }
-            >
-              {axis}
-            </button>
-          ))}
+        <div className="place-part">
+          <strong>Add a mirrored copy on the other side</strong>
+          <div className="mode-row" role="group" aria-label="Mirrored copy">
+            {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+              <button
+                key={axis}
+                type="button"
+                className="btn ghost"
+                disabled={!store.modelUrl}
+                title={`Mirror across ${axis}`}
+                onClick={() =>
+                  void store
+                    .mirrorSticker(sticker.id, i as 0 | 1 | 2)
+                    .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Mirror failed'))
+                }
+              >
+                {sides[i]!.mirror}
+              </button>
+            ))}
+          </div>
         </div>
       </More>
     </Section>

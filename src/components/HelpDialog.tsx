@@ -415,7 +415,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Under <strong>More</strong>, <strong>X</strong>, <strong>Y</strong> and{' '}
             <strong>Z</strong> show where the sticker is on the model in mm; type a value and it goes
-            to the surface nearest that point. <strong>Mirror copy across</strong> X, Y or Z adds a
+            to the surface nearest that point. <strong>Left ↔ Right</strong>, <strong>Front ↔ Back</strong> and{' '}
+            <strong>Top ↔ Bottom</strong> add a
             copy on the matching spot on the other side of the model, with the picture mirrored (text
             stays readable). It needs the model to be symmetrical there.
           </li>
