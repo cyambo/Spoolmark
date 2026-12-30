@@ -14,6 +14,7 @@ import { useMyFilamentFiles } from './sidebar/myFilamentFiles'
 import { SuggestFilamentsDialog } from './sidebar/SuggestFilamentsDialog'
 import type { TagScan } from './sidebar/tagScanActions'
 import { HelpLink, type OpenHelp } from './sidebar/ui'
+import { useCancelEdits } from './useCancelEdits'
 
 const TITLES: Record<Exclude<FilamentWindow, 'suggest'>, string> = {
   add: 'Add filament',
@@ -52,6 +53,12 @@ export function FilamentWindows({
   }
   const full = store.filaments.length >= MAX_FILAMENTS
   const scanning = td1.scanning || tags.scanning
+  // Switching between these windows keeps one session, so Cancel undoes it all.
+  const revert = useCancelEdits(store, open !== null && open !== 'suggest')
+  const cancel = () => {
+    revert()
+    close()
+  }
 
   return (
     <>
@@ -64,7 +71,13 @@ export function FilamentWindows({
         />
       )}
       {open && open !== 'suggest' && (
-        <Window title={TITLES[open]} status={store.status ?? ''} onClose={close} onHelp={onHelp}>
+        <Window
+          title={TITLES[open]}
+          status={store.status ?? ''}
+          onClose={close}
+          onCancel={cancel}
+          onHelp={onHelp}
+        >
           {full && (open === 'add' || open === 'mine' || open === 'browse') && (
             <p className="hint warn">
               Maximum {MAX_FILAMENTS} filaments: remove one in the Filaments panel first.
@@ -143,17 +156,19 @@ export function FilamentWindows({
   )
 }
 
-/** A modal box with a title, the last status message and Done. */
+/** A modal box with a title, the last status message, Cancel and Done. */
 function Window({
   title,
   status,
   onClose,
+  onCancel,
   onHelp,
   children,
 }: {
   title: string
   status: string
   onClose: () => void
+  onCancel: () => void
   onHelp: OpenHelp
   children: ReactNode
 }) {
@@ -189,6 +204,9 @@ function Window({
           </p>
         )}
         <div className="colour-pick-actions">
+          <button type="button" className="btn ghost" onClick={onCancel}>
+            Cancel
+          </button>
           <button type="button" className="btn ghost" onClick={onClose}>
             Done
           </button>
