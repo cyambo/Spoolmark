@@ -7,6 +7,7 @@ import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
+import { addStickerImage, IMAGE_ACCEPT } from './appActions'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
@@ -206,13 +207,6 @@ function StickersPanel({
     ? store.stickers.filter((s) => s.groupId === selectedGroupId).length
     : 1
 
-  const onImage = (file: File | undefined) => {
-    if (!file) return
-    void store
-      .beginPlaceImageFile(file)
-      .catch((err) => store.notify(err instanceof Error ? err.message : 'Could not read image'))
-  }
-
   return (
     <Panel title="Stickers" help="stickers" onHelp={onHelp}>
       {store.filamentsNeedSetup && (
@@ -229,10 +223,10 @@ function StickersPanel({
       <input
         ref={imgInput}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+        accept={IMAGE_ACCEPT}
         hidden
         onChange={(e) => {
-          onImage(e.target.files?.[0])
+          addStickerImage(store, e.target.files?.[0])
           e.target.value = ''
         }}
       />

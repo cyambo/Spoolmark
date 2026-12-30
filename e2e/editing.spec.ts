@@ -75,7 +75,7 @@ test('a color no mix comes close to is named before and after placing', async ({
   await openApp(page)
   await loadModel(page, MUG)
   // Yellow and black, with White, Black and Red loaded.
-  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await page.locator('[aria-label="Stickers"] input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
   await expect(page.locator('dialog[open]').getByTestId('far-colors')).toContainText('yellow')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await placeSticker(page)

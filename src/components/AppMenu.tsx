@@ -23,8 +23,10 @@ import {
   type SettingsGroup,
 } from '../lib/settingsBackup'
 import {
+  addStickerImage,
   backUpSettings,
   canSaveProject,
+  IMAGE_ACCEPT,
   MODEL_ACCEPT,
   openModelFile,
   PROJECT_ACCEPT,
@@ -33,11 +35,12 @@ import {
 } from './appActions'
 import type { HelpTopicId } from './HelpDialog'
 import type { FilamentWindow } from './filamentWindow'
+import type { StickerWindow } from './stickerWindow'
 import { MenuBar, type Menu } from './MenuBar'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
- * The app's File / Edit / View / Printer / Filaments / Help menus. Every item runs a command the
+ * The app's File / Edit / Stickers / View / Printer / Filaments / Help menus. Every item runs a command the
  * sidebar or a shortcut already has, and shows only shortcuts the app
  * already handles.
  */
@@ -59,6 +62,7 @@ export function AppMenu({
   onOpenSystem,
   onOpenExport,
   onOpenPrinter,
+  onOpenStickers,
 }: {
   store: AppStore
   fullColor: boolean
@@ -78,11 +82,13 @@ export function AppMenu({
   onOpenSystem: () => void
   onOpenExport: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
+  onOpenStickers: (window: StickerWindow) => void
 }) {
   const hiddenSlicers = useHiddenSlicers()
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const settingsInput = useRef<HTMLInputElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
   const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
 
   /** Read a backup the user picked and show what it would change; nothing changes yet. */
@@ -218,6 +224,38 @@ export function AppMenu({
           shortcut: shortcut('delete'),
           disabled: !sel || !!sel.locked,
           onSelect: () => sel && store.removeSticker(sel.id),
+        },
+      ],
+    },
+    {
+      id: 'stickers',
+      label: 'Stickers',
+      items: [
+        {
+          kind: 'action',
+          label: 'Add image…',
+          disabled: !store.modelUrl,
+          onSelect: () => imageInput.current?.click(),
+        },
+        {
+          kind: 'action',
+          label: 'Add text…',
+          disabled: !store.modelUrl,
+          onSelect: () => onOpenStickers('text'),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          label: 'Group…',
+          disabled: !store.stickers.length,
+          onSelect: () => onOpenStickers('group'),
+        },
+        {
+          kind: 'action',
+          label: 'Clear all',
+          disabled: !store.stickers.some((s) => !s.locked),
+          title: 'Remove every sticker that isn’t locked. Undo puts them back.',
+          onSelect: () => store.clearStickers(),
         },
       ],
     },
@@ -381,6 +419,16 @@ export function AppMenu({
         onChange={(e) => {
           openModelFile(store, e.target.files?.[0])
           // Clear so choosing the same file again still fires onChange.
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={imageInput}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        hidden
+        onChange={(e) => {
+          addStickerImage(store, e.target.files?.[0])
           e.target.value = ''
         }}
       />

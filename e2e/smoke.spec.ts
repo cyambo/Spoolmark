@@ -836,3 +836,26 @@ test('Orientation in the Model panel turns the print and goes back', async ({ pa
   await page.locator('[data-panel="model"]').screenshot({ path: 'test-results/model-panel.png' })
   expect(errors).toEqual([])
 })
+
+test('the Stickers menu adds text, groups copies and clears', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  await menuCommand(page, 'Stickers', 'Add text…')
+  const add = page.getByRole('dialog', { name: 'Add text sticker' })
+  await add.getByRole('textbox').first().fill('Hi')
+  await add.getByRole('button', { name: 'Place text' }).click()
+  await expect(add).toBeHidden()
+  await clickModel(page)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+d')
+
+  await menuCommand(page, 'Stickers', 'Group…')
+  const group = page.getByRole('dialog', { name: 'Group stickers' })
+  await group.getByRole('button', { name: 'Group', exact: true }).click()
+  await group.getByRole('button', { name: /^Ungroup/ }).click()
+  await expect(group.getByRole('checkbox')).toHaveCount(2)
+  await group.getByRole('button', { name: 'Done' }).click()
+
+  await menuCommand(page, 'Stickers', 'Clear all')
+  await expect(page.locator('.sticker-item')).toHaveCount(0)
+})

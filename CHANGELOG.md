@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- A **Stickers** menu: **Add image…**, **Add text…**, **Group…** (a window to group and ungroup stickers that share an image) and **Clear all**.
 - **Export…** in the File menu opens the color change estimate and downloads in a window. [#233]
 - A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]
 - **Manage My filaments…** opens your saved spools as a table over the 3D view, with sorting, filters, editing in place and actions on several at once. It asks before a change reaches a spool in the open project.

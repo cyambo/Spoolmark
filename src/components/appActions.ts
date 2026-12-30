@@ -72,5 +72,14 @@ export function resetSpoolmark() {
     .finally(() => window.location.reload())
 }
 
+/** Ask to place an image as a sticker (Choose colors opens first), or say why not. */
+export function addStickerImage(store: AppStore, file: File | undefined) {
+  if (!file) return
+  void store
+    .beginPlaceImageFile(file)
+    .catch((err) => store.notify(err instanceof Error ? err.message : 'Could not read image'))
+}
+
+export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml,.svg'
 export const MODEL_ACCEPT = '.stl,.obj,.3mf,model/stl,model/obj,model/3mf,text/plain'
 export const PROJECT_ACCEPT = '.spoolmark,application/vnd.spoolmark+zip'

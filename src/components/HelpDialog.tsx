@@ -353,6 +353,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             keep their own places.
           </li>
           <li>
+            The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
+            <strong>Add text…</strong>, <strong>Group…</strong> and <strong>Clear all</strong>.{' '}
+            <strong>Group…</strong> opens a window of the stickers that share an image: tick the
+            ones to join and click <strong>Group</strong>, or <strong>Ungroup</strong> a group.{' '}
+            <strong>Clear all</strong> removes every sticker that isn't locked; Undo puts them back.
+          </li>
+          <li>
             Stickers stack in list order, bottom to top; the ↓ ↑ buttons on a row move it. Where a
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.

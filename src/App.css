@@ -1824,6 +1824,34 @@ input[type='color'] {
   border-radius: 8px;
 }
 
+.group-set {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.group-set img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.group-set-rows {
+  flex: 1;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.group-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .merge-banner {
   display: flex;
   align-items: center;
