@@ -594,6 +594,8 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.keyboard.press('Delete')
   expect(await stickerCount(page)).toBe(1)
   await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menu', { name: 'Stickers' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
