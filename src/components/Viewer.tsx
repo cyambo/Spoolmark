@@ -244,12 +244,8 @@ export function Viewer({
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
-      {/* The gizmo is last in the stack, so it sits under the menus and the
-          sticker bar however they wrap. */}
-      <div className="viewer-top">
-        {menu}
-        <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
-      </div>
+      {menu && <div className="viewer-top">{menu}</div>}
+      <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
     </div>
   )
 }

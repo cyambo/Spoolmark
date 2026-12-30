@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useLayoutEffect } from 'react'
+import { gizmoTop } from '../lib/gizmoPlacement'
 import type { RefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -87,6 +88,37 @@ function Axes({
 }
 
 /**
+ * Keeps the gizmo in the corner, lower only while a menu or the sticker bar
+ * reaches into it.
+ */
+function useCornerUnlessBlocked() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const view = el?.parentElement
+    if (!el || !view) return
+    const place = () => {
+      el.style.top = ''
+      const corner = el.getBoundingClientRect()
+      // Each menu title, not their row, which is as wide as the view once wrapped.
+      const blockers = [...view.querySelectorAll('.menubar-entry, .sticker-bar')].map((b) =>
+        b.getBoundingClientRect(),
+      )
+      const moved = gizmoTop(corner, blockers) - corner.top
+      if (moved) el.style.top = `${el.offsetTop + moved}px`
+    }
+    // The stack of menus and bar changes height when the bar comes, goes or wraps.
+    const resized = new ResizeObserver(place)
+    resized.observe(view)
+    const stack = view.querySelector('.viewer-top')
+    if (stack) resized.observe(stack)
+    place()
+    return () => resized.disconnect()
+  }, [])
+  return ref
+}
+
+/**
  * X / Y / Z axes in the viewer's top-right corner. They turn with the model and show
  * the file's own axes (the printer's axes for STL and 3MF, where Z is up).
  */
@@ -101,8 +133,9 @@ export function AxisGizmo({
   theme?: ResolvedTheme
 }) {
   const camPos = useMemo(() => viewDirection().multiplyScalar(10), [])
+  const box = useCornerUnlessBlocked()
   return (
-    <div className="axis-gizmo" aria-hidden="true">
+    <div ref={box} className="axis-gizmo" aria-hidden="true">
       <Canvas
         orthographic
         camera={{ position: camPos.toArray(), zoom: 32, near: 0.1, far: 100 }}

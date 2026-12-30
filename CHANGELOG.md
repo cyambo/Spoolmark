@@ -7,7 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Changed
 
 - The print check shows one line for each problem; open a line for the explanation. [#245]
-- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo sits below them. [#245]
+- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo stays in the upper right corner, and moves down only when they would cover it. [#245] [#247]
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
 - Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone. [#245]
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
@@ -280,4 +280,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#241]: https://github.com/cyambo/spoolmark/pull/241
 [#242]: https://github.com/cyambo/spoolmark/pull/242
 [#245]: https://github.com/cyambo/spoolmark/pull/245
+[#247]: https://github.com/cyambo/spoolmark/pull/247
 [#246]: https://github.com/cyambo/spoolmark/pull/246
