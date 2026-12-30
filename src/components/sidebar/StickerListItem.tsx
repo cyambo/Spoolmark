@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { usePosterizedImage } from '../../hooks/usePosterizedImage'
@@ -70,6 +72,9 @@ export function StickerListItem({
     { stickers, stickerId: sticker.id, baseGeometry: geometry, print: build?.print },
   )
 
+  // Where the pointed-at preview is, while its bigger copy shows beside it.
+  const [zoom, setZoom] = useState<DOMRect | null>(null)
+
   const place = index === total - 1 ? 'top' : index === 0 ? 'bottom' : `L${index + 1}`
   const hideLabel = sticker.hidden ? 'Show' : 'Hide'
   const lockLabel = sticker.locked ? 'Unlock' : 'Lock'
@@ -82,7 +87,12 @@ export function StickerListItem({
         aria-current={active || undefined}
         onClick={onSelect}
       >
-        <img src={thumb} alt="" />
+        <img
+          src={thumb}
+          alt=""
+          onPointerEnter={(e) => setZoom(e.currentTarget.getBoundingClientRect())}
+          onPointerLeave={() => setZoom(null)}
+        />
         <span className="sticker-name" title={sticker.name}>
           {sticker.name}
         </span>
@@ -187,6 +197,22 @@ export function StickerListItem({
           ×
         </button>
       </div>
+      {zoom &&
+        // On the body, so the list's scrolling box doesn't clip it.
+        createPortal(
+          <img
+            className="sticker-zoom"
+            // The sticker's own picture or text, not the print preview.
+            src={sticker.imageDataUrl}
+            alt=""
+            style={{
+              right: window.innerWidth - zoom.left + 12,
+              // Centered on the row's preview, but never off the screen.
+              top: `clamp(8px, calc(${zoom.top + zoom.height / 2}px - 9rem), calc(100vh - 18rem - 8px))`,
+            }}
+          />,
+          document.body,
+        )}
     </li>
   )
 }
