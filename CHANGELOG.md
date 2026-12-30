@@ -10,6 +10,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone.
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
 - The sticker row's **Edit** button is **Settings**.
+- Sticker rows are two lines, like filament rows, with icons for **Hide**, **Lock**, **Color**, **Settings** and **Delete**. [#255]
 - The X, Y and Z axes are now on the view cube; the separate axes at the top right are gone. [#253]
 - Filament rows are two lines, so more fit, and names get the full width. The object filament is picked from the **Object filament** menu, not by clicking a row's swatch.
 - **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
@@ -301,3 +302,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#247]: https://github.com/cyambo/spoolmark/pull/247
 [#246]: https://github.com/cyambo/spoolmark/pull/246
 [#253]: https://github.com/cyambo/spoolmark/pull/253
+[#255]: https://github.com/cyambo/spoolmark/pull/255

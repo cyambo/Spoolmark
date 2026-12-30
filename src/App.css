@@ -1227,41 +1227,67 @@ input[type='color'] {
   font-weight: 500;
 }
 
+/* A sticker row is laid out like a filament row: the picture and the whole
+   width for the name, then the place in the stack and the buttons. */
+.sticker-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.2rem 0.25rem 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.sticker-list li:last-child {
+  border-bottom: none;
+}
+
+.sticker-list li.active {
+  border-radius: 8px;
+  background: rgba(196, 92, 38, 0.08);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .sticker-item {
   width: 100%;
-  display: grid;
-  grid-template-columns: 2.2rem 1fr;
-  gap: 0.55rem;
+  display: flex;
+  gap: 0.4rem;
   align-items: center;
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
-  border-radius: 10px;
-  padding: 0.25rem;
+  padding: 0;
   text-align: left;
   cursor: pointer;
   font: inherit;
   color: inherit;
 }
 
-.sticker-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.sticker-row .sticker-item {
+.sticker-name {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
 }
 
-.sticker-order {
-  border: 1px solid var(--line);
-  border-radius: 6px;
+.sticker-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
 }
 
-.sticker-order .stepper-btn {
-  min-width: 1.4rem;
-  min-height: 0.95rem;
+.sticker-tools .meta {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.sticker-tools .btn.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  min-height: 1.5rem;
+  padding: 0.1rem 0.2rem;
 }
 
 /* A sticker's Color or Edit view, over the 3D view. */
@@ -1360,16 +1386,11 @@ input[type='color'] {
 }
 
 .sticker-item img {
-  width: 2.2rem;
-  height: 2.2rem;
+  width: 1.6rem;
+  height: 1.6rem;
   object-fit: cover;
   border-radius: 6px;
   border: 1px solid var(--line);
-}
-
-.sticker-item.active {
-  border-color: var(--accent);
-  background: rgba(196, 92, 38, 0.08);
 }
 
 .sticker-editor {
@@ -1800,7 +1821,7 @@ input[type='color'] {
   opacity: 0.55;
 }
 
-.sticker-item.is-hidden img {
+.sticker-list li.is-hidden img {
   opacity: 0.35;
 }
 
@@ -1811,7 +1832,7 @@ input[type='color'] {
 }
 
 .print-warn-badge {
-  display: block;
+  flex: none;
   font-size: 0.7rem;
   color: var(--accent-deep);
 }
@@ -2765,20 +2786,6 @@ input[type='color'] {
 
 .viewer:has(.sticker-bar) .viewer-banner {
   top: 10.75rem;
-}
-
-/* The row's five buttons on one line. */
-.sticker-list .mode-row {
-  flex-wrap: nowrap;
-  gap: 0.25rem;
-}
-
-.sticker-list .mode-row {
-  gap: 0.25rem;
-}
-
-.sticker-list .mode-row .btn {
-  padding: 0.35rem 0.4rem;
 }
 
 /* Menu bar: each title is its own pill, like the toolbar buttons. */

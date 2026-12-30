@@ -4,6 +4,8 @@ import { usePosterizedImage } from '../../hooks/usePosterizedImage'
 import { useStickerCheck, type BuildDirection } from '../../hooks/useStickerCheck'
 import { describePrintCheck, hasPrintIssues } from '../../lib/printCheck'
 import { stickerMatchThicknessMm } from '../../lib/stickerFrame'
+import { ColorIcon, EyeIcon, SettingsIcon } from './StickerIcons'
+import { LockIcon } from './ui'
 
 export function StickerListItem({
   sticker,
@@ -68,103 +70,110 @@ export function StickerListItem({
     { stickers, stickerId: sticker.id, baseGeometry: geometry, print: build?.print },
   )
 
+  const place = index === total - 1 ? 'top' : index === 0 ? 'bottom' : `L${index + 1}`
+  const hideLabel = sticker.hidden ? 'Show' : 'Hide'
+  const lockLabel = sticker.locked ? 'Unlock' : 'Lock'
+
   return (
-    <li>
-      <div className="sticker-row">
+    <li className={`${active ? 'active' : ''} ${sticker.hidden ? 'is-hidden' : ''}`}>
       <button
         type="button"
-        className={`sticker-item ${active ? 'active' : ''} ${sticker.hidden ? 'is-hidden' : ''}`}
+        className={`sticker-item ${active ? 'active' : ''}`}
+        aria-current={active || undefined}
         onClick={onSelect}
       >
         <img src={thumb} alt="" />
-        <span>
+        <span className="sticker-name" title={sticker.name}>
           {sticker.name}
-          {copies > 1 && (
-            <span className="group-count" title={`Group of ${copies} copies`}>
-              {' '}×{copies}
-            </span>
-          )}
-          <span className="meta">
-            {' '}
-            · {index === total - 1 ? 'top' : index === 0 ? 'bottom' : `L${index + 1}`}
-            {sticker.text ? ' · text' : ''}
-            {sticker.hidden ? ' · hidden' : ''}
-            {sticker.locked ? ' · locked' : ''}
-          </span>
-          {warn && (
-            <span className="print-warn-badge" title={describePrintCheck(check!.check).join('\n')}>
-              ⚠ print check
-            </span>
-          )}
         </span>
+        {copies > 1 && (
+          <span className="group-count" title={`Group of ${copies} copies`}>
+            ×{copies}
+          </span>
+        )}
+        {warn && (
+          <span className="print-warn-badge" title={describePrintCheck(check!.check).join('\n')}>
+            ⚠ print check
+          </span>
+        )}
       </button>
-        <div className="stepper-btns sticker-order">
-          <button
-            type="button"
-            className="stepper-btn"
-            disabled={index >= total - 1}
-            onClick={() => onMove(1)}
-            title="Move up: prints over the sticker above"
-            aria-label="Move up"
-          >
-            <svg viewBox="0 0 10 6" aria-hidden="true">
-              <path d="M1 5 L5 1 L9 5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="stepper-btn"
-            disabled={index <= 0}
-            onClick={() => onMove(-1)}
-            title="Move down: prints under the sticker below"
-            aria-label="Move down"
-          >
-            <svg viewBox="0 0 10 6" aria-hidden="true">
-              <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div className="mode-row">
+      <div className="sticker-tools">
+        <span className="meta">
+          {place}
+          {sticker.text ? ' · text' : ''}
+        </span>
         <button
           type="button"
-          className={`btn ghost ${sticker.hidden ? 'toggled' : ''}`}
+          className="btn ghost icon"
+          disabled={index >= total - 1}
+          onClick={() => onMove(1)}
+          title="Move up: prints over the sticker above"
+          aria-label="Move up"
+        >
+          <svg viewBox="0 0 10 6" aria-hidden="true" width="10" height="6">
+            <path d="M1 5 L5 1 L9 5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="btn ghost icon"
+          disabled={index <= 0}
+          onClick={() => onMove(-1)}
+          title="Move down: prints under the sticker below"
+          aria-label="Move down"
+        >
+          <svg viewBox="0 0 10 6" aria-hidden="true" width="10" height="6">
+            <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className={`btn ghost icon ${sticker.hidden ? 'toggled' : ''}`}
+          aria-label={hideLabel}
           aria-pressed={!!sticker.hidden}
           onClick={onToggleHidden}
           title={sticker.hidden ? 'Show in the view (H)' : 'Hide in the view, still exported (H)'}
         >
-          {sticker.hidden ? 'Show' : 'Hide'}
+          <EyeIcon hidden={!!sticker.hidden} />
         </button>
         <button
           type="button"
-          className={`btn ghost ${sticker.locked ? 'toggled' : ''}`}
+          className={`btn ghost icon ${sticker.locked ? 'toggled' : ''}`}
+          aria-label={lockLabel}
           aria-pressed={!!sticker.locked}
           onClick={onToggleLocked}
           title={sticker.locked ? 'Unlock (L)' : 'Lock: no clicks, moves, edits or deletes (L)'}
         >
-          {sticker.locked ? 'Unlock' : 'Lock'}
+          <LockIcon locked={!!sticker.locked} />
         </button>
         <button
           type="button"
-          className="btn ghost"
+          className="btn ghost icon"
+          aria-label="Color"
           disabled={!!sticker.locked}
           onClick={onColor}
-          title={sticker.locked ? 'Unlock to change colors' : 'Mix colors, smoothing and filaments'}
+          title={
+            sticker.locked ? 'Unlock to change colors' : 'Color: mix colors, smoothing and filaments'
+          }
         >
-          Color
+          <ColorIcon />
         </button>
         <button
           type="button"
-          className="btn ghost"
+          className="btn ghost icon"
+          aria-label="Settings"
           disabled={!!sticker.locked}
           onClick={onEdit}
-          title={sticker.locked ? 'Unlock to change settings' : 'Name, surface, height and image'}
+          title={
+            sticker.locked ? 'Unlock to change settings' : 'Settings: name, surface, height and image'
+          }
         >
-          Settings
+          <SettingsIcon />
         </button>
         <button
           type="button"
-          className="btn ghost danger"
+          className="btn ghost icon"
+          aria-label="Delete"
           disabled={!!sticker.locked}
           onClick={onDelete}
           title={
@@ -175,7 +184,7 @@ export function StickerListItem({
                 : 'Delete'
           }
         >
-          Delete
+          ×
         </button>
       </div>
     </li>

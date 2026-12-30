@@ -516,7 +516,7 @@ function fromTick(r: SliderRange, tick: number): number {
 }
 
 /** Padlock drawn shut or open. */
-function LockIcon({ locked }: { locked: boolean }) {
+export function LockIcon({ locked }: { locked: boolean }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
       <rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor" />
