@@ -50,6 +50,7 @@ export function StickerBar({ store, sticker }: { store: AppStore; sticker: Stick
         max={SIZE_MAX}
         step={0.5}
         unit="mm"
+        compact
         locked={lockAspect}
         onToggleLock={() => setLockAspect((v) => !v)}
         onStart={record}
@@ -62,7 +63,8 @@ export function StickerBar({ store, sticker }: { store: AppStore; sticker: Stick
       />
       <div className="sticker-bar-rotate">
         <SliderField
-          label="Rotate (°)"
+          label="↻"
+          ariaName="Rotate (°)"
           value={Math.round(deg)}
           min={-180}
           max={180}
