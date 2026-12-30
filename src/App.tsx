@@ -21,6 +21,7 @@ import {
 import { ExportDialog } from './components/ExportDialog'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
+import { StickerBar } from './components/StickerBar'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
@@ -578,26 +579,31 @@ export default function App() {
             : null
         }
         menu={
-          <AppMenu
-            store={store}
-            fullColor={fullColor}
-            onFullColorChange={showFullColor}
-            printPreview={printPreview}
-            onPrintPreviewChange={showPrintPreview}
-            themePreference={theme.preference}
-            onThemePreference={theme.setPreference}
-            onOpenHelp={openHelp}
-            onStartTour={startTour}
-            onStartSetup={startSetup}
-            onOpenExamples={openGallery}
-            onOpenPreferences={openPreferences}
-            onOpenExport={() => setExportOpen(true)}
-            onOpenLibrary={openLibrary}
-            onOpenFilaments={setFilamentWindow}
-            onOpenSystem={openSystem}
-            onOpenPrinter={setPrinterDialog}
-            onOpenStickers={setStickerWindow}
-          />
+          <>
+            <AppMenu
+              store={store}
+              fullColor={fullColor}
+              onFullColorChange={showFullColor}
+              printPreview={printPreview}
+              onPrintPreviewChange={showPrintPreview}
+              themePreference={theme.preference}
+              onThemePreference={theme.setPreference}
+              onOpenHelp={openHelp}
+              onStartTour={startTour}
+              onStartSetup={startSetup}
+              onOpenExamples={openGallery}
+              onOpenPreferences={openPreferences}
+              onOpenExport={() => setExportOpen(true)}
+              onOpenLibrary={openLibrary}
+              onOpenFilaments={setFilamentWindow}
+              onOpenSystem={openSystem}
+              onOpenPrinter={setPrinterDialog}
+              onOpenStickers={setStickerWindow}
+            />
+            {store.selectedSticker && !store.placeMode && !store.repositionId && (
+              <StickerBar store={store} sticker={store.selectedSticker} />
+            )}
+          </>
         }
       />
       {libraryOpen && (

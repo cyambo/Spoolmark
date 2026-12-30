@@ -316,6 +316,7 @@ function StickersPanel({
             onSelect={select}
             onColor={() => open('color')}
             onEdit={() => open('edit')}
+            onDelete={() => (members.length > 1 ? store.removeGroup(s.id) : store.removeSticker(s.id))}
             onMove={(delta) => store.moveSticker(s.id, delta)}
             onToggleHidden={() => store.setStickerHidden(s.id, !s.hidden)}
             onToggleLocked={() => store.setStickerLocked(s.id, !s.locked)}
@@ -323,12 +324,6 @@ function StickersPanel({
           )
         })}
       </ul>
-
-      {store.stickers.length > 0 && (
-        <button type="button" className="btn ghost danger" onClick={() => store.clearStickers()}>
-          Clear all stickers
-        </button>
-      )}
 
       {store.selectedSticker && (
         <StickerEditor

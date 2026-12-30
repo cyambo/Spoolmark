@@ -94,8 +94,9 @@ const STEPS: Step[] = [
         (<strong>Add filament…</strong> there adds one from My filaments, FilamentColors, a TD-1
         or tag scan, or by hand),
         then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
-        copies and press <kbd>Esc</kbd> when done. Select a sticker in the list to change its
-        size (<strong>W</strong> and <strong>H</strong>, with a padlock to lock the aspect).{' '}
+        copies and press <kbd>Esc</kbd> when done. Select a sticker to move, duplicate, size
+        (<strong>W</strong> and <strong>H</strong>, with a padlock to lock the aspect) and turn it
+        in the bar under the menus.{' '}
         <strong>Color</strong> on its row sets its colors and <strong>Edit</strong> its name,
         surface, height and image. <strong>Edit image…</strong> there crops,
         turns and flips the picture, starts from a preset look, drops a background color and

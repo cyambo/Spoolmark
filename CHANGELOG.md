@@ -6,6 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- A selected sticker's **Move**, **Duplicate**, **W** / **H** and rotation are in a bar under the menus.
+- **Delete** is on each sticker row; the **Delete sticker**, **Delete all** and **Clear all stickers** buttons are gone (**Clear all** is in the **Stickers** menu).
 - Sticker rows have **▲ ▼**, **Hide**, **Lock**, **Color** and **Edit**. Color settings, and Name, Surface, Height and Image, moved from under the list into the **Color** and **Edit** views, which take the main area. [#239] [#240]
 - The filament list grows with your filaments down to the bottom of the left column, then scrolls. It always shows at least four. [#238]
 - The **Export** panel is gone: export with **Export…** in the **File** menu. Print orientation moved to the Model panel, under the scale, as **Orientation**: **Default**, **Auto** and **Lay Face On Bed**. **Sticker up** and **Show on bed** are gone. [#235]

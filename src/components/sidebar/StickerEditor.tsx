@@ -35,7 +35,6 @@ import {
   stickerHasRelief,
   stickerReliefBaseMm,
 } from '../../lib/stickerRelief'
-import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../../lib/stickerSize'
 import type { Filament, Sticker, StickerMode } from '../../types'
 import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
 import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActions'
@@ -46,13 +45,10 @@ import {
   HelpLink,
   More,
   Reason,
-  RotationControl,
   Section,
   SliderField,
-  WidthHeightFields,
   type OpenHelp,
 } from './ui'
-import { MOD_KEY } from './uiState'
 import {
   CELL_MM_MAX,
   CELL_MM_MIN,
@@ -81,7 +77,8 @@ function effectiveCellMm(sticker: { width: number; height: number; cellMm?: numb
 }
 
 /**
- * The selected sticker's place on the model, under the list. Its color, and its
+ * The rest of the selected sticker's placing (nudge, center, position, mirror),
+ * under the list. Its color, and its
  * surface, height and image, open in the main area from its row.
  */
 export function StickerEditor({
@@ -112,14 +109,6 @@ export function StickerEditor({
           <div className="mode-row">
             <button type="button" className="btn ghost" onClick={() => store.ungroupSticker(id)}>
               Ungroup
-            </button>
-            <button
-              type="button"
-              className="btn ghost danger"
-              disabled={locked}
-              onClick={() => store.removeGroup(id)}
-            >
-              Delete all {copies}
             </button>
           </div>
         </div>
@@ -155,15 +144,6 @@ export function StickerEditor({
 
       <fieldset className="plain-fieldset" disabled={locked}>
         <PlaceSection store={store} sticker={sticker} onHelp={onHelp} />
-
-        <button
-          type="button"
-          className="btn ghost danger"
-          onClick={() => store.removeSticker(id)}
-          title="Delete (Del / Backspace)"
-        >
-          Delete sticker
-        </button>
       </fieldset>
     </div>
   )
@@ -333,58 +313,8 @@ function PlaceSection({
   sticker: Sticker
   onHelp: OpenHelp
 }) {
-  /** When on, width and height stay proportional (equal when square). */
-  const [lockAspect, setLockAspect] = useState(true)
-  const record = () => store.checkpointHistory()
-  const setSize = (next: number, axis: 'width' | 'height') =>
-    store.updateSticker(
-      sticker.id,
-      lockAspect ? linkedSize(next, sticker.width, sticker.height, axis) : { [axis]: next },
-    )
   return (
     <Section id="place" title="Place" help="place" onHelp={onHelp}>
-      <div className="mode-row">
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={!store.modelUrl}
-          onClick={() => store.beginRepositionSticker(sticker.id)}
-          title="Move: click the model where it should go (R). You can also drag the sticker in the 3D view."
-        >
-          Move
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => store.duplicateSticker(sticker.id)}
-          title={`Duplicate (${MOD_KEY}+D)`}
-        >
-          Duplicate
-        </button>
-      </div>
-      <WidthHeightFields
-        width={sticker.width}
-        height={sticker.height}
-        min={SIZE_MIN}
-        max={SIZE_MAX}
-        step={0.5}
-        unit="mm"
-        locked={lockAspect}
-        onToggleLock={() => setLockAspect((v) => !v)}
-        onStart={record}
-        onChange={setSize}
-      />
-      <span className="meta">
-        Before wrapping round curves. <kbd>[</kbd> <kbd>]</kbd> resize the selected sticker.
-      </span>
-      <RotationControl
-        label="Rotate (°)"
-        deg={(sticker.rotation * 180) / Math.PI}
-        onStart={record}
-        onChange={(deg) =>
-          store.updateSticker(sticker.id, { rotation: wrapRotation((deg * Math.PI) / 180) })
-        }
-      />
       <div className="mode-row nudge-row" role="group" aria-label="Nudge">
         {NUDGES.map(([label, arrow, dx, dy]) => (
           <button

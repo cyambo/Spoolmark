@@ -124,7 +124,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               it prints.
             </li>
             <li>
-              Select a sticker to move, size and turn it under <strong>Place</strong>. On its row,{' '}
+              Select a sticker to move, size and turn it in the bar under the menus. On its row,{' '}
               <strong>Color</strong> opens its colors and <strong>Edit</strong> its name, surface,
               height and image.
             </li>
@@ -374,8 +374,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Each row has <strong>Hide</strong>, <strong>Lock</strong>, <strong>Color</strong> and{' '}
             <strong>Edit</strong>. <strong>Color</strong> shows the sticker's colors in the main area.{' '}
             <strong>Edit</strong> shows the image large, with its tools, the name, Surface and
-            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view. A
-            selected sticker's <strong>Place</strong> settings are under the list. Rarer settings
+            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view. <strong>Delete</strong>{' '}
+            removes the row. Rarer settings
             are under <strong>More</strong>, which names what it holds.
           </li>
           <li>
@@ -390,6 +390,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Drag the selected sticker across the model to move it: a see-through copy shows where it
             will land. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
             anywhere else still turns the view.
+          </li>
+          <li>
+            A selected sticker has a bar under the menus with <strong>Move</strong>,{' '}
+            <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
+            and <strong>−15°</strong> / <strong>+15°</strong>. <strong>Delete</strong> is on its row
+            in the list; a group's row deletes every copy.
           </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
@@ -422,7 +428,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             grow the selected sticker.
           </li>
           <li>
-            <strong>Rotate</strong>, with <strong>−15°</strong>, <strong>Snap 15°</strong> and{' '}
+            <strong>Rotate</strong>, with <strong>−15°</strong> and{' '}
             <strong>+15°</strong>; <kbd>,</kbd> <kbd>.</kbd> turn the selected sticker 15°. The
             brush in Sticker mode has the same controls.
           </li>
