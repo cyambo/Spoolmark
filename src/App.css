@@ -2578,31 +2578,61 @@ input[type='color'] {
 
 /*
  * The selected sticker's controls: one slim pill on its own line right under
- * the menus, every control the same height.
+ * the menus, every control the same height, with its name on a tab below.
  */
-.viewer-top > .sticker-bar {
+.viewer-top > .sticker-bar-wrap {
   flex: 0 0 auto;
   /* Its own line, even where it would fit beside the menus. */
   margin-right: 100%;
   width: max-content;
-  /* A narrow view wraps it instead of running under the sidebar. */
+  /* A narrow view wraps the pill instead of running under the sidebar. */
   max-width: 100%;
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* One shadow around the pill and tab together, so no line shows between. */
+  filter: drop-shadow(0 6px 14px rgba(28, 25, 21, 0.14));
+  /* Clicks beside the tab reach the model. */
+  pointer-events: none;
+}
+
+.sticker-bar-wrap > * {
+  pointer-events: auto;
+}
+
+.sticker-bar-name {
+  /* Over the pill's bottom border, starting where its round end is flat. */
+  margin: -1px 0 0 1.2rem;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.1rem 0.7rem 0.25rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 0.6rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  position: relative;
+}
+
+.sticker-bar {
+  max-width: 100%;
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 0.2rem;
-  padding: 0.25rem 0.3rem;
+  padding: 0.1rem 0.3rem;
   background: var(--panel);
   border: 1px solid var(--line);
   /* Still round when a narrow view wraps it onto two lines. */
   border-radius: 1.2rem;
-  box-shadow: var(--shadow);
   font-size: 0.78rem;
   white-space: nowrap;
 }
 
-.viewer-top > .sticker-bar .btn,
+.viewer-top .sticker-bar .btn,
 .sticker-bar .aspect-lock,
 .sticker-bar .stepper-number,
 .sticker-bar .slider-with-num .num-input {
@@ -2612,7 +2642,7 @@ input[type='color'] {
   font-size: 0.78rem;
 }
 
-.viewer-top > .sticker-bar .btn {
+.viewer-top .sticker-bar .btn {
   padding: 0 0.45rem;
 }
 
@@ -2649,7 +2679,7 @@ input[type='color'] {
 }
 
 .sticker-bar-rotate input[type='range'] {
-  width: 3rem;
+  width: 8rem;
   min-width: 0;
   margin: 0;
 }
@@ -2660,11 +2690,54 @@ input[type='color'] {
   text-align: center;
 }
 
-/* Room between the bar's groups: buttons, size, rotation, grouping. */
+/* The preview stays on the left while the sections beside it wrap. */
+.sticker-bar-clip {
+  min-width: 0;
+  overflow: hidden;
+  margin-left: 0.6rem;
+  border-left: 1px solid var(--line);
+}
+
+/*
+ * A bar and room between the sections. The first one in each line has its bar
+ * pulled out of view, so a wrapped line doesn't start with one.
+ */
+.sticker-bar-sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0.3rem;
+  margin-left: -1px;
+  /* Room for focus rings inside the clip. */
+  padding: 3px 0;
+}
+
+.sticker-bar-actions,
 .sticker-bar .width-height,
 .sticker-bar-rotate,
 .sticker-bar-group {
-  margin-left: 0.6rem;
+  padding: 0 0.8rem;
+  border-left: 1px solid var(--line);
+}
+
+.sticker-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.sticker-bar-thumb {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  margin-left: 0.2rem;
+}
+
+.sticker-bar-thumb.is-hidden {
+  opacity: 0.35;
 }
 
 /* The slider and its −15° / +15° wrap together. */
@@ -2686,11 +2759,12 @@ input[type='color'] {
   flex-wrap: wrap;
   margin: 0;
   padding: 0.2rem 0.3rem;
+  border-left-color: transparent;
   white-space: normal;
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {
-  top: 9.5rem;
+  top: 10.75rem;
 }
 
 /* The row's five buttons on one line. */

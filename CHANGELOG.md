@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The selected sticker's bar shows its preview, with its name on a tab below; its rotate slider is wider, and vertical bars separate its sections. In a narrower window rotation goes on a second row.
 - The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone.
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
 - The sticker row's **Edit** button is **Settings**.
@@ -23,7 +24,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups. In a narrow window the message goes on a second row. [#248]
 - Pointing at a menu’s name no longer shows its key in a tooltip, which covered the open menu. The keys are listed in **Help** under **Shortcuts**.
 - The print check shows one line for each problem; open a line for the explanation. [#245]
-- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. [#245] [#247]
+- The menus are tighter, so they fit one row in a 1280-pixel-wide window. [#245] [#247]
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
 - Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone. [#245]
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
