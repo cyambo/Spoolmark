@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react'
+import type { BufferGeometry } from 'three'
 import type { AppStore } from '../hooks/useAppStore'
+import { usePosterizedImage } from '../hooks/usePosterizedImage'
+import { buildDirectionForStore } from '../hooks/useStickerCheck'
+import { resolveObjectFilament } from '../lib/objectFilament'
 import { groupCandidates } from '../lib/stickerGroups'
+import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../lib/stickerSize'
 import type { Sticker } from '../types'
 import { SliderField, WidthHeightFields } from './sidebar/ui'
@@ -8,9 +13,34 @@ import { MOD_KEY } from './sidebar/uiState'
 
 /**
  * The selected sticker's everyday controls, in a line under the menus:
- * Move, Duplicate, size, rotation and grouping with copies.
+ * its preview, Move, Duplicate, size, rotation and grouping with copies, with
+ * its name on a tab below.
  */
-export function StickerBar({ store, sticker }: { store: AppStore; sticker: Sticker }) {
+export function StickerBar({
+  store,
+  sticker,
+  geometry,
+}: {
+  store: AppStore
+  sticker: Sticker
+  /** The loaded model's prepared geometry, or null. */
+  geometry: BufferGeometry | null
+}) {
+  // The same arguments as the sticker list's row, so the two previews match.
+  const thumb = usePosterizedImage(
+    sticker.imageDataUrl,
+    store.filaments,
+    sticker.maxColors,
+    true,
+    resolveObjectFilament(store.filaments, store.baseFilamentId),
+    stickerMatchThicknessMm(sticker),
+    {
+      stickers: store.stickers,
+      stickerId: sticker.id,
+      baseGeometry: geometry,
+      print: buildDirectionForStore(store).print,
+    },
+  )
   /** When on, width and height stay proportional (equal when square). */
   const [lockAspect, setLockAspect] = useState(true)
   const record = () => store.checkpointHistory()
@@ -22,66 +52,78 @@ export function StickerBar({ store, sticker }: { store: AppStore; sticker: Stick
     rotate(deg + by)
   }
   return (
-    <fieldset
-      className="plain-fieldset sticker-bar"
-      aria-label="Selected sticker"
-      disabled={!!sticker.locked}
-    >
-      <button
-        type="button"
-        className="btn ghost"
-        disabled={!store.modelUrl}
-        onClick={() => store.beginRepositionSticker(sticker.id)}
-        title="Move: click the model where it should go (R). You can also drag the sticker in the 3D view."
+    <div className="sticker-bar-wrap">
+      <fieldset
+        className="plain-fieldset sticker-bar"
+        aria-label="Selected sticker"
+        disabled={!!sticker.locked}
       >
-        Move
-      </button>
-      <button
-        type="button"
-        className="btn ghost"
-        onClick={() => store.duplicateSticker(sticker.id)}
-        title={`Duplicate (${MOD_KEY}+D)`}
-      >
-        Duplicate
-      </button>
-      <WidthHeightFields
-        width={sticker.width}
-        height={sticker.height}
-        min={SIZE_MIN}
-        max={SIZE_MAX}
-        step={0.5}
-        unit="mm"
-        compact
-        locked={lockAspect}
-        onToggleLock={() => setLockAspect((v) => !v)}
-        onStart={record}
-        onChange={(next, axis) =>
-          store.updateSticker(
-            sticker.id,
-            lockAspect ? linkedSize(next, sticker.width, sticker.height, axis) : { [axis]: next },
-          )
-        }
-      />
-      <div className="sticker-bar-rotate">
-        <SliderField
-          label="↻"
-          ariaName="Rotate (°)"
-          value={Math.round(deg)}
-          min={-180}
-          max={180}
-          step={1}
-          onStart={record}
-          onChange={rotate}
-        />
-        <button type="button" className="btn ghost" title="Turn 15° (,)" onClick={() => step(-15)}>
-          −15°
-        </button>
-        <button type="button" className="btn ghost" title="Turn 15° (.)" onClick={() => step(15)}>
-          +15°
-        </button>
+        <img className={`sticker-bar-thumb ${sticker.hidden ? 'is-hidden' : ''}`} src={thumb} alt="" />
+        <div className="sticker-bar-clip">
+          <div className="sticker-bar-sections">
+            <div className="sticker-bar-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!store.modelUrl}
+                onClick={() => store.beginRepositionSticker(sticker.id)}
+                title="Move: click the model where it should go (R). You can also drag the sticker in the 3D view."
+              >
+                Move
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => store.duplicateSticker(sticker.id)}
+                title={`Duplicate (${MOD_KEY}+D)`}
+              >
+                Duplicate
+              </button>
+            </div>
+            <WidthHeightFields
+              width={sticker.width}
+              height={sticker.height}
+              min={SIZE_MIN}
+              max={SIZE_MAX}
+              step={0.5}
+              unit="mm"
+              compact
+              locked={lockAspect}
+              onToggleLock={() => setLockAspect((v) => !v)}
+              onStart={record}
+              onChange={(next, axis) =>
+                store.updateSticker(
+                  sticker.id,
+                  lockAspect ? linkedSize(next, sticker.width, sticker.height, axis) : { [axis]: next },
+                )
+              }
+            />
+            <div className="sticker-bar-rotate">
+              <SliderField
+                label="↻"
+                ariaName="Rotate (°)"
+                value={Math.round(deg)}
+                min={-180}
+                max={180}
+                step={1}
+                onStart={record}
+                onChange={rotate}
+              />
+              <button type="button" className="btn ghost" title="Turn 15° (,)" onClick={() => step(-15)}>
+                −15°
+              </button>
+              <button type="button" className="btn ghost" title="Turn 15° (.)" onClick={() => step(15)}>
+                +15°
+              </button>
+            </div>
+            <GroupWith key={sticker.id} store={store} sticker={sticker} />
+          </div>
+        </div>
+      </fieldset>
+      <div className="sticker-bar-name" title={sticker.name}>
+        {sticker.name}
       </div>
-      <GroupWith key={sticker.id} store={store} sticker={sticker} />
-    </fieldset>
+    </div>
   )
 }
 

@@ -423,7 +423,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             anywhere else still turns the view.
           </li>
           <li>
-            A selected sticker has a bar under the menus with <strong>Move</strong>,{' '}
+            A selected sticker has a bar under the menus with its preview, its name on a tab
+            below, <strong>Move</strong>,{' '}
             <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
             and <strong>−15°</strong> / <strong>+15°</strong>. When other stickers use the same
             image, <strong>Group with copies…</strong> is there too. <strong>Delete</strong> is on its

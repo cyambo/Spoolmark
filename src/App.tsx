@@ -616,7 +616,7 @@ export default function App() {
               unusedFilamentCount={unusedFilaments.length}
             />
             {store.selectedSticker && !store.placeMode && !store.repositionId && (
-              <StickerBar store={store} sticker={store.selectedSticker} />
+              <StickerBar store={store} sticker={store.selectedSticker} geometry={geometry} />
             )}
           </>
         }
