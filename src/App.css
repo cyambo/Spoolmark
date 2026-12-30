@@ -1233,7 +1233,9 @@ input[type='color'] {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-  padding: 0.2rem 0.25rem 0.3rem;
+  /* The left padding holds the preview, which spans both lines. */
+  position: relative;
+  padding: 0.2rem 0.25rem 0.3rem 3.55rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1386,11 +1388,30 @@ input[type='color'] {
 }
 
 .sticker-item img {
-  width: 1.6rem;
-  height: 1.6rem;
+  position: absolute;
+  left: 0.25rem;
+  top: calc(50% - 1.5rem);
+  width: 3rem;
+  height: 3rem;
   object-fit: contain;
   border-radius: 6px;
   border: 1px solid var(--line);
+}
+
+/* A list preview pointed at, shown big to the left of the list. */
+.sticker-zoom {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: 18rem;
+  height: 18rem;
+  padding: 0.5rem;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
 }
 
 .sticker-editor {
