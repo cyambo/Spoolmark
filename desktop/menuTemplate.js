@@ -12,8 +12,9 @@ export function accelerator(label) {
 /**
  * The page already handles every shortcut itself, so the menu only shows them.
  * Windows and Linux can do that directly. macOS can't, so there only ⌘ combos
- * are set (a bare H or ⌫ could eat typing), and a key press the page didn't
- * take is told apart from a click: see `run`.
+ * are set (a bare H or ⌫ could eat typing; `toItem` writes those in the label
+ * instead), and a key press the page didn't take is told apart from a click:
+ * see `run`.
  */
 function shortcutProps(label, mac) {
   const key = accelerator(label)
@@ -27,8 +28,10 @@ function toItem(item, mac, run) {
   if (item.kind === 'submenu') {
     return { label: item.label, submenu: item.items.map((i) => toItem(i, mac, run)) }
   }
+  // macOS shows no key it wouldn't also take, so a bare one goes in the label.
+  const bare = mac && item.shortcut && !accelerator(item.shortcut).includes('Command+')
   return {
-    label: item.label,
+    label: bare ? `${item.label}  (${item.shortcut})` : item.label,
     ...(item.title ? { toolTip: item.title } : {}),
     ...(item.kind === 'check' ? { type: 'checkbox', checked: item.checked } : {}),
     ...(item.kind === 'radio' ? { type: 'radio', checked: item.checked } : {}),
@@ -43,6 +46,13 @@ function clipboardItems(mac) {
   return ['cut', 'copy', 'paste', 'selectAll'].map((role) =>
     mac ? { role } : { role, registerAccelerator: false },
   )
+}
+
+/** Mark the letter that opens a menu with Alt on Windows and Linux (src/lib/shortcuts.ts). */
+function accessKey({ id, label }) {
+  const letter = { file: 'f', edit: 'e', stickers: 's', view: 'v', printer: 'p', filaments: 'l', help: 'h' }[id]
+  const at = letter ? label.toLowerCase().indexOf(letter) : -1
+  return at < 0 ? label : `${label.slice(0, at)}&${label.slice(at)}`
 }
 
 export function menuTemplate(menus, { mac, dev, run }) {
@@ -60,7 +70,7 @@ export function menuTemplate(menus, { mac, dev, run }) {
       submenu.push({ type: 'separator' }, { role: 'togglefullscreen' })
       if (dev) submenu.push({ role: 'toggleDevTools' })
     }
-    return { label: menu.label, ...(menu.id === 'help' ? { role: 'help' } : {}), submenu }
+    return { label: mac ? menu.label : accessKey(menu), ...(menu.id === 'help' ? { role: 'help' } : {}), submenu }
   })
   if (mac) {
     template.unshift({
@@ -68,16 +78,7 @@ export function menuTemplate(menus, { mac, dev, run }) {
       submenu: [
         { role: 'about' },
         { type: 'separator' },
-        ...(preferences
-          ? [
-              {
-                ...toItem(preferences, mac, run),
-                accelerator: 'Command+,',
-                // The page has no key for this one, so the key runs it too.
-                click: () => run(preferences.id, false),
-              },
-            ]
-          : []),
+        ...(preferences ? [toItem(preferences, mac, run)] : []),
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },

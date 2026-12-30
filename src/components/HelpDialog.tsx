@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { onDialogClosed } from './onDialogClosed'
+import { IS_MAC, MENU_LETTERS, menuKeyLabel, shortcut } from '../lib/shortcuts'
 
 export type HelpTopicId =
   | 'start'
@@ -75,6 +76,25 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
   { keys: ['?'], what: 'Open this help' },
+  ...Object.keys(MENU_LETTERS).map((id) => ({
+    keys: [menuKeyLabel(id, IS_MAC)],
+    what: `Open the ${id[0].toUpperCase()}${id.slice(1)} menu`,
+  })),
+  ...(
+    [
+      ['newProject', 'New project…'],
+      ['openProject', 'Open project…'],
+      ['saveProject', 'Save project'],
+      ['openModel', 'Open model…'],
+      ['export', 'Export…'],
+      ['preferences', 'Preferences…'],
+      ['addImage', 'Add image…'],
+      ['addText', 'Add text…'],
+      ['resetView', 'Reset view'],
+      ['fullColor', 'Full color on / off'],
+      ['printPreview', 'Print preview on / off'],
+    ] as const
+  ).map(([id, what]) => ({ keys: [shortcut(id)], what })),
 ]
 
 function Keys({ keys }: { keys: string[] }) {
@@ -230,7 +250,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             shortcuts; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
-            <strong>Source code</strong> and <strong>Discussions</strong>. With the keyboard, Tab to a menu, then use the arrow keys, Enter and Esc. In the desktop app they are
+            <strong>Source code</strong> and <strong>Discussions</strong>. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
             <strong>Open with</strong> for <code>.stl</code>, <code>.obj</code> and <code>.3mf</code>{' '}

@@ -37,12 +37,13 @@ import type { HelpTopicId } from './HelpDialog'
 import type { FilamentWindow } from './filamentWindow'
 import type { StickerWindow } from './stickerWindow'
 import { MenuBar, type Menu } from './MenuBar'
+import { useMenuKeys } from './useMenuKeys'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
  * The app's File / Edit / Stickers / View / Printer / Filaments / Help menus. Every item runs a command the
- * sidebar or a shortcut already has, and shows only shortcuts the app
- * already handles.
+ * sidebar or a shortcut already has, and shows the key beside the ones that
+ * have one.
  */
 export function AppMenu({
   store,
@@ -133,22 +134,26 @@ export function AppMenu({
         {
           kind: 'action',
           label: 'New project…',
+          shortcut: shortcut('newProject'),
+          command: 'newProject',
           disabled: !hasProject,
           title: 'Start over with no model and no stickers. Filaments and printer setup stay.',
           onSelect: () => store.requestNewProject(),
         },
-        { kind: 'action', label: 'Open project…', onSelect: () => projectInput.current?.click() },
+        { kind: 'action', label: 'Open project…', shortcut: shortcut('openProject'), command: 'openProject', onSelect: () => projectInput.current?.click() },
         {
           kind: 'action',
           label: 'Save project',
+          shortcut: shortcut('saveProject'),
+          command: 'saveProject',
           disabled: !hasProject,
           onSelect: () => saveProject(store),
         },
         { kind: 'separator' },
-        { kind: 'action', label: 'Open model…', onSelect: () => modelInput.current?.click() },
-        { kind: 'action', label: 'Export…', disabled: !store.modelUrl, onSelect: onOpenExport },
+        { kind: 'action', label: 'Open model…', shortcut: shortcut('openModel'), command: 'openModel', onSelect: () => modelInput.current?.click() },
+        { kind: 'action', label: 'Export…', shortcut: shortcut('export'), command: 'export', disabled: !store.modelUrl, onSelect: onOpenExport },
         { kind: 'separator' },
-        { kind: 'action', label: 'Preferences…', onSelect: onOpenPreferences },
+        { kind: 'action', label: 'Preferences…', shortcut: shortcut('preferences'), command: 'preferences', onSelect: onOpenPreferences },
         {
           kind: 'action',
           label: 'Back up all settings',
@@ -234,12 +239,16 @@ export function AppMenu({
         {
           kind: 'action',
           label: 'Add image…',
+          shortcut: shortcut('addImage'),
+          command: 'addImage',
           disabled: !store.modelUrl,
           onSelect: () => imageInput.current?.click(),
         },
         {
           kind: 'action',
           label: 'Add text…',
+          shortcut: shortcut('addText'),
+          command: 'addText',
           disabled: !store.modelUrl,
           onSelect: () => onOpenStickers('text'),
         },
@@ -263,10 +272,12 @@ export function AppMenu({
       id: 'view',
       label: 'View',
       items: [
-        { kind: 'action', label: 'Reset view', onSelect: () => store.resetView() },
+        { kind: 'action', label: 'Reset view', shortcut: shortcut('resetView'), command: 'resetView', onSelect: () => store.resetView() },
         {
           kind: 'check',
           label: 'Full color',
+          shortcut: shortcut('fullColor'),
+          command: 'fullColor',
           checked: fullColor,
           title: 'Show the stickers in their own colors instead of the filament preview',
           onSelect: () => onFullColorChange(!fullColor),
@@ -274,6 +285,8 @@ export function AppMenu({
         {
           kind: 'check',
           label: 'Print preview',
+          shortcut: shortcut('printPreview'),
+          command: 'printPreview',
           checked: printPreview,
           title: 'Show the stickers as your nozzle and layer height are likely to print them',
           onSelect: () => onPrintPreviewChange(!printPreview),
@@ -390,6 +403,8 @@ export function AppMenu({
       ],
     },
   ]
+
+  useMenuKeys(menus)
 
   // In the desktop app the OS shows these menus, so the page doesn't.
   const desktop = desktopBridge()

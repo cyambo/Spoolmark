@@ -47,6 +47,7 @@ function toDesktopItem(parent: string, item: MenuItem): DesktopMenuItem {
     data.disabled = item.disabled
   }
   if (item.kind === 'check' || item.kind === 'radio') data.checked = item.checked
+  if (item.kind === 'check') data.shortcut = item.shortcut
   if (item.kind === 'submenu') data.items = item.items.map((i) => toDesktopItem(data.id, i))
   return data
 }
