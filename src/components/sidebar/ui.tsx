@@ -541,7 +541,10 @@ export function WidthHeightFields({
   onToggleLock,
   onStart,
   onChange,
+  compact = false,
 }: {
+  /** Just "W" and "H" beside the fields, for a toolbar. */
+  compact?: boolean
   width: number
   height: number
   min: number
@@ -558,7 +561,7 @@ export function WidthHeightFields({
   return (
     <div className="width-height" role="group" aria-label="Sticker size">
       <label className="width-height-field">
-        <span>W ({unit})</span>
+        <span>{compact ? 'W' : `W (${unit})`}</span>
         <StepperNumber
           label={`Width (${unit})`}
           value={width}
@@ -584,7 +587,7 @@ export function WidthHeightFields({
         <LockIcon locked={locked} />
       </button>
       <label className="width-height-field">
-        <span>H ({unit})</span>
+        <span>{compact ? 'H' : `H (${unit})`}</span>
         <StepperNumber
           label={`Height (${unit})`}
           value={height}
@@ -609,9 +612,11 @@ export function SliderField({
   onStart,
   onChange,
   note,
+  ariaName,
 }: {
   label: ReactNode
-  /** Plain-text name for the number field. */
+  /** Plain-text name for the controls, where the label is only a symbol. */
+  ariaName?: string
   value: number
   min: number
   max: number
@@ -621,13 +626,14 @@ export function SliderField({
   onChange: (v: number) => void
   note?: ReactNode
 }) {
-  const name = typeof label === 'string' ? label : 'Value'
+  const name = ariaName ?? (typeof label === 'string' ? label : 'Value')
   return (
     <label>
       {label}
       <div className="slider-with-num">
         <input
           type="range"
+          aria-label={ariaName}
           min={min}
           max={Math.max(max, value)}
           step={step}
