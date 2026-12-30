@@ -8,6 +8,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
 - The sticker row's **Edit** button is **Settings**.
+- Filament rows are two lines, so more fit, and names get the full width. The object filament is picked from the **Object filament** menu, not by clicking a row's swatch.
 - **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
 - **Group…** and its window are gone: group and ungroup in the selected sticker's bar, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
 - **Add text sticker** opens the same window from the panel as from the menu.

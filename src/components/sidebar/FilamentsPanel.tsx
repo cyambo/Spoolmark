@@ -51,7 +51,7 @@ function MaterialBrandInputs({
   )
 }
 
-/** The line under a filament's name: slot, color, TD and where it came from. */
+/** A filament row's tooltip: slot, color, TD and where it came from. */
 function filamentMeta(f: Filament, i: number, isObject: boolean): string {
   return [
     `#${i + 1}`,
@@ -184,7 +184,8 @@ function TdInput({
     <input
       className="td-input"
       inputMode="decimal"
-      placeholder="TD"
+      placeholder="est."
+      aria-label="TD"
       value={draft.text(value != null ? String(value) : '')}
       onChange={(e) => {
         const td = parseTd(e.target.value)
@@ -334,28 +335,42 @@ export function FilamentSettings({
       <ul className="filament-list" ref={listRef}>
         {store.filaments.map((f, i) => (
           <li key={f.id} className={unusedIds.includes(f.id) ? 'unused' : undefined}>
-            <button
-              type="button"
-              className={`swatch ${store.baseFilamentId === f.id ? 'base' : ''}`}
-              style={{ background: f.color }}
-              title="Set as object filament"
-              onClick={() => store.setBaseFilamentId(f.id)}
-            />
-            <input
-              className="inline-input"
-              aria-label="Filament name"
-              value={f.name}
-              onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
-            />
             <input
               type="color"
+              className={store.baseFilamentId === f.id ? 'base' : undefined}
               value={f.color}
               onChange={(e) => store.updateFilament(f.id, { color: e.target.value.toUpperCase() })}
-              title="Color"
+              title={`Color · ${filamentMeta(f, i, store.baseFilamentId === f.id)}`}
+              aria-label="Filament color"
             />
-            <TdInput
-              value={f.td}
-              onChange={(td) => store.updateFilament(f.id, { td, tdApprox: undefined })}
+            <div className="filament-name-line">
+              <input
+                className="inline-input"
+                aria-label="Filament name"
+                title={f.name}
+                value={f.name}
+                onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
+              />
+              {unusedIds.includes(f.id) && (
+                <span className="filament-unused" title={UNUSED_TITLE}>
+                  Not used
+                </span>
+              )}
+            </div>
+            <span className="meta filament-slot" title={filamentMeta(f, i, store.baseFilamentId === f.id)}>
+              #{i + 1}
+            </span>
+            <label className="meta filament-td">
+              {f.tdApprox ? 'TD ~' : 'TD'}
+              <TdInput
+                value={f.td}
+                onChange={(td) => store.updateFilament(f.id, { td, tdApprox: undefined })}
+              />
+            </label>
+            <MaterialBrandInputs
+              material={f.material}
+              brand={f.brand}
+              onChange={(patch) => store.updateFilament(f.id, patch)}
             />
             <MyFilamentStar store={store} filament={f} />
             <button
@@ -372,21 +387,6 @@ export function FilamentSettings({
             >
               ×
             </button>
-            <span
-              className="meta filament-meta"
-              title={
-                (unusedIds.includes(f.id) ? `${UNUSED_TITLE}\n` : '') +
-                filamentMeta(f, i, store.baseFilamentId === f.id)
-              }
-            >
-              {unusedIds.includes(f.id) && <span className="filament-unused">Not used</span>}
-              {filamentMeta(f, i, store.baseFilamentId === f.id)}
-            </span>
-            <MaterialBrandInputs
-              material={f.material}
-              brand={f.brand}
-              onChange={(patch) => store.updateFilament(f.id, patch)}
-            />
           </li>
         ))}
       </ul>
