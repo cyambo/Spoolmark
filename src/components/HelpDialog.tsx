@@ -243,7 +243,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong>,{' '}
+            The <strong>File</strong>, <strong>Edit</strong>, <strong>Stickers</strong>, <strong>View</strong>,{' '}
             <strong>Printer</strong>, <strong>Filaments</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>; Edit has Undo, Redo and the selected sticker's commands, with their
