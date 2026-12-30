@@ -431,54 +431,72 @@ function percent(cells: number, of: number): string {
   return p < 1 ? 'under 1%' : `${Math.round(p)}%`
 }
 
-/** One line per kind of problem, for the sticker panel. */
-export function describePrintCheck(check: PrintCheck): string[] {
+/** One kind of problem: a line to scan, and the full explanation behind it. */
+export interface PrintCheckIssue {
+  summary: string
+  detail: string
+}
+
+export function printCheckIssues(check: PrintCheck): PrintCheckIssue[] {
   const line = `${check.nozzleMm} mm`
-  const out: string[] = []
+  const out: PrintCheckIssue[] = []
+  const add = (summary: string, detail: string) => out.push({ summary, detail })
   if (check.shallow) {
     const { depthMm, layerHeightMm, kind } = check.shallow
-    out.push(
+    add(
+      `${kind === 'inset' ? 'Flush depth' : 'Thickness'} under one layer`,
       `The ${kind === 'inset' ? 'Flush depth' : 'Thickness'} (${depthMm} mm) is less than one layer (${layerHeightMm} mm). The slicer will round it to no layer or a whole one, so the sticker may print thinner, thicker or not at all. Set it to at least ${layerHeightMm} mm.`,
     )
   }
   if (check.thinWallCells) {
-    out.push(
+    add(
+      'May cut through the part',
       `The model behind the flush sticker is less than a ${line} line thick (${percent(check.thinWallCells, check.printedCells)} of the sticker): it may cut through the part. Use a shallower flush depth, here or on the Flush stickers stacked over it.`,
     )
   }
   if (check.thinCells) {
-    out.push(
+    add(
+      'Detail too thin to print',
       `Detail narrower than a ${line} line (${percent(check.thinCells, check.printedCells)} of the sticker) may not print.`,
     )
   }
   if (check.gapCells) {
-    out.push(`Gaps narrower than a ${line} line will close up.`)
+    add('Gaps will close up', `Gaps narrower than a ${line} line will close up.`)
   }
   if (check.thinColorCells) {
-    out.push(
+    add(
+      'Thin color areas',
       `Color areas narrower than a ${line} line (${percent(check.thinColorCells, check.printedCells)}) may print in a neighboring color.`,
     )
   }
   if (check.specks) {
     const side = (Math.SQRT2 * check.nozzleMm).toFixed(1)
-    out.push(
+    add(
+      `${check.specks} color speck${check.specks === 1 ? '' : 's'} too small`,
       `${check.specks} color speck${check.specks === 1 ? '' : 's'} smaller than about ${side} × ${side} mm — too small to print as their color.`,
     )
   }
   if (check.foldCells) {
     const share = percent(check.foldCells, check.printedCells)
-    out.push(
+    add(
+      check.foldKind === 'inset' ? 'Shallower over a ridge' : 'Thinner across a groove',
       check.foldKind === 'inset'
         ? `The flush depth is deeper than a ridge under the sticker is wide (${share} of the sticker): the pocket floor is smoothed under the ridge there, so it is shallower than set. Use a smaller Flush depth.`
         : `The sticker is thicker than a groove under it is wide (${share} of the sticker): the top is smoothed across the groove there, so it is thinner than set. Use a smaller Thickness.`,
     )
   }
   if (check.steepMixCells) {
-    out.push(
+    add(
+      'Mixed colors will stripe on steep faces',
       `Mixed colors on a steep face (${percent(check.steepMixCells, check.printedCells)} of the sticker): the slicer blends a mix by alternating filaments layer by layer, so on a wall it prints as fine horizontal stripes rather than an even color. Use fewer Mix colors, pin those colors to a single filament in Colors, or place the sticker on a top face. If the part can print on its side, turn it so the sticker faces up (Auto beside Orientation in the Model panel, or in the slicer): mixes blend evenly there.`,
     )
   }
   return out
+}
+
+/** The full explanation of each problem. */
+export function describePrintCheck(check: PrintCheck): string[] {
+  return printCheckIssues(check).map((issue) => issue.detail)
 }
 
 /** Colors used to mark flagged cells in the check image. */

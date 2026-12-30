@@ -6,7 +6,7 @@ import type { StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { mixKey } from '../../lib/colorPins'
 import {
-  describePrintCheck,
+  printCheckIssues,
   FLAG_COLORS,
   FLAG_FOLD,
   FLAG_STEEP_MIX,
@@ -120,8 +120,8 @@ export function PrintCheckPanel({
   if (!result) {
     return <p className="hint">Print check: working…</p>
   }
-  const lines = describePrintCheck(result.check)
-  if (!lines.length) {
+  const issues = printCheckIssues(result.check)
+  if (!issues.length) {
     return <p className="hint print-ok">Print check: fine for a {nozzleMm} mm nozzle.</p>
   }
   const flagsUsed = new Set(result.check.flags)
@@ -129,8 +129,13 @@ export function PrintCheckPanel({
     <div className="print-check" role="status">
       <p className="print-check-title">Print check · {nozzleMm} mm nozzle</p>
       <ul>
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
+        {issues.map((issue) => (
+          <li key={issue.summary}>
+            <details>
+              <summary>{issue.summary}</summary>
+              <p>{issue.detail}</p>
+            </details>
+          </li>
         ))}
       </ul>
       {image && (
@@ -149,10 +154,13 @@ export function PrintCheckPanel({
           </span>
         ))}
       </div>
-      <p className="hint">
-        Fixes: make the sticker larger, use fewer Mix colors, raise Remove specks or Smoothing, a
-        larger Detail (Color window › More), or pin small colors into a neighbor in Colors.
-      </p>
+      <details className="print-check-fixes">
+        <summary>How to fix</summary>
+        <p className="hint">
+          Make the sticker larger, use fewer Mix colors, raise Remove specks or Smoothing, a larger
+          Detail (Color window › More), or pin small colors into a neighbor in Colors.
+        </p>
+      </details>
     </div>
   )
 }
