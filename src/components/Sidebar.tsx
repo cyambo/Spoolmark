@@ -11,6 +11,7 @@ import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
 import { StickerEditor, StickerSettingsView, type StickerSettings } from './sidebar/StickerEditor'
+import { GroupWith } from './sidebar/GroupWith'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
@@ -239,6 +240,16 @@ function StickersPanel({
           )
         })}
       </ul>
+
+      {store.selectedSticker && !settings && !store.placeMode && !store.repositionId && (
+        <fieldset className="plain-fieldset" disabled={!!store.selectedSticker.locked}>
+          <GroupWith
+            key={store.selectedSticker.id}
+            store={store}
+            sticker={store.selectedSticker}
+          />
+        </fieldset>
+      )}
 
       {/* The Color and Settings views show the print check themselves. */}
       {store.selectedSticker && !settings && (

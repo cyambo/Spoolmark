@@ -379,7 +379,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             asking; <strong>Ask each time</strong> in the brush panel turns the question back on. A
             group is one row in the list: edits apply to every copy. <strong>Ungroup</strong> splits
             it again. Kept them separate? Select one and click <strong>Group with copies…</strong>{' '}
-            in the bar under the menus to group it with the other stickers that use the same image; they take its settings and
+            under the sticker list to group it with the other stickers that use the same image; they take its settings and
             keep their own places.
           </li>
           <li>
@@ -430,9 +430,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             A selected sticker has a bar under the menus with its preview, its name on a tab
             below, <strong>Move</strong>,{' '}
             <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
-            and <strong>−15°</strong> / <strong>+15°</strong>. When other stickers use the same
-            image, <strong>Group with copies…</strong> is there too. <strong>Delete</strong> is on its
-            row in the list; a group's row deletes every copy.
+            and <strong>−15°</strong> / <strong>+15°</strong>. <strong>Delete</strong> is on its row in
+            the list; a group's row deletes every copy. When other stickers use the same image,{' '}
+            <strong>Group with copies…</strong> is under the list.
           </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
