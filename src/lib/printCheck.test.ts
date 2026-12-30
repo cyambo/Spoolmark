@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   checkPrintability,
   describePrintCheck,
+  printCheckIssues,
   FLAG_GAP,
   FLAG_SPECK,
   FLAG_STEEP_MIX,
@@ -99,6 +100,11 @@ function grid(rows: string[], cell = 0.2) {
   const lines = describePrintCheck(check)
   assert.equal(lines.length, 2)
   assert.match(lines[1]!, /1 color speck smaller/)
+  // Each has a short line to show before it is opened.
+  const issues = printCheckIssues(check)
+  assert.deepEqual(issues.map((i) => i.detail), lines)
+  assert.equal(issues[1]!.summary, '1 color speck too small')
+  assert.ok(issues.every((i) => i.summary.length <= 45))
 
   const plain = checkPrintability(grid(['0000', '0000', '0000']), 0.4, { colors: true })
   assert.ok(!hasPrintIssues(plain))
