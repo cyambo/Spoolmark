@@ -5,6 +5,7 @@ import { onDialogClosed } from './onDialogClosed'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { HelpLink, type OpenHelp } from './sidebar/ui'
 import type { StickerWindow } from './stickerWindow'
+import { useCancelEdits } from './useCancelEdits'
 
 /** Stickers menu windows: Add text sticker and Group stickers. */
 export function StickerWindows({
@@ -18,10 +19,11 @@ export function StickerWindows({
   onClose: () => void
   onHelp: OpenHelp
 }) {
+  const revert = useCancelEdits(store, open === 'group')
   if (!open) return null
   if (open === 'text') {
     return (
-      <Window title="Add text sticker" done="Cancel" onClose={onClose} onHelp={onHelp}>
+      <Window title="Add text sticker" onCancel={onClose} onClose={onClose} onHelp={onHelp}>
         <TextStickerForm
           submitLabel="Place text"
           onSubmit={(text, css) => {
@@ -35,23 +37,34 @@ export function StickerWindows({
     )
   }
   return (
-    <Window title="Group stickers" done="Done" onClose={onClose} onHelp={onHelp}>
+    <Window
+      title="Group stickers"
+      done="Done"
+      onCancel={() => {
+        revert()
+        onClose()
+      }}
+      onClose={onClose}
+      onHelp={onHelp}
+    >
       <GroupStickers store={store} />
     </Window>
   )
 }
 
-/** A modal box with a title, a help link and one button to close it. */
+/** A modal box with a title, a help link, Cancel and, when it edits, Done. */
 function Window({
   title,
   done,
   onClose,
+  onCancel,
   onHelp,
   children,
 }: {
   title: string
-  done: string
+  done?: string
   onClose: () => void
+  onCancel: () => void
   onHelp: OpenHelp
   children: ReactNode
 }) {
@@ -76,9 +89,14 @@ function Window({
         </div>
         {children}
         <div className="colour-pick-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>
-            {done}
+          <button type="button" className="btn ghost" onClick={onCancel}>
+            Cancel
           </button>
+          {done && (
+            <button type="button" className="btn ghost" onClick={onClose}>
+              {done}
+            </button>
+          )}
         </div>
       </div>
     </dialog>

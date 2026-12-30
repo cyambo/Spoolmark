@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { onDialogClosed } from '../onDialogClosed'
+import { useCancelEdits } from '../useCancelEdits'
 import { NEW_CUSTOM_PRINTER, type CustomPrinterDraft } from './customPrinterDraft'
 import { CustomPrinterDialog } from './CustomPrinters'
 import { LayerHeightFields, PrinterModelField, PrinterSettings } from './PrinterPanel'
@@ -20,22 +21,40 @@ export function PrinterDialogs({
   geometry: THREE.BufferGeometry | null
   onClose: () => void
 }) {
+  const revert = useCancelEdits(store, open !== null)
+  const cancel = () => {
+    revert()
+    onClose()
+  }
   return (
     <>
-      <PrinterWindow open={open === 'settings'} title="Printer settings" wide onClose={onClose}>
+      <PrinterWindow
+        open={open === 'settings'}
+        title="Printer settings"
+        wide
+        onClose={onClose}
+        onCancel={cancel}
+      >
         <div className="panel">
           <PrinterSettings store={store} geometry={geometry} />
         </div>
       </PrinterWindow>
-      <PrinterWindow open={open === 'save'} title="Save current printer" onClose={onClose}>
+      {/* Nothing changes until Save, so its one button is Cancel. */}
+      <PrinterWindow
+        open={open === 'save'}
+        title="Save current printer"
+        onClose={onClose}
+        onCancel={onClose}
+        cancelOnly
+      >
         <SaveForm store={store} onSaved={onClose} />
       </PrinterWindow>
-      <PrinterWindow open={open === 'model'} title="Select printer model" onClose={onClose}>
+      <PrinterWindow open={open === 'model'} title="Select printer model" onClose={onClose} onCancel={cancel}>
         <div className="panel">
           <PrinterModelField store={store} geometry={geometry} idPrefix="model-" />
         </div>
       </PrinterWindow>
-      <PrinterWindow open={open === 'layer'} title="Layer height" onClose={onClose}>
+      <PrinterWindow open={open === 'layer'} title="Layer height" onClose={onClose} onCancel={cancel}>
         <div className="panel">
           <LayerHeightFields store={store} />
         </div>
@@ -50,12 +69,16 @@ function PrinterWindow({
   title,
   wide,
   onClose,
+  onCancel,
+  cancelOnly,
   children,
 }: {
   open: boolean
   title: string
   wide?: boolean
   onClose: () => void
+  onCancel: () => void
+  cancelOnly?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -80,9 +103,16 @@ function PrinterWindow({
         <div className="printer-dialog-body">
           <h2>{title}</h2>
           {children}
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Close
-          </button>
+          <div className="dialog-actions">
+            <button type="button" className="btn ghost" onClick={onCancel}>
+              Cancel
+            </button>
+            {!cancelOnly && (
+              <button type="button" className="btn ghost" onClick={onClose}>
+                Close
+              </button>
+            )}
+          </div>
         </div>
       ) : null}
     </dialog>

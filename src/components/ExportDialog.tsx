@@ -78,7 +78,7 @@ function ExportDialogBody({
       ) : null}
       <div className="dialog-actions">
         <button type="button" className="btn ghost" onClick={onClose}>
-          Close
+          Cancel
         </button>
       </div>
     </div>

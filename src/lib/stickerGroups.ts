@@ -223,3 +223,24 @@ export function groupSets(stickers: Sticker[]): StickerRow[][] {
     (rows) => rows.some((r) => r.members.length > 1) || rows.filter((r) => !r.lead.locked).length > 1,
   )
 }
+
+/**
+ * Put a sticker and its group back as they were in `before`, for Cancel in its
+ * Color and Edit views. Other stickers stay as they are now, and a sticker
+ * deleted since stays deleted.
+ */
+export function revertStickers(now: Sticker[], before: Sticker[], id: string): Sticker[] {
+  const ids = new Set([...groupMemberIds(before, id), ...groupMemberIds(now, id)])
+  const was = new Map(before.map((s) => [s.id, s]))
+  let regrouped = false
+  const next = now.map((s) => {
+    const old = ids.has(s.id) ? was.get(s.id) : undefined
+    if (!old) return s
+    if (old.groupId !== s.groupId) regrouped = true
+    return old
+  })
+  // Grouping moves copies together in the stack, so undoing it moves them back.
+  if (!regrouped) return next
+  const at = new Map(before.map((s, i) => [s.id, i]))
+  return next.sort((a, b) => (at.get(a.id) ?? before.length) - (at.get(b.id) ?? before.length))
+}

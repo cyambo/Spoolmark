@@ -195,6 +195,8 @@ export function StickerSettingsView({
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
   }, [])
+  // What the view opened on, for Cancel.
+  const [revert] = useState(() => store.beginStickerEdit(sticker.id))
   const title = kind === 'color' ? 'Color' : 'Edit sticker'
   const locked = !!sticker.locked
   // It is opened from the sidebar but belongs in the page's middle column.
@@ -208,6 +210,16 @@ export function StickerSettingsView({
           {copies > 1 && ` — group of ${copies}: edits apply to every copy.`}
           {locked && ' — locked'}
         </span>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            revert(store.modelScale)
+            onClose()
+          }}
+        >
+          Cancel
+        </button>
         <button type="button" className="btn" onClick={onClose}>
           Done
         </button>

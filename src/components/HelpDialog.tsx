@@ -358,6 +358,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Group…</strong> opens a window of the stickers that share an image: tick the
             ones to join and click <strong>Group</strong>, or <strong>Ungroup</strong> a group.{' '}
             <strong>Clear all</strong> removes every sticker that isn't locked; Undo puts them back.
+            <strong>Cancel</strong> in the group window undoes what you did there.
           </li>
           <li>
             Stickers stack in list order, bottom of the stack first; the ▲ ▼ buttons beside a row
@@ -374,7 +375,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Each row has <strong>Hide</strong>, <strong>Lock</strong>, <strong>Color</strong> and{' '}
             <strong>Edit</strong>. <strong>Color</strong> shows the sticker's colors in the main area.{' '}
             <strong>Edit</strong> shows the image large, with its tools, the name, Surface and
-            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view. <strong>Delete</strong>{' '}
+            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view, and{' '}
+            <strong>Cancel</strong> goes back with the sticker as it was when you opened it. <strong>Delete</strong>{' '}
             removes the row. Rarer settings
             are under <strong>More</strong>, which names what it holds.
           </li>
@@ -704,6 +706,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             tag reader.
           </li>
           <li>
+            In the <strong>Filaments</strong> menu's windows, <strong>Cancel</strong> undoes what you
+            added, imported or removed there; <strong>Done</strong> keeps it.
+          </li>
+          <li>
             Click <strong>☆</strong> on a filament to keep it in <strong>My filaments</strong>,
             your own library of spools, and add it to other projects later.{' '}
             <strong>Suggest My Filaments…</strong> in the Filaments menu picks the saved spools that suit
@@ -900,7 +906,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             marks the one that matches your setup), <strong>Save current…</strong>,{' '}
             <strong>Select printer model…</strong>, <strong>Create custom printer…</strong>,{' '}
             <strong>Nozzle size</strong>, <strong>Slicer</strong> and{' '}
-            <strong>Layer height…</strong> (with <strong>Sub-layers</strong>).
+            <strong>Layer height…</strong> (with <strong>Sub-layers</strong>). <strong>Cancel</strong> in a printer window puts back
+            the settings it opened with; <strong>Close</strong> keeps the changes.
           </dd>
           <dt>Printer</dt>
           <dd>
