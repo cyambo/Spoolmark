@@ -296,10 +296,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to
-            that view.
-          </li>
-          <li>
-            The <strong>axes</strong> at the top right turn with the model and show its X (red), Y
+            that view, or drag the cube to turn the model. The axes on it show the model's X (red), Y
             (green) and Z (blue) directions. For STL and 3MF files these are the printer's axes,
             with Z pointing up from the bed.
           </li>
@@ -429,7 +426,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             anywhere else still turns the view.
           </li>
           <li>
-            A selected sticker has a bar under the menus with <strong>Move</strong>,{' '}
+            A selected sticker has a bar under the menus with its preview, its name on a tab
+            below, <strong>Move</strong>,{' '}
             <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
             and <strong>−15°</strong> / <strong>+15°</strong>. When other stickers use the same
             image, <strong>Group with copies…</strong> is there too. <strong>Delete</strong> is on its
