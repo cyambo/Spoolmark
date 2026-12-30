@@ -11,7 +11,7 @@ import { addStickerImage, IMAGE_ACCEPT } from './appActions'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
-import { StickerEditor } from './sidebar/StickerEditor'
+import { StickerEditor, StickerSettingsWindow, type StickerSettings } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
@@ -182,6 +182,9 @@ function StickersPanel({
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
+  const [settings, setSettings] = useState<StickerSettings | null>(null)
+  // Nothing selected (deleted, cleared): there is nothing to set.
+  if (settings && !store.selectedSticker) setSettings(null)
   const build = useMemo(
     () =>
       buildDirectionForStore({
@@ -276,7 +279,17 @@ function StickersPanel({
         upper shells offset outward. PNG / JPEG / WebP / SVG.
       </p>
       <ul className="sticker-list">
-        {rows.map(({ lead: s, members }, i) => (
+        {rows.map(({ lead: s, members }, i) => {
+          // Clicking a group's row keeps whichever copy was picked in the view.
+          const select = () =>
+            store.setSelectedStickerId(
+              members.some((m) => m.id === store.selectedStickerId) ? store.selectedStickerId : s.id,
+            )
+          const open = (kind: StickerSettings) => {
+            select()
+            setSettings(kind)
+          }
+          return (
           <StickerListItem
             key={s.groupId ?? s.id}
             sticker={s}
@@ -290,17 +303,15 @@ function StickersPanel({
             geometry={geometry}
             nozzleMm={store.nozzleMm}
             build={build}
-            onSelect={() =>
-              // Clicking a group's row keeps whichever copy was picked in the view.
-              store.setSelectedStickerId(
-                members.some((m) => m.id === store.selectedStickerId) ? store.selectedStickerId : s.id,
-              )
-            }
+            onSelect={select}
+            onColor={() => open('color')}
+            onEdit={() => open('edit')}
             onMove={(delta) => store.moveSticker(s.id, delta)}
             onToggleHidden={() => store.setStickerHidden(s.id, !s.hidden)}
             onToggleLocked={() => store.setStickerLocked(s.id, !s.locked)}
           />
-        ))}
+          )
+        })}
       </ul>
 
       {store.stickers.length > 0 && (
@@ -314,6 +325,17 @@ function StickersPanel({
           key={store.selectedSticker.id}
           store={store}
           sticker={store.selectedSticker}
+          check={selectedCheck}
+          copies={selectedCopies}
+          onHelp={onHelp}
+        />
+      )}
+      {settings && store.selectedSticker && (
+        <StickerSettingsWindow
+          key={`${settings}:${store.selectedSticker.id}`}
+          kind={settings}
+          store={store}
+          sticker={store.selectedSticker}
           geometry={geometry}
           objectFilament={objectFilament}
           check={selectedCheck}
@@ -321,6 +343,7 @@ function StickersPanel({
           td1={td1}
           tags={tags}
           onHelp={onHelp}
+          onClose={() => setSettings(null)}
         />
       )}
     </Panel>

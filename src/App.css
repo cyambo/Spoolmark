@@ -924,7 +924,7 @@ input[type='color'] {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  max-height: 180px;
+  max-height: 260px;
   overflow: auto;
 }
 
@@ -1208,6 +1208,48 @@ input[type='color'] {
   cursor: pointer;
   font: inherit;
   color: inherit;
+}
+
+.sticker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sticker-row .sticker-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.sticker-order {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.sticker-order .stepper-btn {
+  min-width: 1.4rem;
+  min-height: 0.95rem;
+}
+
+/* Docked at the side, with the model in sight behind it. */
+.sticker-settings-dialog {
+  width: min(360px, calc(100vw - 2rem));
+  margin-right: 1rem;
+}
+
+.sticker-settings-dialog::backdrop {
+  background: transparent;
+}
+
+.edit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.edit-group h3 {
+  margin: 0;
+  font-size: 0.95rem;
 }
 
 .sticker-item img {

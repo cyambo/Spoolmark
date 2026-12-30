@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- Sticker rows have **▲ ▼**, **Hide**, **Lock**, **Color** and **Edit**. Color settings, and Surface, Height and Image, moved from under the list into the **Color** and **Edit** windows.
 - The filament list grows with your filaments down to the bottom of the left column, then scrolls. It always shows at least four. [#238]
 - The **Export** panel is gone: export with **Export…** in the **File** menu. Print orientation moved to the Model panel, under the scale, as **Orientation**: **Default**, **Auto** and **Lay Face On Bed**. **Sticker up** and **Show on bed** are gone. [#235]
 - The **Printer** panel shows the current printer, slicer, nozzle and layer height; clicking one opens all the printer settings in a window. [#232]

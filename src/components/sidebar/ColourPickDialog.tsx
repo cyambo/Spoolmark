@@ -258,7 +258,7 @@ export function ColourPickDialog({
               How the image prints in your filaments at {size.width.toFixed(0)} × {size.height.toFixed(0)}{' '}
               mm, {cellMm} mm cells, over{' '}
               {objectFilament ? objectFilament.name : 'the model'}. Pick one, adjust, then place it.
-              Everything here can be changed later in the sticker’s Color section.
+              Everything here can be changed later with the sticker’s Color button.
             </p>
             <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colors">
               <figure className="colour-pick-card original">

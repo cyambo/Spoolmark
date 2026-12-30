@@ -18,6 +18,8 @@ export function StickerListItem({
   nozzleMm,
   build,
   onSelect,
+  onColor,
+  onEdit,
   onMove,
   onToggleHidden,
   onToggleLocked,
@@ -35,6 +37,9 @@ export function StickerListItem({
   nozzleMm: number
   build?: BuildDirection
   onSelect: () => void
+  /** Open the sticker's Color or Edit window. */
+  onColor: () => void
+  onEdit: () => void
   onMove: (delta: number) => void
   onToggleHidden: () => void
   onToggleLocked: () => void
@@ -61,6 +66,7 @@ export function StickerListItem({
 
   return (
     <li>
+      <div className="sticker-row">
       <button
         type="button"
         className={`sticker-item ${active ? 'active' : ''} ${sticker.hidden ? 'is-hidden' : ''}`}
@@ -88,6 +94,33 @@ export function StickerListItem({
           )}
         </span>
       </button>
+        <div className="stepper-btns sticker-order">
+          <button
+            type="button"
+            className="stepper-btn"
+            disabled={index <= 0}
+            onClick={() => onMove(-1)}
+            title="Move up the list: lower in the print stack"
+            aria-label="Move up"
+          >
+            <svg viewBox="0 0 10 6" aria-hidden="true">
+              <path d="M1 5 L5 1 L9 5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="stepper-btn"
+            disabled={index >= total - 1}
+            onClick={() => onMove(1)}
+            title="Move down the list: higher in the print stack"
+            aria-label="Move down"
+          >
+            <svg viewBox="0 0 10 6" aria-hidden="true">
+              <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+          </button>
+        </div>
+      </div>
       <div className="mode-row">
         <button
           type="button"
@@ -110,22 +143,20 @@ export function StickerListItem({
         <button
           type="button"
           className="btn ghost"
-          disabled={index <= 0}
-          onClick={() => onMove(-1)}
-          title="Stack down: toward the bottom"
-          aria-label="Stack down"
+          disabled={!!sticker.locked}
+          onClick={onColor}
+          title={sticker.locked ? 'Unlock to change colors' : 'Mix colors, smoothing and filaments'}
         >
-          ↓
+          Color
         </button>
         <button
           type="button"
           className="btn ghost"
-          disabled={index >= total - 1}
-          onClick={() => onMove(1)}
-          title="Stack up: toward the top"
-          aria-label="Stack up"
+          disabled={!!sticker.locked}
+          onClick={onEdit}
+          title={sticker.locked ? 'Unlock to edit' : 'Surface, height and image'}
         >
-          ↑
+          Edit
         </button>
       </div>
     </li>

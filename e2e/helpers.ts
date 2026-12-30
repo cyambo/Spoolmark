@@ -131,6 +131,21 @@ export async function menuCommand(page: Page, menu: string, item: string) {
   await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
 }
 
+/** Open the selected sticker's Color or Edit window from its row. */
+export async function openStickerSettings(page: Page, button: 'Color' | 'Edit') {
+  const row = page.locator('.sticker-list li').filter({ has: page.locator('.sticker-item.active') })
+  await row.getByRole('button', { name: button, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: button === 'Color' ? 'Color' : 'Edit sticker' })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
+/** Close a sticker's Color or Edit window. */
+export async function closeStickerSettings(page: Page) {
+  await page.locator('.sticker-settings-dialog').getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.sticker-settings-dialog')).toHaveCount(0)
+}
+
 /** Open the Printer settings window from the Printer panel. */
 export async function openPrinterSettings(page: Page) {
   await page.getByRole('button', { name: /^Nozzle/ }).click()
