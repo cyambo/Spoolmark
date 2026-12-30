@@ -5,7 +5,6 @@ import {
   dropSingletonGroups,
   groupMemberIds,
   groupCandidates,
-  groupSets,
   mergeIntoGroup,
   moveRow,
   revertStickers,
@@ -129,17 +128,6 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   const joined = mergeIntoGroup(grouped, ['b', 'd', 'a'], 'k', 'b')
   assert.ok(joined.filter((s) => ['a', 'b', 'd'].includes(s.id)).every((s) => s.groupId === 'k'))
   assert.ok(!joined.some((s) => s.groupId === 'h'))
-}
-
-// The Group stickers window: one set per image with something to do.
-{
-  const ids = (list: Sticker[]) => groupSets(list).map((rows) => rows.map((r) => r.lead.id))
-  const other = { imageDataUrl: 'data:y' }
-  assert.deepEqual(ids([sticker('a'), sticker('b'), sticker('c', other)]), [['a', 'b']])
-  assert.deepEqual(ids([sticker('a'), sticker('b', { locked: true })]), [], 'nothing can join')
-  // A group on its own, locked or not, can still be split.
-  const group = [sticker('a', { groupId: 'g', locked: true }), sticker('b', { groupId: 'g', locked: true })]
-  assert.deepEqual(ids(group), [['a']])
 }
 
 // Cancel in a sticker's views: that sticker and its group go back, others don't.

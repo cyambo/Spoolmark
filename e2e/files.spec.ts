@@ -96,13 +96,13 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
   page.on('dialog', (d) => void d.accept())
   const status = page.locator('p.status')
   await menuCommand(page, 'Filaments', 'My filaments…')
-  const panel = page.getByRole('dialog', { name: 'My filaments' })
-  await panel.getByRole('button', { name: 'Save all' }).click()
-  const list = panel.locator('.my-filament-list')
-  await expect(list.locator('li')).toHaveCount(3)
+  const panel = page.getByRole('main').filter({ has: page.getByRole('heading', { name: 'My filaments' }) })
+  await panel.getByRole('button', { name: 'Save all from project' }).click()
+  const list = panel.locator('tbody')
+  await expect(list.locator('tr')).toHaveCount(3)
 
   // Export…: the filament library file, with every spool.
-  const [exported] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Export…' }).click()])
+  const [exported] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Export all…' }).click()])
   expect(exported.suggestedFilename()).toBe('my-filaments.json')
   const library = JSON.parse(fs.readFileSync(await exported.path(), 'utf8')) as {
     format: string
@@ -125,17 +125,17 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
 
   // Remove Black, then Import… the tag brings it back.
   await panel.getByRole('button', { name: 'Remove Black from My filaments' }).click()
-  await expect(list.locator('li')).toHaveCount(2)
-  const importInput = panel.getByLabel('Import filaments')
+  await expect(list.locator('tr')).toHaveCount(2)
+  const importInput = panel.getByLabel('Import into My filaments')
   await importInput.setInputFiles({ name: 'Black.openprinttag.bin', mimeType: 'application/octet-stream', buffer: tagBytes })
   await expect(status).toContainText('Imported Black from an OpenPrintTag file into My filaments')
-  await expect(list.locator('li')).toHaveCount(3)
+  await expect(list.locator('tr')).toHaveCount(3)
 
   // A tag from the OpenPrintTag specification's tests, and a library file with a new spool.
   await importInput.setInputFiles('testdata/fixtures/openprinttag/spec-test-01.bin')
   await expect(status).toContainText('Imported PLA Prusa Galaxy Black from an OpenPrintTag file')
-  await expect(list).toContainText('PLA Prusa Galaxy Black')
-  await expect(list).toContainText('Prusament')
+  await expect(list.getByLabel('Name of PLA Prusa Galaxy Black')).toBeVisible()
+  await expect(list.getByLabel('Brand of PLA Prusa Galaxy Black')).toHaveValue('Prusament')
   const extra = { ...library, filaments: [{ name: 'Jayo Ivory', color: '#F2EAD3', td: 4.1, material: 'PLA' }] }
   await importInput.setInputFiles({
     name: 'more.json',
@@ -143,7 +143,7 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
     buffer: Buffer.from(JSON.stringify(extra)),
   })
   await expect(status).toContainText('Imported 1 filament into My filaments')
-  await expect(list.locator('li')).toHaveCount(5)
+  await expect(list.locator('tr')).toHaveCount(5)
 
   // Export for HueForge…: a HueForge library that imports again with nothing changed.
   const [hueforge] = await Promise.all([
@@ -153,7 +153,7 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
   expect(hueforge.suggestedFilename()).toBe('spoolmark-hueforge-filaments.json')
   await importInput.setInputFiles(await hueforge.path())
   await expect(status).toContainText('Imported 5 filaments into My filaments')
-  await expect(list.locator('li')).toHaveCount(5)
+  await expect(list.locator('tr')).toHaveCount(5)
 
   // A Spoolman CSV export.
   await importInput.setInputFiles({
@@ -161,7 +161,7 @@ test('My filaments exports and imports library and OpenPrintTag files', async ({
     mimeType: 'text/csv',
     buffer: Buffer.from('color_hex,density,diameter,id,material,name,vendor.name\n0000FF,1.24,1.75,1,PLA,Sky,V\n'),
   })
-  await expect(list.locator('li')).toHaveCount(6)
+  await expect(list.locator('tr')).toHaveCount(6)
 
   // Anything else says why it can't be read.
   await importInput.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
@@ -264,8 +264,8 @@ test('Scan tag (USB) reads an OpenSpool tag into the project and My filaments', 
 
   // In the project's filaments, and saved in My filaments.
   await expect(panel.getByRole('textbox', { name: 'Filament name' }).last()).toHaveValue('Generic PETG Blue')
-  await add.getByRole('button', { name: 'My filaments…' }).click()
-  const list = page.getByRole('dialog', { name: 'My filaments' }).locator('.my-filament-list')
+  await add.getByRole('button', { name: /^My filaments/ }).click()
+  const list = add.locator('.my-filament-list')
   await expect(list).toContainText('Generic PETG Blue')
   await expect(list).toContainText('#2266AA · TD 2.5 · PETG · Generic')
   expect(errors).toEqual([])
@@ -304,7 +304,7 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'))
   expect(backup).toMatchObject({
     format: 'spoolmark-settings',
-    version: '2.0',
+    version: '2.1',
     preferences: { theme: 'dark', googleFonts: false },
     printer: { slicer: 'orca' },
     layout: { seen: { setup: true, tour: true } },

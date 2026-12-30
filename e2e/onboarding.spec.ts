@@ -81,10 +81,10 @@ test('the demo has nothing for the print check to flag', async ({ page }) => {
   // A warning only shows once its check has run, so wait for each sticker's
   // check to say it is fine before looking for warnings.
   const fine = page.getByText(/^Print check: fine/)
-  for (const [i, name] of ['Spoolmark logo', 'SPOOLMARK'].entries()) {
+  for (const [i, name] of ['SPOOLMARK', 'Spoolmark logo'].entries()) {
     await rows.nth(i).click({ position: { x: 100, y: 15 } })
     await expect(fine).toBeVisible()
-    const edit = await openStickerSettings(page, 'Edit', i)
+    const edit = await openStickerSettings(page, 'Settings', i)
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name)
     await closeStickerSettings(page)
   }

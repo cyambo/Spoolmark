@@ -17,8 +17,8 @@ test('the far-colors note in Choose colors suggests a spool for the new image', 
   await page.locator('[aria-label="Stickers"] input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
   const pick = page.getByRole('dialog', { name: 'Choose colors' })
   const note = pick.getByTestId('far-colors')
-  const open = note.getByRole('button', { name: 'Suggest My Filaments…' })
-  const dialog = page.getByRole('dialog', { name: 'Suggest My Filaments' })
+  const open = note.getByRole('button', { name: 'Suggest filaments…' })
+  const dialog = page.getByRole('dialog', { name: 'Suggest filaments' })
   // Escape closes the suggestions only.
   await open.click()
   await page.keyboard.press('Escape')
@@ -53,13 +53,13 @@ test('suggests filaments from My filaments and loads them', async ({ page }) => 
   await placeSticker(page)
   // The same note in the sticker's Color window opens it too.
   await openStickerSettings(page, 'Color')
-  await page.getByTestId('far-colors').getByRole('button', { name: 'Suggest My Filaments…' }).click()
-  await page.getByRole('dialog', { name: 'Suggest My Filaments' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByTestId('far-colors').getByRole('button', { name: 'Suggest filaments…' }).click()
+  await page.getByRole('dialog', { name: 'Suggest filaments' }).getByRole('button', { name: 'Cancel' }).click()
   await closeStickerSettings(page)
   // Set up: the loaded spools are now the user's, so Black can be suggested.
   await page.getByRole('button', { name: 'These are my filaments' }).click()
-  await menuCommand(page, 'Filaments', 'Suggest My Filaments…')
-  const dialog = page.getByRole('dialog', { name: 'Suggest My Filaments' })
+  await menuCommand(page, 'Filaments', 'Suggest filaments…')
+  const dialog = page.getByRole('dialog', { name: 'Suggest filaments' })
   await dialog.getByLabel('Filaments to load').selectOption('4')
   const use = dialog.getByRole('button', { name: 'Use these filaments' })
   await expect(use).toBeEnabled()

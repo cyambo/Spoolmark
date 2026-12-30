@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ISSUES_NEW_URL } from '../lib/bugReport'
 import { MOBILE_NOTICE_SEEN_KEY, WELCOME_SEEN_KEY } from '../lib/layoutKeys'
-import { isMobileDevice } from '../lib/mobileDevice'
+import { isUnsupportedScreen } from '../lib/mobileDevice'
 import { onDialogClosed } from './onDialogClosed'
 
 const SEEN_KEY = WELCOME_SEEN_KEY
@@ -30,15 +30,15 @@ export type WelcomeChoice = 'demo' | 'model'
  * Shown on a first visit. It leads with what Spoolmark does and two ways in:
  * see a demo (a finished sticker on a model, one click) or open your own
  * model. The alpha, AI and license details are one fold away so they don't
- * bury that. On a phone or tablet it warns once per browser that Spoolmark
- * isn't made for them, even if the welcome was already seen.
+ * bury that. On a phone, tablet or low-resolution screen it warns once per
+ * browser that Spoolmark isn't made for it, even if the welcome was already seen.
  */
 export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const okRef = useRef<HTMLButtonElement>(null)
   const choice = useRef<WelcomeChoice | undefined>(undefined)
   const [showAlpha] = useState(() => !seen(SEEN_KEY))
-  const [showMobile] = useState(() => isMobileDevice() && !seen(MOBILE_SEEN_KEY))
+  const [showMobile] = useState(() => isUnsupportedScreen() && !seen(MOBILE_SEEN_KEY))
   const [open, setOpen] = useState(showAlpha || showMobile)
 
   useEffect(() => {
@@ -82,13 +82,13 @@ export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => v
     >
       <div className="alpha-notice-body">
         <h2 id="alpha-notice-title">
-          {showAlpha ? 'Welcome to Spoolmark' : 'Spoolmark on a phone or tablet'}
+          {showAlpha ? 'Welcome to Spoolmark' : 'This screen isn’t supported'}
         </h2>
         {showMobile && (
           <p className="alpha-notice-warn">
-            <strong>Spoolmark isn't optimized for phones and tablets.</strong> The layout may not fit
-            your screen and some features may not work. For the best results, use a desktop or
-            laptop browser.
+            <strong>Phones, tablets and low-resolution screens aren't supported.</strong> The
+            layout may not fit and some features may not work. Use a desktop or laptop browser
+            window of at least 1280 × 600.
           </p>
         )}
         {showAlpha && (
@@ -115,9 +115,8 @@ export function AlphaNotice({ onDone }: { onDone?: (choice?: WelcomeChoice) => v
                 <a href={`${ISSUES_NEW_URL}?template=bug_report.yml`} target="_blank" rel="noreferrer">
                   submit a bug report
                 </a>{' '}
-                on GitHub. You can also use <strong>Report a bug</strong> in{' '}
-                <strong>System…</strong> in the <strong>Help</strong> menu, which fills in
-                details about your setup for you.
+                on GitHub. You can also use <strong>Report a bug</strong> in the{' '}
+                <strong>Help</strong> menu, which fills in details about your setup for you.
               </p>
             </details>
           </>

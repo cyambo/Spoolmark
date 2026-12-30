@@ -1,10 +1,11 @@
 import { isSlicerTarget, type SlicerTarget } from '../types'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from './printCheck'
 import { NO_PRINTER } from './printerProfiles'
+import { clampLayerHeight } from './mixLayers'
 
 /**
  * A printer the user saved for later: the slicer, printer preset, filament
- * setup and nozzle, so switching between machines is one click. Filaments are
+ * setup, nozzle and layer settings, so switching between machines is one click. Filaments are
  * not part of it: spools move between printers, and My filaments is where
  * they are kept.
  */
@@ -17,6 +18,9 @@ export type SavedPrinter = {
   /** The printer's filament setup (AMS, MMU3, …, or "custom"); missing = as last chosen. */
   filamentSetupId?: string
   nozzleMm: number
+  /** Missing (saved before these were kept) = the current values stay. */
+  layerHeightMm?: number
+  mixSublayers?: boolean
 }
 
 export const SAVED_PRINTERS_KEY = 'spoolmark-saved-printers'
@@ -42,6 +46,10 @@ function sanitizeOne(raw: unknown): SavedPrinter | null {
     // Entries saved before printers stopped keeping filaments still have
     // `filaments` and `baseFilamentIndex`: they are dropped here.
     nozzleMm,
+    ...(typeof r.layerHeightMm === 'number' && Number.isFinite(r.layerHeightMm)
+      ? { layerHeightMm: clampLayerHeight(r.layerHeightMm) }
+      : {}),
+    ...(typeof r.mixSublayers === 'boolean' ? { mixSublayers: r.mixSublayers } : {}),
   }
 }
 
@@ -74,12 +82,17 @@ export function loadSavedPrinters(storage: Pick<Storage, 'getItem'> = localStora
  */
 export function isCurrentSavedPrinter(
   saved: SavedPrinter,
-  current: Pick<SavedPrinter, 'slicerTarget' | 'printerId' | 'filamentSetupId' | 'nozzleMm'>,
+  current: Pick<
+    SavedPrinter,
+    'slicerTarget' | 'printerId' | 'filamentSetupId' | 'nozzleMm' | 'layerHeightMm' | 'mixSublayers'
+  >,
 ): boolean {
   return (
     saved.slicerTarget === current.slicerTarget &&
     saved.printerId === current.printerId &&
     saved.nozzleMm === current.nozzleMm &&
+    (saved.layerHeightMm === undefined || saved.layerHeightMm === current.layerHeightMm) &&
+    (saved.mixSublayers === undefined || saved.mixSublayers === current.mixSublayers) &&
     (!saved.filamentSetupId || saved.filamentSetupId === current.filamentSetupId)
   )
 }

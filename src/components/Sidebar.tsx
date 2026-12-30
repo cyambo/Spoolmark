@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
-import { useUnusedFilaments } from '../hooks/useFilamentUsage'
 import { resolveObjectFilament } from '../lib/objectFilament'
+import type { PrinterDialogId } from './sidebar/PrinterDialogs'
 import { stickerRows } from '../lib/stickerGroups'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
@@ -13,7 +13,6 @@ import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
 import { StickerEditor, StickerSettingsView, type StickerSettings } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
-import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
@@ -35,7 +34,9 @@ export function Sidebar({
   td1,
   tags,
   onAddFilament,
-  onOpenPrinterSettings,
+  onOpenPrinter,
+  onAddText,
+  unusedFilaments,
   stickerSettings,
   onStickerSettings,
 }: {
@@ -48,36 +49,22 @@ export function Sidebar({
   tags: TagScan
   /** Opens the Add filament window. */
   onAddFilament: () => void
-  onOpenPrinterSettings: () => void
+  onOpenPrinter: (dialog: PrinterDialogId) => void
+  /** Opens the Add text sticker window. */
+  onAddText: () => void
+  /** Filaments neither the model nor any sticker prints with. */
+  unusedFilaments: readonly string[]
   /** Whether the open project is saved in this browser. */
   autosave: AutosaveState
   /** The loaded model's prepared geometry, or null. */
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
   onOpenHelp: OpenHelp
-  /** Help › System…: status, Reset Spoolmark and the license line. */
+  /** Help › System…: status and the license line. */
   systemOpen: boolean
   onCloseSystem: () => void
 }) {
   const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
-  const print = useMemo(
-    () =>
-      buildDirectionForStore({
-        printUp: store.printUp,
-        slicerTarget: store.slicerTarget,
-        layerHeightMm: store.layerHeightMm,
-        mixSublayers: store.mixSublayers,
-      }).print,
-    [store.printUp, store.slicerTarget, store.layerHeightMm, store.mixSublayers],
-  )
-  const unusedFilaments = useUnusedFilaments({
-    stickers: store.stickers,
-    geometry,
-    filaments: store.filaments,
-    objectFilament,
-    print,
-  })
-
   return (
     <>
       <aside className="sidebar sidebar-left" aria-label="Project">
@@ -107,7 +94,7 @@ export function Sidebar({
           geometry={geometry}
           onHelp={onOpenHelp}
         />
-        <PrinterPanel store={store} onOpenSettings={onOpenPrinterSettings} onHelp={onOpenHelp} />
+        <PrinterPanel store={store} onOpen={onOpenPrinter} onHelp={onOpenHelp} />
         <FilamentsPanel
           store={store}
           objectFilament={objectFilament}
@@ -145,13 +132,13 @@ export function Sidebar({
           td1={td1}
           tags={tags}
           onHelp={onOpenHelp}
+          onAddText={onAddText}
         />
       </aside>
       <SystemDialog
         open={systemOpen}
         onClose={onCloseSystem}
         store={store}
-        unusedFilamentCount={unusedFilaments.length}
         onHelp={onOpenHelp}
       />
     </>
@@ -167,7 +154,9 @@ function StickersPanel({
   td1,
   tags,
   onHelp,
+  onAddText,
 }: {
+  onAddText: () => void
   settings: StickerSettings | null
   onSettings: (kind: StickerSettings | null) => void
   store: AppStore
@@ -178,7 +167,6 @@ function StickersPanel({
   onHelp: OpenHelp
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
-  const [showTextPanel, setShowTextPanel] = useState(false)
   // Nothing selected (deleted, cleared): there is nothing to set.
   if (settings && !store.selectedSticker) onSettings(null)
   const build = useMemo(
@@ -230,21 +218,10 @@ function StickersPanel({
         type="button"
         className="btn secondary"
         disabled={!store.modelUrl}
-        onClick={() => setShowTextPanel((v) => !v)}
+        onClick={onAddText}
       >
-        {showTextPanel ? 'Hide text sticker' : 'Add text sticker'}
+        Add text sticker
       </button>
-      {showTextPanel && (
-        <TextStickerForm
-          submitLabel="Place text"
-          disabled={!store.modelUrl}
-          onSubmit={(text, css) =>
-            store
-              .beginPlaceTextSticker(text, css)
-              .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Text failed'))
-          }
-        />
-      )}
       {store.placeMode && !store.repositionId && store.pendingImage && (
         <StickerBrushPanel store={store} geometry={geometry} />
       )}
@@ -259,12 +236,14 @@ function StickersPanel({
         </button>
       )}
 
-      <p className="hint">
-        List order is the print stack — bottom first, top last. Overlaps composite with TD + alpha;
-        upper shells offset outward. PNG / JPEG / WebP / SVG.
-      </p>
+      {rows.length === 0 ? (
+        <p className="hint">Add an image (PNG, JPEG, WebP or SVG) or text.</p>
+      ) : (
+        rows.length > 1 && <p className="hint">Top of the list prints on top.</p>
+      )}
       <ul className="sticker-list">
-        {rows.map(({ lead: s, members }, i) => {
+        {rows.toReversed().map(({ lead: s, members }, at) => {
+          const i = rows.length - 1 - at
           // Clicking a group's row keeps whichever copy was picked in the view.
           const select = () =>
             store.setSelectedStickerId(
@@ -300,13 +279,13 @@ function StickersPanel({
         })}
       </ul>
 
-      {store.selectedSticker && (
+      {/* The Color and Settings views show the print check themselves. */}
+      {store.selectedSticker && !settings && (
         <StickerEditor
           key={store.selectedSticker.id}
           store={store}
           sticker={store.selectedSticker}
           check={selectedCheck}
-          copies={selectedCopies}
         />
       )}
       {settings && store.selectedSticker && (

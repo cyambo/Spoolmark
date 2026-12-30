@@ -1,0 +1,34 @@
+import type { AppStore } from '../hooks/useAppStore'
+import { useGoogleFontsAllowed, useHiddenSlicers } from '../hooks/usePreferences'
+import { bugReportUrl } from '../lib/bugReport'
+import { desktopBridge } from '../lib/desktopMenu'
+import { isNeutralAdjust } from '../lib/imageAdjust'
+import { stickerHasRelief } from '../lib/stickerRelief'
+import { isWebSerialSupported } from '../lib/td1s'
+
+/** Help › Report a bug: a new GitHub issue with the diagnostics filled in. */
+export function useBugReportHref(store: AppStore, unusedFilamentCount: number): string {
+  const googleFonts = useGoogleFontsAllowed()
+  const hiddenSlicers = useHiddenSlicers()
+  return bugReportUrl({
+    version: __APP_VERSION__,
+    commit: __APP_COMMIT__,
+    slicerTarget: store.slicerTarget,
+    layerHeightMm: store.layerHeightMm,
+    mixSublayers: store.mixSublayers,
+    changeSeconds: store.changeSecondsCustom ? store.changeSeconds : null,
+    modelKind: store.modelKind,
+    stickerCount: store.stickers.length,
+    adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
+    reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,
+    filamentCount: store.filaments.length,
+    unusedFilamentCount,
+    userAgent: navigator.userAgent,
+    webSerial: isWebSerialSupported(),
+    googleFonts,
+    hiddenSlicers,
+    desktop: !!desktopBridge(),
+    offlineCopy: !!navigator.serviceWorker?.controller,
+    location: window.location.origin + window.location.pathname,
+  })
+}

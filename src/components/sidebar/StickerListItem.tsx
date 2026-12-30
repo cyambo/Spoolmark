@@ -28,6 +28,7 @@ export function StickerListItem({
   sticker: AppStore['stickers'][number]
   /** How many copies the row stands for (1 = a sticker on its own). */
   copies: number
+  /** Place in the print stack, 0 = bottom. The list shows the top first. */
   index: number
   total: number
   active: boolean
@@ -85,7 +86,7 @@ export function StickerListItem({
           )}
           <span className="meta">
             {' '}
-            · {index === 0 ? 'bottom' : index === total - 1 ? 'top' : `L${index + 1}`}
+            · {index === total - 1 ? 'top' : index === 0 ? 'bottom' : `L${index + 1}`}
             {sticker.text ? ' · text' : ''}
             {sticker.hidden ? ' · hidden' : ''}
             {sticker.locked ? ' · locked' : ''}
@@ -101,9 +102,9 @@ export function StickerListItem({
           <button
             type="button"
             className="stepper-btn"
-            disabled={index <= 0}
-            onClick={() => onMove(-1)}
-            title="Move up the list: lower in the print stack"
+            disabled={index >= total - 1}
+            onClick={() => onMove(1)}
+            title="Move up: prints over the sticker above"
             aria-label="Move up"
           >
             <svg viewBox="0 0 10 6" aria-hidden="true">
@@ -113,9 +114,9 @@ export function StickerListItem({
           <button
             type="button"
             className="stepper-btn"
-            disabled={index >= total - 1}
-            onClick={() => onMove(1)}
-            title="Move down the list: higher in the print stack"
+            disabled={index <= 0}
+            onClick={() => onMove(-1)}
+            title="Move down: prints under the sticker below"
             aria-label="Move down"
           >
             <svg viewBox="0 0 10 6" aria-hidden="true">
@@ -157,9 +158,9 @@ export function StickerListItem({
           className="btn ghost"
           disabled={!!sticker.locked}
           onClick={onEdit}
-          title={sticker.locked ? 'Unlock to edit' : 'Surface, height and image'}
+          title={sticker.locked ? 'Unlock to change settings' : 'Name, surface, height and image'}
         >
-          Edit
+          Settings
         </button>
         <button
           type="button"

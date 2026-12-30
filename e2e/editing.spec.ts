@@ -54,7 +54,7 @@ test('duplicate lands beside the sticker, and it can be nudged', async ({ page }
   expect(Math.hypot(copy![0]! - start![0]!, copy![1]! - start![1]!)).toBeGreaterThan(5)
   await page.keyboard.press('Delete')
 
-  await page.locator('.sidebar-right').getByRole('button', { name: /^Sticker 1 · bottom/ }).click()
+  await page.locator('.sidebar-right').getByRole('button', { name: /^Sticker 1 ·/ }).click()
   await page.keyboard.press('ArrowRight')
   expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 1, 1)
 

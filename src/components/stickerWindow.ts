@@ -1,2 +1,2 @@
-/** The windows the Stickers menu opens. */
-export type StickerWindow = 'text' | 'group'
+/** The window Add text sticker opens. */
+export type StickerWindow = 'text'

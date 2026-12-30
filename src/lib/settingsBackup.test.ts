@@ -128,7 +128,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '2.0')
+  assert.equal(file.version, '2.1')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -192,7 +192,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.equal(backup.layout?.seen?.tour, true)
 }
 
-// The schema: 1.0, 1.1 and 2.0 are closed, later minors may add fields, every group is optional.
+// The schema: 1.0, 1.1, 2.0 and 2.1 are closed, later minors may add fields, every group is optional.
 {
   const base = { format: SETTINGS_FORMAT, version: '1.0' }
   assert.ok(validate(base), errors())
@@ -208,8 +208,24 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   const switches = { td1s: true, tagReader: false }
   assert.ok(validate({ ...base, version: '1.1', preferences: switches }), errors())
   assert.ok(!validate({ ...base, version: '2.0', preferences: switches }), 'the scan switches went in 2.0')
+  const layered = {
+    savedPrinters: [{ name: 'A', slicerTarget: 'orca', printerId: 'x', nozzleMm: 0.4, layerHeightMm: 0.12 }],
+  }
+  assert.ok(!validate({ ...base, version: '2.0', printer: layered }), 'saved layer height came in 2.1')
+  assert.ok(validate({ ...base, version: '2.1', printer: layered }), errors())
   assert.ok(!validate({ ...base, preferences: { hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'] } }))
   assert.ok(!validate({ ...base, myFilaments: [{ color: '#FFFFFF' }] }))
+}
+
+// A 2.0 saved printer has no layer settings, and restores without them.
+{
+  const { backup } = parseSettingsBackup({
+    format: SETTINGS_FORMAT,
+    version: '2.0',
+    printer: { savedPrinters: [{ id: 'a', name: 'Shop', slicerTarget: 'orca', printerId: 'x', nozzleMm: 0.4 }] },
+  })
+  assert.equal(backup.printer?.savedPrinters?.[0]?.layerHeightMm, undefined)
+  assert.equal(backup.printer?.savedPrinters?.[0]?.mixSublayers, undefined)
 }
 
 // A 1.x backup still restores: the removed scan switches are skipped.
