@@ -6,7 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- Sticker previews show the whole image instead of cropping wide and tall ones to a square, and the ones in the list are larger, spanning both lines of the row. Point at one to see it bigger.
+- Sticker previews show the whole image instead of cropping wide and tall ones to a square, and the ones in the list are larger, spanning both lines of the row. Point at one to see the sticker's own image or text, bigger.
 - The selected sticker's bar shows its preview, with its name on a tab below; its rotate slider is wider, and vertical bars separate its sections. In a narrower window rotation goes on a second row.
 - The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone.
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.

@@ -202,7 +202,8 @@ export function StickerListItem({
         createPortal(
           <img
             className="sticker-zoom"
-            src={thumb}
+            // The sticker's own picture or text, not the print preview.
+            src={sticker.imageDataUrl}
             alt=""
             style={{
               right: window.innerWidth - zoom.left + 12,

@@ -395,7 +395,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.
           </li>
-          <li>Point at a row's preview to see it bigger.</li>
+          <li>Point at a row's preview to see the sticker's own image or text, bigger.</li>
           <li>
             <strong>Hide</strong> (<kbd>H</kbd>) hides a sticker in the view only; it is still
             exported. <strong>Lock</strong> (<kbd>L</kbd>) lets clicks pass through it and protects
