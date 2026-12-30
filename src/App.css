@@ -513,6 +513,13 @@ body.resizing-sidebar {
   gap: 0.65rem;
 }
 
+/* The last panel of the left column takes the height left over, so the
+   filament list can use it, but no more than its own content needs. */
+.panel[data-panel='filaments']:not(.collapsed) {
+  flex: 1 1 0;
+  max-height: var(--filament-panel-max, max-content);
+}
+
 .panel h2 {
   margin: 0;
   font-family: var(--font-body);
@@ -922,12 +929,15 @@ input[type='color'] {
 }
 
 .filament-list {
-  /* Four rows show at once (FilamentsPanel measures a row); the rest scroll,
-     snapping to whole rows so none is left cut in half. */
+  /* The list runs as far as the bottom of the column, and always shows at
+     least four rows (FilamentsPanel measures them). The rest scroll, snapping
+     to rows. */
   /* Padding keeps the object filament's swatch outline (.swatch.base, 3px
      outside the button) from being clipped by the scroll box. */
   padding: 3px;
-  max-height: calc(var(--filament-list-max, 19rem) + 6px);
+  flex: 1 1 0;
+  min-height: calc(var(--filament-list-max, 19rem) + 6px);
+  max-height: none;
   scroll-padding-top: 3px;
   scroll-snap-type: y proximity;
   overscroll-behavior: contain;
