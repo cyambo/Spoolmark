@@ -94,12 +94,12 @@ const STEPS: Step[] = [
     ),
   },
   {
-    target: '[data-panel="stickers"]',
+    target: '.menubar',
     title: 'Add stickers',
     body: (
       <p>
-        With a model open, press <strong>Add sticker image</strong> or{' '}
-        <strong>Add text sticker</strong> (also in the <strong>Stickers</strong> menu). For an image,{' '}
+        With a model open, choose <strong>Add image…</strong> or <strong>Add text…</strong> in the{' '}
+        <strong>Stickers</strong> menu. For an image,{' '}
         <strong>Choose colors</strong> shows how it can print; then press{' '}
         <strong>Place sticker</strong>. Click the model to stamp it, as many times as you like, and
         press <kbd>Esc</kbd> when done.

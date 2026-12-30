@@ -163,7 +163,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </ol>
           <p className="hint">
             Click a panel's heading (<strong>Model</strong>, <strong>Printer</strong>,{' '}
-            <strong>Filaments</strong>, <strong>Stickers</strong>) to
+            <strong>Filaments</strong>) to
             collapse it and make room; click it again to expand it. Spoolmark remembers which are
             open on this browser.
           </p>
@@ -341,7 +341,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>Choose colors:</strong> <strong>Add sticker image</strong> (or dropping or
+            <strong>Choose colors:</strong> <strong>Add image…</strong> in the{' '}
+            <strong>Stickers</strong> menu (or dropping or
             pasting an image once a model is open) first shows the image as it prints in your filaments, side by side
             at a few <strong>Mix colors</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them

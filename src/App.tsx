@@ -664,7 +664,6 @@ export default function App() {
         tags={tags}
         onAddFilament={openAddFilament}
         onOpenPrinter={setPrinterDialog}
-        onAddText={() => setStickerWindow('text')}
         unusedFilaments={unusedFilaments}
         stickerSettings={stickerSettings}
         onStickerSettings={showStickerSettings}

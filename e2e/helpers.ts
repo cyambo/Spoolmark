@@ -38,7 +38,6 @@ export async function loadModel(page: Page, file = BENCHY) {
   await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles(file)
   const name = file.split('/').pop()!.replace(/\.\w+$/, '')
   await expect(page.locator('.sidebar-left .meta', { hasText: name })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add sticker image' })).toBeEnabled()
 }
 
 /** Click the model at (fx, fy), fractions of the view. */
@@ -62,7 +61,7 @@ export async function placeSticker(
   options: { at?: [number, number]; fallback?: [number, number][] } = {},
 ) {
   const [fx, fy] = options.at ?? [0.45, 0.5]
-  await page.locator('[aria-label="Stickers"] input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await page.locator('.menubar ~ input[type=file][accept^="image/png"], .menubar input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
   // Choose colors shows the image at a few Mix colors settings first.
   await page.getByRole('button', { name: 'Place sticker' }).click()
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()

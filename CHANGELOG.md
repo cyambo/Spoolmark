@@ -6,13 +6,13 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone.
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
 - The sticker row's **Edit** button is **Settings**.
 - The X, Y and Z axes are now on the view cube; the separate axes at the top right are gone.
 - Filament rows are two lines, so more fit, and names get the full width. The object filament is picked from the **Object filament** menu, not by clicking a row's swatch.
 - **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
 - **Group…** and its window are gone: group and ungroup in the selected sticker's bar, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
-- **Add text sticker** opens the same window from the panel as from the menu.
 - Each row of the **Printer** panel opens just that setting, with a new **Filament setup** row.
 - Saved printers keep the layer height and Sub-layers. Settings backups are now format 2.1, and older ones still restore.
 - The print check is one line with the number of issues until you open it, and isn't shown twice beside the Color and Settings views.
