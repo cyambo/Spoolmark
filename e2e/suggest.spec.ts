@@ -14,7 +14,7 @@ test('the far-colors note in Choose colors suggests a spool for the new image', 
   })
   await openApp(page)
   await loadModel(page)
-  await page.locator('[aria-label="Stickers"] input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await page.locator('.menubar ~ input[type=file][accept^="image/png"], .menubar input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
   const pick = page.getByRole('dialog', { name: 'Choose colors' })
   const note = pick.getByTestId('far-colors')
   const open = note.getByRole('button', { name: 'Suggest My Filaments…' })

@@ -32,6 +32,7 @@ export function HelpLink({
  * A sidebar panel with its heading and a help link. Click the heading to fold
  * it shut; open or shut is remembered. Its dialogs stay mounted while folded,
  * since some open from outside the panel (a file dropped on the 3D view).
+ * One that isn't `collapsible` has a plain heading and is always open.
  */
 export function Panel({
   title,
@@ -39,6 +40,7 @@ export function Panel({
   onHelp,
   className,
   defaultOpen = true,
+  collapsible = true,
   children,
 }: {
   title: string
@@ -47,10 +49,12 @@ export function Panel({
   className?: string
   /** Open or shut before the user has folded it themselves. */
   defaultOpen?: boolean
+  collapsible?: boolean
   children: ReactNode
 }) {
   const id = title.toLowerCase()
-  const [open, setOpen] = useRememberedOpen(`panel.${id}`, defaultOpen)
+  const [remembered, setOpen] = useRememberedOpen(`panel.${id}`, defaultOpen)
+  const open = !collapsible || remembered
   return (
     <section
       className={`panel${open ? '' : ' collapsed'}${className ? ` ${className}` : ''}`}
@@ -58,16 +62,20 @@ export function Panel({
     >
       <div className="panel-head">
         <h2>
-          <button
-            type="button"
-            className="panel-toggle"
-            aria-expanded={open}
-            title={open ? `Collapse ${title}` : `Expand ${title}`}
-            onClick={() => setOpen(!open)}
-          >
-            <Chevron open={open} />
-            {title}
-          </button>
+          {collapsible ? (
+            <button
+              type="button"
+              className="panel-toggle"
+              aria-expanded={open}
+              title={open ? `Collapse ${title}` : `Expand ${title}`}
+              onClick={() => setOpen(!open)}
+            >
+              <Chevron open={open} />
+              {title}
+            </button>
+          ) : (
+            title
+          )}
         </h2>
         <HelpLink topic={help} onHelp={onHelp} label={title} />
       </div>

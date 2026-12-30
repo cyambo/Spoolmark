@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
@@ -7,13 +7,11 @@ import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
-import { addStickerImage, IMAGE_ACCEPT } from './appActions'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
 import { StickerEditor, StickerSettingsView, type StickerSettings } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
-import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
@@ -177,8 +175,6 @@ function StickersPanel({
   tags: TagScan
   onHelp: OpenHelp
 }) {
-  const imgInput = useRef<HTMLInputElement>(null)
-  const [showTextPanel, setShowTextPanel] = useState(false)
   // Nothing selected (deleted, cleared): there is nothing to set.
   if (settings && !store.selectedSticker) onSettings(null)
   const build = useMemo(
@@ -207,44 +203,7 @@ function StickersPanel({
     : 1
 
   return (
-    <Panel title="Stickers" help="stickers" onHelp={onHelp}>
-      <input
-        ref={imgInput}
-        type="file"
-        accept={IMAGE_ACCEPT}
-        hidden
-        onChange={(e) => {
-          addStickerImage(store, e.target.files?.[0])
-          e.target.value = ''
-        }}
-      />
-      <button
-        type="button"
-        className="btn primary"
-        disabled={!store.modelUrl}
-        onClick={() => imgInput.current?.click()}
-      >
-        Add sticker image
-      </button>
-      <button
-        type="button"
-        className="btn secondary"
-        disabled={!store.modelUrl}
-        onClick={() => setShowTextPanel((v) => !v)}
-      >
-        {showTextPanel ? 'Hide text sticker' : 'Add text sticker'}
-      </button>
-      {showTextPanel && (
-        <TextStickerForm
-          submitLabel="Place text"
-          disabled={!store.modelUrl}
-          onSubmit={(text, css) =>
-            store
-              .beginPlaceTextSticker(text, css)
-              .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Text failed'))
-          }
-        />
-      )}
+    <Panel title="Stickers" help="stickers" onHelp={onHelp} collapsible={false}>
       {store.placeMode && !store.repositionId && store.pendingImage && (
         <StickerBrushPanel store={store} geometry={geometry} />
       )}
@@ -259,10 +218,6 @@ function StickersPanel({
         </button>
       )}
 
-      <p className="hint">
-        List order is the print stack — bottom first, top last. Overlaps composite with TD + alpha;
-        upper shells offset outward. PNG / JPEG / WebP / SVG.
-      </p>
       <ul className="sticker-list">
         {rows.map(({ lead: s, members }, i) => {
           // Clicking a group's row keeps whichever copy was picked in the view.

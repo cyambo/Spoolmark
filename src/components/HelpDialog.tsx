@@ -154,7 +154,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </ol>
           <p className="hint">
             Click a panel's heading (<strong>Model</strong>, <strong>Printer</strong>,{' '}
-            <strong>Filaments</strong>, <strong>Stickers</strong>) to
+            <strong>Filaments</strong>) to
             collapse it and make room; click it again to expand it. Spoolmark remembers which are
             open on this browser.
           </p>
@@ -332,7 +332,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            <strong>Choose colors:</strong> <strong>Add sticker image</strong> (or dropping or
+            <strong>Choose colors:</strong> <strong>Add image…</strong> in the{' '}
+            <strong>Stickers</strong> menu (or dropping or
             pasting an image once a model is open) first shows the image as it prints in your filaments, side by side
             at a few <strong>Mix colors</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
@@ -368,15 +369,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             or <strong>Keep separate</strong>. Tick <strong>Do this every time</strong> to stop
             asking; <strong>Ask each time</strong> in the brush panel turns the question back on. A
             group is one row in the list: edits apply to every copy. <strong>Ungroup</strong> splits
-            it again. Kept them separate? Select one and click <strong>Group with copies…</strong>{' '}
-            to group it with the other stickers that use the same image; they take its settings and
-            keep their own places.
+            it again. Kept them separate? Group them later with{' '}
+            <strong>Group…</strong> in the <strong>Stickers</strong> menu.
           </li>
           <li>
             The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
             <strong>Add text…</strong>, <strong>Group…</strong> and <strong>Clear all</strong>.{' '}
             <strong>Group…</strong> opens a window of the stickers that share an image: tick the
-            ones to join and click <strong>Group</strong>, or <strong>Ungroup</strong> a group.{' '}
+            ones to join and click <strong>Group</strong> (they take the selected sticker's settings and keep
+            their own places), or <strong>Ungroup</strong> a group.{' '}
             <strong>Clear all</strong> removes every sticker that isn't locked; Undo puts them back.
             <strong>Cancel</strong> in the group window undoes what you did there.
           </li>

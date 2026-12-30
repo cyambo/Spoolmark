@@ -279,8 +279,10 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   expect(await groups()).toEqual([null, null])
 
   // Kept separate: the selected stamp can still be grouped with the other one.
-  await page.getByRole('button', { name: 'Group with copies…' }).click()
-  await page.getByRole('button', { name: 'Group', exact: true }).click()
+  await menuCommand(page, 'Stickers', 'Group')
+  const grouping = page.getByRole('dialog', { name: 'Group stickers' })
+  await grouping.getByRole('button', { name: 'Group', exact: true }).click()
+  await grouping.getByRole('button', { name: 'Done' }).click()
   await expect(page.locator('.group-bar')).toContainText('Group of 2')
   const [a, b] = await groups()
   expect(a).toBeTruthy()
@@ -630,9 +632,11 @@ test('Preferences can turn Google Fonts off for text stickers', async ({ page })
   })
   await openApp(page)
   await loadModel(page)
-  await page.getByRole('button', { name: 'Add text sticker' }).click()
+  await menuCommand(page, 'Stickers', 'Add text')
   const fontSource = page.getByRole('combobox', { name: 'Font', exact: true })
   await expect(fontSource.locator('option[value="google"]')).toHaveCount(1)
+  const textWindow = page.getByRole('dialog', { name: 'Add text sticker' })
+  await textWindow.getByRole('button', { name: 'Cancel' }).click()
 
   await menuCommand(page, 'File', 'Preferences')
   const dialog = page.getByRole('dialog', { name: 'Preferences' })
@@ -642,7 +646,9 @@ test('Preferences can turn Google Fonts off for text stickers', async ({ page })
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toBeHidden()
 
-  // The option is gone from the open form, and the choice survives a reload.
+  // The option is gone from the form, and the choice survives a reload.
+  await menuCommand(page, 'Stickers', 'Add text')
+  await expect(fontSource.locator('option')).not.toHaveCount(0)
   await expect(fontSource.locator('option[value="google"]')).toHaveCount(0)
   await page.reload()
   await menuCommand(page, 'File', 'Preferences')

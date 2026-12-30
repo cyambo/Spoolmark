@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons are gone, as is **Group with copies…** (use **Group…** in the **Stickers** menu).
 - The print check shows one line for each problem; open a line for the explanation. [#245]
 - The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo sits below them. [#245]
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
