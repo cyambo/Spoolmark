@@ -2670,6 +2670,35 @@ input[type='color'] {
   text-align: center;
 }
 
+/* Room between the bar's groups: buttons, size, rotation, grouping. */
+.sticker-bar .width-height,
+.sticker-bar-rotate,
+.sticker-bar-group {
+  margin-left: 0.6rem;
+}
+
+/* The slider and its −15° / +15° wrap together. */
+.sticker-bar-rotate {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sticker-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* The list of copies to pick from: on its own line at the foot of the bar. */
+.sticker-bar-group.group-with-picker {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0.2rem 0.3rem;
+  white-space: normal;
+}
+
 .viewer:has(.sticker-bar) .viewer-banner {
   top: 9.5rem;
 }
