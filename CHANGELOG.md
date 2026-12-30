@@ -266,3 +266,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#234]: https://github.com/cyambo/spoolmark/pull/234
 [#235]: https://github.com/cyambo/spoolmark/pull/235
 [#238]: https://github.com/cyambo/spoolmark/pull/238
+[#239]: https://github.com/cyambo/spoolmark/pull/239
