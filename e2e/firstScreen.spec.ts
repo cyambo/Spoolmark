@@ -29,13 +29,26 @@ test('the demo note sits low in the view, clear of the logo and the gizmo', asyn
   expect(note.bottom).toBeLessThanOrEqual((await box(page.locator('.view-controls'))).top)
 })
 
-test('the axis gizmo sits below the menus, however they wrap', async ({ page }) => {
+test('the axis gizmo keeps the corner unless the menus reach it', async ({ page }) => {
   await openApp(page)
-  for (const width of [1440, 1024]) {
-    await page.setViewportSize({ width, height: 700 })
-    const menus = await box(page.locator('.menubar'))
-    expect((await box(page.locator('.axis-gizmo'))).top).toBeGreaterThanOrEqual(menus.bottom)
-  }
+  const gizmo = page.locator('.axis-gizmo')
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const view = await box(page.locator('.viewer'))
+  await expect.poll(async () => (await box(gizmo)).top - view.top).toBeLessThan(20)
+
+  await page.setViewportSize({ width: 1024, height: 700 })
+  // Narrow enough that the first row of menus reaches the corner.
+  await expect
+    .poll(async () => {
+      const g = await box(gizmo)
+      const titles = await page.locator('.menubar-entry').all()
+      const boxes = await Promise.all(titles.map(box))
+      return boxes.filter(
+        (b) => b.right > g.left && b.left < g.right && b.bottom > g.top && b.top < g.bottom,
+      ).length
+    })
+    .toBe(0)
 })
 
 test('on a phone the demo button stays in the view and the note goes under it', async ({ page }) => {

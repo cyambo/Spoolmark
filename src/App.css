@@ -242,6 +242,9 @@ body,
 }
 
 .axis-gizmo {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
   width: 108px;
   height: 108px;
   pointer-events: none;
@@ -2665,17 +2668,6 @@ input[type='color'] {
   width: 2.6rem;
   padding: 0 0.2rem;
   text-align: center;
-}
-
-/* On its own line at the right, and at the same height with or without the
-   sticker bar above it, so selecting a sticker doesn't move it. */
-.viewer-top > .axis-gizmo {
-  margin-left: calc(100% - 108px);
-  pointer-events: none;
-}
-
-.viewer-top:not(:has(.sticker-bar)) > .axis-gizmo {
-  margin-top: 2.75rem;
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {
