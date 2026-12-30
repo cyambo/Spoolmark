@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- Pointing at a menu’s name no longer shows its key in a tooltip, which covered the open menu. The keys are listed in **Help** under **Shortcuts**.
 - The print check shows one line for each problem; open a line for the explanation. [#245]
 - The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo stays in the upper right corner, and moves down only when they would cover it. [#245] [#247]
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
