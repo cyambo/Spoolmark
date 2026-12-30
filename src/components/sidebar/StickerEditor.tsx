@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
@@ -64,7 +65,6 @@ import {
 import { groupCandidates } from '../../lib/stickerGroups'
 import { describeAdjust, isNeutralAdjust } from '../../lib/imageAdjust'
 import { EditImageDialog, LazyPart } from '../lazyParts'
-import { onDialogClosed } from '../onDialogClosed'
 import { useFarColors } from '../../hooks/useFarColors'
 import { FarColorsNote } from './FarColorsNote'
 import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
@@ -81,8 +81,8 @@ function effectiveCellMm(sticker: { width: number; height: number; cellMm?: numb
 }
 
 /**
- * The selected sticker's place on the model, under the list. Its color and its
- * surface, height and image are in windows opened from its row.
+ * The selected sticker's place on the model, under the list. Its color, and its
+ * surface, height and image, open in the main area from its row.
  */
 export function StickerEditor({
   store,
@@ -169,14 +169,15 @@ export function StickerEditor({
   )
 }
 
-/** Which of a sticker row's windows is open. */
+/** Which of a sticker row's views is open. */
 export type StickerSettings = 'color' | 'edit'
 
 /**
- * The window a sticker row's Color or Edit button opens. It sits to one side
- * with the view clear behind it, so changes can be seen on the model.
+ * What a sticker row's Color or Edit button opens: it takes the main area,
+ * where the 3D view is, with the sticker shown large. The sidebars stay, so
+ * picking another row shows that sticker.
  */
-export function StickerSettingsWindow({
+export function StickerSettingsView({
   kind,
   store,
   sticker,
@@ -203,81 +204,96 @@ export function StickerSettingsWindow({
   onHelp: OpenHelp
   onClose: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const onEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    if (document.querySelector('dialog[open], [role="menu"]')) return
+    onClose()
+  })
   useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal()
+    const listener = (e: KeyboardEvent) => onEscape(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
   }, [])
   const title = kind === 'color' ? 'Color' : 'Edit sticker'
-  return (
-    <dialog
-      ref={ref}
-      className="import-dialog sticker-settings-dialog"
-      aria-labelledby="sticker-settings-title"
-      onClose={onDialogClosed(onClose)}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="filament-window-body sticker-editor">
-        <div className="colour-pick-head">
-          <h2 id="sticker-settings-title">{title}</h2>
-          {kind === 'color' && <HelpLink topic="color" onHelp={onHelp} label="Color" />}
-        </div>
+  const locked = !!sticker.locked
+  // It is opened from the sidebar but belongs in the page's middle column.
+  return createPortal(
+    <section className="sticker-view sticker-editor" aria-labelledby="sticker-view-title">
+      <header className="sticker-view-head">
+        <h2 id="sticker-view-title">{title}</h2>
+        {kind === 'color' && <HelpLink topic="color" onHelp={onHelp} label="Color" />}
         <span className="meta">
           {sticker.name}
-          {copies > 1 ? ` — group of ${copies}: edits apply to every copy.` : ''}
+          {copies > 1 && ` — group of ${copies}: edits apply to every copy.`}
+          {locked && ' — locked'}
         </span>
+        <button type="button" className="btn" onClick={onClose}>
+          Done
+        </button>
+      </header>
+      <fieldset className="plain-fieldset sticker-view-body" disabled={locked}>
         {kind === 'color' ? (
-          <ColourSection
-            store={store}
-            sticker={sticker}
-            geometry={geometry}
-            objectFilament={objectFilament}
-            check={check}
-            td1={td1}
-            tags={tags}
-            onHelp={onHelp}
-          />
+          <>
+            <ColourSection
+              store={store}
+              sticker={sticker}
+              geometry={geometry}
+              objectFilament={objectFilament}
+              check={check}
+              td1={td1}
+              tags={tags}
+              onHelp={onHelp}
+            />
+          </>
         ) : (
           <>
-            <label>
-              Name
-              <input
-                value={sticker.name}
-                disabled={!!sticker.locked}
-                onFocus={() => store.checkpointHistory()}
-                onChange={(e) => store.updateSticker(sticker.id, { name: e.target.value })}
-              />
-            </label>
-            <EditGroup title="Surface" help="surface" onHelp={onHelp}>
-              <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
-            </EditGroup>
-            <EditGroup title="Height" help="height" onHelp={onHelp}>
-              <HeightSection store={store} sticker={sticker} check={check} />
-            </EditGroup>
-            <EditGroup title={sticker.text ? 'Text' : 'Image'} help="image" onHelp={onHelp}>
-              <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
-            </EditGroup>
+            <div className="sticker-view-column">
+              <EditGroup title={sticker.text ? 'Text' : 'Image'} help="image" onHelp={onHelp}>
+                <PosterizePreview
+                  imageDataUrl={sticker.imageDataUrl}
+                  filaments={store.filaments}
+                  maxColors={sticker.maxColors}
+                  objectFilament={objectFilament}
+                  thicknessMm={stickerMatchThicknessMm(sticker)}
+                  stickers={store.stickers}
+                  stickerId={sticker.id}
+                  geometry={geometry}
+                  print={buildDirectionForStore(store).print}
+                />
+                <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
+              </EditGroup>
+            </div>
+            <div className="sticker-view-column">
+              <label>
+                Name
+                <input
+                  value={sticker.name}
+                  onFocus={() => store.checkpointHistory()}
+                  onChange={(e) => store.updateSticker(sticker.id, { name: e.target.value })}
+                />
+              </label>
+              <EditGroup title="Surface" help="surface" onHelp={onHelp}>
+                <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
+              </EditGroup>
+              <EditGroup title="Height" help="height" onHelp={onHelp}>
+                <HeightSection store={store} sticker={sticker} check={check} />
+              </EditGroup>
+              <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
+            </div>
           </>
         )}
-        {/* Under the controls: a long list of warnings would push them out of sight. */}
-        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
-        {store.status && (
-          <p className="meta" role="status">
-            {store.status}
-          </p>
-        )}
-        <div className="colour-pick-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Done
-          </button>
-        </div>
-      </div>
-    </dialog>
+      </fieldset>
+      {store.status && (
+        <p className="meta sticker-view-status" role="status">
+          {store.status}
+        </p>
+      )}
+    </section>,
+    document.querySelector('.app')!,
   )
 }
 
-/** A titled part of the Edit window. */
+/** A titled part of the Edit view. */
 function EditGroup({
   title,
   help,
@@ -807,6 +823,7 @@ function ColourSection({
   const [suggesting, setSuggesting] = useState(false)
   return (
     <>
+      <div className="sticker-view-column">
       <PosterizePreview
         imageDataUrl={sticker.imageDataUrl}
         filaments={store.filaments}
@@ -830,6 +847,9 @@ function ColourSection({
           onHelp={onHelp}
         />
       )}
+        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
+      </div>
+      <div className="sticker-view-column">
       <SliderField
         label={`Mix colors (${sticker.maxColors})`}
         value={Math.min(max, Math.max(min, sticker.maxColors))}
@@ -911,6 +931,7 @@ function ColourSection({
           }
         />
       </More>
+      </div>
     </>
   )
 }
