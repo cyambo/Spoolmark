@@ -88,7 +88,7 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '2.0'
+export const SETTINGS_VERSION = '2.1'
 const SETTINGS_MAJOR = 2
 
 export const SETTINGS_MIME = 'application/json'

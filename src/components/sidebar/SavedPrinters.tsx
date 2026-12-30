@@ -83,8 +83,8 @@ export function SavedPrinters({ store }: { store: AppStore }) {
         </button>
       </form>
       <p className="hint">
-        Saves the slicer target, printer, filament setup and nozzle as they are now. Load puts them
-        back and keeps your filaments; save spools to My filaments in the Filaments panel.
+        Saves the printer, slicer, filament setup, nozzle and layer settings. Your filaments aren't
+        part of it.
       </p>
     </div>
   )

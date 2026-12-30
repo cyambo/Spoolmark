@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { sanitizeSavedPrinters, upsertSavedPrinter, type SavedPrinter } from './savedPrinters'
+import { isCurrentSavedPrinter, sanitizeSavedPrinters, upsertSavedPrinter, type SavedPrinter } from './savedPrinters'
 
 const fil = [
   { id: 'a', name: 'White', color: '#ffffff', source: 'manual' },
@@ -53,6 +53,21 @@ const fil = [
   assert.equal(list[0]!.nozzleMm, 0.6)
   list = upsertSavedPrinter(list, { ...base, id: '3', name: 'Other' })
   assert.equal(list.length, 2)
+}
+
+// Layer height and Sub-layers are kept; an entry saved without them matches any.
+{
+  const [kept, old] = sanitizeSavedPrinters([
+    { name: 'Fine', nozzleMm: 0.4, layerHeightMm: 0.12, mixSublayers: true },
+    { name: 'Old', nozzleMm: 0.4 },
+  ])
+  assert.equal(kept!.layerHeightMm, 0.12)
+  assert.equal(kept!.mixSublayers, true)
+  assert.ok(!('layerHeightMm' in old!))
+  const now = { slicerTarget: 'orca' as const, printerId: 'none', nozzleMm: 0.4, layerHeightMm: 0.2, mixSublayers: true }
+  assert.ok(!isCurrentSavedPrinter(kept!, now))
+  assert.ok(isCurrentSavedPrinter(kept!, { ...now, layerHeightMm: 0.12 }))
+  assert.ok(isCurrentSavedPrinter(old!, now))
 }
 
 console.log('savedPrinters tests passed')

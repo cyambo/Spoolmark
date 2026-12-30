@@ -31,13 +31,13 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   // Edit: switch to Project, then undo back to Wrap.
   const project = page.getByRole('button', { name: 'Project', exact: true })
   const wrap = page.getByRole('button', { name: 'Wrap', exact: true })
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
   await project.click()
   await expect(project).toHaveAttribute('aria-pressed', 'true')
   await closeStickerSettings(page)
   await menuCommand(page, 'Edit', 'Undo')
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
   await closeStickerSettings(page)
 
@@ -106,9 +106,9 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
 
   // Two stamps: the app offers to merge them into one group.
   await page.getByRole('button', { name: 'Merge into one' }).click()
-  await expect(page.locator('.group-bar')).toContainText('Group of 2')
+  await expect(page.getByText('Group of 2')).toBeVisible()
   await page.getByRole('button', { name: 'Ungroup', exact: true }).click()
-  await expect(page.locator('.group-bar:not(.group-with-bar)')).toHaveCount(0)
+  await expect(page.getByText(/^Group of /)).toHaveCount(0)
   expect(await stickerCount(page)).toBe(2)
 
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
@@ -134,7 +134,8 @@ test('clicking a sticker in the view selects it in the list', async ({ page }) =
   await expect(rows.nth(0)).toHaveClass(/\bactive\b/)
 
   // Stickers placed in Sticker mode used to stay unclickable after it ended.
-  await clickModel(page, 0.55, 0.5)
+  // The list shows the top of the stack first: the second row is the first stamp.
+  await clickModel(page, 0.45, 0.5)
   await expect(rows.nth(1)).toHaveClass(/\bactive\b/)
   await expect(rows.nth(0)).not.toHaveClass(/\bactive\b/)
   expect(errors).toEqual([])
@@ -235,7 +236,7 @@ test('help opens from the keyboard and from a section', async ({ page }) => {
 
   await loadModel(page)
   await placeSticker(page)
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   await page.getByRole('button', { name: 'Help: Height' }).click()
   await expect(page.locator('.help-content h3')).toContainText('Height')
   expect(errors).toEqual([])
@@ -281,7 +282,7 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   // Kept separate: the selected stamp can still be grouped with the other one.
   await page.getByRole('button', { name: 'Group with copies…' }).click()
   await page.getByRole('button', { name: 'Group', exact: true }).click()
-  await expect(page.locator('.group-bar')).toContainText('Group of 2')
+  await expect(page.getByText('Group of 2')).toBeVisible()
   const [a, b] = await groups()
   expect(a).toBeTruthy()
   expect(b).toBe(a)
@@ -290,7 +291,7 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   // them on the sticker and its group. Reset adjustments in the sidebar clears them.
   type Probe = { __spoolmark: { getStickers(): { adjust?: Record<string, number>; width: number; height: number }[] } }
   const stickers = () => page.evaluate(() => (globalThis as unknown as Probe).__spoolmark.getStickers())
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   await page.getByRole('button', { name: 'Edit image…' }).click()
   const edit = page.getByRole('dialog', { name: 'Edit image' })
   await expect(edit).toBeVisible()
@@ -334,7 +335,7 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   await openPrinterSettings(page)
   await nozzle.getByRole('button', { name: '0.6 mm' }).click()
   await expect(nozzle.getByRole('button', { name: '0.6 mm' })).toHaveAttribute('aria-pressed', 'true')
-  await settings.getByRole('button', { name: 'Close' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
   const row = page.getByRole('button', { name: /^Nozzle/ })
   await menuCommand(page, 'Edit', 'Undo')
   await expect(row).toContainText('0.4 mm')
@@ -354,7 +355,7 @@ test('Edit image turns the picture, sets a preset, saves one and drops a color',
   const stickers = () => page.evaluate(() => (globalThis as unknown as Probe).__spoolmark.getStickers())
   const edit = page.getByRole('dialog', { name: 'Edit image' })
 
-  await openStickerSettings(page, 'Edit')
+  await openStickerSettings(page, 'Settings')
   // A 16:9 crop, then a quarter turn: the box turns with the picture, so the sticker comes out 9:16.
   await page.getByRole('button', { name: 'Edit image…' }).click()
   await edit.getByRole('tab', { name: 'Crop' }).click()
@@ -452,7 +453,7 @@ test('opening a project asks to save filaments that are not in My filaments', as
   await expect(page.locator('p.status')).toContainText('Loaded project')
   await expect(page.getByLabel('Filament name').first()).toHaveValue('White')
   await menuCommand(page, 'Filaments', 'My filaments…')
-  await expect(page.getByRole('dialog', { name: 'My filaments' }).locator('.my-filament-list > li')).toHaveCount(1)
+  await expect(page.locator('.filament-manager tbody tr')).toHaveCount(1)
 
   expect(errors).toEqual([])
 })
@@ -798,13 +799,13 @@ test('the Printer menu saves, checks and loads printers', async ({ page }) => {
   await model.getByRole('combobox', { name: 'Printer' }).click()
   await model.getByRole('combobox', { name: 'Printer' }).fill('x1 carbon')
   await model.getByRole('option').first().click()
-  await model.getByRole('button', { name: 'Close' }).click()
+  await model.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('button', { name: /^Slicer/ })).toContainText('Bambu Studio')
 
   await menuCommand(page, 'Printer', 'Layer height')
   const layer = page.getByRole('dialog', { name: 'Layer height' })
   await layer.getByRole('spinbutton', { name: 'Layer height (mm)' }).fill('0.12')
-  await layer.getByRole('button', { name: 'Close' }).click()
+  await layer.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('button', { name: /^Layer height/ })).toContainText('0.12 mm')
   expect(errors).toEqual([])
 })
@@ -824,7 +825,7 @@ test('File › Export… downloads the 3MF', async ({ page }) => {
   expect(file.suggestedFilename()).toMatch(/\.3mf$/)
   await expect(dialog.getByRole('status')).toContainText('3MF for')
   await page.screenshot({ path: test.info().outputPath('export-dialog.png') })
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog).toBeHidden()
   expect(errors).toEqual([])
 })
@@ -861,13 +862,11 @@ test('the Stickers menu adds text, groups copies and clears', async ({ page }) =
   await page.keyboard.press('Escape')
   await page.keyboard.press('ControlOrMeta+d')
 
-  await menuCommand(page, 'Stickers', 'Group…')
-  const group = page.getByRole('dialog', { name: 'Group stickers' })
-  await group.getByRole('button', { name: 'Group', exact: true }).click()
-  await group.getByRole('button', { name: /^Ungroup/ }).click()
-  await expect(group.getByRole('checkbox')).toHaveCount(2)
-  await group.getByRole('button', { name: 'Done' }).click()
-
+  await menuCommand(page, 'Stickers', 'Group with copies')
+  await expect(page.getByText('Group of 2')).toBeVisible()
+  await menuCommand(page, 'Stickers', 'Ungroup')
+  await expect(page.getByText('Group of 2')).toHaveCount(0)
+  await expect(page.locator('.sticker-item')).toHaveCount(2)
   await menuCommand(page, 'Stickers', 'Clear all')
   await expect(page.locator('.sticker-item')).toHaveCount(0)
 })
@@ -879,14 +878,14 @@ test('Cancel puts back what a window changed', async ({ page }) => {
   await placeSticker(page)
 
   // A sticker's Edit view.
-  const edit = await openStickerSettings(page, 'Edit')
+  const edit = await openStickerSettings(page, 'Settings')
   const name = edit.getByRole('textbox', { name: 'Name' })
   const before = await name.inputValue()
   await name.fill('Renamed')
   await edit.getByRole('button', { name: 'Cancel' }).click()
   await expect(edit).toHaveCount(0)
   await expect(page.locator('.sticker-list > li').first()).not.toContainText('Renamed')
-  const again = await openStickerSettings(page, 'Edit')
+  const again = await openStickerSettings(page, 'Settings')
   await expect(again.getByRole('textbox', { name: 'Name' })).toHaveValue(before)
   await closeStickerSettings(page)
 

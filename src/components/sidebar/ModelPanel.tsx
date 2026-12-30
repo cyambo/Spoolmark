@@ -132,7 +132,7 @@ function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.Buffe
   }
   return (
     <div className="model-size" role="group" aria-label="Model size">
-      <p className="hint">Size (mm) · width × depth × height as it prints</p>
+      <p className="hint">Size (mm), as it prints</p>
       <div className="model-size-row">
         {AXES.map((name, i) => (
           <label key={name} className="width-height-field">

@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { FILAMENT_FILE_ACCEPT } from '../lib/filamentLibrary'
+import { groupCandidates, stickerRows } from '../lib/stickerGroups'
+import { ImportClashDialog } from './sidebar/ImportClashDialog'
+import { useMyFilamentFiles } from './sidebar/myFilamentFiles'
+import { useBugReportHref } from './useBugReportHref'
+import type { StickerSettings } from './sidebar/StickerEditor'
 import type { AppStore } from '../hooks/useAppStore'
 import type { ThemePreference } from '../hooks/useTheme'
 import { desktopBridge, runMenuCommand, toDesktopMenus } from '../lib/desktopMenu'
@@ -64,6 +70,8 @@ export function AppMenu({
   onOpenExport,
   onOpenPrinter,
   onOpenStickers,
+  onStickerSettings,
+  unusedFilamentCount,
 }: {
   store: AppStore
   fullColor: boolean
@@ -84,12 +92,18 @@ export function AppMenu({
   onOpenExport: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
   onOpenStickers: (window: StickerWindow) => void
+  /** Open the selected sticker's Color or Settings view. */
+  onStickerSettings: (kind: StickerSettings) => void
+  unusedFilamentCount: number
 }) {
   const hiddenSlicers = useHiddenSlicers()
   const modelInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const settingsInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
+  const filamentInput = useRef<HTMLInputElement>(null)
+  const files = useMyFilamentFiles(store)
+  const bugReportHref = useBugReportHref(store, unusedFilamentCount)
   const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
 
   /** Read a backup the user picked and show what it would change; nothing changes yet. */
@@ -125,6 +139,12 @@ export function AppMenu({
   }
   const sel = store.selectedSticker
   const hasProject = canSaveProject(store)
+  // The sticker's place in the list: rows are stack order, bottom first.
+  const rows = stickerRows(store.stickers)
+  const row = rows.findIndex((r) => r.members.some((m) => m.id === sel?.id))
+  const copies = sel ? groupCandidates(store.stickers, sel.id) : []
+  const busy = store.placeMode || !!store.repositionId
+  const hasMine = store.myFilaments.length > 0
 
   const menus: Menu[] = [
     {
@@ -222,6 +242,13 @@ export function AppMenu({
           disabled: !sel,
           onSelect: () => sel && store.setStickerLocked(sel.id, !sel.locked),
         },
+        {
+          kind: 'action',
+          label: 'Deselect sticker',
+          shortcut: shortcut('deselect'),
+          disabled: !sel,
+          onSelect: () => store.setSelectedStickerId(null),
+        },
         { kind: 'separator' },
         {
           kind: 'action',
@@ -255,10 +282,57 @@ export function AppMenu({
         { kind: 'separator' },
         {
           kind: 'action',
-          label: 'Group…',
-          disabled: !store.stickers.length,
-          onSelect: () => onOpenStickers('group'),
+          label: 'Color…',
+          shortcut: shortcut('stickerColor'),
+          command: 'stickerColor',
+          disabled: !sel || !!sel.locked || busy,
+          onSelect: () => onStickerSettings('color'),
         },
+        {
+          kind: 'action',
+          label: 'Sticker settings…',
+          shortcut: shortcut('stickerSettings'),
+          command: 'stickerSettings',
+          disabled: !sel || !!sel.locked || busy,
+          onSelect: () => onStickerSettings('edit'),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          label: 'Move up',
+          shortcut: shortcut('moveUp'),
+          command: 'moveUp',
+          title: 'Print over the sticker above it in the list',
+          disabled: !sel || row >= rows.length - 1,
+          onSelect: () => sel && store.moveSticker(sel.id, 1),
+        },
+        {
+          kind: 'action',
+          label: 'Move down',
+          shortcut: shortcut('moveDown'),
+          command: 'moveDown',
+          title: 'Print under the sticker below it in the list',
+          disabled: !sel || row <= 0,
+          onSelect: () => sel && store.moveSticker(sel.id, -1),
+        },
+        {
+          kind: 'action',
+          label: 'Group with copies',
+          shortcut: shortcut('group'),
+          command: 'group',
+          title: 'Group with every other sticker that uses the same image',
+          disabled: !sel || !!sel.locked || !copies.length,
+          onSelect: () => sel && store.groupStickerWith(sel.id, copies.map((r) => r.lead.id)),
+        },
+        {
+          kind: 'action',
+          label: 'Ungroup',
+          shortcut: shortcut('ungroup'),
+          command: 'ungroup',
+          disabled: !sel?.groupId || !!sel.locked,
+          onSelect: () => sel && store.ungroupSticker(sel.id),
+        },
+        { kind: 'separator' },
         {
           kind: 'action',
           label: 'Clear all',
@@ -330,6 +404,8 @@ export function AppMenu({
                   printerId: store.printerId,
                   filamentSetupId: store.filamentSetupId,
                   nozzleMm: store.nozzleMm,
+                  layerHeightMm: store.layerHeightMm,
+                  mixSublayers: store.mixSublayers,
                 }),
                 onSelect: () => store.applySavedPrinter(p.id),
               }))
@@ -339,6 +415,7 @@ export function AppMenu({
         { kind: 'action', label: 'Select printer model…', onSelect: () => onOpenPrinter('model') },
         { kind: 'action', label: 'Create custom printer…', onSelect: () => onOpenPrinter('custom') },
         { kind: 'separator' },
+        { kind: 'action', label: 'Filament setup…', disabled: !store.printer, onSelect: () => onOpenPrinter('setup') },
         {
           kind: 'submenu',
           label: 'Nozzle size',
@@ -362,20 +439,57 @@ export function AppMenu({
           })),
         },
         { kind: 'action', label: 'Layer height…', onSelect: () => onOpenPrinter('layer') },
+        { kind: 'separator' },
+        {
+          kind: 'action',
+          label: 'Printer settings…',
+          shortcut: shortcut('printerSettings'),
+          command: 'printerSettings',
+          onSelect: () => onOpenPrinter('settings'),
+        },
       ],
     },
     {
       id: 'filaments',
       label: 'Filaments',
       items: [
-        { kind: 'action', label: 'Add filament…', onSelect: () => onOpenFilaments('add') },
-        { kind: 'action', label: 'My filaments…', onSelect: () => onOpenFilaments('mine') },
-        { kind: 'action', label: 'Manage My filaments…', onSelect: onOpenLibrary },
-        { kind: 'action', label: 'Suggest My Filaments…', onSelect: () => onOpenFilaments('suggest') },
+        {
+          kind: 'action',
+          label: 'Add filament…',
+          shortcut: shortcut('addFilament'),
+          command: 'addFilament',
+          onSelect: () => onOpenFilaments('add'),
+        },
+        {
+          kind: 'action',
+          label: 'My filaments…',
+          shortcut: shortcut('myFilaments'),
+          command: 'myFilaments',
+          onSelect: onOpenLibrary,
+        },
+        { kind: 'action', label: 'Suggest filaments…', onSelect: () => onOpenFilaments('suggest') },
         { kind: 'action', label: 'Browse FilamentColors…', onSelect: () => onOpenFilaments('browse') },
         { kind: 'separator' },
-        { kind: 'action', label: 'Import filaments…', onSelect: () => onOpenFilaments('import') },
-        { kind: 'action', label: 'Export filaments…', onSelect: () => onOpenFilaments('export') },
+        {
+          kind: 'action',
+          label: 'Import filaments…',
+          title: 'Add to My filaments from a Spoolmark, HueForge or Spoolman file, or an OpenPrintTag file (.bin)',
+          onSelect: () => filamentInput.current?.click(),
+        },
+        {
+          kind: 'action',
+          label: 'Export filaments',
+          title: 'Download My filaments as a filament library file (.json)',
+          disabled: !hasMine,
+          onSelect: () => files.exportList(store.myFilaments),
+        },
+        {
+          kind: 'action',
+          label: 'Export for HueForge',
+          title: 'Download My filaments as a HueForge filament library (.json)',
+          disabled: !hasMine,
+          onSelect: () => files.exportHueForge(store.myFilaments),
+        },
       ],
     },
     {
@@ -389,6 +503,7 @@ export function AppMenu({
         { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
         { kind: 'action', label: 'System…', onSelect: onOpenSystem },
         { kind: 'separator' },
+        { kind: 'link', label: 'Report a bug', href: bugReportHref, title: 'Opens a new GitHub issue with diagnostics filled in. Nothing is sent until you submit it.' },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
         {
           kind: 'link',
@@ -458,6 +573,22 @@ export function AppMenu({
           e.target.value = ''
         }}
       />
+      <input
+        ref={filamentInput}
+        type="file"
+        aria-label="Import filaments"
+        accept={FILAMENT_FILE_ACCEPT}
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (!file) return
+          files.importFile(file)
+          // The table shows what arrived.
+          onOpenLibrary()
+        }}
+      />
+      <ImportClashDialog {...files.clashDialog} />
       <input
         ref={settingsInput}
         type="file"

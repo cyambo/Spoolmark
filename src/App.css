@@ -561,10 +561,6 @@ body.resizing-sidebar {
   margin-right: auto;
 }
 
-.system-reset {
-  justify-self: start;
-}
-
 .system-legal {
   margin: 0;
   color: var(--muted);
@@ -1805,12 +1801,7 @@ input[type='color'] {
 
 .print-check-title {
   margin: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.4rem;
   font-weight: 600;
-  color: var(--ink);
 }
 
 .print-check ul,
@@ -1931,43 +1922,6 @@ input[type='color'] {
 .group-count {
   font-weight: 600;
   color: var(--accent, inherit);
-}
-
-.group-bar {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.5rem 0.6rem;
-  margin-bottom: 0.5rem;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-}
-
-.group-set {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-}
-
-.group-set img {
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
-}
-
-.group-set-rows {
-  flex: 1;
-  display: grid;
-  gap: 0.35rem;
-}
-
-.group-set-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
 }
 
 .merge-banner {

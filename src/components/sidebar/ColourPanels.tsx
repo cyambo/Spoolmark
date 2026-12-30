@@ -67,7 +67,7 @@ export function PosterizePreview({
         </figure>
         <figure>
           <img src={poster} alt="Posterized" />
-          <figcaption>Stacked over underlayers</figcaption>
+          <figcaption>As printed</figcaption>
         </figure>
       </div>
     </div>
@@ -112,9 +112,12 @@ function rgbCss(flag: number): string {
 export function PrintCheckPanel({
   result,
   nozzleMm,
+  collapsed = false,
 }: {
   result: StickerCheck | null
   nozzleMm: number
+  /** Start as one line with the number of issues. */
+  collapsed?: boolean
 }) {
   const image = useCheckImage(result)
   if (!result) {
@@ -126,8 +129,10 @@ export function PrintCheckPanel({
   }
   const flagsUsed = new Set(result.check.flags)
   return (
-    <div className="print-check" role="status">
-      <p className="print-check-title">Print check · {nozzleMm} mm nozzle</p>
+    <details className="print-check" role="status" open={!collapsed}>
+      <summary className="print-check-title">
+        Print check: {issues.length} {issues.length === 1 ? 'issue' : 'issues'} · {nozzleMm} mm nozzle
+      </summary>
       <ul>
         {issues.map((issue) => (
           <li key={issue.summary}>
@@ -161,7 +166,7 @@ export function PrintCheckPanel({
           Detail (Color window › More), or pin small colors into a neighbor in Colors.
         </p>
       </details>
-    </div>
+    </details>
   )
 }
 

@@ -5,10 +5,17 @@ import { onDialogClosed } from '../onDialogClosed'
 import { useCancelEdits } from '../useCancelEdits'
 import { NEW_CUSTOM_PRINTER, type CustomPrinterDraft } from './customPrinterDraft'
 import { CustomPrinterDialog } from './CustomPrinters'
-import { LayerHeightFields, PrinterModelField, PrinterSettings } from './PrinterPanel'
+import {
+  FilamentSetupField,
+  LayerHeightFields,
+  NozzleChips,
+  PrinterModelField,
+  PrinterSettings,
+  SlicerChips,
+} from './PrinterPanel'
 
 /** The windows the Printer menu and the Printer panel open. */
-export type PrinterDialogId = 'settings' | 'save' | 'model' | 'custom' | 'layer'
+export type PrinterDialogId = 'settings' | 'save' | 'model' | 'setup' | 'slicer' | 'nozzle' | 'custom' | 'layer'
 
 export function PrinterDialogs({
   open,
@@ -52,6 +59,21 @@ export function PrinterDialogs({
       <PrinterWindow open={open === 'model'} title="Select printer model" onClose={onClose} onCancel={cancel}>
         <div className="panel">
           <PrinterModelField store={store} geometry={geometry} idPrefix="model-" />
+        </div>
+      </PrinterWindow>
+      <PrinterWindow open={open === 'setup'} title="Filament setup" onClose={onClose} onCancel={cancel}>
+        <div className="panel">
+          <FilamentSetupField store={store} idPrefix="setup-" />
+        </div>
+      </PrinterWindow>
+      <PrinterWindow open={open === 'slicer'} title="Slicer" onClose={onClose} onCancel={cancel}>
+        <div className="panel">
+          <SlicerChips store={store} />
+        </div>
+      </PrinterWindow>
+      <PrinterWindow open={open === 'nozzle'} title="Nozzle size" onClose={onClose} onCancel={cancel}>
+        <div className="panel">
+          <NozzleChips store={store} />
         </div>
       </PrinterWindow>
       <PrinterWindow open={open === 'layer'} title="Layer height" onClose={onClose} onCancel={cancel}>
@@ -109,7 +131,7 @@ function PrinterWindow({
             </button>
             {!cancelOnly && (
               <button type="button" className="btn ghost" onClick={onClose}>
-                Close
+                Done
               </button>
             )}
           </div>

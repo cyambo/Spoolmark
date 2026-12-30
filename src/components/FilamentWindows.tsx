@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
-import { FILAMENT_FILE_ACCEPT } from '../lib/filamentLibrary'
 import { MAX_FILAMENTS } from '../lib/limits'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import { isWebSerialSupported } from '../lib/td1s'
@@ -8,9 +7,7 @@ import { FilamentLibraryPicker } from './FilamentLibraryPicker'
 import type { FilamentWindow } from './filamentWindow'
 import { onDialogClosed } from './onDialogClosed'
 import { addLibraryFilament, addMyFilament, parseTd, type Td1Scan } from './sidebar/filamentActions'
-import { ImportClashDialog } from './sidebar/ImportClashDialog'
 import { MyFilamentsPicker } from './sidebar/MyFilaments'
-import { useMyFilamentFiles } from './sidebar/myFilamentFiles'
 import { SuggestFilamentsDialog } from './sidebar/SuggestFilamentsDialog'
 import type { TagScan } from './sidebar/tagScanActions'
 import { HelpLink, type OpenHelp } from './sidebar/ui'
@@ -18,15 +15,12 @@ import { useCancelEdits } from './useCancelEdits'
 
 const TITLES: Record<Exclude<FilamentWindow, 'suggest'>, string> = {
   add: 'Add filament',
-  mine: 'My filaments',
   browse: 'Browse FilamentColors',
-  import: 'Import filaments',
-  export: 'Export filaments',
 }
 
 /**
  * The window behind each Filaments menu item (and the panel's Add filament…).
- * Always mounted: a scan or an import goes on after its window is closed.
+ * Always mounted: a scan goes on after its window is closed.
  */
 export function FilamentWindows({
   open,
@@ -44,7 +38,6 @@ export function FilamentWindows({
   tags: TagScan
   onHelp: OpenHelp
 }) {
-  const files = useMyFilamentFiles(store)
   const close = () => {
     // The Cancel scan button goes with the window.
     td1.cancel()
@@ -78,39 +71,13 @@ export function FilamentWindows({
           onCancel={cancel}
           onHelp={onHelp}
         >
-          {full && (open === 'add' || open === 'mine' || open === 'browse') && (
+          {full && (open === 'add' || open === 'browse') && (
             <p className="hint warn">
               Maximum {MAX_FILAMENTS} filaments: remove one in the Filaments panel first.
             </p>
           )}
           {open === 'add' && (
             <AddFilament store={store} td1={td1} tags={tags} onOpen={onOpen} />
-          )}
-          {open === 'mine' && (
-            <>
-              <MyFilamentsPicker
-                inline
-                entries={store.myFilaments}
-                loaded={store.filaments}
-                disabled={scanning || full}
-                onAdd={(entry) => void addMyFilament(store, entry)}
-                manage={{
-                  onSaveAll: () => {
-                    store.saveToMyFilaments(store.filaments)
-                    const n = store.filaments.filter((f) => f.name.trim()).length
-                    store.setStatus(`Saved ${n} ${n === 1 ? 'filament' : 'filaments'} to My filaments`)
-                  },
-                  onRemove: (entry) => {
-                    store.removeMyFilament(entry.id)
-                    store.setStatus(`Removed ${entry.name} from My filaments`)
-                  },
-                  onExport: () => files.exportList(store.myFilaments),
-                  onExportHueForge: () => files.exportHueForge(store.myFilaments),
-                  onExportTag: files.exportTag,
-                  onImport: files.importFile,
-                }}
-              />
-            </>
           )}
           {open === 'browse' && (
             <FilamentLibraryPicker
@@ -121,37 +88,8 @@ export function FilamentWindows({
               onStatus={(message) => store.setStatus(message)}
             />
           )}
-          {open === 'import' && <ImportFilaments onImport={files.importFile} />}
-          {open === 'export' && (
-            <>
-              <p className="hint">
-                {store.myFilaments.length
-                  ? `Saves My filaments (${store.myFilaments.length}) as a file. To export one spool as an OpenPrintTag file, use ⤓ in My filaments.`
-                  : 'My filaments is empty. Save a filament with ☆ in the Filaments panel first.'}
-              </p>
-              <button
-                type="button"
-                className="btn secondary"
-                disabled={!store.myFilaments.length}
-                onClick={() => files.exportList(store.myFilaments)}
-                title="Save My filaments as a filament library file (.json)"
-              >
-                Export…
-              </button>
-              <button
-                type="button"
-                className="btn secondary"
-                disabled={!store.myFilaments.length}
-                onClick={() => files.exportHueForge(store.myFilaments)}
-                title="Save My filaments as a HueForge filament library (.json)"
-              >
-                Export for HueForge…
-              </button>
-            </>
-          )}
         </Window>
       )}
-      <ImportClashDialog {...files.clashDialog} />
     </>
   )
 }
@@ -192,7 +130,7 @@ function Window({
         <div className="colour-pick-head">
           <h2 id="filament-window-title">{title}</h2>
           <HelpLink
-            topic={title === 'Add filament' || title === 'Browse FilamentColors' ? 'filament' : 'myfilaments'}
+            topic="filament"
             onHelp={onHelp}
             label={title}
           />
@@ -213,33 +151,6 @@ function Window({
         </div>
       </div>
     </dialog>
-  )
-}
-
-function ImportFilaments({ onImport }: { onImport: (file: File) => void }) {
-  const input = useRef<HTMLInputElement>(null)
-  return (
-    <>
-      <p className="hint">
-        Adds to My filaments from a Spoolmark or HueForge filament library, a Spoolman export
-        (JSON or CSV) or an OpenPrintTag file (.bin).
-      </p>
-      <button type="button" className="btn secondary" onClick={() => input.current?.click()}>
-        Choose file…
-      </button>
-      <input
-        ref={input}
-        type="file"
-        aria-label="Import filaments"
-        accept={FILAMENT_FILE_ACCEPT}
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          e.target.value = ''
-          if (file) onImport(file)
-        }}
-      />
-    </>
   )
 }
 
@@ -299,7 +210,7 @@ function AddFilament({
         <p className="hint warn" role="note">
           Scanning needs Chrome or Edge on a desktop computer: this browser can't connect to USB
           devices. Type the TD above or use <strong>Browse FilamentColors…</strong> instead, and for a
-          tagged spool, Import… a tag file in My filaments.
+          tagged spool, use Import filaments… in the Filaments menu.
         </p>
       )}
       <button
@@ -335,10 +246,13 @@ function AddFilament({
           Cancel scan
         </button>
       )}
+      <MyFilamentsPicker
+        entries={store.myFilaments}
+        loaded={store.filaments}
+        disabled={scanning || full}
+        onAdd={(entry) => void addMyFilament(store, entry)}
+      />
       <div className="mode-row">
-        <button type="button" className="btn ghost" onClick={() => onOpen('mine')}>
-          My filaments…
-        </button>
         <button type="button" className="btn ghost" onClick={() => onOpen('browse')}>
           Browse FilamentColors…
         </button>
@@ -366,8 +280,8 @@ function AddFilament({
             or jumpers on the board). The first scan asks for its USB port; then hold the tag flat
             on the reader until the Scanned filament box opens. If no PN532 answers on a port, the
             next scan asks for the port again. It reads OpenSpool, TigerTag and Bambu Lab tags;
-            Prusa's OpenPrintTag tags need another kind of reader, so Import… their file in My
-            filaments.
+            Prusa's OpenPrintTag tags need another kind of reader, so use Import
+            filaments… in the Filaments menu for their file.
           </p>
         </details>
       )}

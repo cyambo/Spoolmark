@@ -210,8 +210,8 @@ export function SuggestFilamentsDialog({
     >
       <div className="colour-pick-body">
         <div className="colour-pick-head">
-          <h2 id="suggest-title">Suggest My Filaments</h2>
-          <HelpLink topic="myfilaments" onHelp={onHelp} label="Suggest My Filaments" />
+          <h2 id="suggest-title">Suggest filaments</h2>
+          <HelpLink topic="myfilaments" onHelp={onHelp} label="Suggest filaments" />
         </div>
         <p className="meta">
           The spools, loaded or in My filaments, that print your stickers closest to their images.{' '}

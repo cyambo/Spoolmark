@@ -208,23 +208,6 @@ export function groupCandidates(stickers: Sticker[], id: string): StickerRow[] {
 }
 
 /**
- * The Group stickers window's sets: rows that show the same image, for each
- * image with something to do, either two or more rows to group or a group to
- * split. Locked rows are listed but can't join a group.
- */
-export function groupSets(stickers: Sticker[]): StickerRow[][] {
-  const byImage = new Map<string, StickerRow[]>()
-  for (const row of stickerRows(stickers)) {
-    const rows = byImage.get(row.lead.imageDataUrl)
-    if (rows) rows.push(row)
-    else byImage.set(row.lead.imageDataUrl, [row])
-  }
-  return [...byImage.values()].filter(
-    (rows) => rows.some((r) => r.members.length > 1) || rows.filter((r) => !r.lead.locked).length > 1,
-  )
-}
-
-/**
  * Put a sticker and its group back as they were in `before`, for Cancel in its
  * Color and Edit views. Other stickers stay as they are now, and a sticker
  * deleted since stays deleted.

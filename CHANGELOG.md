@@ -6,6 +6,18 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
+- The sticker row's **Edit** button is **Settings**.
+- **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
+- **Group…** and its window are gone: group and ungroup in the selected sticker's bar, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
+- **Add text sticker** opens the same window from the panel as from the menu.
+- Each row of the **Printer** panel opens just that setting, with a new **Filament setup** row.
+- Saved printers keep the layer height and Sub-layers. Settings backups are now format 2.1, and older ones still restore.
+- The print check is one line with the number of issues until you open it, and isn't shown twice beside the Color and Settings views.
+- **Report a bug** is in the **Help** menu. **Reset Spoolmark…** is only in the **File** menu.
+- Windows end with **Done** and **Cancel**, or **Close** when there is nothing to undo; **Preferences…** gained **Cancel**.
+- Phones, tablets and low-resolution screens (under 1280 × 600) aren't supported, and get a warning.
+- Shorter notes in the Filaments and Stickers panels, the printer settings and Browse FilamentColors.
 - **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups. In a narrow window the message goes on a second row. [#248]
 - Pointing at a menu’s name no longer shows its key in a tooltip, which covered the open menu. The keys are listed in **Help** under **Shortcuts**.
 - The print check shows one line for each problem; open a line for the explanation. [#245]
@@ -23,6 +35,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Color…**, **Sticker settings…**, **Move up**, **Move down**, **Group with copies**, **Ungroup** and **Deselect sticker** commands, and **Filament setup…** and **Printer settings…** in the **Printer** menu, with keys. **Esc** or a click on empty space deselects.
 - Keys for the menus (Alt, or ⌥ on a Mac, and the menu's letter) and for their main commands, such as ⌘/Ctrl+S to **Save project** and ⌘/Ctrl+E for **Export…**. Each is shown beside its command, written for your platform.
 - A **Stickers** menu: **Add image…**, **Add text…**, **Group…** (a window to group and ungroup stickers that share an image) and **Clear all**. [#239]
 - **Export…** in the File menu opens the color change estimate and downloads in a window. [#233]

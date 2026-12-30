@@ -278,13 +278,7 @@ export function FilamentSettings({
       {setupNote && store.filamentsNeedSetup && (
         <div className="setup-callout" role="note">
           <p>
-            <strong>Set these to your spools first.</strong> Sticker colors are mixed from them,
-            so the preview only looks like your print once they match. These are the starter
-            White, Black and Red.
-          </p>
-          <p className="hint">
-            Change a name or color, use <strong>Add filament…</strong> below, or load one of your{' '}
-            <strong>Saved printers</strong>.
+            <strong>Set these to your spools first.</strong> Sticker colors are mixed from them.
           </p>
           <button type="button" className="btn ghost" onClick={() => store.confirmFilaments()}>
             These are my filaments
@@ -296,7 +290,7 @@ export function FilamentSettings({
           {store.filaments.length > store.filamentCapacity
             ? `More than the ${store.filamentCapacity} the ${store.printer.label} with ${setupShortName(store.filamentSetup)} holds: swap the rest by hand during the print.`
             : `The ${store.printer.label} with ${setupShortName(store.filamentSetup)} holds ${store.filamentCapacity}.`}{' '}
-          Change it under <strong>Filament setup</strong> in the Printer panel.
+          Change it at <strong>Filament setup</strong> in the Printer panel.
           {store.filaments.length <= store.filamentCapacity &&
             store.filamentSetup.slots < MIN_FILAMENTS &&
             ' Stickers need a second filament: without a multi-material unit, swap it by hand.'}
@@ -329,10 +323,7 @@ export function FilamentSettings({
           )}
         </select>
       </label>
-      <p className="hint">
-        The model prints in this filament. Sticker mixes are matched using TD + color as they
-        appear over it ({mixPaletteSize} mix colors available).
-      </p>
+      <p className="hint">The model prints in this. {mixPaletteSize} mix colors available.</p>
       {unusedIds.length > 0 && (
         <p className="hint filament-unused-hint">
           {unusedIds.length === 1

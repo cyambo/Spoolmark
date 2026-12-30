@@ -94,12 +94,29 @@ function GroupWith({ store, sticker }: { store: AppStore; sticker: Sticker }) {
   const candidates = useMemo(() => groupCandidates(store.stickers, sticker.id), [store.stickers, sticker.id])
   const [open, setOpen] = useState(false)
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set())
-  if (!candidates.length) return null
+  const grouped = sticker.groupId
+    ? store.stickers.filter((s) => s.groupId === sticker.groupId).length
+    : 0
+  const ungroup = grouped > 1 && (
+    <>
+      <span
+        className="meta"
+        title="Edits apply to every copy. Move (R) and delete (Del) act on the copy you picked in the view."
+      >
+        Group of {grouped}
+      </span>
+      <button type="button" className="btn ghost" onClick={() => store.ungroupSticker(sticker.id)}>
+        Ungroup
+      </button>
+    </>
+  )
+  if (!candidates.length) return ungroup ? <div className="sticker-bar-group">{ungroup}</div> : null
   const copies = candidates.reduce((n, r) => n + r.members.length, 0)
   const picked = candidates.filter((r) => !skipped.has(r.lead.id))
   if (!open) {
     return (
       <div className="sticker-bar-group">
+        {ungroup}
         <span className="meta">
           {copies === 1 ? '1 other sticker uses' : `${copies} other stickers use`} this image.
         </span>

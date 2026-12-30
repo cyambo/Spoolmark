@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react'
-import { FILAMENT_FILE_ACCEPT } from '../../lib/filamentLibrary'
+import { useState } from 'react'
 import {
   findLoadedFilament,
   myFilamentSummary,
@@ -25,24 +24,10 @@ function HelpButton({ onHelp }: { onHelp: () => void }) {
 /** Show a search box once the list is longer than this. */
 const SEARCH_FROM = 8
 
-type Manage = {
-  /** Save every loaded filament to My filaments. */
-  onSaveAll: () => void
-  onRemove: (entry: MyFilament) => void
-  /** Download the whole list as a filament library file. */
-  onExport: () => void
-  onExportHueForge: () => void
-  /** Download one entry as an OpenPrintTag file. */
-  onExportTag: (entry: MyFilament) => void
-  /** Read a filament library or OpenPrintTag file into the list. */
-  onImport: (file: File) => void
-}
-
 /**
  * My filaments: the user's own spools, kept in this browser. Opens a list to
- * add (or Use) one in this project; in the Filaments panel it also saves,
- * removes, exports and imports them: the list as a filament library file,
- * one spool as an OpenPrintTag file.
+ * add (or Use) one in this project. My filaments… in the Filaments menu is
+ * where they are edited, imported and exported.
  */
 export function MyFilamentsPicker({
   entries,
@@ -50,9 +35,7 @@ export function MyFilamentsPicker({
   onAdd,
   addLabel = 'Add',
   disabled,
-  manage,
   onHelp,
-  inline,
 }: {
   entries: readonly MyFilament[]
   /** The project's filaments: entries already loaded show as Added. */
@@ -60,16 +43,11 @@ export function MyFilamentsPicker({
   onAdd: (entry: MyFilament) => void
   addLabel?: 'Add' | 'Use'
   disabled?: boolean
-  manage?: Manage
   /** Opens the My filaments help. */
   onHelp?: () => void
-  /** Show the list at once, without the button that opens it. */
-  inline?: boolean
 }) {
-  const [toggled, setOpen] = useState(false)
-  const open = inline || toggled
+  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
   const q = query.trim().toLowerCase()
   const shown = q
     ? entries.filter((m) =>
@@ -79,17 +57,15 @@ export function MyFilamentsPicker({
 
   return (
     <div className="filament-library my-filaments">
-      {!inline && (
-        <button
-          type="button"
-          className="btn secondary"
-          disabled={disabled && !manage}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? 'Hide My filaments' : `My filaments (${entries.length})…`}
-        </button>
-      )}
+      <button
+        type="button"
+        className="btn secondary"
+        disabled={disabled}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? 'Hide My filaments' : `My filaments (${entries.length})…`}
+      </button>
       {open && (
         <div className="filament-library-panel">
           {entries.length > SEARCH_FROM && (
@@ -102,12 +78,7 @@ export function MyFilamentsPicker({
             />
           )}
           {entries.length === 0 ? (
-            <p className="hint">
-              No saved filaments yet.{' '}
-              {manage
-                ? 'Click ☆ next to a filament above to save it here, or Save all.'
-                : 'Save filaments with ☆ in the Filaments panel.'}
-            </p>
+            <p className="hint">No saved filaments yet. Save filaments with ☆ in the Filaments panel.</p>
           ) : shown.length === 0 ? (
             <p className="hint">No saved filament matches “{query.trim()}”.</p>
           ) : (
@@ -116,7 +87,7 @@ export function MyFilamentsPicker({
                 const isLoaded = !!findLoadedFilament(loaded, m)
                 const added = addLabel === 'Add' && isLoaded
                 return (
-                  <li key={m.id} className={manage ? 'managed' : undefined}>
+                  <li key={m.id}>
                     <span className="swatch static" style={{ background: m.color }} aria-hidden />
                     <span className="filament-info">
                       <span className="filament-library-name" title={m.name}>
@@ -139,91 +110,14 @@ export function MyFilamentsPicker({
                     >
                       {added ? 'Added' : addLabel}
                     </button>
-                    {manage && (
-                      <button
-                        type="button"
-                        className="btn ghost icon"
-                        aria-label={`Export ${m.name} as an OpenPrintTag file`}
-                        title="Export as an OpenPrintTag file (.bin), for an NFC tag on the spool"
-                        onClick={() => manage.onExportTag(m)}
-                      >
-                        ⤓
-                      </button>
-                    )}
-                    {manage && (
-                      <button
-                        type="button"
-                        className="btn ghost icon"
-                        aria-label={`Remove ${m.name} from My filaments`}
-                        title="Remove from My filaments"
-                        onClick={() => {
-                          if (window.confirm(`Remove "${m.name}" from My filaments?`)) {
-                            manage.onRemove(m)
-                          }
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
                   </li>
                 )
               })}
             </ul>
           )}
-          {!manage && onHelp && (
+          {onHelp && (
             <div className="my-filaments-actions">
               <HelpButton onHelp={onHelp} />
-            </div>
-          )}
-          {manage && (
-            <div className="mode-row my-filaments-actions">
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={manage.onSaveAll}
-                title="Save every filament in this project to My filaments"
-              >
-                Save all
-              </button>
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={!entries.length}
-                onClick={manage.onExport}
-                title="Save My filaments as a filament library file (.json)"
-              >
-                Export…
-              </button>
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => fileRef.current?.click()}
-                title="Add filaments from a Spoolmark, HueForge or Spoolman file, or an OpenPrintTag file (.bin)"
-              >
-                Import…
-              </button>
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={!entries.length}
-                onClick={manage.onExportHueForge}
-                title="Save My filaments as a HueForge filament library (.json)"
-              >
-                Export for HueForge…
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                aria-label="Import filaments"
-                accept={FILAMENT_FILE_ACCEPT}
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  if (file) manage.onImport(file)
-                }}
-              />
-              {onHelp && <HelpButton onHelp={onHelp} />}
             </div>
           )}
         </div>

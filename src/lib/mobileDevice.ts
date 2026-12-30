@@ -1,7 +1,9 @@
-/** A small screen, or a touch-only device (phones and tablets). */
-const MOBILE_QUERY = '(max-width: 900px), (hover: none) and (pointer: coarse)'
+/**
+ * Screens Spoolmark isn't made for: phones and tablets (touch only), and
+ * windows too small for its three columns and the menus over the view.
+ */
+const UNSUPPORTED_QUERY = '(max-width: 1279px), (max-height: 599px), (hover: none) and (pointer: coarse)'
 
-/** Phones and tablets, which Spoolmark isn't made for. */
-export function isMobileDevice(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.(MOBILE_QUERY).matches
+export function isUnsupportedScreen(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.(UNSUPPORTED_QUERY).matches
 }
