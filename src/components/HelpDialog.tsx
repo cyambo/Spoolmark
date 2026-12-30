@@ -25,7 +25,7 @@ const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
   { id: 'start', label: 'Getting started' },
   { id: 'view', label: '3D view' },
   { id: 'stickers', label: 'Stickers' },
-  { id: 'place', label: 'Place', sub: true },
+  { id: 'place', label: 'Move and size', sub: true },
   { id: 'surface', label: 'Surface', sub: true },
   { id: 'height', label: 'Height', sub: true },
   { id: 'color', label: 'Color', sub: true },
@@ -429,18 +429,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             goes.
           </li>
           <li>
-            <strong>←</strong> <strong>↑</strong> <strong>↓</strong> <strong>→</strong> (or the arrow
-            keys) nudge the sticker 1 mm across the surface, 10 mm with <kbd>Shift</kbd>, in the
-            directions its image reads. <strong>Center</strong> puts it in the middle of the model,
-            as seen facing the sticker.
-          </li>
-          <li>
-            Under <strong>More</strong>, <strong>X</strong>, <strong>Y</strong> and{' '}
-            <strong>Z</strong> show where the sticker is on the model in mm; type a value and it goes
-            to the surface nearest that point. <strong>Left ↔ Right</strong>, <strong>Front ↔ Back</strong> and{' '}
-            <strong>Top ↔ Bottom</strong> add a
-            copy on the matching spot on the other side of the model, with the picture mirrored (text
-            stays readable). It needs the model to be symmetrical there.
+            The arrow keys nudge the sticker 1 mm across the surface, 10 mm with{' '}
+            <kbd>Shift</kbd>, in the directions its image reads.
           </li>
           <li>
             <strong>W</strong> and <strong>H</strong> (width and height) are in mm, measured

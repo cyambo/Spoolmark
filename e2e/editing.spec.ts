@@ -42,7 +42,7 @@ test('a dropped image waits for a model, and other files say why not', async ({ 
   expect(errors).toEqual([])
 })
 
-test('duplicate lands beside the sticker, and it can be nudged, centered and mirrored', async ({ page }) => {
+test('duplicate lands beside the sticker, and it can be nudged', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page, MUG)
@@ -58,16 +58,6 @@ test('duplicate lands beside the sticker, and it can be nudged, centered and mir
   await page.keyboard.press('ArrowRight')
   expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 1, 1)
 
-  await page.getByRole('button', { name: 'Center', exact: true }).click()
-  expect((await positions(page))[0]!.slice(0, 2)).toEqual([0, 0])
-
-  await page.getByRole('button', { name: /More: Exact position/ }).click()
-  const x = page.getByLabel('Position X (mm)')
-  await x.fill('-8')
-  await x.press('Enter')
-  await page.getByRole('button', { name: 'Left ↔ Right' }).click()
-  await expect.poll(async () => (await positions(page)).length).toBe(2)
-  expect((await positions(page)).map((p) => p[0])).toEqual([-8, 8])
   expect(errors).toEqual([])
 })
 

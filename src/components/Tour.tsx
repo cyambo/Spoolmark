@@ -119,8 +119,7 @@ const STEPS: Step[] = [
         <p>
           Its row here has <strong>▲ ▼</strong> to change the print stack, <strong>Hide</strong>,{' '}
           <strong>Lock</strong>, <strong>Delete</strong>, <strong>Color</strong> for its colors and{' '}
-          <strong>Edit</strong> for its name, surface, height and image. <strong>Place</strong>, under
-          the list, nudges and centers it.
+          <strong>Edit</strong> for its name, surface, height and image.
         </p>
       </>
     ),

@@ -332,7 +332,6 @@ function StickersPanel({
           sticker={store.selectedSticker}
           check={selectedCheck}
           copies={selectedCopies}
-          onHelp={onHelp}
         />
       )}
       {settings && store.selectedSticker && (
