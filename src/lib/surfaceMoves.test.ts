@@ -1,8 +1,8 @@
-/** Nudge, center, duplicate offset and mirror on a box and a cylinder. */
+/** Nudge and duplicate offset on a box and a cylinder. */
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { stickerUpVector, uprightRotation } from './stickerFrame'
-import { centerSticker, duplicateSpot, mirrorSpot, slideSticker, surfaceAt } from './surfaceMoves'
+import { uprightRotation } from './stickerFrame'
+import { duplicateSpot, slideSticker, surfaceAt } from './surfaceMoves'
 
 const near = (a: readonly number[], b: readonly number[], tol = 1e-4) =>
   assert.ok(
@@ -32,24 +32,6 @@ assert.equal(slideSticker(box, { ...onTop, position: [-5, 15, 10] }, 0, 1), null
 // Duplicate goes one sticker to the right, or left when the right is full.
 near(duplicateSpot(box, onTop)!.position, [3.4, 0, 10])
 near(duplicateSpot(box, { ...onTop, position: [20, 0, 10] })!.position, [11.6, 0, 10])
-
-// Center: middle of the face it is on, spin kept.
-const centered = centerSticker(box, { ...onTop, position: [-12, 9, 10] })!
-near(centered.position, [0, 0, 10])
-near(stickerUpVector(centered.normal, centered.rotation), [0, 1, 0])
-
-// Mirror across X on the top face, and across X from one side to the other.
-const across = mirrorSpot(box, onTop, 0)
-assert.ok(across && across !== 'same')
-near(across.position, [5, 0, 10])
-const side = { ...onTop, position: [20, 4, 2] as [number, number, number], normal: [1, 0, 0] as [number, number, number], rotation: uprightRotation([1, 0, 0], [0, 0, 1]) }
-const mirrored = mirrorSpot(box, side, 0)
-assert.ok(mirrored && mirrored !== 'same')
-near(mirrored.position, [-20, 4, 2])
-near(mirrored.normal, [-1, 0, 0])
-near(stickerUpVector(mirrored.normal, mirrored.rotation), [0, 0, 1])
-// Already on the mirror plane: nothing to make.
-assert.equal(mirrorSpot(box, { ...onTop, position: [0, 0, 10] }, 0), 'same')
 
 // Round a cylinder (axis Z), a nudge stays on the wall.
 const cylinder = new THREE.CylinderGeometry(20, 20, 40, 180).rotateX(Math.PI / 2)

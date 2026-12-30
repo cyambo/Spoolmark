@@ -73,13 +73,13 @@ export function StickerBar({ store, sticker }: { store: AppStore; sticker: Stick
           onStart={record}
           onChange={rotate}
         />
+        <button type="button" className="btn ghost" title="Turn 15° (,)" onClick={() => step(-15)}>
+          −15°
+        </button>
+        <button type="button" className="btn ghost" title="Turn 15° (.)" onClick={() => step(15)}>
+          +15°
+        </button>
       </div>
-      <button type="button" className="btn ghost" title="Turn 15° (,)" onClick={() => step(-15)}>
-        −15°
-      </button>
-      <button type="button" className="btn ghost" title="Turn 15° (.)" onClick={() => step(15)}>
-        +15°
-      </button>
       <GroupWith key={sticker.id} store={store} sticker={sticker} />
     </fieldset>
   )

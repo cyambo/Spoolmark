@@ -214,7 +214,6 @@ export function Viewer({
         )}
       </Canvas>
         <ViewCube group={modelGroup} />
-        <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
       </ViewerErrorBoundary>
 
       {!modelUrl && (
@@ -246,6 +245,7 @@ export function Viewer({
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
       {menu && <div className="viewer-top">{menu}</div>}
+      <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
     </div>
   )
 }

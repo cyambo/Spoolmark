@@ -6,7 +6,11 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups.
+- **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups. In a narrow window the message goes on a second row.
+- The print check shows one line for each problem; open a line for the explanation. [#245]
+- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo stays in the upper right corner, and moves down only when they would cover it. [#245] [#247]
+- **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
+- Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone. [#245]
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
 - The Filaments, Printer and **Group stickers** windows and the sticker **Color** and **Edit** views have a **Cancel** button that undoes what you changed there. **Export…** and **System…** have one that closes them.
 - A selected sticker's **Move**, **Duplicate**, **W** / **H** and rotation are in a bar under the menus. [#241] [#242]
@@ -30,7 +34,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The desktop app opens `.spoolmark` projects on double-click, and is offered under **Open with** for STL, OBJ and 3MF models.
 - Opening a project when there are stickers asks first (**Replace project?**).
 - A Linux build of the desktop app (AppImage).
-- Nudge a sticker with the arrow keys or buttons, **Center** it, type its position, or add a mirrored copy on the other side of the model.
+- Nudge a sticker with the arrow keys. [#246]
 - **Lay Face On Bed** chooses the print orientation by hand.
 - Paste an image to add it as a sticker.
 - Spoolmark works offline after the first visit.
@@ -276,3 +280,6 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#240]: https://github.com/cyambo/spoolmark/pull/240
 [#241]: https://github.com/cyambo/spoolmark/pull/241
 [#242]: https://github.com/cyambo/spoolmark/pull/242
+[#245]: https://github.com/cyambo/spoolmark/pull/245
+[#247]: https://github.com/cyambo/spoolmark/pull/247
+[#246]: https://github.com/cyambo/spoolmark/pull/246
