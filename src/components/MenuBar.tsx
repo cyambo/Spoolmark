@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import { IS_MAC, matchMenuKey, menuKeyLabel, type MenuCommand } from '../lib/shortcuts'
+import { IS_MAC, matchMenuKey, MENU_LETTERS, type MenuCommand } from '../lib/shortcuts'
 import { isModalOpen, isTextEntry } from './keyTargets'
 
 /**
@@ -366,7 +366,7 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
             aria-haspopup="menu"
             aria-expanded={open === i}
             tabIndex={active === i ? 0 : -1}
-            title={`${m.label} (${menuKeyLabel(m.id, IS_MAC)})`}
+            aria-keyshortcuts={`Alt+${MENU_LETTERS[m.id]}`}
             onClick={() => (open === i ? setOpen(null) : openMenu(i, null))}
             onPointerEnter={() => {
               if (open !== null && open !== i) openMenu(i, null)
