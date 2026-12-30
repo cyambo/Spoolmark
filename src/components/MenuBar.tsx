@@ -1,10 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { IS_MAC, matchMenuKey, menuKeyLabel, type MenuCommand } from '../lib/shortcuts'
+import { isModalOpen, isTextEntry } from './keyTargets'
 
 /**
  * A row of floating menu pills (File, Edit, View, Help) at the top of the 3D
  * view. It follows the ARIA menubar pattern: ← → move between the titles,
- * ↓ / Enter opens a menu, ↑ ↓ move through it, Esc closes it. While one
+ * ↓ / Enter opens a menu, ↑ ↓ move through it, Esc closes it. Alt (⌥) with
+ * a menu's letter opens it from anywhere. While one
  * menu is open, pointing at another title opens that one instead, as in a
  * desktop menu bar.
  */
@@ -13,13 +16,23 @@ export type MenuItem =
   | {
       kind: 'action'
       label: string
-      /** An existing shortcut, shown on the right; never a new one. */
+      /** The item's key, shown on the right. */
       shortcut?: string
+      /** Set when the menus run that key themselves (useMenuKeys). */
+      command?: MenuCommand
       disabled?: boolean
       title?: string
       onSelect: () => void
     }
-  | { kind: 'check'; label: string; checked: boolean; title?: string; onSelect: () => void }
+  | {
+      kind: 'check'
+      label: string
+      checked: boolean
+      title?: string
+      shortcut?: string
+      command?: MenuCommand
+      onSelect: () => void
+    }
   | { kind: 'radio'; label: string; checked: boolean; title?: string; onSelect: () => void }
   | { kind: 'link'; label: string; href: string; title?: string }
   | { kind: 'heading'; label: string }
@@ -105,6 +118,28 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
     setOpen(null)
     if (refocusTitle && was !== null) titleRefs.current[was]?.focus()
   }
+
+  // Alt (⌥) and a letter opens a menu; a command's key closes the open one,
+  // so the command's window isn't left under it.
+  const onMenuLetter = useEffectEvent((e: KeyboardEvent) => {
+    if (isTextEntry(e.target) || isModalOpen()) return
+    const match = matchMenuKey(e, IS_MAC, false)
+    if (!match) return
+    if ('command' in match) {
+      setOpen(null)
+      return
+    }
+    const i = menus.findIndex((m) => m.id === match.menu)
+    if (i < 0) return
+    e.preventDefault()
+    if (open === i) close(true)
+    else openMenu(i, 'first')
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onMenuLetter(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
 
   const step = (i: number, by: number) => (i + by + menus.length) % menus.length
 
@@ -290,7 +325,7 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
               {item.checked ? (item.kind === 'check' ? '✓' : '•') : ''}
             </span>
             <span className="menubar-label">{item.label}</span>
-            <span className="menubar-shortcut" />
+            <span className="menubar-shortcut">{(item.kind === 'check' && item.shortcut) || ''}</span>
           </button>
         )
       case 'action':
@@ -331,6 +366,7 @@ export function MenuBar({ menus, label = 'Menu' }: { menus: Menu[]; label?: stri
             aria-haspopup="menu"
             aria-expanded={open === i}
             tabIndex={active === i ? 0 : -1}
+            title={`${m.label} (${menuKeyLabel(m.id, IS_MAC)})`}
             onClick={() => (open === i ? setOpen(null) : openMenu(i, null))}
             onPointerEnter={() => {
               if (open !== null && open !== i) openMenu(i, null)

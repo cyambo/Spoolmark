@@ -1,8 +1,8 @@
 /**
  * Labels for the app's existing keyboard shortcuts, written the way each
  * platform writes its own: ⌘ and ⇧ on a Mac, Ctrl+ elsewhere. The menus and
- * button tooltips show these, so they only list keys the app already
- * handles (App.tsx); they never invent new ones.
+ * button tooltips show these. Sticker keys are handled in App.tsx; menu keys
+ * are matched here and handled by the menus (AppMenu and MenuBar).
  */
 
 export type ShortcutId =
@@ -14,6 +14,57 @@ export type ShortcutId =
   | 'lock'
   | 'reposition'
   | 'help'
+  | MenuCommand
+
+/** Menu items whose keys the menus handle themselves (see matchMenuKey). */
+export type MenuCommand =
+  | 'newProject'
+  | 'openProject'
+  | 'saveProject'
+  | 'openModel'
+  | 'export'
+  | 'preferences'
+  | 'addImage'
+  | 'addText'
+  | 'resetView'
+  | 'fullColor'
+  | 'printPreview'
+
+/** The letter that opens each menu with Alt (⌥ on a Mac). Filaments is L: F is File's. */
+export const MENU_LETTERS: Record<string, string> = {
+  file: 'F',
+  edit: 'E',
+  stickers: 'S',
+  view: 'V',
+  printer: 'P',
+  filaments: 'L',
+  help: 'H',
+}
+
+export function menuKeyLabel(menuId: string, mac: boolean): string {
+  return mac ? `⌥${MENU_LETTERS[menuId]}` : `Alt+${MENU_LETTERS[menuId]}`
+}
+
+/**
+ * Single keys, and Mod keys a browser lets a page take. ⌘N and Ctrl+N are the
+ * browser's own, so New project is Alt+N there and Mod+N in the desktop app.
+ */
+const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: boolean; alt?: boolean }> = {
+  newProject: { key: 'n', alt: true },
+  openProject: { key: 'o', mod: true },
+  saveProject: { key: 's', mod: true },
+  openModel: { key: 'o', mod: true, shift: true },
+  export: { key: 'e', mod: true },
+  preferences: { key: ',', mod: true },
+  addImage: { key: 'i' },
+  addText: { key: 't' },
+  resetView: { key: '0' },
+  fullColor: { key: 'c' },
+  printPreview: { key: 'p' },
+}
+
+const commandKey = (id: MenuCommand, desktop: boolean) =>
+  id === 'newProject' && desktop ? { key: 'n', mod: true } : COMMAND_KEYS[id]
 
 export function isMacPlatform(platform: string): boolean {
   return /Mac|iPhone|iPad/.test(platform)
@@ -23,7 +74,7 @@ export function isMacPlatform(platform: string): boolean {
  * Redo answers to both Mod+Shift+Z and Mod+Y, but each platform shows its
  * usual one: ⌘Y opens History in Chrome on a Mac, so the Mac shows ⇧⌘Z.
  */
-export function shortcutLabel(id: ShortcutId, mac: boolean): string {
+export function shortcutLabel(id: ShortcutId, mac: boolean, desktop = false): string {
   const mod = (key: string) => (mac ? `⌘${key}` : `Ctrl+${key}`)
   switch (id) {
     case 'undo':
@@ -43,12 +94,58 @@ export function shortcutLabel(id: ShortcutId, mac: boolean): string {
       return 'R'
     case 'help':
       return '?'
+    default: {
+      // Mac order: ⌥ ⇧ ⌘, then the key.
+      const k = commandKey(id, desktop)
+      const key = k.key.toUpperCase()
+      if (mac) return `${k.alt ? '⌥' : ''}${k.shift ? '⇧' : ''}${k.mod ? '⌘' : ''}${key}`
+      return `${k.mod ? 'Ctrl+' : ''}${k.alt ? 'Alt+' : ''}${k.shift ? 'Shift+' : ''}${key}`
+    }
   }
+}
+
+export type KeyPress = Pick<
+  KeyboardEvent,
+  'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
+>
+
+export type MenuKey = { menu: string } | { command: MenuCommand }
+
+/**
+ * The menu or menu command a key press asks for, or null. Numpad keys move
+ * the view, so they never match.
+ */
+export function matchMenuKey(e: KeyPress, mac: boolean, desktop: boolean): MenuKey | null {
+  if (e.code.startsWith('Numpad')) return null
+  const mod = mac ? e.metaKey : e.ctrlKey
+  // The other platform's modifier is never part of a key here. This also
+  // leaves AltGr alone, which arrives as Ctrl+Alt.
+  if (mac ? e.ctrlKey : e.metaKey) return null
+  // ⌥ types another character on a Mac (⌥F is ƒ), so read the physical key.
+  const physical = /^Key([A-Z])$/.exec(e.code)?.[1]
+  const typed = /^[a-z0-9,]$/i.test(e.key) ? e.key : (physical ?? e.key)
+  const key = (e.altKey && mac ? (physical ?? typed) : typed).toLowerCase()
+
+  // The desktop app has the operating system's menu bar, which opens itself.
+  if (e.altKey && !mod && !e.shiftKey && !desktop) {
+    const menu = Object.keys(MENU_LETTERS).find((id) => MENU_LETTERS[id].toLowerCase() === key)
+    if (menu) return { menu }
+  }
+  for (const command of Object.keys(COMMAND_KEYS) as MenuCommand[]) {
+    const k = commandKey(command, desktop)
+    if (k.key === key && !!k.mod === mod && !!k.alt === e.altKey && !!k.shift === e.shiftKey) {
+      return { command }
+    }
+  }
+  return null
 }
 
 /** The running browser's labels. */
 export const IS_MAC = typeof navigator !== 'undefined' && isMacPlatform(navigator.platform)
 
+/** True inside the desktop app (its preload script sets this). */
+export const IS_DESKTOP = typeof window !== 'undefined' && 'spoolmarkDesktop' in window
+
 export function shortcut(id: ShortcutId): string {
-  return shortcutLabel(id, IS_MAC)
+  return shortcutLabel(id, IS_MAC, IS_DESKTOP)
 }

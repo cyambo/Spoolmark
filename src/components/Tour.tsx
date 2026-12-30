@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { IS_DESKTOP, IS_MAC, shortcut } from '../lib/shortcuts'
 import { markTourSeen } from '../lib/tourSeen'
 
 interface Step {
@@ -20,19 +21,40 @@ const STEPS: Step[] = [
     ),
   },
   {
+    target: '.menubar',
+    title: 'The menus',
+    body: (
+      <>
+        <p>
+          <strong>File</strong>, <strong>Edit</strong>, <strong>Stickers</strong>,{' '}
+          <strong>View</strong>, <strong>Printer</strong>, <strong>Filaments</strong> and{' '}
+          <strong>Help</strong> hold every command. Undo and Redo are in <strong>Edit</strong>, and{' '}
+          <strong>Full color</strong> in <strong>View</strong> shows the stickers in their own
+          colors instead of the filament preview.
+        </p>
+        <p>
+          {IS_DESKTOP ? (
+            'They are in your system’s menu bar. '
+          ) : (
+            <>
+              Press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu’s letter to open it.{' '}
+            </>
+          )}
+          A command’s key is shown beside it.
+        </p>
+      </>
+    ),
+  },
+  {
     target: '[data-panel="model"]',
     title: 'Open a model',
     body: (
       <p>
-        Choose <strong>Open model…</strong> in the <strong>File</strong> menu, or drop the file onto
-        the 3D view. This panel then shows its name, and <strong>Size (mm)</strong> resizes it: the
-        nozzle doesn't shrink, so size changes how stickers print; type a <strong>W</strong>,{' '}
-        <strong>D</strong> or <strong>H</strong>, step it with ▲ ▼, or click the number for a
-        slider. <strong>Orientation</strong> sets which way up it prints. When your stickers are on,{' '}
-        <strong>Export…</strong> in <strong>File</strong> downloads a 3MF for your slicer or a
-        full-color GLB. Your work is kept in this browser as you go; <strong>Save project</strong> and{' '}
-        <strong>Open project…</strong> in File give you a file to keep or share.{' '}
-        <strong>Examples…</strong> in <strong>Help</strong> opens real prints to compare with their 3D preview.
+        Choose <strong>Open model…</strong> in <strong>File</strong> (
+        <kbd>{shortcut('openModel')}</kbd>), or drop the file onto the 3D view. Here you can resize
+        it under <strong>Size (mm)</strong> and set which way up it prints under{' '}
+        <strong>Orientation</strong>. <strong>Examples…</strong> in <strong>Help</strong> opens real
+        prints to try.
       </p>
     ),
   },
@@ -41,13 +63,9 @@ const STEPS: Step[] = [
     title: 'The 3D view',
     body: (
       <p>
-        Drag to turn the model, scroll to zoom and right-drag to pan. The{' '}
-        <strong>Controls</strong> box (bottom right, click to open) lists every mouse, scroll and numpad control,
-        the view cube (bottom left) jumps to a view, the axes (top right) show X, Y and Z. At the top left are the <strong>File</strong>,{' '}
-        <strong>Edit</strong>, <strong>View</strong> and <strong>Help</strong> menus: Undo and Redo
-        are in Edit, <strong>Full color</strong> in View switches the stickers between the
-        filament preview and their own colors, and <strong>Preferences…</strong> in File sets the
-        slicers you use and whether Google Fonts may load. Click a sticker on the model to select it, then drag it to move it.
+        Drag to turn the model, scroll to zoom and right-drag to pan. The view cube (bottom left)
+        jumps to a view, the axes (top right) show X, Y and Z, and <strong>Controls</strong> (bottom
+        right) lists every mouse and key control.
       </p>
     ),
   },
@@ -56,12 +74,9 @@ const STEPS: Step[] = [
     title: 'Your printer',
     body: (
       <p>
-        This shows your printer, slicer, nozzle and <strong>Layer height</strong>. Click any of
-        them to pick your printer (it picks its maker's slicer, or Orca; hide slicers you don't
-        use in Preferences), how it's fed under <strong>Filament setup</strong> (an AMS, MMU3 and
-        so on), or <strong>Add custom printer</strong> if yours isn't listed. The 3D view draws its
-        bed and build volume under the model. The <strong>Printer</strong> menu switches between
-        saved printers. Click any panel's heading to collapse it.
+        Click the printer, slicer, nozzle or <strong>Layer height</strong> to change them. The 3D
+        view draws your printer’s bed and build volume. The <strong>Printer</strong> menu switches
+        between saved printers. Click any panel’s heading to collapse it.
       </p>
     ),
   },
@@ -71,16 +86,10 @@ const STEPS: Step[] = [
     body: (
       <p>
         Do this before adding stickers: set these to the spools you have and choose the{' '}
-        <strong>object filament</strong> the model prints in. Sticker colors are mixed from these
-        filaments, so the preview only looks like your print once they match (until then a note
-        here and in the Stickers panel reminds you). The panel shows how many your
-        printer's <strong>Filament setup</strong> holds. <strong>Add filament…</strong> adds a spool by hand or from a TD-1 or tag scan, and the <strong>Filaments</strong> menu has the rest. Click <strong>☆</strong> to keep a spool
-        in <strong>My filaments</strong> and add it to any project later: that menu's{' '}
-        <strong>Export filaments…</strong> and <strong>Import filaments…</strong> move your spools to
-        another browser or share them as a file, <strong>Manage My filaments…</strong> opens them as
-        a table to sort and edit, and <strong>Suggest My Filaments…</strong> picks the spools that
-        suit your stickers. A filament that nothing prints with is tagged{' '}
-        <strong>Not used</strong>, so you can free its slot.
+        <strong>Object filament</strong> the model prints in. Sticker colors are mixed from them.{' '}
+        <strong>Add filament…</strong> adds a spool by hand or from a TD-1 or tag scan, and{' '}
+        <strong>☆</strong> keeps one in <strong>My filaments</strong> for other projects. The{' '}
+        <strong>Filaments</strong> menu manages, imports, exports and suggests spools.
       </p>
     ),
   },
@@ -89,19 +98,43 @@ const STEPS: Step[] = [
     title: 'Add stickers',
     body: (
       <p>
-        Once a model is open, <strong>Add sticker image</strong> or <strong>Add text sticker</strong>
-        {' '}(also in the <strong>Stickers</strong> menu). An image opens <strong>Choose colors</strong> first: pick how it prints side by side
-        (<strong>Add filament…</strong> there adds one from My filaments, FilamentColors, a TD-1
-        or tag scan, or by hand),
-        then <strong>Place sticker</strong>. Click the model to stamp it; keep clicking for more
-        copies and press <kbd>Esc</kbd> when done. Select a sticker to move, duplicate, size
-        (<strong>W</strong> and <strong>H</strong>, with a padlock to lock the aspect) and turn it
-        in the bar under the menus.{' '}
-        <strong>Color</strong> on its row sets its colors and <strong>Edit</strong> its name,
-        surface, height and image. <strong>Edit image…</strong> there crops,
-        turns and flips the picture, starts from a preset look, drops a background color and
-        sets Exposure, Contrast, Saturation and more, with the result shown before you
-        press <strong>Done</strong>.
+        With a model open, press <strong>Add sticker image</strong> or{' '}
+        <strong>Add text sticker</strong> (also in the <strong>Stickers</strong> menu). For an image,{' '}
+        <strong>Choose colors</strong> shows how it can print; then press{' '}
+        <strong>Place sticker</strong>. Click the model to stamp it, as many times as you like, and
+        press <kbd>Esc</kbd> when done.
+      </p>
+    ),
+  },
+  {
+    target: '[data-panel="stickers"]',
+    title: 'Adjust a sticker',
+    body: (
+      <>
+        <p>
+          Select a sticker to get a bar under the menus with <strong>Move</strong>,{' '}
+          <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, and rotation. You
+          can also drag it on the model.
+        </p>
+        <p>
+          Its row here has <strong>▲ ▼</strong> to change the print stack, <strong>Hide</strong>,{' '}
+          <strong>Lock</strong>, <strong>Delete</strong>, <strong>Color</strong> for its colors and{' '}
+          <strong>Edit</strong> for its name, surface, height and image. <strong>Place</strong>, under
+          the list, nudges and centers it.
+        </p>
+      </>
+    ),
+  },
+  {
+    target: '.menubar',
+    title: 'Export and save',
+    body: (
+      <p>
+        <strong>Export…</strong> in <strong>File</strong> (<kbd>{shortcut('export')}</kbd>)
+        downloads a 3MF for your slicer or a full-color GLB. Your work is kept in this browser as
+        you go; <strong>Save project</strong> (<kbd>{shortcut('saveProject')}</kbd>) gives you a
+        file to keep or share. <strong>Back up all settings</strong> saves your preferences,
+        printers and filaments.
       </p>
     ),
   },
@@ -111,14 +144,8 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
-        next to each heading opens help on just that part. Status messages are in{' '}
-        <strong>System…</strong> in the <strong>Help</strong> menu; the theme is in
-        the <strong>View</strong> menu and <strong>Reset Spoolmark…</strong> in{' '}
-        <strong>File</strong>. To see this tour again,
-        press <strong>Take the tour</strong> in Help or the <strong>Help</strong> menu;{' '}
-        <strong>Set up</strong> there goes through the printer, filaments and fonts.{' '}
-        <strong>Back up all settings</strong> in File saves everything Spoolmark keeps in this
-        browser to one file, and <strong>Restore settings…</strong> puts it back on another.
+        next to each heading opens help on just that part. To see this tour again, press{' '}
+        <strong>Take the tour</strong> in the <strong>Help</strong> menu.
       </p>
     ),
   },

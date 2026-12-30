@@ -913,3 +913,27 @@ test('Cancel puts back what a window changed', async ({ page }) => {
   await expect(rows).toHaveCount(count)
   expect(errors).toEqual([])
 })
+
+test('keys open the menus and run their commands', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  await page.keyboard.press('Escape')
+
+  // Alt and the letter opens a menu; Alt+H is Help, not "hide sticker".
+  await page.keyboard.press('Alt+h')
+  await expect(page.getByRole('menu', { name: 'Help' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible()
+  await page.keyboard.press('Alt+f')
+  const file = page.getByRole('menu', { name: 'File' })
+  await expect(file.getByRole('menuitem', { name: /^Save project/ })).toContainText(/(Ctrl\+|⌘)S/)
+
+  // A command's key works with a menu open, and closes it.
+  const download = page.waitForEvent('download')
+  await page.keyboard.press('ControlOrMeta+s')
+  expect((await download).suggestedFilename()).toMatch(/\.spoolmark$/)
+  await expect(file).toBeHidden()
+
+  await page.keyboard.press('t')
+  await expect(page.getByRole('dialog', { name: 'Add text sticker' })).toBeVisible()
+})

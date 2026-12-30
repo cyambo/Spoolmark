@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
 - The Filaments, Printer and **Group stickers** windows and the sticker **Color** and **Edit** views have a **Cancel** button that undoes what you changed there. **Export…** and **System…** have one that closes them.
 - A selected sticker's **Move**, **Duplicate**, **W** / **H** and rotation are in a bar under the menus. [#241] [#242]
 - **Delete** is on each sticker row; the **Delete sticker**, **Delete all** and **Clear all stickers** buttons are gone (**Clear all** is in the **Stickers** menu). [#241]
@@ -16,6 +17,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- Keys for the menus (Alt, or ⌥ on a Mac, and the menu's letter) and for their main commands, such as ⌘/Ctrl+S to **Save project** and ⌘/Ctrl+E for **Export…**. Each is shown beside its command, written for your platform.
 - A **Stickers** menu: **Add image…**, **Add text…**, **Group…** (a window to group and ungroup stickers that share an image) and **Clear all**. [#239]
 - **Export…** in the File menu opens the color change estimate and downloads in a window. [#233]
 - A **Printer** menu: saved printers, **Save current…**, **Select printer model…**, **Create custom printer…**, **Nozzle size**, **Slicer** and **Layer height…**. [#232]

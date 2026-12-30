@@ -21,6 +21,8 @@ import {
 import { ExportDialog } from './components/ExportDialog'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
+import { isTextEntry } from './components/keyTargets'
+import { IS_MAC, matchMenuKey } from './lib/shortcuts'
 import { StickerBar } from './components/StickerBar'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
@@ -140,13 +142,6 @@ function useSidebarWidths() {
   const reset = useCallback((side: Side) => setWidth(side, SIDEBAR_DEFAULTS[side]), [setWidth])
 
   return { widths, startDrag, onHandleKey, reset }
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
-  return target.isContentEditable
 }
 
 /** Arrow key → direction across the sticker: [right, up]. */
@@ -333,13 +328,16 @@ export default function App() {
   // (useAppStore returns a new object every render, so with `store` as an
   // effect dependency the listener was removed and re-added on every render.)
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (isEditableTarget(e.target)) return
+    if (isTextEntry(e.target)) return
     // An open menu owns its keys: Delete or H there must not edit the sticker.
     if (e.target instanceof Element && e.target.closest('[role="menu"]')) return
     // A modal (help, imported filament) owns the keyboard while it is open.
     if (document.querySelector('dialog[open]')) return
     // Numpad keys move the 3D view (ModelRotator), like Blender; Numpad Enter still merges.
     if (e.code.startsWith('Numpad') && e.code !== 'NumpadEnter') return
+    // Menu keys (Alt+H opens Help) are the menus', not sticker keys. That is so
+    // in the desktop app too, where the operating system's menu bar takes them.
+    if (matchMenuKey(e, IS_MAC, false)) return
     const mod = e.metaKey || e.ctrlKey
     if (e.key === '?' && !mod) {
       e.preventDefault()
@@ -472,7 +470,7 @@ export default function App() {
 
   // A pasted image (a screenshot, "Copy image") is added like a dropped one.
   const onPaste = useEffectEvent((e: ClipboardEvent) => {
-    if (isEditableTarget(e.target) || document.querySelector('dialog[open]')) return
+    if (isTextEntry(e.target) || document.querySelector('dialog[open]')) return
     const file = [...(e.clipboardData?.files ?? [])].find(isStickerImage)
     if (!file) return
     e.preventDefault()

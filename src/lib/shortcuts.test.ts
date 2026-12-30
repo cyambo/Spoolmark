@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { isMacPlatform, shortcutLabel } from './shortcuts'
+import { isMacPlatform, matchMenuKey, menuKeyLabel, shortcutLabel, type KeyPress } from './shortcuts'
 
 assert.equal(isMacPlatform('MacIntel'), true)
 assert.equal(isMacPlatform('iPad'), true)
@@ -25,5 +25,48 @@ for (const mac of [true, false]) {
   assert.equal(shortcutLabel('reposition', mac), 'R')
   assert.equal(shortcutLabel('help', mac), '?')
 }
+
+// Menu commands, written each platform's way.
+assert.equal(shortcutLabel('saveProject', true), '⌘S')
+assert.equal(shortcutLabel('saveProject', false), 'Ctrl+S')
+assert.equal(shortcutLabel('openModel', true), '⇧⌘O')
+assert.equal(shortcutLabel('openModel', false), 'Ctrl+Shift+O')
+assert.equal(shortcutLabel('newProject', true), '⌥N')
+assert.equal(shortcutLabel('newProject', false), 'Alt+N')
+assert.equal(shortcutLabel('newProject', true, true), '⌘N', 'the desktop app may take ⌘N')
+assert.equal(menuKeyLabel('file', true), '⌥F')
+assert.equal(menuKeyLabel('filaments', false), 'Alt+L')
+
+const press = (key: string, code: string, mods: Partial<KeyPress> = {}): KeyPress => ({
+  key,
+  code,
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...mods,
+})
+
+// ⌘ on a Mac and Ctrl elsewhere, never the other one.
+assert.deepEqual(matchMenuKey(press('s', 'KeyS', { metaKey: true }), true, false), { command: 'saveProject' })
+assert.deepEqual(matchMenuKey(press('s', 'KeyS', { ctrlKey: true }), false, false), { command: 'saveProject' })
+assert.equal(matchMenuKey(press('s', 'KeyS', { ctrlKey: true }), true, false), null)
+assert.equal(matchMenuKey(press('s', 'KeyS', { metaKey: true }), false, false), null)
+assert.deepEqual(matchMenuKey(press('O', 'KeyO', { ctrlKey: true, shiftKey: true }), false, false), {
+  command: 'openModel',
+})
+// ⌥F types ƒ on a Mac; ⌥E and ⌥N are dead keys.
+assert.deepEqual(matchMenuKey(press('ƒ', 'KeyF', { altKey: true }), true, false), { menu: 'file' })
+assert.deepEqual(matchMenuKey(press('Dead', 'KeyE', { altKey: true }), true, false), { menu: 'edit' })
+assert.deepEqual(matchMenuKey(press('Dead', 'KeyN', { altKey: true }), true, false), { command: 'newProject' })
+assert.deepEqual(matchMenuKey(press('h', 'KeyH', { altKey: true }), false, false), { menu: 'help' })
+// The desktop app's own menu bar opens itself.
+assert.equal(matchMenuKey(press('f', 'KeyF', { altKey: true }), false, true), null)
+assert.deepEqual(matchMenuKey(press('n', 'KeyN', { ctrlKey: true }), false, true), { command: 'newProject' })
+// AltGr, the numpad and the sticker keys are left alone.
+assert.equal(matchMenuKey(press('e', 'KeyE', { ctrlKey: true, altKey: true }), false, false), null)
+assert.equal(matchMenuKey(press('0', 'Numpad0'), false, false), null)
+assert.equal(matchMenuKey(press('h', 'KeyH'), false, false), null)
+assert.deepEqual(matchMenuKey(press('i', 'KeyI'), false, false), { command: 'addImage' })
 
 console.log('shortcuts: ok')
