@@ -242,9 +242,6 @@ body,
 }
 
 .axis-gizmo {
-  position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
   width: 108px;
   height: 108px;
   pointer-events: none;
@@ -1737,12 +1734,6 @@ input[type='color'] {
     margin: 0.6rem 0.9rem;
   }
 
-  /* A phone's width fits the four menus on one row beside the gizmo's axes,
-     which don't fill their box. */
-  .viewer-top {
-    right: 6rem;
-  }
-
   /* The empty view's prompt sits along its bottom, under the logo; the view
      cube has nothing to turn yet and would lie under it. */
   .viewer-empty {
@@ -2580,7 +2571,7 @@ input[type='color'] {
   position: absolute;
   top: 1.25rem;
   left: 0.9rem;
-  right: calc(108px + 1.8rem);
+  right: 0.9rem;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -2602,7 +2593,7 @@ input[type='color'] {
   margin-right: 100%;
   width: max-content;
   /* A narrow view wraps it instead of running under the sidebar. */
-  max-width: calc(100% + 108px + 0.9rem);
+  max-width: 100%;
   flex-wrap: wrap;
   display: flex;
   flex-direction: row;
@@ -2676,11 +2667,15 @@ input[type='color'] {
   text-align: center;
 }
 
-/* In a narrower window the pill would reach the axis gizmo: start it below. */
-@media (max-width: 1360px) {
-  .viewer-top > .sticker-bar {
-    margin-top: 2.25rem;
-  }
+/* On its own line at the right, and at the same height with or without the
+   sticker bar above it, so selecting a sticker doesn't move it. */
+.viewer-top > .axis-gizmo {
+  margin-left: calc(100% - 108px);
+  pointer-events: none;
+}
+
+.viewer-top:not(:has(.sticker-bar)) > .axis-gizmo {
+  margin-top: 2.75rem;
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {
@@ -2707,7 +2702,7 @@ input[type='color'] {
 /* Menu bar: each title is its own pill, like the toolbar buttons. */
 .menubar {
   display: flex;
-  /* Onto a second row rather than over the axis gizmo in a narrow view. */
+  /* Onto a second row in a narrow view. */
   flex-wrap: wrap;
   /* Tight enough, with the titles below, for one row in a 1280 px window. */
   gap: 0.2rem;

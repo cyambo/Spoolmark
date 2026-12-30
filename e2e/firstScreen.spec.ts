@@ -29,11 +29,13 @@ test('the demo note sits low in the view, clear of the logo and the gizmo', asyn
   expect(note.bottom).toBeLessThanOrEqual((await box(page.locator('.view-controls'))).top)
 })
 
-test('the menus wrap rather than cover the axis gizmo', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 700 })
+test('the axis gizmo sits below the menus, however they wrap', async ({ page }) => {
   await openApp(page)
-  const menus = await box(page.locator('.menubar'))
-  expect(menus.right).toBeLessThanOrEqual((await box(page.locator('.axis-gizmo'))).left)
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 700 })
+    const menus = await box(page.locator('.menubar'))
+    expect((await box(page.locator('.axis-gizmo'))).top).toBeGreaterThanOrEqual(menus.bottom)
+  }
 })
 
 test('on a phone the demo button stays in the view and the note goes under it', async ({ page }) => {
