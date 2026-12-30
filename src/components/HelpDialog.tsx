@@ -296,10 +296,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Click a face, edge or corner of the <strong>view cube</strong> (bottom left) to jump to
-            that view.
-          </li>
-          <li>
-            The <strong>axes</strong> at the top right turn with the model and show its X (red), Y
+            that view, or drag the cube to turn the model. The axes on it show the model's X (red), Y
             (green) and Z (blue) directions. For STL and 3MF files these are the printer's axes,
             with Z pointing up from the bed.
           </li>
