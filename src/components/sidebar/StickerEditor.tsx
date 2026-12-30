@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
@@ -42,6 +42,7 @@ import type { TagScan } from './tagScanActions'
 import { TextStickerForm } from './TextStickerForm'
 import {
   CommitNumber,
+  HelpLink,
   More,
   Reason,
   RotationControl,
@@ -63,6 +64,7 @@ import {
 import { groupCandidates } from '../../lib/stickerGroups'
 import { describeAdjust, isNeutralAdjust } from '../../lib/imageAdjust'
 import { EditImageDialog, LazyPart } from '../lazyParts'
+import { onDialogClosed } from '../onDialogClosed'
 import { useFarColors } from '../../hooks/useFarColors'
 import { FarColorsNote } from './FarColorsNote'
 import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
@@ -78,35 +80,26 @@ function effectiveCellMm(sticker: { width: number; height: number; cellMm?: numb
   return Math.max(sticker.width / gridW, sticker.height / gridH)
 }
 
-/** The selected sticker's settings, in the order you work: place, surface, height, color, image. */
+/**
+ * The selected sticker's place on the model, under the list. Its color and its
+ * surface, height and image are in windows opened from its row.
+ */
 export function StickerEditor({
   store,
   sticker,
-  geometry,
-  objectFilament,
   check,
   copies,
-  td1,
-  tags,
   onHelp,
 }: {
   store: AppStore
   sticker: Sticker
-  geometry: THREE.BufferGeometry | null
-  objectFilament: Filament | null
   check: StickerCheck | null
   /** Copies in the sticker's group (1 when on its own). */
   copies: number
-  /** The app's TD-1 scanner, for Change color… */
-  td1: Td1Scan
-  /** The app's NFC tag scanner, for Change color… */
-  tags: TagScan
   onHelp: OpenHelp
 }) {
   const locked = !!sticker.locked
   const id = sticker.id
-  const record = () => store.checkpointHistory()
-  const update = (patch: Partial<Sticker>) => store.updateSticker(id, patch)
 
   return (
     <div className="sticker-editor">
@@ -132,14 +125,6 @@ export function StickerEditor({
         </div>
       )}
       {!locked && <GroupWithBar store={store} sticker={sticker} />}
-      <label>
-        Name
-        <input
-          value={sticker.name}
-          onFocus={record}
-          onChange={(e) => update({ name: e.target.value })}
-        />
-      </label>
       <div className="mode-row">
         <button
           type="button"
@@ -170,19 +155,6 @@ export function StickerEditor({
 
       <fieldset className="plain-fieldset" disabled={locked}>
         <PlaceSection store={store} sticker={sticker} onHelp={onHelp} />
-        <SurfaceSection store={store} sticker={sticker} geometry={geometry} onHelp={onHelp} />
-        <HeightSection store={store} sticker={sticker} check={check} onHelp={onHelp} />
-        <ColourSection
-          store={store}
-          sticker={sticker}
-          geometry={geometry}
-          objectFilament={objectFilament}
-          check={check}
-          td1={td1}
-          tags={tags}
-          onHelp={onHelp}
-        />
-        <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
 
         <button
           type="button"
@@ -194,6 +166,137 @@ export function StickerEditor({
         </button>
       </fieldset>
     </div>
+  )
+}
+
+/** Which of a sticker row's windows is open. */
+export type StickerSettings = 'color' | 'edit'
+
+/**
+ * The window a sticker row's Color or Edit button opens. It sits to one side
+ * with the view clear behind it, so changes can be seen on the model.
+ */
+export function StickerSettingsWindow({
+  kind,
+  store,
+  sticker,
+  geometry,
+  objectFilament,
+  check,
+  copies,
+  td1,
+  tags,
+  onHelp,
+  onClose,
+}: {
+  kind: StickerSettings
+  store: AppStore
+  sticker: Sticker
+  geometry: THREE.BufferGeometry | null
+  objectFilament: Filament | null
+  check: StickerCheck | null
+  copies: number
+  /** The app's TD-1 scanner, for Change color… */
+  td1: Td1Scan
+  /** The app's NFC tag scanner, for Change color… */
+  tags: TagScan
+  onHelp: OpenHelp
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal()
+  }, [])
+  const title = kind === 'color' ? 'Color' : 'Edit sticker'
+  return (
+    <dialog
+      ref={ref}
+      className="import-dialog sticker-settings-dialog"
+      aria-labelledby="sticker-settings-title"
+      onClose={onDialogClosed(onClose)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="filament-window-body sticker-editor">
+        <div className="colour-pick-head">
+          <h2 id="sticker-settings-title">{title}</h2>
+          {kind === 'color' && <HelpLink topic="color" onHelp={onHelp} label="Color" />}
+        </div>
+        <span className="meta">
+          {sticker.name}
+          {copies > 1 ? ` — group of ${copies}: edits apply to every copy.` : ''}
+        </span>
+        {kind === 'color' ? (
+          <ColourSection
+            store={store}
+            sticker={sticker}
+            geometry={geometry}
+            objectFilament={objectFilament}
+            check={check}
+            td1={td1}
+            tags={tags}
+            onHelp={onHelp}
+          />
+        ) : (
+          <>
+            <label>
+              Name
+              <input
+                value={sticker.name}
+                disabled={!!sticker.locked}
+                onFocus={() => store.checkpointHistory()}
+                onChange={(e) => store.updateSticker(sticker.id, { name: e.target.value })}
+              />
+            </label>
+            <EditGroup title="Surface" help="surface" onHelp={onHelp}>
+              <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
+            </EditGroup>
+            <EditGroup title="Height" help="height" onHelp={onHelp}>
+              <HeightSection store={store} sticker={sticker} check={check} />
+            </EditGroup>
+            <EditGroup title={sticker.text ? 'Text' : 'Image'} help="image" onHelp={onHelp}>
+              <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
+            </EditGroup>
+          </>
+        )}
+        {/* Under the controls: a long list of warnings would push them out of sight. */}
+        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
+        {store.status && (
+          <p className="meta" role="status">
+            {store.status}
+          </p>
+        )}
+        <div className="colour-pick-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+/** A titled part of the Edit window. */
+function EditGroup({
+  title,
+  help,
+  onHelp,
+  children,
+}: {
+  title: string
+  help: 'surface' | 'height' | 'image'
+  onHelp: OpenHelp
+  children: ReactNode
+}) {
+  return (
+    <section className="edit-group" aria-label={title}>
+      <div className="colour-pick-head">
+        <h3>{title}</h3>
+        <HelpLink topic={help} onHelp={onHelp} label={title} />
+      </div>
+      {children}
+    </section>
   )
 }
 
@@ -340,12 +443,10 @@ function SurfaceSection({
   store,
   sticker,
   geometry,
-  onHelp,
 }: {
   store: AppStore
   sticker: Sticker
   geometry: THREE.BufferGeometry | null
-  onHelp: OpenHelp
 }) {
   const mapping = sticker.mapping ?? 'project'
   const wrap = mapping === 'wrap'
@@ -365,7 +466,7 @@ function SurfaceSection({
   const canCutBack = wrapBackSides.length > 0 || !!sticker.noWrapBack
 
   return (
-    <Section id="surface" title="Surface" help="surface" onHelp={onHelp}>
+    <>
       <div className="mode-row" role="group" aria-label="How the sticker goes on">
         {(
           [
@@ -434,7 +535,7 @@ function SurfaceSection({
           note="Where the surface turns further than this from the sticker's direction, it stops."
         />
       )}
-    </Section>
+    </>
   )
 }
 
@@ -442,12 +543,10 @@ function HeightSection({
   store,
   sticker,
   check,
-  onHelp,
 }: {
   store: AppStore
   sticker: Sticker
   check: StickerCheck | null
-  onHelp: OpenHelp
 }) {
   const flush = sticker.mode === 'inset'
   const record = () => store.checkpointHistory()
@@ -459,7 +558,7 @@ function HeightSection({
       ? 'Nothing under this sticker: it only matters where it lies over a lower sticker.'
       : null
   return (
-    <Section id="height" title="Height" help="height" onHelp={onHelp}>
+    <>
       <input
         ref={mapInput}
         type="file"
@@ -667,7 +766,7 @@ function HeightSection({
         </div>
         {levelTopReason && <Reason>{levelTopReason}</Reason>}
       </More>
-    </Section>
+    </>
   )
 }
 
@@ -707,7 +806,7 @@ function ColourSection({
   const far = useFarColors(sticker, store.filaments, objectFilament)
   const [suggesting, setSuggesting] = useState(false)
   return (
-    <Section id="colour" title="Color" help="color" onHelp={onHelp}>
+    <>
       <PosterizePreview
         imageDataUrl={sticker.imageDataUrl}
         filaments={store.filaments}
@@ -812,7 +911,7 @@ function ColourSection({
           }
         />
       </More>
-    </Section>
+    </>
   )
 }
 
@@ -831,7 +930,7 @@ function ImageSection({
     store.setStatus(err instanceof Error ? err.message : fallback)
   const isText = !!sticker.text
   return (
-    <Section id="image" title={isText ? 'Text' : 'Image'} help="image" onHelp={onHelp}>
+    <>
       <input
         ref={replaceInput}
         type="file"
@@ -904,48 +1003,43 @@ function ImageSection({
           <EditImageDialog store={store} sticker={sticker} onClose={() => setEditing(false)} onHelp={onHelp} />
         </LazyPart>
       )}
-      <More
-        id="image"
-        names={isText ? 'Drop bg, Drop all white, Flatten, Replace with image' : 'Drop bg, Drop all white, Flatten'}
-      >
-        <div className="mode-row">
+      <div className="mode-row">
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => void store.dropBackgroundOnSelected('edges').catch(report('Drop bg failed'))}
+          title="Make the light background around the image transparent; white inside it stays"
+        >
+          Drop bg
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => void store.dropBackgroundOnSelected('all').catch(report('Drop all white failed'))}
+          title="Make every near-white pixel transparent, including enclosed ones like the inside of an O"
+        >
+          Drop all white
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => void store.flattenColorsOnSelected().catch(report('Flatten failed'))}
+          title="Solid colors with hard edges: removes anti-aliasing, so soft edges don't print as an extra color or a see-through fringe. Best for logos and flat art, not photos."
+        >
+          Flatten
+        </button>
+        {isText && (
           <button
             type="button"
             className="btn ghost"
-            onClick={() => void store.dropBackgroundOnSelected('edges').catch(report('Drop bg failed'))}
-            title="Make the light background around the image transparent; white inside it stays"
+            onClick={() => replaceInput.current?.click()}
+            title="Use an image instead: it stops being a text sticker"
           >
-            Drop bg
+            Replace with image
           </button>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => void store.dropBackgroundOnSelected('all').catch(report('Drop all white failed'))}
-            title="Make every near-white pixel transparent, including enclosed ones like the inside of an O"
-          >
-            Drop all white
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => void store.flattenColorsOnSelected().catch(report('Flatten failed'))}
-            title="Solid colors with hard edges: removes anti-aliasing, so soft edges don't print as an extra color or a see-through fringe. Best for logos and flat art, not photos."
-          >
-            Flatten
-          </button>
-          {isText && (
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => replaceInput.current?.click()}
-              title="Use an image instead: it stops being a text sticker"
-            >
-              Replace with image
-            </button>
-          )}
-        </div>
-      </More>
-    </Section>
+        )}
+      </div>
+    </>
   )
 }
 

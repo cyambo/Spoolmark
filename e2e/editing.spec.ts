@@ -1,7 +1,7 @@
 /** Adding images and moving stickers by drop, paste, buttons and keys. */
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
-import { CHECKER, loadModel, openApp, placeSticker, watchErrors } from './helpers.ts'
+import { CHECKER, loadModel, openApp, placeSticker, watchErrors, openStickerSettings } from './helpers.ts'
 
 const MUG = 'testdata/fixtures/shapes/mug.stl'
 
@@ -75,10 +75,10 @@ test('a color no mix comes close to is named before and after placing', async ({
   await openApp(page)
   await loadModel(page, MUG)
   // Yellow and black, with White, Black and Red loaded.
-  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await page.locator('[aria-label="Stickers"] input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
   await expect(page.locator('dialog[open]').getByTestId('far-colors')).toContainText('yellow')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await placeSticker(page)
-  await page.locator('.sidebar-right').getByRole('button', { name: /^Sticker 1 · bottom/ }).click()
-  await expect(page.locator('.sidebar-right').getByTestId('far-colors')).toContainText('yellow')
+  const color = await openStickerSettings(page, 'Color')
+  await expect(color.getByTestId('far-colors')).toContainText('yellow')
 })

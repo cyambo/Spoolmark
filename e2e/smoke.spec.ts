@@ -18,6 +18,8 @@ import {
   stickerCount,
   watchErrors,
   saveProject,
+  openStickerSettings,
+  closeStickerSettings,
 } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
@@ -29,11 +31,15 @@ test('load, place, edit, undo, export and reopen', async ({ page }) => {
   // Edit: switch to Project, then undo back to Wrap.
   const project = page.getByRole('button', { name: 'Project', exact: true })
   const wrap = page.getByRole('button', { name: 'Wrap', exact: true })
+  await openStickerSettings(page, 'Edit')
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
   await project.click()
   await expect(project).toHaveAttribute('aria-pressed', 'true')
+  await closeStickerSettings(page)
   await menuCommand(page, 'Edit', 'Undo')
+  await openStickerSettings(page, 'Edit')
   await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+  await closeStickerSettings(page)
 
   // 3MF: the model plus at least one sticker part.
   const threeMf = await downloadExport(page, /^Download 3MF for/)
@@ -229,6 +235,7 @@ test('help opens from the keyboard and from a section', async ({ page }) => {
 
   await loadModel(page)
   await placeSticker(page)
+  await openStickerSettings(page, 'Edit')
   await page.getByRole('button', { name: 'Help: Height' }).click()
   await expect(page.locator('.help-content h3')).toContainText('Height')
   expect(errors).toEqual([])
@@ -283,6 +290,7 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   // them on the sticker and its group. Reset adjustments in the sidebar clears them.
   type Probe = { __spoolmark: { getStickers(): { adjust?: Record<string, number>; width: number; height: number }[] } }
   const stickers = () => page.evaluate(() => (globalThis as unknown as Probe).__spoolmark.getStickers())
+  await openStickerSettings(page, 'Edit')
   await page.getByRole('button', { name: 'Edit image…' }).click()
   const edit = page.getByRole('dialog', { name: 'Edit image' })
   await expect(edit).toBeVisible()
@@ -316,6 +324,7 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   await expect
     .poll(async () => (await stickers()).map((s) => Math.round((s.width / s.height) * 100) / 100))
     .toEqual([1.78, 1.78])
+  await closeStickerSettings(page)
   await menuCommand(page, 'Edit', 'Undo')
   await expect.poll(async () => (await stickers()).every((s) => Math.abs(s.width / s.height - 16 / 9) > 0.02)).toBe(true)
 
@@ -345,6 +354,7 @@ test('Edit image turns the picture, sets a preset, saves one and drops a color',
   const stickers = () => page.evaluate(() => (globalThis as unknown as Probe).__spoolmark.getStickers())
   const edit = page.getByRole('dialog', { name: 'Edit image' })
 
+  await openStickerSettings(page, 'Edit')
   // A 16:9 crop, then a quarter turn: the box turns with the picture, so the sticker comes out 9:16.
   await page.getByRole('button', { name: 'Edit image…' }).click()
   await edit.getByRole('tab', { name: 'Crop' }).click()
@@ -594,6 +604,8 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.keyboard.press('Delete')
   expect(await stickerCount(page)).toBe(1)
   await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menu', { name: 'Stickers' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
@@ -835,4 +847,27 @@ test('Orientation in the Model panel turns the print and goes back', async ({ pa
   await row.screenshot({ path: 'test-results/orientation.png' })
   await page.locator('[data-panel="model"]').screenshot({ path: 'test-results/model-panel.png' })
   expect(errors).toEqual([])
+})
+
+test('the Stickers menu adds text, groups copies and clears', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  await menuCommand(page, 'Stickers', 'Add text…')
+  const add = page.getByRole('dialog', { name: 'Add text sticker' })
+  await add.getByRole('textbox').first().fill('Hi')
+  await add.getByRole('button', { name: 'Place text' }).click()
+  await expect(add).toBeHidden()
+  await clickModel(page)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+d')
+
+  await menuCommand(page, 'Stickers', 'Group…')
+  const group = page.getByRole('dialog', { name: 'Group stickers' })
+  await group.getByRole('button', { name: 'Group', exact: true }).click()
+  await group.getByRole('button', { name: /^Ungroup/ }).click()
+  await expect(group.getByRole('checkbox')).toHaveCount(2)
+  await group.getByRole('button', { name: 'Done' }).click()
+
+  await menuCommand(page, 'Stickers', 'Clear all')
+  await expect(page.locator('.sticker-item')).toHaveCount(0)
 })

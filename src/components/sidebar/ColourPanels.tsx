@@ -151,7 +151,7 @@ export function PrintCheckPanel({
       </div>
       <p className="hint">
         Fixes: make the sticker larger, use fewer Mix colors, raise Remove specks or Smoothing, a
-        larger Detail (Color › More), or pin small colors into a neighbor in Colors.
+        larger Detail (Color window › More), or pin small colors into a neighbor in Colors.
       </p>
     </div>
   )

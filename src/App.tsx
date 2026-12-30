@@ -36,6 +36,8 @@ import { Sidebar } from './components/Sidebar'
 import { FilamentManager } from './components/FilamentManager'
 import { FilamentWindows } from './components/FilamentWindows'
 import type { FilamentWindow } from './components/filamentWindow'
+import { StickerWindows } from './components/StickerWindows'
+import type { StickerWindow } from './components/stickerWindow'
 import { ProjectSyncDialog } from './components/ProjectSyncDialog'
 import { useTd1Scan } from './components/sidebar/filamentActions'
 import { useTagScan } from './components/sidebar/tagScanActions'
@@ -212,6 +214,8 @@ export default function App() {
   // The window a Filaments menu item opened, if any.
   const [filamentWindow, setFilamentWindow] = useState<FilamentWindow | null>(null)
   const openAddFilament = useCallback(() => setFilamentWindow('add'), [])
+  // The window a Stickers menu item opened, if any.
+  const [stickerWindow, setStickerWindow] = useState<StickerWindow | null>(null)
   // Anything that needs the model closes it: placing or moving a sticker,
   // picking a face, or another model.
   const needsView = !!(store.placeMode || store.repositionId || store.facePick)
@@ -579,6 +583,7 @@ export default function App() {
             onOpenFilaments={setFilamentWindow}
             onOpenSystem={openSystem}
             onOpenPrinter={setPrinterDialog}
+            onOpenStickers={setStickerWindow}
           />
         }
       />
@@ -597,6 +602,12 @@ export default function App() {
         store={store}
         td1={td1}
         tags={tags}
+        onHelp={openHelp}
+      />
+      <StickerWindows
+        open={stickerWindow}
+        store={store}
+        onClose={() => setStickerWindow(null)}
         onHelp={openHelp}
       />
       <ProjectSyncDialog store={store} />

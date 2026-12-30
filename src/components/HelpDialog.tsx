@@ -124,9 +124,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
               it prints.
             </li>
             <li>
-              Select a sticker to change it. Its settings are in sections, in the order you work:{' '}
-              <strong>Place</strong>, <strong>Surface</strong>, <strong>Height</strong>,{' '}
-              <strong>Color</strong> and <strong>Image</strong> (or <strong>Text</strong>).
+              Select a sticker to move, size and turn it under <strong>Place</strong>. On its row,{' '}
+              <strong>Color</strong> opens its colors and <strong>Edit</strong> its name, surface,
+              height and image.
             </li>
             <li>
               Export with <strong>Export…</strong> in the File menu.
@@ -319,7 +319,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
             stamped at, as it prints on a face that points up (see Layer height under Printer);
-            all three settings stay in the sticker's Color section.{' '}
+            all three settings stay under the sticker's <strong>Color</strong> button.{' '}
             <strong>Add filament…</strong> in the dialog adds a filament without leaving it: type a
             name, color and TD and press <strong>Add</strong>, <strong>Scan with TD-1 (USB)</strong>{' '}
             <strong>Scan tag (USB)</strong>, pick one from <strong>My filaments</strong>, or <strong>Browse FilamentColors…</strong>.
@@ -330,7 +330,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             black), or change the <strong>Object filament</strong>. A note naming colors your
             filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
             means the sticker will print but won't look like the picture: add a filament nearer to
-            them. The sticker's Color section shows the same note. Once My filaments has a spool, the
+            them. The sticker's <strong>Color</strong> window shows the same note. Once My filaments has a spool, the
             note has a <strong>Suggest My Filaments…</strong> button (see My filaments); from Choose
             colors it counts the image you are adding.
           </li>
@@ -353,7 +353,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             keep their own places.
           </li>
           <li>
-            Stickers stack in list order, bottom to top; the ↓ ↑ buttons on a row move it. Where a
+            The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
+            <strong>Add text…</strong>, <strong>Group…</strong> and <strong>Clear all</strong>.{' '}
+            <strong>Group…</strong> opens a window of the stickers that share an image: tick the
+            ones to join and click <strong>Group</strong>, or <strong>Ungroup</strong> a group.{' '}
+            <strong>Clear all</strong> removes every sticker that isn't locked; Undo puts them back.
+          </li>
+          <li>
+            Stickers stack in list order, bottom of the stack first; the ▲ ▼ buttons beside a row
+            move it up and down the list. Where a
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.
           </li>
@@ -363,10 +371,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             it from edits.
           </li>
           <li>
-            Select a sticker to change it. Its settings are in five sections that fold shut: Place,
-            Surface, Height, Color and Image (or Text). Rarer settings are under{' '}
-            <strong>More</strong>, which names what it holds. Spoolmark remembers which sections you
-            leave open.
+            Each row has <strong>Hide</strong>, <strong>Lock</strong>, <strong>Color</strong> and{' '}
+            <strong>Edit</strong>. <strong>Color</strong> opens a window with the sticker's colors.{' '}
+            <strong>Edit</strong> opens one with the name, Surface, Height and Image (or Text). The windows
+            sit to one side so you can watch the model; <strong>Done</strong> closes them. A
+            selected sticker's <strong>Place</strong> settings are under the list. Rarer settings
+            are under <strong>More</strong>, which names what it holds.
           </li>
           <li>
             A setting that does nothing for this sticker is grayed out, with the reason below it.
@@ -626,13 +636,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             sticker as it was.
           </li>
           <li>
-            The sliders keep the image itself, so <strong>Reset adjustments</strong> in the Image
-            section always goes back. Raise Contrast or Vibrance when a faded photo matches to too
+            The sliders keep the image itself, so <strong>Reset adjustments</strong> under Image in the
+            sticker's <strong>Edit</strong> window always goes back. Raise Contrast or Vibrance when a faded photo matches to too
             few colors; lower Saturation for a grayscale print; Warmth and Tint fix a photo taken
             in yellow or green light.
           </li>
           <li>
-            <strong>Drop bg</strong> (under More) makes the light background around the image
+            <strong>Drop bg</strong> makes the light background around the image
             transparent; white inside the artwork, like eyes or highlights, stays.{' '}
             <strong>Drop all white</strong> clears every near-white pixel, including enclosed ones
             such as the inside of an O in white-background text.{' '}
@@ -640,7 +650,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             as an extra color or a see-through fringe. Best for logos and flat art.
           </li>
           <li>
-            Text stickers have a <strong>Text</strong> section instead: change the words, font,
+            Text stickers have <strong>Text</strong> instead of Image: change the words, font,
             color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
             flips, crop, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it

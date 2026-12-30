@@ -7,10 +7,11 @@ import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerRows } from '../lib/stickerGroups'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
+import { addStickerImage, IMAGE_ACCEPT } from './appActions'
 import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
-import { StickerEditor } from './sidebar/StickerEditor'
+import { StickerEditor, StickerSettingsWindow, type StickerSettings } from './sidebar/StickerEditor'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
@@ -181,6 +182,9 @@ function StickersPanel({
 }) {
   const imgInput = useRef<HTMLInputElement>(null)
   const [showTextPanel, setShowTextPanel] = useState(false)
+  const [settings, setSettings] = useState<StickerSettings | null>(null)
+  // Nothing selected (deleted, cleared): there is nothing to set.
+  if (settings && !store.selectedSticker) setSettings(null)
   const build = useMemo(
     () =>
       buildDirectionForStore({
@@ -206,13 +210,6 @@ function StickersPanel({
     ? store.stickers.filter((s) => s.groupId === selectedGroupId).length
     : 1
 
-  const onImage = (file: File | undefined) => {
-    if (!file) return
-    void store
-      .beginPlaceImageFile(file)
-      .catch((err) => store.notify(err instanceof Error ? err.message : 'Could not read image'))
-  }
-
   return (
     <Panel title="Stickers" help="stickers" onHelp={onHelp}>
       {store.filamentsNeedSetup && (
@@ -229,10 +226,10 @@ function StickersPanel({
       <input
         ref={imgInput}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+        accept={IMAGE_ACCEPT}
         hidden
         onChange={(e) => {
-          onImage(e.target.files?.[0])
+          addStickerImage(store, e.target.files?.[0])
           e.target.value = ''
         }}
       />
@@ -282,7 +279,17 @@ function StickersPanel({
         upper shells offset outward. PNG / JPEG / WebP / SVG.
       </p>
       <ul className="sticker-list">
-        {rows.map(({ lead: s, members }, i) => (
+        {rows.map(({ lead: s, members }, i) => {
+          // Clicking a group's row keeps whichever copy was picked in the view.
+          const select = () =>
+            store.setSelectedStickerId(
+              members.some((m) => m.id === store.selectedStickerId) ? store.selectedStickerId : s.id,
+            )
+          const open = (kind: StickerSettings) => {
+            select()
+            setSettings(kind)
+          }
+          return (
           <StickerListItem
             key={s.groupId ?? s.id}
             sticker={s}
@@ -296,17 +303,15 @@ function StickersPanel({
             geometry={geometry}
             nozzleMm={store.nozzleMm}
             build={build}
-            onSelect={() =>
-              // Clicking a group's row keeps whichever copy was picked in the view.
-              store.setSelectedStickerId(
-                members.some((m) => m.id === store.selectedStickerId) ? store.selectedStickerId : s.id,
-              )
-            }
+            onSelect={select}
+            onColor={() => open('color')}
+            onEdit={() => open('edit')}
             onMove={(delta) => store.moveSticker(s.id, delta)}
             onToggleHidden={() => store.setStickerHidden(s.id, !s.hidden)}
             onToggleLocked={() => store.setStickerLocked(s.id, !s.locked)}
           />
-        ))}
+          )
+        })}
       </ul>
 
       {store.stickers.length > 0 && (
@@ -320,6 +325,17 @@ function StickersPanel({
           key={store.selectedSticker.id}
           store={store}
           sticker={store.selectedSticker}
+          check={selectedCheck}
+          copies={selectedCopies}
+          onHelp={onHelp}
+        />
+      )}
+      {settings && store.selectedSticker && (
+        <StickerSettingsWindow
+          key={`${settings}:${store.selectedSticker.id}`}
+          kind={settings}
+          store={store}
+          sticker={store.selectedSticker}
           geometry={geometry}
           objectFilament={objectFilament}
           check={selectedCheck}
@@ -327,6 +343,7 @@ function StickersPanel({
           td1={td1}
           tags={tags}
           onHelp={onHelp}
+          onClose={() => setSettings(null)}
         />
       )}
     </Panel>

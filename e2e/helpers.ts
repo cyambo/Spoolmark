@@ -62,7 +62,7 @@ export async function placeSticker(
   options: { at?: [number, number]; fallback?: [number, number][] } = {},
 ) {
   const [fx, fy] = options.at ?? [0.45, 0.5]
-  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
+  await page.locator('[aria-label="Stickers"] input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
   // Choose colors shows the image at a few Mix colors settings first.
   await page.getByRole('button', { name: 'Place sticker' }).click()
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
@@ -129,6 +129,21 @@ export async function menuCommand(page: Page, menu: string, item: string) {
   await page.getByRole('menuitem', { name: menu, exact: true }).click()
   // An item's name includes its shortcut ("Undo Ctrl+Z"), so match the start.
   await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
+}
+
+/** Open a sticker's Color or Edit window from its row (the first row unless told). */
+export async function openStickerSettings(page: Page, button: 'Color' | 'Edit', nth = 0) {
+  const row = page.locator('.sticker-list > li').nth(nth)
+  await row.getByRole('button', { name: button, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: button === 'Color' ? 'Color' : 'Edit sticker' })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
+/** Close a sticker's Color or Edit window. */
+export async function closeStickerSettings(page: Page) {
+  await page.locator('.sticker-settings-dialog').getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.sticker-settings-dialog')).toHaveCount(0)
 }
 
 /** Open the Printer settings window from the Printer panel. */
