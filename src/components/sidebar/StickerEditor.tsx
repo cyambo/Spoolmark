@@ -227,7 +227,6 @@ export function StickerSettingsWindow({
           {sticker.name}
           {copies > 1 ? ` — group of ${copies}: edits apply to every copy.` : ''}
         </span>
-        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
         {kind === 'color' ? (
           <ColourSection
             store={store}
@@ -261,6 +260,8 @@ export function StickerSettingsWindow({
             </EditGroup>
           </>
         )}
+        {/* Under the controls: a long list of warnings would push them out of sight. */}
+        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
         {store.status && (
           <p className="meta" role="status">
             {store.status}

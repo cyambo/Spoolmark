@@ -1232,12 +1232,12 @@ input[type='color'] {
 }
 
 /* Docked at the side, with the model in sight behind it. */
-.sticker-settings-dialog {
+.import-dialog.sticker-settings-dialog {
   width: min(360px, calc(100vw - 2rem));
   margin-right: 1rem;
 }
 
-.sticker-settings-dialog::backdrop {
+.import-dialog.sticker-settings-dialog::backdrop {
   background: transparent;
 }
 
