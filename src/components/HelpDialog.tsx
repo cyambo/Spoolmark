@@ -125,8 +125,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             </li>
             <li>
               Select a sticker to move, size and turn it under <strong>Place</strong>. On its row,{' '}
-              <strong>Color</strong> opens its colors and <strong>Edit</strong> its surface, height
-              and image.
+              <strong>Color</strong> opens its colors and <strong>Edit</strong> its name, surface,
+              height and image.
             </li>
             <li>
               Export with <strong>Export…</strong> in the File menu.
@@ -373,7 +373,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Each row has <strong>Hide</strong>, <strong>Lock</strong>, <strong>Color</strong> and{' '}
             <strong>Edit</strong>. <strong>Color</strong> opens a window with the sticker's colors.{' '}
-            <strong>Edit</strong> opens one with Surface, Height and Image (or Text). The windows
+            <strong>Edit</strong> opens one with the name, Surface, Height and Image (or Text). The windows
             sit to one side so you can watch the model; <strong>Done</strong> closes them. A
             selected sticker's <strong>Place</strong> settings are under the list. Rarer settings
             are under <strong>More</strong>, which names what it holds.

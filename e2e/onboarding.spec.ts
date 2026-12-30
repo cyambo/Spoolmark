@@ -3,7 +3,7 @@
  * setup or tour in the way. The setup and tour open from Help.
  */
 import { expect, test } from '@playwright/test'
-import { menuCommand, openApp, watchErrors } from './helpers.ts'
+import { menuCommand, openApp, watchErrors, openStickerSettings, closeStickerSettings } from './helpers.ts'
 
 /** Dismiss the welcome the way a person who wants to look around does. */
 async function skipWelcome(page: import('@playwright/test').Page) {
@@ -83,8 +83,10 @@ test('the demo has nothing for the print check to flag', async ({ page }) => {
   const fine = page.getByText(/^Print check: fine/)
   for (const [i, name] of ['Spoolmark logo', 'SPOOLMARK'].entries()) {
     await rows.nth(i).click({ position: { x: 100, y: 15 } })
-    await expect(page.locator('.sidebar-right').getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name)
     await expect(fine).toBeVisible()
+    const edit = await openStickerSettings(page, 'Edit', i)
+    await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name)
+    await closeStickerSettings(page)
   }
   await expect(rows.filter({ hasText: 'print check' })).toHaveCount(0)
 })

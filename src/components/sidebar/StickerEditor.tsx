@@ -100,8 +100,6 @@ export function StickerEditor({
 }) {
   const locked = !!sticker.locked
   const id = sticker.id
-  const record = () => store.checkpointHistory()
-  const update = (patch: Partial<Sticker>) => store.updateSticker(id, patch)
 
   return (
     <div className="sticker-editor">
@@ -127,14 +125,6 @@ export function StickerEditor({
         </div>
       )}
       {!locked && <GroupWithBar store={store} sticker={sticker} />}
-      <label>
-        Name
-        <input
-          value={sticker.name}
-          onFocus={record}
-          onChange={(e) => update({ name: e.target.value })}
-        />
-      </label>
       <div className="mode-row">
         <button
           type="button"
@@ -251,6 +241,15 @@ export function StickerSettingsWindow({
           />
         ) : (
           <>
+            <label>
+              Name
+              <input
+                value={sticker.name}
+                disabled={!!sticker.locked}
+                onFocus={() => store.checkpointHistory()}
+                onChange={(e) => store.updateSticker(sticker.id, { name: e.target.value })}
+              />
+            </label>
             <EditGroup title="Surface" help="surface" onHelp={onHelp}>
               <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
             </EditGroup>

@@ -131,9 +131,9 @@ export async function menuCommand(page: Page, menu: string, item: string) {
   await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${item}`) }).click()
 }
 
-/** Open the selected sticker's Color or Edit window from its row. */
-export async function openStickerSettings(page: Page, button: 'Color' | 'Edit') {
-  const row = page.locator('.sticker-list li').filter({ has: page.locator('.sticker-item.active') })
+/** Open a sticker's Color or Edit window from its row (the first row unless told). */
+export async function openStickerSettings(page: Page, button: 'Color' | 'Edit', nth = 0) {
+  const row = page.locator('.sticker-list > li').nth(nth)
   await row.getByRole('button', { name: button, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: button === 'Color' ? 'Color' : 'Edit sticker' })
   await expect(dialog).toBeVisible()
