@@ -7,7 +7,6 @@ import { ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
-import { AxisGizmo } from './AxisGizmo'
 import { EmptySceneLogo } from './EmptySceneLogo'
 import { Chevron } from './sidebar/ui'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
@@ -227,7 +226,7 @@ export function Viewer({
           />
         )}
       </Canvas>
-        <ViewCube group={modelGroup} />
+        <ViewCube group={modelGroup} kind={kind} theme={theme} />
       </ViewerErrorBoundary>
 
       {!modelUrl && (
@@ -259,7 +258,6 @@ export function Viewer({
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
       {menu && <div className="viewer-top">{menu}</div>}
-      <AxisGizmo group={modelGroup} kind={kind} theme={theme} />
     </div>
   )
 }

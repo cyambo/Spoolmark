@@ -8,6 +8,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
 - The sticker row's **Edit** button is **Settings**.
+- The X, Y and Z axes are now on the view cube; the separate axes at the top right are gone.
 - Filament rows are two lines, so more fit, and names get the full width. The object filament is picked from the **Object filament** menu, not by clicking a row's swatch.
 - **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
 - **Group…** and its window are gone: group and ungroup in the selected sticker's bar, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
@@ -22,7 +23,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups. In a narrow window the message goes on a second row. [#248]
 - Pointing at a menu’s name no longer shows its key in a tooltip, which covered the open menu. The keys are listed in **Help** under **Shortcuts**.
 - The print check shows one line for each problem; open a line for the explanation. [#245]
-- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. The axis gizmo stays in the upper right corner, and moves down only when they would cover it. [#245] [#247]
+- The menus and the sticker bar are tighter, so each fits one row in a 1280-pixel-wide window. [#245] [#247]
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
 - Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone. [#245]
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.

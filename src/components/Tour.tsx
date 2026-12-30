@@ -64,7 +64,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         Drag to turn the model, scroll to zoom and right-drag to pan. The view cube (bottom left)
-        jumps to a view, the axes (top right) show X, Y and Z, and <strong>Controls</strong> (bottom
+        jumps to a view and its axes show X, Y and Z, and <strong>Controls</strong> (bottom
         right) lists every mouse and key control.
       </p>
     ),

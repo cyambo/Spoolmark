@@ -233,21 +233,13 @@ body,
 
 .view-cube {
   position: absolute;
-  left: 0.9rem;
-  bottom: 0.9rem;
-  width: 124px;
-  height: 124px;
+  left: 0;
+  bottom: 0;
+  /* Room for the axes, which reach past the cube on every side. */
+  width: 168px;
+  height: 168px;
   touch-action: none;
   user-select: none;
-}
-
-.axis-gizmo {
-  position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
-  width: 108px;
-  height: 108px;
-  pointer-events: none;
 }
 
 .viewer .view-cube canvas {
@@ -301,7 +293,7 @@ body,
   position: absolute;
   right: 0.9rem;
   bottom: 3.75rem;
-  width: min(28rem, calc(100% - 10.75rem));
+  width: min(28rem, calc(100% - 11.5rem));
   pointer-events: auto;
   padding: 0.85rem 1rem 1rem;
   background: var(--panel);
@@ -2555,8 +2547,7 @@ input[type='color'] {
 }
 
 /* Undo / Redo over the 3D view */
-/* The menu pills over the 3D view. Clear of the axis gizmo at the top
-   right; clicks between the pills reach the model. */
+/* The menu pills over the 3D view; clicks between the pills reach the model. */
 .viewer-top {
   position: absolute;
   top: 1.25rem;
@@ -3135,9 +3126,9 @@ details.trouble[open] summary {
 /* A narrow view: the box takes its whole width, above the view cube. */
 @media (max-width: 1150px) {
   .view-controls:not(.collapsed) {
-    bottom: 7.5rem;
+    bottom: 10.5rem;
     max-width: calc(100% - 1.8rem);
-    max-height: calc(100% - 12rem);
+    max-height: calc(100% - 15rem);
   }
 }
 
