@@ -232,6 +232,17 @@ export async function ensureTextStickerFont(options: Pick<TextStickerOptions, 'b
   }
 }
 
+/** A small solid square of `color`, to run through the same matching as a sticker. */
+export function colorSwatchDataUrl(color: string): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 8
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, 8, 8)
+  return canvasToPngDataUrl(canvas)
+}
+
 /** Rasterize typed text to a transparent PNG data URL for sticker placement. */
 export function renderTextSticker(options: TextStickerOptions): string {
   const text = options.text.trim()

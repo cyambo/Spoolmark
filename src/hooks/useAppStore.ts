@@ -192,7 +192,7 @@ export function useAppStore() {
   /** Text and font of the text sticker being placed, or null for an image. */
   const pendingTextRef = useRef<StickerText | null>(null)
   /** Color settings chosen in the color pick for the sticker being placed. */
-  const pendingColoursRef = useRef<ColourPreviewSettings | null>(null)
+  const pendingColoursRef = useRef<Partial<Sticker> | null>(null)
   /** An added image waiting in the color pick (Choose colors), or null. */
   const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
@@ -1676,7 +1676,7 @@ export function useAppStore() {
 
   /** Redraw a text sticker (and its group) from new text, font or color. */
   const updateStickerText = useCallback(
-    async (id: string, text: StickerText, fontFamily: string) => {
+    async (id: string, text: StickerText, fontFamily: string, filamentId: string | null) => {
       const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
@@ -1692,6 +1692,8 @@ export function useAppStore() {
                 ...s,
                 imageDataUrl: dataUrl,
                 text,
+                solidFilamentId: filamentId ?? undefined,
+                colorPins: filamentId ? undefined : s.colorPins,
                 ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
               }
             : s,
@@ -1810,7 +1812,7 @@ export function useAppStore() {
   }, [selectedStickerId, commitStickers])
 
   const beginPlaceTextSticker = useCallback(
-    async (text: StickerText, fontFamily: string) => {
+    async (text: StickerText, fontFamily: string, filamentId: string | null) => {
       const options: TextStickerOptions = {
         text: text.text,
         color: text.color,
@@ -1821,6 +1823,7 @@ export function useAppStore() {
       const dataUrl = renderTextSticker(options)
       beginPlaceSticker(dataUrl)
       pendingTextRef.current = text
+      pendingColoursRef.current = filamentId ? { solidFilamentId: filamentId } : null
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],

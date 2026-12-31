@@ -1983,7 +1983,7 @@ input[type='color'] {
   .sticker-view .text-sticker-panel {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     align-items: start;
     column-gap: 0.55rem;
   }
@@ -1994,7 +1994,7 @@ input[type='color'] {
 
   .sticker-view .text-sticker-panel > .font-part {
     grid-column: 2;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
   }
 }
 
@@ -3214,6 +3214,36 @@ details.trouble[open] summary {
   border-radius: 3px;
   margin-right: 0.3rem;
   vertical-align: -1px;
+}
+
+.text-color,
+.text-color-match {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.text-color {
+  flex-direction: column;
+}
+
+.text-color-match {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.text-color-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.text-color-result img {
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .sticker-color-chips {

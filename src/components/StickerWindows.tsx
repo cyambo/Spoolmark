@@ -24,10 +24,10 @@ export function StickerWindows({
         submitLabel="Add"
         store={store}
         onCancel={onClose}
-        onSubmit={(text, css) => {
+        onSubmit={(text, css, filamentId) => {
           onClose()
           return store
-            .beginPlaceTextSticker(text, css)
+            .beginPlaceTextSticker(text, css, filamentId)
             .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Text failed'))
         }}
       />

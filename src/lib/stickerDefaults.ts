@@ -29,6 +29,9 @@ export function cloneStickers(stickers: Sticker[]): Sticker[] {
   }))
 }
 
+/** How thick a new sticker is raised. */
+export const NEW_STICKER_THICKNESS_MM = 0.4
+
 export function defaultStickerFields(
   imageDataUrl: string,
   name: string,
@@ -47,7 +50,7 @@ export function defaultStickerFields(
     width: 20,
     height: 20,
     mode: 'raise',
-    raiseMm: 0.4,
+    raiseMm: NEW_STICKER_THICKNESS_MM,
     maxColors: Math.min(MAX_MIX_COLORS, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,
