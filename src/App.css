@@ -3048,13 +3048,8 @@ input[type='color'] {
   gap: 0.3rem;
 }
 
-.sticker-bar-position .num-input {
-  box-sizing: border-box;
-  width: 4.6rem;
-  height: 1.75rem;
-  padding: 0 0.3rem 0 0.55rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
+.sticker-bar-position .stepper-wrap {
+  width: 5.4rem;
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {

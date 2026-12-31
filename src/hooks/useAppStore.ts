@@ -1561,8 +1561,8 @@ export function useAppStore() {
   }, [notify])
 
   const placeOn = useCallback(
-    (id: string, patch: Partial<Sticker>, message: string) => {
-      commitStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+    (id: string, patch: Partial<Sticker>, message: string, opts?: { record?: boolean }) => {
+      commitStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)), opts)
       setStatus(message)
     },
     [commitStickers],
@@ -1588,14 +1588,22 @@ export function useAppStore() {
     [movable, placeOn, notify],
   )
 
-  /** Send a sticker to typed coordinates, or the surface nearest them. */
+  /**
+   * Send a sticker to typed coordinates, or the surface nearest them. False when
+   * it stays where it is, so the caller knows no undo step was recorded.
+   */
   const positionSticker = useCallback(
-    (id: string, point: [number, number, number]) => {
+    (id: string, point: [number, number, number], opts?: { record?: boolean }) => {
       const m = movable(id)
-      if (!m) return
+      if (!m) return false
       const to = surfaceMoves.moveStickerTo(m.geometry, m.sticker, point)
-      if (to) placeOn(id, to, 'Sticker moved')
-      else notify('No surface there')
+      if (!to) {
+        notify('No surface there')
+        return false
+      }
+      const before = stickersRef.current
+      placeOn(id, to, 'Sticker moved', opts)
+      return stickersRef.current !== before
     },
     [movable, placeOn, notify],
   )
