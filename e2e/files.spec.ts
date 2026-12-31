@@ -10,7 +10,7 @@ import { zipSync } from 'fflate'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { loadModel, menuCommand, openApp, placeSticker, watchErrors } from './helpers.ts'
+import { loadModel, menuCommand, openApp, placeSticker, watchErrors, saveProject } from './helpers.ts'
 
 const SAMPLES = 'docs/project-format-samples'
 
@@ -80,8 +80,8 @@ test('saving an opened project gives the same file again', async ({ page }) => {
   await placeSticker(page, 2)
   const input = page.locator('input[type=file][accept^=".spoolmark"]')
   const save = async () => {
-    const [download] = await Promise.all([page.waitForEvent('download'), menuCommand(page, 'File', 'Save project')])
-    return fs.readFileSync(await download.path())
+    const file = await saveProject(page)
+    return Buffer.from(file.bytes)
   }
   const first = await save()
   await input.setInputFiles({ name: 'again.spoolmark', mimeType: 'application/vnd.spoolmark+zip', buffer: first })

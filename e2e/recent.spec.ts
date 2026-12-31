@@ -17,7 +17,25 @@ test('a saved project is listed under Open recent and reopens', async ({ page })
   await loadModel(page)
   const download = page.waitForEvent('download')
   await page.keyboard.press('Control+s')
+  const dialog = page.getByRole('dialog', { name: 'Save project' })
+  await expect(dialog.getByRole('textbox', { name: 'Project name' })).toHaveValue('benchy-stickers')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await download
+
+  // Named now, so saving again doesn't ask; Save project as… does.
+  const again = page.waitForEvent('download')
+  await page.keyboard.press('Control+s')
+  expect((await again).suggestedFilename()).toBe('benchy-stickers.spoolmark')
+  // The name survives a reload with the autosave.
+  await expect(page.locator('.sidebar-left')).toContainText('Saved')
+  await page.reload()
+  await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
+  await page.keyboard.press('Control+Shift+S')
+  await expect(dialog.getByRole('textbox', { name: 'Project name' })).toHaveValue('benchy-stickers')
+  await dialog.getByRole('textbox', { name: 'Project name' }).fill('boat')
+  const renamed = page.waitForEvent('download')
+  await page.keyboard.press('Enter')
+  expect((await renamed).suggestedFilename()).toBe('boat.spoolmark')
 
   // A fresh page without the autosave's model: only the recent copy has it.
   await page.getByRole('menuitem', { name: 'File', exact: true }).click()

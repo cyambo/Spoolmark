@@ -135,7 +135,8 @@ const STEPS: Step[] = [
         <strong>Export…</strong> in <strong>File</strong> (<kbd>{shortcut('export')}</kbd>)
         downloads a 3MF for your slicer or a full-color GLB. Your work is kept in this browser as
         you go; <strong>Save project</strong> (<kbd>{shortcut('saveProject')}</kbd>) gives you a
-        file to keep or share. <strong>Back up all settings</strong> saves your preferences,
+        file to keep or share, asking for a name the first time (<strong>Save project as…</strong>{' '}
+        picks another). <strong>Back up all settings</strong> saves your preferences,
         printers and filaments.
       </p>
     ),

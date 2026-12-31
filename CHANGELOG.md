@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Save project** asks for a name the first time and reuses it after that; **Save project as…** in the **File** menu (⌘/Ctrl+Shift+S) saves under another.
 - Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - On flat tops, mixed colors are predicted from the layers your slicer prints: the top one, with what shows through it by TD, instead of an even blend. [#267]

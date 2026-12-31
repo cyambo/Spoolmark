@@ -99,8 +99,17 @@ export async function downloadExport(page: Page, button: string | RegExp) {
   return file
 }
 
+/** Accept the offered name when a save asks for one (only the first does). */
+export async function confirmProjectName(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Save project' })
+  if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+}
+
 export async function saveProject(page: Page) {
-  return downloadFrom(page, () => menuCommand(page, 'File', 'Save project'))
+  return downloadFrom(page, async () => {
+    await menuCommand(page, 'File', 'Save project(?! as)')
+    await confirmProjectName(page)
+  })
 }
 
 async function downloadFrom(page: Page, start: () => Promise<void>) {
