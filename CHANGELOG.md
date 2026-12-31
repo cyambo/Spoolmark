@@ -6,7 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each.
+- **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 
 ### Changed
@@ -310,4 +310,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#247]: https://github.com/cyambo/spoolmark/pull/247
 [#246]: https://github.com/cyambo/spoolmark/pull/246
 [#253]: https://github.com/cyambo/spoolmark/pull/253
+[#261]: https://github.com/cyambo/Spoolmark/pull/261
 [#255]: https://github.com/cyambo/spoolmark/pull/255
