@@ -1,7 +1,7 @@
 /** Adding images and moving stickers by drop, paste, buttons and keys. */
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
-import { CHECKER, loadModel, openApp, placeSticker, watchErrors, openStickerSettings } from './helpers.ts'
+import { CHECKER, clickModel, loadModel, openApp, placeSticker, watchErrors, openStickerSettings } from './helpers.ts'
 
 const MUG = 'testdata/fixtures/shapes/mug.stl'
 
@@ -71,4 +71,28 @@ test('a color no mix comes close to is named before and after placing', async ({
   await placeSticker(page)
   const color = await openStickerSettings(page, 'Color')
   await expect(color.getByTestId('far-colors')).toContainText('yellow')
+})
+
+test('double-clicking a sticker starts moving it', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page, MUG)
+  await placeSticker(page)
+  const [start] = await positions(page)
+  await page.keyboard.press('Escape') // deselect: an unselected sticker works too
+  const cancel = page.getByRole('button', { name: 'Cancel placement' })
+  await expect(cancel).toHaveCount(0)
+
+  const box = (await page.locator('canvas').first().boundingBox())!
+  const at = (fx: number) => [box.x + box.width * fx, box.y + box.height * 0.5] as const
+  await page.mouse.move(...at(0.45))
+  await page.mouse.dblclick(...at(0.45))
+  await expect(cancel).toBeVisible()
+
+  await clickModel(page, 0.55, 0.5)
+  await expect(cancel).toHaveCount(0)
+  const after = await positions(page)
+  expect(after).toHaveLength(1)
+  expect(after[0]).not.toEqual(start)
+  expect(errors).toEqual([])
 })
