@@ -1342,6 +1342,8 @@ input[type='color'] {
   max-height: min(45dvh, 420px);
   background: var(--bg);
   border-top: 1px solid var(--line);
+  /* The layouts below follow the panel's width, not the window's. */
+  container-type: inline-size;
 }
 
 .sticker-view.sticker-editor {
@@ -1388,6 +1390,62 @@ input[type='color'] {
   gap: 0.5rem 0.75rem;
   padding: 0.5rem 0.75rem;
   font-size: 0.85rem;
+}
+
+/* A text sticker has its form beside the preview, which takes the whole width
+   until there is room for Surface and Height next to it. */
+.sticker-view .sticker-view-body.text-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    'image image'
+    'surface height';
+}
+
+/* Print check sits under the preview until it can have its own column. */
+.sticker-view .sticker-view-body.color-layout {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'preview sliders colors'
+    'check sliders colors';
+}
+
+.text-layout .area-image { grid-area: image; }
+.text-layout .area-surface { grid-area: surface; }
+.text-layout .area-height { grid-area: height; }
+.color-layout .area-preview { grid-area: preview; }
+.color-layout .area-sliders { grid-area: sliders; }
+.color-layout .area-colors { grid-area: colors; }
+.color-layout .area-check { grid-area: check; }
+
+.image-split,
+.image-tools,
+.text-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.text-layout .image-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+@container (min-width: 820px) {
+  .sticker-view .sticker-view-body.text-layout {
+    grid-template-columns: minmax(0, 2.7fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'image surface height';
+  }
+
+  .sticker-view .sticker-view-body.color-layout {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-template-areas: 'preview sliders colors check';
+  }
 }
 
 .sticker-view-column {
@@ -1452,6 +1510,21 @@ input[type='color'] {
   grid-row: 2;
   width: 100%;
   max-width: none;
+}
+
+.sticker-view-body .area-colors {
+  container-type: inline-size;
+}
+
+@container (min-width: 400px) {
+  .sticker-view-body .color-pins li {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .sticker-view-body .color-pins li .select-input {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }
 
 /* The help says what pins do; here the list needs the room. */
@@ -1860,6 +1933,63 @@ input[type='color'] {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.text-sticker-panel .font-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* In the sticker's Settings panel height is short and width isn't: tighter,
+   and in two columns where the form has the room for them. */
+.sticker-view .text-tools {
+  container-type: inline-size;
+}
+
+.sticker-view .text-sticker-panel,
+.sticker-view .text-sticker-panel .font-part {
+  gap: 0.35rem;
+}
+
+.sticker-view .text-sticker-panel {
+  padding: 0.45rem;
+}
+
+.sticker-view .text-sticker-preview {
+  font-size: 1.2rem;
+  padding-block: 0.2rem;
+}
+
+/* Update text moves under Color and Bold rather than breaking in two. */
+.sticker-view .text-sticker-panel .row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sticker-view .text-sticker-panel .row > .btn {
+  flex: 1;
+  white-space: nowrap;
+}
+
+@container (min-width: 270px) {
+  .sticker-view .text-sticker-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: 0.55rem;
+  }
+
+  .sticker-view .text-sticker-panel > * {
+    grid-column: 1;
+  }
+
+  .sticker-view .text-sticker-panel > .font-part {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
 }
 
 .text-sticker-preview {

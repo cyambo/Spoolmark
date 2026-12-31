@@ -183,7 +183,12 @@ export function StickerSettingsView({
         </button>
       </header>
       <CompactNotes value>
-      <fieldset className="plain-fieldset sticker-view-body" disabled={locked}>
+      <fieldset
+        className={`plain-fieldset sticker-view-body ${
+          kind === 'color' ? 'color-layout' : sticker.text ? 'text-layout' : ''
+        }`}
+        disabled={locked}
+      >
         {kind === 'color' ? (
           <>
             <ColourSection
@@ -199,23 +204,31 @@ export function StickerSettingsView({
           </>
         ) : (
           <>
-            <div className="sticker-view-column">
+            <div className="sticker-view-column area-image">
               <EditGroup title={sticker.text ? 'Text' : 'Image'} help="image" onHelp={onHelp}>
-                <PosterizePreview
-                  imageDataUrl={sticker.imageDataUrl}
-                  filaments={store.filaments}
-                  maxColors={sticker.maxColors}
-                  objectFilament={objectFilament}
-                  thicknessMm={stickerMatchThicknessMm(sticker)}
-                  stickers={store.stickers}
-                  stickerId={sticker.id}
-                  geometry={geometry}
-                  print={buildDirectionForStore(store).print}
+                <div className="image-split">
+                <ImageSection
+                  store={store}
+                  sticker={sticker}
+                  onHelp={onHelp}
+                  preview={
+                    <PosterizePreview
+                      imageDataUrl={sticker.imageDataUrl}
+                      filaments={store.filaments}
+                      maxColors={sticker.maxColors}
+                      objectFilament={objectFilament}
+                      thicknessMm={stickerMatchThicknessMm(sticker)}
+                      stickers={store.stickers}
+                      stickerId={sticker.id}
+                      geometry={geometry}
+                      print={buildDirectionForStore(store).print}
+                    />
+                  }
                 />
-                <ImageSection store={store} sticker={sticker} onHelp={onHelp} />
+                </div>
               </EditGroup>
             </div>
-            <div className="sticker-view-column">
+            <div className="sticker-view-column area-surface">
               <label>
                 Name
                 <input
@@ -228,7 +241,7 @@ export function StickerSettingsView({
                 <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
               </EditGroup>
             </div>
-            <div className="sticker-view-column">
+            <div className="sticker-view-column area-height">
               <EditGroup title="Height" help="height" onHelp={onHelp}>
                 <HeightSection store={store} sticker={sticker} check={check} />
               </EditGroup>
@@ -637,7 +650,7 @@ function ColourSection({
   const [suggesting, setSuggesting] = useState(false)
   return (
     <>
-      <div className="sticker-view-column">
+      <div className="sticker-view-column area-preview">
       <PosterizePreview
         imageDataUrl={sticker.imageDataUrl}
         filaments={store.filaments}
@@ -661,9 +674,8 @@ function ColourSection({
           onHelp={onHelp}
         />
       )}
-        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} collapsed />
       </div>
-      <div className="sticker-view-column">
+      <div className="sticker-view-column area-sliders">
       <SliderField
         label={`Mix colors (${sticker.maxColors})`}
         value={Math.min(max, Math.max(min, sticker.maxColors))}
@@ -714,7 +726,7 @@ function ColourSection({
         />
       </More>
       </div>
-      <div className="sticker-view-column">
+      <div className="sticker-view-column area-colors">
       <StickerColorPanel
         result={check}
         sticker={sticker}
@@ -750,6 +762,9 @@ function ColourSection({
         onClear={() => store.clearColorPins(sticker.id)}
       />
       </div>
+      <div className="sticker-view-column area-check">
+        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} collapsed />
+      </div>
     </>
   )
 }
@@ -758,10 +773,12 @@ function ImageSection({
   store,
   sticker,
   onHelp,
+  preview,
 }: {
   store: AppStore
   sticker: Sticker
   onHelp: OpenHelp
+  preview: ReactNode
 }) {
   const replaceInput = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState(false)
@@ -781,22 +798,8 @@ function ImageSection({
           e.target.value = ''
         }}
       />
-      {isText && (
-        <>
-          <TextStickerForm
-            key={`${sticker.id}:${JSON.stringify(sticker.text)}`}
-            initial={sticker.text}
-            submitLabel="Update text"
-            store={store}
-            onSubmit={(text, css) =>
-              store.updateStickerText(sticker.id, text, css).catch(report('Text failed'))
-            }
-          />
-          <p className="hint">
-            Updating redraws the text: flips, turns, crop, dropped colors, Drop bg, Drop all white and Flatten are undone.
-          </p>
-        </>
-      )}
+      <div className="image-tools">
+      {preview}
       <div className="mode-row">
         <button
           type="button"
@@ -879,6 +882,23 @@ function ImageSection({
           </button>
         )}
       </div>
+      </div>
+      {isText && (
+        <div className="text-tools">
+          <TextStickerForm
+            key={`${sticker.id}:${JSON.stringify(sticker.text)}`}
+            initial={sticker.text}
+            submitLabel="Update text"
+            store={store}
+            onSubmit={(text, css) =>
+              store.updateStickerText(sticker.id, text, css).catch(report('Text failed'))
+            }
+          />
+          <p className="hint">
+            Updating redraws the text: flips, turns, crop, dropped colors, Drop bg, Drop all white and Flatten are undone.
+          </p>
+        </div>
+      )}
     </>
   )
 }

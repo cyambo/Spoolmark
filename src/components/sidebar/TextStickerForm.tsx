@@ -261,227 +261,230 @@ export function TextStickerForm({
           onChange={(e) => setTextValue(e.target.value)}
         />
       </label>
-      <label>
-        Font
-        <select
-          className="select-input"
-          value={projectFont ? `project:${projectFont.name}` : fontSource}
-          onChange={(e) => {
-            const value = e.target.value
-            const name = value.startsWith('project:') ? value.slice('project:'.length) : null
-            setFontSource(name ? 'upload' : (value as TextFontSource))
-            setProjectFontName(name)
-            setFontError(null)
-          }}
-        >
-          <option value="builtin">Built-in</option>
-          <option value="system">Installed on this computer</option>
-          {/* Kept for a sticker that already uses one, so the form still says so. */}
-          {(googleAllowed || fontSource === 'google') && (
-            <option value="google" disabled={!googleAllowed}>
-              {googleAllowed ? 'Google Fonts' : 'Google Fonts (off in Preferences)'}
-            </option>
-          )}
-          <option value="upload">Font file…</option>
-          {projectFonts.length > 0 && (
-            <optgroup label="Project fonts">
-              {projectFonts.map((f) => (
-                <option key={f.name} value={`project:${f.name}`}>
-                  {f.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-      </label>
-      {fontSource === 'builtin' && (
-        <select
-          className="select-input"
-          aria-label="Built-in font"
-          value={builtinFont}
-          onChange={(e) => setBuiltinFont(e.target.value)}
-        >
-          {BUILTIN_TEXT_FONTS.map((f) => (
-            <option key={f.label} value={f.label}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-      )}
-      {fontSource === 'system' && (
-        <>
-          <div className="font-name-row">
-            <FontNameInput
-              aria-label="Installed font name"
-              list="text-sticker-system-fonts"
-              value={systemFont}
-              placeholder="Font name, e.g. Futura"
-              onValue={setSystemFont}
-            />
-            {canListSystemFonts() && !systemFontList && (
-              <button
-                type="button"
-                className="btn ghost"
-                title="Ask the browser for the list of fonts installed on this computer"
-                onClick={() => {
-                  setFontError(null)
-                  listSystemFonts()
-                    .then(setSystemFontList)
-                    .catch(() => setFontError('Font list not available; type a font name instead'))
-                }}
-              >
-                List fonts
-              </button>
+      {/* Together, so a wide panel can put them beside the text. */}
+      <div className="font-part">
+        <label>
+          Font
+          <select
+            className="select-input"
+            value={projectFont ? `project:${projectFont.name}` : fontSource}
+            onChange={(e) => {
+              const value = e.target.value
+              const name = value.startsWith('project:') ? value.slice('project:'.length) : null
+              setFontSource(name ? 'upload' : (value as TextFontSource))
+              setProjectFontName(name)
+              setFontError(null)
+            }}
+          >
+            <option value="builtin">Built-in</option>
+            <option value="system">Installed on this computer</option>
+            {/* Kept for a sticker that already uses one, so the form still says so. */}
+            {(googleAllowed || fontSource === 'google') && (
+              <option value="google" disabled={!googleAllowed}>
+                {googleAllowed ? 'Google Fonts' : 'Google Fonts (off in Preferences)'}
+              </option>
             )}
-          </div>
-          <datalist id="text-sticker-system-fonts">
-            {(systemFontList ?? COMMON_SYSTEM_FONTS).map((f) => (
-              <option key={f} value={f} />
+            <option value="upload">Font file…</option>
+            {projectFonts.length > 0 && (
+              <optgroup label="Project fonts">
+                {projectFonts.map((f) => (
+                  <option key={f.name} value={`project:${f.name}`}>
+                    {f.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        {fontSource === 'builtin' && (
+          <select
+            className="select-input"
+            aria-label="Built-in font"
+            value={builtinFont}
+            onChange={(e) => setBuiltinFont(e.target.value)}
+          >
+            {BUILTIN_TEXT_FONTS.map((f) => (
+              <option key={f.label} value={f.label}>
+                {f.label}
+              </option>
             ))}
-          </datalist>
-          {systemFontMissing && (
-            <p className="hint warn">
-              “{systemFontFamily}” isn't installed here; the text would use a fallback font.
-            </p>
-          )}
-        </>
-      )}
-      {fontSource === 'google' && (
-        <>
-          <div className="font-name-row">
-            <FontNameInput
-              aria-label="Google Fonts family"
-              list="text-sticker-google-fonts"
-              value={googleFont}
-              placeholder="Family name, e.g. Bebas Neue"
-              onValue={(name) => {
-                setGoogleFont(name)
-                setFontError(null)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void fetchGoogleFont()
-              }}
-            />
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={
-                !googleAllowed ||
-                googleLoading ||
-                !googleFontFamily ||
-                googleLoaded === googleFontFamily
-              }
-              onClick={() => void fetchGoogleFont()}
-            >
-              {googleLoading ? 'Loading…' : 'Load'}
-            </button>
-          </div>
-          <datalist id="text-sticker-google-fonts">
-            {googleFamilies.map((f) => (
-              <option key={f} value={f} />
-            ))}
-          </datalist>
-          {googleAllowed ? (
-            <p className="hint">
-              Any family from fonts.google.com. Loading one downloads it from Google's servers.
-              Preferences (File menu) can turn Google Fonts off.
-            </p>
-          ) : (
-            <p className="hint warn">
-              Google Fonts are turned off in Preferences (File menu). Turn them on to load this
-              font, or choose another kind of font above.
-            </p>
-          )}
-        </>
-      )}
-      {fontSource === 'upload' && !projectFont && (
-        <>
-          <div className="font-name-row">
-            <input
-              ref={fontFileInput}
-              type="file"
-              accept={FONT_FILE_ACCEPT}
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (!file) return
-                setFontError(null)
-                setProjectFontName(null)
-                loadFontFile(file)
-                  .then((family) => {
-                    setUploadedFont({ fileName: file.name, family })
-                    setUploadedFile(file)
-                  })
-                  .catch((err) =>
-                    setFontError(err instanceof Error ? err.message : 'Font failed to load'),
-                  )
-              }}
-            />
-            <span className="font-file-name">
-              {uploadedFont ? uploadedFont.fileName : 'TTF, OTF, WOFF or WOFF2'}
-            </span>
-            <button type="button" className="btn ghost" onClick={() => fontFileInput.current?.click()}>
-              {uploadedFont ? 'Change…' : 'Choose file…'}
-            </button>
-          </div>
-          {uploadedFile && (
-            <button
-              type="button"
-              className="btn ghost"
-              title="Put this font file in the project, to use it again after reopening"
-              onClick={() => void saveToProject([uploadedFile])}
-            >
-              Save to project
-            </button>
-          )}
-          {initial?.fontSource === 'upload' && !uploadedFont && (
-            <p className="hint warn">
-              The font “{initial.fontName}” isn't saved in the project: choose its file again to
-              redraw this text.
-            </p>
-          )}
-        </>
-      )}
-      <details className="project-fonts">
-        <summary>Project fonts ({projectFonts.length})</summary>
-        {projectFonts.length > 0 && (
-          <ul>
-            {projectFonts.map((f) => (
-              <li key={f.name}>
-                <span className="font-file-name">{f.name}</span>
+          </select>
+        )}
+        {fontSource === 'system' && (
+          <>
+            <div className="font-name-row">
+              <FontNameInput
+                aria-label="Installed font name"
+                list="text-sticker-system-fonts"
+                value={systemFont}
+                placeholder="Font name, e.g. Futura"
+                onValue={setSystemFont}
+              />
+              {canListSystemFonts() && !systemFontList && (
                 <button
                   type="button"
                   className="btn ghost"
-                  aria-label={`Remove ${f.name}`}
-                  onClick={() => removeFont(f.name)}
-                  onBlur={() => setRemoving(null)}
+                  title="Ask the browser for the list of fonts installed on this computer"
+                  onClick={() => {
+                    setFontError(null)
+                    listSystemFonts()
+                      .then(setSystemFontList)
+                      .catch(() => setFontError('Font list not available; type a font name instead'))
+                  }}
                 >
-                  {removing === f.name ? 'Used by stickers: remove?' : 'Remove'}
+                  List fonts
                 </button>
-              </li>
-            ))}
-          </ul>
+              )}
+            </div>
+            <datalist id="text-sticker-system-fonts">
+              {(systemFontList ?? COMMON_SYSTEM_FONTS).map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
+            {systemFontMissing && (
+              <p className="hint warn">
+                “{systemFontFamily}” isn't installed here; the text would use a fallback font.
+              </p>
+            )}
+          </>
         )}
-        <input
-          ref={projectFontInput}
-          type="file"
-          accept={FONT_FILE_ACCEPT}
-          aria-label="Add project fonts"
-          multiple
-          hidden
-          onChange={(e) => {
-            const files = [...(e.target.files ?? [])]
-            e.target.value = ''
-            void saveToProject(files)
-          }}
-        />
-        <button type="button" className="btn ghost" onClick={() => projectFontInput.current?.click()}>
-          Add fonts…
-        </button>
-        <p className="hint">Saved in the project file, so anyone you send it to gets them too.</p>
-      </details>
-      {fontError && <p className="hint warn">{fontError}</p>}
+        {fontSource === 'google' && (
+          <>
+            <div className="font-name-row">
+              <FontNameInput
+                aria-label="Google Fonts family"
+                list="text-sticker-google-fonts"
+                value={googleFont}
+                placeholder="Family name, e.g. Bebas Neue"
+                onValue={(name) => {
+                  setGoogleFont(name)
+                  setFontError(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void fetchGoogleFont()
+                }}
+              />
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={
+                  !googleAllowed ||
+                  googleLoading ||
+                  !googleFontFamily ||
+                  googleLoaded === googleFontFamily
+                }
+                onClick={() => void fetchGoogleFont()}
+              >
+                {googleLoading ? 'Loading…' : 'Load'}
+              </button>
+            </div>
+            <datalist id="text-sticker-google-fonts">
+              {googleFamilies.map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
+            {googleAllowed ? (
+              <p className="hint">
+                Any family from fonts.google.com. Loading one downloads it from Google's servers.
+                Preferences (File menu) can turn Google Fonts off.
+              </p>
+            ) : (
+              <p className="hint warn">
+                Google Fonts are turned off in Preferences (File menu). Turn them on to load this
+                font, or choose another kind of font above.
+              </p>
+            )}
+          </>
+        )}
+        {fontSource === 'upload' && !projectFont && (
+          <>
+            <div className="font-name-row">
+              <input
+                ref={fontFileInput}
+                type="file"
+                accept={FONT_FILE_ACCEPT}
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  setFontError(null)
+                  setProjectFontName(null)
+                  loadFontFile(file)
+                    .then((family) => {
+                      setUploadedFont({ fileName: file.name, family })
+                      setUploadedFile(file)
+                    })
+                    .catch((err) =>
+                      setFontError(err instanceof Error ? err.message : 'Font failed to load'),
+                    )
+                }}
+              />
+              <span className="font-file-name">
+                {uploadedFont ? uploadedFont.fileName : 'TTF, OTF, WOFF or WOFF2'}
+              </span>
+              <button type="button" className="btn ghost" onClick={() => fontFileInput.current?.click()}>
+                {uploadedFont ? 'Change…' : 'Choose file…'}
+              </button>
+            </div>
+            {uploadedFile && (
+              <button
+                type="button"
+                className="btn ghost"
+                title="Put this font file in the project, to use it again after reopening"
+                onClick={() => void saveToProject([uploadedFile])}
+              >
+                Save to project
+              </button>
+            )}
+            {initial?.fontSource === 'upload' && !uploadedFont && (
+              <p className="hint warn">
+                The font “{initial.fontName}” isn't saved in the project: choose its file again to
+                redraw this text.
+              </p>
+            )}
+          </>
+        )}
+        <details className="project-fonts">
+          <summary>Project fonts ({projectFonts.length})</summary>
+          {projectFonts.length > 0 && (
+            <ul>
+              {projectFonts.map((f) => (
+                <li key={f.name}>
+                  <span className="font-file-name">{f.name}</span>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    aria-label={`Remove ${f.name}`}
+                    onClick={() => removeFont(f.name)}
+                    onBlur={() => setRemoving(null)}
+                  >
+                    {removing === f.name ? 'Used by stickers: remove?' : 'Remove'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input
+            ref={projectFontInput}
+            type="file"
+            accept={FONT_FILE_ACCEPT}
+            aria-label="Add project fonts"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])]
+              e.target.value = ''
+              void saveToProject(files)
+            }}
+          />
+          <button type="button" className="btn ghost" onClick={() => projectFontInput.current?.click()}>
+            Add fonts…
+          </button>
+          <p className="hint">Saved in the project file, so anyone you send it to gets them too.</p>
+        </details>
+        {fontError && <p className="hint warn">{fontError}</p>}
+      </div>
       {fontCss && (
         <div
           className="text-sticker-preview"
