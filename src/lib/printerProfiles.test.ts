@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { allPrinters, filterPrinterGroups, findPrinter, NO_PRINTER, PRINTER_CATALOG, printerMatches, printerSlicer, printersByBrand, shownPrinterSlicer } from './printerProfiles'
+import { allPrinters, filterPrinterGroups, findPrinter, NO_PRINTER, PRINTER_CATALOG, printerForSlicer, printerMatches, printerSlicer, printersByBrand, shownPrinterSlicer } from './printerProfiles'
 import type { PrinterProfile } from './printerProfiles'
 import { SLICER_TARGETS } from '../types'
 
@@ -86,5 +86,15 @@ assert.ok(anycubic.every((g) => g.printers.length > 0))
 assert.ok(anycubic.every((g) => g.printers.every((p) => printerMatches(p, 'kobra'))))
 assert.ok(anycubic.some((g) => g.brand === 'Anycubic'))
 assert.deepEqual(filterPrinterGroups(all, 'no such printer zzz'), [])
+
+// Exporting for another slicer keeps the printer in use where that slicer has
+// it, else takes the one last picked there.
+const x1Id = idOf('Bambu X1 Carbon')
+const u1Id = idOf('Snapmaker U1')
+assert.equal(printerForSlicer(findPrinter(x1Id, 'bambu'), undefined, 'orca')?.id, x1Id)
+assert.equal(findPrinter(u1Id, 'bambu'), null)
+assert.equal(printerForSlicer(findPrinter(u1Id, 'orca'), x1Id, 'bambu')?.id, x1Id)
+assert.equal(printerForSlicer(findPrinter(u1Id, 'orca'), undefined, 'bambu'), null)
+assert.equal(printerForSlicer(null, undefined, 'orca'), null)
 
 console.log('printerProfiles: ok')

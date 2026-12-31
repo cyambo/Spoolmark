@@ -125,6 +125,22 @@ export function findPrinter(
 }
 
 /**
+ * The printer a 3MF for `target` names: the one in use when that slicer has
+ * a preset for it (an X1 Carbon moves from Bambu Studio to Orca), else the
+ * one last picked for that slicer.
+ */
+export function printerForSlicer(
+  current: PrinterProfile | null,
+  lastPickedId: string | undefined,
+  target: SlicerTarget,
+  custom: PrinterProfile[] = [],
+): PrinterProfile | null {
+  return (
+    (current ? findPrinter(current.id, target, custom) : null) ?? findPrinter(lastPickedId, target, custom)
+  )
+}
+
+/**
  * The maker's own slicer for printers whose maker has one Spoolmark writes
  * for. Every other printer opens in Orca, which ships presets for nearly all
  * of them.

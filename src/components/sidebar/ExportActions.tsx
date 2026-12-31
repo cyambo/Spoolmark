@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, stickersWithPrintIssues } from '../../hooks/useStickerCheck'
 import { modelBaseName } from '../../lib/loadModelGeometry'
 import { printerPresetName } from '../../lib/printerProfiles'
+import { mixPrintKey } from '../../lib/mixLayers'
 import { modelUpAxis } from '../../lib/stickerFrame'
-import { SLICER_NAMES, type Filament } from '../../types'
+import { SLICER_NAMES, type Filament, type SlicerTarget } from '../../types'
+import { useHiddenSlicers } from '../../hooks/usePreferences'
 import { useFilamentChanges } from '../../hooks/useFilamentChanges'
 import { clampChangeSeconds, formatDuration, MAX_CHANGE_SECONDS, MIN_CHANGE_SECONDS } from '../../lib/printTime'
+import { SLICERS } from './slicers'
 import { NumInput } from './ui'
 
 const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
@@ -27,13 +31,22 @@ export function ExportActions({
 }) {
   // GLB export turns the model to glTF's +Y up from the file's own up axis.
   const modelUp = modelUpAxis(store.modelKind)[2] === 1 ? 'z' : 'y'
+  // The slicer to export for: the project's until another is picked here.
+  // Picking one changes only this window's downloads, never the project.
+  const [picked, setPicked] = useState<SlicerTarget | null>(null)
+  const slicer = picked ?? store.slicerTarget
+  const hidden = useHiddenSlicers()
+  const printer = slicer === store.slicerTarget ? store.printer : store.printerFor(slicer)
+  const build = buildDirectionForStore({ ...store, slicerTarget: slicer })
+  // The preview follows the project's slicer, whose layer limit may differ.
+  const colorsDiffer = mixPrintKey(build.print) !== mixPrintKey(buildDirectionForStore(store).print)
   const changes = useFilamentChanges({
     stickers: store.stickers,
     geometry,
     filaments: store.filaments,
     objectFilament,
     layerHeightMm: store.layerHeightMm,
-    build: buildDirectionForStore(store),
+    build,
   })
 
   /** " · …" note naming stickers the print check flags, or "". */
@@ -44,7 +57,7 @@ export function ExportActions({
       filaments: store.filaments,
       objectFilament,
       nozzleMm: store.nozzleMm,
-      build: buildDirectionForStore(store),
+      build,
     })
     if (!names.length) return ''
     const list =
@@ -64,7 +77,7 @@ export function ExportActions({
         store.setStatus('Add at least one filament')
         return
       }
-      const slicerLabel = SLICER_NAMES[store.slicerTarget]
+      const slicerLabel = SLICER_NAMES[slicer]
       store.setStatus(`Building 3MF for ${slicerLabel}…`)
       // The exporters (and Manifold's loader) load on first use, not with the page.
       const { exportPrintable3mf } = await import('../../lib/export3mf')
@@ -74,8 +87,8 @@ export function ExportActions({
         stickers: store.stickers,
         filaments: store.filaments,
         objectFilamentId: store.baseFilamentId,
-        slicer: store.slicerTarget,
-        printer: store.printer,
+        slicer,
+        printer,
         nozzleMm: store.nozzleMm,
         printUp: store.printUp,
         layerHeightMm: store.layerHeightMm,
@@ -83,7 +96,7 @@ export function ExportActions({
         filename: `${baseName}-stickers.3mf`,
       })
       const warn =
-        store.slicerTarget === 'prusa'
+        slicer === 'prusa'
           ? result.slotCount > 5
             ? ` · note: ${result.slotCount} solid slots (MMU often has 5; XL has 5 tools)`
             : ' · open as project'
@@ -92,14 +105,14 @@ export function ExportActions({
             : ''
       const objName = objectFilament?.name ?? `slot ${result.objectFilamentIndex + 1}`
       const mixLabel =
-        store.slicerTarget === 'prusa' ? `${result.mixCount} solid mix slots` : `${result.mixCount} mixes`
+        slicer === 'prusa' ? `${result.mixCount} solid mix slots` : `${result.mixCount} mixes`
       const meshWarn = result.baseNotWatertight
         ? ` · model isn't watertight, exported as-is (${slicerLabel} will repair it on import)`
         : ''
-      const printerNote = store.printer
-        ? store.printer.custom || store.slicerTarget === 'prusa'
-          ? ` · centered on a ${store.printer.label} bed`
-          : ` · printer ${printerPresetName(store.printer, store.nozzleMm)}`
+      const printerNote = printer
+        ? printer.custom || slicer === 'prusa'
+          ? ` · centered on a ${printer.label} bed`
+          : ` · printer ${printerPresetName(printer, store.nozzleMm)}`
         : ''
       store.setStatus(
         `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
@@ -177,21 +190,39 @@ export function ExportActions({
           </p>
         </div>
       )}
+      <p className="hint">Slicer for this export</p>
+      <div className="mode-row" role="group" aria-label="Export slicer">
+        {SLICERS.filter((s) => !hidden.includes(s.id) || s.id === store.slicerTarget).map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`chip ${slicer === s.id ? 'on' : ''}`}
+            aria-pressed={slicer === s.id}
+            disabled={exporting}
+            onClick={() => setPicked(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         className="btn primary wide"
         disabled={!store.modelUrl || exporting}
         onClick={doExport}
       >
-        {exporting ? 'Exporting…' : `Download 3MF for ${SLICER_SHORT[store.slicerTarget]}`}
+        {exporting ? 'Exporting…' : `Download 3MF for ${SLICER_SHORT[slicer]}`}
       </button>
       <p className="hint">
-        {store.slicerTarget === 'prusa'
+        {slicer === 'prusa'
           ? 'PrusaSlicer project: each mix is a solid MMU/XL extruder slot (recipe color). Open as project; load parts as separate objects if prompted.'
-          : store.slicerTarget === 'snapmaker'
+          : slicer === 'snapmaker'
             ? 'Snapmaker Orca project: your filaments, with each mix as one of its mixed filaments.'
             : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
-        Change the slicer under Printer.
+        Picking a slicer here doesn’t change the project.
+        {colorsDiffer
+          ? ` Its mixes can differ from the preview, which follows ${SLICER_NAMES[store.slicerTarget]}.`
+          : ''}
       </p>
       <button
         type="button"
