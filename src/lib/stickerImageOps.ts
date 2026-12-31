@@ -5,6 +5,7 @@ import { clearColor, type DropColor } from './dropColor'
 import { flattenPixels } from './flattenImage'
 import { cropPixelRect, type CropRect } from './imageCrop'
 import { isUpright, orientedSize, type ImageOrient } from './imageOrient'
+import { layoutText } from './textLayout'
 
 function canvasToPngDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')
@@ -240,28 +241,32 @@ export function renderTextSticker(options: TextStickerOptions): string {
   const padding = options.padding ?? 24
   const fontSize = 128
 
+  const font = `${bold ? '700' : '400'} ${fontSize}px ${fontFamily}`
   const measure = document.createElement('canvas')
   const mctx = measure.getContext('2d')
   if (!mctx) throw new Error('Canvas unavailable')
-  mctx.font = `${bold ? '700' : '400'} ${fontSize}px ${fontFamily}`
+  mctx.font = font
+  mctx.textBaseline = 'top'
+  mctx.textAlign = 'left'
   const lines = text.split(/\n/).map((l) => l.trimEnd())
   const lineHeight = fontSize * 1.2
-  let maxW = 0
-  for (const line of lines) {
-    maxW = Math.max(maxW, mctx.measureText(line || ' ').width)
-  }
+  const layout = layoutText(
+    lines.map((line) => mctx.measureText(line || ' ')),
+    lineHeight,
+    padding,
+  )
   const canvas = document.createElement('canvas')
-  canvas.width = Math.ceil(maxW + padding * 2)
-  canvas.height = Math.ceil(lines.length * lineHeight + padding * 2)
+  canvas.width = layout.width
+  canvas.height = layout.height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.font = `${bold ? '700' : '400'} ${fontSize}px ${fontFamily}`
+  ctx.font = font
   ctx.fillStyle = color
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
   lines.forEach((line, i) => {
-    ctx.fillText(line, padding, padding + i * lineHeight)
+    ctx.fillText(line, layout.x, layout.y + i * lineHeight)
   })
   return canvasToPngDataUrl(canvas)
 }
