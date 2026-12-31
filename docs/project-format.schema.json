@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://spoolmark.com/schemas/project-format-1.schema.json",
   "title": "Spoolmark project file (project.json), format 1.x",
-  "description": "The project.json inside a .spoolmark zip, as docs/project-format.md specifies it. A file that passes is one a writer may write. Readers are more forgiving: they clamp numbers to the ranges below, drop stickers and filaments they can't use, and ignore fields they don't know, so a file that fails can still open. A 1.0, 1.1, 1.2 or 1.3 file may hold only the fields listed here that its version defines (and anything inside extensions; a 1.0 file only the first three adjust fields, and `relief` came in 1.2 and `fonts` in 1.3); a file of a later 1.x minor version may hold more.",
+  "description": "The project.json inside a .spoolmark zip, as docs/project-format.md specifies it. A file that passes is one a writer may write. Readers are more forgiving: they clamp numbers to the ranges below, drop stickers and filaments they can't use, and ignore fields they don't know, so a file that fails can still open. A 1.0, 1.1, 1.2, 1.3 or 1.4 file may hold only the fields listed here that its version defines (and anything inside extensions; a 1.0 file only the first three adjust fields, and `relief` came in 1.2 `fonts` in 1.3 and `printSpin` in 1.4); a file of a later 1.x minor version may hold more.",
   "type": "object",
   "required": [
     "format",
@@ -71,6 +71,12 @@
         }
       ]
     },
+    "printSpin": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180,
+      "description": "New in 1.4."
+    },
     "modelScale": {
       "type": "number",
       "minimum": 0.01,
@@ -138,6 +144,22 @@
       },
       "then": {
         "$ref": "#/$defs/projectFields1_3"
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "const": "1.4"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/projectFields1_4"
       }
     },
     {
@@ -881,6 +903,63 @@
           "modelName",
           "modelFile",
           "printUp",
+          "modelScale",
+          "layerHeightMm",
+          "mixSublayers",
+          "extensions"
+        ]
+      },
+      "properties": {
+        "filaments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filamentFields1_0"
+          }
+        },
+        "stickers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stickerFields1_2"
+          }
+        },
+        "modelFile": {
+          "$ref": "#/$defs/fileRefFields1_0"
+        },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "name",
+                "fontFile"
+              ]
+            },
+            "properties": {
+              "fontFile": {
+                "$ref": "#/$defs/fileRefFields1_0"
+              }
+            }
+          }
+        }
+      }
+    },
+    "projectFields1_4": {
+      "type": "object",
+      "description": "Format 1.4 defines no other fields: anything a tool adds goes in extensions.",
+      "propertyNames": {
+        "enum": [
+          "format",
+          "version",
+          "slicerTarget",
+          "baseFilamentId",
+          "filaments",
+          "stickers",
+          "fonts",
+          "modelName",
+          "modelFile",
+          "printUp",
+          "printSpin",
           "modelScale",
           "layerHeightMm",
           "mixSublayers",

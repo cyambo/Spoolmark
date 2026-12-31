@@ -58,8 +58,12 @@ export type BedPlacement = {
   size: [number, number, number]
 }
 
-export function bedPlacement(geometry: THREE.BufferGeometry, printUp: Vec3 | null): BedPlacement {
-  const toPrint = printRotation(printUp)
+export function bedPlacement(
+  geometry: THREE.BufferGeometry,
+  printUp: Vec3 | null,
+  printSpin: number,
+): BedPlacement {
+  const toPrint = printRotation(printUp, printSpin)
   const pos = geometry.getAttribute('position')
   const min = new THREE.Vector3(Infinity, Infinity, Infinity)
   const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity)

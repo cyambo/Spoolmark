@@ -1,3 +1,4 @@
+import { printRotation } from './printOrientation'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { strFromU8, unzipSync } from 'fflate'
@@ -284,6 +285,26 @@ function testPlacementOnPrinterBed() {
   geometry.dispose()
 }
 
+function testPrintSpinTurnsTheExport() {
+  // A 10 × 20 box turned a quarter lies 20 mm wide, and a corner at +X +Y goes to -X +Y.
+  const geometry = new THREE.BoxGeometry(10, 20, 30)
+  const files = unzipSync(
+    package3mf({
+      objectName: 'Box',
+      parts: [{ name: 'Box', extruder: 1, geometry }],
+      slicer: 'orca',
+      printSpin: 90,
+    }),
+  )
+  const model = strFromU8(files['3D/3dmodel.model'])
+  const xs = [...model.matchAll(/<vertex x="([^"]*)"/g)].map((m) => Number(m[1]))
+  const width = Math.max(...xs) - Math.min(...xs)
+  assert.ok(Math.abs(width - 20) < 1e-3, `turned box is 20 mm wide, got ${width}`)
+  const turned = new THREE.Vector3(1, 1, 0).applyQuaternion(printRotation(null, 90))
+  assert.ok(turned.distanceTo(new THREE.Vector3(-1, 1, 0)) < 1e-6, 'counterclockwise from above')
+  geometry.dispose()
+}
+
 function testPrintUpTurnsTheExport() {
   // 10 × 20 × 30 box: with +X facing up it lies 10 mm tall on the bed.
   const geometry = new THREE.BoxGeometry(10, 20, 30)
@@ -550,6 +571,7 @@ const tests: [string, () => void][] = [
   ['snapmakerProjectSettings', testSnapmakerProjectSettings],
   ['snapmakerApplicationTag', testSnapmakerApplicationTag],
   ['placementOnPrinterBed', testPlacementOnPrinterBed],
+  ['printSpinTurnsTheExport', testPrintSpinTurnsTheExport],
   ['printUpTurnsTheExport', testPrintUpTurnsTheExport],
   ['insetPartFollowsBase', testInsetPartFollowsBase],
   ['filamentColorHex', testFilamentColorHex],

@@ -166,7 +166,7 @@ export function PrinterModelField({
     const p = findPrinter(id, slicer, store.customProfiles)
     if (!p || !geometry) return
     // As it prints: in its print orientation, at its current scale.
-    const over = printerOverflow(p, bedPlacement(geometry, store.printUp).size)
+    const over = printerOverflow(p, bedPlacement(geometry, store.printUp, store.printSpin).size)
     if (over.length) setTooBig({ printer: p, over })
   }
 

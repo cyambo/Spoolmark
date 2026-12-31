@@ -117,6 +117,11 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson,
   assert.deepEqual(parsed.printUp, [1, 0, 0])
   assert.equal(parseProject(file({ printUp: [0, 0, 0] })).printUp, null)
   assert.equal(parseProject(file({ printUp: 'up' })).printUp, null)
+  // Rotation on the bed: wrapped into -180…180, and left out at 0.
+  assert.equal(parseProject(serializeProject({ ...sample, printSpin: 45 })).printSpin, 45)
+  assert.equal(parseProject(file({ printSpin: 270 })).printSpin, -90)
+  assert.equal(parseProject(file({ printSpin: 360 })).printSpin, undefined)
+  assert.equal(parseProject(file({ printSpin: 'x' })).printSpin, undefined)
 }
 
 // Model scale is kept; missing, junk or 1 reads as the file's size.

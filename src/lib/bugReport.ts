@@ -17,6 +17,8 @@ export interface BugReportInfo {
   changeSeconds?: number | null
   modelKind: string | null
   stickerCount: number
+  /** Rotation of the model on the bed (degrees). */
+  printSpin?: number
   /** Stickers with Edit image sliders set. */
   adjustedStickerCount?: number
   /** Stickers with Relief on (counts only: no image or model data). */
@@ -64,6 +66,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     ...(info.changeSeconds != null ? [`Seconds per change: ${info.changeSeconds} (set by user)`] : []),
     `Filaments: ${info.filamentCount}${info.unusedFilamentCount ? `, ${info.unusedFilamentCount} not used` : ''}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
+    ...(info.printSpin ? [`Model rotation: ${info.printSpin}°`] : []),
     `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}${info.reliefStickerCount ? `, ${info.reliefStickerCount} with relief` : ''}`,
     ...(info.projectFontCount ? [`Project fonts: ${info.projectFontCount}`] : []),
   ]

@@ -36,6 +36,8 @@ assert.match(bugReportDiagnostics({ ...info, adjustedStickerCount: 2 }), /Sticke
 assert.doesNotMatch(diag, /relief/, 'no relief stickers: nothing extra')
 assert.match(bugReportDiagnostics({ ...info, reliefStickerCount: 1 }), /Stickers: 3, 1 with relief/)
 assert.doesNotMatch(diag, /Project fonts/)
+assert.doesNotMatch(diag, /Model rotation/)
+assert.match(bugReportDiagnostics({ ...info, printSpin: 90 }), /Model rotation: 90°/)
 assert.match(bugReportDiagnostics({ ...info, projectFontCount: 2 }), /Project fonts: 2/)
 
 assert.match(diag, /Mix layers: 0\.2 mm, sub-layers off/)
