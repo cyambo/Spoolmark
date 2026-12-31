@@ -101,6 +101,7 @@ export function ModelMesh({
   pendingImage,
   repositioning,
   moveScale = 1,
+  autoAlign = true,
   stampTemplate,
   brush,
   filaments,
@@ -130,6 +131,8 @@ export function ModelMesh({
   repositioning?: boolean
   /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
+  /** False: a moved sticker only turns as the surface does. */
+  autoAlign?: boolean
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Sticker mode's Size / Rotate. */
@@ -297,7 +300,7 @@ export function ModelMesh({
   const ghostSticker: Sticker | null =
     hoverHit && movingSticker
       ? {
-          ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1),
+          ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1, autoAlign),
           id: 'ghost',
           hidden: undefined,
         }

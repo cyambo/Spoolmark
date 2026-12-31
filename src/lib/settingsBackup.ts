@@ -1,4 +1,5 @@
 import {
+  AUTO_ALIGN_KEY,
   CHANGE_SECONDS_KEY,
   FILAMENT_KEY,
   FILAMENTS_CONFIRMED_KEY,
@@ -11,6 +12,7 @@ import {
   SUBLAYERS_KEY,
   isNozzleOption,
   isStampGrouping,
+  loadAutoAlign,
   loadChangeSeconds,
   loadFilaments,
   loadLayerHeight,
@@ -68,7 +70,7 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  *
  * It holds every setting Spoolmark keeps in localStorage, in five groups,
  * each restored or left alone on its own: preferences (Preferences…, the
- * theme, the stamp grouping answer, the tag reader's USB port, the Edit image
+ * theme, the stamp grouping answer, Auto align, the tag reader's USB port, the Edit image
  * dialog's saved presets), the printer
  * (slicer, printer, filament setup, nozzle, layer settings, saved and custom
  * printers), the loaded filaments, My filaments, and the layout (panel
@@ -88,7 +90,7 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '2.1'
+export const SETTINGS_VERSION = '2.2'
 const SETTINGS_MAJOR = 2
 
 export const SETTINGS_MIME = 'application/json'
@@ -107,6 +109,8 @@ export type BackupPreferences = {
   /** Slicers hidden from the Printer panel; never all of them. */
   hiddenSlicers: SlicerTarget[]
   stampGrouping: StampGrouping
+  /** The sticker bar's Auto align button. Since 2.2. */
+  autoAlign: boolean
   /** USB ids of the NFC tag reader last picked, so scans find it without asking; null = none. */
   tagReaderPort: UsbPortIds | null
   /** The Edit image dialog's saved presets (Save preset), in order. Since 1.1. */
@@ -192,6 +196,7 @@ export const BACKED_UP_KEYS: readonly string[] = [
   GOOGLE_FONTS_KEY,
   HIDDEN_SLICERS_KEY,
   STAMP_GROUP_KEY,
+  AUTO_ALIGN_KEY,
   TAG_READER_PORT_KEY,
   IMAGE_PRESETS_KEY,
   SLICER_KEY,
@@ -226,6 +231,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
       googleFonts: googleFontsAllowed(prefStorage),
       hiddenSlicers: [...hiddenSlicers(prefStorage)],
       stampGrouping: loadStampGrouping(storage),
+      autoAlign: loadAutoAlign(storage),
       tagReaderPort: parseJson(storage.getItem(TAG_READER_PORT_KEY), sanitizePortIds),
       imagePresets: loadImagePresets(storage),
     },
@@ -359,6 +365,7 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
       if (list.length < SLICER_TARGETS.length) p.hiddenSlicers = list
     }
     if (isStampGrouping(prefs.stampGrouping)) p.stampGrouping = prefs.stampGrouping
+    if (typeof prefs.autoAlign === 'boolean') p.autoAlign = prefs.autoAlign
     if (prefs.tagReaderPort === null) p.tagReaderPort = null
     else if (sanitizePortIds(prefs.tagReaderPort)) p.tagReaderPort = sanitizePortIds(prefs.tagReaderPort)
     if (Array.isArray(prefs.imagePresets)) p.imagePresets = sanitizeImagePresets(prefs.imagePresets)
@@ -473,6 +480,7 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
       c.push(`Hidden slicers: ${slicerList(a.hiddenSlicers)} → ${slicerList(b.hiddenSlicers)}`)
     }
     change(c, 'After stamping copies', a.stampGrouping, b.stampGrouping, stampName)
+    change(c, 'Auto align', a.autoAlign, b.autoAlign, onOff)
     if (b.tagReaderPort !== undefined && !sameJson(a.tagReaderPort, b.tagReaderPort)) {
       c.push(`NFC tag reader's USB port: ${a.tagReaderPort ? 'remembered' : 'none'} → ${b.tagReaderPort ? 'the backup’s reader' : 'none'}`)
     }
@@ -626,7 +634,7 @@ export function pickGroups(backup: SettingsBackup, groups: ReadonlySet<SettingsG
 
 /**
  * Put back the preferences kept outside the app store (Preferences…, the tag
- * reader's port). The theme and the stamp grouping are the caller's: they
+ * reader's port). The theme, the stamp grouping and Auto align are the caller's: they
  * live in React state.
  */
 export function applyBrowserPreferences(p: Partial<BackupPreferences>, storage?: Storage | null) {

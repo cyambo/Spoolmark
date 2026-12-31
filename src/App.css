@@ -2921,7 +2921,7 @@ input[type='color'] {
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {
-  top: 12.75rem;
+  top: 14.25rem;
 }
 
 /* Menu bar: each title is its own pill, like the toolbar buttons. */

@@ -1,4 +1,5 @@
 import type { SlicerTarget } from '../types'
+import type { MixCadence } from './mixCadence'
 import { effectivePrintUp, type Vec3 } from './printOrientation'
 
 /**
@@ -15,6 +16,8 @@ export type MixPrintSettings = {
   layerHeightMm: number
   /** The slicer splits each layer into two passes (Orca's "Mixed color sublayer"). */
   sublayers: boolean
+  /** How the slicer picks each layer's filament (see mixCadence). */
+  cadence?: MixCadence
 }
 
 export const DEFAULT_LAYER_HEIGHT_MM = 0.2
@@ -55,13 +58,14 @@ export function mixPrintSettingsFor(options: {
     // Sub-layers are Orca's and Bambu's: Snapmaker Orca gives each mix
     // filament whole layers, so the coarser limit is the one that prints.
     sublayers: options.slicerTarget !== 'snapmaker' && options.sublayers,
+    cadence: options.slicerTarget === 'snapmaker' ? 'bed' : 'turns',
   }
 }
 
 /** Cache key part for the settings (everything a match reads from them). */
 export function mixPrintKey(print: MixPrintSettings | null | undefined): string {
   if (!print) return 'nolimit'
-  return `${print.up.map((v) => v.toFixed(4)).join(',')}:${print.layerHeightMm}:${print.sublayers ? 's' : ''}`
+  return `${print.up.map((v) => v.toFixed(4)).join(',')}:${print.layerHeightMm}:${print.sublayers ? 's' : ''}:${print.cadence ?? 'turns'}`
 }
 
 /**

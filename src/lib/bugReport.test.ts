@@ -61,6 +61,8 @@ assert.match(bugReportDiagnostics({ ...info, changeSeconds: 45 }), /Seconds per 
 // Google Fonts: on unless turned off in Preferences.
 assert.match(diag, /Google Fonts: on/)
 assert.match(bugReportDiagnostics({ ...info, googleFonts: false }), /Google Fonts: off/)
+assert.match(bugReportDiagnostics({ ...info, autoAlign: false }), /Auto align: off/)
+assert.doesNotMatch(bugReportDiagnostics({ ...info, autoAlign: true }), /Auto align/)
 assert.match(diag, /Web Serial: yes/)
 
 // Hidden slicers only when there are some.

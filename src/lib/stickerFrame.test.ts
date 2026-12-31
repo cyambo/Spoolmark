@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {
+  alignedRotation,
   copyStickerName,
   modelUpAxis,
   nextStickerName,
   rotationAfterMove,
   sizeForAspect,
   uprightRotation,
+  stickerUpVector,
 } from './stickerFrame'
 import { projectionFrame } from './stickerProjection'
 
@@ -56,6 +58,38 @@ function testMoveKeepsSpinRelativeToUpright() {
   const r = rotationAfterMove(sticker, to, up)
   assert.ok(Math.abs(r - (uprightRotation(to, up) + spin)) < 1e-9)
 }
+
+// Auto align used to point a tilted top's image uphill, so it swung right
+// round as the sticker crossed a dome. Tops now keep one direction.
+function testRoundedTopDoesNotSpin() {
+  const up = modelUpAxis('stl')
+  for (const tilt of [4, 7, 20, 44]) {
+    for (const az of [0, 90, 180, 270]) {
+      const t = (tilt * Math.PI) / 180
+      const a = (az * Math.PI) / 180
+      const n: V3 = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)]
+      const top = stickerUpVector(n, alignedRotation(n, up))
+      assert.ok(top[1] > 0.6, `tilt ${tilt} facing ${az}: top ${top} should head toward the back`)
+    }
+  }
+  // Walls still stand upright.
+  assert.ok(Math.abs(stickerUpVector([1, 0, 0], alignedRotation([1, 0, 0], up))[2] - 1) < 1e-9)
+}
+
+// Auto align off: the image only turns as the surface does.
+function testMoveWithoutAutoAlign() {
+  const up = modelUpAxis('stl')
+  const top: V3 = [0, 0, 1]
+  const flat = { normal: top, rotation: 0 }
+  const headsAfter = (to: V3) => stickerUpVector(to, rotationAfterMove(flat, to, up, false))
+  const close = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 1e-9)
+  assert.ok(close(headsAfter([0, -1, 0]), [0, 0, 1]), 'front wall: upright')
+  assert.ok(close(headsAfter([0, 1, 0]), [0, 0, -1]), 'back wall: upside down')
+  assert.ok(close(headsAfter([1, 0, 0]), [0, 1, 0]), 'side wall: sideways')
+}
+
+testRoundedTopDoesNotSpin()
+testMoveWithoutAutoAlign()
 
 function testSizeForAspect() {
   assert.deepEqual(sizeForAspect(20, 2), { width: 20, height: 10 })
