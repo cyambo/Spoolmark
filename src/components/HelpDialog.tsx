@@ -51,6 +51,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['R'], what: 'Move the selected sticker' },
   { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 1 mm (Shift: 10 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
+  { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
@@ -421,10 +422,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             an eye (<strong>Hide</strong>), a padlock (<strong>Lock</strong>), a palette
             (<strong>Color</strong>), sliders (<strong>Settings</strong>) and <strong>×</strong>{' '}
             (<strong>Delete</strong>). Point at an icon to see its name.{' '}
-            <strong>Color</strong> shows the sticker's colors in the main area.{' '}
-            <strong>Settings</strong> shows the image large, with its tools, the name, Surface and
-            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view, and{' '}
-            <strong>Cancel</strong> goes back with the sticker as it was when you opened it. <strong>Delete</strong>{' '}
+            <strong>Color</strong> and <strong>Settings</strong> open a panel under the 3D view,
+            which shrinks so you see changes on the model as you make them.{' '}
+            <strong>Color</strong> has the sticker's colors; <strong>Settings</strong> has its image
+            and tools, name, Surface and Height. Point at a slider to read what it does.{' '}
+            <strong>Done</strong> or <kbd>Esc</kbd> closes the panel, and{' '}
+            <strong>Cancel</strong> closes it with the sticker as it was when you opened it. <strong>Delete</strong>{' '}
             removes the row. Rarer settings
             are under <strong>More</strong>, which names what it holds.
           </li>
@@ -450,7 +453,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Group with copies…</strong> is under the list.
           </li>
           <li>
-            <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
+            <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click
+            the model where the sticker should go.{' '}
             <kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
           <li>

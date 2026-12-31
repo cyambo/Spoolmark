@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - On flat tops, mixed colors are predicted from the layers your slicer prints: the top one, with what shows through it by TD, instead of an even blend.
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
@@ -14,6 +15,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
 - **Move up** and **Move down** are now **Raise** and **Lower**.
@@ -76,6 +78,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Text stickers are centered on their letters, not on the font's line box, so they no longer print off the sticker's center. Text stickers in saved projects keep their old image until you change their text. [#264]
 - The installed and Google font name boxes offer every font when clicked, instead of only names matching the font already in the box. [#263]
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
@@ -316,4 +319,7 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#246]: https://github.com/cyambo/spoolmark/pull/246
 [#253]: https://github.com/cyambo/spoolmark/pull/253
 [#261]: https://github.com/cyambo/Spoolmark/pull/261
+[#264]: https://github.com/cyambo/Spoolmark/pull/264
+[#265]: https://github.com/cyambo/Spoolmark/pull/265
+[#266]: https://github.com/cyambo/Spoolmark/pull/266
 [#255]: https://github.com/cyambo/spoolmark/pull/255

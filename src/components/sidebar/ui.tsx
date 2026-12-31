@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
-import { SLIDER_KEYS, useNumericDraft, useRememberedOpen, type OpenHelp } from './uiState'
+import { CompactNotes, SLIDER_KEYS, useNumericDraft, useRememberedOpen, type OpenHelp } from './uiState'
 import { onDialogClosed } from '../onDialogClosed'
 
 export type { OpenHelp }
@@ -635,8 +635,9 @@ export function SliderField({
   note?: ReactNode
 }) {
   const name = ariaName ?? (typeof label === 'string' ? label : 'Value')
+  const compact = useContext(CompactNotes)
   return (
-    <label>
+    <label title={compact && typeof note === 'string' ? note : undefined}>
       {label}
       <div className="slider-with-num">
         <input
@@ -662,7 +663,7 @@ export function SliderField({
           onChange={onChange}
         />
       </div>
-      {note && <span className="meta">{note}</span>}
+      {note && !compact && <span className="meta">{note}</span>}
     </label>
   )
 }

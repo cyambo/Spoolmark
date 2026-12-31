@@ -208,7 +208,7 @@ export default function App() {
   const tags = useTagScan(store)
   // The My filaments window, over the 3D view (which stays loaded under it).
   const [libraryOpen, setLibraryOpen] = useState(false)
-  // A sticker's Color or Edit view takes the same place, so one closes the other.
+  // Opening a sticker's Color or Settings panel closes it, and the other way round.
   const [stickerSettings, setStickerSettings] = useState<StickerSettings | null>(null)
   const openLibrary = useCallback(() => {
     setStickerSettings(null)
@@ -358,7 +358,7 @@ export default function App() {
       return
     }
     // The model is out of sight behind My filaments: no sticker shortcuts there.
-    if (libraryOpen || stickerSettings) return
+    if (libraryOpen) return
     // Sticker mode: [ ] resize the brush, , . turn it 15°.
     if (store.placeMode && !store.repositionId && !mod) {
       if (e.key === '[' || e.key === ']') {
@@ -418,7 +418,8 @@ export default function App() {
       return
     }
     // Nothing else to leave: Esc deselects (not while a menu or the tour has it).
-    if (e.key === 'Escape' && sel && !e.defaultPrevented && !document.querySelector('.tour, [role="menu"]')) {
+    // Under an open Color or Settings panel, Esc closes that first.
+    if (e.key === 'Escape' && sel && !stickerSettings && !e.defaultPrevented && !document.querySelector('.tour, [role="menu"]')) {
       e.preventDefault()
       store.setSelectedStickerId(null)
       return
@@ -536,6 +537,7 @@ export default function App() {
         pendingImage={store.pendingImage}
         repositioning={!!store.repositionId}
         onDropSticker={store.dropSticker}
+        onMoveSticker={store.beginRepositionSticker}
         moveScale={store.moveScale}
         onMoveWheel={store.scaleMove}
         stampTemplate={store.stampTemplate}
