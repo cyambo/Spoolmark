@@ -703,14 +703,25 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Text stickers have <strong>Text</strong> instead of Image: change the words, font,
             color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
-            flips, crop, Drop bg, Drop all white and Flatten. A font file isn't saved with the project, so after opening a
+            flips, crop, Drop bg, Drop all white and Flatten. A font file is only saved with the project if you add it (below); otherwise, after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
           </li>
           <li>
             Fonts for new text stickers: built-in, any font installed on your computer, a font file
             you pick, or a Google Font loaded on request (unless Google Fonts are turned off in the
-            setup or in <strong>Preferences</strong>).
+            setup or in <strong>Preferences</strong>). Click the font name box to see every
+            choice, and type to search: all Google Fonts families are listed. For installed fonts,
+            press <strong>List fonts</strong> first where the browser offers it; otherwise common
+            names are suggested, and you can type any other.
+          </li>
+          <li>
+            <strong>Project fonts</strong> are font files saved in the project: press{' '}
+            <strong>Save to project</strong> after choosing a <strong>Font file…</strong>, or{' '}
+            <strong>Add fonts…</strong> under <strong>Project fonts</strong>. They are listed in the
+            font picker whenever the project is open, and <strong>Remove</strong> takes one out
+            (stickers keep their picture). The font files travel with the project file, so share
+            only fonts you may pass on.
           </li>
         </ul>
       )

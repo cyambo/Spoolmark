@@ -774,6 +774,7 @@ function ImageSection({
             key={`${sticker.id}:${JSON.stringify(sticker.text)}`}
             initial={sticker.text}
             submitLabel="Update text"
+            store={store}
             onSubmit={(text, css) =>
               store.updateStickerText(sticker.id, text, css).catch(report('Text failed'))
             }

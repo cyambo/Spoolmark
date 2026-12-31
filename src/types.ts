@@ -17,6 +17,14 @@ export type StickerMode = 'raise' | 'inset'
 /** Where a text sticker's font comes from. */
 export type TextFontSource = 'builtin' | 'system' | 'google' | 'upload'
 
+/** A font file saved in the project. */
+export interface ProjectFont {
+  /** Listed name, unique in the project; a text sticker's `fontName` refers to it. */
+  name: string
+  /** The font file as a base64 data URL. */
+  dataUrl: string
+}
+
 /** What a text sticker was drawn from, so its text can be edited and redrawn. */
 export interface StickerText {
   text: string
