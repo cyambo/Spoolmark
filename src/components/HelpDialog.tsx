@@ -455,7 +455,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click
             the model where the sticker should go.{' '}
-            <kbd>Alt</kbd>+scroll resizes it while you move it.
+            <kbd>Alt</kbd>+scroll resizes it while you move it. The arrow keys nudge it without
+            leaving <strong>Move</strong>; <kbd>Esc</kbd> then keeps it where you nudged it.
           </li>
           <li>
             <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy beside the sticker. Where

@@ -254,6 +254,16 @@ export function ModelMesh({
     [prepared, filePrepared],
   )
 
+  // An arrow key moved the sticker during Move: drop the ghost still at the
+  // cursor, so the sticker's new spot shows until the mouse moves again.
+  const movingPosition = repositioning
+    ? stickers.find((s) => s.id === selectedStickerId)?.position
+    : undefined
+  const [lastMovingPosition, setLastMovingPosition] = useState(movingPosition)
+  if (movingPosition !== lastMovingPosition) {
+    setLastMovingPosition(movingPosition)
+    setHover(null)
+  }
   const hoverHit = placeMode || draggingId ? hover : null
   // A grouped sticker lights up its whole group: edits apply to every copy.
   const selectedGroupId = stickers.find((s) => s.id === selectedStickerId)?.groupId ?? null
