@@ -118,7 +118,7 @@ const STEPS: Step[] = [
           <strong>Group with copies…</strong>, under the list. Click empty space, or press <kbd>Esc</kbd>, to deselect.
         </p>
         <p>
-          The top of the list prints on top. Its row has <strong>▲ ▼</strong> to move it, and icons
+          The top of the list prints on top. Its row has <strong>▲ ▼</strong> at the right to move it, and icons
           to <strong>Hide</strong>, <strong>Lock</strong> or <strong>Delete</strong> it, open its{' '}
           <strong>Color</strong> (the palette) and its <strong>Settings</strong> (the sliders): name,
           surface, height and image.
