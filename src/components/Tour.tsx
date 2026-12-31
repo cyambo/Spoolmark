@@ -121,7 +121,8 @@ const STEPS: Step[] = [
           The top of the list prints on top. Its row has <strong>▲ ▼</strong> at the right to raise or lower it, and icons
           to <strong>Hide</strong>, <strong>Lock</strong> or <strong>Delete</strong> it, open its{' '}
           <strong>Color</strong> (the palette) and its <strong>Settings</strong> (the sliders): name,
-          surface, height and image.
+          surface, height and image. Both open below the 3D view, so you see changes as you make
+          them.
         </p>
       </>
     ),
