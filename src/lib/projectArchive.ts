@@ -232,14 +232,17 @@ export function isProjectFileName(name: string): boolean {
   return name.toLowerCase().endsWith(ARCHIVE_EXTENSION)
 }
 
-export function downloadProject(project: SpoolmarkProject, filename: string) {
+/** Download the project; returns the file as it was named and written. */
+export function downloadProject(project: SpoolmarkProject, filename: string): File {
   const bytes = packProject(project)
   const blob = new Blob([bytes as BlobPart], { type: ARCHIVE_MIME })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = filename.endsWith(ARCHIVE_EXTENSION) ? filename : `${filename}${ARCHIVE_EXTENSION}`
+  const name = filename.endsWith(ARCHIVE_EXTENSION) ? filename : `${filename}${ARCHIVE_EXTENSION}`
+  a.download = name
   a.click()
   // Revoking right after click() can cancel the download in some browsers.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return new File([blob], name, { type: ARCHIVE_MIME })
 }

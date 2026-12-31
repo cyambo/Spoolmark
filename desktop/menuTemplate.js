@@ -30,8 +30,10 @@ function toItem(item, mac, run) {
   }
   // macOS shows no key it wouldn't also take, so a bare one goes in the label.
   const bare = mac && item.shortcut && !accelerator(item.shortcut).includes('Command+')
+  // Elsewhere than on a Mac a lone & marks a letter, and file names can hold one.
+  const text = mac ? item.label : item.label.replaceAll('&', '&&')
   return {
-    label: bare ? `${item.label}  (${item.shortcut})` : item.label,
+    label: bare ? `${text}  (${item.shortcut})` : text,
     ...(item.title ? { toolTip: item.title } : {}),
     ...(item.kind === 'check' ? { type: 'checkbox', checked: item.checked } : {}),
     ...(item.kind === 'radio' ? { type: 'radio', checked: item.checked } : {}),

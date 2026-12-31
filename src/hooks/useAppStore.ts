@@ -20,6 +20,7 @@ import {
   type Extensions,
   type SpoolmarkProject,
 } from '../lib/projectFile'
+import { rememberProject } from '../lib/recentProjects'
 import {
   detectModelKind,
   isSupportedModelFile,
@@ -2077,8 +2078,9 @@ export function useAppStore() {
   /** The project replaces the loaded filaments: offer to save them first. */
   const replaceProject = (file: File) => {
     guardFilaments(filaments, 'Opening a project replaces your filaments with its own.', () => {
-      void loadProject(file).catch((err) =>
-        notify(err instanceof Error ? err.message : 'Could not load project'),
+      void loadProject(file).then(
+        () => rememberProject(file.name, file),
+        (err) => notify(err instanceof Error ? err.message : 'Could not load project'),
       )
     })
   }

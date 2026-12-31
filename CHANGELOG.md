@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3.
 - The Google Fonts box searches every family, not only a few popular ones, and accepts a name typed in any case.
@@ -17,7 +18,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Move up** and **Move down** are now **Raise** and **Lower**.
 - Sticker previews show the whole image instead of cropping wide and tall ones to a square, and the ones in the list are larger, spanning both lines of the row. Point at one to see the sticker's own image or text, bigger.
 - The selected sticker's bar shows its preview, with its name on a tab below; its rotate slider is wider, and vertical bars separate its sections. In a narrower window rotation goes on a second row.
-- The sticker list takes the whole right column, and its panel no longer collapses. Add stickers from the **Stickers** menu (or drop or paste an image): the **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone.
+- The sticker list takes the whole right column, and its panel no longer collapses. The **Add sticker image** and **Add text sticker** buttons and the notes above the list are gone: add stickers with **Add image…** and **Add text…**, now buttons at the bottom of the column as well as in the **Stickers** menu (or drop or paste an image).
 - The sticker list shows the top of the print stack first, and **▲** moves a sticker up in both.
 - The sticker row's **Edit** button is **Settings**.
 - The sticker row's **▲ ▼** stack buttons are at its right, one above the other.
@@ -313,4 +314,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#247]: https://github.com/cyambo/spoolmark/pull/247
 [#246]: https://github.com/cyambo/spoolmark/pull/246
 [#253]: https://github.com/cyambo/spoolmark/pull/253
+[#261]: https://github.com/cyambo/Spoolmark/pull/261
 [#255]: https://github.com/cyambo/spoolmark/pull/255
