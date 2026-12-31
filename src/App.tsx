@@ -21,6 +21,7 @@ import {
   Tour,
 } from './components/lazyParts'
 import { ExportDialog } from './components/ExportDialog'
+import { ExportNotice } from './components/ExportNotice'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { isTextEntry } from './components/keyTargets'
@@ -246,6 +247,9 @@ export default function App() {
   const [preferencesOpen, setPreferencesOpen] = useState(false)
   const openPreferences = useCallback(() => setPreferencesOpen(true), [])
   const [exportOpen, setExportOpen] = useState(false)
+  const [exportNotice, setExportNotice] = useState<string | null>(null)
+  // A new export replaces the note about the last one.
+  if (exportOpen && exportNotice !== null) setExportNotice(null)
   const closePreferences = useCallback(() => setPreferencesOpen(false), [])
   const [galleryOpen, setGalleryOpen] = useState(false)
   const openGallery = useCallback(() => setGalleryOpen(true), [])
@@ -654,6 +658,7 @@ export default function App() {
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
+        onExported={setExportNotice}
         store={store}
         geometry={geometry}
         objectFilament={objectFilament}
@@ -680,7 +685,9 @@ export default function App() {
         systemOpen={systemOpen}
         onCloseSystem={closeSystem}
       />
-      {exampleSession.example?.id === DEMO_EXAMPLE_ID && !demoHintClosed ? (
+      {exportNotice !== null ? (
+        <ExportNotice message={exportNotice} onClose={() => setExportNotice(null)} />
+      ) : exampleSession.example?.id === DEMO_EXAMPLE_ID && !demoHintClosed ? (
         <DemoHint
           onTour={startTour}
           onOpenModel={openOwnModel}

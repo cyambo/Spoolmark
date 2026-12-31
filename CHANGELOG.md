@@ -6,6 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **File name** in the **Export…** window names the downloaded 3MF or GLB. [#276]
+- The **Export…** window closes once the file downloads, and a note over the 3D view shows the result and any warnings. [#276]
 - **Rotation (°)** in the Model panel turns the model on the bed. Project files are now format 1.4. [#271]
 - **Save project** asks for a name the first time and reuses it after that; **Save project as…** in the **File** menu (⌘/Ctrl+Shift+S) saves under another. [#270]
 - **Auto align** in the sticker bar turns off re-aligning a sticker when you move it. [#268]
@@ -336,4 +338,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#270]: https://github.com/cyambo/Spoolmark/pull/270
 [#272]: https://github.com/cyambo/Spoolmark/pull/272
 [#275]: https://github.com/cyambo/Spoolmark/pull/275
+[#276]: https://github.com/cyambo/Spoolmark/pull/276
 [#255]: https://github.com/cyambo/spoolmark/pull/255

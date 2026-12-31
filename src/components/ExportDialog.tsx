@@ -9,16 +9,23 @@ import { ExportActions } from './sidebar/ExportActions'
 export function ExportDialog({
   open,
   onClose,
+  onExported,
   ...props
 }: {
   open: boolean
   onClose: () => void
+  /** A file downloaded; `message` says what is in it and what to watch for. */
+  onExported: (message: string) => void
   store: AppStore
   geometry: THREE.BufferGeometry | null
   objectFilament: Filament | null
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  // The typed file name is kept while the window is closed, until another model is loaded.
+  const [typed, setTyped] = useState<{ model: string | null; name: string } | null>(null)
+  const model = props.store.modelName
+  const fileName = typed && typed.model === model ? typed.name : null
   useEffect(() => {
     const d = ref.current
     if (!d) return
@@ -37,7 +44,19 @@ export function ExportDialog({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      {open ? <ExportDialogBody titleId={titleId} onClose={onClose} {...props} /> : null}
+      {open ? (
+        <ExportDialogBody
+          titleId={titleId}
+          onClose={onClose}
+          fileName={fileName}
+          setFileName={(name) => setTyped({ model, name })}
+          onExported={(message) => {
+            onExported(message)
+            onClose()
+          }}
+          {...props}
+        />
+      ) : null}
     </dialog>
   )
 }
@@ -48,9 +67,15 @@ function ExportDialogBody({
   store,
   geometry,
   objectFilament,
+  fileName,
+  setFileName,
+  onExported,
 }: {
   titleId: string
   onClose: () => void
+  onExported: (message: string) => void
+  fileName: string | null
+  setFileName: (name: string) => void
   store: AppStore
   geometry: THREE.BufferGeometry | null
   objectFilament: Filament | null
@@ -65,6 +90,9 @@ function ExportDialogBody({
         store={store}
         geometry={geometry}
         objectFilament={objectFilament}
+        fileName={fileName}
+        setFileName={setFileName}
+        onExported={onExported}
         exporting={exporting}
         setExporting={(value) => {
           setStarted(true)

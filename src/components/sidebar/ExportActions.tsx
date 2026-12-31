@@ -2,6 +2,7 @@ import { useState } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, stickersWithPrintIssues } from '../../hooks/useStickerCheck'
+import { exportBaseName } from '../../lib/exportName'
 import { modelBaseName } from '../../lib/loadModelGeometry'
 import { printerPresetName } from '../../lib/printerProfiles'
 import { mixPrintKey } from '../../lib/mixLayers'
@@ -20,13 +21,20 @@ export function ExportActions({
   store,
   geometry,
   objectFilament,
+  fileName,
+  setFileName,
+  onExported,
   exporting,
   setExporting,
 }: {
   store: AppStore
   geometry: THREE.BufferGeometry | null
   objectFilament: Filament | null
+  /** The typed download name, or null for the one made from the model's. */
+  fileName: string | null
+  setFileName: (name: string) => void
   exporting: boolean
+  onExported: (message: string) => void
   setExporting: (exporting: boolean) => void
 }) {
   // GLB export turns the model to glTF's +Y up from the file's own up axis.
@@ -48,6 +56,9 @@ export function ExportActions({
     layerHeightMm: store.layerHeightMm,
     build,
   })
+
+  const defaultName = `${modelBaseName(store.modelName, 'model')}-stickers`
+  const downloadName = exportBaseName(fileName ?? '', defaultName)
 
   /** " · …" note naming stickers the print check flags, or "". */
   const printIssueNote = async (g: THREE.BufferGeometry) => {
@@ -94,7 +105,7 @@ export function ExportActions({
         printSpin: store.printSpin,
         layerHeightMm: store.layerHeightMm,
         mixSublayers: store.mixSublayers,
-        filename: `${baseName}-stickers.3mf`,
+        filename: `${downloadName}.3mf`,
       })
       const warn =
         slicer === 'prusa'
@@ -115,9 +126,9 @@ export function ExportActions({
           ? ` · centered on a ${printer.label} bed`
           : ` · printer ${printerPresetName(printer, store.nozzleMm)}`
         : ''
-      store.setStatus(
-        `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`,
-      )
+      const message = `3MF for ${slicerLabel}${printerNote} — object ${objName} · ${result.slotCount} slots (${mixLabel})${warn}${meshWarn}${await printIssueNote(geometry)}`
+      store.setStatus(message)
+      onExported(message)
     } catch (err) {
       store.setStatus(err instanceof Error ? err.message : 'Export failed')
     } finally {
@@ -142,12 +153,13 @@ export function ExportActions({
         baseName: `${baseName}_base`,
         stickers: store.stickers,
         modelUp,
-        filename: `${baseName}-stickers.glb`,
+        filename: `${downloadName}.glb`,
       })
-      store.setStatus(
+      const message =
         'Full-color GLB downloaded — textured stickers, model in the object filament color' +
-          (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : ''),
-      )
+        (glb.baseNotWatertight ? " · model isn't watertight, exported as-is" : '')
+      store.setStatus(message)
+      onExported(message)
     } catch (err) {
       store.setStatus(err instanceof Error ? err.message : 'GLB export failed')
     } finally {
@@ -191,6 +203,20 @@ export function ExportActions({
           </p>
         </div>
       )}
+      <label className="save-name-field">
+        File name
+        <input
+          type="text"
+          value={fileName ?? defaultName}
+          placeholder={defaultName}
+          spellCheck={false}
+          disabled={exporting}
+          onChange={(e) => setFileName(e.target.value)}
+        />
+      </label>
+      <p className="hint">
+        Saved as <strong>{downloadName}.3mf</strong> or <strong>.glb</strong>
+      </p>
       <p className="hint">Slicer for this export</p>
       <div className="mode-row" role="group" aria-label="Export slicer">
         {SLICERS.filter((s) => !hidden.includes(s.id) || s.id === store.slicerTarget).map((s) => (

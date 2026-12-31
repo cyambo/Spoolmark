@@ -1096,7 +1096,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dt>Export… in the File menu</dt>
           <dd>
             Opens <strong>Color changes</strong>, <strong>Download 3MF</strong> and{' '}
-            <strong>Download full-color GLB</strong> in a window.
+            <strong>Download full-color GLB</strong> in a window. The window closes once the file
+            downloads, and a note over the 3D view says what was exported and any warnings.
+          </dd>
+          <dt>File name</dt>
+          <dd>
+            What the downloaded 3MF or GLB is called. It starts as the model's name followed by{' '}
+            <code>-stickers</code>, and the extension is added for you. Leave it empty to use that
+            name. What you type is kept until you load another model or reload the page.
           </dd>
           <dt>Orientation</dt>
           <dd>
