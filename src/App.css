@@ -4165,6 +4165,12 @@ button.colour-pick-card:hover {
   min-width: 12rem;
 }
 
+.menubar-submenu .menubar-label {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .menubar-menu.menubar-submenu.flip {
   left: auto;
   right: 100%;

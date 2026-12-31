@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each.
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 
 ### Changed

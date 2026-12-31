@@ -30,7 +30,8 @@ which first-visit notices have been seen.
 
 Not the open project: its model, stickers and the autosave of them belong in
 a `.spoolmark` project file ([project-format.md](project-format.md)), which
-**Save project** writes.
+**Save project** writes. Nor are the copies behind **File › Open recent**, which
+are projects too.
 
 My filaments is in the backup because clearing the browser's site data loses
 it with everything else. Its own **Export…** / **Import…** file

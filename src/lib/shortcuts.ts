@@ -21,6 +21,7 @@ export type ShortcutId =
 export type MenuCommand =
   | 'newProject'
   | 'openProject'
+  | 'openRecent'
   | 'saveProject'
   | 'openModel'
   | 'export'
@@ -62,6 +63,7 @@ export function menuKeyLabel(menuId: string, mac: boolean): string {
 const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: boolean; alt?: boolean }> = {
   newProject: { key: 'n', alt: true },
   openProject: { key: 'o', mod: true },
+  openRecent: { key: 'l', mod: true, shift: true },
   saveProject: { key: 's', mod: true },
   openModel: { key: 'o', mod: true, shift: true },
   export: { key: 'e', mod: true },
