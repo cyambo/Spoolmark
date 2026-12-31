@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { BufferGeometry } from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { usePosterizedImage } from '../hooks/usePosterizedImage'
@@ -7,7 +7,7 @@ import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../lib/stickerSize'
 import type { Sticker } from '../types'
-import { CommitNumber, SliderField, WidthHeightFields } from './sidebar/ui'
+import { SliderField, StepperNumber, WidthHeightFields } from './sidebar/ui'
 import { MOD_KEY } from './sidebar/uiState'
 
 /**
@@ -42,6 +42,8 @@ export function StickerBar({
   /** When on, width and height stay proportional (equal when square). */
   const [lockAspect, setLockAspect] = useState(true)
   const record = () => store.checkpointHistory()
+  /** One undo step per press of a position arrow, however long it is held. */
+  const recordMove = useRef(true)
   const deg = (sticker.rotation * 180) / Math.PI
   const rotate = (next: number) =>
     store.updateSticker(sticker.id, { rotation: wrapRotation((next * Math.PI) / 180) })
@@ -131,14 +133,20 @@ export function StickerBar({
               {(['X', 'Y', 'Z'] as const).map((axis, i) => (
                 <label key={axis}>
                   <span>{axis}</span>
-                  <CommitNumber
-                    signed
+                  <StepperNumber
                     label={`${axis} position (mm)`}
                     value={Math.round(sticker.position[i]! * 100) / 100}
-                    onCommit={(v) => {
+                    min={-Infinity}
+                    max={Infinity}
+                    applyOnCommit
+                    onStart={() => {
+                      recordMove.current = true
+                    }}
+                    onChange={(v) => {
                       const next: [number, number, number] = [...sticker.position]
                       next[i] = v
-                      store.positionSticker(sticker.id, next)
+                      const moved = store.positionSticker(sticker.id, next, { record: recordMove.current })
+                      if (moved) recordMove.current = false
                     }}
                   />
                 </label>

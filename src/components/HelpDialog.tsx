@@ -49,7 +49,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
-  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 1 mm (Shift: 10 mm)' },
+  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 0.1 mm (Shift: 0.5 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
@@ -445,7 +445,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <ul>
           <li>
             Drag the selected sticker across the model to move it: a see-through copy shows where it
-            will land. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
+            will land, and the sticker is hidden from its old spot while it does. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
             anywhere else still turns the view.
           </li>
           <li>
@@ -467,7 +467,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click
-            the model where the sticker should go.{' '}
+            the model where the sticker should go. While the see-through copy shows where it will
+            land, the sticker is hidden from its old spot.{' '}
             <kbd>Alt</kbd>+scroll resizes it while you move it. The arrow keys nudge it without
             leaving <strong>Move</strong>; <kbd>Esc</kbd> then keeps it where you nudged it.
           </li>
@@ -477,12 +478,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             goes.
           </li>
           <li>
-            The arrow keys nudge the sticker 1 mm across the surface, 10 mm with{' '}
+            The arrow keys nudge the sticker 0.1 mm across the surface, 0.5 mm with{' '}
             <kbd>Shift</kbd>, in the directions its image reads.
           </li>
           <li>
             <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong> in the bar are where the
-            sticker's center sits, in the model's own coordinates (mm). Type a number and press{' '}
+            sticker's center sits, in the model's own coordinates (mm). Step one by 1 mm with its ▲ ▼
+            buttons or the arrow keys (10 mm with <kbd>Shift</kbd>), or type a number and press{' '}
             <kbd>Enter</kbd>: the sticker stays on the surface, so a point off the model goes to the
             surface nearest it and the other numbers can change too.
           </li>

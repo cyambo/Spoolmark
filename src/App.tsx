@@ -406,7 +406,7 @@ export default function App() {
     const nudge = ARROWS[e.key]
     if (nudge && !mod && !e.altKey && sel && !sel.locked && (!store.placeMode || store.repositionId) && ownsNoArrows(e)) {
       e.preventDefault()
-      const step = e.shiftKey ? 10 : 1
+      const step = e.shiftKey ? 0.5 : 0.1
       store.nudgeSticker(sel.id, nudge[0] * step, nudge[1] * step)
       return
     }
