@@ -6,7 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- Double-click a sticker in the 3D view to **Move** it: click the model where it should go.
+- Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3. [#263]
@@ -318,4 +318,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#253]: https://github.com/cyambo/spoolmark/pull/253
 [#261]: https://github.com/cyambo/Spoolmark/pull/261
 [#265]: https://github.com/cyambo/Spoolmark/pull/265
+[#266]: https://github.com/cyambo/Spoolmark/pull/266
 [#255]: https://github.com/cyambo/spoolmark/pull/255
