@@ -401,10 +401,21 @@ export default function App() {
       store.cancelFacePick()
       return
     }
-    // Arrows nudge the selected sticker (Move mode's too), unless something
-    // else owns them. Sticker mode has nothing placed under the cursor to move.
+    // Arrows nudge the selected sticker (Move mode's too), and with ⌘/Ctrl ← →
+    // turn it, unless something else owns them. Sticker mode has nothing placed
+    // under the cursor to move.
     const nudge = ARROWS[e.key]
-    if (nudge && !mod && !e.altKey && sel && !sel.locked && (!store.placeMode || store.repositionId) && ownsNoArrows(e)) {
+    if (nudge && !e.altKey && sel && !sel.locked && (!store.placeMode || store.repositionId) && ownsNoArrows(e)) {
+      if (mod) {
+        const [right] = nudge
+        if (!right) return
+        // Also stops a Mac browser taking ⌘← / ⌘→ as Back / Forward.
+        e.preventDefault()
+        // ← turns counterclockwise, which is a positive rotation.
+        const step = ((e.shiftKey ? 5 : 1) * Math.PI) / 180
+        store.updateSticker(sel.id, { rotation: wrapRotation(sel.rotation - right * step) }, { record: true })
+        return
+      }
       e.preventDefault()
       const step = e.shiftKey ? 0.5 : 0.1
       store.nudgeSticker(sel.id, nudge[0] * step, nudge[1] * step)

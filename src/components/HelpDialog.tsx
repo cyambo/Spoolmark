@@ -52,6 +52,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 0.1 mm (Shift: 0.5 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
+  { keys: [`${MOD}+←`, `${MOD}+→`], what: 'Turn the selected sticker 1° (with Shift: 5°)' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
@@ -479,7 +480,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The arrow keys nudge the sticker 0.1 mm across the surface, 0.5 mm with{' '}
-            <kbd>Shift</kbd>, in the directions its image reads.
+            <kbd>Shift</kbd>, in the directions its image reads. <kbd>{MOD}+←</kbd> and{' '}
+            <kbd>{MOD}+→</kbd> turn it 1° counterclockwise or clockwise, 5° with <kbd>Shift</kbd>.
           </li>
           <li>
             <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong> in the bar are where the
