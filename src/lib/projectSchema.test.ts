@@ -76,7 +76,8 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
-  assert.deepEqual(names(defs.projectFields1_1), keys(schema.properties))
+  const before13 = keys(schema.properties).filter((k) => k !== 'fonts')
+  assert.deepEqual(names(defs.projectFields1_1), before13)
   assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
   // 1.2 added `relief`; 1.0 and 1.1 files stay closed to it.
   assert.deepEqual(names(defs.stickerFields1_2), keys(defs.sticker.properties))
@@ -84,7 +85,11 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     names(defs.stickerFields1_1),
     keys(defs.sticker.properties).filter((k) => k !== 'relief'),
   )
-  assert.deepEqual(names(defs.projectFields1_2), keys(schema.properties))
+  assert.deepEqual(names(defs.projectFields1_2), before13)
+  // 1.3 added `fonts`.
+  assert.deepEqual(names(defs.projectFields1_3), keys(schema.properties))
+  const font13 = (defs.projectFields1_3.properties as Record<string, Json>).fonts!.items as Json
+  assert.deepEqual(names(font13), keys(defs.font.properties))
   const relief = (defs.sticker.properties as Record<string, Json>).relief as Json
   assert.deepEqual(range((relief.properties as Record<string, Json>).baseMm!), [RELIEF_MIN_BASE_MM, MAX_THICKNESS_MM])
   assert.deepEqual(names((defs.stickerFields1_2.properties as Record<string, Json>).relief!), keys(relief.properties))
@@ -144,6 +149,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     modelScale: 1.5,
     layerHeightMm: 0.08,
     mixSublayers: true,
+    fonts: [{ name: 'Brand', dataUrl: 'data:font/woff2;base64,d09GMgAB' }],
     extensions: { other: true },
   }
   const zipped = unzipSync(packProject(project))
@@ -191,7 +197,11 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     'a map source needs its imageFile',
   )
   assert.ok(!validate({ ...base, version: '1.2', stickers: [{ ...withRelief, relief: { source: 'luminance', baseMm: 0 } }] }), 'base under 0.05')
-  assert.ok(validate({ ...base, version: '1.3', colour: 'red' }), 'unknown field in 1.3')
+  const fonts = [{ name: 'A', fontFile: { path: 'fonts/0.ttf', type: 'font/ttf' } }]
+  assert.ok(validate({ ...base, version: '1.3', fonts }), errorsOf().join('; '))
+  assert.ok(!validate({ ...base, version: '1.2', fonts }), 'fonts in 1.2')
+  assert.ok(!validate({ ...base, version: '1.3', colour: 'red' }), 'unknown field in 1.3')
+  assert.ok(validate({ ...base, version: '1.4', colour: 'red' }), 'unknown field in 1.4')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
   assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')
   assert.ok(validate({ ...base, extensions: { mine: { anything: [1, 2] } } }))

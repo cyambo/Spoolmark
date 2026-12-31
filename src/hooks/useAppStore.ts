@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { bytesToDataUrl } from '../lib/projectArchive'
+import { adoptProjectFont, fontBaseName, fontMimeType, loadProjectFont, withProjectFont } from '../lib/projectFonts'
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import type { SettingsBackup } from '../lib/settingsBackup'
-import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
+import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
 import type * as THREE from 'three'
 import {
   copyStickerName,
@@ -176,6 +178,8 @@ export function useAppStore() {
   const [pendingProjectFile, setPendingProjectFile] = useState<File | null>(null)
   const [filaments, setFilaments] = useState<Filament[]>(() => loadFilaments())
   const [stickers, setStickers] = useState<Sticker[]>([])
+  const [projectFonts, setProjectFonts] = useState<ProjectFont[]>([])
+  const projectFontsRef = useRef(projectFonts)
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
@@ -1135,6 +1139,8 @@ export function useAppStore() {
     setNewProjectAsked(false)
     setPrintUpState(null)
     setProjectExtensions(undefined)
+    projectFontsRef.current = []
+    setProjectFonts([])
     modelScaleRef.current = 1
     setModelScaleState(1)
     resetStickers([])
@@ -1147,7 +1153,7 @@ export function useAppStore() {
 
   /** New project, asking first ("Start a new project?") when there is work to lose. */
   const requestNewProject = useCallback(() => {
-    if (modelUrl || stickersRef.current.length) setNewProjectAsked(true)
+    if (modelUrl || stickersRef.current.length || projectFontsRef.current.length) setNewProjectAsked(true)
     else newProject()
   }, [modelUrl, newProject])
 
@@ -1603,6 +1609,30 @@ export function useAppStore() {
     [commitStickers],
   )
 
+  /** Save a font file in the project; resolves with its name there. */
+  const addProjectFont = useCallback(
+    async (file: File): Promise<string> => {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const dataUrl = bytesToDataUrl(bytes, fontMimeType(file.name))
+      // Refuses a file that isn't a font before it gets into the project.
+      await loadProjectFont({ name: fontBaseName(file.name), dataUrl })
+      const added = withProjectFont(projectFontsRef.current, file.name, dataUrl)
+      projectFontsRef.current = added.fonts
+      setProjectFonts(added.fonts)
+      commitStickers((prev) => adoptProjectFont(prev, file.name, added.name), { record: false })
+      setStatus(`Saved “${added.name}” to the project`)
+      return added.name
+    },
+    [commitStickers],
+  )
+
+  /** Stickers drawn with it keep their picture; only redrawing needs the file. */
+  const removeProjectFont = useCallback((name: string) => {
+    projectFontsRef.current = projectFontsRef.current.filter((f) => f.name !== name)
+    setProjectFonts(projectFontsRef.current)
+    setStatus(`Removed “${name}” from the project`)
+  }, [])
+
   /** Redraw a text sticker (and its group) from new text, font or color. */
   const updateStickerText = useCallback(
     async (id: string, text: StickerText, fontFamily: string) => {
@@ -1942,6 +1972,7 @@ export function useAppStore() {
       baseFilamentId: resolvedBaseFilamentId,
       filaments,
       stickers: cloneStickers(stickers),
+      ...(projectFonts.length ? { fonts: projectFonts } : {}),
       modelName,
       modelDataUrl,
       printUp,
@@ -1959,6 +1990,7 @@ export function useAppStore() {
     resolvedBaseFilamentId,
     filaments,
     stickers,
+    projectFonts,
     modelName,
     modelDataUrl,
     printUp,
@@ -2014,6 +2046,8 @@ export function useAppStore() {
       if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
       if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
       setProjectExtensions(project.extensions)
+      projectFontsRef.current = project.fonts ?? []
+      setProjectFonts(projectFontsRef.current)
       modelScaleRef.current = project.modelScale ?? 1
       setModelScaleState(project.modelScale ?? 1)
       resetStickers(dropSingletonGroups(cloneStickers(stickers)))
@@ -2219,6 +2253,9 @@ export function useAppStore() {
     replaceStickerImage,
     setStickerReliefMap,
     updateStickerText,
+    projectFonts,
+    addProjectFont,
+    removeProjectFont,
     flipSelectedSticker,
     editStickerImage,
     dropBackgroundOnSelected,

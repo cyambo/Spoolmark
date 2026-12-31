@@ -19,6 +19,7 @@ export function useBugReportHref(store: AppStore, unusedFilamentCount: number): 
     changeSeconds: store.changeSecondsCustom ? store.changeSeconds : null,
     modelKind: store.modelKind,
     stickerCount: store.stickers.length,
+    projectFontCount: store.projectFonts.length,
     adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
     reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,
     filamentCount: store.filaments.length,

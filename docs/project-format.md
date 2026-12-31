@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.2
+# The Spoolmark project file, format 1.3
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -29,8 +29,8 @@ JSON Schema:
 
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
-  required fields, the types, the ranges in the tables below and, in a 1.0
-  1.1 or 1.2 file, that nothing lies outside the format's fields (as of that
+  required fields, the types, the ranges in the tables below and, in a 1.0,
+  1.1, 1.2 or 1.3 file, that nothing lies outside the format's fields (as of that
   version) and `extensions`. A file of a later 1.x minor version may hold
   fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
@@ -54,6 +54,7 @@ holding `project.json` and the model and images as files:
 project.json        the project (below)
 model/<name>        the model file exactly as it was loaded (STL, OBJ or 3MF)
 images/<n>.<ext>    sticker images and relief height maps, numbered from 0
+fonts/<n>.<ext>     font files saved in the project, numbered from 0
 ```
 
 - The model's entry name is the original file name, with any folder dropped
@@ -63,10 +64,10 @@ images/<n>.<ext>    sticker images and relief height maps, numbered from 0
 - Each distinct image is stored once: stamped copies and group members that
   share an image share one entry. The extension follows the MIME type (`png`,
   `jpg`, `webp`, `gif`, `svg`, otherwise `bin`).
-- PNG, JPEG, WebP and GIF are stored uncompressed, because they are
-  compressed already. Everything else is deflated.
+- PNG, JPEG, WebP, GIF, WOFF and WOFF2 are stored uncompressed, because they
+  are compressed already. Everything else is deflated.
 
-`project.json` points at the model and images with **file refs**:
+`project.json` points at the model, images and fonts with **file refs**:
 
 ```json
 { "path": "images/0.png", "type": "image/png" }
@@ -95,8 +96,8 @@ opens are always the zip. Early plain-JSON `.spoolmark.json` files don't open.
 So a file can be identified by its hash, Spoolmark writes a project the same
 way every time:
 
-- entries in this order: the model, the images by number, then
-  `project.json`;
+- entries in this order: the model, the images by number, the fonts by
+  number, then `project.json`;
 - every entry dated 1980-01-01 12:00, not the time of saving;
 - `project.json` with the keys of every object sorted, indented by two
   spaces;
@@ -130,7 +131,7 @@ that lead outside its folder (`..`, a leading `/`).
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.2"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.3"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -149,6 +150,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.0 | First public format. |
 | 1.1 | `adjust` gains `exposure`, `highlights`, `shadows`, `blackPoint`, `fade`, `vibrance`, `warmth` and `tint` (the Edit image dialog's sliders). A 1.0 reader opens the file and ignores them, so the image's colors read as if those sliders were at 0. |
 | 1.2 | New sticker field `relief`: an On top sticker's height follows the image's brightness. A 1.1 reader opens the file and ignores it, so the sticker reads as flat at its `raiseMm`. |
+| 1.3 | New project field `fonts`: font files saved in the project. A 1.2 reader opens the file and ignores them, and drops them when it saves; text stickers keep their rendered image and their text. |
 
 ## Extensions
 
@@ -273,6 +275,7 @@ default. The same holds for filaments and stickers below: a field without
 | `baseFilamentId` | string or `null` | The object filament (the model's own color), by filament `id`. If it doesn't match a filament, the first filament is used. |
 | `filaments` | `Filament[]` | Required (may be empty). See [Filaments](#filaments). |
 | `stickers` | `Sticker[]` | Required (may be empty). Listed bottom to top. See [Stickers](#stickers). |
+| `fonts` | `Font[]` | Font files saved in the project (see [Fonts](#fonts)). Left out when there are none. New in 1.3. |
 | `modelName` | string or `null` | The original model file name. It decides how the model is read (by extension, STL if unknown). |
 | `modelFile` | file ref | The model. Missing when the project has none. |
 | `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
@@ -324,6 +327,19 @@ The added filaments are not in the file you opened. They are written the next
 time the project is saved, so a tool that wants a file to stay exactly as it
 wrote it should not expect it back unchanged from Spoolmark. Stickers and
 `baseFilamentId` that name a filament must name one in the file's own list.
+
+### Fonts
+
+Each entry in `fonts`:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `name` | string, required | The name the font is listed under, unique in the project: at most 80 characters, none of `\"` `'` `\\` `;` `{` `}` `<` `>`. |
+| `fontFile` | file ref, required | A TTF, OTF, WOFF or WOFF2 file, with `type` `font/ttf`, `font/otf`, `font/woff` or `font/woff2`. |
+
+An entry with no usable name, the name of an earlier entry, or no file in the
+zip is dropped. A text sticker drawn in a project font has `fontSource`
+`"upload"` and the font's `name` as its `fontName`.
 
 ### Stickers
 
@@ -381,7 +397,7 @@ ignored once one of its filaments is gone.
 | `color` | string | Hex color. Default `#1A1A1A`. |
 | `bold` | boolean | Default `true`. |
 | `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
-| `fontName` | string | Required. The built-in font's label, or the font family name. |
+| `fontName` | string | Required. The built-in font's label, the font family name, or the name of one of the project's [fonts](#fonts). |
 
 ### Image adjustments
 
@@ -424,7 +440,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.2",
+  "version": "1.3",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

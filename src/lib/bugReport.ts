@@ -21,6 +21,8 @@ export interface BugReportInfo {
   adjustedStickerCount?: number
   /** Stickers with Relief on (counts only: no image or model data). */
   reliefStickerCount?: number
+  /** Font files saved in the project (a count only: no names). */
+  projectFontCount?: number
   filamentCount: number
   /** Filaments neither the model nor any sticker prints with. */
   unusedFilamentCount?: number
@@ -60,6 +62,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Filaments: ${info.filamentCount}${info.unusedFilamentCount ? `, ${info.unusedFilamentCount} not used` : ''}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
     `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}${info.reliefStickerCount ? `, ${info.reliefStickerCount} with relief` : ''}`,
+    ...(info.projectFontCount ? [`Project fonts: ${info.projectFontCount}`] : []),
   ]
   return lines.join('\n')
 }

@@ -1,4 +1,5 @@
-import { isSlicerTarget, type Filament, type ImageAdjust, type SlicerTarget, type Sticker, type StickerRelief, type StickerText } from '../types'
+import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText } from '../types'
+import { sanitizeProjectFonts } from './projectFonts'
 import { clampModelScale } from './modelScale'
 import { clampLayerHeight } from './mixLayers'
 import {
@@ -29,7 +30,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.2'
+export const FORMAT_VERSION = '1.3'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */
@@ -41,6 +42,8 @@ export interface SpoolmarkProject {
   baseFilamentId: string | null
   filaments: Filament[]
   stickers: Sticker[]
+  /** Font files saved in the project; missing when there are none. */
+  fonts?: ProjectFont[]
   /** Original model filename */
   modelName: string | null
   /** Model file as base64 data URL (stl/obj) when saved with geometry */
@@ -261,6 +264,9 @@ export function projectToJson(project: SpoolmarkProject): Record<string, unknown
     baseFilamentId: project.baseFilamentId,
     filaments: project.filaments.map(filamentToJson),
     stickers: project.stickers.map(stickerToJson),
+    fonts: project.fonts?.length
+      ? project.fonts.map((f) => ({ name: f.name, fontDataUrl: f.dataUrl }))
+      : undefined,
     modelName: project.modelName,
     modelDataUrl: project.modelDataUrl,
     printUp: project.printUp ? settledDirection(project.printUp, (v) => parsePrintUp(v) ?? v) : null,
@@ -384,11 +390,13 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
   // missing their images) is an ordinary sticker.
   const stickers = dropSingletonGroups(read)
   const extensions = parseExtensions(raw.extensions)
+  const fonts = sanitizeProjectFonts(raw.fonts)
   return {
     slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
     filaments: sanitizeFilaments(raw.filaments),
     stickers,
+    ...(fonts.length ? { fonts } : {}),
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
     printUp: parsePrintUp(raw.printUp),

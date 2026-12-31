@@ -71,7 +71,10 @@ export const COMMON_SYSTEM_FONTS = [
   'Ubuntu',
 ]
 
-/** Suggestions for the Google Fonts box; any family on fonts.google.com works. */
+/**
+ * Suggested first in the Google Fonts box, before the full list
+ * (`loadGoogleFamilies`) has arrived.
+ */
 export const POPULAR_GOOGLE_FONTS = [
   'Roboto',
   'Open Sans',
@@ -110,6 +113,37 @@ export const POPULAR_GOOGLE_FONTS = [
   'Alfa Slab One',
   'Russo One',
 ]
+
+/**
+ * Every family to suggest in the Google Fonts box. The list is bundled, so
+ * searching it sends nothing to Google, and only fetched when the box is used.
+ * Rewritten by `scripts/update-google-fonts.ts`.
+ */
+export async function loadGoogleFamilies(): Promise<string[]> {
+  return (await import('./googleFontFamilies.json')).default
+}
+
+/**
+ * The listed spelling of a typed family name, since Google refuses
+ * "bebas neue" for "Bebas Neue". A name that isn't listed (a family newer than
+ * the list) is returned as typed.
+ */
+export function matchGoogleFamily(family: string, families: string[]): string {
+  if (families.includes(family)) return family
+  const lower = family.toLowerCase()
+  return families.find((f) => f.toLowerCase() === lower) ?? family
+}
+
+/**
+ * Families with no regular weight: css2 refuses them unless the request names
+ * a style they do have.
+ */
+export const GOOGLE_FONT_STYLES: Record<string, string> = {
+  Buda: 'wght@300',
+  Molle: 'ital@1',
+  Sunflower: 'wght@300;700',
+  UnifrakturCook: 'wght@700',
+}
 
 /** Normalize a user-typed family name, or null if it can't be a font name. */
 export function cleanFontFamily(name: string): string | null {
@@ -202,15 +236,20 @@ export function loadGoogleFont(name: string): Promise<void> {
     try {
       // css2 refuses the request if a listed weight doesn't exist, so fall
       // back to the family's default weight for single-weight fonts.
-      await appendStylesheet(`${base}:wght@400;700&display=block`).catch(() =>
-        appendStylesheet(`${base}&display=block`),
-      )
+      const style = GOOGLE_FONT_STYLES[family]
+      await (style
+        ? appendStylesheet(`${base}:${style}&display=block`)
+        : appendStylesheet(`${base}:wght@400;700&display=block`).catch(() =>
+            appendStylesheet(`${base}&display=block`),
+          ))
     } catch {
       throw new Error(`Google Fonts has no family named “${family}”`)
     }
+    // An italic-only face is what the canvas falls back to for upright text.
+    const slant = GOOGLE_FONT_STYLES[family]?.startsWith('ital') ? 'italic ' : ''
     const loaded = await Promise.all([
-      document.fonts.load(`400 128px "${family}"`),
-      document.fonts.load(`700 128px "${family}"`),
+      document.fonts.load(`${slant}400 128px "${family}"`),
+      document.fonts.load(`${slant}700 128px "${family}"`),
     ]).catch(() => [[], []] as FontFace[][])
     if (loaded.every((faces) => faces.length === 0)) {
       throw new Error(`Couldn't download “${family}” from Google Fonts`)
