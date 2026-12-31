@@ -1,7 +1,7 @@
 /**
  * Undo / redo across stickers and the setup they print with: filaments, the
- * object filament, slicer, printer and setup, nozzle, layer settings and the
- * print orientation. Each history entry holds all of it, so one undo puts
+ * object filament, slicer, printer and setup, nozzle, layer settings, the
+ * print orientation and the rotation on the bed. Each history entry holds all of it, so one undo puts
  * back a filament change and the sticker changes it caused (Mix colors
  * clamped, Detail following the nozzle) together.
  *
@@ -23,6 +23,7 @@ export interface UndoSettings {
   layerHeightMm: number
   mixSublayers: boolean
   printUp: [number, number, number] | null
+  printSpin: number
 }
 
 export interface HistoryEntry {
@@ -54,6 +55,7 @@ const SETTING_LABELS: [keyof UndoSettings, string][] = [
   ['layerHeightMm', 'layer height'],
   ['mixSublayers', 'layer height'],
   ['printUp', 'print orientation'],
+  ['printSpin', 'model rotation'],
 ]
 
 function sameSetting(a: UndoSettings, b: UndoSettings, key: keyof UndoSettings): boolean {

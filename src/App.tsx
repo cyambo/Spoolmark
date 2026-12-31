@@ -402,7 +402,7 @@ export default function App() {
     const nudge = ARROWS[e.key]
     if (nudge && !mod && !e.altKey && sel && !sel.locked && (!store.placeMode || store.repositionId) && ownsNoArrows(e)) {
       e.preventDefault()
-      const step = e.shiftKey ? 10 : 1
+      const step = e.shiftKey ? 0.5 : 0.1
       store.nudgeSticker(sel.id, nudge[0] * step, nudge[1] * step)
       return
     }
@@ -574,6 +574,7 @@ export default function App() {
         asPrinted={asPrinted}
         viewResetToken={store.viewResetToken}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
+        printSpin={store.printSpin}
         onPlace={store.placeStickerAt}
         notice={store.notice}
         onDismissNotice={store.dismissNotice}
@@ -591,6 +592,7 @@ export default function App() {
                 bed: store.printer.bed,
                 height: printerPreset(store.printer, store.nozzleMm).height,
                 printUp: store.printUp,
+                printSpin: store.printSpin,
                 tab: bedTabLabel(store.printer, store.nozzleMm),
               }
             : null

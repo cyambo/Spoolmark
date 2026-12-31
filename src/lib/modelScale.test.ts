@@ -72,7 +72,7 @@ const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 {
   const g = new THREE.BoxGeometry(10, 20, 30)
   g.translate(100, 0, 5)
-  const p = bedPlacement(g, null)
+  const p = bedPlacement(g, null, 0)
   assert.ok(near(p.center[0], 100) && near(p.center[1], 0))
   assert.ok(near(p.floorZ, -10))
   assert.deepEqual(p.size.map((n) => Math.round(n)), [10, 20, 30])
@@ -82,7 +82,7 @@ const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 // Printed on its side (file +X up): the bed lies under the file's -X face.
 {
   const g = new THREE.BoxGeometry(10, 20, 30)
-  const p = bedPlacement(g, [1, 0, 0])
+  const p = bedPlacement(g, [1, 0, 0], 0)
   assert.ok(near(p.size[2], 10), 'height is the file X extent')
   assert.ok(near(p.floorZ, -5))
   // The print frame's +Z, turned back, is the file's +X.

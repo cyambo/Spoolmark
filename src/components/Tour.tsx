@@ -52,8 +52,8 @@ const STEPS: Step[] = [
       <p>
         Choose <strong>Open model…</strong> in <strong>File</strong> (
         <kbd>{shortcut('openModel')}</kbd>), or drop the file onto the 3D view. Here you can resize
-        it under <strong>Size (mm)</strong> and set which way up it prints under{' '}
-        <strong>Orientation</strong>. <strong>Examples…</strong> in <strong>Help</strong> opens real
+        it under <strong>Size (mm)</strong>, set which way up it prints under{' '}
+        <strong>Orientation</strong> and turn it on the bed with <strong>Rotation (°)</strong>. <strong>Examples…</strong> in <strong>Help</strong> opens real
         prints to try.
       </p>
     ),

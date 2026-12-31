@@ -49,7 +49,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
-  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 1 mm (Shift: 10 mm)' },
+  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 0.1 mm (Shift: 0.5 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
@@ -477,7 +477,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             goes.
           </li>
           <li>
-            The arrow keys nudge the sticker 1 mm across the surface, 10 mm with{' '}
+            The arrow keys nudge the sticker 0.1 mm across the surface, 0.5 mm with{' '}
             <kbd>Shift</kbd>, in the directions its image reads.
           </li>
           <li>
@@ -1111,6 +1111,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             cancels). The view turns to show the model as it will sit on the bed. Print check
             measures steep faces against this orientation. It is saved with the project, and only
             changes the 3MF: the full-color GLB keeps the file's orientation.
+          </dd>
+          <dt>Rotation (°)</dt>
+          <dd>
+            Turns the model on the bed, under <strong>Orientation</strong> in the Model panel.
+            Positive is counterclockwise seen from above. Use it to line a long part up with the
+            bed, or to choose which side faces the front. The size shown and the too-big warning
+            follow it. It doesn't change which way is up, so <strong>Default</strong>,{' '}
+            <strong>Auto</strong> and <strong>Lay Face On Bed</strong> keep it;{' '}
+            <strong>Reset</strong> goes back to 0°. It is saved with the project, and only changes
+            the 3MF.
           </dd>
           <dt>Color changes</dt>
           <dd>

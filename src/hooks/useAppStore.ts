@@ -81,7 +81,7 @@ import {
   revertStickers,
   ungroup,
 } from '../lib/stickerGroups'
-import { upFrom, type Vec3 } from '../lib/printOrientation'
+import { normalizeSpin, upFrom, type Vec3 } from '../lib/printOrientation'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import * as surfaceMoves from '../lib/surfaceMoves'
 import { defaultChangeSeconds } from '../lib/printTime'
@@ -171,6 +171,7 @@ export function useAppStore() {
   const [modelDataUrl, setModelDataUrl] = useState<string | null>(null)
   /** Direction (file coordinates) the 3MF prints facing up; null = the file's +Z. */
   const [printUp, setPrintUpState] = useState<Vec3 | null>(null)
+  const [printSpin, setPrintSpinState] = useState(0)
   /** Model scale (1 = the file's size); stickers are stored at this scale. */
   const [modelScale, setModelScaleState] = useState(1)
   const modelScaleRef = useRef(1)
@@ -363,8 +364,9 @@ export function useAppStore() {
       layerHeightMm,
       mixSublayers,
       printUp,
+      printSpin,
     }),
-    [filaments, baseFilamentId, slicerTarget, printerChoice, setupChoice, nozzleMm, layerHeightMm, mixSublayers, printUp],
+    [filaments, baseFilamentId, slicerTarget, printerChoice, setupChoice, nozzleMm, layerHeightMm, mixSublayers, printUp, printSpin],
   )
   /** The settings as of the last render, or as undo / redo just set them. */
   const settingsRef = useRef<UndoSettings>(settings)
@@ -531,6 +533,7 @@ export function useAppStore() {
       setLayerHeightState(next.layerHeightMm)
       setMixSublayers(next.mixSublayers)
       setPrintUpState(next.printUp)
+      setPrintSpinState(next.printSpin)
       setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
       dropStalePlacement(restored)
     },
@@ -1081,6 +1084,7 @@ export function useAppStore() {
       } else {
         // A new model starts in its own orientation and size; a project's model keeps the project's.
         setPrintUpState(null)
+        setPrintSpinState(0)
         setProjectName(null)
         modelScaleRef.current = 1
         setModelScaleState(1)
@@ -1145,6 +1149,7 @@ export function useAppStore() {
     setPendingProjectFile(null)
     setNewProjectAsked(false)
     setPrintUpState(null)
+    setPrintSpinState(0)
     setProjectExtensions(undefined)
     setProjectName(null)
     projectFontsRef.current = []
@@ -1980,6 +1985,12 @@ export function useAppStore() {
     setPrintViewToken((t) => t + 1)
   }, [recordSettings])
 
+  /** Turn the model on the bed, about the print's up (degrees). */
+  const setPrintSpin = useCallback((deg: number) => {
+    recordSettings('printSpin')
+    setPrintSpinState(normalizeSpin(deg))
+  }, [recordSettings])
+
   const beginFacePick = useCallback(() => {
     if (!geometryRef.current) return
     clearPlacement()
@@ -2017,6 +2028,7 @@ export function useAppStore() {
       modelName,
       modelDataUrl,
       printUp,
+      ...(printSpin ? { printSpin } : {}),
       ...(modelScale !== 1 ? { modelScale } : {}),
       layerHeightMm,
       mixSublayers,
@@ -2035,6 +2047,7 @@ export function useAppStore() {
     modelName,
     modelDataUrl,
     printUp,
+    printSpin,
   ])
 
   /**
@@ -2083,6 +2096,7 @@ export function useAppStore() {
       setModelUrl(nextUrl)
       setModelKind(nextKind)
       setPrintUpState(project.printUp ?? null)
+      setPrintSpinState(project.printSpin ?? 0)
       // Older projects have no layer settings: keep the ones in use.
       if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
       if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
@@ -2231,6 +2245,8 @@ export function useAppStore() {
     modelKind,
     printUp,
     setPrintUp,
+    printSpin,
+    setPrintSpin,
     modelScale,
     setModelScale,
     printViewToken,

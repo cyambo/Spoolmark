@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Rotation (°)** in the Model panel turns the model on the bed. Project files are now format 1.4. [#271]
 - **Save project** asks for a name the first time and reuses it after that; **Save project as…** in the **File** menu (⌘/Ctrl+Shift+S) saves under another. [#270]
 - **Auto align** in the sticker bar turns off re-aligning a sticker when you move it. [#268]
 - Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
@@ -20,8 +21,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The arrow keys nudge a sticker 0.1 mm, or 0.5 mm with Shift, instead of 1 mm and 10 mm. [#272]
 - Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top. [#268]
-- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
+- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. The panel uses its width: a text sticker's form sits beside its preview, in two columns when there is room, and **Print check** gets its own column in a wide **Color** panel, so there is much less to scroll. [#265] [#273]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
 - **Move up** and **Move down** are now **Raise** and **Lower**.
@@ -330,4 +332,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#266]: https://github.com/cyambo/Spoolmark/pull/266
 [#269]: https://github.com/cyambo/Spoolmark/pull/269
 [#270]: https://github.com/cyambo/Spoolmark/pull/270
+[#272]: https://github.com/cyambo/Spoolmark/pull/272
 [#255]: https://github.com/cyambo/spoolmark/pull/255

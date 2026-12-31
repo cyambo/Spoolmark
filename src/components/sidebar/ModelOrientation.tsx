@@ -4,6 +4,7 @@ import type { AppStore } from '../../hooks/useAppStore'
 import { stickerFaceSamples } from '../../hooks/useStickerCheck'
 import { resolveObjectFilament } from '../../lib/objectFilament'
 import { autoOrient, describeUp, type Vec3 } from '../../lib/printOrientation'
+import { StepperNumber } from './ui'
 
 /** Which way up the model prints: as in the file, turned for the stickers, or a chosen face down. */
 export function ModelOrientation({
@@ -95,6 +96,30 @@ export function ModelOrientation({
           title="Click the face of the model that goes on the bed"
         >
           Lay Face On Bed
+        </button>
+      </div>
+      <div className="model-scale-row">
+        <label className="hint" htmlFor="model-rotation">
+          Rotation (°)
+        </label>
+        <StepperNumber
+          id="model-rotation"
+          label="Rotation (°)"
+          value={Math.round(store.printSpin * 10) / 10}
+          min={-180}
+          max={180}
+          slider={{ min: -180, max: 180, step: 1 }}
+          onChange={store.setPrintSpin}
+        />
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!store.printSpin}
+          onClick={() => store.setPrintSpin(0)}
+          title="Back to 0°"
+          aria-label="Reset rotation"
+        >
+          Reset
         </button>
       </div>
       {store.facePick ? (
