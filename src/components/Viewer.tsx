@@ -53,6 +53,7 @@ export function Viewer({
   onSelectSticker,
   onDeselect,
   onDropSticker,
+  onMoveSticker,
   onDemo,
   onGeometry,
   onModelNotice,
@@ -110,6 +111,7 @@ export function Viewer({
   onDeselect: () => void
   /** The selected sticker was dragged to a new spot on the model. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
+  onMoveSticker?: (id: string) => void
   /** Open the demo: offered on the empty view. */
   onDemo?: () => void
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
@@ -184,6 +186,7 @@ export function Viewer({
                 onPickFace={onPickFace}
                 onSelectSticker={onSelectSticker}
                 onDropSticker={onDropSticker}
+                onMoveSticker={onMoveSticker}
                 onStickerDrag={(dragging) => {
                   stickerDrag.current = dragging
                 }}
@@ -269,6 +272,7 @@ export function Viewer({
 const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: 'Drag / Middle-drag', what: 'Turn' },
   { keys: 'Drag the selected sticker', what: 'Move it' },
+  { keys: 'Double-click a sticker', what: 'Move it with a click' },
   { keys: 'Right-drag / Shift+Middle-drag', what: 'Pan' },
   { keys: 'Scroll / Ctrl+Middle-drag', what: 'Zoom' },
   { keys: `${PAN_MOD}+Scroll`, what: 'Pan left / right' },

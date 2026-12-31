@@ -51,6 +51,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['R'], what: 'Move the selected sticker' },
   { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 1 mm (Shift: 10 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
+  { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
   { keys: ['[', ']'], what: 'Shrink / grow the brush in Sticker mode, or the selected sticker' },
@@ -460,7 +461,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             always aligned.
           </li>
           <li>
-            <strong>Move</strong> (<kbd>R</kbd>): click the model where the sticker should go.{' '}
+            <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click
+            the model where the sticker should go.{' '}
             <kbd>Alt</kbd>+scroll resizes it while you move it.
           </li>
           <li>
@@ -1052,6 +1054,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             gives each filament whole layers. PrusaSlicer prints each mix as its own solid slot, so
             this doesn't apply there; there Layer height is only used for the color change
             estimate in <strong>Export…</strong>.
+          </dd>
+          <dt>Mixed colors on flat tops</dt>
+          <dd>
+            On a face within 10° of level you mostly see a sticker's top layer. The preview and the
+            3MF work out which filament your slicer puts in each layer of a mix, and how much shows
+            through by each filament's TD, so the slicer and layer height set here change the
+            predicted colors. On walls and slopes, and in <strong>Choose colors</strong> and{' '}
+            <strong>Suggest filaments</strong>, a mix is shown as the average of its colors.
           </dd>
           <dt>Saved printers</dt>
           <dd>

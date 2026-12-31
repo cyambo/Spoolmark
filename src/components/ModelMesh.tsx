@@ -113,6 +113,7 @@ export function ModelMesh({
   onPickFace,
   onSelectSticker,
   onDropSticker,
+  onMoveSticker,
   onStickerDrag,
   onGeometry,
   onModelNotice,
@@ -150,6 +151,8 @@ export function ModelMesh({
   onSelectSticker: (id: string) => void
   /** The selected sticker was dragged across the model and dropped here. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
+  /** A sticker was double-clicked: start moving it, as Move does. */
+  onMoveSticker?: (id: string) => void
   /**
    * A sticker drag takes (true) or lets go of (false) the pointer, so the
    * view doesn't also turn with it.
@@ -427,6 +430,7 @@ export function ModelMesh({
           asPrinted={asPrinted}
           baseColor={color}
           onSelect={() => onSelectSticker(sticker.id)}
+          onMove={onMoveSticker && (() => onMoveSticker(sticker.id))}
           onDragStart={
             onDropSticker && !placeMode && sticker.id === selectedStickerId && !sticker.locked
               ? (e) => beginStickerDrag(sticker.id, e)
@@ -482,6 +486,7 @@ function ProjectedSticker({
   asPrinted = null,
   baseColor,
   onSelect,
+  onMove,
   onDragStart,
 }: {
   source: THREE.BufferGeometry
@@ -500,6 +505,8 @@ function ProjectedSticker({
   asPrinted?: AsPrinted | null
   baseColor: string
   onSelect: () => void
+  /** Double-click: move the sticker. */
+  onMove?: () => void
   /** The selected sticker: a plain left press may start dragging it. */
   onDragStart?: (e: { clientX: number; clientY: number }) => void
 }) {
@@ -739,6 +746,11 @@ function ProjectedSticker({
         onClick={(e) => {
           e.stopPropagation()
           if (!ghost) onSelect()
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          // Two quick drags that turn the view aren't a double-click.
+          if (!ghost && e.delta <= DRAG_PX) onMove?.()
         }}
         onPointerDown={(e) => {
           if (!onDragStart || ghost) return

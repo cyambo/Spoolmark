@@ -537,6 +537,7 @@ export default function App() {
         pendingImage={store.pendingImage}
         repositioning={!!store.repositionId}
         onDropSticker={store.dropSticker}
+        onMoveSticker={store.beginRepositionSticker}
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
         onMoveWheel={store.scaleMove}
