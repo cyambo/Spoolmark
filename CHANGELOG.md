@@ -13,6 +13,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
 - **Move up** and **Move down** are now **Raise** and **Lower**.
@@ -315,4 +316,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#246]: https://github.com/cyambo/spoolmark/pull/246
 [#253]: https://github.com/cyambo/spoolmark/pull/253
 [#261]: https://github.com/cyambo/Spoolmark/pull/261
+[#265]: https://github.com/cyambo/Spoolmark/pull/265
 [#255]: https://github.com/cyambo/spoolmark/pull/255
