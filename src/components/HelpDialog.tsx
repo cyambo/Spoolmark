@@ -447,10 +447,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             A selected sticker has a bar under the menus with its preview, its name on a tab
             below, <strong>Move</strong>,{' '}
-            <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
+            <strong>Duplicate</strong>, <strong>Auto align</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
             and <strong>−15°</strong> / <strong>+15°</strong>. <strong>Delete</strong> is on its row in
             the list; a group's row deletes every copy. When other stickers use the same image,{' '}
             <strong>Group with copies…</strong> is under the list.
+          </li>
+          <li>
+            <strong>Auto align</strong> (on at first) sets how a sticker turns when you drag or{' '}
+            <strong>Move</strong> it. On walls (faces within 45° of vertical) it stands upright; on
+            tops, slopes and undersides it keeps one direction, so it doesn't spin over a rounded
+            top. A turn you gave it yourself is kept. With it off, the sticker only turns as the
+            surface does, so it can arrive on a wall sideways or upside down. New stamps are
+            always aligned.
           </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click

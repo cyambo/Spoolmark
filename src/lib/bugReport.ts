@@ -36,6 +36,8 @@ export interface BugReportInfo {
   desktop?: boolean
   /** Slicers hidden in Preferences. */
   hiddenSlicers?: readonly string[]
+  /** False when the sticker bar's Auto align is off. */
+  autoAlign?: boolean
   location: string
 }
 
@@ -50,6 +52,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
+    ...(info.autoAlign === false ? ['Auto align: off'] : []),
     ...(info.hiddenSlicers?.length ? [`Hidden slicers: ${info.hiddenSlicers.join(', ')}`] : []),
     ...(info.slicerTarget !== 'prusa'
       ? [

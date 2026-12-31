@@ -30,6 +30,8 @@ export const FILAMENTS_CONFIRMED_KEY = 'spoolmark.filamentsConfirmed'
 export const PRINTER_KEY = 'spoolmark-printer'
 export const SETUP_KEY = 'spoolmark-printer-setup'
 export const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
+/** The sticker bar's Auto align button; '0' = off. */
+export const AUTO_ALIGN_KEY = 'spoolmark-auto-align'
 /** Seconds per filament change for the Export window's estimate; unset = the printer's typical time. */
 export const CHANGE_SECONDS_KEY = 'spoolmark-change-seconds'
 
@@ -53,6 +55,10 @@ export function isStampGrouping(v: unknown): v is StampGrouping {
 export function loadStampGrouping(storage: Store = localStorage): StampGrouping {
   const v = storage.getItem(STAMP_GROUP_KEY)
   return isStampGrouping(v) ? v : 'ask'
+}
+
+export function loadAutoAlign(storage: Store = localStorage): boolean {
+  return storage.getItem(AUTO_ALIGN_KEY) !== '0'
 }
 
 /** Name for a copy split off a group: "Logo" → "Logo 2", "Logo 3"… */
