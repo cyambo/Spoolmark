@@ -94,6 +94,19 @@ test('double-clicking a sticker starts moving it', async ({ page }) => {
   expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 0.1, 1)
   await expect(cancel).toBeVisible()
 
+  // ⌘/Ctrl+arrows turn it: ← counterclockwise, Shift for 5°.
+  const degrees = () =>
+    page.evaluate(() => {
+      const api = (globalThis as unknown as { __spoolmark: { getStickers: () => { rotation: number }[] } }).__spoolmark
+      return (api.getStickers()[0]!.rotation * 180) / Math.PI
+    })
+  const upright = await degrees()
+  await page.keyboard.press('ControlOrMeta+ArrowLeft')
+  expect((await degrees()) - upright).toBeCloseTo(1, 5)
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowRight')
+  expect((await degrees()) - upright).toBeCloseTo(-4, 5)
+  await expect(cancel).toBeVisible()
+
   await clickModel(page, 0.55, 0.5)
   await expect(cancel).toHaveCount(0)
   const after = await positions(page)
