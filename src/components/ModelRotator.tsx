@@ -57,6 +57,7 @@ export function ModelRotator({
   onModifierWheel,
   modelKey = null,
   standUp = null,
+  spin,
   dragClaim,
 }: {
   group: RefObject<THREE.Group | null>
@@ -74,6 +75,12 @@ export function ModelRotator({
    * screen: the model as it sits on the bed.
    */
   standUp?: { up: [number, number, number]; token: number } | null
+  /**
+   * The model's rotation on the bed (degrees) about `up` (display space). A
+   * change turns the model by the difference, so the bed, which is drawn
+   * around the model, stays where it was on screen.
+   */
+  spin?: { up: [number, number, number]; deg: number }
   /**
    * True while something in the scene (dragging a sticker) has taken the
    * press. This handler sees the press before the scene's own handlers, so it
@@ -127,6 +134,27 @@ export function ModelRotator({
     if (!standToken || !up || !group.current) return
     startViewTween(group.current, orientationStanding(new THREE.Vector3(...up)), 420)
   }, [standToken, group])
+
+  // A new model starts at its own rotation, in the home view: only record it.
+  const spinDeg = spin?.deg ?? 0
+  const spinUp = useRef(spin?.up)
+  useEffect(() => {
+    spinUp.current = spin?.up
+  })
+  const lastSpin = useRef({ key: modelKey, deg: spinDeg })
+  useEffect(() => {
+    const last = lastSpin.current
+    lastSpin.current = { key: modelKey, deg: spinDeg }
+    const up = spinUp.current
+    if (last.key !== modelKey || last.deg === spinDeg || !up || !group.current) return
+    cancelViewTween(group.current)
+    group.current.quaternion.multiply(
+      new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(...up).normalize(),
+        THREE.MathUtils.degToRad(spinDeg - last.deg),
+      ),
+    )
+  }, [spinDeg, modelKey, group])
 
   useEffect(() => {
     const el = gl.domElement

@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Rotation (°)** in the Model panel turns the model on the bed. Project files are now format 1.4. [#271]
 - **Save project** asks for a name the first time and reuses it after that; **Save project as…** in the **File** menu (⌘/Ctrl+Shift+S) saves under another. [#270]
 - **Auto align** in the sticker bar turns off re-aligning a sticker when you move it. [#268]
 - Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]

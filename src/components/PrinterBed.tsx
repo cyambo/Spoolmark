@@ -13,6 +13,8 @@ export type BedProps = {
   height: number
   /** Direction (file coordinates) printed facing up; null = the file's +Z. */
   printUp: Vec3 | null
+  /** Rotation on the bed (degrees). */
+  printSpin: number
   /** The printer, model and nozzle written on the plate's front tab; null = no tab. */
   tab?: BedTabLabel | null
   theme: ResolvedTheme
@@ -48,11 +50,15 @@ export function PrinterBed({
   bed,
   height,
   printUp,
+  printSpin,
   tab = null,
   theme,
 }: BedProps & { geometry: THREE.BufferGeometry }) {
   const [w, d] = bed
-  const place = useMemo(() => bedPlacement(geometry, printUp), [geometry, printUp])
+  const place = useMemo(
+    () => bedPlacement(geometry, printUp, printSpin),
+    [geometry, printUp, printSpin],
+  )
   const over =
     place.size[0] > w + 0.01 || place.size[1] > d + 0.01 || place.size[2] > height + 0.01
   const c = COLORS[theme]

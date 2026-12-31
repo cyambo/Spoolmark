@@ -63,11 +63,29 @@ export function upFrom(direction: Vec3): Vec3 | null {
   return sameDir(up, FILE_UP) ? null : up
 }
 
-/** Rotation that turns `printUp` (file coordinates) to +Z. */
-export function printRotation(printUp: Vec3 | null | undefined): THREE.Quaternion {
+/** A rotation on the bed in degrees, brought into -180…180; 0 when it isn't a number. */
+export function normalizeSpin(deg: number): number {
+  if (!Number.isFinite(deg)) return 0
+  if (deg >= -180 && deg <= 180) return deg
+  const wrapped = ((((deg + 180) % 360) + 360) % 360) - 180
+  return wrapped === -180 ? 180 : wrapped
+}
+
+/**
+ * Rotation from file coordinates to the print frame: `printUp` turned to +Z,
+ * then `spinDeg` about +Z (counterclockwise seen from above).
+ */
+export function printRotation(printUp: Vec3 | null | undefined, spinDeg = 0): THREE.Quaternion {
   const q = new THREE.Quaternion()
-  if (!printUp) return q
-  return q.setFromUnitVectors(new THREE.Vector3(...norm(printUp)), new THREE.Vector3(0, 0, 1))
+  if (printUp) q.setFromUnitVectors(new THREE.Vector3(...norm(printUp)), new THREE.Vector3(0, 0, 1))
+  if (spinDeg) {
+    const spin = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      THREE.MathUtils.degToRad(spinDeg),
+    )
+    q.premultiply(spin)
+  }
+  return q
 }
 
 /** The direction that prints up: `printUp`, or the file's own +Z. */

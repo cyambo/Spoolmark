@@ -1111,6 +1111,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             measures steep faces against this orientation. It is saved with the project, and only
             changes the 3MF: the full-color GLB keeps the file's orientation.
           </dd>
+          <dt>Rotation (°)</dt>
+          <dd>
+            Turns the model on the bed, under <strong>Orientation</strong> in the Model panel.
+            Positive is counterclockwise seen from above. Use it to line a long part up with the
+            bed, or to choose which side faces the front. The size shown and the too-big warning
+            follow it. It doesn't change which way is up, so <strong>Default</strong>,{' '}
+            <strong>Auto</strong> and <strong>Lay Face On Bed</strong> keep it;{' '}
+            <strong>Reset</strong> goes back to 0°. It is saved with the project, and only changes
+            the 3MF.
+          </dd>
           <dt>Color changes</dt>
           <dd>
             An estimate of how often the printer has to swap filament, and how long that takes.

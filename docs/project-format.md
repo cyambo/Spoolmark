@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.3
+# The Spoolmark project file, format 1.4
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -30,7 +30,7 @@ JSON Schema:
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
   required fields, the types, the ranges in the tables below and, in a 1.0,
-  1.1, 1.2 or 1.3 file, that nothing lies outside the format's fields (as of that
+  1.1, 1.2, 1.3 or 1.4 file, that nothing lies outside the format's fields (as of that
   version) and `extensions`. A file of a later 1.x minor version may hold
   fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
@@ -131,7 +131,7 @@ that lead outside its folder (`..`, a leading `/`).
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.3"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.4"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -151,6 +151,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.1 | `adjust` gains `exposure`, `highlights`, `shadows`, `blackPoint`, `fade`, `vibrance`, `warmth` and `tint` (the Edit image dialog's sliders). A 1.0 reader opens the file and ignores them, so the image's colors read as if those sliders were at 0. |
 | 1.2 | New sticker field `relief`: an On top sticker's height follows the image's brightness. A 1.1 reader opens the file and ignores it, so the sticker reads as flat at its `raiseMm`. |
 | 1.3 | New project field `fonts`: font files saved in the project. A 1.2 reader opens the file and ignores them, and drops them when it saves; text stickers keep their rendered image and their text. |
+| 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
 
 ## Extensions
 
@@ -203,8 +204,8 @@ or stickers land in the wrong place. `src/lib/loadModelGeometry.ts` and
   - Colors, materials, textures and paint are ignored: the model prints in
     the object filament.
 
-The model space doesn't move when the model is printed: `printUp` and the
-placement on the bed are applied on export, not stored in the coordinates.
+The model space doesn't move when the model is printed: `printUp`,
+`printSpin` and the placement on the bed are applied on export, not stored in the coordinates.
 
 Several objects, each with its own stickers, filament and orientation, are a
 planned feature. They will come as optional fields in a later minor version,
@@ -279,6 +280,7 @@ default. The same holds for filaments and stickers below: a field without
 | `modelName` | string or `null` | The original model file name. It decides how the model is read (by extension, STL if unknown). |
 | `modelFile` | file ref | The model. Missing when the project has none. |
 | `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
+| `printSpin` | number | Degrees the model is turned on the bed about the up direction, after `printUp` is turned to +Z; positive is counterclockwise seen from above. Values outside −180 … 180 are wrapped into it. Missing means 0. Written only when it isn't 0. New in 1.4. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
 | `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. Ignored when `slicerTarget` is `"snapmaker"`, which gives each mix filament whole layers. |
@@ -440,7 +442,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.3",
+  "version": "1.4",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

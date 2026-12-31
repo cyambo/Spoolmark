@@ -1,6 +1,7 @@
 import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText } from '../types'
 import { sanitizeProjectFonts } from './projectFonts'
 import { clampModelScale } from './modelScale'
+import { normalizeSpin } from './printOrientation'
 import { clampLayerHeight } from './mixLayers'
 import {
   MAX_THICKNESS_MM,
@@ -30,7 +31,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.3'
+export const FORMAT_VERSION = '1.4'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */
@@ -50,6 +51,8 @@ export interface SpoolmarkProject {
   modelDataUrl: string | null
   /** Direction (model file coordinates) printed facing up; null or missing = the file's +Z. */
   printUp?: [number, number, number] | null
+  /** Rotation on the bed about the print's up (degrees, -180…180); missing is 0. */
+  printSpin?: number
   /** Model scale (1 or missing = the file's size); the stickers are stored at this scale. */
   modelScale?: number
   /** Slicer layer height the mixes were matched for (Orca, Bambu). */
@@ -270,6 +273,7 @@ export function projectToJson(project: SpoolmarkProject): Record<string, unknown
     modelName: project.modelName,
     modelDataUrl: project.modelDataUrl,
     printUp: project.printUp ? settledDirection(project.printUp, (v) => parsePrintUp(v) ?? v) : null,
+    printSpin: project.printSpin ? normalizeSpin(project.printSpin) || undefined : undefined,
     modelScale: project.modelScale !== undefined && project.modelScale !== 1 ? project.modelScale : undefined,
     layerHeightMm: project.layerHeightMm,
     mixSublayers: project.mixSublayers,
@@ -400,6 +404,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
     modelName: typeof raw.modelName === 'string' ? raw.modelName : null,
     modelDataUrl: typeof raw.modelDataUrl === 'string' ? raw.modelDataUrl : null,
     printUp: parsePrintUp(raw.printUp),
+    ...(parsePrintSpin(raw.printSpin) ? { printSpin: parsePrintSpin(raw.printSpin) } : {}),
     ...(parseModelScale(raw.modelScale) !== 1 ? { modelScale: parseModelScale(raw.modelScale) } : {}),
     ...(typeof raw.layerHeightMm === 'number' && Number.isFinite(raw.layerHeightMm)
       ? { layerHeightMm: clampLayerHeight(raw.layerHeightMm) }
@@ -411,6 +416,10 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
 
 function parseModelScale(v: unknown): number {
   return typeof v === 'number' ? clampModelScale(v) : 1
+}
+
+function parsePrintSpin(v: unknown): number {
+  return typeof v === 'number' ? normalizeSpin(v) : 0
 }
 
 function parsePrintUp(v: unknown): [number, number, number] | null {

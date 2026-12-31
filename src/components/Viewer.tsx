@@ -46,6 +46,7 @@ export function Viewer({
   asPrinted = null,
   viewResetToken,
   printView,
+  printSpin = 0,
   onPlace,
   onPickFace,
   notice,
@@ -100,6 +101,8 @@ export function Viewer({
   viewResetToken: number
   /** Print orientation to show (file coordinates); each new token turns the view to it. */
   printView?: { up: [number, number, number]; token: number }
+  /** Rotation of the model on the bed (degrees). */
+  printSpin?: number
   onPlace: (hit: PlaceHit) => void
   /** Set while picking the face that goes on the bed; gets its flat normal. */
   onPickFace?: (normal: [number, number, number]) => void
@@ -214,6 +217,7 @@ export function Viewer({
             return true
           }}
           modelKey={modelUrl}
+          spin={{ up: fileToDisplayDir(printView?.up ?? [0, 0, 1], kind), deg: printSpin }}
           dragClaim={stickerDrag}
           standUp={
             printView && printView.token

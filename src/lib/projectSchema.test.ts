@@ -76,7 +76,8 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
-  const before13 = keys(schema.properties).filter((k) => k !== 'fonts')
+  const before14 = keys(schema.properties).filter((k) => k !== 'printSpin')
+  const before13 = before14.filter((k) => k !== 'fonts')
   assert.deepEqual(names(defs.projectFields1_1), before13)
   assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
   // 1.2 added `relief`; 1.0 and 1.1 files stay closed to it.
@@ -87,7 +88,9 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   )
   assert.deepEqual(names(defs.projectFields1_2), before13)
   // 1.3 added `fonts`.
-  assert.deepEqual(names(defs.projectFields1_3), keys(schema.properties))
+  assert.deepEqual(names(defs.projectFields1_3), before14)
+  // 1.4 added `printSpin`.
+  assert.deepEqual(names(defs.projectFields1_4), keys(schema.properties))
   const font13 = (defs.projectFields1_3.properties as Record<string, Json>).fonts!.items as Json
   assert.deepEqual(names(font13), keys(defs.font.properties))
   const relief = (defs.sticker.properties as Record<string, Json>).relief as Json
@@ -146,6 +149,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     modelName: 'm.stl',
     modelDataUrl: 'data:model/stl;base64,AAAA',
     printUp: [0, 1, 0],
+    printSpin: 45,
     modelScale: 1.5,
     layerHeightMm: 0.08,
     mixSublayers: true,
@@ -201,7 +205,10 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.ok(validate({ ...base, version: '1.3', fonts }), errorsOf().join('; '))
   assert.ok(!validate({ ...base, version: '1.2', fonts }), 'fonts in 1.2')
   assert.ok(!validate({ ...base, version: '1.3', colour: 'red' }), 'unknown field in 1.3')
-  assert.ok(validate({ ...base, version: '1.4', colour: 'red' }), 'unknown field in 1.4')
+  assert.ok(validate({ ...base, version: '1.4', printSpin: 90 }), errorsOf().join('; '))
+  assert.ok(!validate({ ...base, version: '1.3', printSpin: 90 }), 'printSpin in 1.3')
+  assert.ok(!validate({ ...base, version: '1.4', colour: 'red' }), 'unknown field in 1.4')
+  assert.ok(validate({ ...base, version: '1.5', colour: 'red' }), 'unknown field in 1.5')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
   assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')
   assert.ok(validate({ ...base, extensions: { mine: { anything: [1, 2] } } }))
