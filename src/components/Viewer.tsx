@@ -33,6 +33,7 @@ export function Viewer({
   pendingImage,
   repositioning,
   moveScale,
+  autoAlign,
   stampTemplate,
   stampCount = 0,
   brush,
@@ -72,6 +73,7 @@ export function Viewer({
   repositioning: boolean
   /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
+  autoAlign?: boolean
   /** Alt + scroll while moving a sticker: resize it. */
   onMoveWheel?: (deltaY: number) => void
   /** A finished stamp run waiting on "Merge into one" / "Keep separate". */
@@ -170,6 +172,7 @@ export function Viewer({
                 pendingImage={pendingImage}
                 repositioning={repositioning}
                 moveScale={moveScale}
+                autoAlign={autoAlign}
                 stampTemplate={stampTemplate}
                 brush={brush}
                 filaments={filaments}

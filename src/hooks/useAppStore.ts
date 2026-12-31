@@ -134,6 +134,8 @@ import {
   loadChangeSeconds,
   SETUP_KEY,
   STAMP_GROUP_KEY,
+  AUTO_ALIGN_KEY,
+  loadAutoAlign,
   type StampGrouping,
   loadStampGrouping,
   type PrinterChoice,
@@ -217,6 +219,7 @@ export function useAppStore() {
   const [stampGrouping, setStampGroupingState] = useState<StampGrouping>(() =>
     loadStampGrouping(),
   )
+  const [autoAlign, setAutoAlignState] = useState(() => loadAutoAlign())
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
@@ -1267,11 +1270,11 @@ export function useAppStore() {
     (id: string, hit: { position: [number, number, number]; normal: [number, number, number]; up?: [number, number, number] }) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker || sticker.locked) return
-      commitStickers((prev) => prev.map((s) => (s.id === id ? movedSticker(s, hit, hit.up) : s)))
+      commitStickers((prev) => prev.map((s) => (s.id === id ? movedSticker(s, hit, hit.up, 1, autoAlign) : s)))
       setSelectedStickerId(id)
       setStatus('Sticker moved')
     },
-    [commitStickers],
+    [commitStickers, autoAlign],
   )
 
   const placeStickerAt = useCallback(
@@ -1288,7 +1291,7 @@ export function useAppStore() {
       const movingId = repositionIdRef.current
       if (movingId) {
         commitStickers((prev) =>
-          prev.map((s) => (s.id === movingId ? movedSticker(s, hit, hit.up, moveScaleRef.current) : s)),
+          prev.map((s) => (s.id === movingId ? movedSticker(s, hit, hit.up, moveScaleRef.current, autoAlign) : s)),
         )
         setSelectedStickerId(movingId)
         clearPlacement()
@@ -1336,7 +1339,7 @@ export function useAppStore() {
           : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
       )
     },
-    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource],
+    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource, autoAlign],
   )
 
   /**
@@ -1895,6 +1898,11 @@ export function useAppStore() {
     setStampGroupingState(pref)
   }, [])
 
+  const setAutoAlign = useCallback((on: boolean) => {
+    localStorage.setItem(AUTO_ALIGN_KEY, on ? '1' : '0')
+    setAutoAlignState(on)
+  }, [])
+
   /** Split a sticker's group back into separate stickers. */
   const ungroupSticker = useCallback(
     (id: string) => {
@@ -2173,6 +2181,7 @@ export function useAppStore() {
     if (f && f.objectFilamentId !== undefined) setBaseFilamentIdState(f.objectFilamentId)
     if (backup.myFilaments) setMyFilaments(backup.myFilaments)
     if (backup.preferences?.stampGrouping) setStampGrouping(backup.preferences.stampGrouping)
+    if (backup.preferences?.autoAlign !== undefined) setAutoAlign(backup.preferences.autoAlign)
   }
 
   return {
@@ -2205,6 +2214,8 @@ export function useAppStore() {
     resolveMergeOffer,
     stampGrouping,
     setStampGrouping,
+    autoAlign,
+    setAutoAlign,
     restoreSettings,
     mergeStickers,
     ungroupSticker,

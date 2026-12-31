@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Auto align** in the sticker bar turns off re-aligning a sticker when you move it.
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3. [#263]
@@ -13,6 +14,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top.
 - A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.

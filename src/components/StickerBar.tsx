@@ -77,6 +77,19 @@ export function StickerBar({
               >
                 Duplicate
               </button>
+              <button
+                type="button"
+                className={`btn ghost ${store.autoAlign ? 'toggled' : ''}`}
+                aria-pressed={store.autoAlign}
+                onClick={() => store.setAutoAlign(!store.autoAlign)}
+                title={
+                  store.autoAlign
+                    ? 'Auto align is on: moving a sticker onto a wall stands it upright'
+                    : 'Auto align is off: a moved sticker only turns as the surface does'
+                }
+              >
+                Auto align
+              </button>
             </div>
             <WidthHeightFields
               width={sticker.width}

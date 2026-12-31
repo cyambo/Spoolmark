@@ -9,6 +9,7 @@ import {
   PRINTER_KEY,
   SLICER_KEY,
   STAMP_GROUP_KEY,
+  AUTO_ALIGN_KEY,
 } from '../hooks/appSettingsStorage'
 import type { Filament } from '../types'
 import { CUSTOM_PRINTERS_KEY } from './customPrinters'
@@ -75,6 +76,7 @@ function setUpBrowser(): Storage {
     [GOOGLE_FONTS_KEY]: 'off',
     [HIDDEN_SLICERS_KEY]: JSON.stringify(['prusa']),
     [STAMP_GROUP_KEY]: 'merge',
+    [AUTO_ALIGN_KEY]: '0',
     [SLICER_KEY]: 'bambu',
     [PRINTER_KEY]: JSON.stringify({ bambu: 'custom-1' }),
     [NOZZLE_KEY]: '0.6',
@@ -107,6 +109,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
     googleFonts: false,
     hiddenSlicers: ['prusa'],
     stampGrouping: 'merge',
+    autoAlign: false,
     tagReaderPort: { usbVendorId: 1659, usbProductId: 8963 },
     imagePresets: [{ id: 'ip1', name: 'Beach', adjust: { warmth: 30, fade: 10 } }],
   })
@@ -128,7 +131,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '2.1')
+  assert.equal(file.version, '2.2')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -192,7 +195,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.equal(backup.layout?.seen?.tour, true)
 }
 
-// The schema: 1.0, 1.1, 2.0 and 2.1 are closed, later minors may add fields, every group is optional.
+// The schema: 1.0, 1.1, 2.0, 2.1 and 2.2 are closed, later minors may add fields, every group is optional.
 {
   const base = { format: SETTINGS_FORMAT, version: '1.0' }
   assert.ok(validate(base), errors())
@@ -212,6 +215,8 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
     savedPrinters: [{ name: 'A', slicerTarget: 'orca', printerId: 'x', nozzleMm: 0.4, layerHeightMm: 0.12 }],
   }
   assert.ok(!validate({ ...base, version: '2.0', printer: layered }), 'saved layer height came in 2.1')
+  assert.ok(!validate({ ...base, version: '2.1', preferences: { autoAlign: false } }), 'auto align came in 2.2')
+  assert.ok(validate({ ...base, version: '2.2', preferences: { autoAlign: false } }), errors())
   assert.ok(validate({ ...base, version: '2.1', printer: layered }), errors())
   assert.ok(!validate({ ...base, preferences: { hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'] } }))
   assert.ok(!validate({ ...base, myFilaments: [{ color: '#FFFFFF' }] }))
@@ -236,6 +241,12 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
     preferences: { theme: 'dark', td1s: true, tagReader: true },
   })
   assert.deepEqual(backup.preferences, { theme: 'dark' })
+}
+
+// A 2.1 backup has no Auto align: restoring it leaves the choice alone.
+{
+  const { backup } = parseSettingsBackup({ format: SETTINGS_FORMAT, version: '2.1', preferences: { theme: 'dark' } })
+  assert.equal(backup.preferences?.autoAlign, undefined)
 }
 
 // Restore: what each group would change, from a fresh browser.

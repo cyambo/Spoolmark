@@ -538,6 +538,7 @@ export default function App() {
         repositioning={!!store.repositionId}
         onDropSticker={store.dropSticker}
         moveScale={store.moveScale}
+        autoAlign={store.autoAlign}
         onMoveWheel={store.scaleMove}
         stampTemplate={store.stampTemplate}
         stampCount={store.stampCount}
