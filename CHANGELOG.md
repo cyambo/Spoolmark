@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- On flat tops, mixed colors are predicted from the layers your slicer prints: the top one, with what shows through it by TD, instead of an even blend.
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 
 ### Changed
