@@ -483,7 +483,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong> in the bar are where the
-            sticker's center sits, in the model's own coordinates (mm). Type a number and press{' '}
+            sticker's center sits, in the model's own coordinates (mm). Step one by 1 mm with its ▲ ▼
+            buttons or the arrow keys (10 mm with <kbd>Shift</kbd>), or type a number and press{' '}
             <kbd>Enter</kbd>: the sticker stays on the surface, so a point off the model goes to the
             surface nearest it and the other numbers can change too.
           </li>
