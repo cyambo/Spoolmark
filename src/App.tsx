@@ -397,9 +397,10 @@ export default function App() {
       store.cancelFacePick()
       return
     }
-    // Arrows nudge the selected sticker, unless something else owns them.
+    // Arrows nudge the selected sticker (Move mode's too), unless something
+    // else owns them. Sticker mode has nothing placed under the cursor to move.
     const nudge = ARROWS[e.key]
-    if (nudge && !mod && !e.altKey && sel && !sel.locked && !store.placeMode && ownsNoArrows(e)) {
+    if (nudge && !mod && !e.altKey && sel && !sel.locked && (!store.placeMode || store.repositionId) && ownsNoArrows(e)) {
       e.preventDefault()
       const step = e.shiftKey ? 10 : 1
       store.nudgeSticker(sel.id, nudge[0] * step, nudge[1] * step)
