@@ -441,7 +441,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
         <ul>
           <li>
             Drag the selected sticker across the model to move it: a see-through copy shows where it
-            will land. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
+            will land, and the sticker is hidden from its old spot while it does. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
             anywhere else still turns the view.
           </li>
           <li>
@@ -463,7 +463,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click
-            the model where the sticker should go.{' '}
+            the model where the sticker should go. While the see-through copy shows where it will
+            land, the sticker is hidden from its old spot.{' '}
             <kbd>Alt</kbd>+scroll resizes it while you move it. The arrow keys nudge it without
             leaving <strong>Move</strong>; <kbd>Esc</kbd> then keeps it where you nudged it.
           </li>

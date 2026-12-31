@@ -19,6 +19,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- While you drag or **Move** a sticker, it's hidden from its old spot and only the see-through copy shows where it will go.
 - Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top. [#268]
 - A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
@@ -83,6 +84,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Letting go of a dragged sticker off the model leaves it where it was, instead of moving it to the last spot under the cursor.
 - Text stickers are centered on their letters, not on the font's line box, so they no longer print off the sticker's center. Text stickers in saved projects keep their old image until you change their text. [#264]
 - The installed and Google font name boxes offer every font when clicked, instead of only names matching the font already in the box. [#263]
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
