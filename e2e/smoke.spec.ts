@@ -588,9 +588,9 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await placeSticker(page)
   expect(await stickerCount(page)).toBe(1)
 
-  // Edit › Duplicate sticker, then Undo, by the mouse.
+  // Stickers › Duplicate sticker, then Undo, by the mouse.
   const edit = page.getByRole('menuitem', { name: 'Edit', exact: true })
-  await edit.click()
+  await page.getByRole('menuitem', { name: 'Stickers', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Duplicate sticker/ }).click()
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(await stickerCount(page)).toBe(2)
