@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- ⌘/Ctrl+← and → turn the selected sticker 1°, or 5° with Shift, also while you **Move** it.
 - **File name** in the **Export…** window names the downloaded 3MF or GLB. [#276]
 - The **Export…** window closes once the file downloads, and a note over the 3D view shows the result and any warnings. [#276]
 - **Rotation (°)** in the Model panel turns the model on the bed. Project files are now format 1.4. [#271]
