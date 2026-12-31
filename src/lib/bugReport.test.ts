@@ -35,6 +35,8 @@ assert.doesNotMatch(diag, /image adjustments/, 'no adjusted stickers: nothing ex
 assert.match(bugReportDiagnostics({ ...info, adjustedStickerCount: 2 }), /Stickers: 3, 2 with image adjustments/)
 assert.doesNotMatch(diag, /relief/, 'no relief stickers: nothing extra')
 assert.match(bugReportDiagnostics({ ...info, reliefStickerCount: 1 }), /Stickers: 3, 1 with relief/)
+assert.doesNotMatch(diag, /Project fonts/)
+assert.match(bugReportDiagnostics({ ...info, projectFontCount: 2 }), /Project fonts: 2/)
 
 assert.match(diag, /Mix layers: 0\.2 mm, sub-layers off/)
 assert.match(bugReportDiagnostics({ ...info, mixSublayers: true }), /sub-layers on/)

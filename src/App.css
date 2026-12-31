@@ -1845,6 +1845,23 @@ input[type='color'] {
   color: var(--muted);
 }
 
+.text-sticker-panel .project-fonts summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.text-sticker-panel .project-fonts ul {
+  list-style: none;
+  margin: 0.35rem 0;
+  padding: 0;
+}
+
+.text-sticker-panel .project-fonts li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .text-sticker-preview {
   padding: 0.35rem 0.55rem;
   border: 1px dashed var(--line);

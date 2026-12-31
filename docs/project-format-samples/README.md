@@ -34,6 +34,7 @@ spec's Filaments section says; `project` shows the file as read, before that.
 | `relief` | A version 1.2 file: an **On top** sticker with **Relief** (inverted, with a base), one whose relief reads a separate height map (`images/1.png`), and one whose `relief` names a source this reader doesn't know, which drops the whole `relief`. | ✗ | ✓ |
 | `text` | A text sticker: its text and font, and the rendered image. | ✓ | ✓ |
 | `group` | Two stickers in one group sharing one image, and a group of one, which opens as an ordinary sticker. | ✓ | ✓ |
+| `fonts` | A version 1.3 file: a font saved in the project (Sora, under the SIL Open Font License) and a text sticker drawn in it. | ✓ | ✓ |
 | `extensions` | Another tool's data at the top level and on a sticker, kept and written back unchanged. | ✓ | ✓ |
 | `missing-image` | A sticker whose image isn't in the zip (dropped) and a model ref with no model (the project opens without a model). | ✓ | ✓ |
 | `missing-filament` | A `baseFilamentId`, a sticker's `solidFilamentId` and its `colorPins` that name no filament in the file. They are kept as written. The app treats the object filament as the first filament, and ignores the other two (the sticker prints with the automatic match). | ✓ | ✓ |
@@ -43,7 +44,7 @@ spec's Filaments section says; `project` shows the file as read, before that.
 
 The models are made for these samples (a 20 mm cube, and a cylinder 30 mm
 across and 40 mm tall, both binary STL) and the images are Spoolmark's test
-images. They are under Spoolmark's license.
+images. They are under Spoolmark's license; the font in `fonts` is under its own.
 
 `src/lib/projectSchema.test.ts` checks every sample against the schema and
 Spoolmark's reader on each test run, and `e2e/files.spec.ts` opens each one in

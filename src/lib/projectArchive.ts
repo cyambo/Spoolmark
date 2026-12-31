@@ -10,9 +10,11 @@ import { unzipLimited, ZipRefusedError } from './zipLimits'
  *   project.json      projectToJson's output; modelDataUrl / imageDataUrl replaced by refs
  *   model/<name>      the original model file, as uploaded
  *   images/<n>.<ext>  sticker images, one per distinct image
+ *   fonts/<n>.<ext>   font files saved in the project
  *
  * A ref is `{ "path": "images/0.png", "type": "image/png" }`, at
- * `project.modelFile`, at each sticker's `imageFile` and at the `imageFile`
+ * `project.modelFile`, at each sticker's `imageFile`, at each font's
+ * `fontFile` and at the `imageFile`
  * of a sticker's `relief` that reads a separate height map.
  *
  * The format is described in docs/project-format.md. Older plain-JSON
@@ -62,8 +64,16 @@ const IMAGE_EXT: Record<string, string> = {
   'image/svg+xml': 'svg',
 }
 
+const FONT_EXT: Record<string, string> = {
+  'font/ttf': 'ttf',
+  'font/otf': 'otf',
+  'font/woff': 'woff',
+  'font/woff2': 'woff2',
+}
+
 /** Already-compressed formats are stored, not deflated again. */
 function storeLevel(type: string): 0 | 6 {
+  if (type === 'font/woff' || type === 'font/woff2') return 0
   return type in IMAGE_EXT && type !== 'image/svg+xml' ? 0 : 6
 }
 
@@ -100,7 +110,7 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
     add(modelFile.path, bytes, type)
   }
 
-  const { modelDataUrl: _model, stickers: jsonStickers, ...top } = projectToJson(project)
+  const { modelDataUrl: _model, stickers: jsonStickers, fonts: jsonFonts, ...top } = projectToJson(project)
   // Stamped copies and group members share one image: store it once.
   const byUrl = new Map<string, FileRef>()
   const imageRef = (url: string): FileRef => {
@@ -128,7 +138,14 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
     return { ...rest, imageFile }
   })
 
-  const json = { ...top, modelFile, stickers }
+  const fonts = (jsonFonts as { name: string; fontDataUrl: string }[] | undefined)?.map((f, i) => {
+    const { bytes, type } = dataUrlToBytes(f.fontDataUrl)
+    const fontFile = { path: `fonts/${i}.${FONT_EXT[type] ?? 'bin'}`, type }
+    add(fontFile.path, bytes, type)
+    return { name: f.name, fontFile }
+  })
+
+  const json = { ...top, modelFile, stickers, fonts }
   files[PROJECT_ENTRY] = [strToU8(JSON.stringify(json, sortKeys, 2)), { level: 6 }]
   return zipSync(files, { mtime: ENTRY_TIME })
 }
@@ -176,6 +193,14 @@ export function unpackProject(zip: Uint8Array): SpoolmarkProject {
   const project = {
     ...rest,
     modelDataUrl: read(modelFile) ?? null,
+    // A font whose file is missing has no fontDataUrl, and parseProject drops it.
+    fonts: Array.isArray(raw.fonts)
+      ? raw.fonts.map((f: unknown) => {
+          if (!f || typeof f !== 'object') return f
+          const { fontFile, ...font } = f as Record<string, unknown>
+          return { ...font, fontDataUrl: read(fontFile) }
+        })
+      : undefined,
     // A sticker whose image is missing has no imageDataUrl, and parseProject drops it.
     stickers: Array.isArray(raw.stickers)
       ? raw.stickers.map((s: unknown) => {
