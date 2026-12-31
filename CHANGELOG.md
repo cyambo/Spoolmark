@@ -15,7 +15,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The X, Y and Z axes are now on the view cube; the separate axes at the top right are gone. [#253]
 - Filament rows are two lines, so more fit, and names get the full width. The object filament is picked from the **Object filament** menu, not by clicking a row's swatch.
 - **My filaments…** opens the table (**Manage My filaments…** and the small window are gone); **Import filaments…** and **Export filaments** go straight to the file, and **Export for HueForge** is in the menu. **Suggest My Filaments…** is now **Suggest filaments…**.
-- **Group…** and its window are gone: group and ungroup in the selected sticker's bar, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
+- **Group…** and its window are gone: group and ungroup under the sticker list, or with **Group with copies** and **Ungroup** in the **Stickers** menu.
 - Each row of the **Printer** panel opens just that setting, with a new **Filament setup** row.
 - Saved printers keep the layer height and Sub-layers. Settings backups are now format 2.1, and older ones still restore.
 - The print check is one line with the number of issues until you open it, and isn't shown twice beside the Color and Settings views.
@@ -23,7 +23,6 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Windows end with **Done** and **Cancel**, or **Close** when there is nothing to undo; **Preferences…** gained **Cancel**.
 - Phones, tablets and low-resolution screens (under 1280 × 600) aren't supported, and get a warning.
 - Shorter notes in the Filaments and Stickers panels, the printer settings and Browse FilamentColors.
-- **Group with copies…** moved from under the sticker list into the selected sticker's bar, after rotation, and the bar has more room between its groups. In a narrow window the message goes on a second row. [#248]
 - Pointing at a menu’s name no longer shows its key in a tooltip, which covered the open menu. The keys are listed in **Help** under **Shortcuts**.
 - The print check shows one line for each problem; open a line for the explanation. [#245]
 - The menus are tighter, so they fit one row in a 1280-pixel-wide window. [#245] [#247]

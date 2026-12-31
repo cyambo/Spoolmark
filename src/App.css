@@ -1387,6 +1387,19 @@ input[type='color'] {
   font-size: 0.95rem;
 }
 
+/* Grouping the selected sticker with others that use its image, under the list. */
+.group-with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* The list of copies to pick from, under its explanation. */
+.group-with-picker > .meta {
+  flex-basis: 100%;
+}
+
 .sticker-item img {
   position: absolute;
   left: 0.25rem;
@@ -2757,8 +2770,7 @@ input[type='color'] {
 
 .sticker-bar-actions,
 .sticker-bar .width-height,
-.sticker-bar-rotate,
-.sticker-bar-group {
+.sticker-bar-rotate {
   padding: 0 0.8rem;
   border-left: 1px solid var(--line);
 }
@@ -2788,22 +2800,6 @@ input[type='color'] {
   display: flex;
   align-items: center;
   gap: 0.3rem;
-}
-
-.sticker-bar-group {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-/* The list of copies to pick from: on its own line at the foot of the bar. */
-.sticker-bar-group.group-with-picker {
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 0.2rem 0.3rem;
-  border-left-color: transparent;
-  white-space: normal;
 }
 
 .viewer:has(.sticker-bar) .viewer-banner {
