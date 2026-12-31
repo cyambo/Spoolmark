@@ -1968,7 +1968,7 @@ input[type='color'] {
   padding-block: 0.2rem;
 }
 
-/* Update text moves under Color and Bold rather than breaking in two. */
+/* Update text moves under Bold rather than breaking in two. */
 .sticker-view .text-sticker-panel .row {
   display: flex;
   flex-wrap: wrap;
@@ -2012,7 +2012,7 @@ input[type='color'] {
 }
 
 .text-sticker-panel .row {
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: auto 1fr;
 }
 
 @media (max-width: 900px) {

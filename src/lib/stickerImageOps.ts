@@ -214,6 +214,7 @@ export interface TextStickerOptions {
   padding?: number
 }
 
+export const DEFAULT_TEXT_COLOR = '#1A1A1A'
 const DEFAULT_TEXT_FONT = '"Sora Variable", system-ui, sans-serif'
 
 /**
@@ -235,7 +236,7 @@ export async function ensureTextStickerFont(options: Pick<TextStickerOptions, 'b
 export function renderTextSticker(options: TextStickerOptions): string {
   const text = options.text.trim()
   if (!text) throw new Error('Enter some text')
-  const color = options.color ?? '#1A1A1A'
+  const color = options.color ?? DEFAULT_TEXT_COLOR
   const bold = options.bold ?? true
   const fontFamily = options.fontFamily ?? DEFAULT_TEXT_FONT
   const padding = options.padding ?? 24

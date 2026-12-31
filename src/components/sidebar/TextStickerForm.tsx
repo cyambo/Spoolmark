@@ -19,6 +19,7 @@ import {
   matchGoogleFamily,
 } from '../../lib/textFonts'
 import { loadProjectFont } from '../../lib/projectFonts'
+import { DEFAULT_TEXT_COLOR } from '../../lib/stickerImageOps'
 
 /**
  * A font name box with suggestions. The browser only suggests names matching
@@ -56,8 +57,9 @@ function FontNameInput({
 }
 
 /**
- * Text, font, color and weight for a text sticker. Used to add one, and to
- * edit a placed one (it is redrawn from what is set here).
+ * Text, font and weight for a text sticker. Used to add one, and to edit a
+ * placed one (it is redrawn from what is set here). The filament it prints in
+ * is chosen under the placed sticker's Color.
  */
 export function TextStickerForm({
   initial,
@@ -78,7 +80,9 @@ export function TextStickerForm({
   onSubmit: (text: StickerText, fontCss: string) => void | Promise<void>
 }) {
   const [textValue, setTextValue] = useState(initial?.text ?? '')
-  const [textColor, setTextColor] = useState(initial?.color ?? '#1A1A1A')
+  // Fixed, never the theme's: the drawn color is what gets matched to the
+  // filaments. A placed sticker keeps the color it was saved with.
+  const textColor = initial?.color ?? DEFAULT_TEXT_COLOR
   const [textBold, setTextBold] = useState(initial?.bold ?? true)
   const [fontSource, setFontSource] = useState<TextFontSource>(initial?.fontSource ?? 'builtin')
   const [builtinFont, setBuiltinFont] = useState(
@@ -488,20 +492,12 @@ export function TextStickerForm({
       {fontCss && (
         <div
           className="text-sticker-preview"
-          style={{ fontFamily: fontCss, fontWeight: textBold ? 700 : 400, color: textColor }}
+          style={{ fontFamily: fontCss, fontWeight: textBold ? 700 : 400 }}
         >
           {textValue.trim() || 'Spoolmark'}
         </div>
       )}
       <div className="row">
-        <label className="inline-label">
-          Color
-          <input
-            type="color"
-            value={textColor}
-            onChange={(e) => setTextColor(e.target.value.toUpperCase())}
-          />
-        </label>
         <button
           type="button"
           className={`chip ${textBold ? 'on' : ''}`}

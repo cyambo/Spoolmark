@@ -727,8 +727,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             as an extra color or a see-through fringe. Best for logos and flat art.
           </li>
           <li>
-            Text stickers have <strong>Text</strong> instead of Image: change the words, font,
-            color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
+            Text stickers have <strong>Text</strong> instead of Image: change the words, font
+            or Bold and press <strong>Update text</strong> to redraw it. To choose the filament it
+            prints in, use <strong>Change color…</strong> under the sticker's{' '}
+            <strong>Color</strong>. Redrawing undoes
             flips, crop, Drop bg, Drop all white and Flatten. A font file is only saved with the project if you add it (below); otherwise, after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.

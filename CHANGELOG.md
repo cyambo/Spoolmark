@@ -23,6 +23,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The text sticker form no longer has a color picker, which didn't show the colors you could print. Choose the filament with **Change color…** under the sticker's **Color**. Existing text stickers keep their color.
 - While you drag or **Move** a sticker, it's hidden from its old spot and only the see-through copy shows where it will go. [#274]
 - The arrow keys nudge a sticker 0.1 mm, or 0.5 mm with Shift, instead of 1 mm and 10 mm. [#272]
 - Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top. [#268]
