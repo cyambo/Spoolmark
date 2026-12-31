@@ -20,6 +20,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The arrow keys nudge a sticker 0.1 mm, or 0.5 mm with Shift, instead of 1 mm and 10 mm.
 - Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top. [#268]
 - A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]

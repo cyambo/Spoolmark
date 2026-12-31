@@ -56,7 +56,7 @@ test('duplicate lands beside the sticker, and it can be nudged', async ({ page }
 
   await page.locator('.sidebar-right .sticker-item').filter({ has: page.getByText('Sticker 1', { exact: true }) }).click()
   await page.keyboard.press('ArrowRight')
-  expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 1, 1)
+  expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 0.1, 1)
 
   expect(errors).toEqual([])
 })
@@ -91,7 +91,7 @@ test('double-clicking a sticker starts moving it', async ({ page }) => {
 
   // Arrows nudge without ending the move.
   await page.keyboard.press('ArrowRight')
-  expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 1, 1)
+  expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 0.1, 1)
   await expect(cancel).toBeVisible()
 
   await clickModel(page, 0.55, 0.5)
