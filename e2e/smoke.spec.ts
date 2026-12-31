@@ -409,8 +409,9 @@ test('the Export window can use another slicer without changing the project', as
   const zip = unzipSync(fs.readFileSync(await download.path()))
   expect(strFromU8(zip['3D/3dmodel.model']!)).toContain('<metadata name="Application">PrusaSlicer-')
 
-  // The window starts on the project's slicer again.
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  // The window closes, and starts on the project's slicer again.
+  // Its contents go a moment before it closes, and keys wait for the close.
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
   await page.keyboard.press('ControlOrMeta+e')
   await expect(dialog.getByRole('button', { name: /^Download 3MF for Orca/ })).toBeVisible()
   expect(errors).toEqual([])
@@ -933,15 +934,15 @@ test('File › Export… downloads the 3MF', async ({ page }) => {
   await menuCommand(page, 'File', 'Export')
   const dialog = page.getByRole('dialog', { name: 'Export' })
   await expect(dialog.getByTestId('change-estimate')).toBeVisible()
+  await dialog.getByLabel('File name').fill('My boat.3mf')
+  await page.screenshot({ path: test.info().outputPath('export-dialog.png') })
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     dialog.getByRole('button', { name: /^Download 3MF/ }).click(),
   ])
-  expect(file.suggestedFilename()).toMatch(/\.3mf$/)
-  await expect(dialog.getByRole('status')).toContainText('3MF for')
-  await page.screenshot({ path: test.info().outputPath('export-dialog.png') })
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  expect(file.suggestedFilename()).toBe('My boat.3mf')
   await expect(dialog).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Export result' })).toContainText('3MF for')
   expect(errors).toEqual([])
 })
 

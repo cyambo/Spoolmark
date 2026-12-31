@@ -315,7 +315,13 @@ body,
     display: none;
   }
 
-  .demo-hint h2 {
+  /* The export result has no other place to be read, so it stays on narrow views. */
+.demo-hint.export-notice p {
+  display: block;
+  margin-bottom: 0;
+}
+
+.demo-hint h2 {
     margin-bottom: 0.6rem;
   }
 }

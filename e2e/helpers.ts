@@ -89,13 +89,11 @@ export async function download(page: Page, button: string | RegExp) {
   return downloadFrom(page, () => page.getByRole('button', { name: button }).click())
 }
 
-/** Download through File › Export…, then close the window. */
+/** Download through File › Export…, which closes the window. */
 export async function downloadExport(page: Page, button: string | RegExp) {
   await menuCommand(page, 'File', 'Export')
-  const dialog = page.getByRole('dialog', { name: 'Export' })
   const file = await download(page, button)
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(dialog).toBeHidden()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
   return file
 }
 
