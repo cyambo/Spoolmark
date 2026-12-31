@@ -84,6 +84,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
     [
       ['newProject', 'New project…'],
       ['openProject', 'Open project…'],
+      ['openRecent', 'Open recent: the newest project'],
       ['saveProject', 'Save project'],
       ['openModel', 'Open model…'],
       ['export', 'Export…'],
@@ -205,6 +206,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             the view. An unchanged project saves as exactly the same file, so its hash (such as
             SHA-256) tells you whether a copy is the right one. A file that would unpack to more
             than 1 GiB, or that holds two files of the same name, is refused.
+          </p>
+          <p className="hint">
+            <strong>Open recent</strong> in the File menu lists the last 10 projects you opened or
+            saved, newest first. Spoolmark keeps a copy of each in this browser, as it was at that
+            moment, so later changes to the file, or ones you haven't saved, aren't in it. A file
+            with the same name replaces its entry. <strong>Clear recent projects</strong> deletes the
+            copies.
           </p>
           <p className="hint">
             <strong>Autosave:</strong> the open project (model, stickers and filaments) is kept in
@@ -392,6 +400,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             image), <strong>Ungroup</strong> and <strong>Delete sticker</strong>, and{' '}
             <strong>Clear all</strong>, which removes every sticker that
             isn't locked; Undo puts them back.
+          </li>
+          <li>
+            <strong>Add image…</strong> and <strong>Add text…</strong> are also buttons at the bottom
+            of the right column, under the sticker list. They work once a model is open.
           </li>
           <li>
             The top of the list prints on top; the ▲ ▼ buttons at the right of a row raise and lower it. Where a
@@ -1146,7 +1158,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Reset Spoolmark…</strong> (File menu) forgets everything Spoolmark has saved in
             this browser (your filaments, My filaments, printers, theme, panel layout, Preferences,
-            and the welcome, setup and tour flags) and the autosaved project, then reloads the page,
+            and the welcome, setup and tour flags), the autosaved project and the recent projects, then
+            reloads the page,
             closing the current model. It asks first and cannot be undone.
           </li>
           <li>

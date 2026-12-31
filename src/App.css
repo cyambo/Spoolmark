@@ -525,6 +525,21 @@ body.resizing-sidebar {
   max-height: none;
 }
 
+/* Add image and Add text stay at the bottom of the sticker sidebar, over
+   whatever scrolls under them. The negative margin and offset take up the
+   sidebar's own bottom padding. */
+.sticker-add-bar {
+  position: sticky;
+  bottom: -1.4rem;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-bottom: -1.4rem;
+  padding: 0.25rem 0 1.4rem;
+  background: var(--sidebar-bg);
+}
+
 .panel h2 {
   margin: 0;
   font-family: var(--font-body);
@@ -4209,6 +4224,12 @@ button.colour-pick-card:hover {
   top: -0.35rem;
   left: 100%;
   min-width: 12rem;
+}
+
+.menubar-submenu .menubar-label {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .menubar-menu.menubar-submenu.flip {

@@ -99,7 +99,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         With a model open, choose <strong>Add image…</strong> or <strong>Add text…</strong> in the{' '}
-        <strong>Stickers</strong> menu. For an image,{' '}
+        <strong>Stickers</strong> menu or at the bottom of the right column. For an image,{' '}
         <strong>Choose colors</strong> shows how it can print; then press{' '}
         <strong>Place sticker</strong>. Click the model to stamp it, as many times as you like, and
         press <kbd>Esc</kbd> when done.

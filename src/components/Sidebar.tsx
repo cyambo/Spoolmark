@@ -1,6 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
+import { addStickerImage, IMAGE_ACCEPT } from './appActions'
+import type { StickerWindow } from './stickerWindow'
+import { shortcut } from '../lib/shortcuts'
 import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerCheck'
 import { resolveObjectFilament } from '../lib/objectFilament'
 import type { PrinterDialogId } from './sidebar/PrinterDialogs'
@@ -38,7 +41,10 @@ export function Sidebar({
   unusedFilaments,
   stickerSettings,
   onStickerSettings,
+  onOpenStickers,
 }: {
+  /** Opens a sticker window, as Add text in the Stickers menu does. */
+  onOpenStickers: (window: StickerWindow) => void
   /** The sticker panel under the 3D view (Color or Settings), if one is open. */
   stickerSettings: StickerSettings | null
   onStickerSettings: (kind: StickerSettings | null) => void
@@ -130,6 +136,7 @@ export function Sidebar({
           tags={tags}
           onHelp={onOpenHelp}
         />
+        <AddStickerBar store={store} onOpenStickers={onOpenStickers} />
       </aside>
       <SystemDialog
         open={systemOpen}
@@ -138,6 +145,49 @@ export function Sidebar({
         onHelp={onOpenHelp}
       />
     </>
+  )
+}
+
+/** Add image and Add text, pinned to the bottom of the sticker sidebar. */
+function AddStickerBar({
+  store,
+  onOpenStickers,
+}: {
+  store: AppStore
+  onOpenStickers: (window: StickerWindow) => void
+}) {
+  const imageInput = useRef<HTMLInputElement>(null)
+  return (
+    <div className="sticker-add-bar">
+      <button
+        type="button"
+        className="btn"
+        disabled={!store.modelUrl}
+        title={shortcut('addImage')}
+        onClick={() => imageInput.current?.click()}
+      >
+        Add image…
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={!store.modelUrl}
+        title={shortcut('addText')}
+        onClick={() => onOpenStickers('text')}
+      >
+        Add text…
+      </button>
+      <input
+        ref={imageInput}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        hidden
+        onChange={(e) => {
+          addStickerImage(store, e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+    </div>
   )
 }
 

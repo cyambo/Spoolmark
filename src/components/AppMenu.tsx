@@ -7,6 +7,7 @@ import { useBugReportHref } from './useBugReportHref'
 import type { StickerSettings } from './sidebar/StickerEditor'
 import type { AppStore } from '../hooks/useAppStore'
 import type { ThemePreference } from '../hooks/useTheme'
+import { clearRecentProjects } from '../lib/recentProjects'
 import { desktopBridge, runMenuCommand, toDesktopMenus } from '../lib/desktopMenu'
 import { shortcut } from '../lib/shortcuts'
 import { useHiddenSlicers } from '../hooks/usePreferences'
@@ -42,7 +43,8 @@ import {
 import type { HelpTopicId } from './HelpDialog'
 import type { FilamentWindow } from './filamentWindow'
 import type { StickerWindow } from './stickerWindow'
-import { MenuBar, type Menu } from './MenuBar'
+import { MenuBar, type Menu, type MenuItem } from './MenuBar'
+import { useRecentProjects } from './useRecentProjects'
 import { useMenuKeys } from './useMenuKeys'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
@@ -103,6 +105,7 @@ export function AppMenu({
   const imageInput = useRef<HTMLInputElement>(null)
   const filamentInput = useRef<HTMLInputElement>(null)
   const files = useMyFilamentFiles(store)
+  const recent = useRecentProjects()
   const bugReportHref = useBugReportHref(store, unusedFilamentCount)
   const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
 
@@ -161,6 +164,30 @@ export function AppMenu({
           onSelect: () => store.requestNewProject(),
         },
         { kind: 'action', label: 'Open project…', shortcut: shortcut('openProject'), command: 'openProject', onSelect: () => projectInput.current?.click() },
+        {
+          kind: 'submenu',
+          label: 'Open recent',
+          items: recent.length
+            ? [
+                ...recent.map((p, i): MenuItem => ({
+                  kind: 'action',
+                  label: p.name,
+                  // The key reopens the newest.
+                  ...(i === 0 ? { shortcut: shortcut('openRecent'), command: 'openRecent' as const } : {}),
+                  title: `${p.name}, as of ${new Date(p.usedAt).toLocaleString()}`,
+                  onSelect: () => store.openProjectFile(new File([p.file], p.name)),
+                })),
+                { kind: 'separator' },
+                {
+                  kind: 'action',
+                  label: 'Clear recent projects',
+                  title: 'Empty this list and delete the copies kept in this browser',
+                  onSelect: () =>
+                    void clearRecentProjects().catch(() => store.setStatus('Couldn’t clear the recent projects')),
+                },
+              ]
+            : [{ kind: 'action', label: 'No recent projects yet', disabled: true, onSelect: () => {} }],
+        },
         {
           kind: 'action',
           label: 'Save project',

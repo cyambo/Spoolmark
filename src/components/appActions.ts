@@ -2,6 +2,7 @@ import type { AppStore } from '../hooks/useAppStore'
 import { clearAutosave } from '../lib/autosave'
 import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
 import { downloadProject, isProjectFileName } from '../lib/projectArchive'
+import { clearRecentProjects, rememberProject } from '../lib/recentProjects'
 import { clearSpoolmarkStorage } from '../lib/resetApp'
 import { downloadBlob } from '../lib/download'
 import { readSettings, serializeSettings, settingsFileName, SETTINGS_MIME } from '../lib/settingsBackup'
@@ -36,7 +37,8 @@ export function openModelOrProject(store: AppStore, file: File): boolean {
 export function saveProject(store: AppStore) {
   const project = store.buildProject()
   const base = modelBaseName(store.modelName, 'project')
-  downloadProject(project, `${base}-stickers`)
+  const file = downloadProject(project, `${base}-stickers`)
+  void rememberProject(file.name, file)
   store.setStatus('Project saved (.spoolmark)')
 }
 
@@ -67,8 +69,7 @@ export function resetSpoolmark() {
     return
   clearSpoolmarkStorage()
   // The autosaved project too, or the reload would reopen it.
-  void clearAutosave()
-    .catch(() => undefined)
+  void Promise.allSettled([clearAutosave(), clearRecentProjects()])
     .finally(() => window.location.reload())
 }
 
