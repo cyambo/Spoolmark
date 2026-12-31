@@ -394,6 +394,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             isn't locked; Undo puts them back.
           </li>
           <li>
+            <strong>Add image…</strong> and <strong>Add text…</strong> are also buttons at the bottom
+            of the right column, under the sticker list. They work once a model is open.
+          </li>
+          <li>
             The top of the list prints on top; the ▲ ▼ buttons at the right of a row raise and lower it. Where a
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.
