@@ -87,6 +87,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['openProject', 'Open project…'],
       ['openRecent', 'Open recent: the newest project'],
       ['saveProject', 'Save project'],
+      ['saveProjectAs', 'Save project as…'],
       ['openModel', 'Open model…'],
       ['export', 'Export…'],
       ['preferences', 'Preferences…'],
@@ -203,7 +204,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
-            stickers and filaments. Open it again with <strong>Open project…</strong> in the File menu or by dropping it on
+            stickers and filaments. The first save asks for a name, and later ones use it again;{' '}
+            <strong>Save project as…</strong> saves under another. A project opened from a file
+            keeps that file's name. Your browser may number a second download of the same name.
+            Open it again with <strong>Open project…</strong> in the File menu or by dropping it on
             the view. An unchanged project saves as exactly the same file, so its hash (such as
             SHA-256) tells you whether a copy is the right one. A file that would unpack to more
             than 1 GiB, or that holds two files of the same name, is refused.

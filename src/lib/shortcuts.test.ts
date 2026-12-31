@@ -29,6 +29,8 @@ for (const mac of [true, false]) {
 // Menu commands, written each platform's way.
 assert.equal(shortcutLabel('saveProject', true), '⌘S')
 assert.equal(shortcutLabel('saveProject', false), 'Ctrl+S')
+assert.equal(shortcutLabel('saveProjectAs', true), '⇧⌘S')
+assert.equal(shortcutLabel('saveProjectAs', false), 'Ctrl+Shift+S')
 assert.equal(shortcutLabel('openRecent', true), '⇧⌘L')
 assert.equal(shortcutLabel('openRecent', false), 'Ctrl+Shift+L')
 assert.equal(shortcutLabel('openModel', true), '⇧⌘O')
@@ -52,6 +54,7 @@ const press = (key: string, code: string, mods: Partial<KeyPress> = {}): KeyPres
 // ⌘ on a Mac and Ctrl elsewhere, never the other one.
 assert.deepEqual(matchMenuKey(press('s', 'KeyS', { metaKey: true }), true, false), { command: 'saveProject' })
 assert.deepEqual(matchMenuKey(press('s', 'KeyS', { ctrlKey: true }), false, false), { command: 'saveProject' })
+assert.deepEqual(matchMenuKey(press('S', 'KeyS', { ctrlKey: true, shiftKey: true }), false, false), { command: 'saveProjectAs' })
 assert.equal(matchMenuKey(press('s', 'KeyS', { ctrlKey: true }), true, false), null)
 assert.equal(matchMenuKey(press('s', 'KeyS', { metaKey: true }), false, false), null)
 assert.deepEqual(matchMenuKey(press('O', 'KeyO', { ctrlKey: true, shiftKey: true }), false, false), {

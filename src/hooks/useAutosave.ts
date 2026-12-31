@@ -49,7 +49,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
   /** Whether this tab writes the autosave; null until the browser has said. */
   const [owner, setOwner] = useState<boolean | null>(null)
   const ready = !restoring && !paused && owner === true
-  const { buildProject } = store
+  const { buildProject, projectName } = store
   const state: AutosaveState = restoring
     ? 'restoring'
     : paused
@@ -74,6 +74,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
       const project = JSON.parse(saved.projectJson) as { modelName?: string | null; stickers?: unknown[] }
       const model = saved.model && saved.model.name === project.modelName ? saved.model : null
       await store.openProject(parseProjectValue({ ...project, modelDataUrl: model?.dataUrl ?? null }))
+      store.setProjectName(saved.name)
       savedModel.current = model?.dataUrl ?? null
       const n = project.stickers?.length ?? 0
       setRestored({ modelName: project.modelName ?? null, stickers: n })
@@ -120,7 +121,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
             ? { name: project.modelName, dataUrl: project.modelDataUrl }
             : null
           : undefined
-        await writeAutosave(serializeProject({ ...project, modelDataUrl: null }), model)
+        await writeAutosave(serializeProject({ ...project, modelDataUrl: null }), store.projectName, model)
         savedModel.current = project.modelDataUrl
         // Replaced by this work, so clearing it is right again.
         restoreFailed.current = false
@@ -139,12 +140,13 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
     }
   })
 
-  // buildProject changes whenever anything saved in a project does.
+  // buildProject changes whenever anything saved in a project does; the name is
+  // kept beside it.
   useEffect(() => {
     if (!ready) return
     const t = window.setTimeout(() => void save(), SAVE_DELAY_MS)
     return () => window.clearTimeout(t)
-  }, [buildProject, ready])
+  }, [buildProject, projectName, ready])
 
   /** The project as this tab first had it while another tab was the writer. */
   const unwritten = useRef<unknown>(null)

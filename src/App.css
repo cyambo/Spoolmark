@@ -2241,6 +2241,13 @@ input[type='color'] {
   font-size: 1.25rem;
 }
 
+.save-name-field {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  text-align: left;
+}
+
 .import-dialog-swatch {
   width: 96px;
   height: 96px;

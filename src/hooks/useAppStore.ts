@@ -3,6 +3,7 @@ import { bytesToDataUrl } from '../lib/projectArchive'
 import { adoptProjectFont, fontBaseName, fontMimeType, loadProjectFont, withProjectFont } from '../lib/projectFonts'
 import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
+import { cleanProjectName } from '../lib/projectName'
 import type { SettingsBackup } from '../lib/settingsBackup'
 import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
 import type * as THREE from 'three'
@@ -276,6 +277,8 @@ export function useAppStore() {
   const [mixSublayers, setMixSublayers] = useState(() => localStorage.getItem(SUBLAYERS_KEY) === '1')
   /** Other tools' project-level data from the opened file, written back on save. */
   const [projectExtensions, setProjectExtensions] = useState<Extensions | undefined>(undefined)
+  /** The name Save project writes to; null until it is first saved or opened from a file. */
+  const [projectName, setProjectName] = useState<string | null>(null)
   /**
    * Seconds per filament change for the Export window's estimate, or null for
    * the printer setup's typical time. Only the estimate reads it.
@@ -1078,6 +1081,7 @@ export function useAppStore() {
       } else {
         // A new model starts in its own orientation and size; a project's model keeps the project's.
         setPrintUpState(null)
+        setProjectName(null)
         modelScaleRef.current = 1
         setModelScaleState(1)
         resetStickers([])
@@ -1142,6 +1146,7 @@ export function useAppStore() {
     setNewProjectAsked(false)
     setPrintUpState(null)
     setProjectExtensions(undefined)
+    setProjectName(null)
     projectFontsRef.current = []
     setProjectFonts([])
     modelScaleRef.current = 1
@@ -2074,6 +2079,8 @@ export function useAppStore() {
       if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
       if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
       setProjectExtensions(project.extensions)
+      // Whoever opened it says what it is called (examples stay unnamed).
+      setProjectName(null)
       projectFontsRef.current = project.fonts ?? []
       setProjectFonts(projectFontsRef.current)
       modelScaleRef.current = project.modelScale ?? 1
@@ -2107,7 +2114,10 @@ export function useAppStore() {
   const replaceProject = (file: File) => {
     guardFilaments(filaments, 'Opening a project replaces your filaments with its own.', () => {
       void loadProject(file).then(
-        () => rememberProject(file.name, file),
+        () => {
+          setProjectName(cleanProjectName(file.name) || null)
+          return rememberProject(file.name, file)
+        },
         (err) => notify(err instanceof Error ? err.message : 'Could not load project'),
       )
     })
@@ -2345,6 +2355,8 @@ export function useAppStore() {
     resetView,
     viewResetToken,
     buildProject,
+    projectName,
+    setProjectName,
     openProject,
     loadProject,
     openProjectFile,

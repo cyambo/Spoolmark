@@ -239,7 +239,7 @@ export function downloadProject(project: SpoolmarkProject, filename: string): Fi
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  const name = filename.endsWith(ARCHIVE_EXTENSION) ? filename : `${filename}${ARCHIVE_EXTENSION}`
+  const name = isProjectFileName(filename) ? filename : `${filename}${ARCHIVE_EXTENSION}`
   a.download = name
   a.click()
   // Revoking right after click() can cancel the download in some browsers.
