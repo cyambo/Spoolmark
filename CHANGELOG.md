@@ -22,8 +22,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Changed
 
 - While you drag or **Move** a sticker, it's hidden from its old spot and only the see-through copy shows where it will go. [#274]
+- The arrow keys nudge a sticker 0.1 mm, or 0.5 mm with Shift, instead of 1 mm and 10 mm. [#272]
 - Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top. [#268]
-- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. [#265]
+- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. The panel uses its width: a text sticker's form sits beside its preview, in two columns when there is room, and **Print check** gets its own column in a wide **Color** panel, so there is much less to scroll. [#265] [#273]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
 - **Move up** and **Move down** are now **Raise** and **Lower**.
@@ -333,4 +334,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#266]: https://github.com/cyambo/Spoolmark/pull/266
 [#269]: https://github.com/cyambo/Spoolmark/pull/269
 [#270]: https://github.com/cyambo/Spoolmark/pull/270
+[#272]: https://github.com/cyambo/Spoolmark/pull/272
 [#255]: https://github.com/cyambo/spoolmark/pull/255

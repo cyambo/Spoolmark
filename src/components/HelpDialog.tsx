@@ -49,7 +49,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+D`], what: 'Duplicate the selected sticker' },
   { keys: ['Delete', 'Backspace'], what: 'Delete the selected sticker' },
   { keys: ['R'], what: 'Move the selected sticker' },
-  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 1 mm (Shift: 10 mm)' },
+  { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 0.1 mm (Shift: 0.5 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
@@ -478,7 +478,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             goes.
           </li>
           <li>
-            The arrow keys nudge the sticker 1 mm across the surface, 10 mm with{' '}
+            The arrow keys nudge the sticker 0.1 mm across the surface, 0.5 mm with{' '}
             <kbd>Shift</kbd>, in the directions its image reads.
           </li>
           <li>
