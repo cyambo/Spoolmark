@@ -1575,6 +1575,18 @@ export function useAppStore() {
     [movable, placeOn, notify],
   )
 
+  /** Send a sticker to typed coordinates, or the surface nearest them. */
+  const positionSticker = useCallback(
+    (id: string, point: [number, number, number]) => {
+      const m = movable(id)
+      if (!m) return
+      const to = surfaceMoves.moveStickerTo(m.geometry, m.sticker, point)
+      if (to) placeOn(id, to, 'Sticker moved')
+      else notify('No surface there')
+    },
+    [movable, placeOn, notify],
+  )
+
   /** Use a separate grayscale image as the sticker's Relief height map. */
   const setStickerReliefMap = useCallback(
     async (id: string, file: File) => {
@@ -2242,6 +2254,7 @@ export function useAppStore() {
     dismissNotice,
     setModelGeometry,
     nudgeSticker,
+    positionSticker,
     facePick,
     beginFacePick,
     cancelFacePick,

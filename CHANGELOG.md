@@ -8,6 +8,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
 - The arrow keys nudge the sticker while you **Move** it.
+- **X**, **Y** and **Z** in the selected sticker's bar show its position and take typed numbers.
+- The **W** and **H** boxes in that bar are wider, so three-digit sizes aren't cut off.
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3. [#263]
