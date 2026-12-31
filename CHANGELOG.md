@@ -8,6 +8,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - **Auto align** in the sticker bar turns off re-aligning a sticker when you move it. [#268]
 - Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
+- The arrow keys nudge the sticker while you **Move** it. [#269]
+- **X**, **Y** and **Z** in the selected sticker's bar show its position and take typed numbers. [#269]
+- The **W** and **H** boxes in that bar are wider, so three-digit sizes aren't cut off. [#269]
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
 - On flat tops, mixed colors are predicted from the layers your slicer prints: the top one, with what shows through it by TD, instead of an even blend. [#267]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
@@ -324,4 +327,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#264]: https://github.com/cyambo/Spoolmark/pull/264
 [#265]: https://github.com/cyambo/Spoolmark/pull/265
 [#266]: https://github.com/cyambo/Spoolmark/pull/266
+[#269]: https://github.com/cyambo/Spoolmark/pull/269
 [#255]: https://github.com/cyambo/spoolmark/pull/255

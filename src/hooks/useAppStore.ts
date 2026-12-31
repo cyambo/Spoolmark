@@ -1564,8 +1564,28 @@ export function useAppStore() {
       const m = movable(id)
       if (!m) return
       const to = surfaceMoves.slideSticker(m.geometry, m.sticker, dx, dy)
-      if (to) placeOn(id, to, `Moved ${Math.hypot(dx, dy)} mm`)
+      // Mid-Move, a size set with Alt+scroll goes with the first nudge.
+      const scale = repositionIdRef.current === id ? moveScaleRef.current : 1
+      if (to) {
+        placeOn(id, { ...to, ...scaledSize(m.sticker, scale) }, `Moved ${Math.hypot(dx, dy)} mm`)
+        if (scale !== 1) {
+          moveScaleRef.current = 1
+          setMoveScaleState(1)
+        }
+      }
       else notify('No surface that way')
+    },
+    [movable, placeOn, notify],
+  )
+
+  /** Send a sticker to typed coordinates, or the surface nearest them. */
+  const positionSticker = useCallback(
+    (id: string, point: [number, number, number]) => {
+      const m = movable(id)
+      if (!m) return
+      const to = surfaceMoves.moveStickerTo(m.geometry, m.sticker, point)
+      if (to) placeOn(id, to, 'Sticker moved')
+      else notify('No surface there')
     },
     [movable, placeOn, notify],
   )
@@ -2245,6 +2265,7 @@ export function useAppStore() {
     dismissNotice,
     setModelGeometry,
     nudgeSticker,
+    positionSticker,
     facePick,
     beginFacePick,
     cancelFacePick,

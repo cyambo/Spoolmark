@@ -249,7 +249,7 @@ export function Viewer({
       {placeMode && (
         <div className="viewer-banner">
           {repositioning
-            ? 'Click the model to move the sticker · Alt+scroll to resize · Esc to cancel'
+            ? 'Click the model to move the sticker · arrow keys to nudge · Alt+scroll to resize · Esc to finish'
             : stampCount > 0
               ? `Sticker mode · ${stampCount} placed — click to stamp another · drag to turn · Alt+scroll to resize · Esc to finish`
               : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · Alt+scroll to resize · Esc to finish'}

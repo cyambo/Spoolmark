@@ -89,6 +89,11 @@ test('double-clicking a sticker starts moving it', async ({ page }) => {
   await page.mouse.dblclick(...at(0.45))
   await expect(cancel).toBeVisible()
 
+  // Arrows nudge without ending the move.
+  await page.keyboard.press('ArrowRight')
+  expect((await positions(page))[0]![0]).toBeCloseTo(start![0]! + 1, 1)
+  await expect(cancel).toBeVisible()
+
   await clickModel(page, 0.55, 0.5)
   await expect(cancel).toHaveCount(0)
   const after = await positions(page)

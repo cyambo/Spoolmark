@@ -2811,7 +2811,8 @@ input[type='color'] {
 
 .sticker-bar .width-height,
 .sticker-bar .width-height-field,
-.sticker-bar-rotate label {
+.sticker-bar-rotate label,
+.sticker-bar-position label {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -2819,8 +2820,9 @@ input[type='color'] {
   margin: 0;
 }
 
+/* Room for a three-digit size with two decimals. */
 .sticker-bar .width-height-field .stepper-wrap {
-  width: 3.6rem;
+  width: 5.4rem;
 }
 
 .sticker-bar .num-input {
@@ -2870,7 +2872,8 @@ input[type='color'] {
 
 .sticker-bar-actions,
 .sticker-bar .width-height,
-.sticker-bar-rotate {
+.sticker-bar-rotate,
+.sticker-bar-position {
   padding: 0 0.8rem;
   border-left: 1px solid var(--line);
 }
@@ -2902,8 +2905,23 @@ input[type='color'] {
   gap: 0.3rem;
 }
 
+.sticker-bar-position {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sticker-bar-position .num-input {
+  box-sizing: border-box;
+  width: 4.6rem;
+  height: 1.75rem;
+  padding: 0 0.3rem 0 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
 .viewer:has(.sticker-bar) .viewer-banner {
-  top: 10.75rem;
+  top: 14.25rem;
 }
 
 /* Menu bar: each title is its own pill, like the toolbar buttons. */
