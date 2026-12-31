@@ -1,6 +1,6 @@
 /**
  * Moving a placed sticker without the mouse: nudging it across the surface and
- * offsetting a duplicate. Each works out a new point and normal on the model; the caller keeps
+ * offsetting a duplicate or sending it to typed coordinates. Each works out a new point and normal on the model; the caller keeps
  * the sticker's size and settings.
  *
  * Positions and normals are in the model's file coordinates, at the current
@@ -96,6 +96,26 @@ export function slideSticker(
   // Stuck at an edge: the nearest surface is where it already is.
   if (!spot || vec(spot.position).distanceTo(vec(sticker.position)) < dist * 0.05) return null
   return { ...spot, rotation: rotationToward(sticker, spot.normal, arr(top)) }
+}
+
+/**
+ * A sticker sent to typed coordinates, which are rarely exactly on the model:
+ * the surface under or over the point on its own side, else the nearest point
+ * of any side. Null only for a model with no surface.
+ */
+export function moveStickerTo(geometry: THREE.BufferGeometry, sticker: Placed, point: Vec3): Placement | null {
+  geometry.computeBoundingBox()
+  const box = geometry.boundingBox!
+  // Far enough to reach across the model from wherever the point is.
+  const reach = box.getSize(new THREE.Vector3()).length() + box.distanceToPoint(vec(point))
+  let spot = surfaceAt(geometry, point, sticker.normal, reach)
+  if (!spot) {
+    const near = ensureBoundsTree(geometry).closestPointToPoint(vec(point))
+    if (!near) return null
+    spot = { position: arr(near.point), normal: arr(faceNormal(geometry, near.faceIndex)) }
+  }
+  const top = stickerUpVector(sticker.normal, sticker.rotation)
+  return { ...spot, rotation: rotationToward(sticker, spot.normal, top) }
 }
 
 /**

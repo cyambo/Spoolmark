@@ -6,14 +6,20 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Auto align** in the sticker bar turns off re-aligning a sticker when you move it. [#268]
 - Double-click a sticker in the 3D view to **Move** it: click the model where it should go. [#266]
+- The arrow keys nudge the sticker while you **Move** it. [#269]
+- **X**, **Y** and **Z** in the selected sticker's bar show its position and take typed numbers. [#269]
+- The **W** and **H** boxes in that bar are wider, so three-digit sizes aren't cut off. [#269]
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
+- On flat tops, mixed colors are predicted from the layers your slicer prints: the top one, with what shows through it by TD, instead of an even blend. [#267]
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3. [#263]
 - The Google Fonts box searches every family, not only a few popular ones, and accepts a name typed in any case. [#263]
 
 ### Changed
 
+- Auto align only stands stickers upright on walls (within 45° of vertical). On tops and slopes they no longer turn to point uphill, so they don't spin as you move them over a rounded top. [#268]
 - A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them. The panel uses its width: a text sticker's form sits beside its preview, in two columns when there is room, and **Print check** gets its own column in a wide **Color** panel, so there is much less to scroll. [#265]
 - The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**. [#263]
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
@@ -321,4 +327,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#264]: https://github.com/cyambo/Spoolmark/pull/264
 [#265]: https://github.com/cyambo/Spoolmark/pull/265
 [#266]: https://github.com/cyambo/Spoolmark/pull/266
+[#269]: https://github.com/cyambo/Spoolmark/pull/269
 [#255]: https://github.com/cyambo/spoolmark/pull/255

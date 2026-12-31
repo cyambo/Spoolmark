@@ -7,12 +7,12 @@ import { resolveObjectFilament } from '../lib/objectFilament'
 import { stickerMatchThicknessMm } from '../lib/stickerFrame'
 import { linkedSize, SIZE_MAX, SIZE_MIN, wrapRotation } from '../lib/stickerSize'
 import type { Sticker } from '../types'
-import { SliderField, WidthHeightFields } from './sidebar/ui'
+import { CommitNumber, SliderField, WidthHeightFields } from './sidebar/ui'
 import { MOD_KEY } from './sidebar/uiState'
 
 /**
  * The selected sticker's everyday controls, in a line under the menus:
- * its preview, Move, Duplicate, size and rotation, with its name on a tab below.
+ * its preview, Move, Duplicate, size, rotation and position, with its name on a tab below.
  */
 export function StickerBar({
   store,
@@ -77,6 +77,19 @@ export function StickerBar({
               >
                 Duplicate
               </button>
+              <button
+                type="button"
+                className={`btn ghost ${store.autoAlign ? 'toggled' : ''}`}
+                aria-pressed={store.autoAlign}
+                onClick={() => store.setAutoAlign(!store.autoAlign)}
+                title={
+                  store.autoAlign
+                    ? 'Auto align is on: moving a sticker onto a wall stands it upright'
+                    : 'Auto align is off: a moved sticker only turns as the surface does'
+                }
+              >
+                Auto align
+              </button>
             </div>
             <WidthHeightFields
               width={sticker.width}
@@ -113,6 +126,23 @@ export function StickerBar({
               <button type="button" className="btn ghost" title="Turn 15° (.)" onClick={() => step(15)}>
                 +15°
               </button>
+            </div>
+            <div className="sticker-bar-position" role="group" aria-label="Sticker position">
+              {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+                <label key={axis}>
+                  <span>{axis}</span>
+                  <CommitNumber
+                    signed
+                    label={`${axis} position (mm)`}
+                    value={Math.round(sticker.position[i]! * 100) / 100}
+                    onCommit={(v) => {
+                      const next: [number, number, number] = [...sticker.position]
+                      next[i] = v
+                      store.positionSticker(sticker.id, next)
+                    }}
+                  />
+                </label>
+              ))}
             </div>
           </div>
         </div>

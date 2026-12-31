@@ -28,6 +28,7 @@ export function useBugReportHref(store: AppStore, unusedFilamentCount: number): 
     webSerial: isWebSerialSupported(),
     googleFonts,
     hiddenSlicers,
+    autoAlign: store.autoAlign,
     desktop: !!desktopBridge(),
     offlineCopy: !!navigator.serviceWorker?.controller,
     location: window.location.origin + window.location.pathname,

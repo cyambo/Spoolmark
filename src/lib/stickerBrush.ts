@@ -1,5 +1,5 @@
 import type { Sticker } from '../types'
-import { rotationAfterMove, sizeForAspect, uprightRotation } from './stickerFrame'
+import { alignedRotation, rotationAfterMove, sizeForAspect } from './stickerFrame'
 
 /**
  * Sticker mode's brush: what the next click stamps. `size` is the long edge in
@@ -67,20 +67,21 @@ export function scaledSize(
 
 /**
  * A sticker moved to a new spot on the surface (Move, or dragging it in the
- * view): it keeps its spin relative to upright, so it doesn't turn as it
- * crosses from a top onto a wall, and takes the size scale from Alt+scroll.
+ * view): it turns as rotationAfterMove says, with or without auto align, and
+ * takes the size scale from Alt+scroll.
  */
 export function movedSticker<S extends Pick<Sticker, 'position' | 'normal' | 'rotation' | 'width' | 'height'>>(
   sticker: S,
   hit: { position: [number, number, number]; normal: [number, number, number] },
   up: [number, number, number] | undefined,
   scale = 1,
+  autoAlign = true,
 ): S {
   return {
     ...sticker,
     position: hit.position,
     normal: hit.normal,
-    rotation: up ? rotationAfterMove(sticker, hit.normal, up) : sticker.rotation,
+    rotation: up ? rotationAfterMove(sticker, hit.normal, up, autoAlign) : sticker.rotation,
     ...scaledSize(sticker, scale),
   }
 }
@@ -101,7 +102,7 @@ export function stampPlacement(
   aspect: number | null | undefined,
 ): Pick<Sticker, 'width' | 'height' | 'rotation' | 'noWrapBack'> {
   const size = clampBrushSize(brush.size ?? hit.size ?? 20)
-  const upright = hit.up ? uprightRotation(hit.normal, hit.up) : 0
+  const upright = hit.up ? alignedRotation(hit.normal, hit.up) : 0
   return {
     ...sizeForAspect(size, aspect),
     rotation: upright + (wrapSpinDeg(brush.spinDeg) * Math.PI) / 180,

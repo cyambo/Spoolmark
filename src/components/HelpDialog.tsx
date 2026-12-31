@@ -447,15 +447,25 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             A selected sticker has a bar under the menus with its preview, its name on a tab
             below, <strong>Move</strong>,{' '}
-            <strong>Duplicate</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
-            and <strong>−15°</strong> / <strong>+15°</strong>. <strong>Delete</strong> is on its row in
+            <strong>Duplicate</strong>, <strong>Auto align</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
+            and <strong>−15°</strong> / <strong>+15°</strong>, and the position (<strong>X</strong>,{' '}
+            <strong>Y</strong>, <strong>Z</strong>). <strong>Delete</strong> is on its row in
             the list; a group's row deletes every copy. When other stickers use the same image,{' '}
             <strong>Group with copies…</strong> is under the list.
           </li>
           <li>
+            <strong>Auto align</strong> (on at first) sets how a sticker turns when you drag or{' '}
+            <strong>Move</strong> it. On walls (faces within 45° of vertical) it stands upright; on
+            tops, slopes and undersides it keeps one direction, so it doesn't spin over a rounded
+            top. A turn you gave it yourself is kept. With it off, the sticker only turns as the
+            surface does, so it can arrive on a wall sideways or upside down. New stamps are
+            always aligned.
+          </li>
+          <li>
             <strong>Move</strong> (<kbd>R</kbd>, or double-click the sticker in the 3D view): click
             the model where the sticker should go.{' '}
-            <kbd>Alt</kbd>+scroll resizes it while you move it.
+            <kbd>Alt</kbd>+scroll resizes it while you move it. The arrow keys nudge it without
+            leaving <strong>Move</strong>; <kbd>Esc</kbd> then keeps it where you nudged it.
           </li>
           <li>
             <strong>Duplicate</strong> (<kbd>{MOD}+D</kbd>) adds a copy beside the sticker. Where
@@ -465,6 +475,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             The arrow keys nudge the sticker 1 mm across the surface, 10 mm with{' '}
             <kbd>Shift</kbd>, in the directions its image reads.
+          </li>
+          <li>
+            <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong> in the bar are where the
+            sticker's center sits, in the model's own coordinates (mm). Type a number and press{' '}
+            <kbd>Enter</kbd>: the sticker stays on the surface, so a point off the model goes to the
+            surface nearest it and the other numbers can change too.
           </li>
           <li>
             <strong>W</strong> and <strong>H</strong> (width and height) are in mm, measured
@@ -1046,6 +1062,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             gives each filament whole layers. PrusaSlicer prints each mix as its own solid slot, so
             this doesn't apply there; there Layer height is only used for the color change
             estimate in <strong>Export…</strong>.
+          </dd>
+          <dt>Mixed colors on flat tops</dt>
+          <dd>
+            On a face within 10° of level you mostly see a sticker's top layer. The preview and the
+            3MF work out which filament your slicer puts in each layer of a mix, and how much shows
+            through by each filament's TD, so the slicer and layer height set here change the
+            predicted colors. On walls and slopes, and in <strong>Choose colors</strong> and{' '}
+            <strong>Suggest filaments</strong>, a mix is shown as the average of its colors.
           </dd>
           <dt>Saved printers</dt>
           <dd>
