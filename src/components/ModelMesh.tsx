@@ -320,6 +320,11 @@ export function ModelMesh({
           : null
         : null
 
+  // While the ghost shows where a moved sticker lands, the sticker itself isn't
+  // drawn, so its old spot doesn't get in the way. With no ghost (cursor off
+  // the model, or just nudged by an arrow key) it shows where it is.
+  const concealedId = ghostSticker && movingSticker ? movingSticker.id : null
+
   /**
    * Press on the selected sticker: a drag from here moves it (the ghost shows
    * where it lands) instead of turning the view. A press that doesn't move is
@@ -410,7 +415,7 @@ export function ModelMesh({
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'default'
-          if (placeMode) setHover(null)
+          if (placeMode || draggingId) setHover(null)
         }}
       >
         <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
@@ -426,6 +431,7 @@ export function ModelMesh({
           source={prepared}
           sticker={sticker}
           stickers={stickers}
+          concealed={sticker.id === concealedId}
           selected={
             sticker.id === selectedStickerId ||
             (!!sticker.groupId && sticker.groupId === selectedGroupId)
@@ -488,6 +494,7 @@ function ProjectedSticker({
   selected,
   placeMode,
   ghost,
+  concealed,
   stackAt,
   filaments,
   objectFilament,
@@ -505,6 +512,8 @@ function ProjectedSticker({
   selected: boolean
   placeMode: boolean
   ghost?: boolean
+  /** Not drawn for now, but kept built: a moving sticker behind its ghost. */
+  concealed?: boolean
   /** Stack position for a sticker not in `stickers` (the hover ghost). */
   stackAt?: number
   filaments: Filament[]
@@ -710,7 +719,7 @@ function ProjectedSticker({
   const offsetFactor = -1
 
   return (
-    <group>
+    <group visible={!concealed}>
       {riser && (
         <mesh geometry={riser} frustumCulled={false} raycast={() => undefined}>
           <meshStandardMaterial
