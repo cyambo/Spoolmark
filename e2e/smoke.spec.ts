@@ -646,6 +646,40 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   expect(errors).toEqual([])
 })
 
+test('the font name boxes offer every font, not only ones like the chosen one', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  const asked: string[] = []
+  await page.route('https://fonts.googleapis.com/**', (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get('family')!)
+    return route.abort()
+  })
+  await openApp(page)
+  await loadModel(page)
+  await menuCommand(page, 'Stickers', 'Add text')
+  const dialog = page.getByRole('dialog', { name: 'Add text sticker' })
+  const fontSource = dialog.getByRole('combobox', { name: 'Font', exact: true })
+
+  // Suggestions are filtered by the box's text, so it is empty while in use.
+  await fontSource.selectOption('system')
+  const installed = dialog.getByLabel('Installed font name')
+  await installed.click()
+  await expect(installed).toHaveValue('')
+  await expect(installed).toHaveAttribute('placeholder', 'Arial')
+  await fontSource.focus()
+  await expect(installed).toHaveValue('Arial')
+
+  await fontSource.selectOption('google')
+  await expect
+    .poll(() => page.locator('#text-sticker-google-fonts option').count())
+    .toBeGreaterThan(1800)
+  await dialog.getByLabel('Google Fonts family').fill('abeezee')
+  await dialog.getByRole('button', { name: 'Load' }).click()
+  await expect.poll(() => asked[0]).toBe('ABeeZee:wght@400;700')
+  expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([])
+})
+
 test('Preferences can turn Google Fonts off for text stickers', async ({ page }) => {
   const errors = watchErrors(page)
   const google: string[] = []

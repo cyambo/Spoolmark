@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from 'react'
 import { useGoogleFontsAllowed } from '../../hooks/usePreferences'
 import type { StickerText, TextFontSource } from '../../types'
 import {
@@ -13,8 +13,45 @@ import {
   isFontAvailable,
   listSystemFonts,
   loadFontFile,
+  loadGoogleFamilies,
   loadGoogleFont,
+  matchGoogleFamily,
 } from '../../lib/textFonts'
+
+/**
+ * A font name box with suggestions. The browser only suggests names matching
+ * what is in the box, so it empties while in use, to offer every font, and
+ * shows the chosen one again on leaving. The choice only changes by typing or
+ * picking.
+ */
+function FontNameInput({
+  value,
+  onValue,
+  placeholder,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+  value: string
+  onValue: (value: string) => void
+}) {
+  /** What the box shows while in use; null shows the chosen font. */
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      {...props}
+      className="select-input"
+      value={draft ?? value}
+      placeholder={value || placeholder}
+      onFocus={() => setDraft('')}
+      // Already focused after a pick, so clicking again offers every font too.
+      onClick={() => setDraft('')}
+      onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        onValue(e.target.value)
+      }}
+    />
+  )
+}
 
 /**
  * Text, font, color and weight for a text sticker. Used to add one, and to
@@ -47,6 +84,7 @@ export function TextStickerForm({
   const [googleFont, setGoogleFont] = useState(
     initial?.fontSource === 'google' ? initial.fontName : '',
   )
+  const [googleFamilies, setGoogleFamilies] = useState(POPULAR_GOOGLE_FONTS)
   /** Google family that has finished downloading and can be drawn. */
   const [googleLoaded, setGoogleLoaded] = useState<string | null>(null)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -62,7 +100,16 @@ export function TextStickerForm({
   const googleAllowed = useGoogleFontsAllowed()
   const fontFileInput = useRef<HTMLInputElement>(null)
   const systemFontFamily = cleanFontFamily(systemFont)
-  const googleFontFamily = cleanFontFamily(googleFont)
+  const typedGoogleFamily = cleanFontFamily(googleFont)
+  const googleFontFamily = typedGoogleFamily && matchGoogleFamily(typedGoogleFamily, googleFamilies)
+  useEffect(() => {
+    if (fontSource !== 'google') return
+    // If the list can't be fetched, the popular ones stay and any name can
+    // still be typed.
+    void loadGoogleFamilies()
+      .then(setGoogleFamilies)
+      .catch(() => {})
+  }, [fontSource])
   const systemFontMissing = useMemo(
     () => fontSource === 'system' && !!systemFontFamily && !isFontAvailable(systemFontFamily),
     [fontSource, systemFontFamily],
@@ -174,13 +221,12 @@ export function TextStickerForm({
       {fontSource === 'system' && (
         <>
           <div className="font-name-row">
-            <input
-              className="select-input"
+            <FontNameInput
               aria-label="Installed font name"
               list="text-sticker-system-fonts"
               value={systemFont}
               placeholder="Font name, e.g. Futura"
-              onChange={(e) => setSystemFont(e.target.value)}
+              onValue={setSystemFont}
             />
             {canListSystemFonts() && !systemFontList && (
               <button
@@ -213,14 +259,13 @@ export function TextStickerForm({
       {fontSource === 'google' && (
         <>
           <div className="font-name-row">
-            <input
-              className="select-input"
+            <FontNameInput
               aria-label="Google Fonts family"
               list="text-sticker-google-fonts"
               value={googleFont}
               placeholder="Family name, e.g. Bebas Neue"
-              onChange={(e) => {
-                setGoogleFont(e.target.value)
+              onValue={(name) => {
+                setGoogleFont(name)
                 setFontError(null)
               }}
               onKeyDown={(e) => {
@@ -242,7 +287,7 @@ export function TextStickerForm({
             </button>
           </div>
           <datalist id="text-sticker-google-fonts">
-            {POPULAR_GOOGLE_FONTS.map((f) => (
+            {googleFamilies.map((f) => (
               <option key={f} value={f} />
             ))}
           </datalist>

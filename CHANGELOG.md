@@ -7,6 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
+- The Google Fonts box searches every family, not only a few popular ones, and accepts a name typed in any case.
 
 ### Changed
 
@@ -71,6 +72,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- The installed and Google font name boxes offer every font when clicked, instead of only names matching the font already in the box.
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.

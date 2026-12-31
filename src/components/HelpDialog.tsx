@@ -698,7 +698,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             Fonts for new text stickers: built-in, any font installed on your computer, a font file
             you pick, or a Google Font loaded on request (unless Google Fonts are turned off in the
-            setup or in <strong>Preferences</strong>).
+            setup or in <strong>Preferences</strong>). Click the font name box to see every
+            choice, and type to search: all Google Fonts families are listed. For installed fonts,
+            press <strong>List fonts</strong> first where the browser offers it; otherwise common
+            names are suggested, and you can type any other.
           </li>
         </ul>
       )
