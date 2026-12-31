@@ -456,14 +456,16 @@ export function package3mf(options: {
   printer?: PrinterProfile | null
   /** Direction (file coordinates) turned to face up on the bed; null keeps the file's +Z. */
   printUp?: Vec3 | null
+  /** Rotation on the bed, about the print's up (degrees). */
+  printSpin?: number
   extraMetadata?: Record<string, string>
 }): Uint8Array {
   const { objectName, parts, slicer } = options
   if (parts.length === 0) throw new Error('Nothing to export')
   const meshes = parts.map((p) => indexedTriangles(p.geometry))
-  if (options.printUp) {
+  if (options.printUp || options.printSpin) {
     // A rotation keeps winding, so faces stay outward.
-    const q = printRotation(options.printUp)
+    const q = printRotation(options.printUp, options.printSpin)
     const v = new THREE.Vector3()
     for (const { positions } of meshes) {
       for (let i = 0; i < positions.length; i += 3) {
@@ -601,6 +603,7 @@ export async function exportPrintable3mf(options: {
   nozzleMm?: number
   /** Direction (file coordinates) to print facing up; null keeps the file's +Z. */
   printUp?: Vec3 | null
+  printSpin?: number
   /** Slicer layer height and sub-layers: the layer limit on mixes (Orca, Bambu). */
   layerHeightMm?: number
   mixSublayers?: boolean
@@ -624,6 +627,7 @@ export async function exportPrintable3mf(options: {
     printer = null,
     nozzleMm = 0.4,
     printUp = null,
+    printSpin = 0,
     filename = 'spoolmark.3mf',
   } = options
 
@@ -760,7 +764,7 @@ export async function exportPrintable3mf(options: {
     )
   }
 
-  const bytes = package3mf({ objectName: baseLabel, parts, slicer, printer, printUp, extraMetadata })
+  const bytes = package3mf({ objectName: baseLabel, parts, slicer, printer, printUp, printSpin, extraMetadata })
   const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'model/3mf' })
   downloadBlob(blob, filename.endsWith('.3mf') ? filename : `${filename}.3mf`)
 

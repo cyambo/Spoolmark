@@ -41,6 +41,7 @@ const settings: UndoSettings = {
   layerHeightMm: 0.2,
   mixSublayers: false,
   printUp: null,
+  printSpin: 0,
 }
 const entry = (patch: Partial<UndoSettings> = {}, stickers: Sticker[] = [sticker('a')]): HistoryEntry => ({
   stickers,
@@ -54,6 +55,7 @@ const entry = (patch: Partial<UndoSettings> = {}, stickers: Sticker[] = [sticker
   assert.ok(sameSettings(settings, { ...settings, filaments: settings.filaments.map((f) => ({ ...f, td: undefined })) }), 'an unset field is no change')
   assert.ok(!sameSettings(settings, { ...settings, nozzleMm: 0.6 }))
   assert.ok(!sameSettings(settings, { ...settings, printUp: [1, 0, 0] }))
+assert.ok(!sameSettings(settings, { ...settings, printSpin: 90 }))
 }
 
 // A filament edit and a sticker edit both undo, newest first, and say what changed.

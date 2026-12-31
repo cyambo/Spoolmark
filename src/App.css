@@ -1534,7 +1534,7 @@ input[type='color'] {
 }
 
 /* All three on one line, even in a narrow sidebar. */
-.model-orientation .btn {
+.model-orientation .mode-row .btn {
   flex: 1 0 auto;
   padding-inline: 0.4rem;
   font-size: 0.78rem;
@@ -2239,6 +2239,13 @@ input[type='color'] {
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 1.25rem;
+}
+
+.save-name-field {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  text-align: left;
 }
 
 .import-dialog-swatch {

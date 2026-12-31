@@ -123,7 +123,10 @@ const SLIDER_SCALE_MAX = 10
  * any one resizes the whole model evenly; stickers move and resize with it.
  */
 function ModelSize({ store, geometry }: { store: AppStore; geometry: THREE.BufferGeometry }) {
-  const place = useMemo(() => bedPlacement(geometry, store.printUp), [geometry, store.printUp])
+  const place = useMemo(
+    () => bedPlacement(geometry, store.printUp, store.printSpin),
+    [geometry, store.printUp, store.printSpin],
+  )
   const size = place.size
   const scale = store.modelScale
   const over = store.printer ? printerOverflow(store.printer, size) : []

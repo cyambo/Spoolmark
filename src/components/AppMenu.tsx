@@ -39,6 +39,7 @@ import {
   PROJECT_ACCEPT,
   resetSpoolmark,
   saveProject,
+  suggestedProjectName,
 } from './appActions'
 import type { HelpTopicId } from './HelpDialog'
 import type { FilamentWindow } from './filamentWindow'
@@ -46,6 +47,7 @@ import type { StickerWindow } from './stickerWindow'
 import { MenuBar, type Menu, type MenuItem } from './MenuBar'
 import { useRecentProjects } from './useRecentProjects'
 import { useMenuKeys } from './useMenuKeys'
+import { SaveProjectDialog } from './SaveProjectDialog'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
@@ -107,6 +109,8 @@ export function AppMenu({
   const files = useMyFilamentFiles(store)
   const recent = useRecentProjects()
   const bugReportHref = useBugReportHref(store, unusedFilamentCount)
+  /** The name offered while the Save project dialog is open. */
+  const [nameAsked, setNameAsked] = useState<string | null>(null)
   const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
 
   /** Read a backup the user picked and show what it would change; nothing changes yet. */
@@ -194,7 +198,20 @@ export function AppMenu({
           shortcut: shortcut('saveProject'),
           command: 'saveProject',
           disabled: !hasProject,
-          onSelect: () => saveProject(store),
+          // The first save asks for a name; later ones reuse it.
+          onSelect: () => {
+            if (store.projectName) saveProject(store, store.projectName)
+            else setNameAsked(suggestedProjectName(store))
+          },
+        },
+        {
+          kind: 'action',
+          label: 'Save project as…',
+          shortcut: shortcut('saveProjectAs'),
+          command: 'saveProjectAs',
+          disabled: !hasProject,
+          title: 'Save under another name, which Save project then keeps using',
+          onSelect: () => setNameAsked(suggestedProjectName(store)),
         },
         { kind: 'separator' },
         { kind: 'action', label: 'Open model…', shortcut: shortcut('openModel'), command: 'openModel', onSelect: () => modelInput.current?.click() },
@@ -624,6 +641,14 @@ export function AppMenu({
           if (file) openSettingsFile(file)
           e.target.value = ''
         }}
+      />
+      <SaveProjectDialog
+        suggested={nameAsked}
+        onSave={(name) => {
+          setNameAsked(null)
+          saveProject(store, name)
+        }}
+        onClose={() => setNameAsked(null)}
       />
       <RestoreSettingsDialog pending={restore} onRestore={applyRestore} onClose={() => setRestore(null)} />
     </>

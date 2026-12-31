@@ -18,6 +18,7 @@ import {
   stickerCount,
   watchErrors,
   saveProject,
+  confirmProjectName,
   openStickerSettings,
   closeStickerSettings,
 } from './helpers.ts'
@@ -957,6 +958,12 @@ test('Orientation in the Model panel turns the print and goes back', async ({ pa
   await expect(usual).toHaveAttribute('aria-pressed', 'false')
   await usual.click()
   await expect(usual).toHaveAttribute('aria-pressed', 'true')
+  const rotation = row.getByRole('spinbutton', { name: 'Rotation (°)' })
+  await rotation.fill('90')
+  await rotation.press('Enter')
+  await expect(rotation).toHaveValue('90')
+  await row.getByRole('button', { name: 'Reset rotation' }).click()
+  await expect(rotation).toHaveValue('0')
   await row.getByRole('button', { name: 'Auto' }).click()
   await expect(row.getByRole('status')).toContainText('Auto orient:', { timeout: 30_000 })
   await row.screenshot({ path: 'test-results/orientation.png' })
@@ -1039,11 +1046,12 @@ test('keys open the menus and run their commands', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible()
   await page.keyboard.press('Alt+f')
   const file = page.getByRole('menu', { name: 'File' })
-  await expect(file.getByRole('menuitem', { name: /^Save project/ })).toContainText(/(Ctrl\+|⌘)S/)
+  await expect(file.getByRole('menuitem', { name: /^Save project (Ctrl|⌘)/ })).toContainText(/(Ctrl\+|⌘)S/)
 
   // A command's key works with a menu open, and closes it.
   const download = page.waitForEvent('download')
   await page.keyboard.press('ControlOrMeta+s')
+  await confirmProjectName(page)
   expect((await download).suggestedFilename()).toMatch(/\.spoolmark$/)
   await expect(file).toBeHidden()
 

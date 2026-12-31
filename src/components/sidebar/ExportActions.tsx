@@ -91,6 +91,7 @@ export function ExportActions({
         printer,
         nozzleMm: store.nozzleMm,
         printUp: store.printUp,
+        printSpin: store.printSpin,
         layerHeightMm: store.layerHeightMm,
         mixSublayers: store.mixSublayers,
         filename: `${baseName}-stickers.3mf`,

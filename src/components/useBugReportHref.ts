@@ -18,6 +18,7 @@ export function useBugReportHref(store: AppStore, unusedFilamentCount: number): 
     mixSublayers: store.mixSublayers,
     changeSeconds: store.changeSecondsCustom ? store.changeSeconds : null,
     modelKind: store.modelKind,
+    printSpin: store.printSpin,
     stickerCount: store.stickers.length,
     projectFontCount: store.projectFonts.length,
     adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,

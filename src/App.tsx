@@ -574,6 +574,7 @@ export default function App() {
         asPrinted={asPrinted}
         viewResetToken={store.viewResetToken}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
+        printSpin={store.printSpin}
         onPlace={store.placeStickerAt}
         notice={store.notice}
         onDismissNotice={store.dismissNotice}
@@ -591,6 +592,7 @@ export default function App() {
                 bed: store.printer.bed,
                 height: printerPreset(store.printer, store.nozzleMm).height,
                 printUp: store.printUp,
+                printSpin: store.printSpin,
                 tab: bedTabLabel(store.printer, store.nozzleMm),
               }
             : null
