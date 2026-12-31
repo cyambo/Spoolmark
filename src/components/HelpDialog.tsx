@@ -394,7 +394,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             isn't locked; Undo puts them back.
           </li>
           <li>
-            The top of the list prints on top; the ▲ ▼ buttons beside a row raise and lower it. Where a
+            The top of the list prints on top; the ▲ ▼ buttons at the right of a row raise and lower it. Where a
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.
           </li>
@@ -405,7 +405,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             it from edits.
           </li>
           <li>
-            Each row has <strong>▲</strong> and <strong>▼</strong> for the stack order, then icons:
+            Each row has <strong>▲</strong> over <strong>▼</strong> at its right for the stack order, and icons:
             an eye (<strong>Hide</strong>), a padlock (<strong>Lock</strong>), a palette
             (<strong>Color</strong>), sliders (<strong>Settings</strong>) and <strong>×</strong>{' '}
             (<strong>Delete</strong>). Point at an icon to see its name.{' '}

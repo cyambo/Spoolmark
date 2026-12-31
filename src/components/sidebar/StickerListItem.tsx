@@ -114,30 +114,6 @@ export function StickerListItem({
         </span>
         <button
           type="button"
-          className="btn ghost icon"
-          disabled={index >= total - 1}
-          onClick={() => onMove(1)}
-          title="Raise: prints over the sticker above"
-          aria-label="Raise"
-        >
-          <svg viewBox="0 0 10 6" aria-hidden="true" width="10" height="6">
-            <path d="M1 5 L5 1 L9 5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="btn ghost icon"
-          disabled={index <= 0}
-          onClick={() => onMove(-1)}
-          title="Lower: prints under the sticker below"
-          aria-label="Lower"
-        >
-          <svg viewBox="0 0 10 6" aria-hidden="true" width="10" height="6">
-            <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-        </button>
-        <button
-          type="button"
           className={`btn ghost icon ${sticker.hidden ? 'toggled' : ''}`}
           aria-label={hideLabel}
           aria-pressed={!!sticker.hidden}
@@ -195,6 +171,32 @@ export function StickerListItem({
           }
         >
           ×
+        </button>
+      </div>
+      <div className="sticker-order">
+        <button
+          type="button"
+          className="btn ghost icon"
+          disabled={index >= total - 1}
+          onClick={() => onMove(1)}
+          title="Raise: prints over the sticker above"
+          aria-label="Raise"
+        >
+          <svg viewBox="0 0 10 6" aria-hidden="true" width="10" height="6">
+            <path d="M1 5 L5 1 L9 5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="btn ghost icon"
+          disabled={index <= 0}
+          onClick={() => onMove(-1)}
+          title="Lower: prints under the sticker below"
+          aria-label="Lower"
+        >
+          <svg viewBox="0 0 10 6" aria-hidden="true" width="10" height="6">
+            <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
         </button>
       </div>
       {zoom &&

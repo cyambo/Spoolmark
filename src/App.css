@@ -1233,9 +1233,10 @@ input[type='color'] {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-  /* The left padding holds the preview, which spans both lines. */
+  /* The side paddings hold the preview and the stack arrows, which both span
+     both lines. */
   position: relative;
-  padding: 0.2rem 0.25rem 0.3rem 3.55rem;
+  padding: 0.2rem 2.1rem 0.3rem 3.55rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1284,6 +1285,27 @@ input[type='color'] {
 }
 
 .sticker-tools .btn.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  min-height: 1.5rem;
+  padding: 0.1rem 0.2rem;
+}
+
+/* The ▲ ▼ buttons, one above the other at the right end of the row. */
+.sticker-order {
+  position: absolute;
+  top: 0;
+  right: 0.25rem;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+}
+
+.sticker-order .btn.icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
