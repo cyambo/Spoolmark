@@ -18,6 +18,7 @@ import {
   stickerCount,
   watchErrors,
   saveProject,
+  confirmProjectName,
   openStickerSettings,
   closeStickerSettings,
 } from './helpers.ts'
@@ -1045,11 +1046,12 @@ test('keys open the menus and run their commands', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible()
   await page.keyboard.press('Alt+f')
   const file = page.getByRole('menu', { name: 'File' })
-  await expect(file.getByRole('menuitem', { name: /^Save project/ })).toContainText(/(Ctrl\+|⌘)S/)
+  await expect(file.getByRole('menuitem', { name: /^Save project (Ctrl|⌘)/ })).toContainText(/(Ctrl\+|⌘)S/)
 
   // A command's key works with a menu open, and closes it.
   const download = page.waitForEvent('download')
   await page.keyboard.press('ControlOrMeta+s')
+  await confirmProjectName(page)
   expect((await download).suggestedFilename()).toMatch(/\.spoolmark$/)
   await expect(file).toBeHidden()
 

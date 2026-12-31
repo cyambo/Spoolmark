@@ -33,13 +33,17 @@ export function openModelOrProject(store: AppStore, file: File): boolean {
   return true
 }
 
-/** Download the open project as a .spoolmark file. */
-export function saveProject(store: AppStore) {
-  const project = store.buildProject()
-  const base = modelBaseName(store.modelName, 'project')
-  const file = downloadProject(project, `${base}-stickers`)
+/** The name offered when a project is saved: its own, or one from the model. */
+export function suggestedProjectName(store: AppStore): string {
+  return store.projectName ?? `${modelBaseName(store.modelName, 'project')}-stickers`
+}
+
+/** Download the open project as `name`.spoolmark, which later saves keep using. */
+export function saveProject(store: AppStore, name: string) {
+  const file = downloadProject(store.buildProject(), name)
+  store.setProjectName(name)
   void rememberProject(file.name, file)
-  store.setStatus('Project saved (.spoolmark)')
+  store.setStatus(`Project saved (${file.name})`)
 }
 
 export function canSaveProject(store: AppStore): boolean {
