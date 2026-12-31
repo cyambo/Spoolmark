@@ -123,7 +123,8 @@ function testSettings() {
   const base = { printUp: null, layerHeightMm: 0.2, sublayers: false }
   assert.equal(mixPrintSettingsFor({ ...base, slicerTarget: 'prusa' }), null, 'Prusa prints mixes as solid slots')
   const orca = mixPrintSettingsFor({ ...base, slicerTarget: 'orca' })
-  assert.deepEqual(orca, { up: [0, 0, 1], layerHeightMm: 0.2, sublayers: false })
+  assert.deepEqual(orca, { up: [0, 0, 1], layerHeightMm: 0.2, sublayers: false, cadence: 'turns' })
+  assert.equal(mixPrintSettingsFor({ ...base, slicerTarget: 'snapmaker' })!.cadence, 'bed')
   assert.equal(mixPrintSettingsFor({ ...base, slicerTarget: 'bambu', layerHeightMm: 5 })!.layerHeightMm, 0.6)
   assert.equal(
     mixPrintSettingsFor({ ...base, slicerTarget: 'snapmaker', sublayers: true })!.sublayers,
