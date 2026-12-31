@@ -92,8 +92,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['addText', 'Add text…'],
       ['stickerColor', 'Color…'],
       ['stickerSettings', 'Sticker settings…'],
-      ['moveUp', 'Move up (in the print stack)'],
-      ['moveDown', 'Move down'],
+      ['moveUp', 'Raise (in the print stack)'],
+      ['moveDown', 'Lower'],
       ['group', 'Group with copies'],
       ['ungroup', 'Ungroup'],
       ['printerSettings', 'Printer settings…'],
@@ -257,8 +257,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Printer</strong>, <strong>Filaments</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>;{' '}
-            <strong>Edit</strong> has Undo, Redo and the selected sticker's commands; <strong>Stickers</strong> adds, sets up,
-            orders and groups stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
+            <strong>Edit</strong> has Undo and Redo; <strong>Stickers</strong> adds, sets up, moves,
+            orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
             <strong>Report a bug</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
@@ -384,14 +384,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
-            <strong>Add text…</strong>, the selected sticker's <strong>Color…</strong> and{' '}
-            <strong>Sticker settings…</strong>, <strong>Move up</strong>, <strong>Move down</strong>,{' '}
-            <strong>Group with copies</strong> (every sticker using the same image),{' '}
-            <strong>Ungroup</strong> and <strong>Clear all</strong>, which removes every sticker that
+            <strong>Add text…</strong>, the selected sticker's <strong>Color…</strong>,{' '}
+            <strong>Sticker settings…</strong>, <strong>Move sticker</strong>,{' '}
+            <strong>Duplicate sticker</strong>, <strong>Hide sticker</strong>,{' '}
+            <strong>Lock sticker</strong>, <strong>Deselect sticker</strong>, <strong>Raise</strong>,{' '}
+            <strong>Lower</strong>, <strong>Group with copies</strong> (every sticker using the same
+            image), <strong>Ungroup</strong> and <strong>Delete sticker</strong>, and{' '}
+            <strong>Clear all</strong>, which removes every sticker that
             isn't locked; Undo puts them back.
           </li>
           <li>
-            The top of the list prints on top; the ▲ ▼ buttons beside a row move it up and down. Where a
+            The top of the list prints on top; the ▲ ▼ buttons beside a row raise and lower it. Where a
             sticker lies over one below it, that part stands higher by the lower sticker's
             thickness.
           </li>
