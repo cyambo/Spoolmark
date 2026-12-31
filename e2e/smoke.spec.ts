@@ -646,6 +646,24 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   expect(errors).toEqual([])
 })
 
+test('Add image and Add text at the bottom of the sticker sidebar', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  const bar = page.locator('.sticker-add-bar')
+  const image = bar.getByRole('button', { name: 'Add image…' })
+  const text = bar.getByRole('button', { name: 'Add text…' })
+  await loadModel(page)
+  await expect(image).toBeEnabled()
+
+  const chooser = page.waitForEvent('filechooser')
+  await image.click()
+  await chooser
+
+  await text.click()
+  await expect(page.getByRole('dialog', { name: 'Add text sticker' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('Preferences can turn Google Fonts off for text stickers', async ({ page }) => {
   const errors = watchErrors(page)
   const google: string[] = []

@@ -667,6 +667,7 @@ export default function App() {
         unusedFilaments={unusedFilaments}
         stickerSettings={stickerSettings}
         onStickerSettings={showStickerSettings}
+        onOpenStickers={setStickerWindow}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
