@@ -646,6 +646,41 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   expect(errors).toEqual([])
 })
 
+test('a font saved to the project is offered again after a reload, until removed', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await menuCommand(page, 'Stickers', 'Add text')
+  const dialog = page.getByRole('dialog', { name: 'Add text sticker' })
+  const fontSource = dialog.getByRole('combobox', { name: 'Font', exact: true })
+  await dialog.getByText('Project fonts (0)').click()
+  await dialog
+    .getByLabel('Add project fonts')
+    .setInputFiles('docs/project-format-samples/fonts/fonts/0.woff2')
+  await expect(fontSource).toHaveValue('project:0')
+  await dialog.getByLabel('Text', { exact: true }).fill('Hi')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await clickModel(page)
+
+  // The autosave brings the project's fonts back.
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await expect(page.getByText(/Restored your last session.*1 sticker/)).toBeAttached()
+  await menuCommand(page, 'Stickers', 'Add text')
+  await fontSource.selectOption('project:0')
+  await dialog.getByText('Project fonts (1)').click()
+  await dialog.getByRole('button', { name: 'Remove 0' }).click()
+  // A sticker uses it, so it takes a second click.
+  await expect(dialog.getByRole('button', { name: 'Remove 0' })).toHaveText(/Used by stickers/)
+  await dialog.getByRole('button', { name: 'Remove 0' }).click()
+  await expect(dialog.getByText('Project fonts (0)')).toBeVisible()
+  await expect(fontSource.locator('option[value="project:0"]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('the font name boxes offer every font, not only ones like the chosen one', async ({
   page,
 }) => {
@@ -917,7 +952,7 @@ test('the Stickers menu adds text, groups copies and clears', async ({ page }) =
   await menuCommand(page, 'Stickers', 'Add text…')
   const add = page.getByRole('dialog', { name: 'Add text sticker' })
   await add.getByRole('textbox').first().fill('Hi')
-  await add.getByRole('button', { name: 'Place text' }).click()
+  await add.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(add).toBeHidden()
   await clickModel(page)
   await page.keyboard.press('Escape')

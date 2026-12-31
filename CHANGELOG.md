@@ -7,10 +7,12 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
+- **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3.
 - The Google Fonts box searches every family, not only a few popular ones, and accepts a name typed in any case.
 
 ### Changed
 
+- The **Add text sticker** window's **Place text** button is now **Add**, beside **Cancel**.
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
 - **Move up** and **Move down** are now **Raise** and **Lower**.
 - Sticker previews show the whole image instead of cropping wide and tall ones to a square, and the ones in the list are larger, spanning both lines of the row. Point at one to see the sticker's own image or text, bigger.

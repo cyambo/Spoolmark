@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from 'react'
 import { useGoogleFontsAllowed } from '../../hooks/usePreferences'
+import type { AppStore } from '../../hooks/useAppStore'
 import type { StickerText, TextFontSource } from '../../types'
 import {
   BUILTIN_TEXT_FONTS,
@@ -17,6 +18,7 @@ import {
   loadGoogleFont,
   matchGoogleFamily,
 } from '../../lib/textFonts'
+import { loadProjectFont } from '../../lib/projectFonts'
 
 /**
  * A font name box with suggestions. The browser only suggests names matching
@@ -61,12 +63,17 @@ export function TextStickerForm({
   initial,
   submitLabel,
   disabled,
+  store,
+  onCancel,
   onSubmit,
 }: {
   /** A placed sticker's text, to edit it; missing for a new sticker. */
   initial?: StickerText
   submitLabel: string
   disabled?: boolean
+  store: AppStore
+  /** In a window: puts Cancel beside the submit button, at the bottom. */
+  onCancel?: () => void
   /** The text and the CSS font-family to draw it with (the font is loaded). */
   onSubmit: (text: StickerText, fontCss: string) => void | Promise<void>
 }) {
@@ -97,6 +104,55 @@ export function TextStickerForm({
         : null,
   )
   const [busy, setBusy] = useState(false)
+  const { projectFonts } = store
+  /** The chosen project font, by name; its stickers are saved as 'upload'. */
+  const [projectFontName, setProjectFontName] = useState(() =>
+    initial?.fontSource === 'upload' ? initial.fontName : null,
+  )
+  const projectFont =
+    fontSource === 'upload' ? projectFonts.find((f) => f.name === projectFontName) : undefined
+  /** The registered family of a project font, once the browser has read it. */
+  const [projectFamily, setProjectFamily] = useState<{ dataUrl: string; family: string } | null>(null)
+  useEffect(() => {
+    if (!projectFont) return
+    let stale = false
+    loadProjectFont(projectFont)
+      .then((family) => {
+        if (!stale) setProjectFamily({ dataUrl: projectFont.dataUrl, family })
+      })
+      .catch((err) => setFontError(err instanceof Error ? err.message : 'Font failed to load'))
+    return () => {
+      stale = true
+    }
+  }, [projectFont])
+  /** The file picked with "Font file…", kept so it can be saved to the project. */
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
+  /** Project font waiting for a second click to be removed, as stickers use it. */
+  const [removing, setRemoving] = useState<string | null>(null)
+  const projectFontInput = useRef<HTMLInputElement>(null)
+  const saveToProject = async (files: File[]) => {
+    setFontError(null)
+    for (const file of files) {
+      try {
+        const name = await store.addProjectFont(file)
+        setFontSource('upload')
+        setProjectFontName(name)
+      } catch (err) {
+        setFontError(err instanceof Error ? err.message : 'Font failed to load')
+      }
+    }
+  }
+  const removeFont = (name: string) => {
+    const used = store.stickers.some(
+      (s) => s.text?.fontSource === 'upload' && s.text.fontName === name,
+    )
+    if (used && removing !== name) {
+      setRemoving(name)
+      return
+    }
+    setRemoving(null)
+    store.removeProjectFont(name)
+  }
   const googleAllowed = useGoogleFontsAllowed()
   const fontFileInput = useRef<HTMLInputElement>(null)
   const systemFontFamily = cleanFontFamily(systemFont)
@@ -121,7 +177,11 @@ export function TextStickerForm({
         ? systemFontFamily
           ? familyToCss(systemFontFamily)
           : null
-        : fontSource === 'upload'
+        : projectFont
+          ? projectFamily?.dataUrl === projectFont.dataUrl
+            ? familyToCss(projectFamily.family)
+            : null
+          : fontSource === 'upload'
           ? uploadedFont
             ? familyToCss(uploadedFont.family)
             : null
@@ -156,7 +216,7 @@ export function TextStickerForm({
         ? systemFontFamily
         : fontSource === 'google'
           ? googleFontFamily
-          : (uploadedFont?.family ?? '')
+          : (projectFont?.name ?? uploadedFont?.family ?? '')
 
   const submit = async () => {
     const css = fontSource === 'google' ? await fetchGoogleFont() : fontCss
@@ -171,6 +231,24 @@ export function TextStickerForm({
       setBusy(false)
     }
   }
+
+  const submitButton = (
+    <button
+      type="button"
+      className="btn"
+      disabled={
+        disabled ||
+        busy ||
+        !textValue.trim() ||
+        googleLoading ||
+        (fontSource === 'system' && !systemFontFamily) ||
+        (fontSource === 'upload' && !fontCss)
+      }
+      onClick={() => void submit()}
+    >
+      {submitLabel}
+    </button>
+  )
 
   return (
     <div className="text-sticker-panel">
@@ -187,9 +265,12 @@ export function TextStickerForm({
         Font
         <select
           className="select-input"
-          value={fontSource}
+          value={projectFont ? `project:${projectFont.name}` : fontSource}
           onChange={(e) => {
-            setFontSource(e.target.value as TextFontSource)
+            const value = e.target.value
+            const name = value.startsWith('project:') ? value.slice('project:'.length) : null
+            setFontSource(name ? 'upload' : (value as TextFontSource))
+            setProjectFontName(name)
             setFontError(null)
           }}
         >
@@ -202,6 +283,15 @@ export function TextStickerForm({
             </option>
           )}
           <option value="upload">Font file…</option>
+          {projectFonts.length > 0 && (
+            <optgroup label="Project fonts">
+              {projectFonts.map((f) => (
+                <option key={f.name} value={`project:${f.name}`}>
+                  {f.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
       {fontSource === 'builtin' && (
@@ -304,7 +394,7 @@ export function TextStickerForm({
           )}
         </>
       )}
-      {fontSource === 'upload' && (
+      {fontSource === 'upload' && !projectFont && (
         <>
           <div className="font-name-row">
             <input
@@ -317,8 +407,12 @@ export function TextStickerForm({
                 e.target.value = ''
                 if (!file) return
                 setFontError(null)
+                setProjectFontName(null)
                 loadFontFile(file)
-                  .then((family) => setUploadedFont({ fileName: file.name, family }))
+                  .then((family) => {
+                    setUploadedFont({ fileName: file.name, family })
+                    setUploadedFile(file)
+                  })
                   .catch((err) =>
                     setFontError(err instanceof Error ? err.message : 'Font failed to load'),
                   )
@@ -331,14 +425,62 @@ export function TextStickerForm({
               {uploadedFont ? 'Change…' : 'Choose file…'}
             </button>
           </div>
+          {uploadedFile && (
+            <button
+              type="button"
+              className="btn ghost"
+              title="Put this font file in the project, to use it again after reopening"
+              onClick={() => void saveToProject([uploadedFile])}
+            >
+              Save to project
+            </button>
+          )}
           {initial?.fontSource === 'upload' && !uploadedFont && (
             <p className="hint warn">
-              Font files aren't saved with the project: choose “{initial.fontName}” again to redraw
-              this text.
+              The font “{initial.fontName}” isn't saved in the project: choose its file again to
+              redraw this text.
             </p>
           )}
         </>
       )}
+      <details className="project-fonts">
+        <summary>Project fonts ({projectFonts.length})</summary>
+        {projectFonts.length > 0 && (
+          <ul>
+            {projectFonts.map((f) => (
+              <li key={f.name}>
+                <span className="font-file-name">{f.name}</span>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  aria-label={`Remove ${f.name}`}
+                  onClick={() => removeFont(f.name)}
+                  onBlur={() => setRemoving(null)}
+                >
+                  {removing === f.name ? 'Used by stickers: remove?' : 'Remove'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <input
+          ref={projectFontInput}
+          type="file"
+          accept={FONT_FILE_ACCEPT}
+          aria-label="Add project fonts"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])]
+            e.target.value = ''
+            void saveToProject(files)
+          }}
+        />
+        <button type="button" className="btn ghost" onClick={() => projectFontInput.current?.click()}>
+          Add fonts…
+        </button>
+        <p className="hint">Saved in the project file, so anyone you send it to gets them too.</p>
+      </details>
       {fontError && <p className="hint warn">{fontError}</p>}
       {fontCss && (
         <div
@@ -365,22 +507,16 @@ export function TextStickerForm({
         >
           Bold
         </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={
-            disabled ||
-            busy ||
-            !textValue.trim() ||
-            googleLoading ||
-            (fontSource === 'system' && !systemFontFamily) ||
-            (fontSource === 'upload' && !uploadedFont)
-          }
-          onClick={() => void submit()}
-        >
-          {submitLabel}
-        </button>
+        {!onCancel && submitButton}
       </div>
+      {onCancel && (
+        <div className="colour-pick-actions">
+          <button type="button" className="btn ghost" onClick={onCancel}>
+            Cancel
+          </button>
+          {submitButton}
+        </div>
+      )}
     </div>
   )
 }

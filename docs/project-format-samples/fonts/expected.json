@@ -1,0 +1,84 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "fonts/0.woff2",
+    "images/0.png",
+    "model/cube.stl",
+    "project.json"
+  ],
+  "project": {
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "color": "#FFFFFF",
+        "id": "white",
+        "name": "White",
+        "source": "manual"
+      },
+      {
+        "color": "#1A1A1A",
+        "id": "black",
+        "name": "Black",
+        "source": "manual"
+      }
+    ],
+    "fonts": [
+      {
+        "fontFile": {
+          "path": "fonts/0.woff2",
+          "type": "font/woff2"
+        },
+        "name": "Sora"
+      }
+    ],
+    "format": "spoolmark",
+    "modelFile": {
+      "path": "model/cube.stl",
+      "type": "model/stl"
+    },
+    "modelName": "cube.stl",
+    "printUp": null,
+    "slicerTarget": "orca",
+    "stickers": [
+      {
+        "heightMm": 6,
+        "id": "hello",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 1,
+        "mode": "raise",
+        "name": "Hello",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
+        "text": {
+          "bold": true,
+          "color": "#1A1A1A",
+          "fontName": "Sora",
+          "fontSource": "upload",
+          "text": "Hello"
+        },
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 16,
+        "wrapDeg": 110
+      }
+    ],
+    "version": "1.3"
+  }
+}

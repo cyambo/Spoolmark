@@ -21,7 +21,9 @@ export function StickerWindows({
   return (
     <Window title="Add text sticker" onClose={onClose} onHelp={onHelp}>
       <TextStickerForm
-        submitLabel="Place text"
+        submitLabel="Add"
+        store={store}
+        onCancel={onClose}
         onSubmit={(text, css) => {
           onClose()
           return store
@@ -33,7 +35,7 @@ export function StickerWindows({
   )
 }
 
-/** A modal box with a title, a help link and Cancel. */
+/** A modal box with a title and a help link; its content brings its own Cancel. */
 function Window({
   title,
   onClose,
@@ -65,11 +67,6 @@ function Window({
           <HelpLink topic="stickers" onHelp={onHelp} label={title} />
         </div>
         {children}
-        <div className="colour-pick-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
       </div>
     </dialog>
   )

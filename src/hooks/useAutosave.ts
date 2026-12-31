@@ -110,7 +110,7 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
     const of = store.buildProject
     const project = of()
     try {
-      if (!project.modelDataUrl && !project.stickers.length) {
+      if (!project.modelDataUrl && !project.stickers.length && !project.fonts) {
         if (!restoreFailed.current) await clearAutosave()
         savedModel.current = null
       } else {
