@@ -1043,6 +1043,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             this doesn't apply there; there Layer height is only used for the color change
             estimate in <strong>Export…</strong>.
           </dd>
+          <dt>Mixed colors on flat tops</dt>
+          <dd>
+            On a face within 10° of level you mostly see a sticker's top layer. The preview and the
+            3MF work out which filament your slicer puts in each layer of a mix, and how much shows
+            through by each filament's TD, so the slicer and layer height set here change the
+            predicted colors. On walls and slopes, and in <strong>Choose colors</strong> and{' '}
+            <strong>Suggest filaments</strong>, a mix is shown as the average of its colors.
+          </dd>
           <dt>Saved printers</dt>
           <dd>
             Keeps your printers for next time, at the top of Printer settings. Type a name and

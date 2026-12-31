@@ -11,6 +11,7 @@ import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerPro
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 import { slotFilamentInfo } from './slicerFilament'
 import { PRINT_ALPHA_MIN } from './limits'
+import { mixWeights } from './mixCadence'
 import { DEFAULT_LAYER_HEIGHT_MM, mixPrintSettingsFor } from './mixLayers'
 
 /** Characters XML 1.0 can't hold at all: a name from a file or a spool tag may. */
@@ -147,14 +148,6 @@ export function slicerSlotLimit(slicer: SlicerTarget): number {
 }
 
 /** A Snapmaker Orca layer pattern weight: small whole numbers in the ratios' proportion. */
-function mixWeights(ratios: number[]): number[] {
-  // Palette ratios are eighths or thirds; 24 covers both exactly.
-  const w = ratios.map((r) => Math.max(1, Math.round(r * 24)))
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
-  const g = w.reduce(gcd)
-  return w.map((v) => v / g)
-}
-
 /**
  * Snapmaker Orca's `mixed_filament_definitions`: one row per mix, `;` between
  * rows. Snapmaker Orca doesn't read the `filament_is_mixed` slots the Orca and

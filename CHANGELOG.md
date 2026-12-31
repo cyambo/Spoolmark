@@ -7,6 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **Open recent** in the **File** menu reopens one of the last 10 projects you opened or saved (⌘/Ctrl+Shift+L for the newest). The browser keeps a copy of each. [#261]
+- On flat tops, mixed colors are predicted from the layers your slicer prints: the top one, with what shows through it by TD, instead of an even blend.
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3. [#263]
 - The Google Fonts box searches every family, not only a few popular ones, and accepts a name typed in any case. [#263]

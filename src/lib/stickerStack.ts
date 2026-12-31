@@ -43,6 +43,7 @@ import { adjustKey, adjustPixels } from './imageAdjust'
 import { reliefHeightsFromRgba, reliefMapUrl, stickerHasRelief } from './stickerRelief'
 import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
 import { MAX_MIX_COLORS, PRINT_ALPHA_MIN } from './limits'
+import { layeredMixHex } from './mixCadence'
 import {
   blendLayersAt,
   printableByLayers,
@@ -763,6 +764,49 @@ function cachedLayer(
   return entry.layer
 }
 
+/**
+ * A face within this of level shows its top layer only; past it, the edges of
+ * the layers below come into view and a mix reads as its blend.
+ */
+const FLAT_TOP_COS = Math.cos((10 * Math.PI) / 180)
+
+/** The model's lowest point along the build direction: where the bed is. */
+function bedHeight(geometry: THREE.BufferGeometry, up: [number, number, number]): number {
+  const position = geometry.getAttribute('position')
+  let low = Infinity
+  for (let i = 0; i < position.count; i++) {
+    low = Math.min(low, position.getX(i) * up[0] + position.getY(i) * up[1] + position.getZ(i) * up[2])
+  }
+  return low
+}
+
+/**
+ * Per cell, on a flat top: the number (from the bed) of the shell's bottom
+ * layer; -1 where the cell isn't one, or there's no layer limit.
+ */
+function flatFirstLayers(
+  geometry: THREE.BufferGeometry,
+  sticker: Sticker,
+  centers: ReturnType<typeof fieldCellCenters>,
+  under: Float32Array,
+  print: MixPrintSettings | null | undefined,
+): Int32Array {
+  const first = new Int32Array(centers.length).fill(-1)
+  if (!print) return first
+  const [x, y, z] = print.up
+  const bed = bedHeight(geometry, print.up)
+  // A Flush shell ends at the surface; an On top one starts there.
+  const sunk = isInsetSticker(sticker) ? stickerMatchThicknessMm(sticker) : 0
+  centers.forEach((center, i) => {
+    if (!center) return
+    const { c, n } = center
+    if (n.x * x + n.y * y + n.z * z < FLAT_TOP_COS) return
+    const height = c.x * x + c.y * y + c.z * z - bed + under[i]! - sunk
+    first[i] = Math.max(0, Math.round(height / print.layerHeightMm))
+  })
+  return first
+}
+
 /** One sticker's layer over the ones it is printed on (`below`). */
 async function resolveOneLayer(options: {
   baseGeometry: THREE.BufferGeometry
@@ -782,18 +826,47 @@ async function resolveOneLayer(options: {
   const image = await loadStickerImageData(sticker)
   await yieldToPage()
 
-  const basePalette = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
+  const averaged = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
     objectFilament,
     thicknessMm,
   })
   const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, sticker.maxColors))
-  // A single filament chosen for the whole sticker replaces the match.
-  const solid = solidFilamentMix(sticker, basePalette, filaments)
   // The image's color per cell, smoothed when Smoothing is on: what the
   // match reads (and, smoothed, what the mixes are chosen for).
-  const smoothing = solid ? 0 : stickerSmoothing(sticker)
+  const smoothing = solidFilamentMix(sticker, averaged, filaments) ? 0 : stickerSmoothing(sticker)
   const cellRgba = cellColors(image, field.gridW, field.gridH, smoothing)
   const centers = fieldCellCenters(field)
+  const firstLayers = flatFirstLayers(
+    baseGeometry,
+    sticker,
+    centers,
+    isInsetSticker(sticker) ? new Float32Array(centers.length) : cellUnderLifts(field, lower),
+    print,
+  )
+  /** What a mix looks like over `under` in a cell whose first layer is `first`. */
+  const lookOf = (mix: FilamentMix, under: string, first: number) =>
+    first < 0
+      ? apparentOverBase(mix.color, under, mixTd(mix, filaments), thicknessMm)
+      : layeredMixHex({
+          components: mix.components,
+          filaments,
+          underHex: under,
+          thicknessMm,
+          layerHeightMm: print!.layerHeightMm,
+          cadence: print!.cadence ?? 'turns',
+          firstLayer: first,
+          sublayers: print!.sublayers,
+        })
+  // Mixes are chosen, and named in swatches, by the look most cells have.
+  const counts = new Map<number, number>()
+  firstLayers.forEach((first, i) => {
+    if (cellRgba[i * 4 + 3]! >= 24 && centers[i]) counts.set(first, (counts.get(first) ?? 0) + 1)
+  })
+  const usual = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1
+  const basePalette =
+    usual < 0 ? averaged : averaged.map((m) => ({ ...m, apparentColor: lookOf(m, objectColor, usual) }))
+  // A single filament chosen for the whole sticker replaces the match.
+  const solid = solidFilamentMix(sticker, basePalette, filaments)
   // Blend layers the shell spans at each cell (all of them without a limit).
   const cellLayers = new Uint8Array(field.gridW * field.gridH).fill(UNLIMITED_LAYERS)
   if (print) {
@@ -841,29 +914,31 @@ async function resolveOneLayer(options: {
   // colors: work out each mix's printed look per undercolor once, and the
   // best match per (undercolor, pixel) once. Same arithmetic as before.
   const apparentByUnder = new Map<string, { hex: string; rgb: Rgb; lab: Lab }[]>()
-  const apparentOver = (under: string) => {
-    let list = apparentByUnder.get(under)
+  const apparentOver = (under: string, first: number) => {
+    const key = `${under}|${first}`
+    let list = apparentByUnder.get(key)
     if (!list) {
-      list = mixes.map((m, mi) => {
-        const hex = apparentOverBase(m.color, under, mixTds[mi], thicknessMm)
+      list = mixes.map((m) => {
+        const hex = lookOf(m, under, first)
         const rgb = hexToRgb(hex)
         return { hex, rgb, lab: rgbToOklab(rgb) }
       })
-      apparentByUnder.set(under, list)
+      apparentByUnder.set(key, list)
     }
     return list
   }
   // The automatic mixes' looks over an undercolor, in OKLab, for matching.
   const autoLabsByUnder = new Map<string, Lab[]>()
-  const autoLabs = (under: string) => {
-    let labs = autoLabsByUnder.get(under)
+  const autoLabs = (under: string, first: number) => {
+    const key = `${under}|${first}`
+    let labs = autoLabsByUnder.get(key)
     if (!labs) {
-      labs = apparentOver(under).slice(0, autoMixCount).map((o) => o.lab)
-      autoLabsByUnder.set(under, labs)
+      labs = apparentOver(under, first).slice(0, autoMixCount).map((o) => o.lab)
+      autoLabsByUnder.set(key, labs)
     }
     return labs
   }
-  // Per undercolor, keyed by the pixel and the cell's layer count as one number.
+  // Per undercolor and first layer, keyed by the pixel and the cell's layer count as one number.
   const matchMemo = new Map<string, Map<number, { best: number; final: number }>>()
 
   // Pass 1: match every cell (pins applied), and remember what it is over.
@@ -888,12 +963,14 @@ async function resolveOneLayer(options: {
     // really prints (the mix over the undercolor at full coverage).
     const L = cellLayers[i]!
     const memoKey = (((rgba.r << 24) | (rgba.g << 16) | (rgba.b << 8) | rgba.a) >>> 0) * 256 + L
-    let memo = matchMemo.get(under)
-    if (!memo) matchMemo.set(under, (memo = new Map()))
+    const first = firstLayers[i]!
+    const overKey = `${under}|${first}`
+    let memo = matchMemo.get(overKey)
+    if (!memo) matchMemo.set(overKey, (memo = new Map()))
     let match = memo.get(memoKey)
     if (!match) {
       const target = rgbToOklab(hexToRgb(coverOver(rgbToHex(rgba), under, rgba.a)))
-      const options = autoLabs(under)
+      const options = autoLabs(under, first)
       // Only mixes this cell's layers can print; any mix if none can.
       const ok = printableAt?.[L]
       const canPrint = ok && ok.some(Boolean) ? ok : null
@@ -983,7 +1060,7 @@ async function resolveOneLayer(options: {
     const td = mixTds[final]
     cells[i] = {
       recipeHex: mix.color,
-      compositedHex: apparentOver(under)[final]?.hex ?? under,
+      compositedHex: apparentOver(under, firstLayers[i]!)[final]?.hex ?? under,
       td,
       thicknessMm,
       alpha: cellRgba[i * 4 + 3]!,
