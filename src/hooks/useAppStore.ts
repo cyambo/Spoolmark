@@ -81,7 +81,7 @@ import { upFrom, type Vec3 } from '../lib/printOrientation'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import * as surfaceMoves from '../lib/surfaceMoves'
 import { defaultChangeSeconds } from '../lib/printTime'
-import { findPrinter, NO_PRINTER, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
+import { findPrinter, NO_PRINTER, printerForSlicer, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
   defaultSetup,
@@ -305,6 +305,9 @@ export function useAppStore() {
     }
     return choice
   })
+  /** The printer the 3MF would name if the slicer were `target`. */
+  const printerFor = (target: SlicerTarget) =>
+    printerForSlicer(printer, printerChoice[target], target, customProfiles)
   /** The printer's setup; null for Custom or no printer. */
   const filamentSetup: FilamentSetup | null = printer
     ? resolveSetup(printer, setupChoice, filaments.length)
@@ -2139,6 +2142,7 @@ export function useAppStore() {
   return {
     slicerTarget,
     setSlicerTarget,
+    printerFor,
     modelUrl,
     modelName,
     modelKind,

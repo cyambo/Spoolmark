@@ -4,6 +4,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+### Added
+
+- **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
+
 ### Changed
 
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.

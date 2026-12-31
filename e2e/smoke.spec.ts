@@ -392,6 +392,29 @@ test('Edit image turns the picture, sets a preset, saves one and drops a color',
   expect(errors).toEqual([])
 })
 
+test('the Export window can use another slicer without changing the project', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+
+  await page.keyboard.press('ControlOrMeta+e')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  await dialog.getByRole('button', { name: 'Prusa', exact: true }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Download 3MF for Prusa' }).click(),
+  ])
+  const zip = unzipSync(fs.readFileSync(await download.path()))
+  expect(strFromU8(zip['3D/3dmodel.model']!)).toContain('<metadata name="Application">PrusaSlicer-')
+
+  // The window starts on the project's slicer again.
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(dialog.getByRole('button', { name: /^Download 3MF for Orca/ })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('Snapmaker Orca 3MF lists the physical filaments and numbers mixes after them', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)

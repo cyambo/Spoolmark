@@ -1072,7 +1072,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Download 3MF</dt>
           <dd>
-            For the slicer picked in the Printer panel. For PrusaSlicer, open it as a project; if
+            For the slicer picked in the Printer panel. To export for another one, pick it under{' '}
+            <strong>Slicer for this export</strong>: the project keeps its own slicer, and the
+            window starts on it again next time. The file, <strong>Color changes</strong> and the
+            status message follow your pick, using your printer if that slicer has a preset for
+            it (else the printer last picked for that slicer). The preview still follows the
+            project's slicer, so mixes can differ between slicers. For PrusaSlicer, open it as a project; if
             asked about multiple parts, load them as separate objects. In Snapmaker Orca the mixes
             are listed under its mixed filaments; when you send the print, map only your physical
             filaments to toolheads. The status message in{' '}
