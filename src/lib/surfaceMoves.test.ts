@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { uprightRotation } from './stickerFrame'
-import { duplicateSpot, slideSticker, surfaceAt } from './surfaceMoves'
+import { duplicateSpot, moveStickerTo, slideSticker, surfaceAt } from './surfaceMoves'
 
 const near = (a: readonly number[], b: readonly number[], tol = 1e-4) =>
   assert.ok(
@@ -28,6 +28,13 @@ near(slideSticker(box, onTop, 0, 3)!.position, [-5, 3, 10])
 const past = slideSticker(box, onTop, 0, 16)
 assert.ok(!past || (past.position[1] <= 15 && past.position[2] === 10))
 assert.equal(slideSticker(box, { ...onTop, position: [-5, 15, 10] }, 0, 1), null)
+
+// Typed coordinates: onto the face under them, or the nearest one.
+near(moveStickerTo(box, onTop, [7, 2, 10])!.position, [7, 2, 10])
+near(moveStickerTo(box, onTop, [7, 2, 500])!.position, [7, 2, 10])
+const side = moveStickerTo(box, onTop, [80, 0, 0])!
+near(side.position, [20, 0, 0])
+near(side.normal, [1, 0, 0])
 
 // Duplicate goes one sticker to the right, or left when the right is full.
 near(duplicateSpot(box, onTop)!.position, [3.4, 0, 10])

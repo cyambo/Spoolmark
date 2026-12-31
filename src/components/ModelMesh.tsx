@@ -101,6 +101,7 @@ export function ModelMesh({
   pendingImage,
   repositioning,
   moveScale = 1,
+  autoAlign = true,
   stampTemplate,
   brush,
   filaments,
@@ -130,6 +131,8 @@ export function ModelMesh({
   repositioning?: boolean
   /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
+  /** False: a moved sticker only turns as the surface does. */
+  autoAlign?: boolean
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Sticker mode's Size / Rotate. */
@@ -254,6 +257,16 @@ export function ModelMesh({
     [prepared, filePrepared],
   )
 
+  // An arrow key moved the sticker during Move: drop the ghost still at the
+  // cursor, so the sticker's new spot shows until the mouse moves again.
+  const movingPosition = repositioning
+    ? stickers.find((s) => s.id === selectedStickerId)?.position
+    : undefined
+  const [lastMovingPosition, setLastMovingPosition] = useState(movingPosition)
+  if (movingPosition !== lastMovingPosition) {
+    setLastMovingPosition(movingPosition)
+    setHover(null)
+  }
   const hoverHit = placeMode || draggingId ? hover : null
   // A grouped sticker lights up its whole group: edits apply to every copy.
   const selectedGroupId = stickers.find((s) => s.id === selectedStickerId)?.groupId ?? null
@@ -287,7 +300,7 @@ export function ModelMesh({
   const ghostSticker: Sticker | null =
     hoverHit && movingSticker
       ? {
-          ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1),
+          ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1, autoAlign),
           id: 'ghost',
           hidden: undefined,
         }

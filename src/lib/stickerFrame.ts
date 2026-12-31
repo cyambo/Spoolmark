@@ -109,14 +109,50 @@ export function sizeForAspect(size: number, aspect: number | null | undefined) {
   return a >= 1 ? { width: size, height: size / a } : { width: size * a, height: size }
 }
 
-/** Keep a moved sticker's spin relative to upright when it lands on a new face. */
+/** Faces within 45° of vertical are walls (|cosine| to up, with room for rounding). */
+const WALL_DOT = Math.SQRT1_2 + 1e-4
+
+/**
+ * The rotation auto align gives a sticker with no spin of its own. Walls stand
+ * it upright. On tops, slopes and undersides "upright" would mean uphill, which
+ * swings right round as a sticker crosses a rounded top, so they take the flat
+ * face's direction instead, tilted to lie on the surface.
+ */
+export function alignedRotation(
+  normal: [number, number, number],
+  up: [number, number, number],
+): number {
+  const n = new THREE.Vector3(...normal).normalize()
+  const u = new THREE.Vector3(...up).normalize()
+  const dot = n.dot(u)
+  if (Math.abs(dot) <= WALL_DOT) return uprightRotation(normal, up)
+  const flat = u.multiplyScalar(Math.sign(dot))
+  const tilt = new THREE.Quaternion().setFromUnitVectors(flat, n)
+  const top = new THREE.Vector3(...stickerUpVector([flat.x, flat.y, flat.z], 0)).applyQuaternion(tilt)
+  return uprightRotation(normal, [top.x, top.y, top.z])
+}
+
+/**
+ * A moved sticker's rotation on its new face. With auto align, it keeps its
+ * spin relative to the aligned direction. Without, the image only turns as far
+ * as the surface does between the two places.
+ */
 export function rotationAfterMove(
   sticker: { normal: [number, number, number]; rotation: number },
   newNormal: [number, number, number],
   up: [number, number, number],
+  autoAlign = true,
 ): number {
-  const spin = sticker.rotation - uprightRotation(sticker.normal, up)
-  return wrapRotation(uprightRotation(newNormal, up) + spin)
+  if (!autoAlign) {
+    const turn = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(...sticker.normal).normalize(),
+      new THREE.Vector3(...newNormal).normalize(),
+    )
+    const top = new THREE.Vector3(...stickerUpVector(sticker.normal, sticker.rotation)).applyQuaternion(turn)
+    return wrapRotation(uprightRotation(newNormal, [top.x, top.y, top.z]))
+  }
+  const spin = sticker.rotation - alignedRotation(sticker.normal, up)
+  return wrapRotation(alignedRotation(newNormal, up) + spin)
 }
 
 /**

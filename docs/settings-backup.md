@@ -1,4 +1,4 @@
-# Settings backup files, format 2.1
+# Settings backup files, format 2.2
 
 **File › Back up all settings** downloads every setting Spoolmark keeps in
 the browser as one JSON file, and **File › Restore settings…** reads one
@@ -46,7 +46,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 ```json
 {
   "format": "spoolmark-settings",
-  "version": "2.1",
+  "version": "2.2",
   "spoolmarkVersion": "0.1.0",
   "savedAt": "2026-12-20T21:00:00.000Z",
   "preferences": {
@@ -54,6 +54,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
     "googleFonts": true,
     "hiddenSlicers": ["prusa"],
     "stampGrouping": "ask",
+    "autoAlign": true,
     "tagReaderPort": null,
     "imagePresets": [
       { "id": "5b0c", "name": "Beach", "adjust": { "warmth": 30, "fade": 10 } }
@@ -94,7 +95,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 | Field | Type | Notes |
 | --- | --- | --- |
 | `format` | `"spoolmark-settings"` | Required: anything else is not a settings backup. |
-| `version` | `"2.1"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
+| `version` | `"2.2"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
 | `spoolmarkVersion` | string | The Spoolmark that wrote it. For people; not used when reading. |
 | `savedAt` | string | When it was written, as an ISO 8601 time. For people; not used when reading. |
 | `preferences`, `printer`, `filaments`, `myFilaments`, `layout` | | The groups below. |
@@ -113,6 +114,7 @@ the file unreadable. Spoolmark always writes every group and field.
 | `googleFonts` | boolean | **Allow Google Fonts**. |
 | `hiddenSlicers` | slicer names | Slicers unticked under **Slicers**: `orca`, `bambu`, `snapmaker`, `prusa`. Never all of them: a list naming all is skipped. |
 | `stampGrouping` | `"ask"`, `"merge"` or `"separate"` | What to do after stamping copies (**Do this every time**). |
+| `autoAlign` | boolean | Since 2.2. The sticker bar's **Auto align** button. |
 | `tagReaderPort` | `{ usbVendorId, usbProductId }` or `null` | USB ids of the NFC tag reader last picked, so a scan finds it without the port chooser. |
 | `imagePresets` | list of `{ id, name, adjust }` | Since 1.1. The Edit image dialog's saved presets (**Save preset**), in order. `name` is 1 to 40 characters; `adjust` holds the sliders the preset sets, as a sticker's `adjust` in the project format (the ones left out are 0). An entry with no name, or whose sliders are all 0, is skipped. |
 
@@ -170,6 +172,7 @@ filament setup, nozzle and layer settings.
 
 ## Versions
 
+- **2.2** adds `preferences.autoAlign`.
 - **2.1** adds `layerHeightMm` and `mixSublayers` to saved printers.
 - **2.0** removes `preferences.td1s` and `preferences.tagReader`, the switches
   that showed the TD-1 and tag scan buttons, which now always show. 1.x files

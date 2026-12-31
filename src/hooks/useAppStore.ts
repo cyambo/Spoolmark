@@ -135,6 +135,8 @@ import {
   loadChangeSeconds,
   SETUP_KEY,
   STAMP_GROUP_KEY,
+  AUTO_ALIGN_KEY,
+  loadAutoAlign,
   type StampGrouping,
   loadStampGrouping,
   type PrinterChoice,
@@ -218,6 +220,7 @@ export function useAppStore() {
   const [stampGrouping, setStampGroupingState] = useState<StampGrouping>(() =>
     loadStampGrouping(),
   )
+  const [autoAlign, setAutoAlignState] = useState(() => loadAutoAlign())
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
@@ -1272,11 +1275,11 @@ export function useAppStore() {
     (id: string, hit: { position: [number, number, number]; normal: [number, number, number]; up?: [number, number, number] }) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker || sticker.locked) return
-      commitStickers((prev) => prev.map((s) => (s.id === id ? movedSticker(s, hit, hit.up) : s)))
+      commitStickers((prev) => prev.map((s) => (s.id === id ? movedSticker(s, hit, hit.up, 1, autoAlign) : s)))
       setSelectedStickerId(id)
       setStatus('Sticker moved')
     },
-    [commitStickers],
+    [commitStickers, autoAlign],
   )
 
   const placeStickerAt = useCallback(
@@ -1293,7 +1296,7 @@ export function useAppStore() {
       const movingId = repositionIdRef.current
       if (movingId) {
         commitStickers((prev) =>
-          prev.map((s) => (s.id === movingId ? movedSticker(s, hit, hit.up, moveScaleRef.current) : s)),
+          prev.map((s) => (s.id === movingId ? movedSticker(s, hit, hit.up, moveScaleRef.current, autoAlign) : s)),
         )
         setSelectedStickerId(movingId)
         clearPlacement()
@@ -1341,7 +1344,7 @@ export function useAppStore() {
           : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
       )
     },
-    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource],
+    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource, autoAlign],
   )
 
   /**
@@ -1566,8 +1569,28 @@ export function useAppStore() {
       const m = movable(id)
       if (!m) return
       const to = surfaceMoves.slideSticker(m.geometry, m.sticker, dx, dy)
-      if (to) placeOn(id, to, `Moved ${Math.hypot(dx, dy)} mm`)
+      // Mid-Move, a size set with Alt+scroll goes with the first nudge.
+      const scale = repositionIdRef.current === id ? moveScaleRef.current : 1
+      if (to) {
+        placeOn(id, { ...to, ...scaledSize(m.sticker, scale) }, `Moved ${Math.hypot(dx, dy)} mm`)
+        if (scale !== 1) {
+          moveScaleRef.current = 1
+          setMoveScaleState(1)
+        }
+      }
       else notify('No surface that way')
+    },
+    [movable, placeOn, notify],
+  )
+
+  /** Send a sticker to typed coordinates, or the surface nearest them. */
+  const positionSticker = useCallback(
+    (id: string, point: [number, number, number]) => {
+      const m = movable(id)
+      if (!m) return
+      const to = surfaceMoves.moveStickerTo(m.geometry, m.sticker, point)
+      if (to) placeOn(id, to, 'Sticker moved')
+      else notify('No surface there')
     },
     [movable, placeOn, notify],
   )
@@ -1900,6 +1923,11 @@ export function useAppStore() {
     setStampGroupingState(pref)
   }, [])
 
+  const setAutoAlign = useCallback((on: boolean) => {
+    localStorage.setItem(AUTO_ALIGN_KEY, on ? '1' : '0')
+    setAutoAlignState(on)
+  }, [])
+
   /** Split a sticker's group back into separate stickers. */
   const ungroupSticker = useCallback(
     (id: string) => {
@@ -2183,6 +2211,7 @@ export function useAppStore() {
     if (f && f.objectFilamentId !== undefined) setBaseFilamentIdState(f.objectFilamentId)
     if (backup.myFilaments) setMyFilaments(backup.myFilaments)
     if (backup.preferences?.stampGrouping) setStampGrouping(backup.preferences.stampGrouping)
+    if (backup.preferences?.autoAlign !== undefined) setAutoAlign(backup.preferences.autoAlign)
   }
 
   return {
@@ -2215,6 +2244,8 @@ export function useAppStore() {
     resolveMergeOffer,
     stampGrouping,
     setStampGrouping,
+    autoAlign,
+    setAutoAlign,
     restoreSettings,
     mergeStickers,
     ungroupSticker,
@@ -2244,6 +2275,7 @@ export function useAppStore() {
     dismissNotice,
     setModelGeometry,
     nudgeSticker,
+    positionSticker,
     facePick,
     beginFacePick,
     cancelFacePick,
