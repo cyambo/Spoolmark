@@ -10,6 +10,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- A sticker's **Color** and **Settings** open in a compact panel under the 3D view instead of covering it, so changes show on the model as you make them.
 - The selected sticker's **Move**, **Duplicate**, **Hide**, **Lock**, **Deselect** and **Delete** commands moved from the **Edit** menu to the **Stickers** menu.
 - **Move up** and **Move down** are now **Raise** and **Lower**.
 - Sticker previews show the whole image instead of cropping wide and tall ones to a square, and the ones in the list are larger, spanning both lines of the row. Point at one to see the sticker's own image or text, bigger.

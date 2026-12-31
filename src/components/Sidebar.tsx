@@ -39,7 +39,7 @@ export function Sidebar({
   stickerSettings,
   onStickerSettings,
 }: {
-  /** The sticker view over the main area (Color or Edit), if one is open. */
+  /** The sticker panel under the 3D view (Color or Settings), if one is open. */
   stickerSettings: StickerSettings | null
   onStickerSettings: (kind: StickerSettings | null) => void
   store: AppStore

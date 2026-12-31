@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, createContext } from 'react'
 import type { HelpTopicId } from '../HelpDialog'
 import { OPEN_SECTIONS_KEY } from '../../lib/layoutKeys'
 
@@ -64,3 +64,6 @@ export function useNumericDraft<T>(value: T) {
   }
 }
 
+
+/** True where space is tight: slider notes move into tooltips. */
+export const CompactNotes = createContext(false)

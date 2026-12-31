@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import * as THREE from 'three'
+import { CompactNotes } from './uiState'
 import type { AppStore } from '../../hooks/useAppStore'
 import { buildDirectionForStore, type StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
@@ -105,9 +106,9 @@ export function StickerEditor({
 export type StickerSettings = 'color' | 'edit'
 
 /**
- * What a sticker row's Color or Edit button opens: it takes the main area,
- * where the 3D view is, with the sticker shown large. The sidebars stay, so
- * picking another row shows that sticker.
+ * What a sticker row's Color or Settings button opens: a panel docked under
+ * the 3D view, which shrinks to make room, so changes show on the model as
+ * they are made. The sidebars stay, so picking another row shows that sticker.
  */
 export function StickerSettingsView({
   kind,
@@ -161,6 +162,12 @@ export function StickerSettingsView({
           {copies > 1 && ` — group of ${copies}: edits apply to every copy.`}
           {locked && ' — locked'}
         </span>
+        {/* In the header, so a message doesn't cost the panel a line. */}
+        {store.status && (
+          <span className="meta" role="status" title={store.status}>
+            {store.status}
+          </span>
+        )}
         <button
           type="button"
           className="btn ghost"
@@ -175,6 +182,7 @@ export function StickerSettingsView({
           Done
         </button>
       </header>
+      <CompactNotes value>
       <fieldset className="plain-fieldset sticker-view-body" disabled={locked}>
         {kind === 'color' ? (
           <>
@@ -219,19 +227,17 @@ export function StickerSettingsView({
               <EditGroup title="Surface" help="surface" onHelp={onHelp}>
                 <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
               </EditGroup>
+            </div>
+            <div className="sticker-view-column">
               <EditGroup title="Height" help="height" onHelp={onHelp}>
                 <HeightSection store={store} sticker={sticker} check={check} />
               </EditGroup>
-              <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
+              <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} collapsed />
             </div>
           </>
         )}
       </fieldset>
-      {store.status && (
-        <p className="meta sticker-view-status" role="status">
-          {store.status}
-        </p>
-      )}
+      </CompactNotes>
     </section>,
     document.querySelector('.app')!,
   )
@@ -539,6 +545,9 @@ function HeightSection({
               }
             />
           )}
+          {sticker.relief && !stickerHasRelief(sticker) && (
+            <Reason>Raise Thickness to leave room for a relief above the Base.</Reason>
+          )}
         </>
       )}
       <More id="height" names="Chamfer, Level top">
@@ -652,7 +661,7 @@ function ColourSection({
           onHelp={onHelp}
         />
       )}
-        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} />
+        <PrintCheckPanel result={check} nozzleMm={store.nozzleMm} collapsed />
       </div>
       <div className="sticker-view-column">
       <SliderField
@@ -685,6 +694,27 @@ function ColourSection({
         onChange={(v) => store.updateSticker(sticker.id, { speckMm2: v > 0 ? v : undefined })}
         note={`After matching: color islands smaller than this, and thin seams of an in-between color along edges, join the color around them. Print check flags islands under ${printCheckSpeckMm2(store.nozzleMm).toFixed(2)} mm².`}
       />
+      <More id="colour" names="Detail">
+        <SliderField
+          label={`Detail (${cellMm.toFixed(2)} mm cells${
+            realCell > cellMm + 0.005 ? `, prints ${realCell.toFixed(2)}` : ''
+          })`}
+          value={cellMm}
+          min={CELL_MM_MIN}
+          max={CELL_MM_MAX}
+          step={0.05}
+          onStart={() => store.checkpointHistory()}
+          onChange={(v) => store.updateSticker(sticker.id, { cellMm: v })}
+          note={
+            `Size of one printed color cell. New stickers start at half a nozzle line (${defaultCellMm(store.nozzleMm)} mm for the ${store.nozzleMm} mm nozzle set under Printer); smaller gives finer color edges, larger is faster.` +
+            (realCell > cellMm + 0.005
+              ? ` This sticker is too large for that: its cells are ${realCell.toFixed(2)} mm (at most ${MAX_GRID} cells per side).`
+              : '')
+          }
+        />
+      </More>
+      </div>
+      <div className="sticker-view-column">
       <StickerColorPanel
         result={check}
         sticker={sticker}
@@ -719,23 +749,6 @@ function ColourSection({
         onPin={(from, to) => store.setColorPin(sticker.id, from, to)}
         onClear={() => store.clearColorPins(sticker.id)}
       />
-      <More id="colour" names="Detail">
-        <SliderField
-          label={`Detail (${cellMm.toFixed(2)} mm cells)`}
-          value={cellMm}
-          min={CELL_MM_MIN}
-          max={CELL_MM_MAX}
-          step={0.05}
-          onStart={() => store.checkpointHistory()}
-          onChange={(v) => store.updateSticker(sticker.id, { cellMm: v })}
-          note={
-            `Size of one printed color cell. New stickers start at half a nozzle line (${defaultCellMm(store.nozzleMm)} mm for the ${store.nozzleMm} mm nozzle set under Printer); smaller gives finer color edges, larger is faster.` +
-            (realCell > cellMm + 0.005
-              ? ` This sticker is too large for that: its cells are ${realCell.toFixed(2)} mm (at most ${MAX_GRID} cells per side).`
-              : '')
-          }
-        />
-      </More>
       </div>
     </>
   )

@@ -60,7 +60,8 @@ body,
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-left-w, 320px) minmax(0, 1fr) var(--sidebar-right-w, 380px);
-  grid-template-rows: minmax(0, 1fr);
+  /* The second row is the sticker's Color or Settings panel; empty, it has no height. */
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-height: 100dvh;
   background:
@@ -397,7 +398,7 @@ body,
 
 .sidebar-left {
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 1 / -1;
   border-left: none;
   border-right: 1px solid var(--line);
   box-shadow: 12px 0 40px rgba(28, 25, 21, 0.06);
@@ -405,7 +406,7 @@ body,
 
 .sidebar-right {
   grid-column: 3;
-  grid-row: 1;
+  grid-row: 1 / -1;
 }
 
 /* Drag handles on the inner edge of each sidebar. */
@@ -1314,40 +1315,51 @@ input[type='color'] {
   padding: 0.1rem 0.2rem;
 }
 
-/* A sticker's Color or Edit view, over the 3D view. */
+/* A sticker's Color or Settings panel, docked under the 3D view. It is only as
+   tall as what it holds, and past its limit it scrolls. */
 .sticker-view {
   grid-column: 2;
-  grid-row: 1;
-  z-index: 6;
+  grid-row: 2;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  max-height: min(45dvh, 420px);
   background: var(--bg);
-  container-type: inline-size;
+  border-top: 1px solid var(--line);
 }
 
 .sticker-view.sticker-editor {
   gap: 0;
   padding: 0;
   border: 0;
+  border-top: 1px solid var(--line);
 }
 
 .sticker-view-head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.8rem 1rem;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
   border-bottom: 1px solid var(--line);
 }
 
 .sticker-view-head h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
 }
 
 .sticker-view-head .meta {
-  margin-right: auto;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker-view-head .btn {
+  padding-block: 0.2rem;
 }
 
 .sticker-view .sticker-view-body {
@@ -1355,47 +1367,81 @@ input[type='color'] {
   min-height: 0;
   overflow: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   align-content: start;
   align-items: start;
-  gap: 1rem 1.5rem;
-  padding: 1rem 1.25rem;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
 }
 
 .sticker-view-column {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
+.sticker-view .edit-group {
+  gap: 0.4rem;
+}
+
+.sticker-view .edit-group h3 {
+  font-size: 0.85rem;
+}
+
 .sticker-view .posterize-pair img {
-  width: 100%;
-  height: auto;
-  max-height: 55vh;
-  aspect-ratio: 1;
-  object-fit: contain;
+  width: auto;
+  max-width: 100%;
+  height: 72px;
+  align-self: center;
 }
 
-.sticker-view-status {
+/* Tighter controls, so three columns fit the narrowest supported window. */
+.sticker-view-body .btn,
+.sticker-view-body .chip {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.sticker-view-body .mode-row {
+  gap: 0.3rem;
+}
+
+.sticker-view-body .hint {
   margin: 0;
-  padding: 0.4rem 1.25rem;
-  border-top: 1px solid var(--line);
+  font-size: 0.74rem;
 }
 
-/* Narrow main area: one column. */
-@container (max-width: 620px) {
-  .sticker-view .sticker-view-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.sticker-view-body input[type='range'] {
+  min-width: 0;
+  width: 100%;
 }
 
-@media (max-width: 900px) {
-  .sticker-view {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-  }
+.sticker-view-body .slider-with-num {
+  grid-template-columns: minmax(0, 1fr) 3.9rem;
+}
+
+.sticker-view-body .num-input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* A narrow column: each color's name on a line, what it prints as below it. */
+.sticker-view-body .color-pins li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.sticker-view-body .color-pins li .select-input {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  max-width: none;
+}
+
+/* The help says what pins do; here the list needs the room. */
+.sticker-view .color-pins:not(.sticker-color) > .hint {
+  display: none;
 }
 
 .edit-group {

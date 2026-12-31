@@ -409,10 +409,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             an eye (<strong>Hide</strong>), a padlock (<strong>Lock</strong>), a palette
             (<strong>Color</strong>), sliders (<strong>Settings</strong>) and <strong>×</strong>{' '}
             (<strong>Delete</strong>). Point at an icon to see its name.{' '}
-            <strong>Color</strong> shows the sticker's colors in the main area.{' '}
-            <strong>Settings</strong> shows the image large, with its tools, the name, Surface and
-            Height. <strong>Done</strong> or <kbd>Esc</kbd> goes back to the 3D view, and{' '}
-            <strong>Cancel</strong> goes back with the sticker as it was when you opened it. <strong>Delete</strong>{' '}
+            <strong>Color</strong> and <strong>Settings</strong> open a panel under the 3D view,
+            which shrinks so you see changes on the model as you make them.{' '}
+            <strong>Color</strong> has the sticker's colors; <strong>Settings</strong> has its image
+            and tools, name, Surface and Height. Point at a slider to read what it does.{' '}
+            <strong>Done</strong> or <kbd>Esc</kbd> closes the panel, and{' '}
+            <strong>Cancel</strong> closes it with the sticker as it was when you opened it. <strong>Delete</strong>{' '}
             removes the row. Rarer settings
             are under <strong>More</strong>, which names what it holds.
           </li>
