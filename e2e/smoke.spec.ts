@@ -198,6 +198,42 @@ test('sticker width and height step, take typed values and keep the aspect when 
   expect(errors).toEqual([])
 })
 
+test('position arrows move the sticker at once, one undo step per press', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page)
+  const position = () =>
+    page.evaluate(() =>
+      (
+        globalThis as unknown as { __spoolmark: { getStickers(): { position: number[] }[] } }
+      ).__spoolmark.getStickers()[0]!.position,
+    )
+  const bar = page.getByRole('group', { name: 'Sticker position' })
+  await expect(bar).toBeVisible()
+  const start = await position()
+
+  // The sticker stays on the surface, so an axis pointing out of it can't move it.
+  let axis = ''
+  for (const name of ['X', 'Z', 'Y']) {
+    await bar.getByRole('button', { name: `Increase ${name} position (mm) by 1` }).click()
+    if (String(await position()) !== String(start)) {
+      axis = name
+      break
+    }
+  }
+  expect(axis).not.toBe('')
+  const stepped = await position()
+  await bar.getByRole('spinbutton', { name: `${axis} position (mm)` }).press('ArrowUp')
+  await expect.poll(position).not.toEqual(stepped)
+
+  await menuCommand(page, 'Edit', 'Undo')
+  await expect.poll(position).toEqual(stepped)
+  await menuCommand(page, 'Edit', 'Undo')
+  await expect.poll(position).toEqual(start)
+  expect(errors).toEqual([])
+})
+
 test('model size fields step by one and apply typed values on Enter', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)

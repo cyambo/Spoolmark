@@ -307,7 +307,8 @@ export function CommitNumber({
  *
  * Focusing the typed part pops a slider out below it (the ▲ ▼ buttons don't
  * take focus, so they don't open it). It applies as it moves, or on release
- * with `applyOnCommit`.
+ * with `applyOnCommit`. Without a `slider` range there is none, and a `min`
+ * below zero lets the field take zero and negative values.
  */
 export function StepperNumber({
   id,
@@ -325,7 +326,7 @@ export function StepperNumber({
   value: number
   min: number
   max: number
-  slider: SliderRange
+  slider?: SliderRange
   applyOnCommit?: boolean
   onStart?: () => void
   onChange: (v: number) => void
@@ -391,7 +392,7 @@ export function StepperNumber({
     setOpen(false)
   }
   const arrowKeys = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Escape' && open) closeOnEscape(e)
+    if (e.key === 'Escape' && open && slider) closeOnEscape(e)
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
     onStart?.()
@@ -440,7 +441,11 @@ export function StepperNumber({
             value={shown}
             label={label}
             onFocus={() => setOpen(true)}
-            onCommit={(v) => onChange(clampTo(v, min, max))}
+            signed={min < 0}
+            onCommit={(v) => {
+              onStart?.()
+              onChange(clampTo(v, min, max))
+            }}
             onKeyDown={arrowKeys}
           />
         ) : (
@@ -464,7 +469,7 @@ export function StepperNumber({
           {button(-1)}
         </div>
       </div>
-      {open && (
+      {open && slider && (
         <div className="stepper-pop">
           <input
             type="range"
