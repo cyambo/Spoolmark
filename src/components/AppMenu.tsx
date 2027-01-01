@@ -262,6 +262,19 @@ export function AppMenu({
       label: 'View',
       items: [
         { kind: 'action', label: 'Reset view', shortcut: shortcut('resetView'), command: 'resetView', onSelect: () => store.resetView() },
+        { kind: 'separator' },
+        {
+          kind: 'check',
+          label: 'Filament colors',
+          shortcut: shortcut('filamentColors'),
+          command: 'filamentColors',
+          checked: !fullColor && !printPreview,
+          title: 'Show the stickers in the colors your filaments will print',
+          onSelect: () => {
+            onFullColorChange(false)
+            onPrintPreviewChange(false)
+          },
+        },
         {
           kind: 'check',
           label: 'Full color',

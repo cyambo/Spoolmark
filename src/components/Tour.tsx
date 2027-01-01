@@ -30,7 +30,7 @@ const STEPS: Step[] = [
           <strong>Stickers</strong>, <strong>Printer</strong>, <strong>Filaments</strong> and{' '}
           <strong>Help</strong> hold every command. Undo and Redo are in <strong>Edit</strong>, and{' '}
           <strong>Full color</strong> in <strong>View</strong> shows the stickers in their own
-          colors instead of the filament preview.
+          colors instead of <strong>Filament colors</strong>.
         </p>
         <p>
           {IS_DESKTOP ? (
@@ -65,7 +65,8 @@ const STEPS: Step[] = [
       <p>
         Drag to turn the model, scroll to zoom and right-drag to pan. The view cube (bottom left)
         jumps to a view and its axes show X, Y and Z, and <strong>Controls</strong> (bottom
-        right) lists every mouse and key control.
+        right) lists every mouse and key control. Beside it are <strong>Reset view</strong> and the
+        view modes.
       </p>
     ),
   },
