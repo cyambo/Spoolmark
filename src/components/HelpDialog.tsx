@@ -551,8 +551,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             picture, print in the object filament at full height, so the top stays flat.
           </li>
           <li>
-            <strong>Flush</strong> sinks the sticker into the model so its top is level with the
-            surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
+            <strong>Flush</strong> (the default for new stickers) sinks the sticker into the model
+            so its top is level with the surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
             deep.
           </li>
           <li>
