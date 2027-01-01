@@ -104,6 +104,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['addFilament', 'Add filament…'],
       ['myFilaments', 'My filaments…'],
       ['resetView', 'Reset view'],
+      ['filamentColors', 'Filament colors'],
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
     ] as const
@@ -273,7 +274,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>;{' '}
             <strong>Edit</strong> has Undo and Redo; <strong>Stickers</strong> adds, sets up, moves,
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
-            filaments topics); View has <strong>Reset view</strong>, <strong>Full color</strong>,{' '}
+            filaments topics); View has <strong>Reset view</strong>, <strong>Filament colors</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
             <strong>Report a bug</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
             <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
@@ -327,9 +328,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             at once. Opening a model or project starts a fresh history.
           </li>
           <li>
+            <strong>Filament colors</strong>, in the <strong>View</strong> menu, is the usual view: stickers
+            show the colors your filaments will print. It is checked unless Full color or Print preview
+            is on, and choosing it turns them off.
+          </li>
+          <li>
             <strong>Full color</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
-            colors, as the full-color GLB prints it. Choose it again to go back to the filament
-            preview, which shows the colors your filaments will print. It only changes the view,
+            colors, as the full-color GLB prints it. Choose it again, or <strong>Filament colors</strong>,
+            to go back. It only changes the view,
             not the stickers or the exports.
           </li>
           <li>
