@@ -251,7 +251,7 @@ How the image reaches the surface depends on `mapping`:
   surface. On surfaces that unroll flat (cylinders, cones, folded box faces)
   this is exact. On others, tools may differ slightly: Spoolmark's
   implementation (`stickerWrap.ts`) is the reference. An opening in a flat
-  face more than 3 mm deep is spanned: the paths run straight across it,
+  or curved surface, more than 3 mm deep and with a sharp rim, is spanned: the paths run straight across it,
   the image over it gets no color, and they carry on beyond. With
   `noWrapBack`, the
   sticker stops where the surface turns more than 90° away from **z**.

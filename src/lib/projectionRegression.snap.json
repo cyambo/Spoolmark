@@ -100,23 +100,23 @@
   ]
  },
  "benchy#0 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 3152,
-  "solid": 2372,
-  "tris": 10624,
+  "hits": 2913,
+  "solid": 2208,
+  "tris": 9728,
   "centroid": [
-   -5.89,
-   -4,
-   13.16
+   -5.2,
+   -4.12,
+   13.46
   ]
  },
  "benchy#0 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 3130,
-  "solid": 2597,
-  "tris": 11092,
+  "hits": 2808,
+  "solid": 2281,
+  "tris": 9828,
   "centroid": [
-   -5.26,
+   -4.63,
    -3.99,
-   13.32
+   14.08
   ]
  },
  "benchy#0 25mm 1.2mm-cells project wrap110": {
@@ -144,9 +144,9 @@
   "solid": 148,
   "tris": 744,
   "centroid": [
-   -4.86,
+   -4.82,
    -2.9,
-   14.76
+   14.74
   ]
  },
  "benchy#0 25mm 1.2mm-cells wrap wrap50": {
@@ -301,22 +301,22 @@
  },
  "benchy#1 25mm 0.4mm-cells wrap wrap110": {
   "hits": 3264,
-  "solid": 2559,
-  "tris": 11320,
+  "solid": 2556,
+  "tris": 11308,
   "centroid": [
    13.24,
-   9.02,
-   19.18
+   9.04,
+   19.17
   ]
  },
  "benchy#1 25mm 0.4mm-cells wrap wrap50": {
   "hits": 3264,
-  "solid": 2421,
+  "solid": 2419,
   "tris": 10944,
   "centroid": [
    12.64,
    9.79,
-   17.16
+   17.17
   ]
  },
  "benchy#1 25mm 1.2mm-cells project wrap110": {
@@ -341,22 +341,22 @@
  },
  "benchy#1 25mm 1.2mm-cells wrap wrap110": {
   "hits": 396,
-  "solid": 275,
-  "tris": 1364,
+  "solid": 270,
+  "tris": 1348,
   "centroid": [
-   12.46,
-   9.2,
-   17.57
+   12.49,
+   9.14,
+   17.58
   ]
  },
  "benchy#1 25mm 1.2mm-cells wrap wrap50": {
   "hits": 396,
-  "solid": 240,
-  "tris": 1252,
+  "solid": 238,
+  "tris": 1256,
   "centroid": [
-   13.79,
-   8.42,
-   18.57
+   13.71,
+   8.59,
+   18.47
   ]
  },
  "benchy#1 70mm 0.4mm-cells project wrap110": {
@@ -500,13 +500,13 @@
   ]
  },
  "benchy#2 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 814,
-  "solid": 678,
-  "tris": 3088,
+  "hits": 846,
+  "solid": 704,
+  "tris": 3236,
   "centroid": [
-   -38.94,
-   -2.77,
-   -20.08
+   -38.84,
+   -2.64,
+   -19.89
   ]
  },
  "benchy#2 25mm 0.4mm-cells wrap wrap50": {
@@ -620,23 +620,23 @@
   ]
  },
  "benchy#3 8mm 0.4mm-cells wrap wrap110": {
-  "hits": 331,
-  "solid": 269,
-  "tris": 1280,
+  "hits": 322,
+  "solid": 255,
+  "tris": 1248,
   "centroid": [
-   -37.77,
-   1.34,
-   -17.08
+   -37.75,
+   1.19,
+   -16.55
   ]
  },
  "benchy#3 8mm 0.4mm-cells wrap wrap50": {
-  "hits": 341,
-  "solid": 270,
-  "tris": 1288,
+  "hits": 329,
+  "solid": 244,
+  "tris": 1224,
   "centroid": [
-   -37.66,
-   0.98,
-   -16.6
+   -37.74,
+   0.9,
+   -16.51
   ]
  },
  "benchy#3 8mm 1.2mm-cells project wrap110": {
@@ -662,21 +662,21 @@
  "benchy#3 8mm 1.2mm-cells wrap wrap110": {
   "hits": 56,
   "solid": 38,
-  "tris": 220,
+  "tris": 224,
   "centroid": [
-   -37.45,
-   1.46,
-   -17.31
+   -37.56,
+   1.21,
+   -16.76
   ]
  },
  "benchy#3 8mm 1.2mm-cells wrap wrap50": {
   "hits": 56,
   "solid": 40,
-  "tris": 212,
+  "tris": 224,
   "centroid": [
-   -37.53,
-   0.94,
-   -16.83
+   -37.55,
+   0.77,
+   -16.65
   ]
  },
  "benchy#3 25mm 0.4mm-cells project wrap110": {
@@ -700,23 +700,23 @@
   ]
  },
  "benchy#3 25mm 0.4mm-cells wrap wrap110": {
-  "hits": 2538,
-  "solid": 1914,
-  "tris": 8680,
+  "hits": 2598,
+  "solid": 1554,
+  "tris": 7392,
   "centroid": [
-   -36.25,
-   -1.23,
-   -19.37
+   -36.56,
+   -1.88,
+   -18.53
   ]
  },
  "benchy#3 25mm 0.4mm-cells wrap wrap50": {
-  "hits": 2159,
-  "solid": 1134,
-  "tris": 5700,
+  "hits": 2475,
+  "solid": 1117,
+  "tris": 5780,
   "centroid": [
-   -36.4,
-   0.3,
-   -18.44
+   -35.84,
+   0.69,
+   -18.5
   ]
  },
  "benchy#3 25mm 1.2mm-cells project wrap110": {
@@ -740,23 +740,23 @@
   ]
  },
  "benchy#3 25mm 1.2mm-cells wrap wrap110": {
-  "hits": 276,
-  "solid": 178,
-  "tris": 944,
+  "hits": 296,
+  "solid": 116,
+  "tris": 776,
   "centroid": [
-   -35.89,
-   0.58,
-   -19.62
+   -35.62,
+   -0.07,
+   -18.79
   ]
  },
  "benchy#3 25mm 1.2mm-cells wrap wrap50": {
-  "hits": 317,
-  "solid": 206,
-  "tris": 1056,
+  "hits": 318,
+  "solid": 137,
+  "tris": 860,
   "centroid": [
-   -35.51,
-   0.23,
-   -19.9
+   -35.5,
+   -0.56,
+   -18.84
   ]
  },
  "benchy#3 70mm 0.4mm-cells project wrap110": {
