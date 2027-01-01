@@ -7,6 +7,10 @@ assert.equal(isMacPlatform('Win32'), false)
 assert.equal(isMacPlatform('Linux x86_64'), false)
 
 // Mac: ⌘ and ⇧, and Redo as ⇧⌘Z (⌘Y opens History in Chrome on a Mac).
+for (const mac of [true, false]) {
+  assert.equal(shortcutLabel('leftSidebar', mac), '1')
+  assert.equal(shortcutLabel('rightSidebar', mac), '2')
+}
 assert.equal(shortcutLabel('undo', true), '⌘Z')
 assert.equal(shortcutLabel('redo', true), '⇧⌘Z')
 assert.equal(shortcutLabel('duplicate', true), '⌘D')

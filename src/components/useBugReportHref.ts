@@ -3,11 +3,16 @@ import { useGoogleFontsAllowed, useHiddenSlicers } from '../hooks/usePreferences
 import { bugReportUrl } from '../lib/bugReport'
 import { desktopBridge } from '../lib/desktopMenu'
 import { isNeutralAdjust } from '../lib/imageAdjust'
+import type { CollapsedSidebars } from '../lib/sidebars'
 import { stickerHasRelief } from '../lib/stickerRelief'
 import { isWebSerialSupported } from '../lib/td1s'
 
 /** Help › Report a bug: a new GitHub issue with the diagnostics filled in. */
-export function useBugReportHref(store: AppStore, unusedFilamentCount: number): string {
+export function useBugReportHref(
+  store: AppStore,
+  unusedFilamentCount: number,
+  hiddenSidebars: CollapsedSidebars,
+): string {
   const googleFonts = useGoogleFontsAllowed()
   const hiddenSlicers = useHiddenSlicers()
   return bugReportUrl({
@@ -29,6 +34,7 @@ export function useBugReportHref(store: AppStore, unusedFilamentCount: number): 
     googleFonts,
     hiddenSlicers,
     autoAlign: store.autoAlign,
+    hiddenSidebars,
     desktop: !!desktopBridge(),
     offlineCopy: !!navigator.serviceWorker?.controller,
     location: window.location.origin + window.location.pathname,

@@ -415,6 +415,65 @@ body,
   grid-row: 1 / -1;
 }
 
+/* A hidden sidebar stays in the page: dialogs opened from it still have to
+   show. Below 900px the sidebars stack under the view and always show. */
+@media (min-width: 901px) {
+  .app.collapsed-left .sidebar-left,
+  .app.collapsed-right .sidebar-right {
+    visibility: hidden;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .app.collapsed-left .sidebar-left dialog,
+  .app.collapsed-right .sidebar-right dialog {
+    visibility: visible;
+  }
+}
+
+/* The tab on each sidebar's inner edge that hides and shows it. */
+.sidebar-toggle {
+  position: absolute;
+  top: calc(50% - 24px);
+  width: 16px;
+  height: 48px;
+  padding: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: var(--sidebar-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar-toggle:hover,
+.sidebar-toggle:focus-visible {
+  border-color: var(--accent);
+}
+
+.sidebar-toggle-left {
+  left: var(--sidebar-left-w, 320px);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+}
+
+.sidebar-toggle-right {
+  right: var(--sidebar-right-w, 380px);
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+}
+
+@media (max-width: 900px) {
+  .sidebar-toggle {
+    display: none;
+  }
+}
+
 /* Drag handles on the inner edge of each sidebar. */
 .sidebar-resizer {
   position: absolute;
@@ -3107,7 +3166,9 @@ input[type='color'] {
   width: 5.4rem;
 }
 
-.viewer:has(.sticker-bar) .viewer-banner {
+/* Not the notice, which sits at the bottom: given a top as well it would stretch
+   over the whole view and take its clicks. */
+.viewer:has(.sticker-bar) .viewer-banner:not(.viewer-notice) {
   top: 14.25rem;
 }
 

@@ -1,10 +1,11 @@
 import { bedTabLabel } from './lib/bedTab'
+import { sanitizeCollapsedSidebars, SIDEBARS_SHOWN, type CollapsedSidebars } from './lib/sidebars'
 import { brushSizeAfterWheel } from './lib/stickerBrush'
 import { buildDirectionForStore } from './hooks/useStickerCheck'
 import { useUnusedFilaments } from './hooks/useFilamentUsage'
 import { resolveObjectFilament } from './lib/objectFilament'
 import { defaultStickerSize } from './lib/loadModelGeometry'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import * as THREE from 'three'
 import { AlphaNotice, type WelcomeChoice } from './components/AlphaNotice'
@@ -27,10 +28,10 @@ import { useBugReportHref } from './components/useBugReportHref'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { isTextEntry } from './components/keyTargets'
-import { IS_MAC, matchMenuKey } from './lib/shortcuts'
+import { IS_MAC, matchMenuKey, shortcut } from './lib/shortcuts'
 import { StickerBar } from './components/StickerBar'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
-import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
+import { COLLAPSED_SIDEBARS_KEY, SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
 import { openModelOrProject } from './components/appActions'
 import { useDesktopFiles } from './hooks/useDesktopFiles'
@@ -81,9 +82,30 @@ function loadSidebarWidths(): Record<Side, number> {
   return { ...SIDEBAR_DEFAULTS }
 }
 
-/** Sidebar widths, resizable by dragging (or arrow keys on) the handles. */
+function loadCollapsedSidebars(): CollapsedSidebars {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(COLLAPSED_SIDEBARS_KEY) ?? 'null')
+    return sanitizeCollapsedSidebars(raw) ?? SIDEBARS_SHOWN
+  } catch {
+    return SIDEBARS_SHOWN
+  }
+}
+
+/**
+ * Sidebar widths, resizable by dragging (or arrow keys on) the handles, and
+ * which sidebars are hidden. A hidden one keeps its width for when it returns.
+ */
 function useSidebarWidths() {
   const [widths, setWidths] = useState(loadSidebarWidths)
+  const [collapsed, setCollapsed] = useState(loadCollapsedSidebars)
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSED_SIDEBARS_KEY, JSON.stringify(collapsed))
+    } catch {
+      // Storage may be unavailable (private mode); it just won't be remembered.
+    }
+  }, [collapsed])
+  const toggle = useCallback((side: Side) => setCollapsed((c) => ({ ...c, [side]: !c[side] })), [])
   useEffect(() => {
     try {
       localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(widths))
@@ -94,13 +116,14 @@ function useSidebarWidths() {
 
   const setWidth = useCallback((side: Side, w: number) => {
     setWidths((cur) => {
-      const other = side === 'left' ? cur.right : cur.left
+      const otherSide = side === 'left' ? 'right' : 'left'
+      const other = collapsed[otherSide] ? 0 : cur[otherSide]
       // Leave the 3D view some room.
       const room = window.innerWidth - other - VIEWER_MIN
       const next = clampSidebar(Math.min(w, Math.max(SIDEBAR_MIN, room)))
       return next === cur[side] ? cur : { ...cur, [side]: next }
     })
-  }, [])
+  }, [collapsed])
 
   const startDrag = useCallback(
     (side: Side) => (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -147,7 +170,7 @@ function useSidebarWidths() {
 
   const reset = useCallback((side: Side) => setWidth(side, SIDEBAR_DEFAULTS[side]), [setWidth])
 
-  return { widths, startDrag, onHandleKey, reset }
+  return { widths, startDrag, onHandleKey, reset, collapsed, toggle }
 }
 
 /** Arrow key → direction across the sticker: [right, up]. */
@@ -489,7 +512,7 @@ export default function App() {
     objectFilament: resolveObjectFilament(store.filaments, store.baseFilamentId),
     print: mixPrint,
   })
-  const bugReportHref = useBugReportHref(store, unusedFilaments.length)
+  const bugReportHref = useBugReportHref(store, unusedFilaments.length, sidebars.collapsed)
   const asPrinted = useMemo(
     () => (printPreview ? { nozzleMm: store.nozzleMm, layerHeightMm: build.layerHeightMm } : null),
     [printPreview, store.nozzleMm, build.layerHeightMm],
@@ -531,14 +554,17 @@ export default function App() {
     [store, placeImage],
   )
 
+  // The tour points into both sidebars, so they show while it runs.
+  const collapsed = tourOpen ? SIDEBARS_SHOWN : sidebars.collapsed
+
   return (
     <div
-      className="app"
+      className={`app${collapsed.left ? ' collapsed-left' : ''}${collapsed.right ? ' collapsed-right' : ''}`}
       ref={dropRef}
       style={
         {
-          '--sidebar-left-w': `${sidebars.widths.left}px`,
-          '--sidebar-right-w': `${sidebars.widths.right}px`,
+          '--sidebar-left-w': `${collapsed.left ? 0 : sidebars.widths.left}px`,
+          '--sidebar-right-w': `${collapsed.right ? 0 : sidebars.widths.right}px`,
         } as CSSProperties
       }
       onDragOver={(e) => {
@@ -603,7 +629,7 @@ export default function App() {
         onDeselect={() => store.setSelectedStickerId(null)}
         onGeometry={onGeometry}
         onDemo={startDemo}
-        onModelNotice={store.setStatus}
+        onModelNotice={store.notify}
         theme={theme.theme}
         modelScale={store.modelScale}
         bed={
@@ -650,6 +676,8 @@ export default function App() {
               onOpenStickers={setStickerWindow}
               onStickerSettings={showStickerSettings}
               onReportBug={() => setReportOpen(true)}
+              collapsedSidebars={sidebars.collapsed}
+              onToggleSidebar={sidebars.toggle}
             />
             {store.selectedSticker && !store.placeMode && !store.repositionId && (
               <StickerBar store={store} sticker={store.selectedSticker} geometry={geometry} />
@@ -781,23 +809,42 @@ export default function App() {
           <Tour open={tourOpen} onClose={closeTour} />
         </LazyPart>
       )}
-      {(['left', 'right'] as const).map((side) => (
-        <div
-          key={side}
-          className={`sidebar-resizer sidebar-resizer-${side}`}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={`Resize ${side} sidebar`}
-          aria-valuemin={SIDEBAR_MIN}
-          aria-valuemax={SIDEBAR_MAX}
-          aria-valuenow={sidebars.widths[side]}
-          tabIndex={0}
-          title="Drag to resize · double-click to reset"
-          onPointerDown={sidebars.startDrag(side)}
-          onKeyDown={sidebars.onHandleKey(side)}
-          onDoubleClick={() => sidebars.reset(side)}
-        />
-      ))}
+      {(['left', 'right'] as const).map((side) => {
+        const hidden = collapsed[side]
+        const label = `${hidden ? 'Show' : 'Hide'} ${side} sidebar`
+        // The arrow points the way the sidebar's edge will move.
+        const arrow = (side === 'left') === hidden ? '›' : '‹'
+        return (
+          <Fragment key={side}>
+            {!hidden && (
+              <div
+                className={`sidebar-resizer sidebar-resizer-${side}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={`Resize ${side} sidebar`}
+                aria-valuemin={SIDEBAR_MIN}
+                aria-valuemax={SIDEBAR_MAX}
+                aria-valuenow={sidebars.widths[side]}
+                tabIndex={0}
+                title="Drag to resize · double-click to reset"
+                onPointerDown={sidebars.startDrag(side)}
+                onKeyDown={sidebars.onHandleKey(side)}
+                onDoubleClick={() => sidebars.reset(side)}
+              />
+            )}
+            <button
+              type="button"
+              className={`sidebar-toggle sidebar-toggle-${side}`}
+              aria-label={label}
+              aria-expanded={!hidden}
+              title={`${label} (${shortcut(side === 'left' ? 'leftSidebar' : 'rightSidebar')})`}
+              onClick={() => sidebars.toggle(side)}
+            >
+              {arrow}
+            </button>
+          </Fragment>
+        )
+      })}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CollapsedSidebars } from '../lib/sidebars'
 import { FILAMENT_FILE_ACCEPT } from '../lib/filamentLibrary'
 import { groupCandidates, stickerRows } from '../lib/stickerGroups'
 import { ImportClashDialog } from './sidebar/ImportClashDialog'
@@ -76,6 +77,8 @@ export function AppMenu({
   onOpenStickers,
   onStickerSettings,
   onReportBug,
+  collapsedSidebars,
+  onToggleSidebar,
 }: {
   store: AppStore
   fullColor: boolean
@@ -99,6 +102,8 @@ export function AppMenu({
   /** Open the selected sticker's Color or Settings view. */
   onStickerSettings: (kind: StickerSettings) => void
   onReportBug: () => void
+  collapsedSidebars: CollapsedSidebars
+  onToggleSidebar: (side: 'left' | 'right') => void
 }) {
   const hiddenSlicers = useHiddenSlicers()
   const modelInput = useRef<HTMLInputElement>(null)
@@ -121,13 +126,13 @@ export function AppMenu({
         const { backup, info } = readSettingsFile(new Uint8Array(buffer))
         const groups = describeRestore(readSettings(localStorage), backup)
         if (!groups.length) {
-          store.setStatus(`${file.name} has no settings to restore`)
+          store.notify(`${file.name} has no settings to restore`)
           return
         }
         setRestore({ backup, info, groups, fileName: file.name })
       })
       .catch((err: unknown) => {
-        store.setStatus(`Couldn't restore settings: ${err instanceof Error ? err.message : String(err)}`)
+        store.notify(`Couldn't restore settings: ${err instanceof Error ? err.message : String(err)}`)
       })
   }
 
@@ -187,7 +192,7 @@ export function AppMenu({
                   label: 'Clear recent projects',
                   title: 'Empty this list and delete the copies kept in this browser',
                   onSelect: () =>
-                    void clearRecentProjects().catch(() => store.setStatus('Couldn’t clear the recent projects')),
+                    void clearRecentProjects().catch(() => store.notify('Couldn’t clear the recent projects')),
                 },
               ]
             : [{ kind: 'action', label: 'No recent projects yet', disabled: true, onSelect: () => {} }],
@@ -294,6 +299,25 @@ export function AppMenu({
           checked: printPreview,
           title: 'Show the stickers as your nozzle and layer height are likely to print them',
           onSelect: () => onPrintPreviewChange(!printPreview),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'check',
+          label: 'Left sidebar',
+          shortcut: shortcut('leftSidebar'),
+          command: 'leftSidebar',
+          checked: !collapsedSidebars.left,
+          title: 'Show or hide the model, printer and filament panels',
+          onSelect: () => onToggleSidebar('left'),
+        },
+        {
+          kind: 'check',
+          label: 'Right sidebar',
+          shortcut: shortcut('rightSidebar'),
+          command: 'rightSidebar',
+          checked: !collapsedSidebars.right,
+          title: 'Show or hide the sticker list',
+          onSelect: () => onToggleSidebar('right'),
         },
         { kind: 'separator' },
         { kind: 'heading', label: 'Theme' },

@@ -70,7 +70,7 @@ export function useMyFilamentFiles(store: AppStore) {
         )
         store.setStatus(`Exported ${entry.name} as an OpenPrintTag file`)
       } catch (err) {
-        store.setStatus(err instanceof Error ? err.message : `Could not export ${entry.name}`)
+        store.notify(err instanceof Error ? err.message : `Could not export ${entry.name}`)
       }
     },
     importFile: (file: File) => {
@@ -84,7 +84,7 @@ export function useMyFilamentFiles(store: AppStore) {
           else finishImport(pending)
         })
         .catch((err: unknown) =>
-          store.setStatus(`${file.name}: ${err instanceof Error ? err.message : 'could not import it'}`),
+          store.notify(`${file.name}: ${err instanceof Error ? err.message : 'could not import it'}`),
         )
     },
     clashDialog: {

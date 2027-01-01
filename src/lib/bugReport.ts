@@ -38,6 +38,8 @@ export interface BugReportInfo {
   hiddenSlicers?: readonly string[]
   /** False when the sticker bar's Auto align is off. */
   autoAlign?: boolean
+  /** Sidebars the user has hidden. */
+  hiddenSidebars?: { left: boolean; right: boolean }
   location: string
 }
 
@@ -53,6 +55,9 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
     ...(info.autoAlign === false ? ['Auto align: off'] : []),
+    ...(info.hiddenSidebars?.left || info.hiddenSidebars?.right
+      ? [`Hidden sidebars: ${(['left', 'right'] as const).filter((s) => info.hiddenSidebars?.[s]).join(', ')}`]
+      : []),
     ...(info.hiddenSlicers?.length ? [`Hidden slicers: ${info.hiddenSlicers.join(', ')}`] : []),
     ...(info.slicerTarget !== 'prusa'
       ? [

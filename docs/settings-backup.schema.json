@@ -34,11 +34,11 @@
             "light",
             "dark"
           ],
-          "description": "View \u203a Theme: system (Auto), light or dark."
+          "description": "View › Theme: system (Auto), light or dark."
         },
         "googleFonts": {
           "type": "boolean",
-          "description": "Preferences \u203a Allow Google Fonts."
+          "description": "Preferences › Allow Google Fonts."
         },
         "hiddenSlicers": {
           "type": "array",
@@ -52,7 +52,7 @@
           },
           "uniqueItems": true,
           "maxItems": 3,
-          "description": "Slicers unticked under Preferences \u203a Slicers. Never all of them."
+          "description": "Slicers unticked under Preferences › Slicers. Never all of them."
         },
         "stampGrouping": {
           "enum": [
@@ -128,14 +128,6 @@
             0.6,
             0.8
           ]
-        },
-        "layerHeightMm": {
-          "type": "number",
-          "description": "Layer height. Since 2.1; missing = loading it keeps the current one."
-        },
-        "mixSublayers": {
-          "type": "boolean",
-          "description": "Sub-layers. Since 2.1; missing = loading it keeps the current choice."
         },
         "layerHeightMm": {
           "type": "number",
@@ -274,11 +266,184 @@
               "type": "boolean"
             }
           }
+        },
+        "collapsedSidebars": {
+          "type": "object",
+          "required": [
+            "left",
+            "right"
+          ],
+          "properties": {
+            "left": {
+              "type": "boolean"
+            },
+            "right": {
+              "type": "boolean"
+            }
+          },
+          "description": "Which sidebars are hidden. Since 3.1."
         }
       }
     }
   },
   "$defs": {
+    "settingsFields3_1": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "format",
+          "version",
+          "spoolmarkVersion",
+          "savedAt",
+          "preferences",
+          "printer",
+          "filaments",
+          "myFilaments",
+          "layout"
+        ]
+      },
+      "properties": {
+        "preferences": {
+          "propertyNames": {
+            "enum": [
+              "theme",
+              "googleFonts",
+              "hiddenSlicers",
+              "stampGrouping",
+              "autoAlign",
+              "tagReaderPort",
+              "imagePresets"
+            ]
+          },
+          "type": "object"
+        },
+        "printer": {
+          "propertyNames": {
+            "enum": [
+              "slicer",
+              "printers",
+              "filamentSetups",
+              "nozzleMm",
+              "layerHeightMm",
+              "mixSublayers",
+              "savedPrinters",
+              "customPrinters"
+            ]
+          },
+          "properties": {
+            "savedPrinters": {
+              "items": {
+                "propertyNames": {
+                  "enum": [
+                    "id",
+                    "name",
+                    "slicerTarget",
+                    "printerId",
+                    "filamentSetupId",
+                    "nozzleMm",
+                    "layerHeightMm",
+                    "mixSublayers"
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "customPrinters": {
+              "items": {
+                "propertyNames": {
+                  "enum": [
+                    "id",
+                    "name",
+                    "bed",
+                    "height",
+                    "filaments"
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "filaments": {
+          "propertyNames": {
+            "enum": [
+              "loaded",
+              "objectFilamentId",
+              "confirmed"
+            ]
+          },
+          "properties": {
+            "loaded": {
+              "items": {
+                "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "myFilaments": {
+          "items": {
+            "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+          },
+          "type": "array"
+        },
+        "layout": {
+          "propertyNames": {
+            "enum": [
+              "panelWidths",
+              "collapsedSidebars",
+              "openPanels",
+              "viewControlsHidden",
+              "keepAllFilaments",
+              "seen"
+            ]
+          },
+          "properties": {
+            "panelWidths": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  }
+                }
+              ]
+            },
+            "seen": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "welcome",
+                  "mobileNotice",
+                  "setup",
+                  "tour"
+                ]
+              }
+            },
+            "collapsedSidebars": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              }
+            }
+          },
+          "type": "object"
+        }
+      }
+    },
     "savedPrinter": {
       "type": "object",
       "required": [
@@ -1189,6 +1354,22 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "const": "3.1"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/settingsFields3_1"
+      }
+    },
     {
       "if": {
         "type": "object",
