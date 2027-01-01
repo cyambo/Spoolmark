@@ -24,6 +24,8 @@ import {
 } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
+  // Close to the time limit on CI's software-rendered browser.
+  test.slow()
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
@@ -981,6 +983,8 @@ test('File › Export… downloads the 3MF', async ({ page }) => {
 })
 
 test('Orientation in the Model panel turns the print and goes back', async ({ page }) => {
+  // Close to the time limit on CI's software-rendered browser.
+  test.slow()
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
