@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface.
 - **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**. [#297]
 - The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1).
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]

@@ -52,6 +52,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 0.1 mm (Shift: 0.5 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
+  { keys: ['Drag a corner handle'], what: 'Resize the selected sticker' },
+  { keys: ['Drag the round knob'], what: 'Rotate the selected sticker (Shift: 15° steps)' },
   { keys: [`${MOD}+←`, `${MOD}+→`], what: 'Turn the selected sticker 1° (with Shift: 5°)' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
@@ -477,6 +479,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Drag the selected sticker across the model to move it: a see-through copy shows where it
             will land, and the sticker is hidden from its old spot while it does. Let go off the model, or press <kbd>Esc</kbd>, to leave it where it was. Drag
             anywhere else still turns the view.
+          </li>
+          <li>
+            The selected sticker is outlined on the model. Drag a corner handle to resize it,
+            keeping its shape, or the round knob above it to rotate it (hold <kbd>Shift</kbd> for
+            15° steps). <kbd>Esc</kbd> during a drag puts it back. The outline is dashed, and a
+            handle faint, where the sticker runs round the back. Hidden and locked stickers have no
+            handles, and neither does any sticker while you place or move one.
           </li>
           <li>
             A selected sticker has a bar under the menus with its preview, its name on a tab

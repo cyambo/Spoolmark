@@ -589,6 +589,7 @@ export default function App() {
         pendingImage={store.pendingImage}
         repositioning={!!store.repositionId}
         onDropSticker={store.dropSticker}
+        handleEdits={{ onStart: store.checkpointHistory, onChange: store.updateSticker }}
         onMoveSticker={store.beginRepositionSticker}
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
