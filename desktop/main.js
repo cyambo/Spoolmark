@@ -142,9 +142,11 @@ function showMenus(event, menus) {
     // As a user gesture, so Open… may show the page's file picker.
     void wc.executeJavaScript(`window.spoolmarkMenuCommand?.(${JSON.stringify(id)})`, true)
   }
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate(menuTemplate(menus, { mac, dev: !app.isPackaged, run })),
-  )
+  const build = () =>
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate(menuTemplate(menus, { mac, dev: !app.isPackaged, run, restore: build })),
+    )
+  build()
 }
 
 function start() {
