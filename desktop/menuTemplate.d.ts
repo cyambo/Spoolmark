@@ -17,5 +17,11 @@ export type TemplateItem = {
 
 export function menuTemplate(
   menus: DesktopMenu[],
-  options: { mac: boolean; dev: boolean; run: (id: string, fromKey: boolean) => void },
+  options: {
+    mac: boolean
+    dev: boolean
+    run: (id: string, fromKey: boolean) => void
+    /** Build the same menus again, undoing a tick Electron moved. */
+    restore: () => void
+  },
 ): TemplateItem[]

@@ -46,20 +46,34 @@ assert.equal(accelerator('⇧⌘Z'), 'Shift+Command+Z')
 assert.equal(accelerator('Ctrl+Y'), 'Control+Y')
 
 const run = () => {}
+const restore = () => {}
 const find = (t: TemplateItem[], label: string) =>
   t.flatMap((m) => m.submenu ?? []).find((i) => i.label === label)
 
-const win = menuTemplate(data, { mac: false, dev: false, run })
+const win = menuTemplate(data, { mac: false, dev: false, run, restore })
 assert.equal(find(win, 'Hide sticker')?.registerAccelerator, false, 'shown, never taken from the page')
 assert.equal(find(win, 'Save project')?.enabled, false)
 assert.deepEqual(win.map((m) => m.label), ['&File', '&Edit', '&Printer', '&Help'], 'Alt and the letter')
 assert.equal(find(win, 'Slicer')?.submenu?.[0].checked, true)
 
-const mac = menuTemplate(data, { mac: true, dev: false, run })
+const mac = menuTemplate(data, { mac: true, dev: false, run, restore })
 assert.equal(mac[1].label, 'File')
 assert.equal(find(mac, 'Hide sticker  (H)')?.accelerator, undefined, 'a bare key would eat typing')
 assert.equal(mac[0].role, 'appMenu')
 assert.ok(mac[0].submenu?.some((i) => i.label === 'Preferences…'))
 assert.ok(!mac[1].submenu?.some((i) => i.label === 'Preferences…'))
+
+// Electron ticks or unticks an item on its own when it is picked, so every pick
+// of one rebuilds the menus from what the page shows.
+const calls: string[] = []
+const picked = menuTemplate(data, {
+  mac: false,
+  dev: false,
+  run: (id) => calls.push(id),
+  restore: () => calls.push('restore'),
+})
+find(picked, 'Slicer')?.submenu?.[0].click?.()
+find(picked, 'Save project')?.click?.()
+assert.deepEqual(calls, ['printer:Slicer:Orca Slicer', 'restore', 'file:Save project'])
 
 console.log('desktopMenu tests passed')

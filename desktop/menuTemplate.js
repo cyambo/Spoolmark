@@ -22,11 +22,11 @@ function shortcutProps(label, mac) {
   return mac ? { accelerator: key } : { accelerator: key, registerAccelerator: false }
 }
 
-function toItem(item, mac, run) {
+function toItem(item, mac, run, restore) {
   if (item.kind === 'separator') return { type: 'separator' }
   if (item.kind === 'heading') return { label: item.label, enabled: false }
   if (item.kind === 'submenu') {
-    return { label: item.label, submenu: item.items.map((i) => toItem(i, mac, run)) }
+    return { label: item.label, submenu: item.items.map((i) => toItem(i, mac, run, restore)) }
   }
   // macOS shows no key it wouldn't also take, so a bare one goes in the label.
   const bare = mac && item.shortcut && !accelerator(item.shortcut).includes('Command+')
@@ -39,7 +39,13 @@ function toItem(item, mac, run) {
     ...(item.kind === 'radio' ? { type: 'radio', checked: item.checked } : {}),
     ...(item.disabled ? { enabled: false } : {}),
     ...shortcutProps(item.shortcut, mac),
-    click: (_item, _window, event) => run(item.id, !!event?.triggeredByAccelerator),
+    click: (_item, _window, event) => {
+      run(item.id, !!event?.triggeredByAccelerator)
+      // Electron moves the tick itself, even when the pick changes nothing (it
+      // was already picked, or a dialog is open). Put back what the page shows;
+      // the page sends new menus if the pick did change something.
+      if (item.kind === 'check' || item.kind === 'radio') restore()
+    },
   }
 }
 
@@ -57,7 +63,7 @@ function accessKey({ id, label }) {
   return at < 0 ? label : `${label.slice(0, at)}&${label.slice(at)}`
 }
 
-export function menuTemplate(menus, { mac, dev, run }) {
+export function menuTemplate(menus, { mac, dev, run, restore }) {
   const preferences = menus
     .flatMap((m) => m.items)
     .find((i) => i.label === 'Preferences…')
@@ -65,7 +71,7 @@ export function menuTemplate(menus, { mac, dev, run }) {
     let items = menu.items
     // Mac apps keep Preferences under the app's own menu.
     if (mac) items = items.filter((i) => i !== preferences)
-    const submenu = items.map((i) => toItem(i, mac, run))
+    const submenu = items.map((i) => toItem(i, mac, run, restore))
     if (menu.id === 'file' && !mac) submenu.push({ type: 'separator' }, { role: 'quit' })
     if (menu.id === 'edit') submenu.push({ type: 'separator' }, ...clipboardItems(mac))
     if (menu.id === 'view') {
@@ -80,7 +86,7 @@ export function menuTemplate(menus, { mac, dev, run }) {
       submenu: [
         { role: 'about' },
         { type: 'separator' },
-        ...(preferences ? [toItem(preferences, mac, run)] : []),
+        ...(preferences ? [toItem(preferences, mac, run, restore)] : []),
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
