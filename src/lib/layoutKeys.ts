@@ -5,6 +5,8 @@
  */
 /** Widths of the two sidebars: `{ left, right }` in px. */
 export const SIDEBAR_WIDTHS_KEY = 'spoolmark.sidebarWidths'
+/** Which sidebars are hidden: `{ left, right }` booleans. */
+export const COLLAPSED_SIDEBARS_KEY = 'spoolmark.collapsedSidebars'
 /** Open or folded panels and "More" sections: `{ [id]: boolean }`. */
 export const OPEN_SECTIONS_KEY = 'spoolmark.openSections'
 /** "0" once the view controls hint over the 3D view is opened, "1" once closed again; collapsed until then. */

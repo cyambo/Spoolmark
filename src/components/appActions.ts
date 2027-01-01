@@ -59,7 +59,7 @@ export function backUpSettings(store: AppStore) {
     downloadBlob(new Blob([json], { type: SETTINGS_MIME }), name)
     store.setStatus(`Settings backed up (${name})`)
   } catch (err) {
-    store.setStatus(`Couldn't back up settings: ${err instanceof Error ? err.message : String(err)}`)
+    store.notify(`Couldn't back up settings: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 

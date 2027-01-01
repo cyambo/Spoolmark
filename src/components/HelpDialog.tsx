@@ -77,6 +77,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
   { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour; deselect the sticker' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
+  { keys: ['1', '2'], what: 'Hide / show the left or right sidebar' },
   { keys: ['?'], what: 'Open this help' },
   ...Object.keys(MENU_LETTERS).map((id) => ({
     keys: [menuKeyLabel(id, IS_MAC)],
@@ -359,6 +360,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
+            The arrow tab on that edge hides the sidebar and brings it back, as do{' '}
+            <strong>Left sidebar</strong> and <strong>Right sidebar</strong> in the{' '}
+            <strong>View</strong> menu.
           </li>
           <li>
             <strong>Theme</strong>, in the <strong>View</strong> menu, switches between light and dark.{' '}

@@ -6,7 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**.
+- **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**. [#297]
+- The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1).
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]
 - **Show logs…** in the **Help** menu lists every status message since you opened Spoolmark, and replaces **System…**. [#293]
 - **View › Standard** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it. [#286]
@@ -27,6 +28,14 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Slicer for this export** in the **Export…** window downloads a 3MF for another slicer without changing the project.
 - **Project fonts**: save font files in the project and pick them for text stickers after reopening it. Project files are now format 1.3. [#263]
 - The Google Fonts box searches every family, not only a few popular ones, and accepts a name typed in any case. [#263]
+
+### Fixed
+
+- A model file that can't be read no longer replaces the open model, or the session autosave keeps.
+- Model errors, mesh repair notes, what a 3MF import left out, and failed settings restores now show over the 3D view, not only in **Show logs…**.
+- A mix's percentages always add up to 100.
+- "Open a model first" goes away once a model is open.
+- A message over the 3D view no longer stretches across it, blocking clicks, while a sticker is selected.
 
 ### Changed
 
@@ -364,3 +373,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#255]: https://github.com/cyambo/spoolmark/pull/255
 [#289]: https://github.com/cyambo/Spoolmark/pull/289
 [#291]: https://github.com/cyambo/Spoolmark/pull/291
+[#297]: https://github.com/cyambo/Spoolmark/pull/297

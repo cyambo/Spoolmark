@@ -62,6 +62,8 @@ assert.match(diag, /Google Fonts: on/)
 assert.match(bugReportDiagnostics({ ...info, googleFonts: false }), /Google Fonts: off/)
 assert.match(bugReportDiagnostics({ ...info, autoAlign: false }), /Auto align: off/)
 assert.doesNotMatch(bugReportDiagnostics({ ...info, autoAlign: true }), /Auto align/)
+assert.match(bugReportDiagnostics({ ...info, hiddenSidebars: { left: false, right: true } }), /Hidden sidebars: right/)
+assert.doesNotMatch(bugReportDiagnostics({ ...info, hiddenSidebars: { left: false, right: false } }), /sidebars/)
 assert.match(diag, /Web Serial: yes/)
 
 // Hidden slicers only when there are some.

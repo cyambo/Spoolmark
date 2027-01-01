@@ -304,7 +304,7 @@ test('Back up all settings, then Restore settings… puts them back', async ({ p
   const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'))
   expect(backup).toMatchObject({
     format: 'spoolmark-settings',
-    version: '3.0',
+    version: '3.1',
     preferences: { theme: 'dark', googleFonts: false },
     printer: { slicer: 'orca' },
     layout: { seen: { setup: true, tour: true } },

@@ -28,7 +28,7 @@ export function StickerWindows({
           onClose()
           return store
             .beginPlaceTextSticker(text, css, filamentId)
-            .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Text failed'))
+            .catch((err) => store.notify(err instanceof Error ? err.message : 'Text failed'))
         }}
       />
     </Window>
