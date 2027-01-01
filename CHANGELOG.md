@@ -27,7 +27,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- The 3D view redraws only when something changes, so an idle window no longer keeps the processor busy.
+- The 3D view redraws only when something changes, so an idle window no longer keeps the processor busy. [#289]
 - The **View** menu is now right after **Edit**, before **Stickers**.
 - New stickers are **Flush** instead of **On top**. Saved projects keep each sticker's setting. [#280]
 - Text stickers can be printed in a filament you pick in the text form. With **Match color** instead, **Prints as** shows what the color you chose comes out as. [#279]
@@ -359,3 +359,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#284]: https://github.com/cyambo/Spoolmark/pull/284
 [#286]: https://github.com/cyambo/Spoolmark/pull/286
 [#255]: https://github.com/cyambo/spoolmark/pull/255
+[#289]: https://github.com/cyambo/Spoolmark/pull/289
