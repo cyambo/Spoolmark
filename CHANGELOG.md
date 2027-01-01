@@ -7,6 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]
+- **Show logs…** in the **Help** menu lists every status message since you opened Spoolmark, and replaces **System…**. [#293]
 - **View › Filament colors** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it. [#286]
 - Buttons for **Reset view** and the three view modes at the bottom of the 3D view, left of **Controls**. [#286]
 - A **Report a bug** button at the top right of the 3D view (or `B`) downloads a zip with a screenshot and, if you like, your project, to attach to the GitHub issue it opens. [#283]
@@ -63,7 +64,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Hide in view** and **Lock sticker** under the sticker list are gone: use **Hide** and **Lock** on the sticker's row. [#245]
 - Only the **Filaments** panel asks you to set up your filaments; the second note in the **Stickers** panel is gone. [#245]
 - The tour covers the current layout in shorter steps, with new ones for the menus, adjusting a sticker, and exporting and saving.
-- The Filaments, Printer and **Group stickers** windows and the sticker **Color** and **Edit** views have a **Cancel** button that undoes what you changed there. **Export…** and **System…** have one that closes them.
+- The Filaments, Printer and **Group stickers** windows and the sticker **Color** and **Edit** views have a **Cancel** button that undoes what you changed there. **Export…** has one that closes it.
 - A selected sticker's **Move**, **Duplicate**, **W** / **H** and rotation are in a bar under the menus. [#241] [#242]
 - **Delete** is on each sticker row; the **Delete sticker**, **Delete all** and **Clear all stickers** buttons are gone (**Clear all** is in the **Stickers** menu). [#241]
 - Sticker rows have **▲ ▼**, **Hide**, **Lock**, **Color** and **Edit**. Color settings, and Name, Surface, Height and Image, moved from under the list into the **Color** and **Edit** views, which take the main area. [#239] [#240]
@@ -107,7 +108,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - The demo's note no longer covers the logo, and the menus no longer cover the axis gizmo in a narrow window. On a phone, the note sits under the 3D view and the empty view's **or see a demo** button stays inside it.
 - **Duplicate** puts the copy beside the sticker instead of exactly on top of it, where it printed twice as thick.
 - Dropping an image with no model open no longer starts placing it.
-- Errors, such as a model that can't be read, show over the 3D view, not only in the System window.
+- Errors, such as a model that can't be read, show over the 3D view, not only in **Help › Show logs…**.
 - A dropped file Spoolmark can't open says so, and GIFs are refused as the file picker refuses them.
 - The container image serves its files with their proper types again, so the app loads from it.
 - White and gray filaments are no longer passed over for colors out of reach: a rounding error gave them a faint yellow hue, which counted against them for blues and reds.
@@ -124,7 +125,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Changed
 
 - The Filaments panel holds the object filament, the filament list and **Add filament…**. Scanning, My filaments, FilamentColors and Suggest are in that window or the **Filaments** menu; **Manage My filaments…** moved there from the View menu.
-- The **System** panel is gone. **System…** in the **Help** menu opens its status message, **Reset Spoolmark**, links and version; the theme is in the **View** menu. [#234]
+- The **System** panel is gone. **Show logs…** in the **Help** menu has its status messages; the theme is in the **View** menu. [#234]
 - The File menu starts with **New project…**, **Open project…** and **Save project**, together. [#229]
 - The Model panel holds only the file name, size and scale. Open model, Save project, Open project and New project are in the File menu, Examples in the Help menu and Reset view in the View menu. [#229] [#230]
 

@@ -591,43 +591,65 @@ body.resizing-sidebar {
   text-decoration: none;
 }
 
-/* Help › System… */
-.system-dialog {
-  width: min(420px, calc(100vw - 2rem));
+/* Help › Show logs… */
+.logs-dialog {
+  width: min(520px, calc(100vw - 2rem));
 }
 
 /* Two classes: the shared dialog body (centered) comes later in this file. */
-.import-dialog-body.system-body {
+.import-dialog-body.logs-body {
   justify-items: stretch;
   text-align: left;
 }
 
-.system-head {
+.logs-head {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.system-head h2 {
+.logs-head h2 {
   margin: 0;
   margin-right: auto;
 }
 
-.system-legal {
+.logs-list {
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(28, 25, 21, 0.92);
+  color: #f4efe6;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.logs-entry {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.logs-entry + .logs-entry {
+  margin-top: 0.35rem;
+}
+
+.logs-entry time {
+  flex: none;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.logs-entry p {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.72rem;
-  line-height: 1.4;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.system-legal a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.system-legal a:hover {
-  color: var(--accent-deep);
+/* The list is already the dark box the status line draws elsewhere. */
+.logs-entry p.status {
+  padding: 0;
+  background: none;
+  font-size: inherit;
 }
 
 .meta {
