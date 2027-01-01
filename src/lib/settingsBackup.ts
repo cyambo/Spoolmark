@@ -28,6 +28,7 @@ import {
   type SetupChoice,
   type StampGrouping,
 } from '../hooks/appSettingsStorage'
+import { sanitizeCollapsedSidebars, SIDEBARS_SHOWN, type CollapsedSidebars } from './sidebars.ts'
 import { isSlicerTarget, SLICER_NAMES, SLICER_TARGETS, type Filament, type SlicerTarget } from '../types'
 import { CUSTOM_PRINTERS_KEY, customPrinterProfile, loadCustomPrinters, sanitizeCustomPrinters, type CustomPrinter } from './customPrinters'
 import {
@@ -35,6 +36,7 @@ import {
   MOBILE_NOTICE_SEEN_KEY,
   OPEN_SECTIONS_KEY,
   SIDEBAR_WIDTHS_KEY,
+  COLLAPSED_SIDEBARS_KEY,
   VIEW_HINT_HIDDEN_KEY,
   WELCOME_SEEN_KEY,
 } from './layoutKeys'
@@ -87,7 +89,7 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '3.0'
+export const SETTINGS_VERSION = '3.1'
 const SETTINGS_MAJOR = 3
 
 export const SETTINGS_MIME = 'application/json'
@@ -144,6 +146,8 @@ export type SeenNotices = { welcome: boolean; mobileNotice: boolean; setup: bool
 export type BackupLayout = {
   /** Sidebar widths in px; null = the defaults. */
   panelWidths: { left: number; right: number } | null
+  /** Which sidebars are hidden. */
+  collapsedSidebars: CollapsedSidebars
   /** Open (true) or folded (false) panels and "More" sections, by id. */
   openPanels: Record<string, boolean>
   viewControlsHidden: boolean
@@ -207,6 +211,7 @@ export const BACKED_UP_KEYS: readonly string[] = [
   FILAMENTS_CONFIRMED_KEY,
   MY_FILAMENTS_KEY,
   SIDEBAR_WIDTHS_KEY,
+  COLLAPSED_SIDEBARS_KEY,
   OPEN_SECTIONS_KEY,
   VIEW_HINT_HIDDEN_KEY,
   KEEP_ALL_FILAMENTS_KEY,
@@ -247,6 +252,8 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
     myFilaments: loadMyFilaments(storage),
     layout: {
       panelWidths: parseJson(storage.getItem(SIDEBAR_WIDTHS_KEY), sanitizeWidths),
+      collapsedSidebars:
+        parseJson(storage.getItem(COLLAPSED_SIDEBARS_KEY), sanitizeCollapsedSidebars) ?? { ...SIDEBARS_SHOWN },
       openPanels: parseJson(storage.getItem(OPEN_SECTIONS_KEY), sanitizeOpenPanels) ?? {},
       // Collapsed unless the user opened it (the key is '0'), as the Controls box starts.
       viewControlsHidden: storage.getItem(VIEW_HINT_HIDDEN_KEY) !== '0',
@@ -400,6 +407,8 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
     const l: NonNullable<SettingsBackup['layout']> = {}
     if (layout.panelWidths === null) l.panelWidths = null
     else if (sanitizeWidths(layout.panelWidths)) l.panelWidths = sanitizeWidths(layout.panelWidths)
+    const collapsed = sanitizeCollapsedSidebars(layout.collapsedSidebars)
+    if (collapsed) l.collapsedSidebars = collapsed
     const open = sanitizeOpenPanels(layout.openPanels)
     if (open) l.openPanels = open
     if (typeof layout.viewControlsHidden === 'boolean') l.viewControlsHidden = layout.viewControlsHidden
@@ -565,6 +574,11 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
       const w = (v: BackupLayout['panelWidths']) => (v ? `${v.left} and ${v.right} px` : 'the defaults')
       c.push(`Sidebar widths: ${w(a.panelWidths)} → ${w(b.panelWidths)}`)
     }
+    if (b.collapsedSidebars && !sameJson(a.collapsedSidebars, b.collapsedSidebars)) {
+      const shown = (v: CollapsedSidebars) =>
+        v.left && v.right ? 'both hidden' : v.left ? 'left hidden' : v.right ? 'right hidden' : 'both shown'
+      c.push(`Sidebars: ${shown(a.collapsedSidebars)} → ${shown(b.collapsedSidebars)}`)
+    }
     if (b.openPanels) {
       const ids = new Set([...Object.keys(a.openPanels), ...Object.keys(b.openPanels)])
       const n = [...ids].filter((id) => id in b.openPanels! && a.openPanels[id] !== b.openPanels![id]).length
@@ -646,6 +660,7 @@ export function applyBrowserLayout(l: NonNullable<SettingsBackup['layout']>, sto
   if (l.panelWidths !== undefined) {
     writeItem(storage, SIDEBAR_WIDTHS_KEY, l.panelWidths ? JSON.stringify(l.panelWidths) : null)
   }
+  if (l.collapsedSidebars) writeItem(storage, COLLAPSED_SIDEBARS_KEY, JSON.stringify(l.collapsedSidebars))
   if (l.openPanels) writeItem(storage, OPEN_SECTIONS_KEY, JSON.stringify(l.openPanels))
   if (l.viewControlsHidden !== undefined) writeItem(storage, VIEW_HINT_HIDDEN_KEY, l.viewControlsHidden ? '1' : '0')
   if (l.keepAllFilaments !== undefined) writeItem(storage, KEEP_ALL_FILAMENTS_KEY, l.keepAllFilaments)

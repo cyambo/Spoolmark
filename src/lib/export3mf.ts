@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mixPercents } from './mixPercent'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { BbsSlicer, Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
@@ -140,13 +141,13 @@ function mixSlotName(mix: FilamentMix, filaments: Filament[]): string {
     const f = filaments[mix.components[0].filamentIndex]
     return f?.name ?? `Filament ${mix.components[0].filamentIndex + 1}`
   }
+  const percents = mixPercents(mix.components.map((c) => c.ratio))
   return (
     'Mix ' +
     mix.components
-      .map((c) => {
+      .map((c, i) => {
         const f = filaments[c.filamentIndex]
-        const pct = Math.round(c.ratio * 100)
-        return `${f?.name ?? c.filamentIndex + 1} ${pct}%`
+        return `${f?.name ?? c.filamentIndex + 1} ${percents[i]}%`
       })
       .join(' + ')
   )

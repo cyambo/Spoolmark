@@ -409,7 +409,7 @@ function HeightSection({
           if (file) {
             void store
               .setStickerReliefMap(sticker.id, file)
-              .catch((err) => store.setStatus(err instanceof Error ? err.message : 'Could not read the map'))
+              .catch((err) => store.notify(err instanceof Error ? err.message : 'Could not read the map'))
           }
           e.target.value = ''
         }}
@@ -783,7 +783,7 @@ function ImageSection({
   const replaceInput = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState(false)
   const report = (fallback: string) => (err: unknown) =>
-    store.setStatus(err instanceof Error ? err.message : fallback)
+    store.notify(err instanceof Error ? err.message : fallback)
   const isText = !!sticker.text
   return (
     <>

@@ -21,6 +21,7 @@ import {
   confirmProjectName,
   openStickerSettings,
   closeStickerSettings,
+  CHECKER,
 } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
@@ -1096,4 +1097,46 @@ test('keys open the menus and run their commands', async ({ page }) => {
 
   await page.keyboard.press('t')
   await expect(page.getByRole('dialog', { name: 'Add text sticker' })).toBeVisible()
+})
+
+test('sidebars hide, stay hidden after a reload, and their dialogs still show', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  const left = page.locator('.sidebar-left')
+  const right = page.locator('.sidebar-right')
+  const viewWidth = async () => (await page.locator('.viewer').boundingBox())!.width
+  const before = await viewWidth()
+
+  await page.getByRole('button', { name: 'Hide left sidebar' }).click()
+  await page.keyboard.press('2')
+  await expect(left).toBeHidden()
+  await expect(right).toBeHidden()
+  expect(await viewWidth()).toBeGreaterThan(before + 500)
+
+  // Choose colors lives in the hidden left sidebar and must still open.
+  await page.locator('.menubar ~ input[type=file][accept^="image/png"], .menubar input[type=file][accept^="image/png"]').first().setInputFiles(CHECKER)
+  await expect(page.getByRole('button', { name: 'Place sticker' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Show left sidebar' })).toBeVisible()
+  await expect(left).toBeHidden()
+  await page.keyboard.press('1')
+  await expect(left).toBeVisible()
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
+  await expect(right).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a model file that cannot be read leaves the open one, and says why', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles({
+    name: 'download.stl',
+    mimeType: 'model/stl',
+    buffer: Buffer.from('<!doctype html><p>404 Not found</p>'.repeat(20)),
+  })
+  await expect(page.getByRole('alert')).toContainText(/Could not read download\.stl.*Kept the current model/)
+  await expect(page.locator('.sidebar-left .meta', { hasText: 'benchy' })).toBeVisible()
 })

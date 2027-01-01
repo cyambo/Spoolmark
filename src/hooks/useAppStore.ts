@@ -159,6 +159,8 @@ import {
 
 export type { StampGrouping }
 
+const OPEN_MODEL_FIRST = 'Open a model first, then add the image'
+
 export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   /** Waiting for a click on the face that goes on the bed. */
@@ -237,6 +239,8 @@ export function useAppStore() {
     setNotice({ id: ++noticeIdRef.current, text })
   }, [])
   const dismissNotice = useCallback(() => setNotice(null), [])
+  // "Open a model first" is answered once one is open, however it got there.
+  if (modelUrl && notice?.text === OPEN_MODEL_FIRST) setNotice(null)
   /**
    * An example's filaments, slicer and layer settings are loaded: the stored
    * ones stay the user's own, so closing the tab on an example can't lose them.
@@ -1039,17 +1043,16 @@ export function useAppStore() {
     async (file: File) => {
       const kind = detectModelKind(file.name)!
       const url = URL.createObjectURL(file)
-      // Swapping models deletes the stickers for good, so a file that can't be
-      // read is turned away while they are still there.
-      if (modelUrl && stickersRef.current.length) {
-        try {
-          ;(await loadModelGeometry(url, kind)).dispose()
-        } catch (err) {
-          URL.revokeObjectURL(url)
-          const why = err instanceof Error ? err.message : String(err)
-          notify(`Could not read ${file.name}: ${why}. Kept the current model.`)
-          return
-        }
+      // A file that can't be read is turned away before anything changes: it
+      // would replace the open model (and delete its stickers for good), and
+      // autosave would keep it in place of the last session.
+      try {
+        ;(await loadModelGeometry(url, kind)).dispose()
+      } catch (err) {
+        URL.revokeObjectURL(url)
+        const why = err instanceof Error ? err.message : String(err)
+        notify(`Could not read ${file.name}: ${why}.${modelUrl ? ' Kept the current model.' : ''}`)
+        return
       }
       if (modelUrl) URL.revokeObjectURL(modelUrl)
       let dataUrl: string | null = null
@@ -1098,7 +1101,7 @@ export function useAppStore() {
   const loadModel = useCallback(
     async (file: File) => {
       if (!isSupportedModelFile(file)) {
-        setStatus('Please choose an .stl, .obj or .3mf file')
+        notify('Please choose an .stl, .obj or .3mf file')
         return
       }
       if (modelUrl && stickersRef.current.length && !exampleOpenRef.current) {
@@ -1108,7 +1111,7 @@ export function useAppStore() {
       }
       await replaceModel(file)
     },
-    [modelUrl, replaceModel],
+    [modelUrl, replaceModel, notify],
   )
 
   const confirmModelReplace = useCallback(() => {
@@ -1820,7 +1823,7 @@ export function useAppStore() {
   const beginPlaceImageFile = useCallback(async (file: File) => {
     // The buttons are disabled with no model; drop and paste come here too.
     if (!modelUrl) {
-      notify('Open a model first, then add the image')
+      notify(OPEN_MODEL_FIRST)
       return
     }
     const dataUrl = await fileToStickerDataUrl(file)

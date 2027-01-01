@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { mixPercents } from '../../lib/mixPercent'
 import * as THREE from 'three'
 import type { AppStore } from '../../hooks/useAppStore'
 import { usePosterizedImage } from '../../hooks/usePosterizedImage'
@@ -172,8 +173,9 @@ export function PrintCheckPanel({
 
 function mixLabel(mix: FilamentMix, filaments: AppStore['filaments']): string {
   if (mix.isPure) return filaments[mix.components[0]!.filamentIndex]?.name ?? 'Filament'
+  const percents = mixPercents(mix.components.map((c) => c.ratio))
   return mix.components
-    .map((c) => `${filaments[c.filamentIndex]?.name ?? '?'} ${Math.round(c.ratio * 100)}%`)
+    .map((c, i) => `${filaments[c.filamentIndex]?.name ?? '?'} ${percents[i]}%`)
     .join(' + ')
 }
 

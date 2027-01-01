@@ -21,7 +21,7 @@ import {
   THEME_KEY,
 } from './preferences'
 import { SAVED_PRINTERS_KEY } from './savedPrinters'
-import { OPEN_SECTIONS_KEY, SIDEBAR_WIDTHS_KEY, WELCOME_SEEN_KEY } from './layoutKeys'
+import { COLLAPSED_SIDEBARS_KEY, OPEN_SECTIONS_KEY, SIDEBAR_WIDTHS_KEY, WELCOME_SEEN_KEY } from './layoutKeys'
 import { TOUR_SEEN_KEY } from './tourSeen'
 import { TAG_READER_PORT_KEY } from './tagScanner'
 import {
@@ -91,6 +91,7 @@ function setUpBrowser(): Storage {
     [TOUR_SEEN_KEY]: '1',
     [WELCOME_SEEN_KEY]: '1',
     [SIDEBAR_WIDTHS_KEY]: JSON.stringify({ left: 300, right: 420 }),
+    [COLLAPSED_SIDEBARS_KEY]: JSON.stringify({ left: true, right: false }),
     [OPEN_SECTIONS_KEY]: JSON.stringify({ system: true, export: false }),
     // Not a setting: the autosave key of another app on the same site.
     'other-app': 'x',
@@ -119,6 +120,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
   assert.deepEqual(settings.myFilaments.map((f) => f.name), ['White', 'Silk Gold'])
   assert.deepEqual(settings.layout, {
     panelWidths: { left: 300, right: 420 },
+    collapsedSidebars: { left: true, right: false },
     openPanels: { system: true, export: false },
     // Nothing stored: the Controls box starts collapsed.
     viewControlsHidden: true,
@@ -128,7 +130,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '3.0')
+  assert.equal(file.version, '3.1')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -152,6 +154,17 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
   assert.deepEqual(parseSettingsBackup(old).backup.printer, { nozzleMm: 0.6 })
   // A 3.0 file no longer holds it.
   assert.ok(!validate({ ...old, version: '3.0' }))
+}
+
+// A 3.0 backup has no hidden sidebars: restoring it leaves them as they are.
+{
+  const old = { format: SETTINGS_FORMAT, version: '3.0', layout: { viewControlsHidden: true } }
+  assert.ok(validate(old), errors())
+  assert.equal(parseSettingsBackup(old).backup.layout?.collapsedSidebars, undefined)
+  const layout = { collapsedSidebars: { left: true, right: true } }
+  const hidden = { format: SETTINGS_FORMAT, version: '3.0', layout }
+  assert.ok(!validate(hidden), 'hidden sidebars came in 3.1')
+  assert.ok(validate({ format: SETTINGS_FORMAT, version: '3.1', layout }), errors())
 }
 
 // The file name carries the local date.
@@ -278,6 +291,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.ok(prefs.includes('Image presets: none → Beach'), prefs.join('\n'))
   assert.deepEqual(groups[4]!.changes, [
     'Sidebar widths: the defaults → 300 and 420 px',
+    'Sidebars: both shown → left hidden',
     'Open and folded panels: different for 2 panels',
     'Welcome notice: not seen yet → seen',
     'Tour: not seen yet → seen',
