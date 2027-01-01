@@ -6,6 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **View › Filament colors** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it. [#286]
+- Buttons for **Reset view** and the three view modes at the bottom of the 3D view, left of **Controls**. [#286]
 - A **Report a bug** button at the top right of the 3D view (or `B`) downloads a zip with a screenshot and, if you like, your project, to attach to the GitHub issue it opens. [#283]
 - ⌘/Ctrl+← and → turn the selected sticker 1°, or 5° with Shift, also while you **Move** it. [#278]
 - **File name** in the **Export…** window names the downloaded 3MF or GLB. [#276]
@@ -26,6 +28,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Changed
 
 - The 3D view redraws only when something changes, so an idle window no longer keeps the processor busy.
+- The **View** menu is now right after **Edit**, before **Stickers**.
 - New stickers are **Flush** instead of **On top**. Saved projects keep each sticker's setting. [#280]
 - Text stickers can be printed in a filament you pick in the text form. With **Match color** instead, **Prints as** shows what the color you chose comes out as. [#279]
 - While you drag or **Move** a sticker, it's hidden from its old spot and only the see-through copy shows where it will go. [#274]
@@ -354,4 +357,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#282]: https://github.com/cyambo/Spoolmark/pull/282
 [#283]: https://github.com/cyambo/Spoolmark/pull/283
 [#284]: https://github.com/cyambo/Spoolmark/pull/284
+[#286]: https://github.com/cyambo/Spoolmark/pull/286
 [#255]: https://github.com/cyambo/spoolmark/pull/255

@@ -63,6 +63,7 @@ export function Viewer({
   restoredSession,
   theme = 'light',
   menu,
+  viewBar,
   onReportBug,
   modelScale = 1,
   bed = null,
@@ -126,6 +127,8 @@ export function Viewer({
   theme?: ResolvedTheme
   /** The File / Edit / View / Help menu pills, floating at the top left of the view. */
   menu?: ReactNode
+  /** Reset view and the view modes, left of Controls at the bottom right. */
+  viewBar?: ReactNode
   /** The Report a bug button at the top right. */
   onReportBug: () => void
   /** Model scale (1 = the file's size). */
@@ -273,7 +276,10 @@ export function Viewer({
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
-      <ViewControlsHint stickerMode={placeMode} />
+      <div className="viewer-bottom">
+        {viewBar}
+        <ViewControlsHint stickerMode={placeMode} />
+      </div>
       {menu && <div className="viewer-top">{menu}</div>}
       <button
         type="button"

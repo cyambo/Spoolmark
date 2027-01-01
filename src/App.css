@@ -3465,12 +3465,101 @@ details.trouble[open] summary {
 }
 
 /* Mouse / scroll controls, bottom right of the 3D view */
-.view-controls {
+/*
+ * Reset view, the view modes and Controls along the bottom right, right of the
+ * view cube. A narrow view wraps them upward.
+ */
+.viewer-bottom {
   position: absolute;
+  top: 5rem;
   right: 0.9rem;
   bottom: 0.9rem;
-  max-width: calc(100% - 160px);
-  max-height: calc(100% - 5rem);
+  /* Clear of the view cube's axes. */
+  left: 146px;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  pointer-events: none;
+}
+
+.viewer-bottom > * {
+  pointer-events: auto;
+}
+
+.view-pill {
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.15rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+
+.view-pill button {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+
+.view-pill-short {
+  display: none;
+}
+
+@container (max-width: 560px) {
+  .view-pill-long {
+    display: none;
+  }
+
+  .view-pill-short {
+    display: inline;
+  }
+
+  .view-pill button {
+    padding-inline: 0.5rem;
+  }
+
+  .view-controls.collapsed .view-controls-toggle {
+    padding-inline: 0.6rem;
+    gap: 0.35rem;
+  }
+}
+
+.view-pill button:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.view-pill button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.view-pill button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* No room for the pills (a phone): they would cover the demo button. */
+@container (max-width: 300px) {
+  .view-pill {
+    display: none;
+  }
+}
+
+.view-controls {
+  max-width: 100%;
+  max-height: 100%;
   overflow: auto;
   background: var(--panel);
   color: var(--ink);
@@ -3521,12 +3610,11 @@ details.trouble[open] summary {
   outline-offset: 2px;
 }
 
-/* A narrow view: the box takes its whole width, above the view cube. */
+/* A narrow view: the open box takes the whole width, above the view cube. */
 @media (max-width: 1150px) {
-  .view-controls:not(.collapsed) {
+  .viewer-bottom:has(.view-controls:not(.collapsed)) {
     bottom: 10.5rem;
-    max-width: calc(100% - 1.8rem);
-    max-height: calc(100% - 15rem);
+    left: 0.9rem;
   }
 }
 

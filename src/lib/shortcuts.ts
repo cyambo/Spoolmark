@@ -30,6 +30,7 @@ export type MenuCommand =
   | 'addImage'
   | 'addText'
   | 'resetView'
+  | 'filamentColors'
   | 'fullColor'
   | 'printPreview'
   | 'stickerColor'
@@ -47,8 +48,8 @@ export type MenuCommand =
 export const MENU_LETTERS: Record<string, string> = {
   file: 'F',
   edit: 'E',
-  stickers: 'S',
   view: 'V',
+  stickers: 'S',
   printer: 'P',
   filaments: 'L',
   help: 'H',
@@ -74,6 +75,7 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   addImage: { key: 'i' },
   addText: { key: 't' },
   resetView: { key: '0' },
+  filamentColors: { key: 'f' },
   fullColor: { key: 'c' },
   printPreview: { key: 'p' },
   stickerColor: { key: 'o' },
