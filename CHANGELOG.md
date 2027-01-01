@@ -89,7 +89,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- **Color changes** in the **Export…** window counts the filament changes but no longer estimates the time they take, and **Seconds per change** is gone. Settings backups are now format 3.0; older ones still restore.
+- **Color changes** in the **Export…** window counts the filament changes but no longer estimates the time they take, and **Seconds per change** is gone. Settings backups are now format 3.0; older ones still restore. [#284]
 
 ### Fixed
 
@@ -351,4 +351,6 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#280]: https://github.com/cyambo/Spoolmark/pull/280
 [#281]: https://github.com/cyambo/Spoolmark/pull/281
 [#282]: https://github.com/cyambo/Spoolmark/pull/282
+[#283]: https://github.com/cyambo/Spoolmark/pull/283
+[#284]: https://github.com/cyambo/Spoolmark/pull/284
 [#255]: https://github.com/cyambo/spoolmark/pull/255
