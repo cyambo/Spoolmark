@@ -18,7 +18,7 @@ export type HelpTopicId =
   | 'export'
   | 'keys'
   | 'privacy'
-  | 'system'
+  | 'logs'
 
 /** Topics in the help screen; `sub` ones are the selected sticker's sections. */
 const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
@@ -36,7 +36,7 @@ const TOPICS: { id: HelpTopicId; label: string; sub?: boolean }[] = [
   { id: 'export', label: 'Export' },
   { id: 'keys', label: 'Shortcuts' },
   { id: 'privacy', label: 'Privacy & files' },
-  { id: 'system', label: 'System' },
+  { id: 'logs', label: 'Logs' },
 ]
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -276,8 +276,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Edit</strong> has Undo and Redo; View has <strong>Reset view</strong>, <strong>Standard</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; <strong>Stickers</strong> adds, sets up, moves,
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
-            filaments topics); Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
-            <strong>Report a bug…</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
+            filaments topics); Help has this screen, the tour, <strong>Examples…</strong>, <strong>Show logs…</strong>,{' '}
+            <strong>Report a bug…</strong>, <strong>Source code</strong>, <strong>Discussions</strong> and{' '}
+            <strong>About Spoolmark…</strong> (the version, the license and <strong>Buy me a coffee</strong>, to support Spoolmark). Clicking empty space in the view, or{' '}
             <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
@@ -1176,7 +1177,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             asked about multiple parts, load them as separate objects. In Snapmaker Orca the mixes
             are listed under its mixed filaments; when you send the print, map only your physical
             filaments to toolheads. The status message in{' '}
-            <strong>System…</strong> (Help menu) names any sticker Print check flags.
+            <strong>Show logs…</strong> (Help menu) names any sticker Print check flags.
           </dd>
           <dt>What the 3MF says about each filament</dt>
           <dd>
@@ -1210,43 +1211,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </tbody>
         </table>
       )
-    case 'system':
+    case 'logs':
       return (
         <ul>
           <li>
-            <strong>System…</strong>, in the <strong>Help</strong> menu, opens the System window.
+            <strong>Show logs…</strong>, in the <strong>Help</strong> menu, opens the Logs window.
           </li>
           <li>
-            The dark box at the top shows the latest status message: what a load, export, scan or
-            placement just did, or why it failed.
-          </li>
-          <li>
-            <strong>Back up all settings</strong> (File menu) downloads every setting Spoolmark keeps
-            in this browser as one file (<code>spoolmark-settings-</code> and the date,{' '}
-            <code>.json</code>): Preferences and the theme, your saved Edit image presets, the printer, slicer, nozzle and layer
-            settings with your saved and custom printers, the loaded filaments, My filaments, and
-            the panel layout and which first-visit notices you've seen. Your model and stickers
-            aren't in it: <strong>Save project</strong> keeps those.
-          </li>
-          <li>
-            <strong>Restore settings…</strong> opens a backup, on this browser or another one, and
-            lists what each part would change. Untick a part to keep what you have; ticked parts
-            replace it when you press <strong>Restore</strong> (My filaments is replaced, not
-            merged: use <strong>Import filaments…</strong> to add spools to yours). The open
-            model and stickers stay, and Undo takes back the loaded filaments and the printer, slicer,
-            nozzle and layer settings. The layout takes effect the next time you open Spoolmark.
-          </li>
-          <li>
-            <strong>Reset Spoolmark…</strong> (File menu) forgets everything Spoolmark has saved in
-            this browser (your filaments, My filaments, printers, theme, panel layout, Preferences,
-            and the welcome, setup and tour flags), the autosaved project and the recent projects, then
-            reloads the page,
-            closing the current model. It asks first and cannot be undone.
-          </li>
-          <li>
-            The window's last line has the license (<strong>AGPL-3.0-or-later</strong>), a note that
-            Spoolmark was built with Claude, <strong>Source code</strong>,{' '}
-            <strong>Buy me a coffee</strong> (to support Spoolmark) and the version you are running.
+            It lists every status message since you opened Spoolmark, oldest first, with its time:
+            what a load, export, scan or placement just did, or why it failed. A message repeated in
+            a row shows once with a count. The log isn't saved, so reloading the page empties it.
           </li>
         </ul>
       )
@@ -1309,6 +1283,29 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             issue's <strong>Files</strong> box to attach it. Nothing is uploaded for you, and what
             you attach is public, so the project, which holds your model and images, is left out
             unless you tick it.
+          </li>
+          <li>
+            <strong>Back up all settings</strong> (File menu) downloads every setting Spoolmark keeps
+            in this browser as one file (<code>spoolmark-settings-</code> and the date,{' '}
+            <code>.json</code>): Preferences and the theme, your saved Edit image presets, the printer, slicer, nozzle and layer
+            settings with your saved and custom printers, the loaded filaments, My filaments, and
+            the panel layout and which first-visit notices you've seen. Your model and stickers
+            aren't in it: <strong>Save project</strong> keeps those.
+          </li>
+          <li>
+            <strong>Restore settings…</strong> opens a backup, on this browser or another one, and
+            lists what each part would change. Untick a part to keep what you have; ticked parts
+            replace it when you press <strong>Restore</strong> (My filaments is replaced, not
+            merged: use <strong>Import filaments…</strong> to add spools to yours). The open
+            model and stickers stay, and Undo takes back the loaded filaments and the printer, slicer,
+            nozzle and layer settings. The layout takes effect the next time you open Spoolmark.
+          </li>
+          <li>
+            <strong>Reset Spoolmark…</strong> (File menu) forgets everything Spoolmark has saved in
+            this browser (your filaments, My filaments, printers, theme, panel layout, Preferences,
+            and the welcome, setup and tour flags), the autosaved project and the recent projects, then
+            reloads the page,
+            closing the current model. It asks first and cannot be undone.
           </li>
         </ul>
       )

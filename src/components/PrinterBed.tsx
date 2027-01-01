@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { invalidate, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { bedPlacement } from '../lib/modelScale'
 import { plateTabOffset, plateTabSize, type BedTabLabel } from '../lib/bedTab'
@@ -231,6 +231,7 @@ function PlateTab({
       if (!live) return
       drawTabText(texture.image as HTMLCanvasElement, { brand, model, nozzle }, textColor)
       texture.needsUpdate = true
+      invalidate()
     })
     return () => {
       live = false

@@ -23,7 +23,7 @@ import { Panel, type OpenHelp } from './sidebar/ui'
 import type { Td1Scan } from './sidebar/filamentActions'
 import type { TagScan } from './sidebar/tagScanActions'
 import { ScannedTagDialog } from './sidebar/ScannedTagDialog'
-import { SystemDialog } from './SystemDialog'
+import { LogsDialog } from './LogsDialog'
 import { BrandLogo } from './BrandLogo'
 import type { AutosaveState } from '../hooks/useAutosave'
 
@@ -32,8 +32,8 @@ export function Sidebar({
   autosave,
   geometry,
   onOpenHelp,
-  systemOpen,
-  onCloseSystem,
+  logsOpen,
+  onCloseLogs,
   td1,
   tags,
   onAddFilament,
@@ -63,9 +63,9 @@ export function Sidebar({
   geometry: THREE.BufferGeometry | null
   /** Opens the help screen, at a topic if given. */
   onOpenHelp: OpenHelp
-  /** Help › System…: status and the license line. */
-  systemOpen: boolean
-  onCloseSystem: () => void
+  /** Help › Show logs…: every status message. */
+  logsOpen: boolean
+  onCloseLogs: () => void
 }) {
   const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
   return (
@@ -138,10 +138,10 @@ export function Sidebar({
         />
         <AddStickerBar store={store} onOpenStickers={onOpenStickers} />
       </aside>
-      <SystemDialog
-        open={systemOpen}
-        onClose={onCloseSystem}
-        store={store}
+      <LogsDialog
+        open={logsOpen}
+        onClose={onCloseLogs}
+        log={store.statusLog}
         onHelp={onOpenHelp}
       />
     </>
