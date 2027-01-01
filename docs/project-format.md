@@ -250,7 +250,10 @@ How the image reaches the surface depends on `mapping`:
   line in direction **y**. `widthMm` and `heightMm` are measured along the
   surface. On surfaces that unroll flat (cylinders, cones, folded box faces)
   this is exact. On others, tools may differ slightly: Spoolmark's
-  implementation (`stickerWrap.ts`) is the reference. With `noWrapBack`, the
+  implementation (`stickerWrap.ts`) is the reference. An opening in a flat
+  face more than 3 mm deep is spanned: the paths run straight across it,
+  the image over it gets no color, and they carry on beyond. With
+  `noWrapBack`, the
   sticker stops where the surface turns more than 90° away from **z**.
 
 The image is then printed as a thin shell over that area:

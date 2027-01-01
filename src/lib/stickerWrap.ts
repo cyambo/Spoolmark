@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
 import { surfaceGraph, type SurfaceGraph } from './surfaceGraph'
 import { cellHash } from './cellHash'
+import { withHoleLids } from './holeLids'
 
 /**
  * Wrap mapping: lay the sticker on the surface like vinyl instead of
@@ -12,6 +13,7 @@ import { cellHash } from './cellHash'
  * sticker's vertical. On developable surfaces (cylinders, cones, box faces
  * folded over an edge) this unrolls the image without distortion, so a wide
  * sticker goes all the way round a cylinder and laps over itself on the back.
+ * Holes in flat faces are spanned, not wrapped into (see holeLids.ts).
  */
 
 /** A point traveling over the mesh with the sticker's tangent frame. */
@@ -360,7 +362,7 @@ export function wrapGrid(
   ys: number[],
   options?: { stopAtBack?: boolean },
 ): (WrapSample | null)[] {
-  const graph = surfaceGraph(bvh)
+  const graph = withHoleLids(bvh, surfaceGraph(bvh), RIM_HEIGHT_MM)
   const near = startFace(bvh, origin, frame.z)
   if (!near) return new Array(xs.length * ys.length).fill(null)
 
@@ -500,7 +502,8 @@ function walkGrid(
     rib.rimTurn = 0
     for (const positive of [true, false]) {
       run(rib, ribAxis, positive, outward(across, positive), (b, state) => {
-        out[index(a, b)] = sampleOf(state)
+        // Over a hole's lid there is nothing to print on.
+        if (state.face < graph.faceCount) out[index(a, b)] = sampleOf(state)
       })
     }
   }

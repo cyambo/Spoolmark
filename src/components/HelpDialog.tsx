@@ -512,7 +512,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Wrap</strong> (the default) lays the sticker on the surface like vinyl: it
             follows curves and edges, goes all the way round a cylinder and laps over itself when it
             is wider than the way round. It runs right to the rim of thin parts and stops there,
-            and goes down into grooves and between ribs and back up.
+            and goes down into grooves and between ribs and back up. It spans a hole more than 3 mm
+            deep in a flat face, leaving that part of the image off, and carries on beyond it.
           </li>
           <li>
             Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
