@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
 import { surfaceGraph, type SurfaceGraph } from './surfaceGraph'
 import { cellHash } from './cellHash'
+import { withHoleLids, type LiddedGraph } from './holeLids'
 
 /**
  * Wrap mapping: lay the sticker on the surface like vinyl instead of
@@ -12,6 +13,7 @@ import { cellHash } from './cellHash'
  * sticker's vertical. On developable surfaces (cylinders, cones, box faces
  * folded over an edge) this unrolls the image without distortion, so a wide
  * sticker goes all the way round a cylinder and laps over itself on the back.
+ * Holes in flat faces are spanned, not wrapped into (see holeLids.ts).
  */
 
 /** A point traveling over the mesh with the sticker's tangent frame. */
@@ -360,7 +362,7 @@ export function wrapGrid(
   ys: number[],
   options?: { stopAtBack?: boolean },
 ): (WrapSample | null)[] {
-  const graph = surfaceGraph(bvh)
+  const graph = withHoleLids(bvh, surfaceGraph(bvh), RIM_HEIGHT_MM)
   const near = startFace(bvh, origin, frame.z)
   if (!near) return new Array(xs.length * ys.length).fill(null)
 
@@ -398,15 +400,62 @@ export function wrapGrid(
   const front = options?.stopAtBack ? frame.z.clone().normalize() : null
   // ...and at the rim of a hollow, rather than going down its outside.
   const rim: RimCheck | null = front ? { origin: start.p.clone(), up: front } : null
-  const out = walkGrid(graph, start, xs, ys, 'x', front, rim)
+  const overHole = new Map<number, WrapSample>()
+  const out = walkGrid(graph, start, xs, ys, 'x', front, rim, overHole)
   // Ribs run along y, so where a rim crosses the grid at a slant they end a
   // column at a time and leave a staircase of missing corners along it. The
   // same walk with the axes swapped (spine along y, ribs along x) ends rows
   // there instead: it fills those corners, and nothing the first walk reached.
-  if (out.every(Boolean)) return out
-  const across = walkGrid(graph, start, xs, ys, 'y', front, rim)
-  for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
+  if (!out.every(Boolean)) {
+    const across = walkGrid(graph, start, xs, ys, 'y', front, rim, overHole)
+    for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
+  }
+  snapToRims(graph, out, overHole, xs, ys)
   return out
+}
+
+/**
+ * A grid point just over a hole, next to one on the surface, moves to the
+ * hole's rim, so the sticker's edge follows the rim instead of stepping along
+ * the grid up to a cell short of it.
+ */
+function snapToRims(
+  graph: LiddedGraph,
+  out: (WrapSample | null)[],
+  overHole: Map<number, WrapSample>,
+  xs: number[],
+  ys: number[],
+) {
+  const cols = xs.length
+  const reach = 1.5 * Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0]))
+  const line = new THREE.Line3()
+  const q = new THREE.Vector3()
+  const moved: [number, WrapSample][] = []
+  for (const [k, sample] of overHole) {
+    if (out[k]) continue
+    const i = k % cols
+    const j = Math.floor(k / cols)
+    let beside = false
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        if (i + di >= 0 && i + di < cols && j + dj >= 0 && j + dj < ys.length) beside ||= !!out[k + dj * cols + di]
+      }
+    }
+    if (!beside) continue
+    const loop = graph.rims[sample.face - graph.faceCount]
+    let best = reach
+    const point = new THREE.Vector3()
+    for (let e = 0; e < loop.length; e++) {
+      line.set(loop[e], loop[(e + 1) % loop.length]).closestPointToPoint(sample.point, true, q)
+      const d = q.distanceTo(sample.point)
+      if (d < best) {
+        best = d
+        point.copy(q)
+      }
+    }
+    if (best < reach) moved.push([k, { ...sample, point }])
+  }
+  for (const [k, sample] of moved) out[k] = sample
 }
 
 /**
@@ -441,13 +490,14 @@ function outward(values: number[], positive: boolean) {
  * (j * xs.length + i).
  */
 function walkGrid(
-  graph: SurfaceGraph,
+  graph: LiddedGraph,
   start: WalkState,
   xs: number[],
   ys: number[],
   spineAxis: 'x' | 'y',
   front: THREE.Vector3 | null,
   rim: RimCheck | null,
+  overHole: Map<number, WrapSample>,
 ): (WrapSample | null)[] {
   const out: (WrapSample | null)[] = new Array(xs.length * ys.length).fill(null)
   const ribAxis = spineAxis === 'x' ? 'y' : 'x'
@@ -500,7 +550,9 @@ function walkGrid(
     rib.rimTurn = 0
     for (const positive of [true, false]) {
       run(rib, ribAxis, positive, outward(across, positive), (b, state) => {
-        out[index(a, b)] = sampleOf(state)
+        // Over a hole's lid there is nothing to print on (but see snapToRims).
+        if (state.face < graph.faceCount) out[index(a, b)] = sampleOf(state)
+        else overHole.set(index(a, b), sampleOf(state))
       })
     }
   }

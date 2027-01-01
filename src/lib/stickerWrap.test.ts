@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { assertManifold } from './manifold'
+import { assertManifold, getManifold } from './manifold'
 import { shellsByMix } from './projectedStickers'
 import { cellSolid, projectStickerField, shellOffsets, wrapSideAngles } from './stickerProjection'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
@@ -104,6 +104,63 @@ async function testLappedShellsAreManifoldAndClear() {
   for (const [, geo] of parts) await assertManifold(geo, 'lapped wrap shell')
   // Lifted inner surface clears the lower lap's outer surface.
   assert.ok(inner + lap > outer, 'lap must sit on top of the lower layer')
+}
+
+/** A hole drilled in a curved wall is spanned too, and the wall past it keeps its sticker. */
+async function testBridgesHoleInCurvedWall() {
+  const { Manifold } = await getManifold()
+  const tube = Manifold.cylinder(40, 15, 15, 128, true).subtract(Manifold.cylinder(42, 11, 11, 128, true))
+  // A 10 mm hole through the front wall (-y).
+  const drill = Manifold.cylinder(12, 5, 5, 96).rotate([90, 0, 0]).translate([0, -8, 0])
+  const mesh = tube.subtract(drill).getMesh()
+  const pos = new Float32Array(mesh.triVerts.length * 3)
+  mesh.triVerts.forEach((v, i) => pos.set(mesh.vertProperties.subarray(v * mesh.numProp, v * mesh.numProp + 3), i * 3))
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  geometry.computeVertexNormals()
+  // Centered 9 mm of arc to the side of the hole, 24 mm wide: reaches past it.
+  const a = 9 / 15
+  const sticker = wrapSticker({
+    position: [15 * Math.sin(a), -15 * Math.cos(a), 0],
+    normal: [Math.sin(a), -Math.cos(a), 0],
+    width: 24,
+    height: 20,
+  })
+  const field = projectStickerField(geometry, sticker, 96, 80)
+  const points = field.hits.flatMap((h) => (h ? [h.point] : []))
+  for (const p of points) assert.ok(Math.abs(Math.hypot(p.x, p.y) - 15) < 0.05, `off the outer wall at ${p.x}, ${p.y}, ${p.z}`)
+  // Past the hole, above and below it.
+  for (const z of [-8, 8]) {
+    assert.ok(points.some((p) => p.x < -1.5 && Math.abs(p.z - z) < 1), `nothing past the hole at z = ${z}`)
+  }
+}
+
+/** A hole in a flat face is bridged, not wrapped into: the plate past it keeps its sticker. */
+async function testBridgesHoleInFlatFace() {
+  const shape = new THREE.Shape().moveTo(-30, -30).lineTo(30, -30).lineTo(30, 30).lineTo(-30, 30).closePath()
+  shape.holes.push(new THREE.Path().absarc(0, 0, 8, 0, Math.PI * 2, true))
+  const plate = new THREE.ExtrudeGeometry(shape, { depth: 5, bevelEnabled: false, curveSegments: 64 })
+  plate.computeVertexNormals()
+  for (const noWrapBack of [false, true]) {
+    const sticker = wrapSticker({ position: [12, 0, 5], normal: [0, 0, 1], rotation: 0, width: 24, height: 24, noWrapBack })
+    const field = projectStickerField(plate, sticker, 96, 96)
+    const points = field.hits.flatMap((h) => (h ? [h.point] : []))
+    for (const p of points) {
+      assert.ok(Math.abs(p.z - 5) < 0.01, `went into the hole: z = ${p.z}`)
+      assert.ok(Math.hypot(p.x, p.y) > 7.95, `over the air at ${p.x}, ${p.y}`)
+    }
+    // The plate beside and beyond the hole is still covered, out to x = 0.
+    for (const y of [-11, 11]) {
+      assert.ok(points.some((p) => p.x < 0.5 && Math.abs(p.y - y) < 0.5), `nothing at x = 0, y = ${y}`)
+    }
+    // The sticker's edge follows the rim, and still makes a watertight solid.
+    assert.ok(points.filter((p) => Math.hypot(p.x, p.y) < 8.03).length > 20, 'edge stops short of the rim')
+    const cells = new Int16Array(field.gridW * field.gridH)
+    const { inner, outer } = shellOffsets(sticker)
+    const parts = shellsByMix(field, cells, cellLiftsFor(field, sticker, []), inner, outer)
+    for (const [, geo] of parts) await assertManifold(geo, 'wrap shell round a hole')
+    // Only the half disk over the hole is missing (≈ 100 of 576 mm²).
+    assert.ok(field.coverage > 0.8 && field.coverage < 0.85, `coverage ${field.coverage}`)
+  }
 }
 
 /** Over a box edge the sticker folds onto the next face instead of stopping. */
@@ -441,6 +498,8 @@ const tests: [string, () => void | Promise<void>][] = [
   ['insideCornerDoesNotDoubleUp', testInsideCornerDoesNotDoubleUp],
   ['stopsAtRimOfHollow', testStopsAtRimOfHollow],
   ['reachesRimOfCurvedShell', testReachesRimOfCurvedShell],
+  ['bridgesHoleInFlatFace', testBridgesHoleInFlatFace],
+  ['bridgesHoleInCurvedWall', testBridgesHoleInCurvedWall],
 ]
 
 let failed = 0
