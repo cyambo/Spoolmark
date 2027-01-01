@@ -7,7 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]
-- **Show logs…** in the **Help** menu lists every status message since you opened Spoolmark.
+- **Show logs…** in the **Help** menu lists every status message since you opened Spoolmark, and replaces **System…**. [#293]
 - **View › Filament colors** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it. [#286]
 - Buttons for **Reset view** and the three view modes at the bottom of the 3D view, left of **Controls**. [#286]
 - A **Report a bug** button at the top right of the 3D view (or `B`) downloads a zip with a screenshot and, if you like, your project, to attach to the GitHub issue it opens. [#283]
