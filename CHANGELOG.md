@@ -38,6 +38,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- Every button is now a pill, with text the same size.
 - The 3D view redraws only when something changes, so an idle window no longer keeps the processor busy. [#289]
 - The **View** menu is now right after **Edit**, before **Stickers**.
 - New stickers are **Flush** instead of **On top**. Saved projects keep each sticker's setting. [#280]

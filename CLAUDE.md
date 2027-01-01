@@ -211,6 +211,21 @@ work changes, start a new branch with a new name.
   format changes. It doubles as the user manual, and `CHANGELOG.md` lists
   each change under its release.
 
+## Buttons are pills with one text size
+
+Every button is a pill (`border-radius: 999px`), and its text is
+`font-size: var(--button-font)` (0.82rem, set in `src/App.css`). A new button
+takes `btn` or `chip`, which do both; don't give a button its own corner radius
+or font size. An icon-only button with equal width and height comes out as a
+circle.
+
+Not buttons in this sense, so they keep their own shape and size: the sidebar
+edge tabs (`.sidebar-toggle`), section headers that fold (`.panel-toggle`,
+`.editor-section-toggle`, `.more-toggle`, the open 3D view **Controls**
+header), table column headings, and picture buttons (the Choose colors cards
+and the print photo preview). Glyph-only buttons (`?`, `×`) may size the glyph
+to fit.
+
 ## Give new menus and options keys
 
 Every new menu, and every new menu option people are likely to use often, gets a
