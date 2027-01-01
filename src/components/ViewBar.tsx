@@ -29,8 +29,9 @@ export function ViewBar({
 }) {
   const modes = [
     {
-      label: 'Filament colors',
-      short: 'Filament',
+      label: 'Standard',
+      short: 'Standard',
+      about: 'Your stickers in the colors your filaments will print.',
       key: shortcut('filamentColors'),
       on: !fullColor && !printPreview,
       select: () => {
@@ -38,10 +39,18 @@ export function ViewBar({
         onPrintPreviewChange(false)
       },
     },
-    { label: 'Full color', short: 'Full color', key: shortcut('fullColor'), on: fullColor, select: () => onFullColorChange(true) },
+    {
+      label: 'Full color',
+      short: 'Full color',
+      about: 'Each sticker in its own image colors, as the full-color GLB has it.',
+      key: shortcut('fullColor'),
+      on: fullColor,
+      select: () => onFullColorChange(true),
+    },
     {
       label: 'Print preview',
       short: 'Preview',
+      about: 'An estimate of what your nozzle and layer height can print: fine detail can be lost.',
       key: shortcut('printPreview'),
       on: printPreview,
       select: () => onPrintPreviewChange(true),
@@ -59,19 +68,27 @@ export function ViewBar({
           <Label long="Reset view" short="Reset" />
         </button>
       </div>
-      <div className="view-pill" role="group" aria-label="View mode">
-        {modes.map((m) => (
-          <button
-            key={m.label}
-            type="button"
-            aria-label={m.label}
-            aria-pressed={m.on}
-            onClick={m.select}
-            title={`${m.label} (${m.key})`}
-          >
-            <Label long={m.label} short={m.short} />
-          </button>
-        ))}
+      <div className="view-modes">
+        <div className="view-pill" role="group" aria-label="View mode" aria-describedby="view-modes-help">
+          {modes.map((m) => (
+            <button key={m.label} type="button" aria-label={m.label} aria-pressed={m.on} onClick={m.select}>
+              <Label long={m.label} short={m.short} />
+            </button>
+          ))}
+        </div>
+        {/* One box for all three, so they can be compared before picking. */}
+        <div className="view-modes-help" id="view-modes-help" role="tooltip">
+          <dl>
+            {modes.map((m) => (
+              <div key={m.label}>
+                <dt>
+                  {m.label} <kbd>{m.key}</kbd>
+                </dt>
+                <dd>{m.about}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     </>
   )

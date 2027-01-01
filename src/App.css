@@ -3550,9 +3550,54 @@ details.trouble[open] summary {
   outline-offset: 1px;
 }
 
+.view-modes {
+  position: relative;
+}
+
+/* Padding, not margin, under the box: the pointer can cross onto it. */
+.view-modes-help {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 5;
+  width: 17rem;
+  padding-bottom: 0.35rem;
+  visibility: hidden;
+}
+
+.view-modes:hover .view-modes-help,
+.view-modes:has(:focus-visible) .view-modes-help {
+  visibility: visible;
+}
+
+.view-modes-help dl {
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: 0.75rem;
+}
+
+.view-modes-help dt {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.view-modes-help dd {
+  margin: 0.1rem 0 0;
+}
+
 /* No room for the pills (a phone): they would cover the demo button. */
 @container (max-width: 300px) {
-  .view-pill {
+  .view-pill,
+  .view-modes {
     display: none;
   }
 }

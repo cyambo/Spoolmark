@@ -265,7 +265,7 @@ export function AppMenu({
         { kind: 'separator' },
         {
           kind: 'check',
-          label: 'Filament colors',
+          label: 'Standard',
           shortcut: shortcut('filamentColors'),
           command: 'filamentColors',
           checked: !fullColor && !printPreview,

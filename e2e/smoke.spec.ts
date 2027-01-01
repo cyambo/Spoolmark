@@ -892,9 +892,9 @@ test('View › Print preview shows the nozzle and layer height, and excludes Ful
   await toggleView(page, 'Print preview')
   await expect(banner).toHaveCount(0)
 
-  // Filament colors turns either view off.
+  // Standard turns either view off.
   await toggleView(page, 'Print preview')
-  await toggleView(page, 'Filament colors')
+  await toggleView(page, 'Standard')
   await expect(banner).toHaveCount(0)
   expect(errors).toEqual([])
 })
