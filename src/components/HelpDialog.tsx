@@ -104,7 +104,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['addFilament', 'Add filament…'],
       ['myFilaments', 'My filaments…'],
       ['resetView', 'Reset view'],
-      ['filamentColors', 'Filament colors'],
+      ['filamentColors', 'Standard view'],
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
       ['reportBug', 'Report a bug…'],
@@ -273,7 +273,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Printer</strong>, <strong>Filaments</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>;{' '}
-            <strong>Edit</strong> has Undo and Redo; View has <strong>Reset view</strong>, <strong>Filament colors</strong>, <strong>Full color</strong>,{' '}
+            <strong>Edit</strong> has Undo and Redo; View has <strong>Reset view</strong>, <strong>Standard</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; <strong>Stickers</strong> adds, sets up, moves,
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); Help has this screen, the tour, <strong>Examples…</strong>, <strong>Show logs…</strong>,{' '}
@@ -308,8 +308,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Left of <strong>Controls</strong> are buttons for <strong>Reset view</strong> and for the
-            view modes, <strong>Filament colors</strong>, <strong>Full color</strong> and{' '}
-            <strong>Print preview</strong>, as in the <strong>View</strong> menu. The filled one is on.
+            view modes, <strong>Standard</strong>, <strong>Full color</strong> and{' '}
+            <strong>Print preview</strong>, as in the <strong>View</strong> menu. The filled one is on. Point at them to see what each
+            one shows.
           </li>
           <li>
             The <strong>Controls</strong> box at the bottom right of the view sums these up. It
@@ -335,13 +336,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             at once. Opening a model or project starts a fresh history.
           </li>
           <li>
-            <strong>Filament colors</strong>, in the <strong>View</strong> menu, is the usual view: stickers
+            <strong>Standard</strong>, in the <strong>View</strong> menu, is the usual view: stickers
             show the colors your filaments will print. It is checked unless Full color or Print preview
             is on, and choosing it turns them off.
           </li>
           <li>
             <strong>Full color</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
-            colors, as the full-color GLB prints it. Choose it again, or <strong>Filament colors</strong>,
+            colors, as the full-color GLB prints it. Choose it again, or <strong>Standard</strong>,
             to go back. It only changes the view,
             not the stickers or the exports.
           </li>
