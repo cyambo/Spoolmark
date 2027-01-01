@@ -2,6 +2,7 @@ import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { invalidate } from '@react-three/fiber'
 import type { Filament, Sticker } from '../types'
 import {
   cachedStickerLayer,
@@ -605,7 +606,7 @@ function ProjectedSticker({
   const extraOffset = stacked ? (lower?.fallbackLift ?? 0) : 0
 
   const texture = useMemo(() => {
-    const t = new THREE.TextureLoader().load(displayUrl)
+    const t = new THREE.TextureLoader().load(displayUrl, () => invalidate())
     t.colorSpace = THREE.SRGBColorSpace
     // Field UVs put v = 0 at the image's top row (same as the GLB export).
     t.flipY = false

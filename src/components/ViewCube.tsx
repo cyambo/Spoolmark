@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, invalidate, useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
@@ -169,7 +169,7 @@ function CubeScene({
     [materials, edges],
   )
 
-  // Mirror the model's orientation every frame.
+  // Mirror the model's orientation on every frame drawn.
   useFrame(() => {
     if (cube.current && group.current) cube.current.quaternion.copy(group.current.quaternion)
   })
@@ -250,7 +250,10 @@ export function ViewCube({
     d.y = e.clientY
     d.moved += Math.abs(dx) + Math.abs(dy)
     if (d.moved > CLICK_SLOP_PX && hover) setHover(null)
-    if (d.moved > CLICK_SLOP_PX) applyDragRotation(group.current.quaternion, dx, dy, DRAG_SPEED)
+    if (d.moved > CLICK_SLOP_PX) {
+      applyDragRotation(group.current.quaternion, dx, dy, DRAG_SPEED)
+      invalidate()
+    }
   }
 
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -263,6 +266,7 @@ export function ViewCube({
     }
     if (d && d.moved <= CLICK_SLOP_PX && pressed.current && group.current) {
       startViewTween(group.current, orientationFacing(pressed.current))
+      invalidate()
     }
     pressed.current = null
   }
@@ -277,6 +281,7 @@ export function ViewCube({
       onPointerCancel={onPointerUp}
     >
       <Canvas
+        frameloop="demand"
         orthographic
         camera={{ position: camPos.toArray(), zoom: 64, near: 0.1, far: 100 }}
         gl={{ antialias: true, alpha: true }}
