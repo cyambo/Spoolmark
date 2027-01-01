@@ -41,6 +41,7 @@ export type MenuCommand =
   | 'printerSettings'
   | 'addFilament'
   | 'myFilaments'
+  | 'reportBug'
 
 /** The letter that opens each menu with Alt (⌥ on a Mac). Filaments is L: F is File's. */
 export const MENU_LETTERS: Record<string, string> = {
@@ -84,6 +85,7 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   printerSettings: { key: 's' },
   addFilament: { key: 'a' },
   myFilaments: { key: 'm' },
+  reportBug: { key: 'b' },
 }
 
 const commandKey = (id: MenuCommand, desktop: boolean) =>

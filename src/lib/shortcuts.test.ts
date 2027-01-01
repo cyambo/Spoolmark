@@ -84,7 +84,7 @@ assert.equal(matchMenuKey(press(']', 'BracketRight'), false, false), null, 'a ba
 assert.deepEqual(matchMenuKey(press('G', 'KeyG', { metaKey: true, shiftKey: true }), true, false), {
   command: 'ungroup',
 })
-for (const [key, command] of [['a', 'addFilament'], ['m', 'myFilaments'], ['s', 'printerSettings'], ['o', 'stickerColor'], ['e', 'stickerSettings']]) {
+for (const [key, command] of [['a', 'addFilament'], ['m', 'myFilaments'], ['b', 'reportBug'], ['s', 'printerSettings'], ['o', 'stickerColor'], ['e', 'stickerSettings']]) {
   assert.deepEqual(matchMenuKey(press(key!, `Key${key!.toUpperCase()}`), false, false), { command })
 }
 
