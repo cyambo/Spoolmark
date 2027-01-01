@@ -30,6 +30,16 @@ export function scaleStickers(stickers: readonly Sticker[], factor: number): Sti
     position: [s.position[0] * factor, s.position[1] * factor, s.position[2] * factor],
     width: s.width * factor,
     height: s.height * factor,
+    // A painted area is on the model, so it scales with it.
+    ...(s.area
+      ? {
+          area: s.area.map((d) => ({
+            ...d,
+            center: [d.center[0] * factor, d.center[1] * factor, d.center[2] * factor] as [number, number, number],
+            radiusMm: d.radiusMm * factor,
+          })),
+        }
+      : {}),
   }))
 }
 

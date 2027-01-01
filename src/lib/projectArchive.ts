@@ -15,7 +15,8 @@ import { unzipLimited, ZipRefusedError } from './zipLimits'
  * A ref is `{ "path": "images/0.png", "type": "image/png" }`, at
  * `project.modelFile`, at each sticker's `imageFile`, at each font's
  * `fontFile` and at the `imageFile`
- * of a sticker's `relief` that reads a separate height map.
+ * of a sticker's `relief` that reads a separate height map. A `pattern` that
+ * repeats a picture has it at `tileFile`.
  *
  * The format is described in docs/project-format.md. Older plain-JSON
  * `.spoolmark.json` files no longer open: readProjectBytes refuses them.
@@ -124,8 +125,12 @@ export function packProject(project: SpoolmarkProject): Uint8Array {
     return ref
   }
   const stickers = (jsonStickers as Record<string, unknown>[]).map((s) => {
-    const { imageDataUrl: url, relief, ...rest } = s
+    const { imageDataUrl: url, relief, pattern, ...rest } = s
     const imageFile = imageRef(url as string)
+    if (pattern && typeof pattern === 'object') {
+      const { tileDataUrl, ...patternRest } = pattern as Record<string, unknown>
+      rest.pattern = typeof tileDataUrl === 'string' ? { ...patternRest, tileFile: imageRef(tileDataUrl) } : patternRest
+    }
     // A relief's height map is an image file too.
     if (relief && typeof relief === 'object') {
       const { imageDataUrl: mapUrl, ...reliefRest } = relief as Record<string, unknown>
@@ -206,6 +211,10 @@ export function unpackProject(zip: Uint8Array): SpoolmarkProject {
       ? raw.stickers.map((s: unknown) => {
           if (!s || typeof s !== 'object') return s
           const { imageFile, relief, ...st } = s as Record<string, unknown>
+          if (st.pattern && typeof st.pattern === 'object') {
+            const { tileFile, ...patternRest } = st.pattern as Record<string, unknown>
+            st.pattern = { ...patternRest, tileDataUrl: read(tileFile) }
+          }
           let reliefWithImage = relief
           if (relief && typeof relief === 'object') {
             const { imageFile: mapFile, ...reliefRest } = relief as Record<string, unknown>

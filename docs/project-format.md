@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.4
+# The Spoolmark project file, format 1.5
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -30,7 +30,7 @@ JSON Schema:
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
   required fields, the types, the ranges in the tables below and, in a 1.0,
-  1.1, 1.2, 1.3 or 1.4 file, that nothing lies outside the format's fields (as of that
+  1.1, 1.2, 1.3, 1.4 or 1.5 file, that nothing lies outside the format's fields (as of that
   version) and `extensions`. A file of a later 1.x minor version may hold
   fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
@@ -53,7 +53,7 @@ holding `project.json` and the model and images as files:
 ```
 project.json        the project (below)
 model/<name>        the model file exactly as it was loaded (STL, OBJ or 3MF)
-images/<n>.<ext>    sticker images and relief height maps, numbered from 0
+images/<n>.<ext>    sticker images, relief height maps and pattern pictures, numbered from 0
 fonts/<n>.<ext>     font files saved in the project, numbered from 0
 ```
 
@@ -131,7 +131,7 @@ that lead outside its folder (`..`, a leading `/`).
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.4"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.5"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -152,6 +152,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.2 | New sticker field `relief`: an On top sticker's height follows the image's brightness. A 1.1 reader opens the file and ignores it, so the sticker reads as flat at its `raiseMm`. |
 | 1.3 | New project field `fonts`: font files saved in the project. A 1.2 reader opens the file and ignores them, and drops them when it saves; text stickers keep their rendered image and their text. |
 | 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
+| 1.5 | New sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a painted sticker prints whole, and they are dropped when it saves. |
 
 ## Extensions
 
@@ -385,6 +386,9 @@ rounded.
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament, by filament `id`. If no filament has that id, it is ignored and the sticker prints with the automatic match, as if the field were missing. The sticker is kept and the id is written back on save. |
 | `groupId` | string | none | Stickers with the same id form a group, merged into one part per color in the 3MF. A group with one sticker is ungrouped on open. |
 | `text` | object | none | Text stickers only (see below). Missing means an image sticker. |
+| `qr` | object | none | QR code stickers only (see below). New in 1.5. |
+| `pattern` | object | none | Pattern stickers only (see below). New in 1.5. |
+| `area` | `PaintDab[]` | none | The painted area the sticker is limited to (see [Painted area](#painted-area)). New in 1.5. |
 | `editor` | `{ hidden?, locked? }` | none | Editing state that doesn't change the print: `hidden: true` (not drawn in the view, but still exported) and `locked: true` (can't be selected or changed). |
 | `extensions` | object | none | Other tools' data. See [Extensions](#extensions). |
 
@@ -403,6 +407,44 @@ ignored once one of its filaments is gone.
 | `bold` | boolean | Default `true`. |
 | `fontSource` | `"builtin"`, `"system"`, `"google"` or `"upload"` | Required. |
 | `fontName` | string | Required. The built-in font's label, the font family name, or the name of one of the project's [fonts](#fonts). |
+| `align` | `"center"` or `"right"` | How lines line up. Missing means left. New in 1.5. |
+| `letterSpacing` | number, −5 … 50 | Extra space between letters, in percent of the font size. Default 0. New in 1.5. |
+| `outline` | `{ color?, width }` | A line round the letters; `width` 1 … 15, in percent of the font size; `color` defaults to `#FFFFFF`. New in 1.5. |
+
+The stored image is always what prints: a reader need not draw `text`, `qr`
+or `pattern` itself. They are what Spoolmark redraws the image from.
+
+**`qr`** (new in 1.5):
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `text` | string | Required and not empty, or the whole `qr` object is dropped. Encoded as UTF-8 bytes. |
+| `level` | `"L"`, `"M"`, `"Q"` or `"H"` | Error correction. Default `"M"`. |
+| `color` | string | Hex color of the squares. Default `#000000`. |
+| `background` | string | Hex color behind them. Default `#FFFFFF`. |
+
+The image has a margin of 4 blank squares on each side.
+
+**`pattern`** (new in 1.5):
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `kind` | `"stripes"`, `"checker"`, `"dots"`, `"hexagons"`, `"carbon"`, `"knurl"`, `"wood"` or `"image"` | Required; any other drops the whole `pattern`. |
+| `tileMm` | number, 1 … 100 | Size of one repeat (an `image` repeat's width). Default 4. |
+| `angle` | number, −180 … 180 | Turn inside the sticker, in degrees. Default 0. |
+| `color` | string | Hex color of the marks. Default `#000000`. Unused by `image`. |
+| `background` | string or `null` | Hex color between the marks; `null` or missing leaves the model showing. |
+| `tileFile` | file ref | `image` only, and required there: the picture that repeats. Without it the whole `pattern` is dropped. |
+
+### Painted area
+
+`area` is a list of brush dabs in model coordinates (the same as `position`):
+`{ "center": [x, y, z], "radiusMm": r, "erase"?: true }`. A point of the model
+is in the area when the last dab whose sphere holds it is not an `erase` dab.
+The sticker prints only where its cells' corners are in the area. A dab
+without a `center` or a positive `radiusMm` is dropped, and an empty list is
+the same as no field (the whole sticker prints).
+
 
 ### Image adjustments
 
@@ -445,7 +487,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.4",
+  "version": "1.5",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

@@ -1,11 +1,19 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import { onDialogClosed } from './onDialogClosed'
+import { PatternStickerForm } from './sidebar/PatternStickerForm'
+import { QrStickerForm } from './sidebar/QrStickerForm'
 import { TextStickerForm } from './sidebar/TextStickerForm'
 import { HelpLink, type OpenHelp } from './sidebar/ui'
 import type { StickerWindow } from './stickerWindow'
 
-/** Add text sticker, from the Stickers menu or panel. */
+const TITLES: Record<StickerWindow, string> = {
+  text: 'Add text sticker',
+  qr: 'Add QR code',
+  pattern: 'Add pattern',
+}
+
+/** Add text, QR code or pattern, from the Stickers menu or panel. */
 export function StickerWindows({
   open,
   store,
@@ -18,19 +26,42 @@ export function StickerWindows({
   onHelp: OpenHelp
 }) {
   if (!open) return null
+  const report = (fallback: string) => (err: unknown) =>
+    store.notify(err instanceof Error ? err.message : fallback)
   return (
-    <Window title="Add text sticker" onClose={onClose} onHelp={onHelp}>
-      <TextStickerForm
-        submitLabel="Add"
-        store={store}
-        onCancel={onClose}
-        onSubmit={(text, css, filamentId) => {
-          onClose()
-          return store
-            .beginPlaceTextSticker(text, css, filamentId)
-            .catch((err) => store.notify(err instanceof Error ? err.message : 'Text failed'))
-        }}
-      />
+    <Window key={open} title={TITLES[open]} onClose={onClose} onHelp={onHelp}>
+      {open === 'text' && (
+        <TextStickerForm
+          submitLabel="Add"
+          store={store}
+          onCancel={onClose}
+          onSubmit={(text, css, filamentId) => {
+            onClose()
+            return store.beginPlaceTextSticker(text, css, filamentId).catch(report('Text failed'))
+          }}
+        />
+      )}
+      {open === 'qr' && (
+        <QrStickerForm
+          submitLabel="Add"
+          onCancel={onClose}
+          onSubmit={(qr) => {
+            onClose()
+            store.beginPlaceQrSticker(qr)
+          }}
+        />
+      )}
+      {open === 'pattern' && (
+        <PatternStickerForm
+          submitLabel="Add"
+          onCancel={onClose}
+          onError={store.notify}
+          onSubmit={(pattern) => {
+            onClose()
+            void store.beginPlacePatternSticker(pattern).catch(report('Pattern failed'))
+          }}
+        />
+      )}
     </Window>
   )
 }

@@ -5,7 +5,7 @@ import { clearColor, type DropColor } from './dropColor'
 import { flattenPixels } from './flattenImage'
 import { cropPixelRect, type CropRect } from './imageCrop'
 import { isUpright, orientedSize, type ImageOrient } from './imageOrient'
-import { layoutText } from './textLayout'
+import { layoutText, spacedLine } from './textLayout'
 
 function canvasToPngDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')
@@ -210,6 +210,11 @@ export interface TextStickerOptions {
   color?: string
   bold?: boolean
   fontFamily?: string
+  align?: 'center' | 'right'
+  /** Extra space between letters, in percent of the font size. */
+  letterSpacing?: number
+  /** A line round the letters, `width` in percent of the font size. */
+  outline?: { color: string; width: number }
   /** Padding around glyphs in CSS px before export. */
   padding?: number
 }
@@ -250,8 +255,10 @@ export function renderTextSticker(options: TextStickerOptions): string {
   const color = options.color ?? DEFAULT_TEXT_COLOR
   const bold = options.bold ?? true
   const fontFamily = options.fontFamily ?? DEFAULT_TEXT_FONT
-  const padding = options.padding ?? 24
   const fontSize = 128
+  const strokePx = options.outline ? (fontSize * options.outline.width) / 100 : 0
+  const padding = (options.padding ?? 24) + strokePx
+  const spacing = (fontSize * (options.letterSpacing ?? 0)) / 100
 
   const font = `${bold ? '700' : '400'} ${fontSize}px ${fontFamily}`
   const measure = document.createElement('canvas')
@@ -262,10 +269,19 @@ export function renderTextSticker(options: TextStickerOptions): string {
   mctx.textAlign = 'left'
   const lines = text.split(/\n/).map((l) => l.trimEnd())
   const lineHeight = fontSize * 1.2
+  // Spaced letters are drawn one by one (not every browser's canvas can space
+  // them), split into what reads as one letter so accents and emoji stay whole.
+  const segmenter = spacing ? new Intl.Segmenter() : null
+  const runs = lines.map((line) => {
+    if (!segmenter || !line) return { parts: [line], starts: [0], metrics: mctx.measureText(line || ' ') }
+    const parts = Array.from(segmenter.segment(line), (s) => s.segment)
+    return { parts, ...spacedLine(parts.map((p) => mctx.measureText(p)), spacing) }
+  })
   const layout = layoutText(
-    lines.map((line) => mctx.measureText(line || ' ')),
+    runs.map((r) => r.metrics),
     lineHeight,
     padding,
+    options.align,
   )
   const canvas = document.createElement('canvas')
   canvas.width = layout.width
@@ -277,9 +293,20 @@ export function renderTextSticker(options: TextStickerOptions): string {
   ctx.fillStyle = color
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
-  lines.forEach((line, i) => {
-    ctx.fillText(line, layout.x, layout.y + i * lineHeight)
-  })
+  const draw = (paint: (part: string, x: number, y: number) => void) =>
+    runs.forEach((run, i) => {
+      run.parts.forEach((part, k) => {
+        paint(part, layout.x + layout.offsets[i]! + run.starts[k]!, layout.y + i * lineHeight)
+      })
+    })
+  if (options.outline) {
+    ctx.strokeStyle = options.outline.color
+    // Half the stroke is under the letters, which are filled over it.
+    ctx.lineWidth = strokePx * 2
+    ctx.lineJoin = 'round'
+    draw((part, x, y) => ctx.strokeText(part, x, y))
+  }
+  draw((part, x, y) => ctx.fillText(part, x, y))
   return canvasToPngDataUrl(canvas)
 }
 

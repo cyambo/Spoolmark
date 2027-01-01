@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { layoutText, type LineMetrics } from './textLayout'
+import { layoutText, spacedLine, type LineMetrics } from './textLayout'
 
 const line = (m: Partial<LineMetrics>): LineMetrics => ({
   width: 80,
@@ -40,5 +40,18 @@ assert.equal(block.left, block.right)
 const tall = margins([line({ actualBoundingBoxLeft: 30, actualBoundingBoxAscent: 40, actualBoundingBoxDescent: 180 })])
 assert.ok(tall.left >= 24 && tall.right >= 24 && tall.top >= 24 && tall.bottom >= 24)
 assert.equal(tall.top, tall.bottom)
+
+// A shorter line moves over by the room left beside the widest one.
+const two = [line({}), line({ width: 40, actualBoundingBoxRight: 30 })]
+assert.deepEqual(layoutText(two, 150, 24, 'left').offsets, [0, 0])
+assert.deepEqual(layoutText(two, 150, 24, 'center').offsets, [0, 20])
+assert.deepEqual(layoutText(two, 150, 24, 'right').offsets, [0, 40])
+
+// Letter spacing goes between letters only.
+const spaced = spacedLine([line({ width: 10, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 10 }), line({ width: 10, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 10 })], 5)
+assert.deepEqual(spaced.starts, [0, 15])
+assert.equal(spaced.metrics.width, 25)
+assert.equal(spaced.metrics.actualBoundingBoxRight, 25)
+assert.equal(spacedLine([], 5).metrics.width, 0)
 
 console.log('textLayout tests passed')

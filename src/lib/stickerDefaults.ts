@@ -25,6 +25,11 @@ export function cloneStickers(stickers: Sticker[]): Sticker[] {
     normal: [...s.normal] as [number, number, number],
     ...(s.adjust ? { adjust: { ...s.adjust } } : {}),
     ...(s.relief ? { relief: { ...s.relief } } : {}),
+    ...(s.text ? { text: { ...s.text, ...(s.text.outline ? { outline: { ...s.text.outline } } : {}) } } : {}),
+    ...(s.qr ? { qr: { ...s.qr } } : {}),
+    ...(s.pattern ? { pattern: { ...s.pattern } } : {}),
+    // Dabs are never changed in place, only added to a new list.
+    ...(s.area ? { area: [...s.area] } : {}),
     ...(s.extensions ? { extensions: structuredClone(s.extensions) } : {}),
   }))
 }

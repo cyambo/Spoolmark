@@ -8,7 +8,7 @@
   ],
   "project": {
     "format": "spoolmark",
-    "version": "1.4",
+    "version": "1.5",
     "slicerTarget": "orca",
     "baseFilamentId": "gone",
     "filaments": [

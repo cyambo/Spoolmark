@@ -372,6 +372,22 @@ export function AppMenu({
           disabled: !store.modelUrl,
           onSelect: () => onOpenStickers('text'),
         },
+        {
+          kind: 'action',
+          label: 'Add QR code…',
+          shortcut: shortcut('addQr'),
+          command: 'addQr',
+          disabled: !store.modelUrl,
+          onSelect: () => onOpenStickers('qr'),
+        },
+        {
+          kind: 'action',
+          label: 'Add pattern…',
+          shortcut: shortcut('addPattern'),
+          command: 'addPattern',
+          disabled: !store.modelUrl,
+          onSelect: () => onOpenStickers('pattern'),
+        },
         { kind: 'separator' },
         {
           kind: 'action',
@@ -380,6 +396,14 @@ export function AppMenu({
           command: 'stickerColor',
           disabled: !sel || !!sel.locked || busy,
           onSelect: () => onStickerSettings('color'),
+        },
+        {
+          kind: 'action',
+          label: 'Paint area…',
+          shortcut: shortcut('paintArea'),
+          command: 'paintArea',
+          disabled: !sel || !!sel.locked || busy,
+          onSelect: () => sel && store.startAreaPaint(sel.id),
         },
         {
           kind: 'action',

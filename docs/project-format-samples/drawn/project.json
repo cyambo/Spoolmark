@@ -1,0 +1,149 @@
+{
+  "format": "spoolmark",
+  "version": "1.5",
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "hello",
+      "name": "Hello",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 16,
+      "heightMm": 6,
+      "maxColors": 1,
+      "text": {
+        "text": "Hello",
+        "color": "#1A1A1A",
+        "bold": true,
+        "fontSource": "builtin",
+        "fontName": "Sans",
+        "align": "center",
+        "letterSpacing": 10,
+        "outline": {
+          "color": "#FFFFFF",
+          "width": 6
+        }
+      }
+    },
+    {
+      "id": "code",
+      "name": "Code",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        6,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 8,
+      "heightMm": 8,
+      "qr": {
+        "text": "https://spoolmark.com",
+        "level": "M",
+        "color": "#000000",
+        "background": "#FFFFFF"
+      },
+      "speckMm2": 0
+    },
+    {
+      "id": "weave",
+      "name": "Weave",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        -6,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "widthMm": 8,
+      "heightMm": 8,
+      "pattern": {
+        "kind": "image",
+        "tileMm": 4,
+        "angle": 45,
+        "color": "#000000",
+        "background": null,
+        "tileFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        }
+      },
+      "area": [
+        {
+          "center": [
+            0,
+            -6,
+            20
+          ],
+          "radiusMm": 3
+        },
+        {
+          "center": [
+            1,
+            -6,
+            20
+          ],
+          "radiusMm": 1,
+          "erase": true
+        }
+      ]
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  }
+}

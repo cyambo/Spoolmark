@@ -75,7 +75,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Numpad +', 'Numpad −'], what: 'Zoom in / out' },
   { keys: ['Numpad .'], what: 'Frame the model (center it at its normal size, same angle)' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
-  { keys: ['Esc'], what: 'Stop placing / moving; keep stamps separate; close this help or the tour; deselect the sticker' },
+  { keys: ['Esc'], what: 'Stop painting an area; stop placing / moving; keep stamps separate; close this help or the tour; deselect the sticker' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
   { keys: ['1', '2'], what: 'Hide / show the left or right sidebar' },
   { keys: ['?'], what: 'Open this help' },
@@ -96,6 +96,9 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['addImage', 'Add image…'],
       ['addIcon', 'Add icon…'],
       ['addText', 'Add text…'],
+      ['addQr', 'Add QR code…'],
+      ['addPattern', 'Add pattern…'],
+      ['paintArea', 'Paint area…'],
       ['stickerColor', 'Color…'],
       ['stickerSettings', 'Sticker settings…'],
       ['moveUp', 'Raise (in the print stack)'],
@@ -417,8 +420,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
-            <strong>Add icon…</strong>,{' '}
-            <strong>Add text…</strong>, the selected sticker's <strong>Color…</strong>,{' '}
+            <strong>Add icon…</strong>, <strong>Add text…</strong>, <strong>Add QR code…</strong>, <strong>Add pattern…</strong>,
+            the selected sticker's <strong>Color…</strong>, <strong>Paint area…</strong>,{' '}
             <strong>Sticker settings…</strong>, <strong>Move sticker</strong>,{' '}
             <strong>Duplicate sticker</strong>, <strong>Hide sticker</strong>,{' '}
             <strong>Lock sticker</strong>, <strong>Deselect sticker</strong>, <strong>Raise</strong>,{' '}
@@ -428,9 +431,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             isn't locked; Undo puts them back.
           </li>
           <li>
-            <strong>Add image…</strong>, <strong>Add icon…</strong> and <strong>Add text…</strong> are
-            also buttons at the bottom of the right column, under the sticker list. They work once a
-            model is open.
+            <strong>Add image…</strong>, <strong>Add icon…</strong>, <strong>Add text…</strong>,{' '}
+            <strong>Add QR code…</strong> and{' '}
+            <strong>Add pattern…</strong> are also buttons at the bottom of the right column, under the
+            sticker list. They work once a model is open.
           </li>
           <li>
             <strong>Add icon…</strong> opens the built-in Phosphor icons (filled). Search by name or
@@ -439,6 +443,30 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             like an image, in your first filament that differs from the object's. Change it with the
             sticker's <strong>Color</strong> button, under <strong>Change color…</strong>.
             The icons come with Spoolmark; nothing is downloaded from another site.
+          </li>
+          <li>
+            <strong>QR codes:</strong> type a link or text, choose <strong>Error correction</strong>{' '}
+            (higher survives more damage but needs more squares) and the colors. Scanners need dark
+            squares on a much lighter background. The code starts big enough that each square is two
+            nozzle lines wide; the print check warns when it is smaller. Change it later in the
+            sticker's <strong>QR code</strong> section (<strong>Update QR code</strong>). Scan the
+            printed part before you rely on it.
+          </li>
+          <li>
+            <strong>Patterns:</strong> stripes, checks, dots, hexagons, carbon weave, knurl, wood grain
+            or <strong>My image</strong>, repeated at the <strong>Repeat size</strong> you set.
+            Resizing the sticker shows more repeats instead of bigger ones. With{' '}
+            <strong>Background</strong> off, the model shows between the marks. For a texture you can
+            feel, make it <strong>On top</strong> with <strong>Relief</strong>. Editing the image
+            (flip, crop, dropping a color) keeps your edit and stops the redrawing.
+          </li>
+          <li>
+            <strong>Paint area</strong> (in <strong>Settings</strong>, or the <strong>Stickers</strong>{' '}
+            menu) limits a sticker to where you brush on the model: drag to paint, switch to{' '}
+            <strong>Erase</strong> to take some back, and set the <strong>Brush radius</strong>. Drag
+            off the model to turn it. Only the painted part of the sticker prints;{' '}
+            <strong>Clear area</strong> brings the whole sticker back. A duplicate or a new stamp
+            starts without a painted area.
           </li>
           <li>
             The top of the list prints on top; the ▲ ▼ buttons at the right of a row raise and lower it. Where a
@@ -764,6 +792,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             flips, crop, Drop bg, Drop all white and Flatten. A font file is only saved with the project if you add it (below); otherwise, after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
+          </li>
+          <li>
+            <strong>Align</strong> lines up text with more than one line.{' '}
+            <strong>Letter spacing</strong> spreads or tightens the letters, and{' '}
+            <strong>Outline</strong> draws a line round them. With an outline, choosing a filament
+            colors the letters like it, and both colors are matched to your filaments.
           </li>
           <li>
             A text sticker's color: pick one of your filaments to print the text in exactly that,

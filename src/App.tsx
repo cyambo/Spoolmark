@@ -428,6 +428,11 @@ export default function App() {
         return
       }
     }
+    if (e.key === 'Escape' && store.areaPaint && !e.defaultPrevented) {
+      e.preventDefault()
+      store.stopAreaPaint()
+      return
+    }
     if (e.key === 'Escape' && store.facePick) {
       e.preventDefault()
       store.cancelFacePick()
@@ -590,6 +595,8 @@ export default function App() {
         repositioning={!!store.repositionId}
         onDropSticker={store.dropSticker}
         onMoveSticker={store.beginRepositionSticker}
+        areaBrush={store.areaPaint}
+        onPaint={store.paintArea}
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
         onMoveWheel={store.scaleMove}

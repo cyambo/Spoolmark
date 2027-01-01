@@ -21,6 +21,10 @@ export interface BugReportInfo {
   adjustedStickerCount?: number
   /** Stickers with Relief on (counts only: no image or model data). */
   reliefStickerCount?: number
+  /** QR code and pattern stickers, and stickers limited to a painted area (counts only). */
+  qrStickerCount?: number
+  patternStickerCount?: number
+  paintedStickerCount?: number
   /** Font files saved in the project (a count only: no names). */
   projectFontCount?: number
   filamentCount: number
@@ -70,6 +74,9 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Model: ${info.modelKind ?? 'none loaded'}`,
     ...(info.printSpin ? [`Model rotation: ${info.printSpin}°`] : []),
     `Stickers: ${info.stickerCount}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}${info.reliefStickerCount ? `, ${info.reliefStickerCount} with relief` : ''}`,
+    ...(info.qrStickerCount ? [`QR code stickers: ${info.qrStickerCount}`] : []),
+    ...(info.patternStickerCount ? [`Pattern stickers: ${info.patternStickerCount}`] : []),
+    ...(info.paintedStickerCount ? [`Stickers with a painted area: ${info.paintedStickerCount}`] : []),
     ...(info.projectFontCount ? [`Project fonts: ${info.projectFontCount}`] : []),
   ]
   return lines.join('\n')

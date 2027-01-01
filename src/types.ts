@@ -33,6 +33,49 @@ export interface StickerText {
   fontSource: TextFontSource
   /** Built-in font label, or the family name (installed, Google Fonts or font file). */
   fontName: string
+  /** How lines line up with each other. Missing = left. */
+  align?: 'center' | 'right'
+  /** Extra space between letters, in percent of the font size. Missing = 0. */
+  letterSpacing?: number
+  /** A line drawn round the letters; `width` is in percent of the font size. */
+  outline?: { color: string; width: number }
+}
+
+/** QR error correction: how much of the code can be lost and still scan. */
+export type QrLevel = 'L' | 'M' | 'Q' | 'H'
+
+/** What a QR code sticker was drawn from, so it can be edited and redrawn. */
+export interface StickerQr {
+  text: string
+  level: QrLevel
+  /** The squares. */
+  color: string
+  /** Behind and around them. */
+  background: string
+}
+
+export type PatternKind = 'stripes' | 'checker' | 'dots' | 'hexagons' | 'carbon' | 'knurl' | 'wood' | 'image'
+
+/** What a pattern sticker was drawn from: it is redrawn when resized, so the tile keeps its size. */
+export interface StickerPattern {
+  kind: PatternKind
+  /** Size of one repeat (mm). */
+  tileMm: number
+  /** Turn of the pattern inside the sticker (degrees, counterclockwise). */
+  angle: number
+  color: string
+  /** Between the marks; null leaves the model showing. */
+  background: string | null
+  /** `image` kind: the picture that repeats, as a data URL. */
+  tileDataUrl?: string
+}
+
+/** One dab of the area brush, in model coordinates (mm). */
+export interface PaintDab {
+  center: [number, number, number]
+  radiusMm: number
+  /** Takes away from the area instead of adding to it. */
+  erase?: boolean
 }
 
 /**
@@ -243,6 +286,15 @@ export interface Sticker {
   groupId?: string
   /** Text stickers: the text and font they were drawn from. Missing = an image sticker. */
   text?: StickerText
+  /** QR code stickers: what the code holds. */
+  qr?: StickerQr
+  /** Pattern stickers: the repeating pattern. Cleared when the image is edited. */
+  pattern?: StickerPattern
+  /**
+   * The painted area this sticker is limited to: later dabs win. Only the
+   * parts of the sticker on the area are printed. Missing = no limit.
+   */
+  area?: PaintDab[]
   /**
    * Other tools' data for this sticker, by tool name, read from the project
    * file. Spoolmark doesn't use it, but keeps it and writes it back.

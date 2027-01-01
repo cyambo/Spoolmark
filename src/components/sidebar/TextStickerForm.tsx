@@ -18,6 +18,8 @@ import {
   loadGoogleFont,
   matchGoogleFamily,
 } from '../../lib/textFonts'
+import { LETTER_SPACING_MAX, LETTER_SPACING_MIN, OUTLINE_MAX, OUTLINE_MIN } from '../../lib/limits'
+import { SliderField } from './ui'
 import { loadProjectFont } from '../../lib/projectFonts'
 import { colorSwatchDataUrl, DEFAULT_TEXT_COLOR } from '../../lib/stickerImageOps'
 import { usePosterizedImage } from '../../hooks/usePosterizedImage'
@@ -109,6 +111,11 @@ export function TextStickerForm({
     thicknessMm,
   )
   const [textBold, setTextBold] = useState(initial?.bold ?? true)
+  const [align, setAlign] = useState<'left' | 'center' | 'right'>(initial?.align ?? 'left')
+  const [letterSpacing, setLetterSpacing] = useState(initial?.letterSpacing ?? 0)
+  const [outlineOn, setOutlineOn] = useState(!!initial?.outline)
+  const [outlineColor, setOutlineColor] = useState(initial?.outline?.color ?? '#FFFFFF')
+  const [outlineWidth, setOutlineWidth] = useState(initial?.outline?.width ?? 6)
   const [fontSource, setFontSource] = useState<TextFontSource>(initial?.fontSource ?? 'builtin')
   const [builtinFont, setBuiltinFont] = useState(
     initial?.fontSource === 'builtin' ? builtinFontLabel(initial.fontName) : BUILTIN_TEXT_FONTS[0]!.label,
@@ -252,10 +259,22 @@ export function TextStickerForm({
     if (!css || !fontName) return
     setBusy(true)
     try {
+      // One filament for the whole sticker would print the outline in it too,
+      // so with an outline the letters take the filament's color and both
+      // colors are matched.
       await onSubmit(
-        { text: textValue, color: textColor, bold: textBold, fontSource, fontName },
+        {
+          text: textValue,
+          color: outlineOn && filament ? filament.color.toUpperCase() : textColor,
+          bold: textBold,
+          fontSource,
+          fontName,
+          ...(align !== 'left' ? { align } : {}),
+          ...(letterSpacing ? { letterSpacing } : {}),
+          ...(outlineOn ? { outline: { color: outlineColor, width: outlineWidth } } : {}),
+        },
         css,
-        filament?.id ?? null,
+        outlineOn ? null : (filament?.id ?? null),
       )
     } finally {
       setBusy(false)
@@ -524,6 +543,12 @@ export function TextStickerForm({
             fontWeight: textBold ? 700 : 400,
             color: filament?.color ?? textColor,
             background: objectFilament?.color,
+            textAlign: align,
+            letterSpacing: `${letterSpacing / 100}em`,
+            // Half the stroke is hidden under the letters, as it is drawn.
+            ...(outlineOn
+              ? { WebkitTextStroke: `${(outlineWidth * 2) / 100}em ${outlineColor}`, paintOrder: 'stroke fill' }
+              : {}),
           }}
         >
           {textValue.trim() || 'Spoolmark'}
@@ -592,6 +617,57 @@ export function TextStickerForm({
         </button>
         {!onCancel && submitButton}
       </div>
+      <div className="row-wrap" role="group" aria-label="Align lines">
+        <span>Align</span>
+        {(['left', 'center', 'right'] as const).map((a) => (
+          <button
+            key={a}
+            type="button"
+            className={`chip ${align === a ? 'on' : ''}`}
+            aria-pressed={align === a}
+            title="How lines line up when the text has more than one"
+            onClick={() => setAlign(a)}
+          >
+            {a === 'left' ? 'Left' : a === 'center' ? 'Center' : 'Right'}
+          </button>
+        ))}
+      </div>
+      <SliderField
+        label="Letter spacing (%)"
+        value={letterSpacing}
+        min={LETTER_SPACING_MIN}
+        max={LETTER_SPACING_MAX}
+        step={1}
+        onChange={setLetterSpacing}
+      />
+      <div className="row-wrap">
+        <button
+          type="button"
+          className={`chip ${outlineOn ? 'on' : ''}`}
+          aria-pressed={outlineOn}
+          onClick={() => setOutlineOn((v) => !v)}
+        >
+          Outline
+        </button>
+        {outlineOn && (
+          <input
+            type="color"
+            aria-label="Outline color"
+            value={outlineColor}
+            onChange={(e) => setOutlineColor(e.target.value.toUpperCase())}
+          />
+        )}
+      </div>
+      {outlineOn && (
+        <SliderField
+          label="Outline width (%)"
+          value={outlineWidth}
+          min={OUTLINE_MIN}
+          max={OUTLINE_MAX}
+          step={1}
+          onChange={setOutlineWidth}
+        />
+      )}
       {onCancel && (
         <div className="colour-pick-actions">
           <button type="button" className="btn ghost" onClick={onCancel}>

@@ -1,3 +1,4 @@
+import { areaKey } from '../lib/paintArea'
 import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
@@ -117,6 +118,8 @@ export function ModelMesh({
   onDropSticker,
   onMoveSticker,
   onStickerDrag,
+  areaBrush = null,
+  onPaint,
   onGeometry,
   onModelNotice,
   modelScale = 1,
@@ -160,6 +163,10 @@ export function ModelMesh({
    * view doesn't also turn with it.
    */
   onStickerDrag?: (dragging: boolean) => void
+  /** Set while painting where a sticker may go: the brush's radius (mm). */
+  areaBrush?: { radiusMm: number; erase: boolean } | null
+  /** One dab of the area brush; `strokeStart` on the press. */
+  onPaint?: (center: [number, number, number], strokeStart: boolean) => void
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   /** Status-bar message about the model itself (load-time repair). */
   onModelNotice?: (message: string) => void
@@ -370,6 +377,23 @@ export function ModelMesh({
     window.addEventListener('keydown', onKey, true)
   }
 
+  /** The stroke in progress: dabs go on until the button is let go. */
+  const strokeRef = useRef(false)
+  const beginStroke = (center: [number, number, number]) => {
+    // The drag paints, so the view mustn't turn with it.
+    onStickerDrag?.(true)
+    strokeRef.current = true
+    onPaint?.(center, true)
+    const end = () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      strokeRef.current = false
+      onStickerDrag?.(false)
+    }
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+
   if (loadError) {
     return null
   }
@@ -398,7 +422,7 @@ export function ModelMesh({
             }
             return
           }
-          if (!placeMode || !e.face) return
+          if (areaBrush || !placeMode || !e.face) return
           // A drag turns the model (placement stays on); only a click places.
           if (e.delta > DRAG_PX) return
           onPlace({
@@ -408,16 +432,24 @@ export function ModelMesh({
             ...(pendingAspect ? { aspect: pendingAspect } : {}),
           })
         }}
+        onPointerDown={(e) => {
+          // The left button alone: the others and Space still move the view.
+          if (!areaBrush || !e.face || e.button !== 0 || e.ctrlKey || e.metaKey) return
+          e.stopPropagation()
+          beginStroke(localHit(e).position)
+        }}
         onPointerMove={(e) => {
-          if (!(placeMode || draggingId) || !e.face) return
-          setHover(localHit(e))
+          if (!(placeMode || draggingId || areaBrush) || !e.face) return
+          const hit = localHit(e)
+          setHover(hit)
+          if (areaBrush && strokeRef.current) onPaint?.(hit.position, false)
         }}
         onPointerOver={() => {
-          document.body.style.cursor = placeMode || onPickFace ? 'crosshair' : 'grab'
+          document.body.style.cursor = placeMode || onPickFace || areaBrush ? 'crosshair' : 'grab'
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'default'
-          if (placeMode || draggingId) setHover(null)
+          if (placeMode || draggingId || areaBrush) setHover(null)
         }}
       >
         <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
@@ -440,7 +472,7 @@ export function ModelMesh({
           }
           // Mid-drag the cursor is over the sticker itself: let the model
           // under it take the pointer, so the ghost follows the surface.
-          placeMode={placeMode || !!draggingId || !!onPickFace}
+          placeMode={placeMode || !!draggingId || !!onPickFace || !!areaBrush}
           filaments={filaments}
           objectFilament={objectFilament}
           mixPrint={mixPrint}
@@ -456,6 +488,18 @@ export function ModelMesh({
           }
         />
       ))}
+
+      {areaBrush && hover && (
+        <mesh position={hover.position} raycast={() => undefined} renderOrder={999}>
+          <sphereGeometry args={[areaBrush.radiusMm, 24, 16]} />
+          <meshBasicMaterial
+            color={areaBrush.erase ? '#d9480f' : '#1c7ed6'}
+            transparent
+            opacity={0.3}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
 
       {ghostSticker && (
         <ProjectedSticker
@@ -631,7 +675,10 @@ function ProjectedSticker({
     mask: { alpha: number }[]
     splits: CellSplits
     relief: Float32Array | null
+    /** The painted area they are for: cells newly painted aren't in an older mask. */
+    area: string
   } | null>(null)
+  const paintedArea = areaKey(sticker.area)
   const resolveLayer = useEffectEvent(() =>
     cachedStickerLayer({
       baseGeometry: source,
@@ -651,7 +698,7 @@ function ProjectedSticker({
           if (cancelled) return
           const layer = asp ? asPrintedLayer(resolved, asp.nozzleMm) : resolved
           const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= PRINT_ALPHA_MIN ? 255 : 0 }))
-          setPrinted({ key: layerKey, mask, splits: layerSplits(layer), relief: layer.relief ?? null })
+          setPrinted({ key: layerKey, mask, splits: layerSplits(layer), relief: layer.relief ?? null, area: paintedArea })
         })
         .catch(() => undefined)
     }, LIFT_SETTLE_MS)
@@ -659,10 +706,11 @@ function ProjectedSticker({
       cancelled = true
       cancelTimer()
     }
-  }, [layerKey, asp])
-  const cellMask = useLayerCells ? printed?.mask : undefined
-  const cellSplits = useLayerCells ? printed?.splits : undefined
-  const cellRelief = useLayerCells ? printed?.relief : undefined
+  }, [layerKey, asp, paintedArea])
+  const current = useLayerCells && printed?.area === paintedArea ? printed : null
+  const cellMask = current?.mask
+  const cellSplits = current?.splits
+  const cellRelief = current?.relief
 
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
   // Level top: the riser the sticker sits on, drawn in the model's color.

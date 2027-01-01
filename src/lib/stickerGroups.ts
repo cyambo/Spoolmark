@@ -30,6 +30,8 @@ export const GROUP_SHARED_KEYS = [
   'hidden',
   'locked',
   'text',
+  'qr',
+  'pattern',
 ] as const satisfies readonly (keyof Sticker)[]
 
 const SHARED = new Set<string>(GROUP_SHARED_KEYS)

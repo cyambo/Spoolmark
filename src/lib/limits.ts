@@ -28,3 +28,9 @@ export const CELL_MM_MAX = 2
 /** Flush depth (`insetMm`), mm. */
 export const INSET_MM_MIN = 0.2
 export const INSET_MM_MAX = 2
+
+/** Text stickers: letter spacing and outline width, in percent of the font size. */
+export const LETTER_SPACING_MIN = -5
+export const LETTER_SPACING_MAX = 50
+export const OUTLINE_MIN = 1
+export const OUTLINE_MAX = 15

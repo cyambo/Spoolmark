@@ -3,7 +3,7 @@ import type { Sticker } from '../types'
 /** Undo / redo entries kept, oldest dropped first (see undoHistory.ts). */
 export const HISTORY_LIMIT = 40
 
-function sameVec(a: readonly number[], b: readonly number[]): boolean {
+function sameVec(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i])
 }
 

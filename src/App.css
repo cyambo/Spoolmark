@@ -4899,7 +4899,27 @@ button.colour-pick-card:hover {
   height: 100%;
 }
 
-/* Three buttons share the column: less padding keeps each label on one line. */
+/* The add buttons sit three to a row: less padding keeps each label on one line. */
 .sticker-add-bar .btn {
   padding-inline: 0.25rem;
+}
+
+/* QR code and pattern previews in their forms. */
+.drawn-sticker-preview {
+  width: 8rem;
+  max-width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field-2);
+  align-self: center;
+}
+
+.row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }

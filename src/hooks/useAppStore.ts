@@ -5,7 +5,7 @@ import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import { cleanProjectName } from '../lib/projectName'
 import type { SettingsBackup } from '../lib/settingsBackup'
-import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText } from '../types'
+import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText, type StickerQr, type StickerPattern } from '../types'
 import type * as THREE from 'three'
 import {
   copyStickerName,
@@ -82,6 +82,9 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { normalizeSpin, upFrom, type Vec3 } from '../lib/printOrientation'
+import { withDab, DEFAULT_AREA_BRUSH_MM } from '../lib/paintArea'
+import { loadTile, redrawPatterns, renderPattern } from '../lib/patternImage'
+import { qrCellMm, qrMinModuleMm, qrSide, renderQr } from '../lib/qrSticker'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import * as surfaceMoves from '../lib/surfaceMoves'
 import { findPrinter, NO_PRINTER, printerForSlicer, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
@@ -186,6 +189,8 @@ export function useAppStore() {
   const projectFontsRef = useRef(projectFonts)
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
+  /** The area brush, while painting where a sticker may go. */
+  const [areaPaint, setAreaPaint] = useState<{ id: string; radiusMm: number; erase: boolean } | null>(null)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
@@ -454,8 +459,10 @@ export function useAppStore() {
   const commitStickers = useCallback(
     (updater: (prev: Sticker[]) => Sticker[], opts?: { record?: boolean }) => {
       const prev = stickersRef.current
-      const next = updater(prev)
-      if (next === prev || sameStickers(prev, next)) return
+      const updated = updater(prev)
+      if (updated === prev) return
+      const next = redrawPatterns(prev, updated)
+      if (sameStickers(prev, next)) return
       if (opts?.record !== false) {
         pastRef.current = pushEntry(pastRef.current, snapshotEntry(prev))
         lastSettingsStepRef.current = null
@@ -1309,7 +1316,7 @@ export function useAppStore() {
         stampSnapshotRef.current,
       )
       const base: Sticker = template
-        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined }
+        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined, area: undefined }
         : {
             ...defaultStickerFields(image, '', filaments.length, nozzleMm),
             ...pendingColoursRef.current,
@@ -1515,6 +1522,8 @@ export function useAppStore() {
         // A copy is for editing: it starts unlocked and visible.
         locked: undefined,
         hidden: undefined,
+        // The painted area is a spot on the model; the copy is somewhere else.
+        area: undefined,
         ...spot,
       }
       commitStickers((prev) => {
@@ -1628,8 +1637,10 @@ export function useAppStore() {
             ? {
                 ...s,
                 imageDataUrl: dataUrl,
-                // A new image: it is no longer drawn from text.
+                // A new image: it is no longer drawn from text, a code or a pattern.
                 text: undefined,
+                qr: undefined,
+                pattern: undefined,
                 ...(w > 0 && h > 0 ? sizeForAspect(Math.max(s.width, s.height), w / h) : {}),
               }
             : s,
@@ -1667,7 +1678,7 @@ export function useAppStore() {
   /** Redraw a text sticker (and its group) from new text, font or color. */
   const updateStickerText = useCallback(
     async (id: string, text: StickerText, fontFamily: string, filamentId: string | null) => {
-      const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
+      const options = { ...text, fontFamily }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
       const img = await loadImage(dataUrl)
@@ -1705,7 +1716,7 @@ export function useAppStore() {
       const relief =
         sticker.relief && map ? { ...sticker.relief, imageDataUrl: await flipImageDataUrl(map, axes) } : undefined
       commitStickers((prev) =>
-        applyStickerPatch(prev, sticker.id, { imageDataUrl: next, ...(relief ? { relief } : {}) }),
+        applyStickerPatch(prev, sticker.id, { imageDataUrl: next, pattern: undefined, ...(relief ? { relief } : {}) }),
       )
       setStatus(
         axes.horizontal && axes.vertical
@@ -1759,6 +1770,7 @@ export function useAppStore() {
             ...s,
             adjust,
             imageDataUrl: image.dataUrl,
+            pattern: undefined,
             ...(mapEdit && s.relief?.imageDataUrl ? { relief: { ...s.relief, imageDataUrl: mapEdit.dataUrl } } : {}),
             ...(image.fw < 1 || image.fh < 1 ? croppedStickerSize(turned, image.fw, image.fh) : turned),
           }
@@ -1788,7 +1800,7 @@ export function useAppStore() {
       )
       return
     }
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: dataUrl }))
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: dataUrl, pattern: undefined }))
     setStatus(mode === 'all' ? 'Dropped all near-white pixels' : 'Dropped light background')
   }, [selectedStickerId, commitStickers])
 
@@ -1797,18 +1809,13 @@ export function useAppStore() {
     const sticker = stickersRef.current.find((s) => s.id === id)
     if (!sticker) return
     const next = await flattenImageColors(sticker.imageDataUrl)
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next, pattern: undefined }))
     setStatus('Flattened to solid colors with hard edges')
   }, [selectedStickerId, commitStickers])
 
   const beginPlaceTextSticker = useCallback(
     async (text: StickerText, fontFamily: string, filamentId: string | null) => {
-      const options: TextStickerOptions = {
-        text: text.text,
-        color: text.color,
-        bold: text.bold,
-        fontFamily,
-      }
+      const options: TextStickerOptions = { ...text, fontFamily }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
       beginPlaceSticker(dataUrl)
@@ -1817,6 +1824,104 @@ export function useAppStore() {
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],
+  )
+
+  const beginPlaceQrSticker = useCallback(
+    (qr: StickerQr) => {
+      // Big enough that the squares print, to start with.
+      const side = qrSide(qr)
+      const size = clampBrushSize(Math.ceil(side * qrMinModuleMm(nozzleMm)))
+      beginPlaceSticker(renderQr(qr))
+      pendingColoursRef.current = {
+        qr,
+        // Hard squares: nothing merged or smoothed, and several cells to each.
+        speckMm2: 0,
+        cellMm: qrCellMm(size / side, nozzleMm),
+      }
+      brushRef.current = { ...brushRef.current, size }
+      setBrushState(brushRef.current)
+      setStatus('Click the model to place the QR code')
+    },
+    [beginPlaceSticker, nozzleMm],
+  )
+
+  const updateStickerQr = useCallback(
+    (id: string, qr: StickerQr) => {
+      const imageDataUrl = renderQr(qr)
+      commitStickers((prev) => applyStickerPatch(prev, id, { qr, imageDataUrl }))
+      setStatus('QR code redrawn')
+    },
+    [commitStickers],
+  )
+
+  const beginPlacePatternSticker = useCallback(
+    async (pattern: StickerPattern) => {
+      if (pattern.tileDataUrl) await loadTile(pattern.tileDataUrl)
+      // Drawn again at its real size as it is placed.
+      const dataUrl = renderPattern(pattern, 20, 20)
+      if (!dataUrl) throw new Error('Choose a picture to repeat')
+      beginPlaceSticker(dataUrl)
+      pendingColoursRef.current = { pattern }
+      // Big enough to read as a pattern: four repeats, not the model's usual sticker size.
+      brushRef.current = { ...brushRef.current, size: clampBrushSize(pattern.tileMm * 4) }
+      setBrushState(brushRef.current)
+      setStatus('Click the model to place the pattern')
+    },
+    [beginPlaceSticker],
+  )
+
+  const updateStickerPattern = useCallback(
+    async (id: string, pattern: StickerPattern) => {
+      if (pattern.tileDataUrl) await loadTile(pattern.tileDataUrl)
+      commitStickers((prev) => applyStickerPatch(prev, id, { pattern }))
+      setStatus('Pattern redrawn')
+    },
+    [commitStickers],
+  )
+
+  // Pictures that repeat are read as soon as a sticker uses one, so resizing it can redraw at once.
+  useEffect(() => {
+    for (const s of stickers) {
+      if (s.pattern?.tileDataUrl) void loadTile(s.pattern.tileDataUrl).catch(() => undefined)
+    }
+  }, [stickers])
+
+  const startAreaPaint = useCallback((id: string) => {
+    setAreaPaint((cur) => ({ radiusMm: cur?.radiusMm ?? DEFAULT_AREA_BRUSH_MM, erase: false, id }))
+    setStatus('Drag on the model to paint where this sticker may go, Esc when done')
+  }, [])
+
+  const stopAreaPaint = useCallback(() => setAreaPaint(null), [])
+
+  const setAreaBrush = useCallback((patch: { radiusMm?: number; erase?: boolean }) => {
+    setAreaPaint((cur) => (cur ? { ...cur, ...patch } : cur))
+  }, [])
+
+  /** One dab of the brush; a whole stroke is one undo step. */
+  const paintArea = useCallback(
+    (center: [number, number, number], strokeStart: boolean) => {
+      if (!areaPaint) return
+      const sticker = stickersRef.current.find((s) => s.id === areaPaint.id)
+      if (!sticker || sticker.locked) return
+      // There is nothing to take away from until something is painted.
+      if (areaPaint.erase && !sticker.area?.length) return
+      const area = withDab(sticker.area ?? [], {
+        center,
+        radiusMm: areaPaint.radiusMm,
+        ...(areaPaint.erase ? { erase: true } : {}),
+      })
+      if (strokeStart) checkpointHistory()
+      if (area) updateSticker(sticker.id, { area })
+    },
+    [areaPaint, checkpointHistory, updateSticker],
+  )
+
+  const clearPaintedArea = useCallback(
+    (id: string) => {
+      updateSticker(id, { area: undefined }, { record: true })
+      setStatus('Painted area cleared: the whole sticker prints')
+    },
+    [updateSticker],
   )
 
   /** An added image opens the color pick first (Choose colors). */
@@ -2248,6 +2353,17 @@ export function useAppStore() {
     selectedStickerId,
     selectedSticker,
     placeMode,
+    // Painting ends by itself when its sticker stops being the selected one.
+    areaPaint: areaPaint && areaPaint.id === selectedStickerId && !placeMode ? areaPaint : null,
+    startAreaPaint,
+    stopAreaPaint,
+    setAreaBrush,
+    paintArea,
+    clearPaintedArea,
+    beginPlaceQrSticker,
+    updateStickerQr,
+    beginPlacePatternSticker,
+    updateStickerPattern,
     pendingImage,
     repositionId,
     moveScale,

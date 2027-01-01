@@ -104,6 +104,8 @@ export type PrintCheck = {
    * it marks no cells.
    */
   shallow?: { depthMm: number; layerHeightMm: number; kind: 'raise' | 'inset' }
+  /** QR code stickers whose squares are too small to print: the warning. */
+  qr?: PrintCheckIssue
   /** Per cell, one of the FLAG_* values. */
   flags: Uint8Array
 }
@@ -413,7 +415,7 @@ export function checkPrintability(
 /** True when the check found anything worth showing. */
 export function hasPrintIssues(check: PrintCheck | null | undefined): boolean {
   if (!check) return false
-  if (check.shallow) return true
+  if (check.shallow || check.qr) return true
   return (
     check.thinCells +
       check.gapCells +
@@ -441,6 +443,7 @@ export function printCheckIssues(check: PrintCheck): PrintCheckIssue[] {
   const line = `${check.nozzleMm} mm`
   const out: PrintCheckIssue[] = []
   const add = (summary: string, detail: string) => out.push({ summary, detail })
+  if (check.qr) add(check.qr.summary, check.qr.detail)
   if (check.shallow) {
     const { depthMm, layerHeightMm, kind } = check.shallow
     add(
