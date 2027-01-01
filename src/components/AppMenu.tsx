@@ -74,6 +74,7 @@ export function AppMenu({
   onOpenExport,
   onOpenPrinter,
   onOpenStickers,
+  onOpenIcons,
   onStickerSettings,
   onReportBug,
 }: {
@@ -96,6 +97,7 @@ export function AppMenu({
   onOpenExport: () => void
   onOpenPrinter: (dialog: PrinterDialogId) => void
   onOpenStickers: (window: StickerWindow) => void
+  onOpenIcons: () => void
   /** Open the selected sticker's Color or Settings view. */
   onStickerSettings: (kind: StickerSettings) => void
   onReportBug: () => void
@@ -329,6 +331,14 @@ export function AppMenu({
           command: 'addImage',
           disabled: !store.modelUrl,
           onSelect: () => imageInput.current?.click(),
+        },
+        {
+          kind: 'action',
+          label: 'Add icon…',
+          shortcut: shortcut('addIcon'),
+          command: 'addIcon',
+          disabled: !store.modelUrl,
+          onSelect: onOpenIcons,
         },
         {
           kind: 'action',

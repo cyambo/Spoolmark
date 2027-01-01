@@ -13,6 +13,7 @@ export const loaders = {
   setup: () => import('./SetupDialog'),
   preferences: () => import('./PreferencesDialog'),
   gallery: () => import('./ExampleGallery'),
+  icons: () => import('./IconPickerDialog'),
   printPhoto: () => import('./PrintPhotoPanel'),
   editImage: () => import('./sidebar/EditImageDialog'),
 }

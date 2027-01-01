@@ -539,7 +539,7 @@ body.resizing-sidebar {
   bottom: -1.4rem;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 0.5rem;
   margin-bottom: -1.4rem;
   padding: 0.25rem 0 1.4rem;
@@ -4731,4 +4731,75 @@ button.colour-pick-card:hover {
 
 .report-dialog .dialog-actions a {
   text-decoration: none;
+}
+
+/* Icon picker */
+.icon-picker {
+  width: min(720px, calc(100vw - 2rem));
+  height: min(640px, calc(100vh - 2rem));
+}
+
+.icon-picker-body {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.icon-picker-controls {
+  display: flex;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.icon-picker-controls input[type='search'] {
+  flex: 1;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.icon-picker-content {
+  overflow: auto;
+  padding: 0.9rem 1.25rem 1.25rem;
+}
+
+.icon-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 0.35rem;
+}
+
+.icon-grid button {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  /* 1500 icons: skip drawing the ones scrolled out of sight. */
+  content-visibility: auto;
+}
+
+.icon-grid button:hover,
+.icon-grid button:focus-visible {
+  border-color: var(--accent-deep);
+}
+
+.icon-grid svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Three buttons share the column: less padding keeps each label on one line. */
+.sticker-add-bar .btn {
+  padding-inline: 0.25rem;
 }

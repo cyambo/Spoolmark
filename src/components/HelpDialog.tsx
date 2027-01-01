@@ -93,6 +93,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['export', 'Export…'],
       ['preferences', 'Preferences…'],
       ['addImage', 'Add image…'],
+      ['addIcon', 'Add icon…'],
       ['addText', 'Add text…'],
       ['stickerColor', 'Color…'],
       ['stickerSettings', 'Sticker settings…'],
@@ -412,6 +413,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
+            <strong>Add icon…</strong>,{' '}
             <strong>Add text…</strong>, the selected sticker's <strong>Color…</strong>,{' '}
             <strong>Sticker settings…</strong>, <strong>Move sticker</strong>,{' '}
             <strong>Duplicate sticker</strong>, <strong>Hide sticker</strong>,{' '}
@@ -422,8 +424,16 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             isn't locked; Undo puts them back.
           </li>
           <li>
-            <strong>Add image…</strong> and <strong>Add text…</strong> are also buttons at the bottom
-            of the right column, under the sticker list. They work once a model is open.
+            <strong>Add image…</strong>, <strong>Add icon…</strong> and <strong>Add text…</strong> are
+            also buttons at the bottom of the right column, under the sticker list. They work once a
+            model is open.
+          </li>
+          <li>
+            <strong>Add icon…</strong> opens the built-in Phosphor icons (filled). Search by name or
+            subject and click an icon. It then goes through <strong>Choose colors</strong> and is placed
+            like an image, in your first filament that differs from the object's. Change it with the
+            sticker's <strong>Color</strong> button, under <strong>Change color…</strong>.
+            The icons come with Spoolmark; nothing is downloaded from another site.
           </li>
           <li>
             The top of the list prints on top; the ▲ ▼ buttons at the right of a row raise and lower it. Where a

@@ -14,6 +14,7 @@ import type { SetupNext } from './components/SetupDialog'
 import {
   ExampleGallery,
   HelpDialog,
+  IconPickerDialog,
   LazyPart,
   PreferencesDialog,
   PrintPhotoPanel,
@@ -32,7 +33,7 @@ import { StickerBar } from './components/StickerBar'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
-import { openModelOrProject } from './components/appActions'
+import { openModelOrProject, addStickerImage } from './components/appActions'
 import { useDesktopFiles } from './hooks/useDesktopFiles'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
@@ -265,6 +266,9 @@ export default function App() {
   useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
   useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
+  const [iconsOpen, setIconsOpen] = useState(false)
+  const openIcons = useCallback(() => setIconsOpen(true), [])
+  const closeIcons = useCallback(() => setIconsOpen(false), [])
   const [printerDialog, setPrinterDialog] = useState<PrinterDialogId | null>(null)
   const closePrinterDialog = useCallback(() => setPrinterDialog(null), [])
   const [setupOpen, setSetupOpen] = useState(false)
@@ -274,6 +278,7 @@ export default function App() {
   const setupLoaded = useOpenedOnce(setupOpen)
   const preferencesLoaded = useOpenedOnce(preferencesOpen)
   const galleryLoaded = useOpenedOnce(galleryOpen)
+  const iconsLoaded = useOpenedOnce(iconsOpen)
   useEffect(() => preloadLazyParts(), [])
   // First visit: one short welcome card. It leads to a demo (a finished sticker,
   // one click) or the visitor's own model. The setup (printer, filaments, fonts)
@@ -648,6 +653,7 @@ export default function App() {
               onOpenLogs={openLogs}
               onOpenPrinter={setPrinterDialog}
               onOpenStickers={setStickerWindow}
+              onOpenIcons={openIcons}
               onStickerSettings={showStickerSettings}
               onReportBug={() => setReportOpen(true)}
             />
@@ -711,6 +717,7 @@ export default function App() {
         stickerSettings={stickerSettings}
         onStickerSettings={showStickerSettings}
         onOpenStickers={setStickerWindow}
+        onOpenIcons={openIcons}
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
@@ -745,6 +752,17 @@ export default function App() {
                 ? { modelName: store.modelName, stickers: store.stickers.length }
                 : null
             }
+          />
+        </LazyPart>
+      )}
+      {iconsLoaded && (
+        <LazyPart>
+          <IconPickerDialog
+            open={iconsOpen}
+            onClose={closeIcons}
+            onPick={(file) => addStickerImage(store, file)}
+            filaments={store.filaments}
+            objectColor={objectFilament?.color}
           />
         </LazyPart>
       )}

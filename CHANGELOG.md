@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**.
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]
 - **Show logs…** in the **Help** menu lists every status message since you opened Spoolmark, and replaces **System…**. [#293]
 - **View › Standard** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it. [#286]

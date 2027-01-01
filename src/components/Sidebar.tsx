@@ -42,9 +42,11 @@ export function Sidebar({
   stickerSettings,
   onStickerSettings,
   onOpenStickers,
+  onOpenIcons,
 }: {
   /** Opens a sticker window, as Add text in the Stickers menu does. */
   onOpenStickers: (window: StickerWindow) => void
+  onOpenIcons: () => void
   /** The sticker panel under the 3D view (Color or Settings), if one is open. */
   stickerSettings: StickerSettings | null
   onStickerSettings: (kind: StickerSettings | null) => void
@@ -136,7 +138,7 @@ export function Sidebar({
           tags={tags}
           onHelp={onOpenHelp}
         />
-        <AddStickerBar store={store} onOpenStickers={onOpenStickers} />
+        <AddStickerBar store={store} onOpenStickers={onOpenStickers} onOpenIcons={onOpenIcons} />
       </aside>
       <LogsDialog
         open={logsOpen}
@@ -152,9 +154,11 @@ export function Sidebar({
 function AddStickerBar({
   store,
   onOpenStickers,
+  onOpenIcons,
 }: {
   store: AppStore
   onOpenStickers: (window: StickerWindow) => void
+  onOpenIcons: () => void
 }) {
   const imageInput = useRef<HTMLInputElement>(null)
   return (
@@ -167,6 +171,15 @@ function AddStickerBar({
         onClick={() => imageInput.current?.click()}
       >
         Add image…
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={!store.modelUrl}
+        title={shortcut('addIcon')}
+        onClick={onOpenIcons}
+      >
+        Add icon…
       </button>
       <button
         type="button"
