@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- A **Report a bug** button at the top right of the 3D view (or `B`) downloads a zip with a screenshot and, if you like, your project, to attach to the GitHub issue it opens.
 - ⌘/Ctrl+← and → turn the selected sticker 1°, or 5° with Shift, also while you **Move** it. [#278]
 - **File name** in the **Export…** window names the downloaded 3MF or GLB. [#276]
 - The **Export…** window closes once the file downloads, and a note over the 3D view shows the result and any warnings. [#276]

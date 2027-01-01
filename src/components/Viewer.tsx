@@ -11,6 +11,7 @@ import { EmptySceneLogo } from './EmptySceneLogo'
 import { Chevron } from './sidebar/ui'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
+import { shortcut } from '../lib/shortcuts'
 import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { AsPrinted } from '../lib/asPrinted'
 import type { BedProps } from './PrinterBed'
@@ -62,6 +63,7 @@ export function Viewer({
   restoredSession,
   theme = 'light',
   menu,
+  onReportBug,
   modelScale = 1,
   bed = null,
 }: {
@@ -124,6 +126,8 @@ export function Viewer({
   theme?: ResolvedTheme
   /** The File / Edit / View / Help menu pills, floating at the top left of the view. */
   menu?: ReactNode
+  /** The Report a bug button at the top right. */
+  onReportBug: () => void
   /** Model scale (1 = the file's size). */
   modelScale?: number
   /** The chosen printer's bed and build volume, drawn under the model; null = none. */
@@ -268,6 +272,17 @@ export function Viewer({
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
       <ViewControlsHint stickerMode={placeMode} />
       {menu && <div className="viewer-top">{menu}</div>}
+      <button
+        type="button"
+        className="report-button"
+        onClick={onReportBug}
+        aria-label="Report a bug"
+        title={`Report a bug (${shortcut('reportBug')})`}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 7.5V7a3 3 0 0 1 6 0v.5M7.5 10a2.5 2.5 0 0 1 2.5-2.5h4a2.5 2.5 0 0 1 2.5 2.5v4.5a4.5 4.5 0 0 1-9 0zM12 11v7.5M7.5 13H3.5M20.5 13h-4M8 9.5 5 7M16 9.5 19 7M8.5 17l-3 2.5M15.5 17l3 2.5" />
+        </svg>
+      </button>
     </div>
   )
 }

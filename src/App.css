@@ -2863,7 +2863,8 @@ input[type='color'] {
   position: absolute;
   top: 1.25rem;
   left: 0.9rem;
-  right: 0.9rem;
+  /* Clear of the Report a bug button in the corner. */
+  right: 4.4rem;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -4514,4 +4515,52 @@ button.colour-pick-card:hover {
 .printer-dialog .printer-picker-list {
   position: static;
   margin-top: 4px;
+}
+
+.report-button {
+  position: absolute;
+  top: 1.25rem;
+  right: 0.9rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.report-button:hover {
+  color: var(--accent-deep);
+}
+
+.report-button svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.report-option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.report-shot {
+  max-width: 100%;
+  max-height: 30vh;
+  justify-self: start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.report-dialog .dialog-actions a {
+  text-decoration: none;
 }

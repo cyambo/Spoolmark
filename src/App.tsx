@@ -22,6 +22,8 @@ import {
 } from './components/lazyParts'
 import { ExportDialog } from './components/ExportDialog'
 import { ExportNotice } from './components/ExportNotice'
+import { ReportDialog } from './components/ReportDialog'
+import { useBugReportHref } from './components/useBugReportHref'
 import { preloadLazyParts, useOpenedOnce } from './components/lazyLoaders'
 import { AppMenu } from './components/AppMenu'
 import { isTextEntry } from './components/keyTargets'
@@ -248,6 +250,7 @@ export default function App() {
   const openPreferences = useCallback(() => setPreferencesOpen(true), [])
   const [exportOpen, setExportOpen] = useState(false)
   const [exportNotice, setExportNotice] = useState<string | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
   // A new export replaces the note about the last one.
   if (exportOpen && exportNotice !== null) setExportNotice(null)
   const closePreferences = useCallback(() => setPreferencesOpen(false), [])
@@ -485,6 +488,7 @@ export default function App() {
     objectFilament: resolveObjectFilament(store.filaments, store.baseFilamentId),
     print: mixPrint,
   })
+  const bugReportHref = useBugReportHref(store, unusedFilaments.length)
   const asPrinted = useMemo(
     () => (printPreview ? { nozzleMm: store.nozzleMm, layerHeightMm: build.layerHeightMm } : null),
     [printPreview, store.nozzleMm, build.layerHeightMm],
@@ -612,6 +616,7 @@ export default function App() {
               }
             : null
         }
+        onReportBug={() => setReportOpen(true)}
         menu={
           <>
             <AppMenu
@@ -634,7 +639,7 @@ export default function App() {
               onOpenPrinter={setPrinterDialog}
               onOpenStickers={setStickerWindow}
               onStickerSettings={showStickerSettings}
-              unusedFilamentCount={unusedFilaments.length}
+              onReportBug={() => setReportOpen(true)}
             />
             {store.selectedSticker && !store.placeMode && !store.repositionId && (
               <StickerBar store={store} sticker={store.selectedSticker} geometry={geometry} />
@@ -673,6 +678,12 @@ export default function App() {
         store={store}
         geometry={geometry}
         objectFilament={objectFilament}
+      />
+      <ReportDialog
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        store={store}
+        href={bugReportHref}
       />
       <PrinterDialogs
         open={printerDialog}

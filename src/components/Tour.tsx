@@ -148,7 +148,8 @@ const STEPS: Step[] = [
       <p>
         <strong>Help</strong> (or <kbd>?</kbd>) explains every panel, and the small <kbd>?</kbd>{' '}
         next to each heading opens help on just that part. To see this tour again, press{' '}
-        <strong>Take the tour</strong> in the <strong>Help</strong> menu.
+        <strong>Take the tour</strong> in the <strong>Help</strong> menu. Something wrong? The{' '}
+        <strong>Report a bug</strong> button is at the top right of the 3D view.
       </p>
     ),
   },
