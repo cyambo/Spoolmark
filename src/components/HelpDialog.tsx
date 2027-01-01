@@ -1146,17 +1146,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Color changes</dt>
           <dd>
-            An estimate of how often the printer has to swap filament, and how long that takes.
-            Every layer that prints more than one filament needs a change for each extra one, and
-            on an AMS or MMU each change (unload, load, purge) can take longer than printing the
-            layer. It counts layers at the <strong>Layer height</strong> set in the Printer panel,
-            in the print orientation, from the same colors the 3MF gets. In Orca and Bambu Studio
-            a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
-            each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
-            for the Filament setup (about 90 s for an AMS, 20 s for toolheads, 10 s for the Snapmaker
-            U1); set your own if you
-            know it, and <strong>Reset</strong> goes back. It is only the swapping: your slicer
-            shows the full print time, and it may order filaments differently.
+            An estimate of how often the printer has to swap filament. Every layer that prints
+            more than one filament needs a change for each extra one. It counts layers at the{' '}
+            <strong>Layer height</strong> set in the Printer panel, in the print orientation, from
+            the same colors the 3MF gets. In Orca and Bambu Studio a mix takes turns layer by layer
+            (both in every layer with Sub-layers); in PrusaSlicer each mix is its own slot. Your
+            slicer may order filaments differently.
           </dd>
           <dt>Download 3MF</dt>
           <dd>

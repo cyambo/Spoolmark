@@ -7,7 +7,6 @@ import { isSlicerTarget, SLICER_TARGETS, type Filament, type SlicerTarget } from
 import { clampLayerHeight, DEFAULT_LAYER_HEIGHT_MM } from '../lib/mixLayers'
 import { sanitizeFilaments } from '../lib/projectFile'
 import { DEFAULT_NOZZLE_MM, NOZZLE_OPTIONS_MM } from '../lib/printCheck'
-import { clampChangeSeconds } from '../lib/printTime'
 import type { PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -32,18 +31,9 @@ export const SETUP_KEY = 'spoolmark-printer-setup'
 export const STAMP_GROUP_KEY = 'spoolmark-stamp-grouping'
 /** The sticker bar's Auto align button; '0' = off. */
 export const AUTO_ALIGN_KEY = 'spoolmark-auto-align'
-/** Seconds per filament change for the Export window's estimate; unset = the printer's typical time. */
-export const CHANGE_SECONDS_KEY = 'spoolmark-change-seconds'
 
 /** Where settings are kept: localStorage in the app, a stand-in in tests and backups. */
 type Store = Pick<Storage, 'getItem'>
-
-export function loadChangeSeconds(storage: Store = localStorage): number | null {
-  const raw = storage.getItem(CHANGE_SECONDS_KEY)
-  if (raw == null || raw === '') return null
-  const n = Number(raw)
-  return Number.isFinite(n) ? clampChangeSeconds(n) : null
-}
 
 /** After a stamp run of two or more: ask, always merge, or always keep separate. */
 export type StampGrouping = 'ask' | 'merge' | 'separate'
