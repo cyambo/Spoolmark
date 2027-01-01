@@ -13,8 +13,6 @@ export interface BugReportInfo {
   /** Layer height and Sub-layers: the layer limit on mixes (not Prusa). */
   layerHeightMm: number
   mixSublayers: boolean
-  /** Seconds per filament change for the Export estimate, when the user set their own. */
-  changeSeconds?: number | null
   modelKind: string | null
   stickerCount: number
   /** Rotation of the model on the bed (degrees). */
@@ -63,7 +61,6 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
             : `Mix layers: ${info.layerHeightMm} mm, sub-layers ${info.mixSublayers ? 'on' : 'off'}`,
         ]
       : [`Layer height: ${info.layerHeightMm} mm`]),
-    ...(info.changeSeconds != null ? [`Seconds per change: ${info.changeSeconds} (set by user)`] : []),
     `Filaments: ${info.filamentCount}${info.unusedFilamentCount ? `, ${info.unusedFilamentCount} not used` : ''}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
     ...(info.printSpin ? [`Model rotation: ${info.printSpin}°`] : []),

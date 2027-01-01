@@ -49,9 +49,6 @@ assert.doesNotMatch(
 )
 assert.match(bugReportDiagnostics({ ...info, slicerTarget: 'prusa' }), /Layer height: 0\.2 mm/)
 
-// Seconds per change only when the user set their own.
-assert.doesNotMatch(diag, /Seconds per change/)
-assert.match(bugReportDiagnostics({ ...info, changeSeconds: 45 }), /Seconds per change: 45 \(set by user\)/)
 
 // Snapmaker Orca has no Sub-layers setting: the line leaves it out.
 {

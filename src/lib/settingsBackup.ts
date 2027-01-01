@@ -1,6 +1,5 @@
 import {
   AUTO_ALIGN_KEY,
-  CHANGE_SECONDS_KEY,
   FILAMENT_KEY,
   FILAMENTS_CONFIRMED_KEY,
   LAYER_HEIGHT_KEY,
@@ -13,7 +12,6 @@ import {
   isNozzleOption,
   isStampGrouping,
   loadAutoAlign,
-  loadChangeSeconds,
   loadFilaments,
   loadLayerHeight,
   loadMixSublayers,
@@ -55,7 +53,6 @@ import {
   themePreference,
   type ThemePreference,
 } from './preferences'
-import { clampChangeSeconds } from './printTime'
 import { findPrinter } from './printerProfiles'
 import { filamentToJson } from './projectFile'
 import { loadSavedPrinters, SAVED_PRINTERS_KEY, sanitizeSavedPrinters, type SavedPrinter } from './savedPrinters'
@@ -90,8 +87,8 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '2.2'
-const SETTINGS_MAJOR = 2
+export const SETTINGS_VERSION = '3.0'
+const SETTINGS_MAJOR = 3
 
 export const SETTINGS_MIME = 'application/json'
 /** What Restore settings… offers to open. */
@@ -128,8 +125,6 @@ export type BackupPrinter = {
   nozzleMm: number
   layerHeightMm: number
   mixSublayers: boolean
-  /** Seconds per filament change; null = the printer setup's typical time. */
-  changeSeconds: number | null
   savedPrinters: SavedPrinter[]
   customPrinters: CustomPrinter[]
 }
@@ -205,7 +200,6 @@ export const BACKED_UP_KEYS: readonly string[] = [
   NOZZLE_KEY,
   LAYER_HEIGHT_KEY,
   SUBLAYERS_KEY,
-  CHANGE_SECONDS_KEY,
   SAVED_PRINTERS_KEY,
   CUSTOM_PRINTERS_KEY,
   FILAMENT_KEY,
@@ -242,7 +236,6 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
       nozzleMm: loadNozzle(storage),
       layerHeightMm: loadLayerHeight(storage),
       mixSublayers: loadMixSublayers(storage),
-      changeSeconds: storage.getItem(CHANGE_SECONDS_KEY) == null ? null : loadChangeSeconds(storage),
       savedPrinters: loadSavedPrinters(storage),
       customPrinters: loadCustomPrinters(storage),
     },
@@ -351,6 +344,8 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
   }
   // 1.x differs only in td1s and tagReader, the switches that showed the scan
   // buttons. The buttons always show now, so reading past them migrates it.
+  // 2.x differs only in printer.changeSeconds, for a time estimate that is gone:
+  // reading past it migrates it too.
   if (Number(m[1]) < 1) throw new Error(`Unsupported settings backup version: ${value.version}`)
 
   const backup: SettingsBackup = {}
@@ -383,8 +378,6 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
     if (isNozzleOption(printer.nozzleMm)) p.nozzleMm = printer.nozzleMm
     if (isFiniteNumber(printer.layerHeightMm)) p.layerHeightMm = clampLayerHeight(printer.layerHeightMm)
     if (typeof printer.mixSublayers === 'boolean') p.mixSublayers = printer.mixSublayers
-    if (printer.changeSeconds === null) p.changeSeconds = null
-    else if (isFiniteNumber(printer.changeSeconds)) p.changeSeconds = clampChangeSeconds(printer.changeSeconds)
     if (Array.isArray(printer.savedPrinters)) p.savedPrinters = sanitizeSavedPrinters(printer.savedPrinters)
     if (Array.isArray(printer.customPrinters)) p.customPrinters = sanitizeCustomPrinters(printer.customPrinters)
     backup.printer = p
@@ -515,9 +508,6 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
     change(c, 'Nozzle', a.nozzleMm, b.nozzleMm, (v) => `${v} mm`)
     change(c, 'Layer height', a.layerHeightMm, b.layerHeightMm, (v) => `${v} mm`)
     change(c, 'Sub-layers', a.mixSublayers, b.mixSublayers, onOff)
-    change(c, 'Seconds per change', a.changeSeconds, b.changeSeconds, (v) =>
-      v == null ? 'typical for the setup' : `${v} s`,
-    )
     if (b.savedPrinters && !sameJson(a.savedPrinters, b.savedPrinters)) {
       c.push(`Saved printers: ${names(a.savedPrinters)} → ${names(b.savedPrinters)}`)
     }

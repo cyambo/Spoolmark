@@ -7,14 +7,11 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import type { FilamentMix, Sticker } from '../types'
 import {
-  clampChangeSeconds,
-  defaultChangeSeconds,
   estimateFilamentChanges,
   extentAlong,
-  formatDuration,
   stickerPrintSpans,
   type PrintSpan,
-} from './printTime'
+} from './filamentChanges'
 import type { ResolvedStackLayer } from './stickerStack'
 
 function mix(id: string, components: [number, number][]): FilamentMix {
@@ -92,19 +89,6 @@ const base = { modelRange: [0, 10] as [number, number], objectFilamentIndex: 0, 
   assert.equal(prusa.multiFilamentLayers, 10)
 }
 
-// Change times by setup, and clamping.
-assert.equal(defaultChangeSeconds('tools-4', 4), 20)
-assert.equal(defaultChangeSeconds('tools-4', 4, 'snapmaker-u1'), 10)
-assert.equal(defaultChangeSeconds('tools-5', 5, 'prusa-xl-5t'), 20)
-assert.equal(defaultChangeSeconds('ams-2', 8), 90)
-assert.equal(defaultChangeSeconds('none', 2), 30)
-assert.equal(defaultChangeSeconds(null, 1), 90)
-assert.equal(clampChangeSeconds(0), 1)
-assert.equal(clampChangeSeconds(Number.NaN), 90)
-assert.equal(formatDuration(45), '45 s')
-assert.equal(formatDuration(12 * 60), '12 min')
-assert.equal(formatDuration(65 * 60), '1 h 05 min')
-
 // Extent along a direction.
 {
   const g = new THREE.BoxGeometry(2, 4, 6)
@@ -140,4 +124,4 @@ assert.equal(formatDuration(65 * 60), '1 h 05 min')
   assert.ok(Math.abs(flush[0]!.zMin - 9.4) < 1e-6 && Math.abs(flush[0]!.zMax - 10) < 1e-6)
 }
 
-console.log('printTime tests passed')
+console.log('filamentChanges tests passed')

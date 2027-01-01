@@ -9,7 +9,7 @@ import {
   stickerPrintSpans,
   type FilamentChangeEstimate,
   type PrintSpan,
-} from '../lib/printTime'
+} from '../lib/filamentChanges'
 import type { BuildDirection } from './useStickerCheck'
 import {
   cachedStickerLayer,
@@ -29,7 +29,7 @@ type Options = {
 
 /**
  * Filament changes the print needs, from the same resolved sticker layers the
- * 3MF export writes (see printTime.ts).
+ * 3MF export writes (see filamentChanges.ts).
  */
 export async function computeFilamentChanges(options: Options): Promise<FilamentChangeEstimate> {
   const { stickers, geometry, filaments, objectFilament, build } = options

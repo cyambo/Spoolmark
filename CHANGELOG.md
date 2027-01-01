@@ -88,7 +88,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers ([#231]).
+- **Color changes** in the **Export…** window counts the filament changes but no longer estimates the time they take, and **Seconds per change** is gone. Settings backups are now format 3.0; older ones still restore.
 
 ### Fixed
 
@@ -184,7 +184,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Layer height** and **Sub-layers** in the Printer panel (Orca and Bambu): colors are matched only to mixes the sticker's layers can print at each spot. A thin sticker on a flat top gets coarse mixes; walls and thicker stickers get fine ones. Saved with the project.
 - **3MF export** for **Orca Slicer**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects. Orca and Bambu get mixed-filament slots; Prusa gets solid extruder slots ([#3], [#6], [#28]).
 - **Snapmaker Orca** 3MF target, for the Snapmaker U1. Mixes are written as Snapmaker Orca's own mixed filaments.
-- **Color changes** in the Export panel estimates how many filament changes the print needs and how long they take, counted layer by layer from the colors the 3MF gets. **Seconds per change** starts at a typical time for your filament setup and can be set. **Layer height** shows for PrusaSlicer too, for the estimate.
+- **Color changes** in the Export panel estimates how many filament changes the print needs, counted layer by layer from the colors the 3MF gets. **Layer height** shows for PrusaSlicer too, for the estimate.
 - Printer profiles: the 3MF opens with your printer's preset and nozzle selected and the model centered on its bed ([#84]). The printer list is generated from the Orca and Bambu Studio presets: 452 printers from 69 brands ([#98]).
 - The Printer menu takes typing: type a maker or model to narrow the several hundred printers to the ones that match. Picking a printer switches to its maker's slicer (Bambu Studio for Bambu Lab, PrusaSlicer for Prusa, Snapmaker Orca for Snapmaker, Orca for every other maker); changing slicer keeps the printer when the new slicer has a preset for it.
 - **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).
