@@ -565,6 +565,32 @@ body.resizing-sidebar {
   color: var(--accent-deep);
 }
 
+/* Help › About Spoolmark… */
+.about-dialog p {
+  margin: 0;
+}
+
+.about-logo {
+  width: 72px;
+  height: 72px;
+}
+
+.about-note {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.about-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.about-dialog a.btn {
+  text-decoration: none;
+}
+
 /* Help › System… */
 .system-dialog {
   width: min(420px, calc(100vw - 2rem));

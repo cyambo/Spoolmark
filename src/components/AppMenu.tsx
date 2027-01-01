@@ -48,6 +48,7 @@ import { useRecentProjects } from './useRecentProjects'
 import { useMenuKeys } from './useMenuKeys'
 import { SaveProjectDialog } from './SaveProjectDialog'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
+import { AboutDialog } from './AboutDialog'
 
 /**
  * The app's File / Edit / View / Stickers / Printer / Filaments / Help menus. Every item runs a command the
@@ -107,6 +108,7 @@ export function AppMenu({
   const filamentInput = useRef<HTMLInputElement>(null)
   const files = useMyFilamentFiles(store)
   const recent = useRecentProjects()
+  const [aboutOpen, setAboutOpen] = useState(false)
   /** The name offered while the Save project dialog is open. */
   const [nameAsked, setNameAsked] = useState<string | null>(null)
   const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
@@ -575,6 +577,8 @@ export function AppMenu({
           label: 'Notices',
           href: `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`,
         },
+        { kind: 'separator' },
+        { kind: 'action', label: 'About Spoolmark…', onSelect: () => setAboutOpen(true) },
       ],
     },
   ]
@@ -668,6 +672,7 @@ export function AppMenu({
         }}
         onClose={() => setNameAsked(null)}
       />
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
       <RestoreSettingsDialog pending={restore} onRestore={applyRestore} onClose={() => setRestore(null)} />
     </>
   )
