@@ -2912,7 +2912,7 @@ input[type='color'] {
   top: 1.25rem;
   left: 0.9rem;
   /* Clear of the Report a bug button in the corner. */
-  right: 4.4rem;
+  right: 3.75rem;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -4687,8 +4687,10 @@ button.colour-pick-card:hover {
   position: absolute;
   top: 1.25rem;
   right: 0.9rem;
-  width: 2.75rem;
-  height: 2.75rem;
+  /* As tall as the menu pills, across the view from it. */
+  width: 2.086rem;
+  height: 2.086rem;
+  padding: 0;
   display: grid;
   place-items: center;
   border: 1px solid var(--line);
@@ -4704,8 +4706,8 @@ button.colour-pick-card:hover {
 }
 
 .report-button svg {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.25rem;
+  height: 1.25rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
