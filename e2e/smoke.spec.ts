@@ -651,7 +651,7 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await menuCommand(page, 'Edit', 'Undo')
   expect(await stickerCount(page)).toBe(1)
 
-  // Keyboard: ↓ opens Edit at its first item, → moves to View, Esc closes it
+  // Keyboard: ↓ opens Edit at its first item, → moves right, Esc closes it
   // without leaving anything else (Delete in a menu must not delete the sticker).
   await edit.focus()
   await page.keyboard.press('ArrowDown')
@@ -659,12 +659,12 @@ test('the menu bar runs sticker commands and works from the keyboard', async ({ 
   await page.keyboard.press('Delete')
   expect(await stickerCount(page)).toBe(1)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('menu', { name: 'Stickers' })).toBeVisible()
-  await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('menu', { name: 'View' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menu', { name: 'Stickers' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(page.getByRole('menuitem', { name: 'View', exact: true })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'Stickers', exact: true })).toBeFocused()
 
   // View › Dark sets the theme; a click outside closes an open menu.
   await page.getByRole('menuitem', { name: 'View', exact: true }).click()
