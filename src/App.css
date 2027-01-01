@@ -3664,9 +3664,10 @@ details.trouble[open] summary {
   line-height: 1.35;
 }
 
-/* Collapsed, it is a pill like the File / Edit / View / Help menu titles. */
+/* Collapsed, it is a pill the size of the view pills beside it. */
 .view-controls.collapsed {
-  padding: 0;
+  padding: 0.15rem;
+  line-height: inherit;
   border-radius: 999px;
   transition: border-color 0.15s ease;
 }
@@ -3691,10 +3692,9 @@ details.trouble[open] summary {
 }
 
 .view-controls.collapsed .view-controls-toggle {
-  padding: 0.5rem 0.95rem;
-  font-size: 0.88rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
   font-weight: 500;
-  line-height: normal;
   border-radius: 999px;
 }
 
