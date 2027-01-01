@@ -597,7 +597,7 @@ test('drag the selected sticker to move it, and undo the move in one step', asyn
   expect(errors).toEqual([])
 })
 
-test('Export window estimates color changes once a sticker is placed', async ({ page }) => {
+test('Export window counts color changes once a sticker is placed', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
@@ -608,14 +608,7 @@ test('Export window estimates color changes once a sticker is placed', async ({ 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await placeSticker(page)
   await menuCommand(page, 'File', 'Export')
-  await expect(estimate).toContainText(/About \d+ changes? · /, { timeout: 30_000 })
-  const before = await estimate.locator('.change-estimate-value').textContent()
-  // A slower change time scales the time, not the count.
-  const seconds = estimate.getByRole('spinbutton', { name: 'Seconds per change' })
-  await seconds.fill('180')
-  await seconds.press('Enter')
-  await expect(estimate.getByRole('button', { name: 'Reset' })).toBeVisible()
-  await expect(estimate.locator('.change-estimate-value')).not.toHaveText(before ?? '')
+  await expect(estimate).toContainText(/About \d+ changes?/, { timeout: 30_000 })
   await dialog.screenshot({ path: 'test-results/change-estimate.png' })
   expect(errors).toEqual([])
 })

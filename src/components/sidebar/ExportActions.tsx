@@ -10,9 +10,7 @@ import { modelUpAxis } from '../../lib/stickerFrame'
 import { SLICER_NAMES, type Filament, type SlicerTarget } from '../../types'
 import { useHiddenSlicers } from '../../hooks/usePreferences'
 import { useFilamentChanges } from '../../hooks/useFilamentChanges'
-import { clampChangeSeconds, formatDuration, MAX_CHANGE_SECONDS, MIN_CHANGE_SECONDS } from '../../lib/printTime'
 import { SLICERS } from './slicers'
-import { NumInput } from './ui'
 
 const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
@@ -174,33 +172,17 @@ export function ExportActions({
           <p className="hint">Color changes</p>
           <p className="change-estimate-value" aria-live="polite">
             {!changes
-              ? 'Estimating…'
+              ? 'Counting…'
               : changes.changes === 0
                 ? 'None: every layer prints one filament.'
-                : `About ${changes.changes} ${changes.changes === 1 ? 'change' : 'changes'} · ${formatDuration(changes.changes * store.changeSeconds)}`}
+                : `About ${changes.changes} ${changes.changes === 1 ? 'change' : 'changes'}`}
           </p>
-          <label className="inline-label change-seconds">
-            Seconds per change
-            <NumInput
-              label="Seconds per change"
-              value={store.changeSeconds}
-              min={MIN_CHANGE_SECONDS}
-              max={MAX_CHANGE_SECONDS}
-              step={5}
-              onChange={(v) => store.setChangeSeconds(clampChangeSeconds(v))}
-            />
-            {store.changeSecondsCustom && (
-              <button type="button" className="btn ghost" onClick={() => store.setChangeSeconds(null)}>
-                Reset
-              </button>
-            )}
-          </label>
-          <p className="hint">
-            {changes && changes.multiFilamentLayers > 0
-              ? `${changes.multiFilamentLayers} of ${changes.layers} layers print more than one filament (at ${store.layerHeightMm} mm). `
-              : ''}
-            Only the time spent swapping filament: your slicer shows the full print time.
-          </p>
+          {changes && changes.multiFilamentLayers > 0 && (
+            <p className="hint">
+              {changes.multiFilamentLayers} of {changes.layers} layers print more than one filament
+              (at {store.layerHeightMm} mm).
+            </p>
+          )}
         </div>
       )}
       <label className="save-name-field">

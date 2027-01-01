@@ -3,7 +3,6 @@ import { FILAMENT_FILE_ACCEPT } from '../lib/filamentLibrary'
 import { groupCandidates, stickerRows } from '../lib/stickerGroups'
 import { ImportClashDialog } from './sidebar/ImportClashDialog'
 import { useMyFilamentFiles } from './sidebar/myFilamentFiles'
-import { useBugReportHref } from './useBugReportHref'
 import type { StickerSettings } from './sidebar/StickerEditor'
 import type { AppStore } from '../hooks/useAppStore'
 import type { ThemePreference } from '../hooks/useTheme'
@@ -75,7 +74,7 @@ export function AppMenu({
   onOpenPrinter,
   onOpenStickers,
   onStickerSettings,
-  unusedFilamentCount,
+  onReportBug,
 }: {
   store: AppStore
   fullColor: boolean
@@ -98,7 +97,7 @@ export function AppMenu({
   onOpenStickers: (window: StickerWindow) => void
   /** Open the selected sticker's Color or Settings view. */
   onStickerSettings: (kind: StickerSettings) => void
-  unusedFilamentCount: number
+  onReportBug: () => void
 }) {
   const hiddenSlicers = useHiddenSlicers()
   const modelInput = useRef<HTMLInputElement>(null)
@@ -108,7 +107,6 @@ export function AppMenu({
   const filamentInput = useRef<HTMLInputElement>(null)
   const files = useMyFilamentFiles(store)
   const recent = useRecentProjects()
-  const bugReportHref = useBugReportHref(store, unusedFilamentCount)
   /** The name offered while the Save project dialog is open. */
   const [nameAsked, setNameAsked] = useState<string | null>(null)
   const [restore, setRestore] = useState<(PendingRestore & { backup: SettingsBackup }) | null>(null)
@@ -558,7 +556,14 @@ export function AppMenu({
         { kind: 'action', label: 'Set up…', onSelect: onStartSetup },
         { kind: 'action', label: 'System…', onSelect: onOpenSystem },
         { kind: 'separator' },
-        { kind: 'link', label: 'Report a bug', href: bugReportHref, title: 'Opens a new GitHub issue with diagnostics filled in. Nothing is sent until you submit it.' },
+        {
+          kind: 'action',
+          label: 'Report a bug…',
+          shortcut: shortcut('reportBug'),
+          command: 'reportBug',
+          title: 'Open a GitHub issue with diagnostics filled in. Nothing is sent until you submit it.',
+          onSelect: onReportBug,
+        },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
         {
           kind: 'link',

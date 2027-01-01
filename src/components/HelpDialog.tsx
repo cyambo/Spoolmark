@@ -107,6 +107,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['filamentColors', 'Filament colors'],
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
+      ['reportBug', 'Report a bug…'],
     ] as const
   ).map(([id, what]) => ({ keys: [shortcut(id)], what })),
 ]
@@ -276,7 +277,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); View has <strong>Reset view</strong>, <strong>Filament colors</strong>, <strong>Full color</strong>,{' '}
             <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
-            <strong>Report a bug</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
+            <strong>Report a bug…</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
             <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
             <code>.spoolmark</code> projects when you double-click them, and is offered under{' '}
@@ -1156,17 +1157,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Color changes</dt>
           <dd>
-            An estimate of how often the printer has to swap filament, and how long that takes.
-            Every layer that prints more than one filament needs a change for each extra one, and
-            on an AMS or MMU each change (unload, load, purge) can take longer than printing the
-            layer. It counts layers at the <strong>Layer height</strong> set in the Printer panel,
-            in the print orientation, from the same colors the 3MF gets. In Orca and Bambu Studio
-            a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
-            each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
-            for the Filament setup (about 90 s for an AMS, 20 s for toolheads, 10 s for the Snapmaker
-            U1); set your own if you
-            know it, and <strong>Reset</strong> goes back. It is only the swapping: your slicer
-            shows the full print time, and it may order filaments differently.
+            An estimate of how often the printer has to swap filament. Every layer that prints
+            more than one filament needs a change for each extra one. It counts layers at the{' '}
+            <strong>Layer height</strong> set in the Printer panel, in the print orientation, from
+            the same colors the 3MF gets. In Orca and Bambu Studio a mix takes turns layer by layer
+            (both in every layer with Sub-layers); in PrusaSlicer each mix is its own slot. Your
+            slicer may order filaments differently.
           </dd>
           <dt>Download 3MF</dt>
           <dd>
@@ -1304,8 +1300,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Spoolmark is alpha software, as the welcome message on your first visit says. Found a
-            problem? Use <strong>Report a bug</strong> in the <strong>Help</strong> menu. It fills in your
-            version and setup for you.
+            problem? Press the <strong>Report a bug</strong> button at the top right of the 3D view, or
+            choose <strong>Report a bug…</strong> in the <strong>Help</strong> menu (
+            <kbd>{shortcut('reportBug')}</kbd>). It opens a GitHub issue with your version and setup
+            filled in. <strong>Include screenshot</strong> (of the 3D view) and{' '}
+            <strong>Include project</strong> put those files in a zip that downloads: drag it into the
+            issue's <strong>Files</strong> box to attach it. Nothing is uploaded for you, and what
+            you attach is public, so the project, which holds your model and images, is left out
+            unless you tick it.
           </li>
         </ul>
       )

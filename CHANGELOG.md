@@ -8,6 +8,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - **View › Filament colors** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it.
 - Buttons for **Reset view** and the three view modes at the bottom of the 3D view, left of **Controls**.
+- A **Report a bug** button at the top right of the 3D view (or `B`) downloads a zip with a screenshot and, if you like, your project, to attach to the GitHub issue it opens. [#283]
 - ⌘/Ctrl+← and → turn the selected sticker 1°, or 5° with Shift, also while you **Move** it. [#278]
 - **File name** in the **Export…** window names the downloaded 3MF or GLB. [#276]
 - The **Export…** window closes once the file downloads, and a note over the 3D view shows the result and any warnings. [#276]
@@ -90,7 +91,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- **Color changes** assumes 10 s per change for the Snapmaker U1, instead of the 20 s of other toolhead printers ([#231]).
+- **Color changes** in the **Export…** window counts the filament changes but no longer estimates the time they take, and **Seconds per change** is gone. Settings backups are now format 3.0; older ones still restore. [#284]
 
 ### Fixed
 
@@ -186,7 +187,7 @@ Spoolmark is an alpha. It puts image and text stickers on 3D models and exports 
 - **Layer height** and **Sub-layers** in the Printer panel (Orca and Bambu): colors are matched only to mixes the sticker's layers can print at each spot. A thin sticker on a flat top gets coarse mixes; walls and thicker stickers get fine ones. Saved with the project.
 - **3MF export** for **Orca Slicer**, **Bambu Studio** and **PrusaSlicer**, each in the format it expects. Orca and Bambu get mixed-filament slots; Prusa gets solid extruder slots ([#3], [#6], [#28]).
 - **Snapmaker Orca** 3MF target, for the Snapmaker U1. Mixes are written as Snapmaker Orca's own mixed filaments.
-- **Color changes** in the Export panel estimates how many filament changes the print needs and how long they take, counted layer by layer from the colors the 3MF gets. **Seconds per change** starts at a typical time for your filament setup and can be set. **Layer height** shows for PrusaSlicer too, for the estimate.
+- **Color changes** in the Export panel estimates how many filament changes the print needs, counted layer by layer from the colors the 3MF gets. **Layer height** shows for PrusaSlicer too, for the estimate.
 - Printer profiles: the 3MF opens with your printer's preset and nozzle selected and the model centered on its bed ([#84]). The printer list is generated from the Orca and Bambu Studio presets: 452 printers from 69 brands ([#98]).
 - The Printer menu takes typing: type a maker or model to narrow the several hundred printers to the ones that match. Picking a printer switches to its maker's slicer (Bambu Studio for Bambu Lab, PrusaSlicer for Prusa, Snapmaker Orca for Snapmaker, Orca for every other maker); changing slicer keeps the printer when the new slicer has a preset for it.
 - **Filament setup:** pick AMS, AMS lite, MMU3, CFS or Prusa XL toolheads. The filament count is capped to what the setup holds, and a dialog asks which filaments to keep when there are too many ([#101]).
@@ -352,4 +353,6 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#280]: https://github.com/cyambo/Spoolmark/pull/280
 [#281]: https://github.com/cyambo/Spoolmark/pull/281
 [#282]: https://github.com/cyambo/Spoolmark/pull/282
+[#283]: https://github.com/cyambo/Spoolmark/pull/283
+[#284]: https://github.com/cyambo/Spoolmark/pull/284
 [#255]: https://github.com/cyambo/spoolmark/pull/255

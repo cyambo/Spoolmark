@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import Ajv2020Module from 'ajv/dist/2020.js'
 import {
-  CHANGE_SECONDS_KEY,
   FILAMENT_KEY,
   NOZZLE_KEY,
   OBJECT_FILAMENT_KEY,
@@ -80,7 +79,6 @@ function setUpBrowser(): Storage {
     [SLICER_KEY]: 'bambu',
     [PRINTER_KEY]: JSON.stringify({ bambu: 'custom-1' }),
     [NOZZLE_KEY]: '0.6',
-    [CHANGE_SECONDS_KEY]: '75',
     [CUSTOM_PRINTERS_KEY]: JSON.stringify([{ id: 'custom-1', name: 'Shop Voron', bed: [300, 300], height: 280, filaments: 4 }]),
     [SAVED_PRINTERS_KEY]: JSON.stringify([
       { id: 'p1', name: 'Shop', slicerTarget: 'bambu', printerId: 'custom-1', nozzleMm: 0.6 },
@@ -115,7 +113,6 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
   })
   assert.equal(settings.printer.slicer, 'bambu')
   assert.equal(settings.printer.nozzleMm, 0.6)
-  assert.equal(settings.printer.changeSeconds, 75)
   assert.equal(settings.printer.customPrinters[0]!.name, 'Shop Voron')
   assert.deepEqual(settings.filaments.loaded.map((f) => f.name), ['White', 'Black', 'Red'])
   assert.equal(settings.filaments.objectFilamentId, 'k')
@@ -131,7 +128,7 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '2.2')
+  assert.equal(file.version, '3.0')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -144,9 +141,17 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
   assert.equal(info.savedAt?.toISOString(), '2026-12-20T21:00:00.000Z')
   // A fresh browser's defaults pass the schema too, and come back the same.
   const fresh = readSettings(memoryStorage())
-  assert.equal(fresh.printer.changeSeconds, null)
   assert.ok(validate(settingsToJson(fresh, meta)), errors())
   assert.deepEqual(readSettingsFile(new TextEncoder().encode(serializeSettings(fresh, meta))).backup, fresh)
+}
+
+// A 2.2 backup still restores; its seconds per change is read past.
+{
+  const old = { format: SETTINGS_FORMAT, version: '2.2', printer: { nozzleMm: 0.6, changeSeconds: 75 } }
+  assert.ok(validate(old), errors())
+  assert.deepEqual(parseSettingsBackup(old).backup.printer, { nozzleMm: 0.6 })
+  // A 3.0 file no longer holds it.
+  assert.ok(!validate({ ...old, version: '3.0' }))
 }
 
 // The file name carries the local date.
@@ -157,7 +162,7 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.throws(() => readSettingsFile(new TextEncoder().encode('not json')), /isn’t readable JSON/)
   assert.throws(() => parseSettingsBackup({ format: 'spoolmark-filaments', version: '1.0' }), /Not a Spoolmark settings backup/)
   assert.throws(() => parseSettingsBackup([]), /Not a Spoolmark settings backup/)
-  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '3.0' }), /newer version of Spoolmark/)
+  assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '4.0' }), /newer version of Spoolmark/)
   assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: 'one' }), /Unsupported/)
   assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', printer: [] }), /printer is not an object/)
   assert.throws(() => parseSettingsBackup({ format: SETTINGS_FORMAT, version: '1.0', myFilaments: {} }), /not a list/)
@@ -174,11 +179,10 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
     version: '1.3',
     futureGroup: { x: 1 },
     preferences: { theme: 'purple', googleFonts: true, hiddenSlicers: ['orca', 'bambu', 'snapmaker', 'prusa'], ink: 'yes' },
-    printer: { nozzleMm: 0.5, layerHeightMm: 9, changeSeconds: null, slicer: 'cura', savedPrinters: [{ name: '' }] },
+    printer: { nozzleMm: 0.5, layerHeightMm: 9, slicer: 'cura', savedPrinters: [{ name: '' }] },
     filaments: { loaded: [white], objectFilamentId: 7 },
   })
   assert.deepEqual(backup.preferences, { googleFonts: true })
-  assert.deepEqual(backup.printer, { layerHeightMm: 0.6, changeSeconds: null, savedPrinters: [] })
   // One filament isn't a usable list.
   assert.deepEqual(backup.filaments, {})
   assert.equal(backup.myFilaments, undefined)
@@ -264,7 +268,6 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
   assert.ok(printer.includes('Slicer: Orca Slicer → Bambu Studio'), printer.join('\n'))
   assert.ok(printer.includes('Printer for Bambu Studio: none → Shop Voron'), printer.join('\n'))
   assert.ok(printer.includes('Nozzle: 0.4 mm → 0.6 mm'))
-  assert.ok(printer.includes('Seconds per change: typical for the setup → 75 s'))
   assert.ok(printer.includes('Saved printers: none → Shop'))
   assert.ok(printer.includes('Custom printers: none → Shop Voron'))
   const filaments = groups[2]!.changes
