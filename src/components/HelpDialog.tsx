@@ -736,6 +736,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             into an image sticker.
           </li>
           <li>
+            A text sticker's color: pick one of your filaments to print the text in exactly that,
+            or choose any <strong>Color</strong> with <strong>Match color</strong> on, and it is
+            mixed from your filaments as closely as they allow (<strong>Prints as</strong> shows
+            the result).
+          </li>
+          <li>
             Fonts for new text stickers: built-in, any font installed on your computer, a font file
             you pick, or a Google Font loaded on request (unless Google Fonts are turned off in the
             setup or in <strong>Preferences</strong>). Click the font name box to see every
