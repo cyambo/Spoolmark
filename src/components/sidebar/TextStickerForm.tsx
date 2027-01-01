@@ -22,7 +22,7 @@ import { loadProjectFont } from '../../lib/projectFonts'
 import { colorSwatchDataUrl, DEFAULT_TEXT_COLOR } from '../../lib/stickerImageOps'
 import { usePosterizedImage } from '../../hooks/usePosterizedImage'
 import { resolveObjectFilament } from '../../lib/objectFilament'
-import { clampMaxColors, NEW_STICKER_THICKNESS_MM } from '../../lib/stickerDefaults'
+import { clampMaxColors, NEW_STICKER_DEPTH_MM } from '../../lib/stickerDefaults'
 
 /**
  * A font name box with suggestions. The browser only suggests names matching
@@ -67,7 +67,7 @@ function FontNameInput({
 export function TextStickerForm({
   initial,
   initialFilamentId,
-  thicknessMm = NEW_STICKER_THICKNESS_MM,
+  thicknessMm = NEW_STICKER_DEPTH_MM,
   submitLabel,
   disabled,
   store,
@@ -78,7 +78,7 @@ export function TextStickerForm({
   initial?: StickerText
   /** A placed sticker's single filament, when it has one. */
   initialFilamentId?: string
-  /** A placed sticker's thickness, which the color match depends on. */
+  /** A placed sticker's thickness or Flush depth, which the color match depends on. */
   thicknessMm?: number
   submitLabel: string
   disabled?: boolean

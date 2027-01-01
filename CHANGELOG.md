@@ -24,6 +24,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- New stickers are **Flush** instead of **On top**. Saved projects keep each sticker's setting.
 - Text stickers can be printed in a filament you pick in the text form. With **Match color** instead, **Prints as** shows what the color you chose comes out as. [#279]
 - While you drag or **Move** a sticker, it's hidden from its old spot and only the see-through copy shows where it will go. [#274]
 - The arrow keys nudge a sticker 0.1 mm, or 0.5 mm with Shift, instead of 1 mm and 10 mm. [#272]
