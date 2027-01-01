@@ -3549,6 +3549,13 @@ details.trouble[open] summary {
   outline-offset: 1px;
 }
 
+/* No room for the pills (a phone): they would cover the demo button. */
+@container (max-width: 300px) {
+  .view-pill {
+    display: none;
+  }
+}
+
 .view-controls {
   max-width: 100%;
   max-height: 100%;
