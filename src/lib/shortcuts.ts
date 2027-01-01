@@ -48,8 +48,8 @@ export type MenuCommand =
 export const MENU_LETTERS: Record<string, string> = {
   file: 'F',
   edit: 'E',
-  stickers: 'S',
   view: 'V',
+  stickers: 'S',
   printer: 'P',
   filaments: 'L',
   help: 'H',

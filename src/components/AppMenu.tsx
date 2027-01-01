@@ -50,7 +50,7 @@ import { SaveProjectDialog } from './SaveProjectDialog'
 import { RestoreSettingsDialog, type PendingRestore } from './RestoreSettingsDialog'
 
 /**
- * The app's File / Edit / Stickers / View / Printer / Filaments / Help menus. Every item runs a command the
+ * The app's File / Edit / View / Stickers / Printer / Filaments / Help menus. Every item runs a command the
  * sidebar or a shortcut already has, and shows the key beside the ones that
  * have one.
  */
@@ -258,6 +258,65 @@ export function AppMenu({
       ],
     },
     {
+      id: 'view',
+      label: 'View',
+      items: [
+        { kind: 'action', label: 'Reset view', shortcut: shortcut('resetView'), command: 'resetView', onSelect: () => store.resetView() },
+        { kind: 'separator' },
+        {
+          kind: 'check',
+          label: 'Filament colors',
+          shortcut: shortcut('filamentColors'),
+          command: 'filamentColors',
+          checked: !fullColor && !printPreview,
+          title: 'Show the stickers in the colors your filaments will print',
+          onSelect: () => {
+            onFullColorChange(false)
+            onPrintPreviewChange(false)
+          },
+        },
+        {
+          kind: 'check',
+          label: 'Full color',
+          shortcut: shortcut('fullColor'),
+          command: 'fullColor',
+          checked: fullColor,
+          title: 'Show the stickers in their own colors instead of the filament preview',
+          onSelect: () => onFullColorChange(!fullColor),
+        },
+        {
+          kind: 'check',
+          label: 'Print preview',
+          shortcut: shortcut('printPreview'),
+          command: 'printPreview',
+          checked: printPreview,
+          title: 'Show the stickers as your nozzle and layer height are likely to print them',
+          onSelect: () => onPrintPreviewChange(!printPreview),
+        },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Theme' },
+        {
+          kind: 'radio',
+          label: 'Auto',
+          checked: themePreference === 'system',
+          title: 'Follow your browser / system light or dark setting',
+          onSelect: () => onThemePreference('system'),
+        },
+        {
+          kind: 'radio',
+          label: 'Light',
+          checked: themePreference === 'light',
+          onSelect: () => onThemePreference('light'),
+        },
+        {
+          kind: 'radio',
+          label: 'Dark',
+          checked: themePreference === 'dark',
+          onSelect: () => onThemePreference('dark'),
+        },
+      ],
+    },
+    {
       id: 'stickers',
       label: 'Stickers',
       items: [
@@ -379,65 +438,6 @@ export function AppMenu({
           disabled: !store.stickers.some((s) => !s.locked),
           title: 'Remove every sticker that isn’t locked. Undo puts them back.',
           onSelect: () => store.clearStickers(),
-        },
-      ],
-    },
-    {
-      id: 'view',
-      label: 'View',
-      items: [
-        { kind: 'action', label: 'Reset view', shortcut: shortcut('resetView'), command: 'resetView', onSelect: () => store.resetView() },
-        { kind: 'separator' },
-        {
-          kind: 'check',
-          label: 'Filament colors',
-          shortcut: shortcut('filamentColors'),
-          command: 'filamentColors',
-          checked: !fullColor && !printPreview,
-          title: 'Show the stickers in the colors your filaments will print',
-          onSelect: () => {
-            onFullColorChange(false)
-            onPrintPreviewChange(false)
-          },
-        },
-        {
-          kind: 'check',
-          label: 'Full color',
-          shortcut: shortcut('fullColor'),
-          command: 'fullColor',
-          checked: fullColor,
-          title: 'Show the stickers in their own colors instead of the filament preview',
-          onSelect: () => onFullColorChange(!fullColor),
-        },
-        {
-          kind: 'check',
-          label: 'Print preview',
-          shortcut: shortcut('printPreview'),
-          command: 'printPreview',
-          checked: printPreview,
-          title: 'Show the stickers as your nozzle and layer height are likely to print them',
-          onSelect: () => onPrintPreviewChange(!printPreview),
-        },
-        { kind: 'separator' },
-        { kind: 'heading', label: 'Theme' },
-        {
-          kind: 'radio',
-          label: 'Auto',
-          checked: themePreference === 'system',
-          title: 'Follow your browser / system light or dark setting',
-          onSelect: () => onThemePreference('system'),
-        },
-        {
-          kind: 'radio',
-          label: 'Light',
-          checked: themePreference === 'light',
-          onSelect: () => onThemePreference('light'),
-        },
-        {
-          kind: 'radio',
-          label: 'Dark',
-          checked: themePreference === 'dark',
-          onSelect: () => onThemePreference('dark'),
         },
       ],
     },

@@ -52,7 +52,7 @@ function clipboardItems(mac) {
 
 /** Mark the letter that opens a menu with Alt on Windows and Linux (src/lib/shortcuts.ts). */
 function accessKey({ id, label }) {
-  const letter = { file: 'f', edit: 'e', stickers: 's', view: 'v', printer: 'p', filaments: 'l', help: 'h' }[id]
+  const letter = { file: 'f', edit: 'e', view: 'v', stickers: 's', printer: 'p', filaments: 'l', help: 'h' }[id]
   const at = letter ? label.toLowerCase().indexOf(letter) : -1
   return at < 0 ? label : `${label.slice(0, at)}&${label.slice(at)}`
 }

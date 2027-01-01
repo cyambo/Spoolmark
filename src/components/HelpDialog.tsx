@@ -269,14 +269,14 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
       return (
         <ul>
           <li>
-            The <strong>File</strong>, <strong>Edit</strong>, <strong>Stickers</strong>, <strong>View</strong>,{' '}
+            The <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong>, <strong>Stickers</strong>,{' '}
             <strong>Printer</strong>, <strong>Filaments</strong> and <strong>Help</strong> menus float at the top left of the view. File opens and saves
             models and projects, and has <strong>Export…</strong>, <strong>Preferences…</strong>,{' '}
             <strong>Back up all settings</strong> and <strong>Restore settings…</strong>;{' '}
-            <strong>Edit</strong> has Undo and Redo; <strong>Stickers</strong> adds, sets up, moves,
+            <strong>Edit</strong> has Undo and Redo; View has <strong>Reset view</strong>, <strong>Filament colors</strong>, <strong>Full color</strong>,{' '}
+            <strong>Print preview</strong> and the theme; <strong>Stickers</strong> adds, sets up, moves,
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
-            filaments topics); View has <strong>Reset view</strong>, <strong>Filament colors</strong>, <strong>Full color</strong>,{' '}
-            <strong>Print preview</strong> and the theme; Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
+            filaments topics); Help has this screen, the tour, <strong>Examples…</strong>, <strong>System…</strong>,{' '}
             <strong>Report a bug…</strong>, <strong>Source code</strong> and <strong>Discussions</strong>. Clicking empty space in the view, or{' '}
             <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}

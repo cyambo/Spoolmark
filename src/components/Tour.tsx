@@ -26,8 +26,8 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          <strong>File</strong>, <strong>Edit</strong>, <strong>Stickers</strong>,{' '}
-          <strong>View</strong>, <strong>Printer</strong>, <strong>Filaments</strong> and{' '}
+          <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong>,{' '}
+          <strong>Stickers</strong>, <strong>Printer</strong>, <strong>Filaments</strong> and{' '}
           <strong>Help</strong> hold every command. Undo and Redo are in <strong>Edit</strong>, and{' '}
           <strong>Full color</strong> in <strong>View</strong> shows the stickers in their own
           colors instead of <strong>Filament colors</strong>.
