@@ -43,3 +43,25 @@ export function defaultIconColor(
   const object = objectColor?.toLowerCase()
   return filaments.find((f) => f.color.toLowerCase() !== object)?.color ?? '#000000'
 }
+
+/**
+ * Where an arrow key takes the selection in a grid of `count` icons laid out
+ * `columns` wide. It stays put at an edge, and Down into a short last row lands
+ * on its last icon. Null for any other key.
+ */
+export function gridStep(index: number, key: string, columns: number, count: number): number | null {
+  switch (key) {
+    case 'ArrowLeft':
+      return Math.max(0, index - 1)
+    case 'ArrowRight':
+      return Math.min(count - 1, index + 1)
+    case 'ArrowUp':
+      return index >= columns ? index - columns : index
+    case 'ArrowDown': {
+      const lastRow = Math.floor((count - 1) / columns)
+      return Math.floor(index / columns) < lastRow ? Math.min(count - 1, index + columns) : index
+    }
+    default:
+      return null
+  }
+}

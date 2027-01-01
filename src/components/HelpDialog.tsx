@@ -430,7 +430,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Add icon…</strong> opens the built-in Phosphor icons (filled). Search by name or
-            subject and click an icon. It then goes through <strong>Choose colors</strong> and is placed
+            subject, click an icon to see it large on the right (the arrow keys move between icons),
+            then press <strong>Place</strong>, press <kbd>Enter</kbd> or double-click it. It then goes through <strong>Choose colors</strong> and is placed
             like an image, in your first filament that differs from the object's. Change it with the
             sticker's <strong>Color</strong> button, under <strong>Change color…</strong>.
             The icons come with Spoolmark; nothing is downloaded from another site.
