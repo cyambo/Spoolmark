@@ -62,6 +62,7 @@ export function Viewer({
   restoredSession,
   theme = 'light',
   menu,
+  viewBar,
   modelScale = 1,
   bed = null,
 }: {
@@ -124,6 +125,8 @@ export function Viewer({
   theme?: ResolvedTheme
   /** The File / Edit / View / Help menu pills, floating at the top left of the view. */
   menu?: ReactNode
+  /** Reset view and the view modes, left of Controls at the bottom right. */
+  viewBar?: ReactNode
   /** Model scale (1 = the file's size). */
   modelScale?: number
   /** The chosen printer's bed and build volume, drawn under the model; null = none. */
@@ -266,7 +269,10 @@ export function Viewer({
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
-      <ViewControlsHint stickerMode={placeMode} />
+      <div className="viewer-bottom">
+        {viewBar}
+        <ViewControlsHint stickerMode={placeMode} />
+      </div>
       {menu && <div className="viewer-top">{menu}</div>}
     </div>
   )

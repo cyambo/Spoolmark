@@ -65,7 +65,8 @@ const STEPS: Step[] = [
       <p>
         Drag to turn the model, scroll to zoom and right-drag to pan. The view cube (bottom left)
         jumps to a view and its axes show X, Y and Z, and <strong>Controls</strong> (bottom
-        right) lists every mouse and key control.
+        right) lists every mouse and key control. Beside it are <strong>Reset view</strong> and the
+        view modes.
       </p>
     ),
   },

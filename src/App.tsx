@@ -48,6 +48,7 @@ import type { StickerWindow } from './components/stickerWindow'
 import { ProjectSyncDialog } from './components/ProjectSyncDialog'
 import { useTd1Scan } from './components/sidebar/filamentActions'
 import { useTagScan } from './components/sidebar/tagScanActions'
+import { ViewBar } from './components/ViewBar'
 import { Viewer } from './components/Viewer'
 import { useAppStore } from './hooks/useAppStore'
 import { clampSize, wrapRotation } from './lib/stickerSize'
@@ -611,6 +612,15 @@ export default function App() {
                 tab: bedTabLabel(store.printer, store.nozzleMm),
               }
             : null
+        }
+        viewBar={
+          <ViewBar
+            fullColor={fullColor}
+            onFullColorChange={showFullColor}
+            printPreview={printPreview}
+            onPrintPreviewChange={showPrintPreview}
+            onResetView={store.resetView}
+          />
         }
         menu={
           <>

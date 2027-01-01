@@ -7,6 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - **View › Filament colors** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it.
+- Buttons for **Reset view** and the three view modes at the bottom of the 3D view, left of **Controls**.
 - ⌘/Ctrl+← and → turn the selected sticker 1°, or 5° with Shift, also while you **Move** it. [#278]
 - **File name** in the **Export…** window names the downloaded 3MF or GLB. [#276]
 - The **Export…** window closes once the file downloads, and a note over the 3D view shows the result and any warnings. [#276]

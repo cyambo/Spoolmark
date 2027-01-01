@@ -305,6 +305,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             letters are not used.
           </li>
           <li>
+            Left of <strong>Controls</strong> are buttons for <strong>Reset view</strong> and for the
+            view modes, <strong>Filament colors</strong>, <strong>Full color</strong> and{' '}
+            <strong>Print preview</strong>, as in the <strong>View</strong> menu. The filled one is on.
+          </li>
+          <li>
             The <strong>Controls</strong> box at the bottom right of the view sums these up. It
             starts collapsed: click <strong>Controls</strong> to open it, and again to collapse
             it. It remembers which you chose.
