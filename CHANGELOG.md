@@ -92,6 +92,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Exporting a 3MF of a model with millions of triangles finishes, instead of running the browser out of memory headroom. [#281]
 - A **Wrap** sticker beside a hole, in a flat face or a curved wall, spans the hole instead of running down into it, which lost the part of the sticker past the hole. [#281]
 - Letting go of a dragged sticker off the model leaves it where it was, instead of moving it to the last spot under the cursor. [#274]
 - Text stickers are centered on their letters, not on the font's line box, so they no longer print off the sticker's center. Text stickers in saved projects keep their old image until you change their text. [#264]
