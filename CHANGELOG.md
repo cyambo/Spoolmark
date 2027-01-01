@@ -25,6 +25,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
+- The 3D view redraws only when something changes, so an idle window no longer keeps the processor busy.
 - New stickers are **Flush** instead of **On top**. Saved projects keep each sticker's setting. [#280]
 - Text stickers can be printed in a filament you pick in the text form. With **Match color** instead, **Prints as** shows what the color you chose comes out as. [#279]
 - While you drag or **Move** a sticker, it's hidden from its old spot and only the see-through copy shows where it will go. [#274]

@@ -143,6 +143,9 @@ export function Viewer({
     <div className="viewer">
       <ViewerErrorBoundary>
       <Canvas
+        // Drawn only when something changes (see ModelRotator): redrawing an
+        // unchanged scene kept a processor busy all the time.
+        frameloop="demand"
         camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 5000 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerDown={(e) => {
