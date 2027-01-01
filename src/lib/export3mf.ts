@@ -48,34 +48,70 @@ function fmt(n: number): string {
   return Number.isFinite(n) ? n.toFixed(5).replace(/\.?0+$/, '') : '0'
 }
 
-/** One 3MF <mesh> body from several parts; returns per-part triangle ranges. */
+/** Lines encoded together: enough to be quick, few enough to hold as strings. */
+const XML_BATCH_LINES = 20_000
+
+/**
+ * One 3MF <mesh> body from several parts, as UTF-8 chunks, with per-part
+ * triangle ranges. A model of a few million triangles is hundreds of megabytes
+ * of XML: held as one string per line and then joined and copied, it ran a
+ * browser tab so short of memory that the export never finished.
+ */
 function meshXml(parts: { positions: Float32Array; indices: Uint32Array }[]): {
-  xml: string
+  chunks: Uint8Array[]
   ranges: { first: number; last: number }[]
 } {
-  const vertices: string[] = []
-  const triangles: string[] = []
+  const chunks: Uint8Array[] = []
+  let lines: string[] = []
+  const flush = () => {
+    if (lines.length) chunks.push(strToU8(lines.join('')))
+    lines = []
+  }
+  const line = (text: string) => {
+    lines.push(text)
+    if (lines.length >= XML_BATCH_LINES) flush()
+  }
   const ranges: { first: number; last: number }[] = []
-  let vertexBase = 0
+
+  line('<vertices>\n')
   for (const part of parts) {
     const p = part.positions
     for (let i = 0; i < p.length; i += 3) {
-      vertices.push(`<vertex x="${fmt(p[i])}" y="${fmt(p[i + 1])}" z="${fmt(p[i + 2])}"/>`)
+      line(`<vertex x="${fmt(p[i])}" y="${fmt(p[i + 1])}" z="${fmt(p[i + 2])}"/>\n`)
     }
-    const first = triangles.length
+  }
+  line('</vertices>\n<triangles>\n')
+  let vertexBase = 0
+  let triangles = 0
+  for (const part of parts) {
+    const first = triangles
     const t = part.indices
     for (let i = 0; i < t.length; i += 3) {
-      triangles.push(
-        `<triangle v1="${t[i] + vertexBase}" v2="${t[i + 1] + vertexBase}" v3="${t[i + 2] + vertexBase}"/>`,
-      )
+      line(`<triangle v1="${t[i] + vertexBase}" v2="${t[i + 1] + vertexBase}" v3="${t[i + 2] + vertexBase}"/>\n`)
+      triangles++
     }
-    ranges.push({ first, last: triangles.length - 1 })
-    vertexBase += p.length / 3
+    ranges.push({ first, last: triangles - 1 })
+    vertexBase += part.positions.length / 3
   }
-  return {
-    xml: `<vertices>\n${vertices.join('\n')}\n</vertices>\n<triangles>\n${triangles.join('\n')}\n</triangles>`,
-    ranges,
+  line('</triangles>')
+  flush()
+  return { chunks, ranges }
+}
+
+/** Stands in for mesh `i` in the model's XML. Names can't hold a NUL (NOT_XML). */
+const meshMark = (i: number) => `\0${i}\0`
+
+/** The model's XML as bytes, with each mesh's chunks where its mark is. */
+function spliceMeshes(xml: string, meshes: Uint8Array[][]): Uint8Array {
+  // Odd pieces are mesh numbers.
+  const pieces = xml.split('\0').flatMap((piece, i) => (i % 2 ? meshes[Number(piece)]! : [strToU8(piece)]))
+  const out = new Uint8Array(pieces.reduce((n, piece) => n + piece.length, 0))
+  let at = 0
+  for (const piece of pieces) {
+    out.set(piece, at)
+    at += piece.length
   }
+  return out
 }
 
 const IDENTITY_4X4 = '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1'
@@ -522,13 +558,13 @@ export function package3mf(options: {
   const meta = { file: (name: string, text: string) => addFile(`Metadata/${name}`, text) }
 
   if (slicer === 'prusa') {
-    const { xml, ranges } = meshXml(meshes)
+    const { chunks, ranges } = meshXml(meshes)
     const object = `  <object id="1" type="model" name="${escapeXml(objectName)}">
     <mesh>
-${xml}
+${meshMark(0)}
     </mesh>
   </object>`
-    addFile('3D/3dmodel.model', build3dModel([object], { objectId: 1, offset }, slicer))
+    files['3D/3dmodel.model'] = spliceMeshes(build3dModel([object], { objectId: 1, offset }, slicer), [chunks])
     meta.file(
       'Slic3r_PE_model.config',
       buildPrusaModelConfig(
@@ -542,11 +578,11 @@ ${xml}
       ),
     )
   } else {
-    const objects = meshes.map((m, i) => {
-      const { xml } = meshXml([m])
+    const bodies = meshes.map((m) => meshXml([m]).chunks)
+    const objects = meshes.map((_, i) => {
       return `  <object id="${i + 1}" type="model" name="${escapeXml(parts[i].name)}">
     <mesh>
-${xml}
+${meshMark(i)}
     </mesh>
   </object>`
     })
@@ -557,7 +593,7 @@ ${xml}
 ${components}
     </components>
   </object>`)
-    addFile('3D/3dmodel.model', build3dModel(objects, { objectId: parentId, offset }, slicer))
+    files['3D/3dmodel.model'] = spliceMeshes(build3dModel(objects, { objectId: parentId, offset }, slicer), bodies)
     meta.file(
       'model_settings.config',
       buildBbsModelSettings(
