@@ -2,7 +2,7 @@
 import type { Sticker } from '../types'
 import { printCheckSpeckMm2 } from './cellColors'
 import { MAX_MIX_COLORS } from './limits'
-import { nextStickerName } from './stickerFrame'
+import { DEFAULT_INSET_MM, nextStickerName, stickerDepthMm } from './stickerFrame'
 import { defaultCellMm } from './stickerProjection'
 import { clampSize } from './stickerSize'
 
@@ -29,6 +29,15 @@ export function cloneStickers(stickers: Sticker[]): Sticker[] {
   }))
 }
 
+/** New stickers are Flush: sunk in, with their top level with the surface. */
+export const NEW_STICKER_MODE = 'inset'
+
+/** Thickness a new sticker takes if switched to On top. */
+export const NEW_STICKER_THICKNESS_MM = 0.4
+
+/** How deep a new sticker is: what color previews match for before it is placed. */
+export const NEW_STICKER_DEPTH_MM = stickerDepthMm(NEW_STICKER_MODE, NEW_STICKER_THICKNESS_MM, DEFAULT_INSET_MM)
+
 export function defaultStickerFields(
   imageDataUrl: string,
   name: string,
@@ -46,8 +55,8 @@ export function defaultStickerFields(
     rotation: 0,
     width: 20,
     height: 20,
-    mode: 'raise',
-    raiseMm: 0.4,
+    mode: NEW_STICKER_MODE,
+    raiseMm: NEW_STICKER_THICKNESS_MM,
     maxColors: Math.min(MAX_MIX_COLORS, Math.max(n, Math.min(16, n * 4))),
     mapping: 'wrap',
     wrapDeg: 110,

@@ -22,6 +22,7 @@ import { farColors, type FarColors } from '../../lib/farColors'
 import type { Td1Scan } from './filamentActions'
 import type { TagScan } from './tagScanActions'
 import { MAX_MIX_COLORS } from '../../lib/limits'
+import { NEW_STICKER_DEPTH_MM, NEW_STICKER_MODE, NEW_STICKER_THICKNESS_MM } from '../../lib/stickerDefaults'
 import { blendLayersAt, type MixPrintSettings } from '../../lib/mixLayers'
 import { buildDirectionForStore } from '../../hooks/useStickerCheck'
 
@@ -30,9 +31,6 @@ function upOf(print: MixPrintSettings | null) {
   const [x, y, z] = print?.up ?? [0, 0, 1]
   return { x, y, z }
 }
-
-/** Thickness new stickers start at (On top, 0.4 mm): what the match is for. */
-const NEW_STICKER_THICKNESS_MM = 0.4
 
 /** Smoothing new stickers start at in the pick: mild, snaps soft edges. */
 export const PICK_DEFAULT_SMOOTHING = 1
@@ -98,7 +96,7 @@ export function ColourPickDialog({
     () =>
       buildFilamentMixPalette(filaments, MAX_MIX_COLORS, {
         objectFilament,
-        thicknessMm: NEW_STICKER_THICKNESS_MM,
+        thicknessMm: NEW_STICKER_DEPTH_MM,
       }).length,
     [filaments, objectFilament],
   )
@@ -139,7 +137,7 @@ export function ColourPickDialog({
   // Not on the model yet: show it as it prints on a face that points up
   // (the usual place, and the fewest layers for mixes).
   const print = buildDirectionForStore(store).print
-  const layers = blendLayersAt(NEW_STICKER_THICKNESS_MM, upOf(print), print)
+  const layers = blendLayersAt(NEW_STICKER_DEPTH_MM, upOf(print), print)
   const requestKey = image
     ? `${image.length}:${image.slice(-64)}|${smoothing}|${speckMm2}|${presets.join(',')}|${filaments
         .map((f) => `${f.id}:${f.color}:${f.td ?? ''}`)
@@ -159,7 +157,7 @@ export function ColourPickDialog({
         image: data,
         filaments,
         objectFilament,
-        thicknessMm: NEW_STICKER_THICKNESS_MM,
+        thicknessMm: NEW_STICKER_DEPTH_MM,
         widthMm: width,
         heightMm: height,
         cellMm,
@@ -171,7 +169,7 @@ export function ColourPickDialog({
           image: data,
           filaments,
           objectFilament,
-          thicknessMm: NEW_STICKER_THICKNESS_MM,
+          thicknessMm: NEW_STICKER_DEPTH_MM,
           widthMm: width,
           heightMm: height,
           cellMm,
@@ -223,7 +221,7 @@ export function ColourPickDialog({
         normal: [0, 0, 1],
         rotation: 0,
         ...size,
-        mode: 'raise',
+        mode: NEW_STICKER_MODE,
         raiseMm: NEW_STICKER_THICKNESS_MM,
         maxColors: chosen,
         cellMm,

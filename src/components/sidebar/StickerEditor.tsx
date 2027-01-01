@@ -886,12 +886,14 @@ function ImageSection({
       {isText && (
         <div className="text-tools">
           <TextStickerForm
-            key={`${sticker.id}:${JSON.stringify(sticker.text)}`}
+            key={`${sticker.id}:${JSON.stringify(sticker.text)}:${sticker.solidFilamentId ?? ''}`}
             initial={sticker.text}
+            initialFilamentId={sticker.solidFilamentId}
+            thicknessMm={stickerMatchThicknessMm(sticker)}
             submitLabel="Update text"
             store={store}
-            onSubmit={(text, css) =>
-              store.updateStickerText(sticker.id, text, css).catch(report('Text failed'))
+            onSubmit={(text, css, filamentId) =>
+              store.updateStickerText(sticker.id, text, css, filamentId).catch(report('Text failed'))
             }
           />
           <p className="hint">

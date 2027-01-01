@@ -552,8 +552,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             picture, print in the object filament at full height, so the top stays flat.
           </li>
           <li>
-            <strong>Flush</strong> sinks the sticker into the model so its top is level with the
-            surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
+            <strong>Flush</strong> (the default for new stickers) sinks the sticker into the model
+            so its top is level with the surface (3MF only; the full-color GLB is not cut). <strong>Flush depth</strong> sets how
             deep.
           </li>
           <li>
@@ -735,6 +735,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             flips, crop, Drop bg, Drop all white and Flatten. A font file is only saved with the project if you add it (below); otherwise, after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
+          </li>
+          <li>
+            A text sticker's color: pick one of your filaments to print the text in exactly that,
+            or choose any <strong>Color</strong> with <strong>Match color</strong> on, and it is
+            mixed from your filaments as closely as they allow (<strong>Prints as</strong> shows
+            the result).
           </li>
           <li>
             Fonts for new text stickers: built-in, any font installed on your computer, a font file

@@ -37,6 +37,7 @@ import { describeMeshRepair } from '../lib/meshRepair'
 import { scaleGeometry } from '../lib/modelScale'
 import { PrinterBed, type BedProps } from './PrinterBed'
 import { PRINT_ALPHA_MIN } from '../lib/limits'
+import { NEW_STICKER_MODE, NEW_STICKER_THICKNESS_MM } from '../lib/stickerDefaults'
 
 export type PlaceHit = {
   position: [number, number, number]
@@ -289,8 +290,8 @@ export function ModelMesh({
             rotation: 0,
             width: 1,
             height: 1,
-            mode: 'raise',
-            raiseMm: 0.4,
+            mode: NEW_STICKER_MODE,
+            raiseMm: NEW_STICKER_THICKNESS_MM,
             maxColors: 8,
             mapping: 'wrap',
             wrapDeg: 110,

@@ -19,6 +19,10 @@ import {
   matchGoogleFamily,
 } from '../../lib/textFonts'
 import { loadProjectFont } from '../../lib/projectFonts'
+import { colorSwatchDataUrl, DEFAULT_TEXT_COLOR } from '../../lib/stickerImageOps'
+import { usePosterizedImage } from '../../hooks/usePosterizedImage'
+import { resolveObjectFilament } from '../../lib/objectFilament'
+import { clampMaxColors, NEW_STICKER_DEPTH_MM } from '../../lib/stickerDefaults'
 
 /**
  * A font name box with suggestions. The browser only suggests names matching
@@ -57,10 +61,13 @@ function FontNameInput({
 
 /**
  * Text, font, color and weight for a text sticker. Used to add one, and to
- * edit a placed one (it is redrawn from what is set here).
+ * edit a placed one (it is redrawn from what is set here). The text prints
+ * either in one chosen filament or in the closest mix to a picked color.
  */
 export function TextStickerForm({
   initial,
+  initialFilamentId,
+  thicknessMm = NEW_STICKER_DEPTH_MM,
   submitLabel,
   disabled,
   store,
@@ -69,16 +76,38 @@ export function TextStickerForm({
 }: {
   /** A placed sticker's text, to edit it; missing for a new sticker. */
   initial?: StickerText
+  /** A placed sticker's single filament, when it has one. */
+  initialFilamentId?: string
+  /** A placed sticker's thickness or Flush depth, which the color match depends on. */
+  thicknessMm?: number
   submitLabel: string
   disabled?: boolean
   store: AppStore
   /** In a window: puts Cancel beside the submit button, at the bottom. */
   onCancel?: () => void
-  /** The text and the CSS font-family to draw it with (the font is loaded). */
-  onSubmit: (text: StickerText, fontCss: string) => void | Promise<void>
+  /**
+   * The text, the CSS font-family to draw it with (the font is loaded) and the
+   * filament to print it in; null matches the text's color.
+   */
+  onSubmit: (text: StickerText, fontCss: string, filamentId: string | null) => void | Promise<void>
 }) {
   const [textValue, setTextValue] = useState(initial?.text ?? '')
-  const [textColor, setTextColor] = useState(initial?.color ?? '#1A1A1A')
+  const [textColor, setTextColor] = useState(initial?.color ?? DEFAULT_TEXT_COLOR)
+  const [filamentId, setFilamentId] = useState(initialFilamentId ?? null)
+  const objectFilament = resolveObjectFilament(store.filaments, store.baseFilamentId)
+  // The object's own filament would print nothing.
+  const filament =
+    store.filaments.find((f) => f.id === filamentId && f.id !== store.baseFilamentId) ?? null
+  const swatch = useMemo(() => colorSwatchDataUrl(textColor), [textColor])
+  // Matched by the same code as a placed sticker's "As printed".
+  const printsAs = usePosterizedImage(
+    swatch,
+    store.filaments,
+    clampMaxColors(16, store.filaments.length),
+    !filament,
+    objectFilament,
+    thicknessMm,
+  )
   const [textBold, setTextBold] = useState(initial?.bold ?? true)
   const [fontSource, setFontSource] = useState<TextFontSource>(initial?.fontSource ?? 'builtin')
   const [builtinFont, setBuiltinFont] = useState(
@@ -226,6 +255,7 @@ export function TextStickerForm({
       await onSubmit(
         { text: textValue, color: textColor, bold: textBold, fontSource, fontName },
         css,
+        filament?.id ?? null,
       )
     } finally {
       setBusy(false)
@@ -488,20 +518,70 @@ export function TextStickerForm({
       {fontCss && (
         <div
           className="text-sticker-preview"
-          style={{ fontFamily: fontCss, fontWeight: textBold ? 700 : 400, color: textColor }}
+          // On the object's color, so it reads as it will on the model, whatever the theme.
+          style={{
+            fontFamily: fontCss,
+            fontWeight: textBold ? 700 : 400,
+            color: filament?.color ?? textColor,
+            background: objectFilament?.color,
+          }}
         >
           {textValue.trim() || 'Spoolmark'}
         </div>
       )}
+      <div className="text-color">
+        <div className="text-color-match">
+          <label className="inline-label">
+            Color
+            <input
+              type="color"
+              value={textColor}
+              onChange={(e) => {
+                setTextColor(e.target.value.toUpperCase())
+                setFilamentId(null)
+              }}
+            />
+          </label>
+          {!filament && (
+            <span className="text-color-result">
+              Prints as <img src={printsAs} alt="Closest filament mix" />
+            </span>
+          )}
+        </div>
+        <div className="sticker-color-chips" role="group" aria-label="Print the text in">
+          <button
+            type="button"
+            className={`chip ${filament ? '' : 'on'}`}
+            aria-pressed={!filament}
+            title="Mix your filaments to come close to the color above"
+            onClick={() => setFilamentId(null)}
+          >
+            Match color
+          </button>
+          {store.filaments.map((f) => {
+            const isBase = f.id === store.baseFilamentId
+            return (
+              <button
+                key={f.id}
+                type="button"
+                className={`chip ${filament?.id === f.id ? 'on' : ''}`}
+                aria-pressed={filament?.id === f.id}
+                disabled={isBase}
+                title={
+                  isBase
+                    ? "The model's own filament: the text would print nothing"
+                    : `Print the text in ${f.name}`
+                }
+                onClick={() => setFilamentId(f.id)}
+              >
+                <span className="swatch static mini" style={{ background: f.color }} aria-hidden />
+                {f.name}
+              </button>
+            )
+          })}
+        </div>
+      </div>
       <div className="row">
-        <label className="inline-label">
-          Color
-          <input
-            type="color"
-            value={textColor}
-            onChange={(e) => setTextColor(e.target.value.toUpperCase())}
-          />
-        </label>
         <button
           type="button"
           className={`chip ${textBold ? 'on' : ''}`}

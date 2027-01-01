@@ -16,6 +16,7 @@ test('relief from brightness and from a grayscale image', async ({ page }) => {
 
   // Relief is a Height control in the Edit window, On top only.
   await openStickerSettings(page, 'Settings')
+  await page.getByRole('button', { name: 'On top', exact: true }).click()
   const relief = page.getByRole('button', { name: 'Relief', exact: true })
   await relief.click()
   await expect(relief).toHaveAttribute('aria-pressed', 'true')
