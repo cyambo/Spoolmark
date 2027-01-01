@@ -77,6 +77,7 @@ assert.equal(matchMenuKey(press('e', 'KeyE', { ctrlKey: true, altKey: true }), f
 assert.equal(matchMenuKey(press('0', 'Numpad0'), false, false), null)
 assert.equal(matchMenuKey(press('h', 'KeyH'), false, false), null)
 assert.deepEqual(matchMenuKey(press('i', 'KeyI'), false, false), { command: 'addImage' })
+assert.deepEqual(matchMenuKey(press('n', 'KeyN'), false, false), { command: 'addIcon' })
 
 // Stack order, grouping and the newer windows.
 assert.equal(shortcutLabel('moveUp', true), '⌘]')

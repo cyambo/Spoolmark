@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@fontsource-variable/sora": "^5.3.1",
+    "@phosphor-icons/core": "^2.1.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "fflate": "^0.8.4",

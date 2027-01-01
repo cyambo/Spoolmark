@@ -11,6 +11,9 @@ export const PreferencesDialog = lazy(() =>
 export const ExampleGallery = lazy(() =>
   loaders.gallery().then((m) => ({ default: m.ExampleGallery })),
 )
+export const IconPickerDialog = lazy(() =>
+  loaders.icons().then((m) => ({ default: m.IconPickerDialog })),
+)
 export const PrintPhotoPanel = lazy(() =>
   loaders.printPhoto().then((m) => ({ default: m.PrintPhotoPanel })),
 )

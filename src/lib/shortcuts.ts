@@ -28,6 +28,7 @@ export type MenuCommand =
   | 'export'
   | 'preferences'
   | 'addImage'
+  | 'addIcon'
   | 'addText'
   | 'resetView'
   | 'filamentColors'
@@ -75,6 +76,7 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   export: { key: 'e', mod: true },
   preferences: { key: ',', mod: true },
   addImage: { key: 'i' },
+  addIcon: { key: 'n' },
   addText: { key: 't' },
   resetView: { key: '0' },
   filamentColors: { key: 'f' },
