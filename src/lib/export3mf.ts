@@ -7,7 +7,7 @@ import { downloadBlob } from './download'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
 import { printRotation, type Vec3 } from './printOrientation'
-import { bbsPrinterSettings, bedCenter, type PrinterProfile } from './printerProfiles'
+import { bbsPrinterSettings, bbsProcessSettings, bedCenter, type PrinterProfile } from './printerProfiles'
 import { resolveFilamentStack, type ResolvedStackLayer } from './stickerStack'
 import { slotFilamentInfo } from './slicerFilament'
 import { PRINT_ALPHA_MIN } from './limits'
@@ -235,6 +235,21 @@ export function buildSnapmakerMixedDefinitions(physicalCount: number, mixes: Fil
   return rows.join(';')
 }
 
+/** The keys that select the printer's and the process preset. */
+function presetSettings(
+  printer: PrinterProfile,
+  nozzleMm: number,
+  filamentCount: number,
+  slicer: BbsSlicer,
+  layerHeightMm: number,
+): Record<string, unknown> {
+  const settings = bbsPrinterSettings(printer, nozzleMm, filamentCount)
+  const process = bbsProcessSettings(printer, nozzleMm, slicer, layerHeightMm)
+  const different = settings.different_settings_to_system as string[] | undefined
+  if (different) different[0] = process.different
+  return { ...settings, ...process.settings }
+}
+
 /**
  * Build bbs project_settings with physical + mixed filaments (Orca / Bambu),
  * or physical filaments + Snapmaker Orca's mix definitions.
@@ -245,8 +260,11 @@ export function buildBbsProjectSettings(
   slicer: BbsSlicer,
   printer: PrinterProfile | null = null,
   nozzleMm = 0.4,
+  layerHeightMm = DEFAULT_LAYER_HEIGHT_MM,
 ): Record<string, unknown> {
-  if (slicer === 'snapmaker') return buildSnapmakerProjectSettings(filaments, exportSlots, printer, nozzleMm)
+  if (slicer === 'snapmaker') {
+    return buildSnapmakerProjectSettings(filaments, exportSlots, printer, nozzleMm, layerHeightMm)
+  }
   const n = exportSlots.length
   const filament_colour = exportSlots.map((m) => filamentColorHex(m.color))
   const filament_is_mixed = exportSlots.map((m) => (m.isPure ? '0' : '1'))
@@ -289,7 +307,7 @@ export function buildBbsProjectSettings(
     filament_transmission_distance: info.map((s) => s.td),
     spoolmark_physical_filaments: filaments.map(physicalFilamentMeta),
     spoolmark_slicer_target: slicer,
-    ...(printer ? bbsPrinterSettings(printer, nozzleMm, n) : {}),
+    ...(printer ? presetSettings(printer, nozzleMm, n, slicer, layerHeightMm) : {}),
   }
 }
 
@@ -303,6 +321,7 @@ function buildSnapmakerProjectSettings(
   exportSlots: FilamentMix[],
   printer: PrinterProfile | null,
   nozzleMm: number,
+  layerHeightMm: number,
 ): Record<string, unknown> {
   const physical = exportSlots.slice(0, filaments.length)
   const mixes = exportSlots.slice(filaments.length)
@@ -321,7 +340,7 @@ function buildSnapmakerProjectSettings(
     mixed_filament_definitions: buildSnapmakerMixedDefinitions(physical.length, mixes),
     spoolmark_physical_filaments: filaments.map(physicalFilamentMeta),
     spoolmark_slicer_target: 'snapmaker',
-    ...(printer ? bbsPrinterSettings(printer, nozzleMm, physical.length) : {}),
+    ...(printer ? presetSettings(printer, nozzleMm, physical.length, 'snapmaker', layerHeightMm) : {}),
   }
 }
 
@@ -791,7 +810,7 @@ export async function exportPrintable3mf(options: {
   } else {
     extraMetadata['project_settings.config'] = JSON.stringify(
       withObjectFilamentMeta(
-        buildBbsProjectSettings(filaments, exportSlots, slicer, printer, nozzleMm),
+        buildBbsProjectSettings(filaments, exportSlots, slicer, printer, nozzleMm, options.layerHeightMm),
         objectFilament,
         objectFilamentIndex,
       ),

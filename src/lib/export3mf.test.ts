@@ -134,7 +134,8 @@ function testBbsPrinterPreset() {
   assert.equal(s.printable_height, '250')
   // [print, ...filaments, printer]: only the printer entry names a key, so
   // the slicer takes everything else from the system preset.
-  assert.deepEqual(s.different_settings_to_system, ['', '', '', '', 'printable_height'])
+  assert.deepEqual(s.different_settings_to_system, ['layer_height', '', '', '', 'printable_height'])
+  assert.match(String(s.print_settings_id), /@BBL X1C/)
   // No printer chosen: no printer keys, as before.
   const none = buildBbsProjectSettings([], slots, 'bambu')
   assert.equal(none.printer_settings_id, undefined)
@@ -458,6 +459,22 @@ function testSnapmakerProjectSettings() {
   assert.deepEqual(virt.map((v) => [v.a, v.b, v.percentB]), [[2, 3, 50]])
   assert.equal(s.printer_settings_id, 'Snapmaker U1 (0.4 nozzle)')
   assert.equal((s.different_settings_to_system as string[]).length, 3 + 2)
+  // A named process preset keeps the prime tower and speeds; only the layer heights are ours.
+  assert.equal(s.print_settings_id, '0.20mm Standard @Snapmaker U1 (0.4 nozzle)')
+  assert.equal(s.layer_height, '0.2')
+  assert.equal(s.initial_layer_print_height, '0.2')
+  assert.equal((s.different_settings_to_system as string[])[0], 'layer_height;initial_layer_print_height')
+  const fine = buildBbsProjectSettings(filaments, slots, 'snapmaker', u1, 0.6, 0.12)
+  assert.equal(fine.print_settings_id, '0.30 Standard @Snapmaker U1 (0.6 nozzle)')
+  assert.equal(fine.layer_height, '0.12')
+
+  // Orca keeps its preset's own first layer.
+  const orca = buildBbsProjectSettings(filaments, slots, 'orca', findPrinter('snapmaker-u1', 'orca'), 0.4, 0.16)
+  assert.equal(orca.print_settings_id, '0.20 Standard @Snapmaker U1 (0.4 nozzle)')
+  assert.equal(orca.layer_height, '0.16')
+  assert.equal(orca.initial_layer_print_height, undefined)
+  assert.equal((orca.different_settings_to_system as string[])[0], 'layer_height')
+  assert.equal(buildBbsProjectSettings(filaments, slots, 'orca').print_settings_id, undefined)
 
   // Mixes before a physical filament would number the parts wrongly.
   assert.throws(() => buildBbsProjectSettings(filaments, [slots[3]!, ...slots.slice(0, 3)], 'snapmaker'))

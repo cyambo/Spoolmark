@@ -92,6 +92,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- A 3MF for Orca, Bambu Studio or Snapmaker Orca selects the printer's default process preset at your layer height. Before, the slicer opened it on built-in defaults: no prime tower and slow speeds. [#282]
 - Exporting a 3MF of a model with millions of triangles finishes, instead of running the browser out of memory headroom. [#281]
 - A **Wrap** sticker beside a hole, in a flat face or a curved wall, spans the hole instead of running down into it, which lost the part of the sticker past the hole. [#281]
 - Letting go of a dragged sticker off the model leaves it where it was, instead of moving it to the last spot under the cursor. [#274]
@@ -348,4 +349,5 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#279]: https://github.com/cyambo/Spoolmark/pull/279
 [#280]: https://github.com/cyambo/Spoolmark/pull/280
 [#281]: https://github.com/cyambo/Spoolmark/pull/281
+[#282]: https://github.com/cyambo/Spoolmark/pull/282
 [#255]: https://github.com/cyambo/spoolmark/pull/255

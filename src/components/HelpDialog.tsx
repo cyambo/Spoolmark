@@ -1009,7 +1009,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             closes it. Snapmaker Orca uses Orca's printers. Orca,
             Bambu Studio and Snapmaker Orca open the 3MF with that
             printer's preset selected, for the nozzle chosen below (or 0.4 mm if the printer has no
-            preset for it), and the model is centered on its bed. PrusaSlicer only gets the model
+            preset for it), with that preset's default process (speeds, prime tower) at your{' '}
+            <strong>Layer height</strong>, and the model is centered on its bed. Snapmaker Orca's
+            first layer is set to the same height. If its <strong>Color Mixing</strong> list is
+            missing mixes, start a new project there with all your filaments loaded, then use{' '}
+            <strong>File › Open Project</strong>. PrusaSlicer only gets the model
             centered on the bed; pick the printer there.{' '}
             <strong>Keep the slicer's printer</strong> leaves the printer as it is. Printers you add
             under <strong>Custom printers</strong> are listed first, under Custom, for every

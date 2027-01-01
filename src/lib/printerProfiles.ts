@@ -1,6 +1,7 @@
-import { SLICER_TARGETS, type SlicerTarget } from '../types'
+import { SLICER_TARGETS, type BbsSlicer, type SlicerTarget } from '../types'
 import { PRINTER_CATALOG } from './printerCatalog.generated'
 import type { CatalogPrinter, CatalogSlicerPresets } from './printerCatalogTypes'
+import { clampLayerHeight } from './mixLayers'
 import type { FilamentSetup } from './printerSetups'
 
 /**
@@ -230,6 +231,40 @@ export function printerPreset(
 /** `printer_settings_id` of the system preset, e.g. "Bambu Lab X1 Carbon 0.4 nozzle". */
 export function printerPresetName(printer: PrinterProfile, nozzleMm: number): string {
   return printerPreset(printer, nozzleMm).name
+}
+
+/** Snapmaker Orca spells some of Orca's process preset names its own way. */
+const SNAPMAKER_PROCESS_NAMES: Record<string, string> = {
+  '0.20 Standard @Snapmaker U1 (0.4 nozzle)': '0.20mm Standard @Snapmaker U1 (0.4 nozzle)',
+}
+
+/**
+ * Process keys for the same file: the printer's default process preset, with
+ * the layer height the preview was worked out for. Without a named preset the
+ * slicer makes one up from its built-in defaults (no prime tower, slow
+ * speeds). As with the printer below, the keys listed in the first entry of
+ * `different_settings_to_system` are the file's; the rest are the preset's.
+ */
+export function bbsProcessSettings(
+  printer: PrinterProfile,
+  nozzleMm: number,
+  slicer: BbsSlicer,
+  layerHeightMm: number,
+): { settings: Record<string, string>; different: string } {
+  const named = printer.presets?.nozzles[String(presetNozzle(printer, nozzleMm))]?.process
+  if (printer.custom || !named) return { settings: {}, different: '' }
+  const height = String(clampLayerHeight(layerHeightMm))
+  const settings: Record<string, string> = { layer_height: height }
+  // Snapmaker Orca picks a mix's filament by the layer number from the bed,
+  // which the preview counts with a first layer as tall as the others.
+  if (slicer === 'snapmaker') settings.initial_layer_print_height = height
+  return {
+    settings: {
+      print_settings_id: slicer === 'snapmaker' ? (SNAPMAKER_PROCESS_NAMES[named] ?? named) : named,
+      ...settings,
+    },
+    different: Object.keys(settings).join(';'),
+  }
 }
 
 /**
