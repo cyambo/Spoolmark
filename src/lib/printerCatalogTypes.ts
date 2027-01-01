@@ -8,9 +8,10 @@ export type CatalogSlicerPresets = {
   height: number
   /**
    * Preset per nozzle size ("0.4"). `name` only where it isn't "<model> <nozzle> nozzle";
-   * area and height only where they differ from the above.
+   * area and height only where they differ from the above. `process` is the
+   * process preset the printer preset selects by default.
    */
-  nozzles: Record<string, { name?: string; area?: string[]; height?: number }>
+  nozzles: Record<string, { name?: string; area?: string[]; height?: number; process?: string }>
 }
 
 export type CatalogPrinter = {

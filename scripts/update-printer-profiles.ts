@@ -98,6 +98,8 @@ type Preset = {
   nozzle: string
   area: string[]
   height: number
+  /** The process preset the machine preset selects by default, if the vendor ships it. */
+  process?: string
 }
 
 function readJson(path: string): Json | null {
@@ -130,6 +132,7 @@ function machinePresets(profilesDir: string): { presets: Preset[]; brands: Map<s
       const base = typeof own.inherits === 'string' && own.inherits ? resolve(own.inherits, depth + 1) : {}
       return { ...base, ...own }
     }
+    const processes = new Set(((index.process_list ?? []) as { name: string }[]).map((p) => p.name))
     for (const [name, own] of byName) {
       if (String(own.instantiation ?? 'true').toLowerCase() !== 'true') continue
       const r = resolve(name)
@@ -151,7 +154,9 @@ function machinePresets(profilesDir: string): { presets: Preset[]; brands: Map<s
         .filter((c) => /^-?[\d.e+-]+x-?[\d.e+-]+$/i.test(c))
       const height = Number(r.printable_height)
       if (area.length < 3 || !Number.isFinite(height) || height <= 0) continue
-      presets.push({ vendor, name, model, nozzle: String(Number(variant)), area, height })
+      const named = String(([] as unknown[]).concat(r.default_print_profile ?? [])[0] ?? '').trim()
+      const process = processes.has(named) ? named : undefined
+      presets.push({ vendor, name, model, nozzle: String(Number(variant)), area, height, process })
     }
   }
   return { presets, brands }
@@ -195,6 +200,7 @@ function slicerPresets(model: string, list: Preset[]): CatalogSlicerPresets | nu
     if (p.name !== `${model} ${p.nozzle} nozzle`) entry.name = p.name
     if (JSON.stringify(p.area) !== JSON.stringify(main.area)) entry.area = p.area
     if (p.height !== main.height) entry.height = p.height
+    if (p.process) entry.process = p.process
     out.nozzles[p.nozzle] = entry
   }
   return out

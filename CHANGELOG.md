@@ -92,6 +92,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- A 3MF for Orca, Bambu Studio or Snapmaker Orca selects the printer's default process preset at your layer height. Before, the slicer opened it on built-in defaults: no prime tower and slow speeds.
 - Letting go of a dragged sticker off the model leaves it where it was, instead of moving it to the last spot under the cursor. [#274]
 - Text stickers are centered on their letters, not on the font's line box, so they no longer print off the sticker's center. Text stickers in saved projects keep their old image until you change their text. [#264]
 - The installed and Google font name boxes offer every font when clicked, instead of only names matching the font already in the box. [#263]
