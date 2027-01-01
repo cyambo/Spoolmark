@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { invalidate, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
   applyDragRotation,
@@ -49,6 +49,10 @@ function homeView(): THREE.Quaternion {
  * The model starts in the top view, and snaps back to it (unit scale) whenever a new
  * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
  * Also drives the smooth turns the view cube starts, and Blender's numpad view keys.
+ *
+ * The 3D views draw only when asked, and React asks only for its own changes:
+ * whatever moves the group by hand calls invalidate(), which redraws both the
+ * model and the view cube.
  */
 export function ModelRotator({
   group,
@@ -98,7 +102,8 @@ export function ModelRotator({
   }, [onModifierWheel])
 
   useFrame(() => {
-    if (group.current) stepViewTween(group.current)
+    // Each step of a turn asks for the next frame.
+    if (group.current && stepViewTween(group.current)) invalidate()
   })
 
   // New model (and first mount): jump straight to the home view.
@@ -109,6 +114,7 @@ export function ModelRotator({
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
       group.current.quaternion.copy(homeView())
+      invalidate()
     }
   }, [modelKey, group])
 
@@ -120,6 +126,7 @@ export function ModelRotator({
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
       startViewTween(group.current, homeView())
+      invalidate()
     }
   }, [resetToken, group])
 
@@ -133,6 +140,7 @@ export function ModelRotator({
     const up = standDir.current
     if (!standToken || !up || !group.current) return
     startViewTween(group.current, orientationStanding(new THREE.Vector3(...up)), 420)
+    invalidate()
   }, [standToken, group])
 
   // A new model starts at its own rotation, in the home view: only record it.
@@ -154,6 +162,7 @@ export function ModelRotator({
         THREE.MathUtils.degToRad(spinDeg - last.deg),
       ),
     )
+    invalidate()
   }, [spinDeg, modelKey, group])
 
   useEffect(() => {
@@ -172,6 +181,7 @@ export function ModelRotator({
       if (!group.current) return
       const k = worldPerPx()
       group.current.position.addScaledVector(right, dx * k).addScaledVector(up, -dy * k)
+      invalidate()
     }
 
     /** Zoom about the center of the view (positive delta = zoom out). */
@@ -181,12 +191,14 @@ export function ModelRotator({
       group.current.position.multiplyScalar(next / scale.current)
       scale.current = next
       group.current.scale.setScalar(next)
+      invalidate()
     }
 
     const turn = (dx: number, dy: number) => {
       if (!group.current) return
       cancelViewTween(group.current)
       applyDragRotation(group.current.quaternion, dx, dy)
+      invalidate()
     }
 
     const onPointerDown = (e: PointerEvent) => {
@@ -297,6 +309,7 @@ export function ModelRotator({
           g.position.set(0, 0, 0)
           break
       }
+      invalidate()
     }
 
     el.addEventListener('pointerdown', onPointerDown)

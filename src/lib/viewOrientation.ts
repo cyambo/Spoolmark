@@ -171,9 +171,10 @@ export function cancelViewTween(group: THREE.Object3D) {
 
 export function stepViewTween(group: THREE.Object3D, now = performance.now()) {
   const tween = group.userData[TWEEN_KEY] as Tween | undefined
-  if (!tween) return
+  if (!tween) return false
   const t = Math.min(1, (now - tween.start) / tween.duration)
   const eased = 1 - Math.pow(1 - t, 3)
   group.quaternion.slerpQuaternions(tween.from, tween.to, eased)
   if (t >= 1) cancelViewTween(group)
+  return true
 }

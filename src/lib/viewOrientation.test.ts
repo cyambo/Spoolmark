@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { cubeRegion, numpadTurn, oppositeView, orientationFacing, viewDirection } from './viewOrientation'
+import { cubeRegion, numpadTurn, oppositeView, orientationFacing, startViewTween, stepViewTween, viewDirection } from './viewOrientation'
 
 const close = (a: THREE.Vector3, b: THREE.Vector3, msg: string) =>
   assert.ok(a.distanceTo(b) < 1e-6, `${msg}: got ${a.toArray()} want ${b.toArray()}`)
@@ -43,6 +43,17 @@ testEveryRegionFacesCamera()
 testFrontKeepsTopUp()
 testTopViewPutsBackUp()
 testCubeRegion()
+// A turn reports every step that moved, so the on-demand view draws each one.
+{
+  const group = new THREE.Object3D()
+  assert.equal(stepViewTween(group), false, 'nothing turning')
+  startViewTween(group, orientationFacing(new THREE.Vector3(1, 0, 0)), 100)
+  const now = performance.now()
+  assert.equal(stepViewTween(group, now + 50), true, 'part way')
+  assert.equal(stepViewTween(group, now + 200), true, 'the last step')
+  assert.equal(stepViewTween(group, now + 300), false, 'done')
+}
+
 console.log('viewOrientation tests passed')
 
 // Numpad orbits: six 15° steps make a quarter turn, moving the camera the named way.
