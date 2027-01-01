@@ -42,7 +42,7 @@ export function ModelOrientation({
       const bed = result.smallBedContact
         ? ' · little of the model touches the bed this way: it may need supports, a brim or a raft'
         : ''
-      /** Say it here as well: the status line is only in Help › System…. */
+      /** Say it here as well: the status line is only in Help › Show logs…. */
       const report = (text: string, up: Vec3 | null) => {
         store.setStatus(text)
         setNote({ text, up })

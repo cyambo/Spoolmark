@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { bytesToDataUrl } from '../lib/projectArchive'
 import { adoptProjectFont, fontBaseName, fontMimeType, loadProjectFont, withProjectFont } from '../lib/projectFonts'
 import { clampLayerHeight } from '../lib/mixLayers'
@@ -147,6 +147,7 @@ import {
   loadSlicerTarget,
   resizeFilaments,
 } from './appSettingsStorage'
+import { statusReducer } from '../lib/statusLog'
 import {
   splitCopyName,
   clampMaxColors,
@@ -222,13 +223,14 @@ export function useAppStore() {
   const [baseFilamentId, setBaseFilamentIdState] = useState<string | null>(
     () => localStorage.getItem(OBJECT_FILAMENT_KEY),
   )
-  const [status, setStatus] = useState<string | null>(null)
+  // A reducer, so setStatus is a dispatch that never changes, as a state setter is.
+  const [{ status, log: statusLog }, setStatus] = useReducer(statusReducer, { status: null, log: [] })
   /** A status that must be seen: also shown over the 3D view for a while. */
   const [notice, setNotice] = useState<{ id: number; text: string } | null>(null)
   const noticeIdRef = useRef(0)
   /**
    * For something the person asked for that didn't happen, and why. The status
-   * line alone sits in the System window, which is shut until asked for.
+   * line alone sits in the Logs window, which is shut until asked for.
    */
   const notify = useCallback((text: string) => {
     setStatus(text)
@@ -2266,6 +2268,7 @@ export function useAppStore() {
     baseFilamentId: resolvedBaseFilamentId,
     status,
     setStatus,
+    statusLog,
     setSelectedStickerId,
     setBaseFilamentId,
     setPlaceMode,

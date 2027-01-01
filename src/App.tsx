@@ -205,9 +205,9 @@ export default function App() {
     setHelpOpen(true)
   }, [])
   const closeHelp = useCallback(() => setHelpOpen(false), [])
-  const [systemOpen, setSystemOpen] = useState(false)
-  const openSystem = useCallback(() => setSystemOpen(true), [])
-  const closeSystem = useCallback(() => setSystemOpen(false), [])
+  const [logsOpen, setLogsOpen] = useState(false)
+  const openLogs = useCallback(() => setLogsOpen(true), [])
+  const closeLogs = useCallback(() => setLogsOpen(false), [])
   const td1 = useTd1Scan(store)
   const tags = useTagScan(store)
   // The My filaments window, over the 3D view (which stays loaded under it).
@@ -645,7 +645,7 @@ export default function App() {
               onOpenExport={() => setExportOpen(true)}
               onOpenLibrary={openLibrary}
               onOpenFilaments={setFilamentWindow}
-              onOpenSystem={openSystem}
+              onOpenLogs={openLogs}
               onOpenPrinter={setPrinterDialog}
               onOpenStickers={setStickerWindow}
               onStickerSettings={showStickerSettings}
@@ -714,8 +714,8 @@ export default function App() {
         autosave={autosave.state}
         geometry={geometry}
         onOpenHelp={openHelp}
-        systemOpen={systemOpen}
-        onCloseSystem={closeSystem}
+        logsOpen={logsOpen}
+        onCloseLogs={closeLogs}
       />
       {exportNotice !== null ? (
         <ExportNotice message={exportNotice} onClose={() => setExportNotice(null)} />
