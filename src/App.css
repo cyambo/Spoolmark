@@ -4741,24 +4741,21 @@ button.colour-pick-card:hover {
 
 .icon-picker-body {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
 }
 
-.icon-picker-controls {
-  display: flex;
-  padding: 0.9rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.icon-picker-controls input[type='search'] {
-  flex: 1;
-  padding: 0.45rem 0.65rem;
+.icon-picker .icon-picker-search {
+  width: 15rem;
+  margin-left: auto;
+  margin-right: 0.75rem;
+  padding: 0.4rem 0.9rem;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink);
   font: inherit;
+  font-size: 0.9rem;
 }
 
 .icon-picker-content {

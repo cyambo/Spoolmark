@@ -66,20 +66,19 @@ export function IconPickerDialog({
         <div className="icon-picker-body">
           <header className="help-dialog-head">
             <h2 id="icon-picker-title">Icons</h2>
-            <button type="button" className="btn ghost" onClick={onClose}>
-              Close
-            </button>
-          </header>
-          <div className="icon-picker-controls">
             <input
               type="search"
+              className="icon-picker-search"
               aria-label="Search icons"
-              placeholder="Search icons (heart, home, star…)"
+              placeholder="Search icons…"
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-          </div>
+            <button type="button" className="btn ghost" onClick={onClose}>
+              Close
+            </button>
+          </header>
           <div className="icon-picker-content">
             {found.length ? (
               <IconGrid icons={found} onChoose={choose} />
