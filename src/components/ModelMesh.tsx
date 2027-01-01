@@ -1,6 +1,6 @@
 import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { invalidate } from '@react-three/fiber'
 import type { Filament, Sticker } from '../types'
@@ -37,6 +37,7 @@ import { describe3mfImport } from '../lib/load3mf'
 import { describeMeshRepair } from '../lib/meshRepair'
 import { scaleGeometry } from '../lib/modelScale'
 import { PrinterBed, type BedProps } from './PrinterBed'
+import { StickerHandles, type StickerHandleEdits } from './StickerHandles'
 import { PRINT_ALPHA_MIN } from '../lib/limits'
 import { NEW_STICKER_MODE, NEW_STICKER_THICKNESS_MM } from '../lib/stickerDefaults'
 
@@ -121,6 +122,8 @@ export function ModelMesh({
   onModelNotice,
   modelScale = 1,
   bed,
+  handlesLayer,
+  handleEdits,
 }: {
   url: string
   kind: ModelKind
@@ -167,6 +170,10 @@ export function ModelMesh({
   modelScale?: number
   /** The chosen printer's bed and build volume to draw under the model; null = none. */
   bed?: BedProps | null
+  /** The drawing over the view that the scale and rotate handles go in. */
+  handlesLayer?: RefObject<SVGSVGElement | null>
+  /** What dragging a handle does; none = no handles. */
+  handleEdits?: StickerHandleEdits
 }) {
   const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -327,6 +334,12 @@ export function ModelMesh({
   // the model, or just nudged by an arrow key) it shows where it is.
   const concealedId = ghostSticker && movingSticker ? movingSticker.id : null
 
+  // Not while something else has the pointer: placing, moving or picking a face.
+  const handled =
+    placeMode || draggingId || onPickFace
+      ? null
+      : (stickers.find((s) => s.id === selectedStickerId && !s.hidden && !s.locked) ?? null)
+
   /**
    * Press on the selected sticker: a drag from here moves it (the ghost shows
    * where it lands) instead of turning the view. A press that doesn't move is
@@ -456,6 +469,10 @@ export function ModelMesh({
           }
         />
       ))}
+
+      {handled && handlesLayer && handleEdits && (
+        <StickerHandles geometry={prepared} sticker={handled} layer={handlesLayer} {...handleEdits} />
+      )}
 
       {ghostSticker && (
         <ProjectedSticker

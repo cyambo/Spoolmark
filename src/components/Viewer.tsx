@@ -16,6 +16,8 @@ import { ModelMesh, type PlaceHit } from './ModelMesh'
 import type { AsPrinted } from '../lib/asPrinted'
 import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
+import type { StickerHandleEdits } from './StickerHandles'
+import { StickerHandlesLayer } from './StickerHandlesLayer'
 import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
 import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
@@ -67,6 +69,7 @@ export function Viewer({
   onReportBug,
   modelScale = 1,
   bed = null,
+  handleEdits,
 }: {
   modelUrl: string | null
   modelKind: ModelKind | null
@@ -135,12 +138,15 @@ export function Viewer({
   modelScale?: number
   /** The chosen printer's bed and build volume, drawn under the model; null = none. */
   bed?: Omit<BedProps, 'theme'> | null
+  /** What the selected sticker's scale and rotate handles do. */
+  handleEdits?: StickerHandleEdits
 }) {
   const modelGroup = useRef<THREE.Group>(null)
   // A sticker drag holds the pointer: the view must not turn with it.
   const stickerDrag = useRef(false)
   const pressedAt = useRef([0, 0])
   const kind = modelKind ?? 'stl'
+  const handlesLayer = useRef<SVGSVGElement>(null)
 
   return (
     <div className="viewer">
@@ -207,6 +213,8 @@ export function Viewer({
                 onModelNotice={onModelNotice}
                 modelScale={modelScale}
                 bed={bed ? { ...bed, theme } : null}
+                handlesLayer={handlesLayer}
+                handleEdits={handleEdits}
               />
             </Suspense>
           ) : (
@@ -246,6 +254,7 @@ export function Viewer({
           />
         )}
       </Canvas>
+        <StickerHandlesLayer ref={handlesLayer} />
         <ViewCube group={modelGroup} kind={kind} theme={theme} />
       </ViewerErrorBoundary>
 
@@ -301,6 +310,8 @@ const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: 'Drag / Middle-drag', what: 'Turn' },
   { keys: 'Drag the selected sticker', what: 'Move it' },
   { keys: 'Double-click a sticker', what: 'Move it with a click' },
+  { keys: 'Drag a corner handle', what: 'Resize the selected sticker' },
+  { keys: 'Drag the round knob', what: 'Rotate it (Shift: 15° steps)' },
   { keys: 'Right-drag / Shift+Middle-drag', what: 'Pan' },
   { keys: 'Scroll / Ctrl+Middle-drag', what: 'Zoom' },
   { keys: `${PAN_MOD}+Scroll`, what: 'Pan left / right' },

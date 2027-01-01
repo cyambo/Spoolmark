@@ -114,3 +114,51 @@ test('double-clicking a sticker starts moving it', async ({ page }) => {
   expect(after[0]).not.toEqual(start)
   expect(errors).toEqual([])
 })
+
+test('the selected sticker is resized and rotated by its handles', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page, MUG)
+  await placeSticker(page)
+  await page.locator('.sidebar-right .sticker-item').first().click()
+  type S = { width: number; height: number; rotation: number }
+  const sticker = () =>
+    page.evaluate(() => {
+      const [s] = (globalThis as unknown as { __spoolmark: { getStickers(): S[] } }).__spoolmark.getStickers()
+      return { width: s!.width, height: s!.height, rotation: s!.rotation }
+    })
+  const center = async (selector: string) => {
+    const box = (await page.locator(selector).boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const drag = async (selector: string, dx: number, dy: number) => {
+    const from = await center(selector)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 5 })
+    await page.mouse.up()
+    // The sticker list and test hook follow on the next render.
+    await page.waitForTimeout(300)
+  }
+  const start = await sticker()
+
+  // Bottom right corner, pulled out.
+  await expect(page.locator('.sticker-handle[data-corner="2"]')).toBeVisible()
+  await drag('.sticker-handle[data-corner="2"]', 40, 40)
+  const bigger = await sticker()
+  expect(bigger.width).toBeGreaterThan(start.width)
+  expect(bigger.height / bigger.width).toBeCloseTo(start.height / start.width, 1)
+  expect(bigger.rotation).toBe(start.rotation)
+
+  // The knob, pulled to the right: clockwise, so a smaller angle.
+  await drag('.sticker-handle-turn', 60, 20)
+  const turnedBy = (await sticker()).rotation
+  expect(turnedBy).toBeLessThan(start.rotation - 0.1)
+
+  // Each drag is one undo step.
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await sticker()).toEqual(bigger)
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await sticker()).toEqual(start)
+  expect(errors).toEqual([])
+})
