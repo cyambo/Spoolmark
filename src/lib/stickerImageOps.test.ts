@@ -3,6 +3,9 @@ import {
   clearAllLight,
   clearEdgeBackground,
   downscaledSize,
+  inkBounds,
+  withSvgNamespaces,
+  withSvgViewBox,
   RASTER_LONG_SIDE,
   renderTextSticker,
   resizeSvgForRaster,
@@ -79,6 +82,38 @@ import {
   assert.equal(resizeSvgForRaster('<svg><rect/></svg>'), null)
   assert.equal(resizeSvgForRaster('<svg width="100%" height="100%"></svg>'), null)
   assert.equal(resizeSvgForRaster('not an svg'), null)
+}
+
+{
+  // A ">" in a value doesn't end the tag, and a commented-out root isn't the root.
+  const r = resizeSvgForRaster('<!-- <svg width="1" height="9"> --><svg data-a="a>b" viewBox="0 0 100 50"><g/></svg>', 1000)
+  assert.ok(r)
+  assert.equal(r.height, 500)
+  assert.match(r.svg, /^<!-- <svg width="1" height="9"> --><svg [^]* viewBox="0 0 100 50"><g\/><\/svg>$/)
+  // A prefixed root is still named so.
+  assert.match(resizeSvgForRaster('<svg:svg viewBox="0 0 1 1"></svg:svg>')!.svg, /^<svg:svg /)
+}
+
+{
+  // Copied from a page: the namespaces a file needs are added, and only if missing.
+  const bare = withSvgNamespaces('<svg viewBox="0 0 1 1"><use xlink:href="#a"/></svg>')
+  assert.match(bare, /^<svg[^>]* xmlns="http:\/\/www.w3.org\/2000\/svg"/)
+  assert.match(bare, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/)
+  assert.equal(withSvgNamespaces(bare), bare)
+}
+
+// The box asked for wins over a relative size or a style on the root.
+assert.equal(
+  withSvgViewBox('<svg width="100%" style="width:9px"><g/></svg>', 1, 2, 30, 40),
+  '<svg viewBox="1 2 30 40" height="40" width="30" style="overflow:hidden"><g/></svg>',
+)
+
+{
+  const data = new Uint8Array(6 * 4 * 4)
+  assert.equal(inkBounds(data, 6, 4), null)
+  data[(1 * 6 + 2) * 4 + 3] = 9
+  data[(3 * 6 + 4) * 4 + 3] = 255
+  assert.deepEqual(inkBounds(data, 6, 4), { left: 2, top: 1, right: 5, bottom: 4 })
 }
 
 // Big photos are scaled to RASTER_LONG_SIDE on upload; small ones are left alone.

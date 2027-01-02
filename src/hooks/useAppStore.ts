@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { redrawnHeightScale } from '../lib/textLayout'
 import { sameView, type SavedView } from '../lib/savedView'
 import { bytesToDataUrl } from '../lib/projectArchive'
 import { adoptProjectFont, fontBaseName, fontMimeType, loadProjectFont, withProjectFont } from '../lib/projectFonts'
@@ -37,6 +38,8 @@ import {
   fileToStickerDataUrl,
   flipImageDataUrl,
   renderTextSticker,
+  drawTextSticker,
+  textFontPx,
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
@@ -1826,11 +1829,18 @@ export function useAppStore() {
     async (id: string, text: StickerText, fontFamily: string, filamentId: string | null) => {
       const options = { ...text, fontFamily }
       await ensureTextStickerFont(options)
-      const dataUrl = renderTextSticker(options)
-      const img = await loadImage(dataUrl)
+      const next = drawTextSticker(options)
+      const img = await loadImage(next.dataUrl)
       const w = img.naturalWidth || img.width
       const h = img.naturalHeight || img.height
-      // Keep the letters the same height: the width follows the new text.
+      // Keep the letters the same size: the sticker grows with its image.
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      const old = await loadImage(sticker.imageDataUrl)
+      const oldH = old.naturalHeight || old.height
+      const oldOptions = { ...(sticker.text ?? text), fontFamily }
+      const fontPx = textFontPx(oldOptions, old.naturalWidth || old.width, oldH)
+      const grow = redrawnHeightScale({ height: oldH, fontPx }, next)
       const targets = targetsOf(id)
       commitStickers((prev) => {
         const ids = samePicture(prev, id, targets)
@@ -1838,11 +1848,11 @@ export function useAppStore() {
           ids.has(s.id)
             ? {
                 ...s,
-                imageDataUrl: dataUrl,
+                imageDataUrl: next.dataUrl,
                 text,
                 solidFilamentId: filamentId ?? undefined,
                 colorPins: filamentId ? undefined : s.colorPins,
-                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
+                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height * grow, w / h) : {}),
               }
             : s,
         )
