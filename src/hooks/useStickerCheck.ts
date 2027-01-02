@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { BufferGeometry } from 'three'
 import type { Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
+import { qrModuleWarning } from '../lib/qrSticker'
 import { hexToRgb } from '../lib/color'
 import { afterInputSettles } from '../lib/inputSettle'
 import { mixKey } from '../lib/colorPins'
@@ -245,6 +246,9 @@ export function checkFilamentLayer(
       layerHeightMm: build?.layerHeightMm,
     },
   )
+  const { sticker } = layer
+  const qr = sticker.qr && qrModuleWarning(sticker.qr, sticker.width, sticker.height, nozzleMm)
+  if (qr) check.qr = qr
   return { check, overLower: !!layer.overLower, gridW: field.gridW, gridH: field.gridH, cellRgb, colors }
 }
 

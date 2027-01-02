@@ -8,6 +8,7 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import { resolveObjectFilament } from '../lib/objectFilament'
 import type { PrinterDialogId } from './sidebar/PrinterDialogs'
 import { stickerRows } from '../lib/stickerGroups'
+import { PaintPanel } from './sidebar/PaintPanel'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -190,6 +191,24 @@ function AddStickerBar({
       >
         Add text…
       </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={!store.modelUrl}
+        title={shortcut('addQr')}
+        onClick={() => onOpenStickers('qr')}
+      >
+        Add QR code…
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={!store.modelUrl}
+        title={shortcut('addPattern')}
+        onClick={() => onOpenStickers('pattern')}
+      >
+        Add pattern…
+      </button>
       <input
         ref={imageInput}
         type="file"
@@ -251,6 +270,7 @@ function StickersPanel({
       {store.placeMode && !store.repositionId && store.pendingImage && (
         <StickerBrushPanel store={store} geometry={geometry} />
       )}
+      <PaintPanel store={store} />
       {store.placeMode && (
         <button
           type="button"

@@ -9,7 +9,7 @@
  * (see scaleStickers in the store). Opening a model or project starts a new
  * history.
  */
-import type { Filament, SlicerTarget, Sticker } from '../types'
+import type { Filament, ModelDab, SlicerTarget, Sticker } from '../types'
 import { HISTORY_LIMIT, sameStickers } from './stickerHistory'
 
 /** The settings undo covers besides the stickers. */
@@ -24,6 +24,8 @@ export interface UndoSettings {
   mixSublayers: boolean
   printUp: [number, number, number] | null
   printSpin: number
+  /** Color painted on the model. */
+  paint: ModelDab[]
 }
 
 export interface HistoryEntry {
@@ -56,6 +58,7 @@ const SETTING_LABELS: [keyof UndoSettings, string][] = [
   ['mixSublayers', 'layer height'],
   ['printUp', 'print orientation'],
   ['printSpin', 'model rotation'],
+  ['paint', 'model paint'],
 ]
 
 function sameSetting(a: UndoSettings, b: UndoSettings, key: keyof UndoSettings): boolean {

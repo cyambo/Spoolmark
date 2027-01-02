@@ -96,6 +96,7 @@ export function ExportActions({
         stickers: store.stickers,
         filaments: store.filaments,
         objectFilamentId: store.baseFilamentId,
+        paint: store.paint,
         slicer,
         printer,
         nozzleMm: store.nozzleMm,
@@ -151,6 +152,8 @@ export function ExportActions({
         baseName: `${baseName}_base`,
         stickers: store.stickers,
         modelUp,
+        paint: store.paint,
+        filaments: store.filaments,
         filename: `${downloadName}.glb`,
       })
       const message =

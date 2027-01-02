@@ -22,6 +22,7 @@ import {
   placeSticker,
   updateAllStickers,
   watchErrors,
+  clickModel,
 } from './helpers.ts'
 
 const SLICER = process.env.PRUSA_SLICER ?? 'prusa-slicer'
@@ -179,6 +180,26 @@ async function setUp(page: Page, model: string) {
 
 test.describe('slicer', () => {
   test.skip(!haveSlicer, `${SLICER} is not installed`)
+
+  test('color painted on the model prints in its filament', async ({ page }) => {
+    const errors = await setUp(page, 'testdata/fixtures/shapes/terraces.stl')
+    await page.keyboard.press('k')
+    await page.getByRole('button', { name: 'Fill', exact: true }).click()
+    await clickModel(page, 0.5, 0.5)
+    await expect(page.getByRole('button', { name: 'Clear paint' })).toBeEnabled()
+    await page.keyboard.press('Escape')
+    const threeMf = await downloadExport(page, /^Download 3MF for/)
+    const file = test.info().outputPath('painted.3mf')
+    fs.writeFileSync(file, threeMf.bytes)
+    const model = strFromU8(unzipSync(threeMf.bytes)['3D/3dmodel.model']!)
+    const codes = new Set([...model.matchAll(/mmu_segmentation="([^"]+)"/g)].map((m) => m[1]))
+    expect([...codes], 'one filament painted').toHaveLength(1)
+    const extruder = { '4': 1, '8': 2, '0C': 3 }[[...codes][0]!]!
+    const used = slice(file, 3)
+    test.info().annotations.push({ type: 'used', description: used.join(', ') })
+    expect(used[extruder - 1]!, `painted filament T${extruder - 1} prints (${used.join(', ')})`).toBeGreaterThan(10)
+    expect(errors).toEqual([])
+  })
 
   const benchyScenarios: [string, Record<string, unknown>][] = [
     ['wrap-on-top', {}],

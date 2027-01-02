@@ -76,21 +76,35 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
-  const before14 = keys(schema.properties).filter((k) => k !== 'printSpin')
+  // 1.5 added `paint`.
+  const before15Project = keys(schema.properties).filter((k) => k !== 'paint')
+  const before14 = before15Project.filter((k) => k !== 'printSpin')
   const before13 = before14.filter((k) => k !== 'fonts')
   assert.deepEqual(names(defs.projectFields1_1), before13)
   assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
   // 1.2 added `relief`; 1.0 and 1.1 files stay closed to it.
-  assert.deepEqual(names(defs.stickerFields1_2), keys(defs.sticker.properties))
+  // 1.5 added QR codes, patterns, painted areas and the text options.
+  const before15 = keys(defs.sticker.properties).filter((k) => !['qr', 'pattern', 'area'].includes(k))
+  assert.deepEqual(names(defs.stickerFields1_5), keys(defs.sticker.properties))
+  assert.deepEqual(names(defs.stickerFields1_2), before15)
+  const nested15 = (defs.stickerFields1_5.properties ?? {}) as Record<string, Json>
+  assert.deepEqual(names(nested15.text), keys(defs.text.properties))
+  const drawn = defs.sticker.properties as Record<string, Json>
+  assert.deepEqual(names(nested15.qr), keys(drawn.qr!.properties))
+  assert.deepEqual(names(nested15.pattern), keys(drawn.pattern!.properties))
+  assert.deepEqual(names(nested15.area!.items as Json), keys((drawn.area!.items as Json).properties))
   assert.deepEqual(
     names(defs.stickerFields1_1),
-    keys(defs.sticker.properties).filter((k) => k !== 'relief'),
+    before15.filter((k) => k !== 'relief'),
   )
   assert.deepEqual(names(defs.projectFields1_2), before13)
   // 1.3 added `fonts`.
   assert.deepEqual(names(defs.projectFields1_3), before14)
   // 1.4 added `printSpin`.
-  assert.deepEqual(names(defs.projectFields1_4), keys(schema.properties))
+  assert.deepEqual(names(defs.projectFields1_4), before15Project)
+  const paint15 = (defs.projectFields1_5.properties as Record<string, Json>).paint!.items as Json
+  assert.deepEqual(names(paint15), keys(((schema.properties as Json).paint as Json).items && (((schema.properties as Json).paint as Json).items as Json).properties))
+  assert.deepEqual(names(defs.projectFields1_5), keys(schema.properties))
   const font13 = (defs.projectFields1_3.properties as Record<string, Json>).fonts!.items as Json
   assert.deepEqual(names(font13), keys(defs.font.properties))
   const relief = (defs.sticker.properties as Record<string, Json>).relief as Json
@@ -100,7 +114,10 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.deepEqual(names(defs.fileRefFields1_0), keys(defs.fileRef.properties))
   const nested = (defs.stickerFields1_1.properties ?? {}) as Record<string, Json>
   assert.deepEqual(names(nested.adjust), keys(defs.adjust.properties))
-  assert.deepEqual(names(nested.text), keys(defs.text.properties))
+  assert.deepEqual(
+    names(nested.text),
+    keys(defs.text.properties).filter((k) => !['align', 'letterSpacing', 'outline'].includes(k)),
+  )
   assert.deepEqual(names(nested.editor), keys(defs.editor.properties))
 }
 
@@ -134,7 +151,10 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     hidden: true,
     locked: true,
     groupId: 'g',
-    text: { text: 'Hi', color: '#123456', bold: false, fontSource: 'google', fontName: 'Roboto' },
+    text: { text: 'Hi', color: '#123456', bold: false, fontSource: 'google', fontName: 'Roboto', align: 'right', letterSpacing: 10, outline: { color: '#FFFFFF', width: 5 } },
+    qr: { text: 'https://spoolmark.com', level: 'H', color: '#000000', background: '#FFFFFF' },
+    pattern: { kind: 'image', tileMm: 5, angle: 30, color: '#000000', background: null, tileDataUrl: 'data:image/png;base64,iVBORw0KGgo=' },
+    area: [{ center: [1, 2, 3], radiusMm: 4 }, { center: [1, 2, 3], radiusMm: 1, erase: true }],
     extensions: { other: { x: 1 } },
   }
   const project: SpoolmarkProject = {
@@ -208,7 +228,8 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.ok(validate({ ...base, version: '1.4', printSpin: 90 }), errorsOf().join('; '))
   assert.ok(!validate({ ...base, version: '1.3', printSpin: 90 }), 'printSpin in 1.3')
   assert.ok(!validate({ ...base, version: '1.4', colour: 'red' }), 'unknown field in 1.4')
-  assert.ok(validate({ ...base, version: '1.5', colour: 'red' }), 'unknown field in 1.5')
+  assert.ok(!validate({ ...base, version: '1.5', colour: 'red' }), 'unknown field in 1.5')
+  assert.ok(validate({ ...base, version: '1.6', colour: 'red' }), 'unknown field in 1.6')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
   assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')
   assert.ok(validate({ ...base, extensions: { mine: { anything: [1, 2] } } }))
@@ -281,6 +302,8 @@ for (const name of samples) {
   }
   assert.equal(expected('unknown-minor').validAgainstSchema, true)
   assert.equal(expected('unknown-minor').opens, true)
+  assert.equal(expected('drawn').validAgainstSchema, true)
+  assert.equal((expected('drawn').project as Json & { stickers: Json[] }).stickers.length, 3)
   assert.equal(expected('clamped').validAgainstSchema, false)
   assert.equal(expected('clamped').opens, true)
   assert.equal(expected('newer-major').opens, false)

@@ -1,4 +1,6 @@
 import type { StickerBrush } from '../lib/stickerBrush'
+import type { ModelDab } from '../types'
+import type { ViewerPaintTool } from './ModelMesh'
 import type { MixPrintSettings } from '../lib/mixLayers'
 import { Component, Suspense, useRef, useState, useEffect, useEffectEvent } from 'react'
 import type { ReactNode } from 'react'
@@ -58,6 +60,10 @@ export function Viewer({
   onDeselect,
   onDropSticker,
   onMoveSticker,
+  paintTool = null,
+  modelPaint,
+  onPaint,
+  onPaintWheel,
   onDemo,
   onGeometry,
   onModelNotice,
@@ -121,6 +127,13 @@ export function Viewer({
   /** The selected sticker was dragged to a new spot on the model. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
   onMoveSticker?: (id: string) => void
+  /** Set while painting the model or a sticker's area. */
+  paintTool?: ViewerPaintTool | null
+  /** Color painted on the model. */
+  modelPaint?: ModelDab[]
+  /** Alt + scroll while painting: the brush's size, or the fill's edge angle. */
+  onPaintWheel?: (deltaY: number) => void
+  onPaint?: (center: [number, number, number], strokeStart: boolean) => void
   /** Open the demo: offered on the empty view. */
   onDemo?: () => void
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
@@ -211,6 +224,9 @@ export function Viewer({
                 onStickerDrag={(dragging) => {
                   stickerDrag.current = dragging
                 }}
+                paintTool={paintTool}
+                modelPaint={modelPaint}
+                onPaint={onPaint}
                 onGeometry={onGeometry}
                 onModelNotice={onModelNotice}
                 modelScale={modelScale}
@@ -230,6 +246,10 @@ export function Viewer({
           enabled
           resetToken={viewResetToken}
           onModifierWheel={(deltaY) => {
+            if (paintTool && onPaintWheel) {
+              onPaintWheel(deltaY)
+              return true
+            }
             if (!placeMode) return false
             const onWheel = repositioning ? onMoveWheel : onBrushWheel
             if (!onWheel) return false

@@ -31,6 +31,10 @@ export type MenuCommand =
   | 'addImage'
   | 'addIcon'
   | 'addText'
+  | 'addQr'
+  | 'addPattern'
+  | 'paintArea'
+  | 'paintModel'
   | 'resetView'
   | 'filamentColors'
   | 'fullColor'
@@ -88,6 +92,10 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   addImage: { key: 'i' },
   addIcon: { key: 'n' },
   addText: { key: 't' },
+  addQr: { key: 'q' },
+  addPattern: { key: 'x' },
+  paintArea: { key: 'd' },
+  paintModel: { key: 'k' },
   resetView: { key: '0' },
   filamentColors: { key: 'f' },
   fullColor: { key: 'c' },

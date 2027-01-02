@@ -1,6 +1,11 @@
+import type { ModelDab } from '../types'
+import { areaKey } from '../lib/paintArea'
+import { filledPositions, fillFromFace } from '../lib/surfaceFill'
+import { ensureBoundsTree } from '../lib/stickerProjection'
+import { livePaint, paintedGeometry, paintMesh } from '../lib/modelPaint'
 import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { invalidate } from '@react-three/fiber'
 import type { Filament, Sticker } from '../types'
@@ -94,6 +99,15 @@ function localHit(e: {
 /** Pointer travel (px) past which a press is a drag, not a placement click. */
 const DRAG_PX = 5
 
+export interface ViewerPaintTool {
+  target: 'area' | 'model'
+  mode: 'brush' | 'fill'
+  radiusMm: number
+  fillDeg: number
+  erase: boolean
+  filamentId?: string
+}
+
 export function ModelMesh({
   url,
   kind,
@@ -118,6 +132,9 @@ export function ModelMesh({
   onDropSticker,
   onMoveSticker,
   onStickerDrag,
+  paintTool = null,
+  modelPaint,
+  onPaint,
   onGeometry,
   onModelNotice,
   modelScale = 1,
@@ -165,6 +182,12 @@ export function ModelMesh({
    * view doesn't also turn with it.
    */
   onStickerDrag?: (dragging: boolean) => void
+  /** Set while painting the model or a sticker's area. */
+  paintTool?: ViewerPaintTool | null
+  /** Color painted on the model. */
+  modelPaint?: ModelDab[]
+  /** One dab of the brush, or one fill; `strokeStart` on the press. */
+  onPaint?: (center: [number, number, number], strokeStart: boolean) => void
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   /** Status-bar message about the model itself (load-time repair). */
   onModelNotice?: (message: string) => void
@@ -251,6 +274,35 @@ export function ModelMesh({
     [prepared, kind],
   )
   const placeSize = useMemo(() => defaultStickerSize(prepared), [prepared])
+  // Splitting and coloring a big mesh takes a moment: a stroke isn't held up by it.
+  const dabs = useDeferredValue(modelPaint)
+  const paintedMesh = useMemo(() => {
+    const live = prepared ? livePaint(dabs, filaments) : []
+    return live.length ? paintMesh(prepared!, live) : null
+  }, [prepared, dabs, filaments])
+  const painted = useMemo(() => {
+    if (!paintedMesh) return null
+    const colors = new Map(filaments.map((f) => [f.id, f.color]))
+    return paintedGeometry(paintedMesh, (id) => (id && colors.get(id)) || color)
+  }, [paintedMesh, filaments, color])
+  useEffect(() => () => painted?.dispose(), [painted])
+  const paintColor =
+    (paintTool?.target === 'model' && filaments.find((f) => f.id === paintTool.filamentId)?.color) || '#1c7ed6'
+  // What a fill would take from under the pointer, kept while the pointer stays on one face.
+  const fillAngle = paintTool?.mode === 'fill' ? paintTool.fillDeg : null
+  const hoverFace = useMemo(() => {
+    if (!prepared || fillAngle === null || !hover) return undefined
+    return ensureBoundsTree(prepared).closestPointToPoint(new THREE.Vector3(...hover.position))?.faceIndex
+  }, [prepared, fillAngle, hover])
+  const fillPreview = useMemo(() => {
+    if (!prepared || fillAngle === null || hoverFace === undefined) return null
+    const bvh = ensureBoundsTree(prepared)
+    const geometry = new THREE.BufferGeometry()
+    const positions = filledPositions(bvh, fillFromFace(bvh, hoverFace, fillAngle))
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    return geometry
+  }, [prepared, fillAngle, hoverFace])
+  useEffect(() => () => fillPreview?.dispose(), [fillPreview])
   const up = useMemo(() => modelUpAxis(kind), [kind])
   const pendingAspect = useImageAspect(placeMode ? pendingImage : null)
 
@@ -385,6 +437,23 @@ export function ModelMesh({
     window.addEventListener('keydown', onKey, true)
   }
 
+  /** The stroke in progress: dabs go on until the button is let go. */
+  const strokeRef = useRef(false)
+  const beginStroke = (center: [number, number, number]) => {
+    // The drag paints, so the view mustn't turn with it.
+    onStickerDrag?.(true)
+    strokeRef.current = true
+    onPaint?.(center, true)
+    const end = () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      strokeRef.current = false
+      onStickerDrag?.(false)
+    }
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+
   if (loadError) {
     return null
   }
@@ -413,6 +482,11 @@ export function ModelMesh({
             }
             return
           }
+          if (paintTool) {
+            // A fill is a click; a drag turns the model.
+            if (paintTool.mode === 'fill' && e.face && e.delta <= DRAG_PX) onPaint?.(localHit(e).position, true)
+            return
+          }
           if (!placeMode || !e.face) return
           // A drag turns the model (placement stays on); only a click places.
           if (e.delta > DRAG_PX) return
@@ -423,20 +497,35 @@ export function ModelMesh({
             ...(pendingAspect ? { aspect: pendingAspect } : {}),
           })
         }}
+        onPointerDown={(e) => {
+          // The left button alone: the others and Space still move the view.
+          if (paintTool?.mode !== 'brush' || !e.face || e.button !== 0 || e.ctrlKey || e.metaKey) return
+          e.stopPropagation()
+          beginStroke(localHit(e).position)
+        }}
         onPointerMove={(e) => {
-          if (!(placeMode || draggingId) || !e.face) return
-          setHover(localHit(e))
+          if (!(placeMode || draggingId || paintTool) || !e.face) return
+          const hit = localHit(e)
+          setHover(hit)
+          if (paintTool && strokeRef.current) onPaint?.(hit.position, false)
         }}
         onPointerOver={() => {
-          document.body.style.cursor = placeMode || onPickFace ? 'crosshair' : 'grab'
+          document.body.style.cursor = placeMode || onPickFace || paintTool ? 'crosshair' : 'grab'
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'default'
-          if (placeMode || draggingId) setHover(null)
+          if (placeMode || draggingId || paintTool) setHover(null)
         }}
       >
-        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} />
+        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} visible={!painted} />
       </mesh>
+
+      {/* The painted model is drawn over the real one, which still takes the pointer. */}
+      {painted && (
+        <mesh geometry={painted} raycast={() => undefined} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.45} metalness={0.08} />
+        </mesh>
+      )}
 
       {bed && <PrinterBed geometry={prepared} {...bed} />}
 
@@ -452,7 +541,7 @@ export function ModelMesh({
           selected={selectedStickerIds.includes(sticker.id)}
           // Mid-drag the cursor is over the sticker itself: let the model
           // under it take the pointer, so the ghost follows the surface.
-          placeMode={placeMode || !!draggingId || !!onPickFace}
+          placeMode={placeMode || !!draggingId || !!onPickFace || !!paintTool}
           filaments={filaments}
           objectFilament={objectFilament}
           mixPrint={mixPrint}
@@ -469,7 +558,32 @@ export function ModelMesh({
         />
       ))}
 
-      {handlesLayer &&
+      {fillPreview && hover && (
+        <mesh geometry={fillPreview} raycast={() => undefined} renderOrder={998}>
+          <meshBasicMaterial
+            color={paintTool?.erase ? '#d9480f' : paintColor}
+            transparent
+            opacity={0.55}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-4}
+            polygonOffsetUnits={-4}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+      {paintTool?.mode === 'brush' && hover && (
+        <mesh position={hover.position} raycast={() => undefined} renderOrder={999}>
+          <sphereGeometry args={[paintTool.radiusMm, 24, 16]} />
+          <meshBasicMaterial
+            color={paintTool.erase ? '#d9480f' : paintColor}
+            transparent
+            opacity={0.3}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+      {!paintTool && handlesLayer &&
         handleEdits &&
         handled.map((sticker) => (
           <StickerHandles
@@ -655,7 +769,10 @@ function ProjectedSticker({
     mask: { alpha: number }[]
     splits: CellSplits
     relief: Float32Array | null
+    /** The painted area they are for: cells newly painted aren't in an older mask. */
+    area: string
   } | null>(null)
+  const paintedArea = areaKey(sticker.area)
   const resolveLayer = useEffectEvent(() =>
     cachedStickerLayer({
       baseGeometry: source,
@@ -675,7 +792,7 @@ function ProjectedSticker({
           if (cancelled) return
           const layer = asp ? asPrintedLayer(resolved, asp.nozzleMm) : resolved
           const mask = layer.cells.map((c) => ({ alpha: c && c.alpha >= PRINT_ALPHA_MIN ? 255 : 0 }))
-          setPrinted({ key: layerKey, mask, splits: layerSplits(layer), relief: layer.relief ?? null })
+          setPrinted({ key: layerKey, mask, splits: layerSplits(layer), relief: layer.relief ?? null, area: paintedArea })
         })
         .catch(() => undefined)
     }, LIFT_SETTLE_MS)
@@ -683,10 +800,11 @@ function ProjectedSticker({
       cancelled = true
       cancelTimer()
     }
-  }, [layerKey, asp])
-  const cellMask = useLayerCells ? printed?.mask : undefined
-  const cellSplits = useLayerCells ? printed?.splits : undefined
-  const cellRelief = useLayerCells ? printed?.relief : undefined
+  }, [layerKey, asp, paintedArea])
+  const current = useLayerCells && printed?.area === paintedArea ? printed : null
+  const cellMask = current?.mask
+  const cellSplits = current?.splits
+  const cellRelief = current?.relief
 
   const [patch, setPatch] = useState<THREE.BufferGeometry | null>(null)
   // Level top: the riser the sticker sits on, drawn in the model's color.

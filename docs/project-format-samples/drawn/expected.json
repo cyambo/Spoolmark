@@ -1,0 +1,204 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "model/cube.stl",
+    "project.json"
+  ],
+  "project": {
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "color": "#FFFFFF",
+        "id": "white",
+        "name": "White",
+        "source": "manual"
+      },
+      {
+        "color": "#1A1A1A",
+        "id": "black",
+        "name": "Black",
+        "source": "manual"
+      }
+    ],
+    "format": "spoolmark",
+    "modelFile": {
+      "path": "model/cube.stl",
+      "type": "model/stl"
+    },
+    "modelName": "cube.stl",
+    "paint": [
+      {
+        "center": [
+          0,
+          0,
+          20
+        ],
+        "filamentId": "black",
+        "fillDeg": 30
+      },
+      {
+        "center": [
+          0,
+          0,
+          20
+        ],
+        "erase": true,
+        "radiusMm": 3
+      }
+    ],
+    "printUp": null,
+    "slicerTarget": "orca",
+    "stickers": [
+      {
+        "heightMm": 6,
+        "id": "hello",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 1,
+        "mode": "raise",
+        "name": "Hello",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
+        "text": {
+          "align": "center",
+          "bold": true,
+          "color": "#1A1A1A",
+          "fontName": "Sans",
+          "fontSource": "builtin",
+          "letterSpacing": 10,
+          "outline": {
+            "color": "#FFFFFF",
+            "width": 6
+          },
+          "text": "Hello"
+        },
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 16,
+        "wrapDeg": 110
+      },
+      {
+        "heightMm": 8,
+        "id": "code",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
+        "name": "Code",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "position": [
+          0,
+          6,
+          20
+        ],
+        "qr": {
+          "background": "#FFFFFF",
+          "color": "#000000",
+          "level": "M",
+          "text": "https://spoolmark.com"
+        },
+        "raiseMm": 0.4,
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 8,
+        "wrapDeg": 110
+      },
+      {
+        "area": [
+          {
+            "center": [
+              0,
+              -6,
+              20
+            ],
+            "radiusMm": 3
+          },
+          {
+            "center": [
+              1,
+              -6,
+              20
+            ],
+            "erase": true,
+            "radiusMm": 1
+          },
+          {
+            "center": [
+              0,
+              -6,
+              20
+            ],
+            "fillDeg": 30
+          }
+        ],
+        "heightMm": 8,
+        "id": "weave",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
+        "name": "Weave",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "pattern": {
+          "angle": 45,
+          "background": null,
+          "color": "#000000",
+          "kind": "image",
+          "tileFile": {
+            "path": "images/0.png",
+            "type": "image/png"
+          },
+          "tileMm": 4
+        },
+        "position": [
+          0,
+          -6,
+          20
+        ],
+        "raiseMm": 0.4,
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 8,
+        "wrapDeg": 110
+      }
+    ],
+    "version": "1.5"
+  }
+}

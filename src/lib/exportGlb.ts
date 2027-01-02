@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { livePaint, paintedGeometry, paintMesh } from './modelPaint'
+import type { ModelDab } from '../types'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Sticker } from '../types'
 import { assertManifold, prepareBasePart } from './manifold'
@@ -85,6 +87,9 @@ export async function exportPrintableGlb(options: {
    * model upright and at its real size. Default 'z'.
    */
   modelUp?: 'y' | 'z'
+  /** Color painted on the model, and the color of each filament it names. */
+  paint?: readonly ModelDab[]
+  filaments?: readonly { id: string; color: string }[]
   filename?: string
 }): Promise<{
   /** Why the uploaded model failed the watertight check; it was exported as-is. */
@@ -111,6 +116,14 @@ export async function exportPrintableGlb(options: {
   )
   if (!baseGeo.getAttribute('normal')) baseGeo.computeVertexNormals()
   const base = new THREE.Mesh(baseGeo, solidMaterial(baseColor, baseLabel))
+  const filaments = options.filaments ?? []
+  const painted = livePaint(options.paint, filaments)
+  if (painted.length) {
+    const colors = new Map(filaments.map((f) => [f.id, f.color]))
+    base.geometry = paintedGeometry(paintMesh(baseGeo, painted), (id) => (id && colors.get(id)) || baseColor)
+    baseGeo.dispose()
+    base.material = new THREE.MeshStandardMaterial({ name: baseLabel, vertexColors: true, roughness: 0.6, metalness: 0 })
+  }
   base.name = baseLabel
   root.add(base)
 

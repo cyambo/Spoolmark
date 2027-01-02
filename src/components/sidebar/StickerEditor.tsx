@@ -40,7 +40,10 @@ import type { Filament, Sticker, StickerMode } from '../../types'
 import { ColorPinsPanel, PosterizePreview, PrintCheckPanel, StickerColorPanel } from './ColourPanels'
 import { addLibraryFilament, addMyFilament, type Td1Scan } from './filamentActions'
 import type { TagScan } from './tagScanActions'
+import { PatternStickerForm } from './PatternStickerForm'
+import { QrStickerForm } from './QrStickerForm'
 import { TextStickerForm } from './TextStickerForm'
+import { qrModuleWarning } from '../../lib/qrSticker'
 import {
   HelpLink,
   More,
@@ -186,7 +189,7 @@ export function StickerSettingsView({
       <CompactNotes value>
       <fieldset
         className={`plain-fieldset sticker-view-body ${
-          kind === 'color' ? 'color-layout' : sticker.text ? 'text-layout' : ''
+          kind === 'color' ? 'color-layout' : sticker.text || sticker.qr || sticker.pattern ? 'text-layout' : ''
         }`}
         disabled={locked}
       >
@@ -206,7 +209,7 @@ export function StickerSettingsView({
         ) : (
           <>
             <div className="sticker-view-column area-image">
-              <EditGroup title={sticker.text ? 'Text' : 'Image'} help="image" onHelp={onHelp}>
+              <EditGroup title={sticker.text ? 'Text' : sticker.qr ? 'QR code' : sticker.pattern ? 'Pattern' : 'Image'} help="image" onHelp={onHelp}>
                 <div className="image-split">
                 <ImageSection
                   store={store}
@@ -240,6 +243,7 @@ export function StickerSettingsView({
               </label>
               <EditGroup title="Surface" help="surface" onHelp={onHelp}>
                 <SurfaceSection store={store} sticker={sticker} geometry={geometry} />
+                <AreaRow store={store} sticker={sticker} />
               </EditGroup>
             </div>
             <div className="sticker-view-column area-height">
@@ -614,6 +618,35 @@ function HeightSection({
   )
 }
 
+function QrWarning({ sticker, nozzleMm }: { sticker: Sticker; nozzleMm: number }) {
+  const warning = sticker.qr && qrModuleWarning(sticker.qr, sticker.width, sticker.height, nozzleMm)
+  return warning ? <p className="hint warn">{warning.detail}</p> : null
+}
+
+/** Paint on the model where the sticker may print. */
+function AreaRow({ store, sticker }: { store: AppStore; sticker: Sticker }) {
+  const painting = store.paintTool?.target === 'area' && store.paintTool.id === sticker.id
+  return (
+    <div className="mode-row">
+      <button
+        type="button"
+        className={`chip ${painting ? 'on' : ''}`}
+        aria-pressed={painting}
+        title="Brush or fill on the model: the sticker only prints where you paint"
+        onClick={() => (painting ? store.stopPaint() : store.startAreaPaint(sticker.id))}
+      >
+        Paint area
+      </button>
+      {!!sticker.area?.length && (
+        <button type="button" className="btn ghost" onClick={() => store.clearPaintedArea(sticker.id)}>
+          Clear area
+        </button>
+      )}
+      <span className="meta">{sticker.area?.length ? 'Limited to the painted area.' : ''}</span>
+    </div>
+  )
+}
+
 function ColourSection({
   store,
   sticker,
@@ -872,18 +905,46 @@ function ImageSection({
         >
           Flatten
         </button>
-        {isText && (
+        {(isText || sticker.qr || sticker.pattern) && (
           <button
             type="button"
             className="btn ghost"
             onClick={() => replaceInput.current?.click()}
-            title="Use an image instead: it stops being a text sticker"
+            title="Use an image instead: it stops being drawn from what is set here"
           >
             Replace with image
           </button>
         )}
       </div>
       </div>
+      {sticker.qr && (
+        <div className="text-tools">
+          <QrWarning sticker={sticker} nozzleMm={store.nozzleMm} />
+          <QrStickerForm
+            key={`${sticker.id}:${JSON.stringify(sticker.qr)}`}
+            initial={sticker.qr}
+            submitLabel="Update QR code"
+            onSubmit={(qr) => store.updateStickerQr(sticker.id, qr)}
+          />
+        </div>
+      )}
+      {sticker.pattern && (
+        <div className="text-tools">
+          <PatternStickerForm
+            key={`${sticker.id}:${JSON.stringify(sticker.pattern)}`}
+            initial={sticker.pattern}
+            submitLabel="Update pattern"
+            onError={store.notify}
+            onSubmit={(pattern) =>
+              void store.updateStickerPattern(sticker.id, pattern).catch(report('Pattern failed'))
+            }
+          />
+          <p className="hint">
+            Resizing redraws the pattern at the same repeat size. Editing the image (flip, crop,
+            drop a color) keeps your edit and stops the redrawing.
+          </p>
+        </div>
+      )}
       {isText && (
         <div className="text-tools">
           <TextStickerForm

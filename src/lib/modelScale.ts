@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { scaleDabs } from './paintArea'
 import type { Sticker } from '../types'
 import { printRotation, type Vec3 } from './printOrientation'
 
@@ -30,6 +31,12 @@ export function scaleStickers(stickers: readonly Sticker[], factor: number): Sti
     position: [s.position[0] * factor, s.position[1] * factor, s.position[2] * factor],
     width: s.width * factor,
     height: s.height * factor,
+    // A painted area is on the model, so it scales with it.
+    ...(s.area
+      ? {
+          area: scaleDabs(s.area, factor),
+        }
+      : {}),
   }))
 }
 

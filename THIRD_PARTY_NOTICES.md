@@ -904,6 +904,14 @@ THIS SOFTWARE.
 
 </details>
 
+### qrcode-generator@2.0.4
+
+- License: MIT
+- Copyright / authors: Kazuhiko Arase
+- Homepage: https://github.com/kazuhikoarase/qrcode-generator.git
+
+_No LICENSE file was packaged with this npm module; see the SPDX expression above._
+
 ### react@19.3.1
 
 - License: MIT

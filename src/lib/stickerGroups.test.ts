@@ -163,4 +163,12 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   assert.deepEqual(revertStickers([edited[1]!], before, ['a']), [edited[1]], 'deleted stays deleted')
 }
 
+// A painted area is a spot of the model: editing it leaves the rest of the selection alone.
+{
+  const base = { imageDataUrl: 'a', position: [0, 0, 0], normal: [0, 0, 1], width: 5, height: 5, rotation: 0 }
+  const two = [{ ...base, id: 'x' }, { ...base, id: 'y' }] as unknown as Parameters<typeof applyStickerPatch>[0]
+  const out = applyStickerPatch(two, 'x', { area: [{ center: [0, 0, 0], radiusMm: 2 }] }, ['x', 'y'])
+  assert.ok(out[0]!.area && !out[1]!.area)
+}
+
 console.log('stickerGroups tests passed')

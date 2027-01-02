@@ -42,6 +42,7 @@ const settings: UndoSettings = {
   mixSublayers: false,
   printUp: null,
   printSpin: 0,
+  paint: [],
 }
 const entry = (patch: Partial<UndoSettings> = {}, stickers: Sticker[] = [sticker('a')]): HistoryEntry => ({
   stickers,

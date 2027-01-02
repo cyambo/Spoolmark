@@ -39,6 +39,7 @@ spec's Filaments section says; `project` shows the file as read, before that.
 | `missing-image` | A sticker whose image isn't in the zip (dropped) and a model ref with no model (the project opens without a model). | ✓ | ✓ |
 | `missing-filament` | A `baseFilamentId`, a sticker's `solidFilamentId` and its `colorPins` that name no filament in the file. They are kept as written. The app treats the object filament as the first filament, and ignores the other two (the sticker prints with the automatic match). | ✓ | ✓ |
 | `rotated` | A version 1.4 file: the model turned 90° on the bed (`printSpin`). | ✓ | ✓ |
+| `drawn` | A version 1.5 file: a text sticker with alignment, letter spacing and an outline, a QR code, a picture pattern limited to a painted area, and color painted on the model. | ✓ | ✓ |
 | `unknown-minor` | Version `1.7`, with fields this reader doesn't know at the top level, on a filament and on a sticker. It opens, and they are dropped. | ✓ | ✓ |
 | `clamped` | Numbers outside their ranges (clamped, among them a Fade below 0), settings of 0 (off or default), unknown enum values, a color without `#`, a blank text, a filament without a color and stickers with a zero normal or zero width (dropped). | ✗ | ✓ |
 | `newer-major` | Version `2.0`: refused, with a message that a newer Spoolmark is needed. | ✗ | ✗ |

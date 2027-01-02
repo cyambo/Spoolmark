@@ -1,4 +1,7 @@
-import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText } from '../types'
+import { DEFAULT_PATTERN, PATTERN_KINDS, PATTERN_TILE_MAX_MM, PATTERN_TILE_MIN_MM } from './patterns'
+import { DEFAULT_QR, QR_LEVELS } from './qrSticker'
+import { LETTER_SPACING_MAX, LETTER_SPACING_MIN, OUTLINE_MAX, OUTLINE_MIN } from './limits'
+import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText, type StickerPattern, type StickerQr, type PaintDab, type ModelDab } from '../types'
 import { sanitizeProjectFonts } from './projectFonts'
 import { clampModelScale } from './modelScale'
 import { normalizeSpin } from './printOrientation'
@@ -20,6 +23,7 @@ import {
   WRAP_DEG_MAX,
   WRAP_DEG_MIN,
 } from './limits'
+import { FILL_ANGLE_MAX_DEG, FILL_ANGLE_MIN_DEG } from './surfaceFill'
 import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
 import { MAX_CHAMFER_MM } from './stickerProjection'
 import { RELIEF_MIN_BASE_MM } from './stickerRelief'
@@ -31,7 +35,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.4'
+export const FORMAT_VERSION = '1.5'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */
@@ -53,6 +57,8 @@ export interface SpoolmarkProject {
   printUp?: [number, number, number] | null
   /** Rotation on the bed about the print's up (degrees, -180…180); missing is 0. */
   printSpin?: number
+  /** Color painted on the model itself, oldest step first. */
+  paint?: ModelDab[]
   /** Model scale (1 or missing = the file's size); the stickers are stored at this scale. */
   modelScale?: number
   /** Slicer layer height the mixes were matched for (Orca, Bambu). */
@@ -249,6 +255,9 @@ function stickerToJson(s: Sticker): Record<string, unknown> {
     solidFilamentId: s.solidFilamentId,
     groupId: s.groupId,
     text: s.text,
+    qr: s.qr,
+    pattern: s.pattern,
+    area: s.area?.length ? s.area : undefined,
     editor,
     extensions: s.extensions,
   }
@@ -277,6 +286,7 @@ export function projectToJson(project: SpoolmarkProject): Record<string, unknown
     modelScale: project.modelScale !== undefined && project.modelScale !== 1 ? project.modelScale : undefined,
     layerHeightMm: project.layerHeightMm,
     mixSublayers: project.mixSublayers,
+    paint: project.paint?.length ? project.paint : undefined,
     extensions: project.extensions,
   }
 }
@@ -334,13 +344,84 @@ function sanitizeStickerText(raw: unknown): StickerText | undefined {
   if (typeof t.fontName !== 'string' || !TEXT_FONT_SOURCES.has(t.fontSource as StickerText['fontSource'])) {
     return undefined
   }
+  const spacing = clampNumber(t.letterSpacing, LETTER_SPACING_MIN, LETTER_SPACING_MAX)
+  const outline = isRecord(t.outline) ? t.outline : null
+  const outlineWidth = outline ? clampNumber(outline.width, OUTLINE_MIN, OUTLINE_MAX) : undefined
   return {
     text: t.text,
-    color: typeof t.color === 'string' && HEX_COLOR.test(t.color) ? normalizeColor(t.color) : '#1A1A1A',
+    color: hexOr(t.color, '#1A1A1A'),
     bold: t.bold !== false,
     fontSource: t.fontSource as StickerText['fontSource'],
     fontName: t.fontName,
+    ...(t.align === 'center' || t.align === 'right' ? { align: t.align } : {}),
+    ...(spacing ? { letterSpacing: spacing } : {}),
+    ...(outline && outlineWidth !== undefined
+      ? { outline: { color: hexOr(outline.color, '#FFFFFF'), width: outlineWidth } }
+      : {}),
   }
+}
+
+function hexOr(v: unknown, fallback: string): string {
+  return typeof v === 'string' && HEX_COLOR.test(v) ? normalizeColor(v) : fallback
+}
+
+function sanitizeStickerQr(raw: unknown): StickerQr | undefined {
+  if (!isRecord(raw) || typeof raw.text !== 'string' || !raw.text) return undefined
+  return {
+    text: raw.text,
+    level: QR_LEVELS.some((l) => l.level === raw.level) ? (raw.level as StickerQr['level']) : DEFAULT_QR.level,
+    color: hexOr(raw.color, DEFAULT_QR.color),
+    background: hexOr(raw.background, DEFAULT_QR.background),
+  }
+}
+
+function sanitizeStickerPattern(raw: unknown): StickerPattern | undefined {
+  if (!isRecord(raw) || !PATTERN_KINDS.some((k) => k.kind === raw.kind)) return undefined
+  const kind = raw.kind as StickerPattern['kind']
+  const tile = typeof raw.tileDataUrl === 'string' && raw.tileDataUrl ? raw.tileDataUrl : undefined
+  // A picture pattern with no picture can't be redrawn: it stays a plain image.
+  if (kind === 'image' && !tile) return undefined
+  return {
+    kind,
+    tileMm: clampNumber(raw.tileMm, PATTERN_TILE_MIN_MM, PATTERN_TILE_MAX_MM) ?? DEFAULT_PATTERN.tileMm,
+    angle: clampNumber(raw.angle, -180, 180) ?? 0,
+    color: hexOr(raw.color, DEFAULT_PATTERN.color),
+    background: typeof raw.background === 'string' && HEX_COLOR.test(raw.background) ? normalizeColor(raw.background) : null,
+    ...(kind === 'image' ? { tileDataUrl: tile } : {}),
+  }
+}
+
+/** A painting step, or undefined when it can't be placed. */
+function sanitizeDab(raw: unknown): PaintDab | undefined {
+  if (!isRecord(raw) || !isVec3(raw.center)) return undefined
+  const fill = clampNumber(raw.fillDeg, FILL_ANGLE_MIN_DEG, FILL_ANGLE_MAX_DEG)
+  const radius = typeof raw.radiusMm === 'number' && raw.radiusMm > 0 && Number.isFinite(raw.radiusMm) ? raw.radiusMm : undefined
+  if (fill === undefined && radius === undefined) return undefined
+  return {
+    center: [raw.center[0], raw.center[1], raw.center[2]],
+    ...(fill !== undefined ? { fillDeg: fill } : { radiusMm: radius }),
+    ...(raw.erase === true ? { erase: true } : {}),
+  }
+}
+
+/** The painted area's usable dabs, or undefined when there are none. */
+function sanitizeArea(raw: unknown): PaintDab[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const dabs = raw.flatMap((d) => sanitizeDab(d) ?? [])
+  return dabs.length ? dabs : undefined
+}
+
+/** Color painted on the model: a dab that paints needs the filament it paints with. */
+function sanitizePaint(raw: unknown): ModelDab[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const dabs = raw.flatMap((d): ModelDab[] => {
+    const dab = sanitizeDab(d)
+    if (!dab) return []
+    if (dab.erase) return [dab]
+    const id = (d as Record<string, unknown>).filamentId
+    return typeof id === 'string' && id ? [{ ...dab, filamentId: id }] : []
+  })
+  return dabs.length ? dabs : undefined
 }
 
 export function parseProject(json: string): SpoolmarkProject {
@@ -387,6 +468,9 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       locked: editor.locked === true ? true : undefined,
       groupId: typeof s.groupId === 'string' && s.groupId ? s.groupId : undefined,
       text: sanitizeStickerText(s.text),
+      qr: sanitizeStickerQr(s.qr),
+      pattern: sanitizeStickerPattern(s.pattern),
+      area: sanitizeArea(s.area),
       extensions: parseExtensions(s.extensions),
     }
   })
@@ -395,6 +479,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
   const stickers = dropSingletonGroups(read)
   const extensions = parseExtensions(raw.extensions)
   const fonts = sanitizeProjectFonts(raw.fonts)
+  const paint = sanitizePaint(raw.paint)
   return {
     slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
@@ -410,6 +495,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       ? { layerHeightMm: clampLayerHeight(raw.layerHeightMm) }
       : {}),
     ...(typeof raw.mixSublayers === 'boolean' ? { mixSublayers: raw.mixSublayers } : {}),
+    ...(paint ? { paint } : {}),
     ...(extensions ? { extensions } : {}),
   }
 }
