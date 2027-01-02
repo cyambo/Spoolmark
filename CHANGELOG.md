@@ -53,6 +53,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Deleting a sticker with its **Color** or **Settings** view open no longer raises an error behind the scenes. [#308]
 - Large **Wrap** stickers that go round a part are placed several times faster. [#308]
 - A project file with two stickers of one id opens with both editable on their own. [#308]
 - A model file that can't be read no longer replaces the open model, or the session autosave keeps. [#296]

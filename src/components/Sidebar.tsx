@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { AppStore } from '../hooks/useAppStore'
 import { addStickerImage, IMAGE_ACCEPT } from './appActions'
@@ -242,8 +242,12 @@ function StickersPanel({
   tags: TagScan
   onHelp: OpenHelp
 }) {
-  // Nothing selected (deleted, cleared): there is nothing to set.
-  if (settings && !store.selectedSticker) onSettings(null)
+  // Nothing selected (deleted, cleared): there is nothing to set. In an
+  // effect, as the state is App's and can't be set while this renders.
+  const orphaned = !!settings && !store.selectedSticker
+  useEffect(() => {
+    if (orphaned) onSettings(null)
+  }, [orphaned, onSettings])
   const build = useMemo(
     () =>
       buildDirectionForStore({
