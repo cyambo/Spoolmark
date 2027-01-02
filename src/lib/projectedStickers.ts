@@ -186,7 +186,10 @@ export async function buildProjectedPreviewParts(
   if (options?.cellMask?.length === field.gridW * field.gridH) {
     mask = options.cellMask
     if (options.splits?.diag.length === field.gridW * field.gridH) splits = options.splits
-  } else {
+  } else if (gridOverride === undefined) {
+    // A ghost on a coarser grid takes every cell: picking them at its size
+    // drops pieces of letters and thin lines, while the texture's own clear
+    // pixels cut them out at the image's resolution.
     try {
       mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     } catch {

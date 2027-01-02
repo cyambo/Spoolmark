@@ -5,7 +5,7 @@ import { shellsByMix } from './projectedStickers'
 import { cellSolid, projectStickerField, shellOffsets, wrapSideAngles } from './stickerProjection'
 import { cellLiftsFor, STACK_GAP_MM } from './stickerStack'
 import { RAISE_OVERSHOOT_MM } from './stickerFrame'
-import { wrapOverlapLayers } from './stickerWrap'
+import { tornShare, wrapOverlapLayers } from './stickerWrap'
 import { TEST_MODELS } from './testModels'
 
 type V3 = [number, number, number]
@@ -483,7 +483,25 @@ function testFollowsRibs() {
   }
 }
 
+/** A bumpy sheet: columns walked on their own drift apart on it. */
+function testBumpySurfaceDoesNotTear() {
+  const plane = new THREE.PlaneGeometry(60, 60, 240, 240)
+  const pos = plane.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    pos.setZ(i, 2.5 * Math.sin(pos.getX(i) * 0.8) * Math.sin(pos.getY(i) * 0.8))
+  }
+  const geometry = plane.toNonIndexed()
+  const sticker = wrapSticker({ position: [0, 0, 0], normal: [0, 0, 1], rotation: 0, width: 30, height: 30 })
+  const field = projectStickerField(geometry, sticker, 60, 60)
+  const xs = Array.from({ length: 61 }, (_, i) => i / 2 - 15)
+  const hits = field.hits.map((h) => (h ? { point: h.point } : null))
+  // Some of it has to stretch; walked column by column, over a third was torn.
+  assert.ok(tornShare(hits, xs, xs) < 0.2, `torn share ${tornShare(hits, xs, xs)}`)
+  assert.ok(field.coverage > 0.9, `coverage ${field.coverage}`)
+}
+
 const tests: [string, () => void | Promise<void>][] = [
+  ['bumpySurfaceDoesNotTear', testBumpySurfaceDoesNotTear],
   ['followsRibs', testFollowsRibs],
   ['cylinderUnrollsExactly', testCylinderUnrollsExactly],
   ['wideStickerWrapsAndLaps', testWideStickerWrapsAndLaps],

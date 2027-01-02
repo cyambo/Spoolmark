@@ -252,7 +252,9 @@ How the image reaches the surface depends on `mapping`:
   line in direction **y**. `widthMm` and `heightMm` are measured along the
   surface. On surfaces that unroll flat (cylinders, cones, folded box faces)
   this is exact. On others, tools may differ slightly: Spoolmark's
-  implementation (`stickerWrap.ts`) is the reference. An opening in a flat
+  implementation (`stickerWrap.ts`) is the reference: where those paths would
+  tear the image apart, as on a bumpy surface, it instead grows the sheet
+  outward from `position`, keeping neighboring points together. An opening in a flat
   or curved surface, more than 3 mm deep and with a sharp rim, is spanned: the paths run straight across it,
   the image over it gets no color, and they carry on beyond. With
   `noWrapBack`, the

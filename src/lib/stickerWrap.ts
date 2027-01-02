@@ -410,8 +410,167 @@ export function wrapGrid(
     const across = walkGrid(graph, start, xs, ys, 'y', front, rim, overHole)
     for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
   }
+  if (tornShare(out, xs, ys) > TORN_LIMIT) {
+    // Only where it holds more of the picture together: a sheet that met
+    // rims and folds from every side can end up smaller than the walked one.
+    const grown = regrow(bvh, graph, start, xs, ys, front, rim)
+    if (wholeCells(grown, xs, ys) > REGROW_GAIN * wholeCells(out, xs, ys)) return grown
+  }
   snapToRims(graph, out, overHole, xs, ys)
   return out
+}
+
+/**
+ * Two neighboring grid points can't be further apart over a surface than they
+ * are in the image, so a pair this many times further is a tear.
+ */
+const TORN_RATIO = 1.6
+/** Share of torn pairs above which the walked grid is given up (see regrow). */
+export const TORN_LIMIT = 0.004
+/** How many times more whole cells the regrown sheet needs to be used. */
+const REGROW_GAIN = 1.15
+/** Evening passes over a regrown sheet. */
+const EVEN_PASSES = 6
+
+/** The share of neighboring grid points that have been pulled apart. */
+export function tornShare(out: ({ point: THREE.Vector3 } | null)[], xs: number[], ys: number[]) {
+  let pairs = 0
+  let torn = 0
+  const check = (a: number, b: number, nominal: number) => {
+    if (!out[a] || !out[b]) return
+    pairs++
+    if (out[a].point.distanceTo(out[b].point) > TORN_RATIO * nominal) torn++
+  }
+  for (let j = 0; j < ys.length; j++) {
+    for (let i = 0; i < xs.length; i++) {
+      const k = j * xs.length + i
+      if (i + 1 < xs.length) check(k, k + 1, Math.abs(xs[i + 1] - xs[i]))
+      if (j + 1 < ys.length) check(k, k + xs.length, Math.abs(ys[j + 1] - ys[j]))
+    }
+  }
+  return pairs ? torn / pairs : 0
+}
+
+/** Grid cells with all four corners on the surface and no side torn. */
+function wholeCells(out: ({ point: THREE.Vector3 } | null)[], xs: number[], ys: number[]) {
+  const cols = xs.length
+  const whole = (a: number, b: number, nominal: number) =>
+    !!out[a] && !!out[b] && out[a].point.distanceTo(out[b].point) <= TORN_RATIO * nominal
+  let n = 0
+  for (let j = 0; j + 1 < ys.length; j++) {
+    for (let i = 0; i + 1 < cols; i++) {
+      const k = j * cols + i
+      const w = Math.abs(xs[i + 1] - xs[i])
+      const h = Math.abs(ys[j + 1] - ys[j])
+      if (whole(k, k + 1, w) && whole(k + cols, k + cols + 1, w) && whole(k, k + cols, h) && whole(k + 1, k + cols + 1, h)) n++
+    }
+  }
+  return n
+}
+
+/**
+ * The grid for a bumpy surface, where the columns' separate walks drift apart
+ * and tear the image into streaks. The sheet grows outward from the click
+ * instead: every point is walked to from each neighbor already laid, and put
+ * where they agree, then the whole sheet is evened out.
+ */
+function regrow(
+  bvh: MeshBVH,
+  graph: LiddedGraph,
+  start: WalkState,
+  xs: number[],
+  ys: number[],
+  front: THREE.Vector3 | null,
+  rim: RimCheck | null,
+): (WrapSample | null)[] {
+  const cols = xs.length
+  const count = cols * ys.length
+  const states: (WalkState | null)[] = new Array(count).fill(null)
+  const nearest = (values: number[]) => values.reduce((best, v, i) => (Math.abs(v) < Math.abs(values[best]) ? i : best), 0)
+  const ci = nearest(xs)
+  const cj = nearest(ys)
+  const center = cloneState(start)
+  if (xs[ci]) walk(graph, center, 'x', xs[ci] > 0 ? 1 : -1, Math.abs(xs[ci]), front, rim)
+  center.entry = -1
+  if (ys[cj]) walk(graph, center, 'y', ys[cj] > 0 ? 1 : -1, Math.abs(ys[cj]), front, rim)
+  states[cj * cols + ci] = center
+
+  const normalOf = (s: WalkState) => new THREE.Vector3().crossVectors(s.tx, s.ty).normalize()
+  /** `point` put on the surface, as a state like `like` with these axes. */
+  const settle = (point: THREE.Vector3, tx: THREE.Vector3, ty: THREE.Vector3, like: WalkState): WalkState | null => {
+    const hit = bvh.closestPointToPoint(point)
+    if (!hit) return null
+    const n = new THREE.Vector3().crossVectors(tx, ty)
+    const state = cloneState(like)
+    state.face = hit.faceIndex
+    state.p.copy(hit.point)
+    state.tx.copy(tx)
+    state.ty.copy(ty)
+    state.entry = -1
+    state.bends = []
+    intoPlane(graph, state.face, state.tx)
+    intoPlane(graph, state.face, state.ty)
+    if (state.tx.lengthSq() < 1e-8) return null
+    state.tx.normalize()
+    state.ty.addScaledVector(state.tx, -state.ty.dot(state.tx)).normalize()
+    // Across a thin part the closest face can be the back of it.
+    return normalOf(state).dot(n.normalize()) > 0 ? state : null
+  }
+  const neighbors = (k: number) => {
+    const i = k % cols
+    const j = (k - i) / cols
+    const list: number[] = []
+    if (i > 0) list.push(k - 1)
+    if (i + 1 < cols) list.push(k + 1)
+    if (j > 0) list.push(k - cols)
+    if (j + 1 < ys.length) list.push(k + cols)
+    return list
+  }
+
+  // Nearest the click first, so each point has laid neighbors on its inner side.
+  const order = Array.from({ length: count }, (_, k) => k).sort((a, b) => {
+    const d = (k: number) => Math.hypot(xs[k % cols] - xs[ci], ys[Math.floor(k / cols)] - ys[cj])
+    return d(a) - d(b)
+  })
+  for (const k of order) {
+    if (states[k]) continue
+    const point = new THREE.Vector3()
+    const tx = new THREE.Vector3()
+    const ty = new THREE.Vector3()
+    let like: WalkState | null = null
+    let found = 0
+    for (const from of neighbors(k)) {
+      const at = states[from]
+      if (!at) continue
+      const dx = xs[k % cols] - xs[from % cols]
+      const dy = ys[Math.floor(k / cols)] - ys[Math.floor(from / cols)]
+      const step = cloneState(at)
+      const axis = dx ? 'x' : 'y'
+      const move = dx || dy
+      if (!walk(graph, step, axis, move > 0 ? 1 : -1, Math.abs(move), front, rim)) continue
+      if (step.face >= graph.faceCount) continue
+      point.add(step.p)
+      tx.add(step.tx)
+      ty.add(step.ty)
+      like ??= step
+      found++
+    }
+    if (!like) continue
+    states[k] = settle(point.divideScalar(found), tx, ty, like) ?? like
+  }
+
+  // Even out the spacing: each point with all its neighbors moves to their middle.
+  for (let pass = 0; pass < EVEN_PASSES; pass++) {
+    for (const k of order) {
+      const state = states[k]
+      const around = neighbors(k)
+      if (!state || around.length < 4 || around.some((n) => !states[n])) continue
+      const point = new THREE.Vector3()
+      for (const n of around) point.add(states[n]!.p)
+      states[k] = settle(point.divideScalar(4), state.tx, state.ty, state) ?? state
+    }
+  }
+  return states.map((state) => (state ? sampleOf(state) : null))
 }
 
 /**
