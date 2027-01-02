@@ -31,6 +31,7 @@ import {
 import { PRINT_ALPHA_MIN } from './limits'
 import { stickerHasRelief } from './stickerRelief'
 import { yieldToPage } from './yieldToPage'
+import { cacheRoom } from './cacheRoom'
 
 /**
  * Alpha masks by (image, grid, threshold), least recently used first. The
@@ -39,7 +40,6 @@ import { yieldToPage } from './yieldToPage'
  * time was most of that rebuild. Masks are shared: callers must not mutate them.
  */
 const maskCache = new Map<string, Promise<readonly { alpha: number }[]>>()
-const MASK_CACHE_SIZE = 32
 const maskImageIds = new Map<string, number>()
 let nextMaskImageId = 1
 
@@ -68,7 +68,7 @@ export function alphaCellMask(
     if (maskCache.get(key) === pending) maskCache.delete(key)
   })
   maskCache.set(key, pending)
-  while (maskCache.size > MASK_CACHE_SIZE) maskCache.delete(maskCache.keys().next().value!)
+  while (maskCache.size > cacheRoom()) maskCache.delete(maskCache.keys().next().value!)
   return pending
 }
 
@@ -186,7 +186,10 @@ export async function buildProjectedPreviewParts(
   if (options?.cellMask?.length === field.gridW * field.gridH) {
     mask = options.cellMask
     if (options.splits?.diag.length === field.gridW * field.gridH) splits = options.splits
-  } else {
+  } else if (gridOverride === undefined) {
+    // A ghost on a coarser grid takes every cell: picking them at its size
+    // drops pieces of letters and thin lines, while the texture's own clear
+    // pixels cut them out at the image's resolution.
     try {
       mask = await alphaCellMask(sticker.imageDataUrl, field.gridW, field.gridH)
     } catch {

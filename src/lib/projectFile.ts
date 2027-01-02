@@ -303,7 +303,7 @@ export function serializeProject(project: SpoolmarkProject): string {
 function checkFormat(raw: Record<string, unknown>) {
   if (raw.format !== FORMAT_ID) throw new Error('Not a Spoolmark project')
   const m = typeof raw.version === 'string' ? /^(\d+)\.(\d+)$/.exec(raw.version) : null
-  if (!m) throw new Error(`Unsupported project version: ${String(raw.version)}`)
+  if (!m) throw new Error(`Unsupported project version: ${JSON.stringify(raw.version)}`)
   const major = Number(m[1])
   if (major > FORMAT_MAJOR) {
     throw new Error(`This project needs a newer version of Spoolmark (format ${raw.version})`)
@@ -448,10 +448,15 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
   if (!Array.isArray(raw.filaments) || !Array.isArray(raw.stickers)) {
     throw new Error('Project missing filaments or stickers')
   }
+  // The app finds stickers by id, so two of one id would be edited and
+  // deleted as one: a repeat gets a new one.
+  const stickerIds = new Set<string>()
   const read = raw.stickers.filter(isFileSticker).map((s, i): Sticker => {
+    const id = !s.id || stickerIds.has(s.id) ? crypto.randomUUID() : s.id
+    stickerIds.add(id)
     const editor = isRecord(s.editor) ? s.editor : {}
     return {
-      id: s.id,
+      id,
       name: typeof s.name === 'string' ? s.name : `Sticker ${i + 1}`,
       imageDataUrl: s.imageDataUrl,
       position: [...s.position],

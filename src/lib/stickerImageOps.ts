@@ -5,7 +5,7 @@ import { clearColor, type DropColor } from './dropColor'
 import { flattenPixels } from './flattenImage'
 import { cropPixelRect, type CropRect } from './imageCrop'
 import { isUpright, orientedSize, type ImageOrient } from './imageOrient'
-import { layoutText, spacedLine } from './textLayout'
+import { layoutText, spacedLine, TEXT_LONG_SIDE } from './textLayout'
 
 function canvasToPngDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')
@@ -248,14 +248,27 @@ export function colorSwatchDataUrl(color: string): string {
   return canvasToPngDataUrl(canvas)
 }
 
+/** Letter size (px) text is drawn at, unless that makes the image too large. */
+export const TEXT_FONT_PX = 128
+
 /** Rasterize typed text to a transparent PNG data URL for sticker placement. */
 export function renderTextSticker(options: TextStickerOptions): string {
+  return drawTextSticker(options).dataUrl
+}
+
+/** The letter size (px) in a text sticker's image of this size. Only one at the size limit was drawn smaller. */
+export function textFontPx(options: TextStickerOptions, width: number, height: number): number {
+  return Math.max(width, height) === TEXT_LONG_SIDE ? drawTextSticker(options).fontPx : TEXT_FONT_PX
+}
+
+/** {@link renderTextSticker}, with the image's size and the letter size (px) it was drawn at. */
+export function drawTextSticker(options: TextStickerOptions): { dataUrl: string; height: number; fontPx: number } {
   const text = options.text.trim()
   if (!text) throw new Error('Enter some text')
   const color = options.color ?? DEFAULT_TEXT_COLOR
   const bold = options.bold ?? true
   const fontFamily = options.fontFamily ?? DEFAULT_TEXT_FONT
-  const fontSize = 128
+  const fontSize = TEXT_FONT_PX
   const strokePx = options.outline ? (fontSize * options.outline.width) / 100 : 0
   const padding = (options.padding ?? 24) + strokePx
   const spacing = (fontSize * (options.letterSpacing ?? 0)) / 100
@@ -289,6 +302,7 @@ export function renderTextSticker(options: TextStickerOptions): string {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
   ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.scale(layout.scale, layout.scale)
   ctx.font = font
   ctx.fillStyle = color
   ctx.textBaseline = 'top'
@@ -307,7 +321,7 @@ export function renderTextSticker(options: TextStickerOptions): string {
     draw((part, x, y) => ctx.strokeText(part, x, y))
   }
   draw((part, x, y) => ctx.fillText(part, x, y))
-  return canvasToPngDataUrl(canvas)
+  return { dataUrl: canvasToPngDataUrl(canvas), height: canvas.height, fontPx: fontSize * layout.scale }
 }
 
 /** Longest side (px) SVG stickers are rasterized at, whatever size the file states. */
@@ -341,8 +355,44 @@ function getAttr(tag: string, name: string): string | null {
 function setAttr(tag: string, name: string, value: string): string {
   const re = new RegExp(`(\\s${name}\\s*=\\s*)(["'])[^]*?\\2`, 'i')
   if (re.test(tag)) return tag.replace(re, `$1"${value}"`)
-  return tag.replace(/^<svg\b/i, `<svg ${name}="${value}"`)
+  return tag.replace(/^<[\w:-]+/, (open) => `${open} ${name}="${value}"`)
 }
+
+/** The root element's opening tag. Its values may hold a ">", and a comment before it may hold an old tag. */
+function rootTag(svgText: string): { tag: string; index: number } | null {
+  for (const m of svgText.matchAll(/<!--[^]*?-->|<(?:[\w-]+:)?svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
+    if (!m[0].startsWith('<!--')) return { tag: m[0], index: m.index }
+  }
+  return null
+}
+
+/**
+ * An SVG copied out of a web page can lack the namespaces a page doesn't need
+ * and a file does: without them it isn't drawn at all.
+ */
+export function withSvgNamespaces(svgText: string): string {
+  const root = rootTag(svgText)
+  if (!root || !/^<svg/i.test(root.tag)) return svgText
+  let { tag } = root
+  if (getAttr(tag, 'xmlns') == null) tag = setAttr(tag, 'xmlns', 'http://www.w3.org/2000/svg')
+  if (/\sxlink:/.test(svgText) && getAttr(tag, 'xmlns:xlink') == null) {
+    tag = setAttr(tag, 'xmlns:xlink', 'http://www.w3.org/1999/xlink')
+  }
+  return svgText.slice(0, root.index) + tag + svgText.slice(root.index + root.tag.length)
+}
+
+/** The SVG showing this part of its drawing, whatever its root says. */
+export function withSvgViewBox(svgText: string, x: number, y: number, width: number, height: number): string {
+  const root = rootTag(svgText)
+  if (!root) return svgText
+  let { tag } = root
+  // A percentage, or a size in a style, would win over the box or squash it.
+  tag = setAttr(tag, 'style', 'overflow:hidden')
+  tag = setAttr(setAttr(tag, 'width', String(width)), 'height', String(height))
+  tag = setAttr(tag, 'viewBox', `${x} ${y} ${width} ${height}`)
+  return svgText.slice(0, root.index) + tag + svgText.slice(root.index + root.tag.length)
+}
+
 
 /**
  * Rewrite an SVG's root size so it renders with its longest side at
@@ -355,9 +405,9 @@ export function resizeSvgForRaster(
   svgText: string,
   longSide = SVG_RASTER_LONG_SIDE,
 ): { svg: string; width: number; height: number } | null {
-  const open = /<svg\b[^>]*>/i.exec(svgText)
-  if (!open) return null
-  let tag = open[0]
+  const root = rootTag(svgText)
+  if (!root) return null
+  let { tag } = root
 
   const vb = getAttr(tag, 'viewBox')
     ?.trim()
@@ -381,7 +431,7 @@ export function resizeSvgForRaster(
   const width = Math.max(1, Math.round(aspect >= 1 ? longSide : longSide * aspect))
   const height = Math.max(1, Math.round(aspect >= 1 ? longSide / aspect : longSide))
   tag = setAttr(setAttr(tag, 'width', String(width)), 'height', String(height))
-  const svg = svgText.slice(0, open.index) + tag + svgText.slice(open.index + open[0].length)
+  const svg = svgText.slice(0, root.index) + tag + svgText.slice(root.index + root.tag.length)
   return { svg, width, height }
 }
 
@@ -401,22 +451,80 @@ function decodeSvgDataUrl(dataUrl: string): string | null {
   }
 }
 
+const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+
+/** Largest drawing (units) looked for in an SVG that doesn't say its size. */
+const SVG_LARGEST = 16384
+const SVG_LOOK_PX = 1024
+
+/**
+ * The part of an SVG with no stated size that is drawn on: a browser would
+ * show its first 300 × 150 units and cut the rest off. It is looked at from
+ * further and further off until nothing is cut. It is only ever drawn as an
+ * image, never put in the page, where it could run scripts or load files.
+ * Null when it is empty, or fills whatever it is given (a 100% background).
+ */
+async function drawnPart(svgText: string): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = SVG_LOOK_PX
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return null
+  const look = async (x: number, y: number, size: number) => {
+    const img = await loadImage(svgUrl(withSvgViewBox(svgText, x, y, size, size)))
+    ctx.clearRect(0, 0, SVG_LOOK_PX, SVG_LOOK_PX)
+    ctx.drawImage(img, 0, 0, SVG_LOOK_PX, SVG_LOOK_PX)
+    return inkBounds(ctx.getImageData(0, 0, SVG_LOOK_PX, SVG_LOOK_PX).data, SVG_LOOK_PX, SVG_LOOK_PX)
+  }
+  for (let size = 512; size <= SVG_LARGEST; size *= 2) {
+    const ink = await look(0, 0, size)
+    if (!ink || ink.right > SVG_LOOK_PX - 2 || ink.bottom > SVG_LOOK_PX - 2) continue
+    const unit = size / SVG_LOOK_PX
+    // Look again from close by, so a small drawing in it is cut out exactly.
+    const [x0, y0] = [Math.max(0, ink.left - 1) * unit, Math.max(0, ink.top - 1) * unit]
+    const near = (Math.max(ink.right - ink.left, ink.bottom - ink.top) + 3) * unit
+    const close = await look(x0, y0, near)
+    if (!close) return null
+    const fine = near / SVG_LOOK_PX
+    return {
+      x: x0 + close.left * fine,
+      y: y0 + close.top * fine,
+      width: (close.right - close.left) * fine,
+      height: (close.bottom - close.top) * fine,
+    }
+  }
+  return null
+}
+
+/** The rectangle of RGBA pixels that aren't clear (right and bottom are one past it), or null. */
+export function inkBounds(data: ArrayLike<number>, width: number, height: number) {
+  let [left, top, right, bottom] = [width, height, 0, 0]
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!data[(y * width + x) * 4 + 3]) continue
+      if (x < left) left = x
+      if (x >= right) right = x + 1
+      if (y < top) top = y
+      bottom = y + 1
+    }
+  }
+  return right > left ? { left, top, right, bottom } : null
+}
+
 /**
  * Convert SVG file text (or data URL) into a PNG data URL. The SVG is drawn
  * with its longest side at {@link SVG_RASTER_LONG_SIDE} px, so small stated
  * sizes (icons at 24×24) still give a sharp sticker.
  */
 export async function svgToPngDataUrl(svgTextOrDataUrl: string): Promise<string> {
-  const text = svgTextOrDataUrl.startsWith('data:')
-    ? decodeSvgDataUrl(svgTextOrDataUrl)
-    : svgTextOrDataUrl
-  const resized = text != null ? resizeSvgForRaster(text) : null
-  const dataUrl = resized
-    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(resized.svg)}`
-    : svgTextOrDataUrl.startsWith('data:')
-      ? svgTextOrDataUrl
-      : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgTextOrDataUrl)}`
-  const img = await loadImage(dataUrl)
+  const isUrl = svgTextOrDataUrl.startsWith('data:')
+  const read = isUrl ? decodeSvgDataUrl(svgTextOrDataUrl) : svgTextOrDataUrl
+  const text = read == null ? null : withSvgNamespaces(read)
+  let resized = text != null ? resizeSvgForRaster(text) : null
+  if (text != null && !resized) {
+    const part = await drawnPart(text)
+    if (part) resized = resizeSvgForRaster(withSvgViewBox(text, part.x, part.y, part.width, part.height))
+  }
+  const img = await loadImage(resized ? svgUrl(resized.svg) : text != null ? svgUrl(text) : svgTextOrDataUrl)
   const w = resized?.width ?? Math.max(1, img.naturalWidth || img.width || 512)
   const h = resized?.height ?? Math.max(1, img.naturalHeight || img.height || 512)
   const canvas = document.createElement('canvas')

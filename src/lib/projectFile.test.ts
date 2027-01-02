@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   FORMAT_VERSION,
   parseProject,
+  parseProjectValue,
   sanitizeFilaments,
   serializeProject,
   type SpoolmarkProject,
@@ -343,5 +344,24 @@ const file = (patch: Record<string, unknown>) => JSON.stringify({ ...sampleJson,
     [0.65, 0.8, 97.5, 0.25, 0.3, 0.5],
   )
 }
+
+// Two stickers of one id would be edited and deleted as one.
+{
+  const s = { id: 'a', imageDataUrl: 'data:,', position: [0, 0, 0], normal: [0, 0, 1], widthMm: 1, heightMm: 1 }
+  const ids = parseProjectValue({
+    format: 'spoolmark',
+    version: '1.6',
+    filaments: [],
+    stickers: [s, s, { ...s, id: '' }],
+  }).stickers.map((x) => x.id)
+  assert.equal(ids[0], 'a')
+  assert.equal(new Set(ids.filter(Boolean)).size, 3)
+}
+
+// A version that can't be made a string is still refused in words.
+assert.throws(
+  () => parseProjectValue({ format: 'spoolmark', version: { toString: 1 }, filaments: [], stickers: [] }),
+  /Unsupported project version/,
+)
 
 console.log('projectFile.test.ts: ok')

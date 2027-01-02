@@ -54,7 +54,7 @@ export function parseFilamentLibrary(value: unknown): MyFilament[] {
   }
   if (value.format !== LIBRARY_FORMAT) throw new Error('Not a Spoolmark filament library')
   const m = typeof value.version === 'string' ? /^(\d+)\.(\d+)$/.exec(value.version) : null
-  if (!m) throw new Error(`Unsupported filament library version: ${String(value.version)}`)
+  if (!m) throw new Error(`Unsupported filament library version: ${JSON.stringify(value.version)}`)
   if (Number(m[1]) > LIBRARY_MAJOR) {
     throw new Error(`This filament library needs a newer version of Spoolmark (format ${value.version})`)
   }

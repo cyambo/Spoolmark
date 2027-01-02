@@ -628,7 +628,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             follows curves and edges, goes all the way round a cylinder and laps over itself when it
             is wider than the way round. It runs right to the rim of thin parts and stops there,
             and goes down into grooves and between ribs and back up. It spans a sharp-rimmed hole more
-            than 3 mm deep, leaving that part of the image off, and carries on beyond it.
+            than 3 mm deep, leaving that part of the image off, and carries on beyond it. On a
+            bumpy surface the image stretches and bunches to stay in one piece.
           </li>
           <li>
             Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
@@ -846,7 +847,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Text stickers have <strong>Text</strong> instead of Image: change the words, font,
-            color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
+            color or Bold and press <strong>Update text</strong> to redraw it. The letters keep their
+            size, so a longer or taller text makes a bigger sticker. Redrawing undoes
             flips, crop, Drop bg, Drop all white and Flatten. A font file is only saved with the project if you add it (below); otherwise, after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.

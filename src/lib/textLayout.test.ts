@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { layoutText, spacedLine, type LineMetrics } from './textLayout'
+import { layoutText, redrawnHeightScale, spacedLine, TEXT_LONG_SIDE, type LineMetrics } from './textLayout'
 
 const line = (m: Partial<LineMetrics>): LineMetrics => ({
   width: 80,
@@ -53,5 +53,15 @@ assert.deepEqual(spaced.starts, [0, 15])
 assert.equal(spaced.metrics.width, 25)
 assert.equal(spaced.metrics.actualBoundingBoxRight, 25)
 assert.equal(spacedLine([], 5).metrics.width, 0)
+
+// Text too long for one canvas is drawn smaller.
+const long = layoutText([line({ width: 50_000, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 50_000 })], 150, 24)
+assert.equal(long.width, TEXT_LONG_SIDE)
+assert.ok(Math.abs(long.scale - TEXT_LONG_SIDE / 50_048) < 1e-9)
+assert.equal(layoutText([line({})], 150, 24).scale, 1)
+
+// A redrawn sticker keeps its letter size: a taller image makes it taller.
+assert.equal(redrawnHeightScale({ height: 200, fontPx: 128 }, { height: 350, fontPx: 128 }), 1.75)
+assert.equal(redrawnHeightScale({ height: 200, fontPx: 128 }, { height: 100, fontPx: 64 }), 1)
 
 console.log('textLayout tests passed')

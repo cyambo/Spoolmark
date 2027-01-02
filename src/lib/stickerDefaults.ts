@@ -71,6 +71,23 @@ export function defaultStickerFields(
   }
 }
 
+/**
+ * What a click places, before its spot, size and turn: the sticker a stamp
+ * copies, or a new one with the fields the placing started with. The hover
+ * preview is built from the same, so it shows what the click will make.
+ */
+export function placedStickerBase(
+  template: Sticker | null,
+  imageDataUrl: string,
+  fields: Partial<Sticker>,
+  filamentCount: number,
+  nozzleMm: number,
+): Sticker {
+  return template
+    ? { ...template, locked: undefined, hidden: undefined, groupId: undefined, area: undefined }
+    : { ...defaultStickerFields(imageDataUrl, '', filamentCount, nozzleMm), ...fields }
+}
+
 /** A size with this aspect (width / height) and, within the size limits, this height. */
 export function sizeKeepingHeight(height: number, aspect: number): { width: number; height: number } {
   const width = clampSize(height * aspect)

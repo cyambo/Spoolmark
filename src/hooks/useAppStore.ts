@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { redrawnHeightScale } from '../lib/textLayout'
 import { sameView, type SavedView } from '../lib/savedView'
 import { bytesToDataUrl } from '../lib/projectArchive'
 import { adoptProjectFont, fontBaseName, fontMimeType, loadProjectFont, withProjectFont } from '../lib/projectFonts'
@@ -37,6 +38,8 @@ import {
   fileToStickerDataUrl,
   flipImageDataUrl,
   renderTextSticker,
+  drawTextSticker,
+  textFontPx,
   type TextStickerOptions,
 } from '../lib/stickerImageOps'
 import { loadImage } from '../lib/color'
@@ -163,7 +166,7 @@ import {
   splitCopyName,
   clampMaxColors,
   cloneStickers,
-  defaultStickerFields,
+  placedStickerBase,
   sizeKeepingHeight,
   stampTemplate,
 } from '../lib/stickerDefaults'
@@ -250,10 +253,9 @@ export function useAppStore() {
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
-  /** Text and font of the text sticker being placed, or null for an image. */
-  const pendingTextRef = useRef<StickerText | null>(null)
-  /** Color settings chosen in the color pick for the sticker being placed. */
-  const pendingColoursRef = useRef<Partial<Sticker> | null>(null)
+  /** What the sticker being placed starts with; state too, for the hover preview. */
+  const pendingFieldsRef = useRef<Partial<Sticker>>({})
+  const [pendingFields, setPendingFields] = useState<Partial<Sticker>>({})
   /** An added image waiting in the color pick (Choose colors), or null. */
   const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
@@ -1308,11 +1310,12 @@ export function useAppStore() {
     setBaseFilamentIdState((cur) => (cur === id ? null : cur))
   }, [filamentSlotCount, commitStickers, recordSettings])
 
-  const beginPlaceSticker = useCallback((imageDataUrl: string) => {
+  /** `fields`: what the sticker starts with besides the defaults (text, Choose colors settings…). */
+  const beginPlaceSticker = useCallback((imageDataUrl: string, fields: Partial<Sticker> = {}) => {
     setFacePick(false)
     pendingImageRef.current = imageDataUrl
-    pendingTextRef.current = null
-    pendingColoursRef.current = null
+    pendingFieldsRef.current = fields
+    setPendingFields(fields)
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -1433,13 +1436,7 @@ export function useAppStore() {
         stampSourceIdRef.current,
         stampSnapshotRef.current,
       )
-      const base: Sticker = template
-        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined, area: undefined }
-        : {
-            ...defaultStickerFields(image, '', filaments.length, nozzleMm),
-            ...pendingColoursRef.current,
-            text: pendingTextRef.current ?? undefined,
-          }
+      const base = placedStickerBase(template, image, pendingFieldsRef.current, filaments.length, nozzleMm)
       const sticker: Sticker = {
         ...base,
         id: crypto.randomUUID(),
@@ -1826,11 +1823,18 @@ export function useAppStore() {
     async (id: string, text: StickerText, fontFamily: string, filamentId: string | null) => {
       const options = { ...text, fontFamily }
       await ensureTextStickerFont(options)
-      const dataUrl = renderTextSticker(options)
-      const img = await loadImage(dataUrl)
+      const next = drawTextSticker(options)
+      const img = await loadImage(next.dataUrl)
       const w = img.naturalWidth || img.width
       const h = img.naturalHeight || img.height
-      // Keep the letters the same height: the width follows the new text.
+      // Keep the letters the same size: the sticker grows with its image.
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      const old = await loadImage(sticker.imageDataUrl)
+      const oldH = old.naturalHeight || old.height
+      const oldOptions = { ...(sticker.text ?? text), fontFamily }
+      const fontPx = textFontPx(oldOptions, old.naturalWidth || old.width, oldH)
+      const grow = redrawnHeightScale({ height: oldH, fontPx }, next)
       const targets = targetsOf(id)
       commitStickers((prev) => {
         const ids = samePicture(prev, id, targets)
@@ -1838,11 +1842,11 @@ export function useAppStore() {
           ids.has(s.id)
             ? {
                 ...s,
-                imageDataUrl: dataUrl,
+                imageDataUrl: next.dataUrl,
                 text,
                 solidFilamentId: filamentId ?? undefined,
                 colorPins: filamentId ? undefined : s.colorPins,
-                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
+                ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height * grow, w / h) : {}),
               }
             : s,
         )
@@ -1969,9 +1973,7 @@ export function useAppStore() {
       const options: TextStickerOptions = { ...text, fontFamily }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
-      beginPlaceSticker(dataUrl)
-      pendingTextRef.current = text
-      pendingColoursRef.current = filamentId ? { solidFilamentId: filamentId } : null
+      beginPlaceSticker(dataUrl, { text, ...(filamentId ? { solidFilamentId: filamentId } : {}) })
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],
@@ -1982,13 +1984,12 @@ export function useAppStore() {
       // Big enough that the squares print, to start with.
       const side = qrSide(qr)
       const size = clampBrushSize(Math.ceil(side * qrMinModuleMm(nozzleMm)))
-      beginPlaceSticker(renderQr(qr))
-      pendingColoursRef.current = {
+      beginPlaceSticker(renderQr(qr), {
         qr,
         // Hard squares: nothing merged or smoothed, and several cells to each.
         speckMm2: 0,
         cellMm: qrCellMm(size / side, nozzleMm),
-      }
+      })
       brushRef.current = { ...brushRef.current, size }
       setBrushState(brushRef.current)
       setStatus('Click the model to place the QR code')
@@ -2012,8 +2013,7 @@ export function useAppStore() {
       // Drawn again at its real size as it is placed.
       const dataUrl = renderPattern(pattern, 20, 20)
       if (!dataUrl) throw new Error('Choose a picture to repeat')
-      beginPlaceSticker(dataUrl)
-      pendingColoursRef.current = { pattern }
+      beginPlaceSticker(dataUrl, { pattern })
       // Big enough to read as a pattern: four repeats, not the model's usual sticker size.
       brushRef.current = { ...brushRef.current, size: clampBrushSize(pattern.tileMm * 4) }
       setBrushState(brushRef.current)
@@ -2181,8 +2181,7 @@ export function useAppStore() {
         setStatus(null)
         return
       }
-      beginPlaceSticker(image)
-      pendingColoursRef.current = settings
+      beginPlaceSticker(image, settings ?? {})
     },
     [colourPickImage, beginPlaceSticker],
   )
@@ -2670,6 +2669,15 @@ export function useAppStore() {
     scaleMove,
     /** Stamp mode: what the next click will place, or null for a fresh sticker. */
     stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
+    placeBase:
+      placeMode && pendingImage && !repositionId
+        ? // Width 0 for a new sticker: the preview takes the image's own proportions.
+          (() => {
+            const template = stampTemplate(stickers, stampSourceId, stampSnapshot)
+            const base = placedStickerBase(template, pendingImage, pendingFields, filaments.length, nozzleMm)
+            return template ? base : { ...base, width: 0 }
+          })()
+        : null,
     stampCount,
     /** Ids of a finished stamp run the user is being asked to merge, else null. */
     mergeOffer: liveMergeOffer,

@@ -7,6 +7,9 @@ export interface LineMetrics {
   actualBoundingBoxDescent: number
 }
 
+/** Longest side (px) of a text image: browsers can't make a canvas of any size. */
+export const TEXT_LONG_SIDE = 8192
+
 export type TextAlign = 'left' | 'center' | 'right'
 
 const ALIGN_SHARE: Record<TextAlign, number> = { left: 0, center: 0.5, right: 1 }
@@ -53,6 +56,9 @@ export function spacedLine(letters: LineMetrics[], spacing: number) {
  * The canvas keeps the size of the line box, which does not depend on which
  * letters were typed, so letters keep their height when the text changes. It
  * only grows for glyphs that would not fit.
+ *
+ * Sizes and positions are in the font's pixels. Text too long for one canvas
+ * is drawn `scale` times smaller, and `width` and `height` are of that image.
  */
 export function layoutText(
   lines: LineMetrics[],
@@ -78,12 +84,22 @@ export function layoutText(
   if (left > right) left = right = top = bottom = 0
   const width = Math.ceil(Math.max(advance, right - left) + padding * 2)
   const height = Math.ceil(Math.max(lines.length * lineHeight, bottom - top) + padding * 2)
+  const scale = Math.min(1, TEXT_LONG_SIDE / Math.max(width, height))
   return {
-    width,
-    height,
+    width: Math.ceil(width * scale),
+    height: Math.ceil(height * scale),
+    scale,
     /** Where to draw the first line. */
     x: (width - left - right) / 2,
     y: (height - top - bottom) / 2,
     offsets,
   }
+}
+
+/**
+ * How much taller a text sticker gets when it is redrawn, so its letters keep
+ * their size on the model: each image's height counted in letter sizes.
+ */
+export function redrawnHeightScale(old: { height: number; fontPx: number }, next: { height: number; fontPx: number }) {
+  return next.height / next.fontPx / (old.height / old.fontPx)
 }

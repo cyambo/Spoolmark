@@ -13,6 +13,7 @@ import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
 import { wrapGrid, wrapLayout } from './stickerWrap'
 import { areaKey, areaTest } from './paintArea'
 import { reliefRangeMm, reliefVertexDrops, stickerHasRelief } from './stickerRelief'
+import { cacheRoom } from './cacheRoom'
 
 export interface ProjectionFrame {
   origin: THREE.Vector3
@@ -685,7 +686,6 @@ export function wrapSideAngles(field: ProjectionField): WrapSideAngles {
 
 type FieldCacheEntry = { key: string; field: ProjectionField }
 const fieldCache = new WeakMap<THREE.BufferGeometry, FieldCacheEntry[]>()
-const FIELD_CACHE_SIZE = 24
 
 /**
  * The one sticker → surface field used by the preview, the stack resolver and
@@ -732,7 +732,7 @@ export function projectStickerFieldCached(
       )
     : projectStickerField(geometry, sticker, gridW, gridH)
   entries.push({ key, field })
-  if (entries.length > FIELD_CACHE_SIZE) entries.shift()
+  if (entries.length > cacheRoom()) entries.shift()
   return field
 }
 

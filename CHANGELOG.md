@@ -6,6 +6,12 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks. [#308]
+- SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws. [#308]
+- Changing a text sticker keeps the size of its letters, also when you add a line. [#308]
+- While placing, you see the sticker the click will make: your **Choose colors** settings, and no letters missing from wide text. [#308]
+- The 3D view shows filament colors without darkening them or tinting the selected sticker, and stickers on top of others at the height they print. [#308]
+- Projects with more than 24 stickers no longer slow down with every edit. [#308]
 - A second tab shows an **Autosave is off in this tab** banner with **Save project**.
 - A privacy policy, opened by **Privacy policy** in the **Help** menu. [#309]
 - **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
@@ -49,6 +55,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Deleting a sticker with its **Color** or **Settings** view open no longer raises an error behind the scenes. [#308]
+- Large **Wrap** stickers that go round a part are placed several times faster. [#308]
+- A project file with two stickers of one id opens with both editable on their own. [#308]
 - The desktop app no longer downloads spelling dictionaries from Google when it opens on Windows and Linux. Text fields there are no longer spellchecked. [#309]
 - A model file that can't be read no longer replaces the open model, or the session autosave keeps. [#296]
 - Model errors, mesh repair notes, what a 3MF import left out, and failed settings restores now show over the 3D view, not only in **Show logs…**.
