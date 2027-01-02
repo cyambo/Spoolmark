@@ -660,6 +660,8 @@ export default function App() {
         asPrinted={asPrinted}
         wireframe={wireframe}
         viewResetToken={store.viewResetToken}
+        openView={store.openView}
+        onViewChange={store.noteView}
         printView={{ up: store.printUp ?? [0, 0, 1], token: store.printViewToken }}
         printSpin={store.printSpin}
         onPlace={store.placeStickerAt}

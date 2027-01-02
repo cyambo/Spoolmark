@@ -47,6 +47,7 @@ function previewUrl(p: ColourPreview): string {
 
 function badge(p: ColourPreview): string {
   if (p.colours === 0) return 'Nothing prints'
+  if (p.shapesLost) return 'Shapes lost'
   if (p.clean) return 'Prints clean'
   const c = p.check
   const parts: string[] = []
@@ -116,7 +117,17 @@ export function ColourPickDialog({
   const [picked, setPicked] = useState<number | null>(null)
   const [aspect, setAspect] = useState(1)
   const [cards, setCards] = useState<{ key: string; list: Card[]; far: FarColors | null } | null>(null)
-  const chosen = picked != null && presets.includes(picked) ? picked : nearestPreset
+  // Not one that loses the picture, where another keeps it: the nearest of those.
+  const kept = (cards?.list ?? [])
+    .filter((c) => !c.preview.shapesLost && c.preview.colours > 0)
+    .map((c) => c.maxColors)
+  const startAt = cards?.list.some((c) => c.maxColors === nearestPreset && c.preview.shapesLost)
+    ? kept.reduce<number | null>(
+        (best, n) => (best === null || Math.abs(n - defaultColors) < Math.abs(best - defaultColors) ? n : best),
+        null,
+      ) ?? nearestPreset
+    : nearestPreset
+  const chosen = picked != null && presets.includes(picked) ? picked : startAt
 
   const [suggesting, setSuggesting] = useState(false)
 
@@ -303,10 +314,10 @@ export function ColourPickDialog({
                       </strong>
                       {card && (
                         <span
-                          className={card.preview.clean && card.preview.colours > 0 && !far ? 'ok' : 'warn'}
+                          className={card.preview.clean && !card.preview.shapesLost && card.preview.colours > 0 && !far ? 'ok' : 'warn'}
                         >
                           {card.preview.colours} used · {badge(card.preview)}
-                          {far && card.preview.colours > 0 ? ' · colors off' : ''}
+                          {far && card.preview.colours > 0 && !card.preview.shapesLost ? ' · colors off' : ''}
                         </span>
                       )}
                     </span>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { sameView, type SavedView } from '../lib/savedView'
 import { bytesToDataUrl } from '../lib/projectArchive'
 import { adoptProjectFont, fontBaseName, fontMimeType, loadProjectFont, withProjectFont } from '../lib/projectFonts'
 import { clampLayerHeight } from '../lib/mixLayers'
@@ -330,6 +331,13 @@ export function useAppStore() {
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
   const [viewResetToken, setViewResetToken] = useState(0)
+  /** The view as last left, kept in the project; undefined = the default one. */
+  const [view, setView] = useState<SavedView | undefined>(undefined)
+  /** A project's own view, to turn to when it opens. */
+  const [openView, setOpenView] = useState<{ view: SavedView; token: number } | null>(null)
+  const noteView = useCallback((next: SavedView | undefined) => {
+    setView((prev) => (sameView(prev, next) ? prev : next))
+  }, [])
   /** Nozzle (line width) the print check measures against. */
   const [nozzleMm, setNozzleMmState] = useState(() => loadNozzle())
   /**
@@ -2399,6 +2407,7 @@ export function useAppStore() {
       printUp,
       ...(printSpin ? { printSpin } : {}),
       ...(paint.length ? { paint } : {}),
+      ...(view ? { view } : {}),
       ...(modelScale !== 1 ? { modelScale } : {}),
       layerHeightMm,
       mixSublayers,
@@ -2419,6 +2428,7 @@ export function useAppStore() {
     printUp,
     printSpin,
     paint,
+    view,
   ])
 
   /**
@@ -2484,7 +2494,11 @@ export function useAppStore() {
       setMergeOffer(null)
       setSelectedStickerId(stickers[stickers.length - 1]?.id ?? null)
       clearPlacement()
-      setViewResetToken((t) => t + 1)
+      setView(project.view)
+      // Its own view where it has one, the default one otherwise.
+      const saved = project.view
+      if (saved) setOpenView((v) => ({ view: saved, token: (v?.token ?? 0) + 1 }))
+      else setViewResetToken((t) => t + 1)
       const tdNote = tdFilled
         ? ` · library TD added to ${tdFilled} filament${tdFilled === 1 ? '' : 's'}`
         : ''
@@ -2771,6 +2785,8 @@ export function useAppStore() {
     canRedo,
     resetView,
     viewResetToken,
+    openView,
+    noteView,
     buildProject,
     projectName,
     setProjectName,

@@ -1,4 +1,5 @@
 import { DEFAULT_PATTERN, PATTERN_KINDS, PATTERN_TILE_MAX_MM, PATTERN_TILE_MIN_MM } from './patterns'
+import { parseSavedView, type SavedView } from './savedView'
 import { DEFAULT_QR, QR_LEVELS } from './qrSticker'
 import { LETTER_SPACING_MAX, LETTER_SPACING_MIN, OUTLINE_MAX, OUTLINE_MIN } from './limits'
 import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText, type StickerPattern, type StickerQr, type PaintDab, type ModelDab } from '../types'
@@ -59,6 +60,8 @@ export interface SpoolmarkProject {
   printSpin?: number
   /** Color painted on the model itself, oldest step first. */
   paint?: ModelDab[]
+  /** How the model was turned and zoomed on screen; absent = the top view. */
+  view?: SavedView
   /** Model scale (1 or missing = the file's size); the stickers are stored at this scale. */
   modelScale?: number
   /** Slicer layer height the mixes were matched for (Orca, Bambu). */
@@ -287,6 +290,7 @@ export function projectToJson(project: SpoolmarkProject): Record<string, unknown
     layerHeightMm: project.layerHeightMm,
     mixSublayers: project.mixSublayers,
     paint: project.paint?.length ? project.paint : undefined,
+    view: project.view,
     extensions: project.extensions,
   }
 }
@@ -488,6 +492,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
   const extensions = parseExtensions(raw.extensions)
   const fonts = sanitizeProjectFonts(raw.fonts)
   const paint = sanitizePaint(raw.paint)
+  const view = parseSavedView(raw.view)
   return {
     slicerTarget: isSlicerTarget(raw.slicerTarget) ? raw.slicerTarget : 'orca',
     baseFilamentId: typeof raw.baseFilamentId === 'string' ? raw.baseFilamentId : null,
@@ -504,6 +509,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       : {}),
     ...(typeof raw.mixSublayers === 'boolean' ? { mixSublayers: raw.mixSublayers } : {}),
     ...(paint ? { paint } : {}),
+    ...(view ? { view } : {}),
     ...(extensions ? { extensions } : {}),
   }
 }
