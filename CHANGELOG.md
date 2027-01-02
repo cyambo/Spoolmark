@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- Choose colors marks a **Suggested** setting, and the print check says how much of the sticker its issues touch.
 - Your first image asks **What's loaded in your printer?** before showing colors, until your filaments are set up. Settings backups are now format 3.2.
 - Colors your filaments can't reach come with a suggested filament, from **My filaments** or the FilamentColors library, and an **Add** button.
 - **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.

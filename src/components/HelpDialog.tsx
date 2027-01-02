@@ -406,7 +406,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             pasting an image once a model is open) first shows the image as it prints in your filaments, side by side
             at a few <strong>Mix colors</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
-            at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
+            at once. The one marked <strong>Suggested</strong> keeps the picture with the fewest mixes,
+            and prints clean where it can. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
             stamped at, as it prints on a face that points up (see Layer height under Printer);
             all three settings stay under the sticker's <strong>Color</strong> button.{' '}

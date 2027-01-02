@@ -7,6 +7,7 @@ import type { StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { mixKey } from '../../lib/colorPins'
 import {
+  printCheckExtent,
   printCheckIssues,
   FLAG_COLORS,
   FLAG_FOLD,
@@ -129,11 +130,13 @@ export function PrintCheckPanel({
     return <p className="hint print-ok">Print check: fine for a {nozzleMm} mm nozzle.</p>
   }
   const flagsUsed = new Set(result.check.flags)
+  const extent = printCheckExtent(result.check)
   return (
     <details className="print-check" role="status" open={!collapsed}>
       <summary className="print-check-title">
         Print check: {issues.length} {issues.length === 1 ? 'issue' : 'issues'} · {nozzleMm} mm nozzle
       </summary>
+      {extent && <p className="hint">{extent}</p>}
       <ul>
         {issues.map((issue) => (
           <li key={issue.summary}>

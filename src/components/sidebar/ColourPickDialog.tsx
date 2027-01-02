@@ -19,6 +19,7 @@ import { ColourPickFilaments } from './ColourPickFilaments'
 import { FarColorsNote } from './FarColorsNote'
 import { ColorSuggestions } from './ColorSuggestions'
 import { FilamentQuestion } from './FilamentQuestion'
+import { suggestedPreset } from '../../lib/suggestedPreset'
 import { filamentQuestionSeen, markFilamentQuestionSeen } from '../../lib/filamentQuestion'
 import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
 import { farColors, type FarColors } from '../../lib/farColors'
@@ -120,16 +121,10 @@ export function ColourPickDialog({
   const [picked, setPicked] = useState<number | null>(null)
   const [aspect, setAspect] = useState(1)
   const [cards, setCards] = useState<{ key: string; list: Card[]; far: FarColors | null } | null>(null)
-  // Not one that loses the picture, where another keeps it: the nearest of those.
-  const kept = (cards?.list ?? [])
-    .filter((c) => !c.preview.shapesLost && c.preview.colours > 0)
-    .map((c) => c.maxColors)
-  const startAt = cards?.list.some((c) => c.maxColors === nearestPreset && c.preview.shapesLost)
-    ? kept.reduce<number | null>(
-        (best, n) => (best === null || Math.abs(n - defaultColors) < Math.abs(best - defaultColors) ? n : best),
-        null,
-      ) ?? nearestPreset
-    : nearestPreset
+  const suggested = suggestedPreset(
+    (cards?.list ?? []).map((c) => ({ maxColors: c.maxColors, ...c.preview })),
+  )
+  const startAt = suggested ?? nearestPreset
   const chosen = picked != null && presets.includes(picked) ? picked : startAt
 
   const [suggesting, setSuggesting] = useState(false)
@@ -338,6 +333,7 @@ export function ColourPickDialog({
                     <span className="colour-pick-caption">
                       <strong>
                         {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
+                        {n === suggested && !stale && <span className="suggested-tag"> Suggested</span>}
                       </strong>
                       {card && (
                         <span

@@ -4333,6 +4333,11 @@ button.colour-pick-card:hover {
   gap: 0.5rem;
 }
 
+.suggested-tag {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .filament-question-choices {
   display: flex;
   flex-wrap: wrap;
