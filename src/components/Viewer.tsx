@@ -75,6 +75,7 @@ export function Viewer({
   onModelNotice,
   mergeOffer,
   restoredSession,
+  autosaveOff,
   theme = 'light',
   menu,
   viewBar,
@@ -100,6 +101,8 @@ export function Viewer({
   mergeOffer?: MergeOffer | null
   /** The last session was just reopened: say so, with a way to start fresh. */
   restoredSession?: RestoredOffer | null
+  /** Set while another tab has the autosave and the warning is unanswered. */
+  autosaveOff?: AutosaveOffWarning | null
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Stickers placed so far in this run of sticker mode. */
@@ -316,13 +319,14 @@ export function Viewer({
               : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · Alt+scroll to resize · Esc to finish'}
         </div>
       )}
-      {asPrinted && !placeMode && !mergeOffer && !restoredSession && (
+      {asPrinted && !placeMode && !mergeOffer && !restoredSession && !autosaveOff && (
         <div className="viewer-banner">
           Print preview · {asPrinted.nozzleMm} mm nozzle, {asPrinted.layerHeightMm} mm layers · an estimate: no toolpaths, seams or infill
         </div>
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
-      {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
+      {!placeMode && !mergeOffer && autosaveOff && <AutosaveOffBanner warning={autosaveOff} />}
+      {!placeMode && !mergeOffer && !autosaveOff && restoredSession && <RestoredBanner offer={restoredSession} />}
       <div className="viewer-bottom">
         {viewBar}
         <ViewControlsHint stickerMode={placeMode} />
@@ -448,6 +452,32 @@ function RestoredBanner({ offer }: { offer: RestoredOffer }) {
       </button>
       <button type="button" className="btn ghost" onClick={offer.onStartFresh}>
         Start fresh
+      </button>
+    </div>
+  )
+}
+
+export interface AutosaveOffWarning {
+  /** Null when there is nothing to save yet. */
+  onSave: (() => void) | null
+  onDismiss: () => void
+}
+
+/** In a second tab: say before any work is done that this tab doesn't autosave. */
+function AutosaveOffBanner({ warning }: { warning: AutosaveOffWarning }) {
+  return (
+    <div className="viewer-banner merge-banner" role="alert">
+      <span>
+        <strong>Autosave is off in this tab</strong> because Spoolmark is open in another. Use Save project to keep
+        your changes.
+      </span>
+      {warning.onSave && (
+        <button type="button" className="btn primary" onClick={warning.onSave}>
+          Save project
+        </button>
+      )}
+      <button type="button" className="btn ghost" onClick={warning.onDismiss}>
+        Got it
       </button>
     </div>
   )
