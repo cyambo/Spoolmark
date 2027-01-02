@@ -42,6 +42,7 @@ import { openModelOrProject, addStickerImage } from './components/appActions'
 import { useDesktopFiles } from './hooks/useDesktopFiles'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
+import { useShareLink } from './hooks/useShareLink'
 import { markTourSeen } from './lib/tourSeen'
 import { markSetupSeen } from './lib/setupSeen'
 import { DEMO_EXAMPLE_ID } from './lib/examples'
@@ -312,6 +313,7 @@ export default function App() {
   useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
   useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
+  useShareLink(store, autosave.state !== 'restoring', autosave.dismissRestored)
   const [iconsOpen, setIconsOpen] = useState(false)
   const openIcons = useCallback(() => setIconsOpen(true), [])
   const closeIcons = useCallback(() => setIconsOpen(false), [])
