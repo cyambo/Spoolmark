@@ -1554,6 +1554,16 @@ input[type='color'] {
   padding-block: 0.2rem;
 }
 
+/* The last message gets the room left over, and a second line before it is cut. */
+.sticker-view-head .meta[role='status'] {
+  display: -webkit-box;
+  flex: 2;
+  white-space: normal;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .sticker-view .sticker-view-body {
   flex: 1;
   min-height: 0;
@@ -2377,11 +2387,10 @@ input[type='color'] {
   align-items: center;
 }
 
+/* A mix is named by its parts, which take two lines in a narrow column. */
 .color-pin-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .color-pins .select-input {
@@ -3168,7 +3177,8 @@ input[type='color'] {
 }
 
 .sticker-bar-rotate input[type='range'] {
-  width: 8rem;
+  /* Short enough that X, Y and Z share its line in a 1366 px window. */
+  width: 4rem;
   min-width: 0;
   margin: 0;
 }
@@ -3205,7 +3215,7 @@ input[type='color'] {
 .sticker-bar .width-height,
 .sticker-bar-rotate,
 .sticker-bar-position {
-  padding: 0 0.8rem;
+  padding: 0 0.5rem;
   border-left: 1px solid var(--line);
 }
 
@@ -3243,7 +3253,15 @@ input[type='color'] {
 }
 
 .sticker-bar-position .stepper-wrap {
-  width: 5.4rem;
+  width: 4.5rem;
+}
+
+/* A laptop's window hasn't room for the bar and the Color or Settings panel
+   at once: the model comes first, and the bar is back when the panel closes. */
+@media (max-height: 800px) {
+  .app:has(.sticker-view) .sticker-bar-wrap {
+    display: none;
+  }
 }
 
 /* Not the notice, which sits at the bottom: given a top as well it would stretch

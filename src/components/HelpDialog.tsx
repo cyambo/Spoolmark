@@ -559,7 +559,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Duplicate</strong>, <strong>Auto align</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
             and <strong>−15°</strong> / <strong>+15°</strong>, and the position (<strong>X</strong>,{' '}
             <strong>Y</strong>, <strong>Z</strong>). <strong>Delete</strong> is on its row in
-            the list; a group's row deletes the whole group.
+            the list; a group's row deletes the whole group. In a window under 800 pixels tall, the bar
+            is put away while <strong>Color</strong> or <strong>Settings</strong> is open, so the
+            model stays in view.
           </li>
           <li>
             <strong>Auto align</strong> (on at first) sets how a sticker turns when you drag or{' '}
