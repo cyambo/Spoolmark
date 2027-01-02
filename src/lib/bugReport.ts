@@ -1,7 +1,7 @@
 /**
  * "Report a bug": a link to a new GitHub issue on the bug report form
  * (.github/ISSUE_TEMPLATE/bug_report.yml), with its diagnostics field filled
- * in. Nothing is sent: the user reviews the issue on GitHub and submits it.
+ * in. Nothing is posted until the user reviews the issue on GitHub and submits it.
  */
 
 export const ISSUES_NEW_URL = 'https://github.com/cyambo/Spoolmark/issues/new'

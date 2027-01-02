@@ -215,6 +215,30 @@ work changes, start a new branch with a new name.
   format changes. It doubles as the user manual, and `CHANGELOG.md` lists
   each change under its release.
 
+## Keep the privacy policy up to date
+
+The privacy policy is `public/privacy.html` (**Help › Privacy policy**, and
+spoolmark.com/privacy.html). It promises what leaves the user's computer, so
+any change that could make it wrong or incomplete updates it in the same
+change, with a new **Last updated** date:
+
+- a new request to an outside service, or a new outside host for anything
+  (fonts, data, images, scripts, updates, dictionaries, crash reports),
+  including ones Electron or a dependency makes by itself
+- analytics, telemetry, error reporting, cookies, accounts or a server
+- something new kept in the browser or on disk that is about the user, or new
+  data put in the bug report link or its attachments
+- a new device or permission the app reads from (serial, fonts, camera,
+  location, clipboard)
+- a change of host or CDN for spoolmark.com, or a new way of distributing the
+  app that has logs of its own
+- a new outside site the app links to that receives user data in the link
+- a change to the contact for privacy questions
+
+Keep the **Privacy & files** help topic and the Preferences **Privacy** hint in
+agreement with it. The ground rules above still apply: the policy is not
+permission to add outside calls.
+
 ## Buttons are pills with one text size
 
 Every button is a pill (`border-radius: 999px`), and its text is

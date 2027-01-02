@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- A privacy policy, opened by **Privacy policy** in the **Help** menu.
 - **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
 - **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]
 - **View › Wireframe** (W) shows the model as its edges. [#303]
@@ -47,6 +48,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- The desktop app no longer downloads spelling dictionaries from Google when it opens on Windows and Linux. Text fields there are no longer spellchecked.
 - A model file that can't be read no longer replaces the open model, or the session autosave keeps. [#296]
 - Model errors, mesh repair notes, what a 3MF import left out, and failed settings restores now show over the 3D view, not only in **Show logs…**.
 - A mix's percentages always add up to 100.
