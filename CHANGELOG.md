@@ -8,6 +8,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - Models open at an angle, zoomed to fit, on a plate even with no printer picked.
 - New stickers start larger: 40% of the model's longest side, up to 30 mm.
+- The sticker bar's rotation reads 0 when the art is upright, also on walls.
 
 ### Added
 
