@@ -36,6 +36,8 @@ export interface BugReportInfo {
   unusedFilamentCount?: number
   userAgent: string
   webSerial: boolean
+  /** The tag reader last picked is a Flipper Zero; missing = a PN532 or none. */
+  tagReaderFlipper?: boolean
   /** Preferences › Google Fonts; missing = on. */
   googleFonts?: boolean
   /** The page is served through the offline copy (public/sw.js). */
@@ -60,6 +62,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     ...(info.desktop ? ['Desktop app: yes'] : []),
     ...(info.offlineCopy ? ['Offline copy: in use'] : []),
     `Web Serial: ${info.webSerial ? 'yes' : 'no'}`,
+    ...(info.tagReaderFlipper ? ['Tag reader: Flipper Zero'] : []),
     `Google Fonts: ${info.googleFonts === false ? 'off' : 'on'}`,
     `Slicer target: ${info.slicerTarget}`,
     ...(info.autoAlign === false ? ['Auto align: off'] : []),

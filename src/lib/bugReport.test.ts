@@ -70,6 +70,8 @@ assert.doesNotMatch(bugReportDiagnostics({ ...info, autoAlign: true }), /Auto al
 assert.match(bugReportDiagnostics({ ...info, hiddenSidebars: { left: false, right: true } }), /Hidden sidebars: right/)
 assert.doesNotMatch(bugReportDiagnostics({ ...info, hiddenSidebars: { left: false, right: false } }), /sidebars/)
 assert.match(diag, /Web Serial: yes/)
+assert.doesNotMatch(diag, /Tag reader/)
+assert.match(bugReportDiagnostics({ ...info, tagReaderFlipper: true }), /Tag reader: Flipper Zero/)
 
 // Hidden slicers only when there are some.
 assert.doesNotMatch(diag, /Hidden slicers/)

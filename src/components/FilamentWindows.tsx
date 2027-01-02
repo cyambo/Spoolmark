@@ -235,7 +235,7 @@ function AddFilament({
         disabled={!serialOk || scanning || full}
         title={
           serialOk
-            ? 'Read a spool’s NFC tag (OpenSpool, TigerTag, Bambu Lab) with a PN532 reader'
+            ? 'Read a spool’s NFC tag with a PN532 reader or a Flipper Zero'
             : 'Scanning tags needs Chrome or Edge on desktop'
         }
       >
@@ -277,11 +277,11 @@ function AddFilament({
           <summary>Trouble reading tags?</summary>
           <p className="hint">
             <strong>Scan tag (USB)</strong> needs a PN532 reader in its serial (HSU) mode (a switch
-            or jumpers on the board). The first scan asks for its USB port; then hold the tag flat
-            on the reader until the Scanned filament box opens. If no PN532 answers on a port, the
-            next scan asks for the port again. It reads OpenSpool, TigerTag and Bambu Lab tags;
-            Prusa's OpenPrintTag tags need another kind of reader, so use Import
-            filaments… in the Filaments menu for their file.
+            or jumpers on the board) or a Flipper Zero. The first scan asks for its USB port; then
+            hold the tag flat on the reader, or on the back of the Flipper, until the Scanned
+            filament box opens. If nothing answers on a port, the next scan asks for the port
+            again. Both read OpenSpool, TigerTag and Bambu Lab tags; a Flipper also reads Prusa's
+            OpenPrintTag tags. A Flipper needs an SD card, with its NFC app and qFlipper closed.
           </p>
         </details>
       )}
