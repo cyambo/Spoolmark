@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - While placing, you see the sticker the click will make: your **Choose colors** settings, and no letters missing from wide text. [#308]
 - The 3D view shows filament colors without darkening them or tinting the selected sticker, and stickers on top of others at the height they print. [#308]
 - Projects with more than 24 stickers no longer slow down with every edit. [#308]
+- A second tab shows an **Autosave is off in this tab** banner with **Save project**.
 - A privacy policy, opened by **Privacy policy** in the **Help** menu. [#309]
 - **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
 - **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]

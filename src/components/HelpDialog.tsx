@@ -250,8 +250,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             if the latest changes aren't saved yet. While an example is open nothing is saved, so
             your own last session stays. Autosave stays on this computer and browser: use{' '}
             <strong>Save project</strong> for a file you can move or share. Only one tab autosaves:
-            in a second tab the Model panel says <strong>Open in another tab</strong> and changes
-            made there are not autosaved. Spoolmark asks the browser to keep its storage when space
+            a second tab shows an <strong>Autosave is off in this tab</strong> banner with{' '}
+            <strong>Save project</strong> and <strong>Got it</strong>, its Model panel says{' '}
+            <strong>Open in another tab</strong>, and changes made there are not autosaved. Spoolmark asks the browser to keep its storage when space
             runs short; Firefox may ask you to allow it. When a session is
             reopened, a banner at the top of the view says what came back: <strong>Got it</strong>{' '}
             hides it, <strong>Start fresh</strong> starts a new project.
