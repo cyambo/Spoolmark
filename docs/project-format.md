@@ -383,7 +383,7 @@ rounded.
 | `adjust` | `{ exposure?, brightness?, contrast?, highlights?, shadows?, blackPoint?, fade?, saturation?, vibrance?, warmth?, tint? }` | none | The Edit image sliders, applied to the image's colors before the match (see [Image adjustments](#image-adjustments)). Each −100 … 100, except `fade`, 0 … 100. Values are rounded and clamped, zeros are dropped, and an all-zero adjust is dropped. All but `brightness`, `contrast` and `saturation` are new in 1.1. |
 | `colorPins` | object | none | Color pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament, by filament `id`. If no filament has that id, it is ignored and the sticker prints with the automatic match, as if the field were missing. The sticker is kept and the id is written back on save. |
-| `groupId` | string | none | Stickers with the same id form a group, merged into one part per color in the 3MF. A group with one sticker is ungrouped on open. |
+| `groupId` | string | none | Stickers with the same id form a group: they are selected together, and merged into one part per color in the 3MF. Any stickers can share a group, and each keeps its own settings and image. A group with one sticker is ungrouped on open. |
 | `text` | object | none | Text stickers only (see below). Missing means an image sticker. |
 | `editor` | `{ hidden?, locked? }` | none | Editing state that doesn't change the print: `hidden: true` (not drawn in the view, but still exported) and `locked: true` (can't be selected or changed). |
 | `extensions` | object | none | Other tools' data. See [Extensions](#extensions). |

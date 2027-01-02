@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CollapsedSidebars } from '../lib/sidebars'
 import { FILAMENT_FILE_ACCEPT } from '../lib/filamentLibrary'
-import { groupCandidates, stickerRows } from '../lib/stickerGroups'
+import { arrangeUnits, canGroup, copyIds, stickerRows } from '../lib/stickerGroups'
 import { ImportClashDialog } from './sidebar/ImportClashDialog'
 import { useMyFilamentFiles } from './sidebar/myFilamentFiles'
 import type { StickerSettings } from './sidebar/StickerEditor'
@@ -156,7 +156,9 @@ export function AppMenu({
   // The sticker's place in the list: rows are stack order, bottom first.
   const rows = stickerRows(store.stickers)
   const row = rows.findIndex((r) => r.members.some((m) => m.id === sel?.id))
-  const copies = sel ? groupCandidates(store.stickers, sel.id) : []
+  const picked = store.stickers.filter((s) => store.selectedStickerIds.includes(s.id))
+  const units = arrangeUnits(picked).length
+  const copies = sel ? copyIds(store.stickers, sel.id).filter((id) => !store.selectedStickerIds.includes(id)) : []
   const busy = store.placeMode || !!store.repositionId
   const hasMine = store.myFilaments.length > 0
 
@@ -424,6 +426,22 @@ export function AppMenu({
           disabled: !sel,
           onSelect: () => store.setSelectedStickerId(null),
         },
+        {
+          kind: 'action',
+          label: 'Select all stickers',
+          shortcut: shortcut('selectAll'),
+          disabled: !store.stickers.length || store.placeMode,
+          onSelect: store.selectAllStickers,
+        },
+        {
+          kind: 'action',
+          label: 'Select copies',
+          shortcut: shortcut('selectCopies'),
+          command: 'selectCopies',
+          title: 'Select every sticker that uses the same image',
+          disabled: !copies.length,
+          onSelect: store.selectCopies,
+        },
         { kind: 'separator' },
         {
           kind: 'action',
@@ -445,20 +463,43 @@ export function AppMenu({
         },
         {
           kind: 'action',
-          label: 'Group with copies',
+          label: 'Group',
           shortcut: shortcut('group'),
           command: 'group',
-          title: 'Group with every other sticker that uses the same image',
-          disabled: !sel || !!sel.locked || !copies.length,
-          onSelect: () => sel && store.groupStickerWith(sel.id, copies.map((r) => r.lead.id)),
+          title: 'Keep the selected stickers together: a click selects them all',
+          disabled: !canGroup(store.stickers, store.selectedStickerIds) || picked.some((s) => s.locked),
+          onSelect: store.groupSelected,
         },
         {
           kind: 'action',
           label: 'Ungroup',
           shortcut: shortcut('ungroup'),
           command: 'ungroup',
-          disabled: !sel?.groupId || !!sel.locked,
-          onSelect: () => sel && store.ungroupSticker(sel.id),
+          disabled: !picked.some((s) => s.groupId && !s.locked),
+          onSelect: store.ungroupSelected,
+        },
+        {
+          kind: 'submenu',
+          label: 'Align',
+          items: (
+            [
+              ['Left', 'alignLeft', 'left'],
+              ['Center', 'alignCenter', 'center'],
+              ['Right', 'alignRight', 'right'],
+              ['Top', 'alignTop', 'top'],
+              ['Middle', 'alignMiddle', 'middle'],
+              ['Bottom', 'alignBottom', 'bottom'],
+              ['Space across', 'spreadAcross', 'spreadAcross'],
+              ['Space down', 'spreadDown', 'spreadDown'],
+            ] as const
+          ).map(([label, command, how]): MenuItem => ({
+            kind: 'action',
+            label,
+            shortcut: shortcut(command),
+            command,
+            disabled: busy || units < (how.startsWith('spread') ? 3 : 2),
+            onSelect: () => store.arrangeSelected(how),
+          })),
         },
         { kind: 'separator' },
         {
@@ -466,7 +507,7 @@ export function AppMenu({
           label: 'Delete sticker',
           shortcut: shortcut('delete'),
           disabled: !sel || !!sel.locked,
-          onSelect: () => sel && store.removeSticker(sel.id),
+          onSelect: () => store.removeStickers(store.selectedStickerIds),
         },
         {
           kind: 'action',

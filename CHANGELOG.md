@@ -6,6 +6,9 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them.
+- **Group** any stickers, whatever their images, and change one member on its own from the list under the group's row. This replaces **Group with copies**; **Select copies** picks stickers that share an image. Members of a group now keep their own settings.
+- **Align** the selected stickers (left, center, right, top, middle, bottom) or space them evenly.
 - The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface.
 - **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**. [#297]
 - The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1).

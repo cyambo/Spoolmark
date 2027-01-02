@@ -110,11 +110,13 @@ test('stamp, merge, ungroup, duplicate, delete and undo', async ({ page }) => {
 
   // Two stamps: the app offers to merge them into one group.
   await page.getByRole('button', { name: 'Merge into one' }).click()
-  await expect(page.getByText('Group of 2')).toBeVisible()
+  await expect(page.locator('.group-members button')).toHaveCount(2)
   await page.getByRole('button', { name: 'Ungroup', exact: true }).click()
-  await expect(page.getByText(/^Group of /)).toHaveCount(0)
+  await expect(page.locator('.group-members')).toHaveCount(0)
   expect(await stickerCount(page)).toBe(2)
 
+  // Both stay selected after Ungroup: pick one to duplicate.
+  await page.locator('.sticker-list .sticker-item').first().click()
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await expect.poll(() => stickerCount(page)).toBe(3)
   await page.locator('.sticker-list > li').last().getByRole('button', { name: 'Delete' }).click()
@@ -320,9 +322,9 @@ test('group separate copies, adjust the image, undo a printer change', async ({ 
   expect(await groups()).toEqual([null, null])
 
   // Kept separate: the selected stamp can still be grouped with the other one.
-  await page.getByRole('button', { name: 'Group with copies…' }).click()
+  await page.getByRole('button', { name: 'Select copies' }).click()
   await page.getByRole('button', { name: 'Group', exact: true }).click()
-  await expect(page.getByText('Group of 2')).toBeVisible()
+  await expect(page.locator('.group-members button')).toHaveCount(2)
   const [a, b] = await groups()
   expect(a).toBeTruthy()
   expect(b).toBe(a)
@@ -1023,7 +1025,8 @@ test('the Stickers menu adds text, groups copies and clears', async ({ page }) =
   await page.keyboard.press('Escape')
   await page.keyboard.press('ControlOrMeta+d')
 
-  await menuCommand(page, 'Stickers', 'Group with copies')
+  await menuCommand(page, 'Stickers', 'Select copies')
+  await menuCommand(page, 'Stickers', 'Group')
   await expect(page.locator('.sticker-item')).toHaveCount(1)
   await expect(page.locator('.sticker-item')).toContainText('×2')
   await menuCommand(page, 'Stickers', 'Ungroup')

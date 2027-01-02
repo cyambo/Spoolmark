@@ -24,6 +24,7 @@ export function useBugReportHref(
     modelKind: store.modelKind,
     printSpin: store.printSpin,
     stickerCount: store.stickers.length,
+    groupCount: new Set(store.stickers.flatMap((s) => (s.groupId ? [s.groupId] : []))).size,
     projectFontCount: store.projectFonts.length,
     adjustedStickerCount: store.stickers.filter((s) => !isNeutralAdjust(s.adjust)).length,
     reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,

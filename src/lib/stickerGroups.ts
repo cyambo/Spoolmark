@@ -1,40 +1,24 @@
+import { clampSize } from './stickerSize'
 import type { Sticker } from '../types'
 
 /**
- * Sticker groups: copies stamped in one run can be merged into a group. A
- * group is one row in the sticker list; its copies keep their own place on
- * the model but share everything else, so an edit to one is an edit to all.
- * The copies sit next to each other in the stack and move through it as one.
+ * Sticker groups and multi-selection. A group is any set of stickers that
+ * share a `groupId`: one row in the sticker list, selected by clicking any of
+ * them, and next to each other in the stack. Members keep their own settings.
+ * An edit made while several stickers are selected goes to all of them.
  */
 
-/** Fields every copy in a group holds the same value for. */
-export const GROUP_SHARED_KEYS = [
-  'name',
-  'imageDataUrl',
-  'mode',
-  'raiseMm',
-  'insetMm',
-  'chamferMm',
-  'relief',
-  'levelTop',
-  'maxColors',
-  'mapping',
-  'noWrapBack',
-  'wrapDeg',
-  'cellMm',
-  'smoothing',
-  'adjust',
-  'speckMm2',
-  'colorPins',
-  'solidFilamentId',
-  'hidden',
-  'locked',
-  'text',
-] as const satisfies readonly (keyof Sticker)[]
+/**
+ * Fields that belong to one picture. An edit to these only reaches selected
+ * stickers that show the same picture, so a mixed selection never ends up with
+ * one sticker's image, text or name on all the others.
+ */
+const PICTURE_KEYS = new Set<keyof Sticker>(['name', 'imageDataUrl', 'text', 'colorPins', 'relief'])
 
-const SHARED = new Set<string>(GROUP_SHARED_KEYS)
+/** Where a sticker sits is always its own. */
+const PLACE_KEYS = new Set<keyof Sticker>(['id', 'position', 'normal', 'groupId'])
 
-/** Ids of the copies in a sticker's group, in stack order (just itself when ungrouped). */
+/** Ids of the stickers in a sticker's group, in stack order (just itself when ungrouped). */
 export function groupMemberIds(stickers: Sticker[], id: string): string[] {
   const s = stickers.find((x) => x.id === id)
   if (!s) return []
@@ -42,35 +26,95 @@ export function groupMemberIds(stickers: Sticker[], id: string): string[] {
   return stickers.filter((x) => x.groupId === s.groupId).map((x) => x.id)
 }
 
+/** These stickers and everything grouped with them, in stack order. */
+export function withGroups(stickers: Sticker[], ids: readonly string[]): string[] {
+  const wanted = new Set(ids.flatMap((id) => groupMemberIds(stickers, id)))
+  return stickers.filter((s) => wanted.has(s.id)).map((s) => s.id)
+}
+
 /**
- * Apply an edit to a sticker and, when it is grouped, to its group. Shared
- * fields are copied to every copy. Size and spin change every copy by the
- * same factor / angle, so copies stamped at different sizes keep their
- * proportions. Where a copy sits on the model is its own.
+ * The selection after clicking a sticker. The last id is the one the sidebar
+ * shows and the others follow. A plain click selects the sticker's group;
+ * `toggle` (Shift or Ctrl/⌘ click) adds the group, or takes it out when it is
+ * already all selected.
+ */
+export function clickSelection(
+  stickers: Sticker[],
+  selection: readonly string[],
+  id: string,
+  toggle: boolean,
+): string[] {
+  const group = groupMemberIds(stickers, id)
+  if (!group.length) return [...selection]
+  const clicked = new Set(group)
+  const rest = selection.filter((x) => !clicked.has(x))
+  if (toggle && group.every((x) => selection.includes(x))) return rest
+  const ordered = [...group.filter((x) => x !== id), id]
+  return toggle ? [...rest, ...ordered] : ordered
+}
+
+/** Of these targets, the ones showing `id`'s picture. */
+export function samePicture(stickers: Sticker[], id: string, targets: readonly string[]): Set<string> {
+  const lead = stickers.find((s) => s.id === id)
+  return new Set(
+    stickers
+      .filter((s) => s.id === id || (targets.includes(s.id) && !s.locked && s.imageDataUrl === lead?.imageDataUrl))
+      .map((s) => s.id),
+  )
+}
+
+/**
+ * What alignment moves: each group as one block, or, when the selection is all
+ * from one group, each sticker on its own.
+ */
+export function arrangeUnits(picked: Sticker[]): Sticker[][] {
+  const rows = stickerRows(picked)
+  return rows.length === 1 ? picked.map((s) => [s]) : rows.map((r) => r.members)
+}
+
+/** Every sticker showing the same picture as this one, itself last. */
+export function copyIds(stickers: Sticker[], id: string): string[] {
+  const s = stickers.find((x) => x.id === id)
+  if (!s) return []
+  const others = stickers.filter((x) => x.id !== id && x.imageDataUrl === s.imageDataUrl)
+  return [...others.map((x) => x.id), id]
+}
+
+/**
+ * Apply an edit to a sticker and the other `targets` (the selection). Settings
+ * are copied to each; size and spin change each by the same factor / angle, so
+ * stickers of different sizes keep their proportions. Locked ones are left
+ * alone unless they are the edited sticker, or the edit is to `locked` or
+ * `hidden`.
  */
 export function applyStickerPatch(
   stickers: Sticker[],
   id: string,
   patch: Partial<Sticker>,
+  targets: readonly string[] = [id],
 ): Sticker[] {
-  const target = stickers.find((s) => s.id === id)
-  if (!target) return stickers
-  if (!target.groupId) return stickers.map((s) => (s.id === id ? { ...s, ...patch } : s))
-
-  const shared: Partial<Sticker> = {}
-  for (const [k, v] of Object.entries(patch)) {
-    if (SHARED.has(k)) (shared as Record<string, unknown>)[k] = v
-  }
-  const scaleW = patch.width !== undefined && target.width > 0 ? patch.width / target.width : 1
-  const scaleH = patch.height !== undefined && target.height > 0 ? patch.height / target.height : 1
-  const spin = patch.rotation !== undefined ? patch.rotation - target.rotation : 0
+  const lead = stickers.find((s) => s.id === id)
+  if (!lead) return stickers
+  const wanted = new Set(targets)
+  const keys = Object.keys(patch) as (keyof Sticker)[]
+  const viewOnly = keys.every((k) => k === 'locked' || k === 'hidden')
+  const scaleW = patch.width !== undefined && lead.width > 0 ? patch.width / lead.width : 1
+  const scaleH = patch.height !== undefined && lead.height > 0 ? patch.height / lead.height : 1
+  const spin = patch.rotation !== undefined ? patch.rotation - lead.rotation : 0
 
   return stickers.map((s) => {
     if (s.id === id) return { ...s, ...patch }
-    if (s.groupId !== target.groupId) return s
-    const next: Sticker = { ...s, ...shared }
-    if (patch.width !== undefined) next.width = s.width * scaleW
-    if (patch.height !== undefined) next.height = s.height * scaleH
+    if (!wanted.has(s.id) || (s.locked && !viewOnly)) return s
+    const samePicture = s.imageDataUrl === lead.imageDataUrl
+    const next: Sticker = { ...s }
+    for (const k of keys) {
+      if (PLACE_KEYS.has(k) || k === 'width' || k === 'height' || k === 'rotation') continue
+      // A relief read from the sticker's own brightness suits any picture.
+      const shared = !PICTURE_KEYS.has(k) || (k === 'relief' && !patch.relief?.imageDataUrl)
+      if (shared || samePicture) (next as unknown as Record<string, unknown>)[k] = patch[k]
+    }
+    if (patch.width !== undefined) next.width = clampSize(s.width * scaleW)
+    if (patch.height !== undefined) next.height = clampSize(s.height * scaleH)
     if (patch.rotation !== undefined) next.rotation = wrapAngle(s.rotation + spin)
     return next
   })
@@ -83,53 +127,49 @@ function wrapAngle(a: number): number {
   return r
 }
 
-/**
- * Merge these stickers into one new group. They take the shared settings and
- * name of `leadId` (by default the first of them in the stack), and move
- * together to where the first one sits in the stack. Fewer than two that
- * exist: nothing changes.
- */
-export function mergeIntoGroup(
-  stickers: Sticker[],
-  ids: string[],
-  groupId: string,
-  leadId?: string,
-): Sticker[] {
-  const wanted = new Set(ids)
-  const members = stickers.filter((s) => wanted.has(s.id))
-  if (members.length < 2) return stickers
-  const lead = members.find((s) => s.id === leadId) ?? members[0]!
-  const shared: Partial<Sticker> = {}
-  for (const k of GROUP_SHARED_KEYS) (shared as Record<string, unknown>)[k] = lead[k]
-  // Groups the copies came from lose them; one left on its own is ungrouped.
-  const oldGroups = new Set(members.map((s) => s.groupId).filter(Boolean))
-  const merged = members.map((s) => ({ ...s, ...shared, groupId }))
-  const firstIndex = stickers.findIndex((s) => wanted.has(s.id))
-  const rest = stickers.filter((s) => !wanted.has(s.id))
-  const insertAt = stickers.slice(0, firstIndex).filter((s) => !wanted.has(s.id)).length
-  const next = [...rest.slice(0, insertAt), ...merged, ...rest.slice(insertAt)]
-  return oldGroups.size ? dropSingletonGroups(next) : next
+/** True when these stickers (with their groups) aren't already one group. */
+export function canGroup(stickers: Sticker[], ids: readonly string[]): boolean {
+  const all = withGroups(stickers, ids)
+  if (all.length < 2) return false
+  const groups = new Set(stickers.filter((s) => all.includes(s.id)).map((s) => s.groupId ?? s.id))
+  return groups.size > 1
 }
 
-/** Split a group back into separate stickers, each with its own name. */
+/**
+ * Put these stickers, and any groups they are in, into one new group. They
+ * keep their settings and move together to where the first one sits in the
+ * stack. Fewer than two that exist: nothing changes.
+ */
+export function mergeIntoGroup(stickers: Sticker[], ids: readonly string[], groupId: string): Sticker[] {
+  const wanted = new Set(withGroups(stickers, ids))
+  if (wanted.size < 2) return stickers
+  const merged = stickers.filter((s) => wanted.has(s.id)).map((s) => ({ ...s, groupId }))
+  const firstIndex = stickers.findIndex((s) => wanted.has(s.id))
+  const rest = stickers.filter((s) => !wanted.has(s.id))
+  return [...rest.slice(0, firstIndex), ...merged, ...rest.slice(firstIndex)]
+}
+
+/**
+ * Split groups back into separate stickers. Members that share a name are
+ * renamed, so the list can tell them apart.
+ */
 export function ungroup(
   stickers: Sticker[],
-  groupId: string,
+  groupIds: ReadonlySet<string>,
   nameFor: (base: string, taken: string[]) => string,
 ): Sticker[] {
-  const taken = stickers.filter((s) => s.groupId !== groupId).map((s) => s.name)
-  let first = true
+  const split = (s: Sticker) => !!s.groupId && groupIds.has(s.groupId)
+  const taken = stickers.filter((s) => !split(s)).map((s) => s.name)
   return stickers.map((s) => {
-    if (s.groupId !== groupId) return s
+    if (!split(s)) return s
     const next: Sticker = { ...s, groupId: undefined }
-    if (first) first = false
-    else next.name = nameFor(s.name, taken)
+    if (taken.includes(s.name)) next.name = nameFor(s.name, taken)
     taken.push(next.name)
     return next
   })
 }
 
-/** A group with one copy left is just a sticker. */
+/** A group with one sticker left is just a sticker. */
 export function dropSingletonGroups(stickers: Sticker[]): Sticker[] {
   const counts = new Map<string, number>()
   for (const s of stickers) if (s.groupId) counts.set(s.groupId, (counts.get(s.groupId) ?? 0) + 1)
@@ -170,50 +210,38 @@ export function stickerRows(stickers: Sticker[]): StickerRow[] {
 }
 
 /**
- * Move a sticker's row (the whole group when grouped) one row up (+1) or
- * down (−1) the stack, past the neighboring row.
+ * Move the rows holding these stickers one row up (+1) or down (−1) the stack.
+ * Each passes one unselected neighbor; rows already at that end stay.
  */
-export function moveRow(stickers: Sticker[], id: string, delta: number): Sticker[] {
+export function moveRows(stickers: Sticker[], ids: readonly string[], delta: number): Sticker[] {
   const rows = stickerRows(stickers)
-  const i = rows.findIndex((r) => r.members.some((m) => m.id === id))
-  const j = i + Math.sign(delta)
-  if (i < 0 || j < 0 || j >= rows.length || delta === 0) return stickers
-  const next = [...rows]
-  const [row] = next.splice(i, 1)
-  next.splice(j, 0, row!)
-  return next.flatMap((r) => r.members)
+  const picked = new Set(rows.filter((r) => r.members.some((m) => ids.includes(m.id))))
+  const step = Math.sign(delta)
+  let moved = false
+  // Start at the end they are heading for, so the one in front moves first.
+  for (let n = 0; step !== 0 && n < rows.length; n++) {
+    const i = step > 0 ? rows.length - 1 - n : n
+    const j = i + step
+    if (!picked.has(rows[i]!) || j < 0 || j >= rows.length || picked.has(rows[j]!)) continue
+    ;[rows[i], rows[j]] = [rows[j]!, rows[i]!]
+    moved = true
+  }
+  return moved ? rows.flatMap((r) => r.members) : stickers
 }
 
-/** Id of the last copy in a sticker's group (itself when ungrouped). */
+/** Id of the last sticker in a sticker's group (itself when ungrouped). */
 export function lastInGroup(stickers: Sticker[], id: string): string {
   const ids = groupMemberIds(stickers, id)
   return ids[ids.length - 1] ?? id
 }
 
 /**
- * The rows a sticker can be grouped with: other stickers and groups showing
- * the same image (copies stamped and kept separate, or duplicated). A group
- * shares one image, so different images can't be grouped. Locked ones are
- * left out: grouping changes their settings.
+ * Put these stickers and their groups back as they were in `before`, for
+ * Cancel in the Color and Edit views. Other stickers stay as they are now, and
+ * a sticker deleted since stays deleted.
  */
-export function groupCandidates(stickers: Sticker[], id: string): StickerRow[] {
-  const s = stickers.find((x) => x.id === id)
-  if (!s) return []
-  return stickerRows(stickers).filter(
-    (row) =>
-      !row.members.some((m) => m.id === id) &&
-      !row.lead.locked &&
-      row.lead.imageDataUrl === s.imageDataUrl,
-  )
-}
-
-/**
- * Put a sticker and its group back as they were in `before`, for Cancel in its
- * Color and Edit views. Other stickers stay as they are now, and a sticker
- * deleted since stays deleted.
- */
-export function revertStickers(now: Sticker[], before: Sticker[], id: string): Sticker[] {
-  const ids = new Set([...groupMemberIds(before, id), ...groupMemberIds(now, id)])
+export function revertStickers(now: Sticker[], before: Sticker[], targets: readonly string[]): Sticker[] {
+  const ids = new Set([...withGroups(before, targets), ...withGroups(now, targets)])
   const was = new Map(before.map((s) => [s.id, s]))
   let regrouped = false
   const next = now.map((s) => {
@@ -222,7 +250,7 @@ export function revertStickers(now: Sticker[], before: Sticker[], id: string): S
     if (old.groupId !== s.groupId) regrouped = true
     return old
   })
-  // Grouping moves copies together in the stack, so undoing it moves them back.
+  // Grouping moves stickers together in the stack, so undoing it moves them back.
   if (!regrouped) return next
   const at = new Map(before.map((s, i) => [s.id, i]))
   return next.sort((a, b) => (at.get(a.id) ?? before.length) - (at.get(b.id) ?? before.length))

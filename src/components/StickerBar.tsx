@@ -11,7 +11,7 @@ import { SliderField, StepperNumber, WidthHeightFields } from './sidebar/ui'
 import { MOD_KEY } from './sidebar/uiState'
 
 /**
- * The selected sticker's everyday controls, in a line under the menus:
+ * The selected sticker's everyday controls (applied to the whole selection), in a line under the menus:
  * its preview, Move, Duplicate, size, rotation and position, with its name on a tab below.
  */
 export function StickerBar({
@@ -56,6 +56,7 @@ export function StickerBar({
       <fieldset
         className="plain-fieldset sticker-bar"
         aria-label="Selected sticker"
+        // With several selected, each control shows the last one clicked.
         disabled={!!sticker.locked}
       >
         <img className={`sticker-bar-thumb ${sticker.hidden ? 'is-hidden' : ''}`} src={thumb} alt="" />
@@ -156,7 +157,9 @@ export function StickerBar({
         </div>
       </fieldset>
       <div className="sticker-bar-name" title={sticker.name}>
-        {sticker.name}
+        {store.selectedStickerIds.length > 1
+          ? `${sticker.name} + ${store.selectedStickerIds.length - 1} more`
+          : sticker.name}
       </div>
     </div>
   )

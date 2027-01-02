@@ -31,7 +31,7 @@ export function Viewer({
   modelKind,
   baseColor,
   stickers,
-  selectedStickerId,
+  selectedStickerIds,
   placeMode,
   pendingImage,
   repositioning,
@@ -75,7 +75,7 @@ export function Viewer({
   modelKind: ModelKind | null
   baseColor: string
   stickers: Sticker[]
-  selectedStickerId: string | null
+  selectedStickerIds: string[]
   placeMode: boolean
   pendingImage: string | null
   repositioning: boolean
@@ -115,7 +115,7 @@ export function Viewer({
   /** Something to tell the person now; `id` restarts it when it repeats. */
   notice: { id: number; text: string } | null
   onDismissNotice: () => void
-  onSelectSticker: (id: string) => void
+  onSelectSticker: (id: string, toggle: boolean) => void
   /** A click on empty space. */
   onDeselect: () => void
   /** The selected sticker was dragged to a new spot on the model. */
@@ -165,6 +165,8 @@ export function Viewer({
           // A click on empty space deselects; the end of a drag that turned the model doesn't.
           const [x, y] = pressedAt.current
           if (e.button !== 0 || Math.hypot(e.clientX - x, e.clientY - y) > CLICK_PX) return
+          // Nor does a Shift or Ctrl/⌘ click that just missed a sticker.
+          if (e.shiftKey || e.ctrlKey || e.metaKey) return
           if (!placeMode && !onPickFace) onDeselect()
         }}
       >
@@ -188,7 +190,7 @@ export function Viewer({
                 kind={kind}
                 color={baseColor}
                 stickers={stickers}
-                selectedStickerId={selectedStickerId}
+                selectedStickerIds={selectedStickerIds}
                 placeMode={placeMode}
                 pendingImage={pendingImage}
                 repositioning={repositioning}
@@ -309,6 +311,7 @@ export function Viewer({
 const VIEW_CONTROLS: { keys: string; what: string }[] = [
   { keys: 'Drag / Middle-drag', what: 'Turn' },
   { keys: 'Drag the selected sticker', what: 'Move it' },
+  { keys: `Shift or ${PAN_MOD}+click`, what: 'Select several stickers' },
   { keys: 'Double-click a sticker', what: 'Move it with a click' },
   { keys: 'Drag a corner handle', what: 'Resize the selected sticker' },
   { keys: 'Drag the round knob', what: 'Rotate it (Shift: 15° steps)' },

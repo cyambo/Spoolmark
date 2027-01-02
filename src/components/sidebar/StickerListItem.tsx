@@ -15,6 +15,9 @@ export function StickerListItem({
   index,
   total,
   active,
+  members,
+  selectedIds,
+  onSelectMember,
   filaments,
   objectFilament,
   stickers,
@@ -30,23 +33,27 @@ export function StickerListItem({
   onToggleLocked,
 }: {
   sticker: AppStore['stickers'][number]
-  /** How many copies the row stands for (1 = a sticker on its own). */
+  /** How many stickers the row stands for (1 = a sticker on its own). */
   copies: number
   /** Place in the print stack, 0 = bottom. The list shows the top first. */
   index: number
   total: number
   active: boolean
+  /** The row's group, listed under it while selected so one can be picked. */
+  members: AppStore['stickers']
+  selectedIds: string[]
+  onSelectMember: (id: string, toggle: boolean) => void
   filaments: AppStore['filaments']
   objectFilament: AppStore['filaments'][number] | null
   stickers: AppStore['stickers']
   geometry: THREE.BufferGeometry | null
   nozzleMm: number
   build?: BuildDirection
-  onSelect: () => void
+  onSelect: (toggle?: boolean) => void
   /** Open the sticker's Color or Edit window. */
   onColor: () => void
   onEdit: () => void
-  /** Delete the row: every copy of a group. */
+  /** Delete the row: every sticker of a group. */
   onDelete: () => void
   onMove: (delta: number) => void
   onToggleHidden: () => void
@@ -85,7 +92,7 @@ export function StickerListItem({
         type="button"
         className={`sticker-item ${active ? 'active' : ''}`}
         aria-current={active || undefined}
-        onClick={onSelect}
+        onClick={(e) => onSelect(e.shiftKey || e.ctrlKey || e.metaKey)}
       >
         <img
           src={thumb}
@@ -97,7 +104,7 @@ export function StickerListItem({
           {sticker.name}
         </span>
         {copies > 1 && (
-          <span className="group-count" title={`Group of ${copies} copies`}>
+          <span className="group-count" title={`Group of ${copies} stickers`}>
             ×{copies}
           </span>
         )}
@@ -166,13 +173,32 @@ export function StickerListItem({
             sticker.locked
               ? 'Unlock to delete'
               : copies > 1
-                ? `Delete all ${copies} copies`
+                ? `Delete all ${copies} stickers`
                 : 'Delete'
           }
         >
           ×
         </button>
       </div>
+      {active && members.length > 1 && (
+        <div className="group-members" role="group" aria-label={`Stickers in ${sticker.name}’s group`}>
+          {members.map((m, n) => {
+            const on = selectedIds.includes(m.id)
+            return (
+              <button
+                key={m.id}
+                type="button"
+                className={`chip ${on ? 'active' : ''}`}
+                aria-pressed={on}
+                title="Select just this one (Shift or Ctrl/⌘ click: add or remove it)"
+                onClick={(e) => onSelectMember(m.id, e.shiftKey || e.ctrlKey || e.metaKey)}
+              >
+                {n + 1}. {m.name}
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div className="sticker-order">
         <button
           type="button"

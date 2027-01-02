@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { addAfterEffect, invalidate, useThree } from '@react-three/fiber'
 import type { Sticker } from '../types'
@@ -8,6 +8,7 @@ import {
   stickerHandleShape,
   turnAngle,
   turned,
+  TURN_SNAP_DEG,
   type SurfacePoint,
 } from '../lib/stickerHandles'
 
@@ -22,10 +23,35 @@ export type StickerHandleEdits = {
 
 type Screen = { x: number; y: number; back: boolean }
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** One sticker's outline, knob stalk and handles, not yet placed. */
+function handleDrawing(): SVGGElement {
+  const g = document.createElementNS(SVG_NS, 'g')
+  const add = (tag: string, cls: string, title?: string) => {
+    const el = document.createElementNS(SVG_NS, tag)
+    el.setAttribute('class', cls)
+    if (title) el.appendChild(document.createElementNS(SVG_NS, 'title')).textContent = title
+    g.appendChild(el)
+    return el
+  }
+  add('path', 'sticker-outline-back')
+  add('path', 'sticker-outline')
+  add('path', 'sticker-stalk')
+  for (let i = 0; i < 4; i++) {
+    const corner = add('circle', 'sticker-handle sticker-handle-scale off', 'Drag to resize')
+    corner.setAttribute('data-corner', String(i))
+    corner.setAttribute('r', '6')
+  }
+  add('circle', 'sticker-handle sticker-handle-turn off', `Drag to rotate (Shift: ${TURN_SNAP_DEG}° steps)`).setAttribute('r', '7')
+  return g
+}
+
 /**
- * Keeps the handle drawing on the selected sticker as the view turns, and
- * resizes or rotates it as a handle is dragged. Goes inside the group that
- * holds the model, so its space is the model's.
+ * Keeps one selected sticker's handle drawing on it as the view turns, and
+ * resizes or rotates it as a handle is dragged (the rest of the selection
+ * follows by the same factor or angle). Goes inside the group that holds the
+ * model, so its space is the model's.
  */
 export function StickerHandles({
   geometry,
@@ -39,6 +65,7 @@ export function StickerHandles({
   layer: RefObject<SVGSVGElement | null>
 }) {
   const group = useRef<THREE.Group>(null)
+  const [drawing] = useState(handleDrawing)
   const camera = useThree((s) => s.camera)
   const canvas = useThree((s) => s.gl.domElement)
 
@@ -76,8 +103,8 @@ export function StickerHandles({
   }
 
   const draw = useEffectEvent(() => {
-    const svg = layer.current
-    if (!svg || !group.current) return
+    const svg = drawing
+    if (!svg.isConnected || !group.current) return
     group.current.updateWorldMatrix(true, false)
     const points = shape.outline.map((p) => p && toScreen(p))
     let front = ''
@@ -119,18 +146,17 @@ export function StickerHandles({
     }
     svg.querySelector('.sticker-stalk')!.setAttribute('d', stalk)
     place(svg.querySelector('.sticker-handle-turn')!, knob)
-    svg.classList.add('shown')
   })
 
   // After each frame the view draws, so the handles turn with the model.
   useEffect(() => {
-    const svg = layer.current
+    layer.current?.appendChild(drawing)
     const stop = addAfterEffect(() => draw())
     return () => {
       stop()
-      svg?.classList.remove('shown')
+      drawing.remove()
     }
-  }, [layer])
+  }, [layer, drawing])
   useEffect(() => invalidate(), [shape])
 
   const startDrag = useEffectEvent((e: PointerEvent) => {
@@ -196,8 +222,7 @@ export function StickerHandles({
   })
 
   useEffect(() => {
-    const svg = layer.current
-    if (!svg) return
+    const svg = drawing
     const down = (e: PointerEvent) => startDrag(e)
     // The wheel over a handle zooms the view, as it does beside it.
     const wheel = (e: WheelEvent) => {
@@ -210,7 +235,7 @@ export function StickerHandles({
       svg.removeEventListener('pointerdown', down)
       svg.removeEventListener('wheel', wheel)
     }
-  }, [layer, canvas])
+  }, [drawing, canvas])
 
   return <group ref={group} />
 }

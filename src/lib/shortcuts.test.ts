@@ -93,4 +93,13 @@ for (const [key, command] of [['f', 'filamentColors'], ['a', 'addFilament'], ['m
   assert.deepEqual(matchMenuKey(press(key!, `Key${key!.toUpperCase()}`), false, false), { command })
 }
 
+// Selection and alignment: Shift and a letter, which leaves the bare sticker keys alone.
+assert.equal(shortcutLabel('selectAll', false), 'Ctrl+A')
+assert.equal(shortcutLabel('alignLeft', true), '⇧L')
+assert.equal(shortcutLabel('spreadDown', false), 'Shift+V')
+for (const [key, command] of [['i', 'selectCopies'], ['l', 'alignLeft'], ['c', 'alignCenter'], ['r', 'alignRight'], ['t', 'alignTop'], ['m', 'alignMiddle'], ['b', 'alignBottom'], ['h', 'spreadAcross'], ['v', 'spreadDown']]) {
+  const upper = key!.toUpperCase()
+  assert.deepEqual(matchMenuKey(press(upper, `Key${upper}`, { shiftKey: true }), false, false), { command })
+}
+
 console.log('shortcuts: ok')
