@@ -171,4 +171,17 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   assert.ok(out[0]!.area && !out[1]!.area)
 }
 
+// Copies of a pattern are redrawn to their own sizes, so their images differ:
+// they are still copies, and an edit to the pattern reaches them all.
+{
+  const pattern = { kind: 'stripes', tileMm: 4, angle: 0, color: '#000000', background: null }
+  const list = [
+    { id: 'x', imageDataUrl: 'small', pattern, width: 5, height: 5, rotation: 0 },
+    { id: 'y', imageDataUrl: 'large', pattern: { ...pattern }, width: 9, height: 9, rotation: 0 },
+  ] as unknown as Parameters<typeof applyStickerPatch>[0]
+  assert.deepEqual(copyIds(list, 'x').sort(), ['x', 'y'])
+  const edited = applyStickerPatch(list, 'x', { pattern: { ...list[0]!.pattern!, tileMm: 8 } }, ['x', 'y'])
+  assert.equal(edited[1]!.pattern!.tileMm, 8)
+}
+
 console.log('stickerGroups tests passed')

@@ -9,6 +9,7 @@ import type { FilamentMix, Sticker } from '../types'
 import {
   estimateFilamentChanges,
   extentAlong,
+  paintPrintSpans,
   stickerPrintSpans,
   type PrintSpan,
 } from './filamentChanges'
@@ -122,6 +123,30 @@ const base = { modelRange: [0, 10] as [number, number], objectFilamentIndex: 0, 
   assert.ok(Math.abs(top[1]!.zMin - 4.5) < 1e-6 && Math.abs(top[1]!.zMax - 5.5) < 1e-6)
   const flush = stickerPrintSpans(layer('inset'), [0, 0, 1])
   assert.ok(Math.abs(flush[0]!.zMin - 9.4) < 1e-6 && Math.abs(flush[0]!.zMax - 10) < 1e-6)
+}
+
+// Paint on the model costs changes too: a painted top takes the top layer.
+{
+  const filaments = [
+    { id: 'white', color: '#ffffff' },
+    { id: 'red', color: '#ff0000' },
+  ]
+  const painted = (z: number, up: boolean) => ({
+    positions: new Float32Array([0, 0, z, 1, 0, z, 0, 1, z]),
+    indices: new Uint32Array(up ? [0, 1, 2] : [0, 2, 1]),
+    colors: ['red'],
+  })
+  const count = (mesh: ReturnType<typeof painted>) =>
+    estimateFilamentChanges({
+      modelRange: [0, 10],
+      spans: paintPrintSpans(mesh, filaments, [0, 0, 1], 0.2),
+      objectFilamentIndex: 0,
+      layerHeightMm: 0.2,
+      layeredMixes: true,
+    })
+  for (const mesh of [painted(10, true), painted(0, false)]) {
+    assert.deepEqual(count(mesh), { changes: 1, layers: 50, multiFilamentLayers: 1 })
+  }
 }
 
 console.log('filamentChanges tests passed')

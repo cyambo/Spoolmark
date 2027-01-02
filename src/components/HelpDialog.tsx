@@ -386,7 +386,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
             The arrow tab on that edge hides the sidebar and brings it back, as do{' '}
             <strong>Left sidebar</strong> and <strong>Right sidebar</strong> in the{' '}
-            <strong>View</strong> menu.
+            <strong>View</strong> menu. While you paint or place stickers, the right sidebar shows
+            even if you hid it.
           </li>
           <li>
             <strong>Theme</strong>, in the <strong>View</strong> menu, switches between light and dark.{' '}
@@ -1037,7 +1038,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <dd>
             <strong>Suggest filaments…</strong> in the Filaments menu finds the spools, loaded or saved, that print your stickers closest to their images (the starter White, Black and Red only count once you have set up your filaments). Choose
             how many <strong>Filaments to load, counting those kept</strong>: the object filament
-            and any a sticker is set to print in always stay. By default only spools of the object
+            any a sticker is set to print in and any the model is painted with always stay. By default only spools of the object
             filament's material are tried. It shows the set, the average color difference now and
             with it, and up to four stickers before and after. <strong>Use these filaments</strong>{' '}
             replaces the loaded ones (Undo brings them back). Fewer than you asked for means more
@@ -1276,7 +1277,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             An estimate of how often the printer has to swap filament. Every layer that prints
             more than one filament needs a change for each extra one. It counts layers at the{' '}
             <strong>Layer height</strong> set in the Printer panel, in the print orientation, from
-            the same colors the 3MF gets. In Orca and Bambu Studio a mix takes turns layer by layer
+            the same colors the 3MF gets, paint on the model included. In Orca and Bambu Studio a mix takes turns layer by layer
             (both in every layer with Sub-layers); in PrusaSlicer each mix is its own slot. Your
             slicer may order filaments differently.
           </dd>

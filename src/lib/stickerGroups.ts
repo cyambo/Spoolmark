@@ -53,12 +53,21 @@ export function clickSelection(
   return toggle ? [...rest, ...ordered] : ordered
 }
 
+/**
+ * Whether two stickers show the same picture. A pattern is redrawn to each
+ * sticker's size, so its copies are told by the pattern, not the image.
+ */
+function showsSame(a: Sticker, b: Sticker): boolean {
+  if (a.imageDataUrl === b.imageDataUrl) return true
+  return !!a.pattern && !!b.pattern && JSON.stringify(a.pattern) === JSON.stringify(b.pattern)
+}
+
 /** Of these targets, the ones showing `id`'s picture. */
 export function samePicture(stickers: Sticker[], id: string, targets: readonly string[]): Set<string> {
   const lead = stickers.find((s) => s.id === id)
   return new Set(
     stickers
-      .filter((s) => s.id === id || (targets.includes(s.id) && !s.locked && s.imageDataUrl === lead?.imageDataUrl))
+      .filter((s) => s.id === id || (targets.includes(s.id) && !s.locked && !!lead && showsSame(s, lead)))
       .map((s) => s.id),
   )
 }
@@ -76,7 +85,7 @@ export function arrangeUnits(picked: Sticker[]): Sticker[][] {
 export function copyIds(stickers: Sticker[], id: string): string[] {
   const s = stickers.find((x) => x.id === id)
   if (!s) return []
-  const others = stickers.filter((x) => x.id !== id && x.imageDataUrl === s.imageDataUrl)
+  const others = stickers.filter((x) => x.id !== id && showsSame(x, s))
   return [...others.map((x) => x.id), id]
 }
 
@@ -105,7 +114,7 @@ export function applyStickerPatch(
   return stickers.map((s) => {
     if (s.id === id) return { ...s, ...patch }
     if (!wanted.has(s.id) || (s.locked && !viewOnly)) return s
-    const samePicture = s.imageDataUrl === lead.imageDataUrl
+    const samePicture = showsSame(s, lead)
     const next: Sticker = { ...s }
     for (const k of keys) {
       if (PLACE_KEYS.has(k) || k === 'width' || k === 'height' || k === 'rotation') continue

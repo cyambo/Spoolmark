@@ -50,6 +50,8 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
   const [owner, setOwner] = useState<boolean | null>(null)
   const ready = !restoring && !paused && owner === true
   const { buildProject, projectName } = store
+  /** Anything a closed tab would lose: stickers, or color painted on the model. */
+  const hasWork = store.stickers.length > 0 || store.paint.length > 0
   const state: AutosaveState = restoring
     ? 'restoring'
     : paused
@@ -161,17 +163,17 @@ export function useAutosave(store: AppStore, paused = false): Autosave {
     if (!elsewhere) return
     unwritten.current ??= buildProject
     // A tab that only looked has nothing to lose.
-    if (unwritten.current === buildProject || !store.stickers.length) return
+    if (unwritten.current === buildProject || !hasWork) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = ''
     }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
-  }, [elsewhere, buildProject, store.stickers.length])
+  }, [elsewhere, buildProject, hasWork])
 
   // Warn before closing only when there is work the autosave doesn't hold yet.
-  const unsaved = (state === 'pending' || state === 'failed') && store.stickers.length > 0
+  const unsaved = (state === 'pending' || state === 'failed') && hasWork
   useEffect(() => {
     if (!unsaved) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => {

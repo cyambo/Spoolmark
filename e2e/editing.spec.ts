@@ -137,8 +137,16 @@ test('the selected sticker is resized and rotated by its handles', async ({ page
     await page.mouse.down()
     await page.mouse.move(from.x + dx, from.y + dy, { steps: 5 })
     await page.mouse.up()
-    // The sticker list and test hook follow on the next render.
-    await page.waitForTimeout(300)
+    // The sticker list and test hook follow on later renders, more than one of
+    // them on a busy machine: wait until the sticker stops changing.
+    let last = ''
+    await expect
+      .poll(async () => {
+        const was = last
+        last = JSON.stringify(await sticker())
+        return last === was
+      }, { intervals: [300] })
+      .toBe(true)
   }
   const start = await sticker()
 
