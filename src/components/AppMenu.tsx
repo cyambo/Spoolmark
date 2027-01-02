@@ -649,7 +649,7 @@ export function AppMenu({
         {
           kind: 'action',
           label: 'Import filaments…',
-          title: 'Add to My filaments from a Spoolmark, HueForge or Spoolman file, or an OpenPrintTag file (.bin)',
+          title: 'Add to My filaments from a Spoolmark, HueForge or Spoolman file, an OpenPrintTag file (.bin) or a Flipper Zero NFC file (.nfc)',
           onSelect: () => filamentInput.current?.click(),
         },
         {

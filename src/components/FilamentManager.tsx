@@ -271,7 +271,7 @@ export function FilamentManager({
               type="button"
               className="btn ghost"
               onClick={() => fileRef.current?.click()}
-              title="Add filaments from a Spoolmark or HueForge library, a Spoolman export or an OpenPrintTag file"
+              title="Add filaments from a Spoolmark or HueForge library, a Spoolman export, an OpenPrintTag file or a Flipper Zero NFC file"
             >
               Import…
             </button>

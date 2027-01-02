@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { MAX_FILAMENTS } from '../../lib/limits'
 import { upsertMyFilaments } from '../../lib/myFilaments'
+import { NotFlipperError } from '../../lib/flipperScanner'
 import { NotPn532Error } from '../../lib/pn532'
 import { dumpIsTigerTag, spoolFromDump, type ScannedSpool } from '../../lib/spoolTags'
 import {
@@ -17,7 +18,8 @@ import type { Filament } from '../../types'
  * One NFC tag scanner for the whole app, as useTd1Scan is for the TD-1: the
  * Filaments panel, Add filament… in Choose colors and a sticker's Change
  * color… all scan through it, beside their TD-1 buttons. A scan reads a
- * spool's tag with a PN532 reader over USB (Web Serial) and sets `scanned`:
+ * spool's tag with a PN532 reader or a Flipper Zero over USB (Web Serial) and
+ * sets `scanned`:
  * the filament the tag describes, which the Scanned filament dialog shows
  * for the user to check before `add` puts it in the project.
  */
@@ -29,7 +31,7 @@ export function useTagScan(store: AppStore) {
   const onAddedRef = useRef<((f: Filament) => void) | undefined>(undefined)
   /** The scan was started to save a spool only, not to add it to the project. */
   const [libraryOnly, setLibraryOnly] = useState(false)
-  /** The last port wasn't a PN532: the next scan opens the port picker. */
+  /** No reader answered on the last port: the next scan opens the port picker. */
   const pickNextRef = useRef(false)
 
   const scan = async (options: { onAdded?: (f: Filament) => void; libraryOnly?: boolean } = {}) => {
@@ -66,7 +68,13 @@ export function useTagScan(store: AppStore) {
       setScanned(spool)
       store.setStatus(`Read a ${spool.format} tag: check it, then add it`)
     } catch (err) {
-      if (err instanceof NotPn532Error) {
+      if (err instanceof NotFlipperError) {
+        forgetTagReaderPort()
+        pickNextRef.current = true
+        store.setStatus(
+          'The Flipper didn’t answer. Close qFlipper and other serial apps, then scan again and pick its port.',
+        )
+      } else if (err instanceof NotPn532Error) {
         // Wrong port, or the board is in another mode: ask for the port next time.
         forgetTagReaderPort()
         pickNextRef.current = true

@@ -6,6 +6,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
 - **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]
 - **View › Wireframe** (W) shows the model as its edges. [#303]
 - Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them. [#301]
