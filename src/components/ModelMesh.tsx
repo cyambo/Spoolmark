@@ -30,7 +30,6 @@ import { asPrintedKey, asPrintedLayer, asPrintedSticker, type AsPrinted } from '
 import type { CellSplits } from '../lib/cellSplits'
 import {
   layerSplits,
-  resolveFilamentStack,
   resolveStandardStack,
   STACK_GAP_MM,
   type ResolvedStackLayer,
@@ -831,13 +830,19 @@ function ProjectedSticker({
       try {
         const layers = await (fullColor || !filaments.length
           ? resolveStandardStack({ baseGeometry: source, stickers: lowerStickers, objectColorHex: baseColor })
-          : resolveFilamentStack({
-              baseGeometry: source,
-              stickers: lowerStickers,
-              filaments,
-              objectFilament,
-              print: mixPrint,
-            }))
+          : // The same cached layers the sticker below drew itself from.
+            Promise.all(
+              lowerStickers.map((below) =>
+                cachedStickerLayer({
+                  baseGeometry: source,
+                  stickers,
+                  stickerId: below.id,
+                  filaments,
+                  objectFilament,
+                  print: mixPrint,
+                }),
+              ),
+            ))
         if (!cancelled) setLower({ layers, fallbackLift: 0 })
       } catch {
         if (!cancelled) {

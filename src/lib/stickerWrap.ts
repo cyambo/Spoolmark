@@ -426,7 +426,7 @@ export function wrapGrid(
  */
 const TORN_RATIO = 1.6
 /** Share of torn pairs above which the walked grid is given up (see regrow). */
-export const TORN_LIMIT = 0.004
+export const TORN_LIMIT = 0.02
 /** How many times more whole cells the regrown sheet needs to be used. */
 const REGROW_GAIN = 1.15
 /** Evening passes over a regrown sheet. */
@@ -553,7 +553,8 @@ function regrow(
       tx.add(step.tx)
       ty.add(step.ty)
       like ??= step
-      found++
+      // Two are enough to agree on, and more walks only cost time.
+      if (++found === 2) break
     }
     if (!like) continue
     states[k] = settle(point.divideScalar(found), tx, ty, like) ?? like
