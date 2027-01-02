@@ -4,10 +4,24 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+### Changed
+
+- Models open at an angle, zoomed to fit, on a plate even with no printer picked.
+- New stickers start larger: 40% of the model's longest side, up to 30 mm.
+- The sticker bar's rotation reads 0 when the art is upright, also on walls.
+
 ### Added
 
 - The Printer panel, the export window, the help and the README say which slicer versions the 3MF needs. [#312]
 - A blank image is turned away with a message instead of placing an invisible sticker, and dropping a color or cropping can't empty a sticker. [#312]
+- **Paint model** can cover the whole model in stripes, checks, dots or camo.
+- Each color of a sticker can stand at its own **Height**, or be set to **Skip** so the model shows there.
+- The color change time estimate and **Seconds per change** are back, in the Export window and under the sticker list.
+- **Layer preview** and **Measure** in the View menu, and the color change count under the sticker list.
+- GLB and PLY models open (as STL), and the Export window downloads STL or OBJ parts, one solid per color.
+- Choose colors marks a **Suggested** setting, and the print check says how much of the sticker its issues touch.
+- Your first image asks **What's loaded in your printer?** before showing colors, until your filaments are set up. Settings backups are now format 3.2.
+- Colors your filaments can't reach come with a suggested filament, from **My filaments** or the FilamentColors library, and an **Add** button.
 - **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks. [#308]
 - SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws. [#308]
 - Changing a text sticker keeps the size of its letters, also when you add a line. [#308]

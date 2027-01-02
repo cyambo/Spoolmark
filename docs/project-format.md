@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.6
+# The Spoolmark project file, format 1.7
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -30,7 +30,7 @@ JSON Schema:
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
   required fields, the types, the ranges in the tables below and, in a 1.0,
-  1.1, 1.2, 1.3, 1.4, 1.5 or 1.6 file, that nothing lies outside the format's fields (as of that
+  1.1, 1.2, 1.3, 1.4, 1.5, 1.6 or 1.7 file, that nothing lies outside the format's fields (as of that
   version) and `extensions`. A file of a later 1.x minor version may hold
   fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
@@ -131,7 +131,7 @@ that lead outside its folder (`..`, a leading `/`).
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.6"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.7"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -154,6 +154,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
 | 1.5 | New project field `paint` (color painted on the model), new sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a sticker with a painted area prints whole, the model's paint is not shown or exported, and all of it is dropped when it saves. |
 | 1.6 | New project field `view`: how the model was turned and zoomed on screen. A paint step can also be a loop fill (`loopEdge`), in a sticker's `area` and the project's `paint`. A 1.5 reader ignores both: the model is seen from above, a sticker limited only by loop fills prints whole and their color on the model is not shown or exported, and all of it is dropped when it saves. |
+| 1.7 | New sticker field `colorHeights`: single colors stand lower than `raiseMm`, or don't print. A paint step in the project's `paint` can be a `pattern` over the whole model. A 1.6 reader ignores both: every color prints at `raiseMm`, the pattern is not shown or exported, and both are dropped when it saves. |
 
 ## Extensions
 
@@ -388,6 +389,7 @@ rounded.
 | `speckMm2` | number, 0 … 2 | off | **Remove specks**: color islands smaller than this area (mm²) are merged into their neighbors. |
 | `adjust` | `{ exposure?, brightness?, contrast?, highlights?, shadows?, blackPoint?, fade?, saturation?, vibrance?, warmth?, tint? }` | none | The Edit image sliders, applied to the image's colors before the match (see [Image adjustments](#image-adjustments)). Each −100 … 100, except `fade`, 0 … 100. Values are rounded and clamped, zeros are dropped, and an all-zero adjust is dropped. All but `brightness`, `contrast` and `saturation` are new in 1.1. |
 | `colorPins` | object | none | Color pins: maps a mix key the automatic match picked to the mix key to print instead. Only string-to-string entries whose two sides differ are kept. |
+| `colorHeights` | `{ matchMm, byColor }` | none | Heights of single colors. `byColor` maps the mix key the automatic match picked (as `colorPins`) to a height in mm, 0 … 3: at `0` the color doesn't print and the model shows there; below `raiseMm` it stands that high (at least 0.2 mm), its top sloping to its neighbors across one cell. A Flush sticker, or one with `relief`, only skips. `matchMm` (above 0, up to 3) is the thickness colors are still matched at, the sticker's when the first height was set; the smaller of it and `raiseMm` is used, and a missing one reads as 3. Ignored with `solidFilamentId`. New in 1.7. |
 | `solidFilamentId` | string | none | Print the whole sticker in this one filament, by filament `id`. If no filament has that id, it is ignored and the sticker prints with the automatic match, as if the field were missing. The sticker is kept and the id is written back on save. |
 | `groupId` | string | none | Stickers with the same id form a group: they are selected together, and merged into one part per color in the 3MF. Any stickers can share a group, and each keeps its own settings and image. A group with one sticker is ungrouped on open. |
 | `text` | object | none | Text stickers only (see below). Missing means an image sticker. |
@@ -495,6 +497,22 @@ without one is dropped. A step naming a filament that isn't in the file is kept
 and does nothing. Spoolmark splits triangles along the brush's outline and
 writes the colors to the 3MF as the slicer's own color painting.
 
+A step of the project's `paint` can instead be a pattern over the whole model
+(new in 1.7): `{ "center": [0, 0, 0], "pattern": { "kind", "sizeMm" },
+"filamentId" }`. It covers the points on the pattern's marks, in the same
+later-steps-win order; `center` is not used. `sizeMm` is the repeat, 2 … 100.
+`kind` is `stripes`, `checker`, `dots` or `camo`; another kind drops the step.
+With `s = sizeMm` and a point `(x, y, z)` in model coordinates:
+
+- `stripes`: `t = (x + y + z) / (√3·s) + 0.185`; on a mark when the fractional
+  part of `t` is below 0.5.
+- `checker`: `c(v) = floor(2v/s + 0.37)`; on a mark when `c(x) + c(y) + c(z)`
+  is odd.
+- `dots`: balls of radius `0.36 s` at every point `s·(n − 0.185)` and
+  `s·(n + 0.5 − 0.185)`, `n` any three whole numbers (a body-centered lattice).
+- `camo`: smooth value noise of `(x, y, z) / (0.6 s)`, on a mark above 0.55.
+  See `noise` in `src/lib/modelPattern.ts`.
+
 
 ### Image adjustments
 
@@ -537,7 +555,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.6",
+  "version": "1.7",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

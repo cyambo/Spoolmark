@@ -31,6 +31,10 @@ import { AppMenu } from './components/AppMenu'
 import { isTextEntry } from './components/keyTargets'
 import { IS_MAC, matchMenuKey, shortcut } from './lib/shortcuts'
 import { StickerBar } from './components/StickerBar'
+import { extentAlong } from './lib/filamentChanges'
+import { layerCount, measureClick } from './lib/measure'
+import { effectivePrintUp, type Vec3 } from './lib/printOrientation'
+import { NEW_STICKER_THICKNESS_MM } from './lib/stickerDefaults'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { COLLAPSED_SIDEBARS_KEY, SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
@@ -223,6 +227,10 @@ export default function App() {
   const [printPreview, setPrintPreview] = useState(false)
   // 3D view: the model as its edges. The view modes exclude each other.
   const [wireframe, setWireframe] = useState(false)
+  /** Measured points while the Measure tool is on; null = off. */
+  const [measure, setMeasure] = useState<Vec3[] | null>(null)
+  /** The layer the layer preview shows, from 1; null = off. */
+  const [layer, setLayer] = useState<number | null>(null)
   const showFullColor = useCallback((on: boolean) => {
     setFullColor(on)
     if (on) {
@@ -461,6 +469,11 @@ export default function App() {
       else store.stopPaint()
       return
     }
+    if (e.key === 'Escape' && measure && !e.defaultPrevented) {
+      e.preventDefault()
+      setMeasure(null)
+      return
+    }
     if (e.key === 'Escape' && store.facePick) {
       e.preventDefault()
       store.cancelFacePick()
@@ -606,6 +619,17 @@ export default function App() {
     ? SIDEBARS_SHOWN
     : { left: sidebars.collapsed.left, right: sidebars.collapsed.right && !needsRight }
 
+  let layerPreview = null
+  if (layer !== null && geometry) {
+    const up = effectivePrintUp(store.printUp)
+    const [lowest, highest] = extentAlong(geometry, up)
+    // Stickers On top stand a little proud of the model.
+    const layers = layerCount(highest - lowest + NEW_STICKER_THICKNESS_MM, store.layerHeightMm)
+    const shown = Math.min(layer, layers)
+    const heightMm = shown * store.layerHeightMm
+    layerPreview = { up, height: lowest + heightMm, layer: shown, layers, heightMm, onLayer: setLayer }
+  }
+
   return (
     <div
       className={`app${collapsed.left ? ' collapsed-left' : ''}${collapsed.right ? ' collapsed-right' : ''}`}
@@ -642,6 +666,9 @@ export default function App() {
         onPaintWheel={store.wheelPaint}
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
+        measure={measure}
+        onMeasure={(at) => setMeasure((points) => measureClick(points ?? [], at))}
+        layerPreview={layerPreview}
         onMoveWheel={store.scaleMove}
         placeBase={store.placeBase}
         stampCount={store.stampCount}
@@ -716,7 +743,13 @@ export default function App() {
                 printSpin: store.printSpin,
                 tab: bedTabLabel(store.printer, store.nozzleMm),
               }
-            : null
+            : {
+                bed: [256, 256],
+                height: 1,
+                generic: true,
+                printUp: store.printUp,
+                printSpin: store.printSpin,
+              }
         }
         viewBar={
           <ViewBar
@@ -740,6 +773,11 @@ export default function App() {
               onPrintPreviewChange={showPrintPreview}
               wireframe={wireframe}
               onWireframeChange={showWireframe}
+              measuring={!!measure}
+              onMeasuringChange={(on) => setMeasure(on ? [] : null)}
+              layerPreview={layer !== null}
+              // Opens at the top layer: the whole model, until the slider moves down.
+              onLayerPreviewChange={(on) => setLayer(on ? Number.MAX_SAFE_INTEGER : null)}
               themePreference={theme.preference}
               onThemePreference={theme.setPreference}
               onOpenHelp={openHelp}

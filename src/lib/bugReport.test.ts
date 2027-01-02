@@ -35,6 +35,8 @@ assert.doesNotMatch(diag, /image adjustments/, 'no adjusted stickers: nothing ex
 assert.match(bugReportDiagnostics({ ...info, adjustedStickerCount: 2 }), /Stickers: 3, 2 with image adjustments/)
 assert.doesNotMatch(diag, /relief/, 'no relief stickers: nothing extra')
 assert.match(bugReportDiagnostics({ ...info, reliefStickerCount: 1 }), /Stickers: 3, 1 with relief/)
+assert.match(bugReportDiagnostics({ ...info, modelPaintSteps: 1, modelPattern: 'dots' }), /Model paint steps: 1, dots pattern/)
+assert.match(bugReportDiagnostics({ ...info, colorHeightStickerCount: 2 }), /Stickers: 3, 2 with color heights/)
 assert.match(
   bugReportDiagnostics({ ...info, qrStickerCount: 1, patternStickerCount: 2, paintedStickerCount: 3 }),
   /QR code stickers: 1\nPattern stickers: 2\nStickers with a painted area: 3/,
@@ -54,6 +56,9 @@ assert.doesNotMatch(
 )
 assert.match(bugReportDiagnostics({ ...info, slicerTarget: 'prusa' }), /Layer height: 0\.2 mm/)
 
+// Seconds per change only when the user set their own.
+assert.doesNotMatch(diag, /Seconds per change/)
+assert.match(bugReportDiagnostics({ ...info, changeSeconds: 45 }), /Seconds per change: 45 \(set by user\)/)
 
 // Snapmaker Orca has no Sub-layers setting: the line leaves it out.
 {

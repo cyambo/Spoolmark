@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
-import { clickModel, downloadExport, loadModel, openApp, saveProject, watchErrors } from './helpers.ts'
+import { clickModel, downloadExport, loadModel, openApp, saveProject, watchErrors, topView } from './helpers.ts'
 
 test('fills and brushes color onto the model, undoes it and exports it', async ({ page }) => {
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
+  await topView(page)
   await page.keyboard.press('k')
   await expect(page.getByText('Paint model', { exact: true })).toBeVisible()
   const clear = page.getByRole('button', { name: 'Clear paint' })

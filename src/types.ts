@@ -1,3 +1,4 @@
+import type { ModelPattern } from './lib/modelPattern'
 /** How a sticker is put on the model (see Sticker.mapping). */
 export type StickerMapping = 'wrap' | 'project'
 
@@ -93,6 +94,8 @@ export interface PaintDab {
 export interface ModelDab extends PaintDab {
   /** Filament id; missing only when `erase` is set. */
   filamentId?: string
+  /** A pattern over the whole model, in that filament: its marks are painted. */
+  pattern?: ModelPattern
 }
 
 /**
@@ -202,6 +205,17 @@ export interface StickerRelief {
   baseMm?: number
 }
 
+export interface ColorHeights {
+  /**
+   * The thickness (mm) colors are still matched at: the sticker's when the
+   * first height was set, so raising one color doesn't change the match (and
+   * with it the keys the heights are kept under).
+   */
+  matchMm: number
+  /** Height (mm) by the mix key the automatic match picked; 0 = don't print. */
+  byColor: Record<string, number>
+}
+
 export interface Sticker {
   id: string
   name: string
@@ -286,6 +300,8 @@ export interface Sticker {
    * `mixKey`). Pins whose filaments are gone are ignored. Missing = all auto.
    */
   colorPins?: Record<string, string>
+  /** Single colors that stand lower than `raiseMm`, or don't print. */
+  colorHeights?: ColorHeights
   /**
    * Single-color stickers: print every cell in this one filament (by id)
    * instead of the automatic match. Ignored once that filament is removed.

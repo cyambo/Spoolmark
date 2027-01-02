@@ -11,6 +11,8 @@ export type BedProps = {
   bed: [number, number]
   /** Printable height (mm). */
   height: number
+  /** No printer is chosen: a floor to stand the model on, with no build volume. */
+  generic?: boolean
   /** Direction (file coordinates) printed facing up; null = the file's +Z. */
   printUp: Vec3 | null
   /** Rotation on the bed (degrees). */
@@ -52,6 +54,7 @@ export function PrinterBed({
   printUp,
   printSpin,
   tab = null,
+  generic = false,
   theme,
 }: BedProps & { geometry: THREE.BufferGeometry }) {
   const [w, d] = bed
@@ -60,7 +63,8 @@ export function PrinterBed({
     [geometry, printUp, printSpin],
   )
   const over =
-    place.size[0] > w + 0.01 || place.size[1] > d + 0.01 || place.size[2] > height + 0.01
+    !generic &&
+    (place.size[0] > w + 0.01 || place.size[1] > d + 0.01 || place.size[2] > height + 0.01)
   const c = COLORS[theme]
 
   const grid = useMemo(() => {
@@ -145,9 +149,11 @@ export function PrinterBed({
           <lineBasicMaterial color={c.major} />
         </lineSegments>
         {tab && <PlateTab bed={bed} label={tab} color={c.plate} textColor={c.text} z={-gap * 2} />}
-        <lineSegments geometry={box} position={[0, 0, -gap * 2]} raycast={noRaycast}>
-          <lineBasicMaterial color={over ? OVER_COLOR : c.box} transparent opacity={over ? 1 : 0.8} />
-        </lineSegments>
+        {!generic && (
+          <lineSegments geometry={box} position={[0, 0, -gap * 2]} raycast={noRaycast}>
+            <lineBasicMaterial color={over ? OVER_COLOR : c.box} transparent opacity={over ? 1 : 0.8} />
+          </lineSegments>
+        )}
       </group>
     </group>
   )

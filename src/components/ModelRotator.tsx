@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { parseSavedView, sameView, type SavedView } from '../lib/savedView'
 import type { RefObject } from 'react'
 import { invalidate, useFrame, useThree } from '@react-three/fiber'
@@ -6,6 +6,8 @@ import * as THREE from 'three'
 import {
   applyDragRotation,
   cancelViewTween,
+  fitZoom,
+  homeOrientation,
   numpadTurn,
   oppositeView,
   orientationFacing,
@@ -42,16 +44,17 @@ function keyboardBusy(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
 }
 
-/** Models, and the empty-state logo lying on the top face, open in the top view. */
-function homeView(): THREE.Quaternion {
-  return orientationFacing(TOP)
+/** The empty-state logo lies on the top face, so the empty scene is seen from above. */
+function homeView(hasModel: boolean): THREE.Quaternion {
+  return hasModel ? homeOrientation() : orientationFacing(TOP)
 }
 
 /**
  * Fixed camera: Blender-style navigation (see lib/viewControls) turns, pans (moves) and
  * zooms (scales) the model group. Does not move the camera.
- * The model starts in the top view, and snaps back to it (unit scale) whenever a new
- * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
+ * A new model starts in the home view, zoomed to fit (`fit`), and snaps back to it
+ * whenever another loads (`modelKey` changes). Each `resetToken` bump (Reset view)
+ * turns it there smoothly.
  * Also drives the smooth turns the view cube starts, and Blender's numpad view keys.
  *
  * The 3D views draw only when asked, and React asks only for its own changes:
@@ -64,6 +67,7 @@ export function ModelRotator({
   resetToken = 0,
   onModifierWheel,
   modelKey = null,
+  fit = null,
   standUp = null,
   openView = null,
   onViewChange,
@@ -80,6 +84,8 @@ export function ModelRotator({
   onModifierWheel?: (deltaY: number) => boolean
   /** Changes when a different model loads. */
   modelKey?: string | null
+  /** The loaded model's points in the group's space; null while it loads. */
+  fit?: readonly THREE.Vector3[] | null
   /** Each new token jumps to a project's saved view. */
   openView?: { view: SavedView; token: number } | null
   /** Told where the view ends up, shortly after it stops changing (a model only). */
@@ -106,6 +112,11 @@ export function ModelRotator({
   const drag = useRef<DragAction | null>(null)
   const last = useRef({ x: 0, y: 0 })
   const scale = useRef(1)
+  // The zoom that fits the model in the home view, and whether the view has
+  // been chosen since the model loaded (then a late fit must leave it alone).
+  const fitted = useRef(1)
+  const viewTaken = useRef(false)
+  const aspect = size.width / Math.max(1, size.height)
   const modifierWheel = useRef(onModifierWheel)
   useEffect(() => {
     modifierWheel.current = onModifierWheel
@@ -136,7 +147,10 @@ export function ModelRotator({
         pan: g.position.toArray(),
         zoom: g.scale.x,
       })
-      const home = parseSavedView({ rotation: homeView().toArray().slice(0, 4) })
+      const home = parseSavedView({
+        rotation: homeView(true).toArray().slice(0, 4),
+        zoom: fitted.current,
+      })
       tellView.current?.(sameView(view, home) ? undefined : view)
     }, VIEW_SETTLE_MS)
   })
@@ -144,25 +158,42 @@ export function ModelRotator({
   // New model (and first mount): jump straight to the home view.
   useEffect(() => {
     scale.current = 1
+    fitted.current = 1
+    viewTaken.current = false
     if (group.current) {
       cancelViewTween(group.current)
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      group.current.quaternion.copy(homeView())
+      group.current.quaternion.copy(homeView(!!modelKey))
       invalidate()
     }
   }, [modelKey, group])
 
+  // The model has loaded: zoom to fit it, unless the view has been chosen meanwhile.
+  const fitNow = useEffectEvent((points: readonly THREE.Vector3[]) => {
+    fitted.current = fitZoom(points, homeOrientation(), aspect)
+    const g = group.current
+    if (viewTaken.current || !g) return
+    scale.current = fitted.current
+    g.scale.setScalar(scale.current)
+    invalidate()
+  })
+  useEffect(() => {
+    if (fit) fitNow(fit)
+  }, [fit])
+
   // Reset view: turn smoothly to the home view.
   useEffect(() => {
     if (resetToken === 0) return
-    scale.current = 1
+    scale.current = fitted.current
     if (group.current) {
-      group.current.scale.setScalar(1)
+      group.current.scale.setScalar(scale.current)
       group.current.position.set(0, 0, 0)
-      startViewTween(group.current, homeView())
+      startViewTween(group.current, homeView(!!modelKey))
       invalidate()
     }
+    // Only the token turns the view.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [resetToken, group])
 
   // A project's saved view, after the model it came with has taken the default.
@@ -176,6 +207,7 @@ export function ModelRotator({
     const g = group.current
     if (!openToken || !view || !g) return
     cancelViewTween(g)
+    viewTaken.current = true
     scale.current = view.zoom ?? 1
     g.scale.setScalar(scale.current)
     g.position.fromArray(view.pan ?? [0, 0, 0])
@@ -262,6 +294,7 @@ export function ModelRotator({
       if ((e.target as HTMLElement)?.closest?.('[data-sticker-ui]')) return
       if (e.button === 1) e.preventDefault() // no autoscroll on middle click
       drag.current = action
+      viewTaken.current = true
       if (group.current) cancelViewTween(group.current)
       last.current = { x: e.clientX, y: e.clientY }
       if (action !== 'turn') el.style.cursor = action === 'pan' ? 'move' : 'ns-resize'
@@ -307,6 +340,7 @@ export function ModelRotator({
       }
       if (!group.current || !enabled) return
       e.preventDefault()
+      viewTaken.current = true
       switch (action) {
         case 'panX':
           pan(-d * 0.5, 0)
@@ -331,6 +365,7 @@ export function ModelRotator({
       const action = numpadAction(e)
       if (!action) return
       e.preventDefault()
+      viewTaken.current = true
       const g = group.current
       switch (action.kind) {
         case 'view':
@@ -357,8 +392,8 @@ export function ModelRotator({
           zoom(-action.dir * NUMPAD_ZOOM_PX)
           break
         case 'frame':
-          scale.current = 1
-          g.scale.setScalar(1)
+          scale.current = fitted.current
+          g.scale.setScalar(scale.current)
           g.position.set(0, 0, 0)
           break
       }

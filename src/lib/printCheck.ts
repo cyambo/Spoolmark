@@ -545,3 +545,22 @@ export function printCheckPixels(
   }
   return px
 }
+
+/** Cell problems marked on less of the sticker than this rarely show. */
+const SMALL_SHARE = 0.02
+
+/**
+ * How much the listed issues matter, in one line: the share of the sticker
+ * they are marked on. Null when an issue is about the whole sticker.
+ */
+export function printCheckExtent(check: PrintCheck): string | null {
+  // These can spoil the whole print, however few cells they mark.
+  if (check.shallow || check.qr || check.thinWallCells) return null
+  let marked = 0
+  for (const flag of check.flags) if (flag !== FLAG_OK) marked++
+  if (!marked) return null
+  const share = marked / Math.max(1, check.printedCells)
+  return share < SMALL_SHARE
+    ? 'Small: under 2% of the sticker, usually fine to print.'
+    : `Affects about ${percent(marked, check.printedCells)} of the sticker.`
+}

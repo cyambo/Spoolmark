@@ -4333,6 +4333,77 @@ button.colour-pick-card:hover {
   gap: 0.5rem;
 }
 
+.layer-slider {
+  position: absolute;
+  left: 50%;
+  bottom: 4.5rem;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.25rem;
+  width: min(360px, 70%);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: 0.8rem;
+}
+
+.measure-label {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.suggested-tag {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.filament-question-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filament-question-loaded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filament-question-loaded li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.color-suggestions ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.color-suggestions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.color-suggestions p {
+  margin: 0.35rem 0 0;
+}
+
 .view-controls-toggle .chevron {
   width: 1.2em;
   height: 1.2em;
@@ -4411,6 +4482,21 @@ button.colour-pick-card:hover {
 .change-estimate-value {
   margin: 0;
   font-size: 0.85rem;
+}
+
+.panel label.change-seconds {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.change-seconds .num-input {
+  width: 4.5rem;
+  margin-left: auto;
+}
+
+.change-seconds .btn {
+  padding: 0.2rem 0.5rem;
 }
 
 /* Edit image: a large preview with a crop box, and tabs of controls under it. */
@@ -5031,4 +5117,23 @@ button.colour-pick-card:hover {
 .paint-swatch.on {
   outline: 2px solid var(--accent-deep);
   outline-offset: 2px;
+}
+
+/* A color's own height, on the line under it. */
+.color-pins li .color-height {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.color-pins .color-height label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+.color-pins .color-height .num-input {
+  width: 4.5rem;
 }

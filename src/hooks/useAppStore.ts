@@ -1,3 +1,5 @@
+import type { ModelPattern } from '../lib/modelPattern'
+import { withColorHeight } from '../lib/colorHeights'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { redrawnHeightScale } from '../lib/textLayout'
 import { sameView, type SavedView } from '../lib/savedView'
@@ -9,6 +11,7 @@ import { cleanProjectName } from '../lib/projectName'
 import type { SettingsBackup } from '../lib/settingsBackup'
 import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText, type StickerQr, type StickerPattern, type ModelDab, type PaintDab } from '../types'
 import type * as THREE from 'three'
+import { convertToStl, isConvertibleModel } from '../lib/convertModel'
 import {
   copyStickerName,
   nextStickerName,
@@ -98,6 +101,7 @@ import { loadTile, redrawPatterns, renderPattern } from '../lib/patternImage'
 import { qrCellMm, qrMinModuleMm, qrSide, renderQr } from '../lib/qrSticker'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import * as surfaceMoves from '../lib/surfaceMoves'
+import { defaultChangeSeconds } from '../lib/filamentChanges'
 import { findPrinter, NO_PRINTER, printerForSlicer, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -144,6 +148,8 @@ import {
   SUBLAYERS_KEY,
   FILAMENTS_CONFIRMED_KEY,
   PRINTER_KEY,
+  CHANGE_SECONDS_KEY,
+  loadChangeSeconds,
   SETUP_KEY,
   STAMP_GROUP_KEY,
   AUTO_ALIGN_KEY,
@@ -353,6 +359,11 @@ export function useAppStore() {
   const [projectExtensions, setProjectExtensions] = useState<Extensions | undefined>(undefined)
   /** The name Save project writes to; null until it is first saved or opened from a file. */
   const [projectName, setProjectName] = useState<string | null>(null)
+  /**
+   * Seconds per filament change for the Export window's estimate, or null for
+   * the printer setup's typical time. Only the estimate reads it.
+   */
+  const [changeSecondsSetting, setChangeSecondsSetting] = useState<number | null>(() => loadChangeSeconds())
   /** recordSettings, for setters declared before it. */
   const recordSettingsRef = useRef<(key: string) => void>(() => {})
   const setLayerHeightMm = useCallback(
@@ -398,6 +409,7 @@ export function useAppStore() {
    * be loaded (swapped by hand): the sidebar warns.
    */
   const filamentCapacity = setupCapacity(filamentSetup)
+  const changeSeconds = changeSecondsSetting ?? defaultChangeSeconds(filamentSetupId, filamentSetup?.slots ?? 1, printer?.id)
   /**
    * The slicer, printer and setup before the last change to them, and the
    * filaments then: Cancel in the too-many-filaments pop-up puts them back,
@@ -655,6 +667,11 @@ export function useAppStore() {
   }, [mixSublayers, setupHeld])
 
   useEffect(() => {
+    if (changeSecondsSetting == null) localStorage.removeItem(CHANGE_SECONDS_KEY)
+    else localStorage.setItem(CHANGE_SECONDS_KEY, String(changeSecondsSetting))
+  }, [changeSecondsSetting])
+
+  useEffect(() => {
     localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
   }, [printerChoice])
 
@@ -888,7 +905,7 @@ export function useAppStore() {
    * loaded keep their ids, so pins and sticker colors still name them; new
    * ones (entries of My filaments) get their own.
    */
-  const loadFilamentSet = (set: readonly Filament[]) => {
+  const loadFilamentSet = (set: readonly Filament[], done?: string) => {
     const loaded = new Set(filaments.map((f) => f.id))
     const next = set.map((f) => (loaded.has(f.id) ? f : { ...f, id: crypto.randomUUID() }))
     if (next.length < MIN_FILAMENTS || next.length > MAX_FILAMENTS) return
@@ -904,7 +921,7 @@ export function useAppStore() {
       )
       setBaseFilamentIdState(objectId && kept.has(objectId) ? objectId : null)
       setPrinterUndo(null)
-      setStatus(`Loaded ${next.length} suggested filaments`)
+      setStatus(done ?? `Loaded ${next.length} suggested filaments`)
     })
   }
 
@@ -1016,7 +1033,7 @@ export function useAppStore() {
     const entry = snapshotEntry()
     const past = pastRef.current
     const future = futureRef.current
-    const saved = { myFilaments, savedPrinters, customPrinters }
+    const saved = { myFilaments, savedPrinters, customPrinters, changeSecondsSetting }
     return () => {
       applyEntry(entry)
       pastRef.current = past
@@ -1024,6 +1041,7 @@ export function useAppStore() {
       setMyFilaments(saved.myFilaments)
       setSavedPrinters(saved.savedPrinters)
       setCustomPrinters(saved.customPrinters)
+      setChangeSecondsSetting(saved.changeSecondsSetting)
       setPrinterUndo(null)
       syncHistoryFlags()
       setStatus('Canceled')
@@ -1181,10 +1199,20 @@ export function useAppStore() {
    * any it waits on "Replace model?" (confirmModelReplace / cancelModelReplace).
    */
   const loadModel = useCallback(
-    async (file: File) => {
-      if (!isSupportedModelFile(file)) {
-        notify('Please choose an .stl, .obj or .3mf file')
+    async (chosen: File) => {
+      if (!isSupportedModelFile(chosen)) {
+        notify('Please choose an .stl, .obj, .3mf, .glb or .ply file')
         return
+      }
+      let file = chosen
+      if (isConvertibleModel(chosen.name)) {
+        try {
+          file = await convertToStl(chosen)
+        } catch (err) {
+          const why = err instanceof Error ? err.message : String(err)
+          notify(`Could not read ${chosen.name}: ${why}.${modelUrl ? ' Kept the current model.' : ''}`)
+          return
+        }
       }
       const work = stickersRef.current.length || settingsRef.current.paint.length
       if (modelUrl && work && !exampleOpenRef.current) {
@@ -1567,6 +1595,17 @@ export function useAppStore() {
     [updateSticker],
   )
 
+  /** Give one color of a sticker its own height: mm, 0 to skip it, null for the Thickness. */
+  const setColorHeight = useCallback(
+    (id: string, key: string, mm: number | null, otherKeys: readonly string[]) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      updateSticker(id, withColorHeight(sticker, key, mm, otherKeys), { record: true })
+      setStatus(mm === 0 ? 'Color skipped' : 'Color height set')
+    },
+    [updateSticker],
+  )
+
   const clearColorPins = useCallback(
     (id: string) => {
       updateSticker(id, { colorPins: undefined }, { record: true })
@@ -1592,6 +1631,7 @@ export function useAppStore() {
         {
           solidFilamentId: filamentId ?? undefined,
           colorPins: filamentId ? undefined : sticker.colorPins,
+          colorHeights: filamentId ? undefined : sticker.colorHeights,
         },
         { record: true },
       )
@@ -1846,6 +1886,7 @@ export function useAppStore() {
                 text,
                 solidFilamentId: filamentId ?? undefined,
                 colorPins: filamentId ? undefined : s.colorPins,
+                colorHeights: filamentId ? undefined : s.colorHeights,
                 ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height * grow, w / h) : {}),
               }
             : s,
@@ -2150,6 +2191,18 @@ export function useAppStore() {
       setStatus('Painted area cleared: the whole sticker prints')
     },
     [updateSticker],
+  )
+
+  /** A pattern over the whole model in the brush's filament, in place of any before it. */
+  const coverWithPattern = useCallback(
+    (pattern: ModelPattern) => {
+      if (!paintFilamentId) return
+      checkpointHistory()
+      const kept = settingsRef.current.paint.filter((d) => !d.pattern)
+      setPaintNow([...kept, { center: [0, 0, 0], pattern, filamentId: paintFilamentId }])
+      setStatus('Pattern painted over the model')
+    },
+    [paintFilamentId, checkpointHistory, setPaintNow],
   )
 
   const clearModelPaint = useCallback(() => {
@@ -2612,6 +2665,7 @@ export function useAppStore() {
       if (p.nozzleMm != null) applyNozzle(p.nozzleMm)
       if (p.layerHeightMm != null) setLayerHeightState(clampLayerHeight(p.layerHeightMm))
       if (p.mixSublayers != null) setMixSublayers(p.mixSublayers)
+      if (p.changeSeconds !== undefined) setChangeSecondsSetting(p.changeSeconds)
       if (p.savedPrinters) setSavedPrinters(p.savedPrinters)
       setPrinterUndo(null)
     }
@@ -2659,6 +2713,7 @@ export function useAppStore() {
     paintAt,
     clearPaintedArea,
     clearModelPaint,
+    coverWithPattern,
     beginPlaceQrSticker,
     updateStickerQr,
     beginPlacePatternSticker,
@@ -2753,6 +2808,7 @@ export function useAppStore() {
     setStickerHidden,
     setStickerLocked,
     setColorPin,
+    setColorHeight,
     clearColorPins,
     setStickerSolidFilament,
     nozzleMm,
@@ -2761,6 +2817,10 @@ export function useAppStore() {
     setLayerHeightMm,
     mixSublayers,
     setMixSublayers: setMixSublayersSetting,
+    /** Seconds per filament change: the user's, or the printer setup's typical time. */
+    changeSeconds,
+    changeSecondsCustom: changeSecondsSetting != null,
+    setChangeSeconds: setChangeSecondsSetting,
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,

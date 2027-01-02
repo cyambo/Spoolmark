@@ -25,6 +25,21 @@ export interface PaintedMesh {
   colors: (string | undefined)[]
 }
 
+/** About how many triangles a pattern may split a big model into. */
+const PATTERN_TRIANGLES = 60_000
+
+function surfaceArea(positions: readonly number[], indices: readonly number[]): number {
+  const tri = new THREE.Triangle()
+  let area = 0
+  for (let t = 0; t < indices.length; t += 3) {
+    tri.a.fromArray(positions as number[], indices[t]! * 3)
+    tri.b.fromArray(positions as number[], indices[t + 1]! * 3)
+    tri.c.fromArray(positions as number[], indices[t + 2]! * 3)
+    area += tri.getArea()
+  }
+  return area
+}
+
 /** The mesh as shared vertices and triangles. */
 function welded(geometry: THREE.BufferGeometry): { positions: number[]; indices: number[] } {
   const bare = new THREE.BufferGeometry()
@@ -62,8 +77,17 @@ export function paintMesh(geometry: THREE.BufferGeometry, dabs: readonly ModelDa
   let faces = Array.from({ length: indices.length / 3 }, (_, i) => i)
   const brushes = dabs.filter((d) => d.fillDeg === undefined && !d.loopEdge && d.radiusMm !== undefined)
 
-  if (brushes.length) {
-    const edge = Math.max(EDGE_MIN_MM, Math.min(EDGE_MAX_MM, Math.min(...brushes.map((d) => d.radiusMm!)) / 6))
+  const patterns = dabs.flatMap((d) => (d.pattern ? [d.pattern] : []))
+
+  if (brushes.length || patterns.length) {
+    const edge = brushes.length
+      ? Math.max(EDGE_MIN_MM, Math.min(EDGE_MAX_MM, Math.min(...brushes.map((d) => d.radiusMm!)) / 6))
+      : Infinity
+    // A pattern splits the whole surface; on a big model, no finer than a
+    // mesh the view can still turn.
+    const patternEdge = patterns.length
+      ? Math.max(Math.min(...patterns.map((p) => p.sizeMm)) / 8, Math.sqrt(surfaceArea(positions, indices) / PATTERN_TRIANGLES))
+      : Infinity
     const spheres = brushes.map((d) => ({ center: new THREE.Vector3(...d.center), r: d.radiusMm! }))
     const tri = new THREE.Triangle()
     const near = new THREE.Vector3()
@@ -131,11 +155,13 @@ export function paintMesh(geometry: THREE.BufferGeometry, dabs: readonly ModelDa
         load(tri.b, tris[t + 1]!)
         load(tri.c, tris[t + 2]!)
         const long = [tri.a.distanceTo(tri.b), tri.b.distanceTo(tri.c), tri.c.distanceTo(tri.a)]
-        if (Math.max(...long) <= edge || !onOutline()) continue
+        const longest = Math.max(...long)
+        const limit = longest > edge && onOutline() ? Math.min(edge, patternEdge) : patternEdge
+        if (longest <= limit) continue
         for (let k = 0; k < 3; k++) {
           const a = tris[t + k]!
           const b = tris[t + ((k + 1) % 3)]!
-          if (long[k]! > edge && !middles.has(key(a, b))) middles.set(key(a, b), addVertex(a, b, 0.5))
+          if (long[k]! > limit && !middles.has(key(a, b))) middles.set(key(a, b), addVertex(a, b, 0.5))
         }
       }
       if (!middles.size) break

@@ -30,6 +30,7 @@ import {
 } from './stickerProjection'
 import { PRINT_ALPHA_MIN } from './limits'
 import { stickerHasRelief } from './stickerRelief'
+import { stickerHasColorHeights } from './colorHeights'
 import { yieldToPage } from './yieldToPage'
 import { cacheRoom } from './cacheRoom'
 
@@ -199,7 +200,7 @@ export async function buildProjectedPreviewParts(
   const printed = (i: number) => !mask || mask[i].alpha >= PRINT_ALPHA_MIN
   // Relief heights: the layer's, or read from the image.
   let relief: Float32Array | null = null
-  if (stickerHasRelief(sticker)) {
+  if (stickerHasRelief(sticker) || stickerHasColorHeights(sticker)) {
     relief = options?.relief?.length === field.gridW * field.gridH ? options.relief : null
     if (!relief) {
       try {

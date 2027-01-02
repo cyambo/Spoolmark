@@ -1,3 +1,4 @@
+import { alignedRotation, modelUpAxis } from '../lib/stickerFrame'
 import { useRef, useState } from 'react'
 import type { BufferGeometry } from 'three'
 import type { AppStore } from '../hooks/useAppStore'
@@ -44,9 +45,12 @@ export function StickerBar({
   const record = () => store.checkpointHistory()
   /** One undo step per press of a position arrow, however long it is held. */
   const recordMove = useRef(true)
-  const deg = (sticker.rotation * 180) / Math.PI
+  // Shown from upright, as placing it would set it: the stored angle is measured
+  // from a direction on the surface that lies sideways on some walls.
+  const upright = alignedRotation(sticker.normal, modelUpAxis(store.modelKind))
+  const deg = (wrapRotation(sticker.rotation - upright) * 180) / Math.PI
   const rotate = (next: number) =>
-    store.updateSticker(sticker.id, { rotation: wrapRotation((next * Math.PI) / 180) })
+    store.updateSticker(sticker.id, { rotation: wrapRotation(upright + (next * Math.PI) / 180) })
   const step = (by: number) => {
     record()
     rotate(deg + by)

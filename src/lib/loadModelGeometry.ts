@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { repairMesh, type MeshRepairReport } from './meshRepair'
 import { parse3mf, type ThreeMfImportInfo } from './load3mf'
 import { finiteTriangles } from './finiteTriangles'
+import { isConvertibleModel } from './convertModel'
 
 export type ModelKind = 'stl' | 'obj' | '3mf'
 
@@ -17,8 +18,9 @@ export function detectModelKind(name: string | null | undefined): ModelKind | nu
   return null
 }
 
+/** A model that opens: one of the kinds, or a GLB or PLY turned into STL. */
 export function isSupportedModelFile(file: File): boolean {
-  return detectModelKind(file.name) != null
+  return detectModelKind(file.name) != null || isConvertibleModel(file.name)
 }
 
 /** Model file extension, for building export / project file names. */
@@ -162,7 +164,7 @@ export function modelDisplayTransform(
   }
 }
 
-/** Default sticker edge (mm) for a model: 20 mm, smaller on small models. */
+/** Default sticker edge (mm) for a model: 30 mm, smaller on small models. */
 export function defaultStickerSize(geometry: THREE.BufferGeometry | null): number {
   if (!geometry) return 20
   if (!geometry.boundingBox) geometry.computeBoundingBox()
@@ -170,5 +172,5 @@ export function defaultStickerSize(geometry: THREE.BufferGeometry | null): numbe
   geometry.boundingBox!.getSize(size)
   const maxDim = Math.max(size.x, size.y, size.z)
   if (!(maxDim > 0)) return 20
-  return Math.max(2, Math.min(20, Math.round(maxDim * 0.3)))
+  return Math.max(2, Math.min(30, Math.round(maxDim * 0.4)))
 }

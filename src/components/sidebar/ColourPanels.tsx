@@ -1,3 +1,7 @@
+import { MAX_THICKNESS_MM } from '../../lib/stickerFrame'
+import { CommitNumber } from './ui'
+import { colorSkipped } from '../../lib/colorHeights'
+import { stickerHasRelief } from '../../lib/stickerRelief'
 import { useMemo, useState } from 'react'
 import { mixPercents } from '../../lib/mixPercent'
 import * as THREE from 'three'
@@ -7,6 +11,7 @@ import type { StickerCheck } from '../../hooks/useStickerCheck'
 import { buildFilamentMixPalette } from '../../lib/color'
 import { mixKey } from '../../lib/colorPins'
 import {
+  printCheckExtent,
   printCheckIssues,
   FLAG_COLORS,
   FLAG_FOLD,
@@ -129,11 +134,13 @@ export function PrintCheckPanel({
     return <p className="hint print-ok">Print check: fine for a {nozzleMm} mm nozzle.</p>
   }
   const flagsUsed = new Set(result.check.flags)
+  const extent = printCheckExtent(result.check)
   return (
     <details className="print-check" role="status" open={!collapsed}>
       <summary className="print-check-title">
         Print check: {issues.length} {issues.length === 1 ? 'issue' : 'issues'} · {nozzleMm} mm nozzle
       </summary>
+      {extent && <p className="hint">{extent}</p>}
       <ul>
         {issues.map((issue) => (
           <li key={issue.summary}>
@@ -190,12 +197,15 @@ export function ColorPinsPanel({
   filaments,
   onPin,
   onClear,
+  onHeight,
 }: {
   result: StickerCheck | null
   sticker: AppStore['stickers'][number]
   filaments: AppStore['filaments']
   onPin: (from: string, to: string | null) => void
   onClear: () => void
+  /** mm, 0 to skip the color, null for the sticker's Thickness. */
+  onHeight: (key: string, mm: number | null, otherKeys: readonly string[]) => void
 }) {
   if (!result || !result.colors.length) return null
   // A filament picked for the whole sticker overrides pins (Sticker color panel).
@@ -210,6 +220,9 @@ export function ColorPinsPanel({
     const key = mixKey(m, filaments)
     if (key && !targets.has(key)) targets.set(key, mixLabel(m, filaments))
   }
+  // Flush stickers stay flat and Relief sets its own heights: only Skip there.
+  const heights = sticker.mode !== 'inset' && !stickerHasRelief(sticker)
+  const keys = result.colors.map((c) => c.key)
   return (
     <div className="color-pins">
       <p className="print-check-title">
@@ -220,9 +233,12 @@ export function ColorPinsPanel({
           </button>
         )}
       </p>
+      {!heights && <p className="meta">Color heights need an On top sticker without Relief.</p>}
       <ul>
         {result.colors.map((c) => {
           const pinTo = sticker.colorPins?.[c.key]
+          const skipped = colorSkipped(sticker, c.key)
+          const name = mixLabel(c.mix, filaments)
           return (
             <li key={c.key}>
               <span
@@ -256,6 +272,28 @@ export function ColorPinsPanel({
                   title={`Prints as ${c.printsAs.apparentHex}`}
                 />
               )}
+              <span className="color-height">
+                {heights && !skipped && (
+                  <label>
+                    Height (mm)
+                    <CommitNumber
+                      label={`Height of ${name} (mm)`}
+                      value={Math.min(sticker.raiseMm, sticker.colorHeights?.byColor[c.key] ?? sticker.raiseMm)}
+                      onCommit={(mm) => onHeight(c.key, Math.min(MAX_THICKNESS_MM, mm), keys)}
+                    />
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className={`chip ${skipped ? 'on' : ''}`}
+                  aria-pressed={skipped}
+                  aria-label={`Skip ${name}`}
+                  title="Don't print this color: the model shows there"
+                  onClick={() => onHeight(c.key, skipped ? null : 0, keys)}
+                >
+                  Skip
+                </button>
+              </span>
             </li>
           )
         })}

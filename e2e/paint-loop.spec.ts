@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loadModel, openApp, saveProject, watchErrors } from './helpers.ts'
+import { loadModel, openApp, saveProject, watchErrors, topView } from './helpers.ts'
 import { strFromU8, unzipSync } from 'fflate'
 
 const CUBE = 'docs/project-format-samples/drawn/model/cube.stl'
@@ -8,6 +8,7 @@ test('double-clicks an edge, then fills the side of its loop the pointer is on',
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page, CUBE)
+  await topView(page)
   await page.keyboard.press('k')
   await page.getByRole('button', { name: 'Fill', exact: true }).click()
   const view = (await page.locator('canvas').first().boundingBox())!
@@ -19,13 +20,13 @@ test('double-clicks an edge, then fills the side of its loop the pointer is on',
   await page.mouse.move(view.x + 60, view.y + view.height * 0.6 - 120, { steps: 10 })
   await page.mouse.up()
   await page.mouse.move(cx, cy)
-  await page.mouse.wheel(0, 900)
+  await page.mouse.wheel(0, 600)
   await page.waitForTimeout(800)
 
   // The edge between the two faces runs just above the middle of the view.
   const picked = page.getByText('Move to a side of the loop and click to fill it')
   let edgeY = 0
-  for (let y = cy - 60; y <= cy + 20 && !edgeY; y += 4) {
+  for (let y = cy - 140; y <= cy + 60 && !edgeY; y += 4) {
     await page.mouse.move(cx, y)
     await page.mouse.dblclick(cx, y)
     if (await picked.isVisible()) edgeY = y

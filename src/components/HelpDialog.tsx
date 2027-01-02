@@ -128,6 +128,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
       ['wireframe', 'Wireframe view on / off'],
+      ['layerPreview', 'Layer preview on / off'],
+      ['measure', 'Measure on / off'],
       ['reportBug', 'Report a bug…'],
     ] as const
   ).map(([id, what]) => ({ keys: [shortcut(id)], what })),
@@ -348,8 +350,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             with Z pointing up from the bed.
           </li>
           <li>
-            <strong>Reset view</strong> (View menu) turns the model back to the top view at its
-            normal size, centered.
+            <strong>Layer preview</strong> (View menu) cuts the view off at a layer, picked with
+            the slider, at the Printer panel's layer height and in the print orientation. It shows
+            the model's surface and stickers up to there, with that layer outlined, not the slicer's toolpaths.
+          </li>
+          <li>
+            <strong>Measure</strong> (View menu): click two points on the model for the distance
+            between them, in all and along X, Y and Z. Press <kbd>Esc</kbd> to finish.
+          </li>
+          <li>
+            <strong>Reset view</strong> (View menu) turns the model back to how it opened: seen
+            from the front, a little to one side and above, sized to fit the view. With no printer
+            picked it stands on a plain plate.
           </li>
           <li>Click a sticker on the model to select it.</li>
           <li>
@@ -407,7 +419,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             pasting an image once a model is open) first shows the image as it prints in your filaments, side by side
             at a few <strong>Mix colors</strong> settings, each marked with what the print check
             finds. <strong>Smoothing</strong> and <strong>Remove specks</strong> change all of them
-            at once. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
+            at once. The one marked <strong>Suggested</strong> keeps the picture with the fewest mixes,
+            and prints clean where it can. Click one and press <strong>Place sticker</strong> (or double-click it);{' '}
             <strong>Cancel</strong> places nothing. The preview is at the size the sticker is
             stamped at, as it prints on a face that points up (see Layer height under Printer);
             all three settings stay under the sticker's <strong>Color</strong> button.{' '}
@@ -427,6 +440,23 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             them. The sticker's <strong>Color</strong> window shows the same note. Once My filaments has a spool, the
             note has a <strong>Suggest filaments…</strong> button (see My filaments); from Choose
             colors it counts the image you are adding.
+          </li>
+          <li>
+            <strong>What's loaded in your printer?</strong> Until you have set up your filaments,
+            your first image asks this before showing any colors. <strong>Pick my spools</strong>{' '}
+            adds yours and removes the ones you don't have, then <strong>Show my colors</strong>.{' '}
+            <strong>White, cyan, magenta, yellow, black</strong> loads that set,{' '}
+            <strong>White, black, red</strong> says the starter filaments are yours, and{' '}
+            <strong>Just show me</strong> previews with the starter filaments, marked as example
+            colors. It asks once.
+          </li>
+          <li>
+            <strong>Suggested filaments:</strong> under the note about colors out of reach, each
+            color gets a filament that would help: one of yours from <strong>My filaments</strong>{' '}
+            if it would do, else one from FilamentColors, of the object filament's material. It is
+            judged as it mixes with your loaded filaments, and marked{' '}
+            <strong>nearer, not a match</strong> when it only gets closer. <strong>Add</strong> loads
+            it and the previews redo. The sticker's <strong>Color</strong> window has the same.
           </li>
           <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
@@ -752,7 +782,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Colors</strong> lists the colors the match chose, with their share of the
             sticker. Set any of them to print as another color it uses (merge near-duplicates) or
-            as any single filament.
+            as any single filament. Each also has a <strong>Height (mm)</strong> and{' '}
+            <strong>Skip</strong>: a lower height makes that color stand lower than the rest, a
+            higher one raises the Thickness and holds the other colors where they were, and Skip
+            leaves the color out so the model shows there. Flush stickers and stickers with Relief
+            only have Skip. Colors stay matched at the thickness the sticker had when you set the
+            first height.
           </li>
           <li>
             A sticker that prints in one color shows <strong>Sticker color</strong> with a{' '}
@@ -894,7 +929,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Set these up first. While they are still the starter White, Black and Red, a note at
             the top of this panel says so. Changing a filament or adding one clears it, and
             if the starter set really is what you have, press{' '}
-            <strong>These are my filaments</strong>.
+            <strong>These are my filaments</strong>. Your first image also asks{' '}
+            <strong>What's loaded in your printer?</strong> (see Stickers).
           </li>
           <li>
             New projects start with three filaments: White, Black and Red. Add the spools you have
@@ -959,7 +995,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             no lines across flat faces. To fill exactly what a run of edges closes off, double-click
             one of the edges: the loop it belongs to is outlined, the highlight follows your pointer
             from one side of the loop to the other, and a click fills the side you are on.{' '}
-            <kbd>Esc</kbd> drops the loop. An edge that closes nothing off says so. <strong>Erase</strong> takes paint away,{' '}
+            <kbd>Esc</kbd> drops the loop. An edge that closes nothing off says so. <strong>Erase</strong> takes paint away. To pattern
+            the whole model, pick a filament, a <strong>Pattern</strong> (Stripes, Checks, Dots or
+            Camo) and a <strong>Repeat (mm)</strong>, then <strong>Cover model</strong>: the marks
+            take that filament, and you can paint or erase over them. Covering again replaces the
+            pattern. A pattern can cost many color changes, so check the count under the sticker
+            list.{' '}
             <strong>Clear paint</strong> removes all of it, and each stroke or fill is one undo step. The
             3MF carries it as the slicer's own color painting, each in one filament (not a mix), so you
             can touch it up there. Opening a different model clears it.
@@ -1295,12 +1336,17 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </dd>
           <dt>Color changes</dt>
           <dd>
-            An estimate of how often the printer has to swap filament. Every layer that prints
-            more than one filament needs a change for each extra one. It counts layers at the{' '}
-            <strong>Layer height</strong> set in the Printer panel, in the print orientation, from
-            the same colors the 3MF gets, paint on the model included. In Orca and Bambu Studio a mix takes turns layer by layer
-            (both in every layer with Sub-layers); in PrusaSlicer each mix is its own slot. Your
-            slicer may order filaments differently.
+            An estimate of how often the printer has to swap filament, and how long that takes.
+            Every layer that prints more than one filament needs a change for each extra one, and
+            on an AMS or MMU each change (unload, load, purge) can take longer than printing the
+            layer. It counts layers at the <strong>Layer height</strong> set in the Printer panel,
+            in the print orientation, from the same colors the 3MF gets, paint on the model included. In Orca and Bambu Studio
+            a mix takes turns layer by layer (both in every layer with Sub-layers); in PrusaSlicer
+            each mix is its own slot. <strong>Seconds per change</strong> starts at a typical time
+            for the Filament setup (about 90 s for an AMS, 20 s for toolheads, 10 s for the Snapmaker
+            U1); set your own if you
+            know it, and <strong>Reset</strong> goes back. It is only the swapping: your slicer
+            shows the full print time, and it may order filaments differently.
           </dd>
           <dt>Download 3MF</dt>
           <dd>
@@ -1392,7 +1438,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Help</strong> menu links to it.
           </li>
           <li>
-            Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported).
+            Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported), and
+            GLB or PLY, which open as STL without their colors. <strong>Download STL parts</strong>{' '}
+            and <strong>Download OBJ parts</strong> in the Export window give a zip with one solid per
+            color, to load together as parts of one object.
             Small mesh problems are repaired on load. A model that still isn't watertight is
             exported as-is with a note (slicers repair it on import). If an export stops because a
             sticker part isn't watertight, that's a Spoolmark bug: please report it with the project

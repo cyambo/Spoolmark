@@ -16,7 +16,7 @@ import { readSettings, serializeSettings, settingsFileName, SETTINGS_MIME } from
 export function openModelFile(store: AppStore, file: File | undefined) {
   if (!file) return
   if (!isSupportedModelFile(file)) {
-    store.setStatus('Please choose an .stl, .obj or .3mf file')
+    store.setStatus('Please choose an .stl, .obj, .3mf, .glb or .ply file')
     return
   }
   void store.loadModel(file)
@@ -86,5 +86,5 @@ export function addStickerImage(store: AppStore, file: File | undefined) {
 }
 
 export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml,.svg'
-export const MODEL_ACCEPT = '.stl,.obj,.3mf,model/stl,model/obj,model/3mf,text/plain'
+export const MODEL_ACCEPT = '.stl,.obj,.3mf,.glb,.ply,model/stl,model/obj,model/3mf,model/gltf-binary,text/plain'
 export const PROJECT_ACCEPT = '.spoolmark,application/vnd.spoolmark+zip'
