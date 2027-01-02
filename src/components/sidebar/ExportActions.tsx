@@ -10,7 +10,7 @@ import { modelUpAxis } from '../../lib/stickerFrame'
 import { SLICER_NAMES, type Filament, type SlicerTarget } from '../../types'
 import { useHiddenSlicers } from '../../hooks/usePreferences'
 import { useFilamentChanges } from '../../hooks/useFilamentChanges'
-import { SLICERS } from './slicers'
+import { SLICERS, SLICER_NEEDS } from './slicers'
 
 const SLICER_SHORT = { orca: 'Orca', bambu: 'Bambu', snapmaker: 'Snapmaker Orca', prusa: 'Prusa' } as const
 
@@ -232,6 +232,7 @@ export function ExportActions({
           : slicer === 'snapmaker'
             ? 'Snapmaker Orca project: your filaments, with each mix as one of its mixed filaments.'
             : '3MF with physical filaments plus mixed-filament slots (Orca/Bambu bbs format).'}{' '}
+        Needs {SLICER_NEEDS[slicer]} or newer.{' '}
         Picking a slicer here doesn’t change the project.
         {colorsDiffer
           ? ` Its mixes can differ from the preview, which follows ${SLICER_NAMES[store.slicerTarget]}.`

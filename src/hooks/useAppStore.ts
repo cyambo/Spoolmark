@@ -1906,7 +1906,7 @@ export function useAppStore() {
       const map = sticker.relief?.imageDataUrl
       const mapEdit =
         image && map
-          ? await editImageDataUrl(map, { orient: edit.orient, drop: null, crop: edit.crop })
+          ? await editImageDataUrl(map, { orient: edit.orient, drop: null, crop: edit.crop }, { mayBeBlank: true })
           : null
       const sideways = isSideways(edit.orient)
       // Done with nothing changed isn't an edit: no undo step, no status.

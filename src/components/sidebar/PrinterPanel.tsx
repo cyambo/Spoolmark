@@ -15,7 +15,7 @@ import {
 } from '../../lib/printerProfiles'
 import { CUSTOM_SETUP, MAX_FILAMENTS, setupsFor } from '../../lib/printerSetups'
 import { SLICER_NAMES, type SlicerTarget } from '../../types'
-import { SLICERS } from './slicers'
+import { SLICERS, SLICER_NEEDS } from './slicers'
 import type { PrinterDialogId } from './PrinterDialogs'
 import { useHiddenSlicers } from '../../hooks/usePreferences'
 import { setSlicerShown } from '../../lib/preferences'
@@ -310,6 +310,7 @@ export function SlicerChips({ store }: { store: AppStore }) {
           </button>
         ))}
       </div>
+      <p className="hint">Needs {SLICER_NEEDS[store.slicerTarget]} or newer.</p>
     </>
   )
 }

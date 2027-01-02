@@ -1,7 +1,7 @@
 /** Bugs found by stress testing the app; one test each. */
 import { expect, test } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
-import { download, downloadExport, loadModel, menuCommand, openApp, openStickerSettings, placeSticker, updateAllStickers, watchErrors } from './helpers.ts'
+import { clickModel, download, downloadExport, loadModel, menuCommand, openApp, openStickerSettings, placeSticker, updateAllStickers, watchErrors } from './helpers.ts'
 
 test('deleting the sticker while its Settings are open closes them cleanly', async ({ page }) => {
   const errors = watchErrors(page)
@@ -15,6 +15,43 @@ test('deleting the sticker while its Settings are open closes them cleanly', asy
     await page.keyboard.press('Control+z')
   }
   expect(errors).toEqual([])
+})
+
+test('a blank image is turned away with a message', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  const blank = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 32
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  await page
+    .locator('.menubar input[type=file][accept^="image/png"], .menubar ~ input[type=file][accept^="image/png"]')
+    .setInputFiles({ name: 'empty.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') })
+  await expect(page.getByRole('alert')).toContainText('empty.png is blank: there is nothing to print')
+  await expect(page.getByRole('button', { name: 'Place sticker' })).toHaveCount(0)
+})
+
+test('Drop all white leaves an all-white sticker as it was', async ({ page }) => {
+  await openApp(page)
+  await loadModel(page)
+  const white = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 32
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, 32, 32)
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  await page
+    .locator('.menubar input[type=file][accept^="image/png"], .menubar ~ input[type=file][accept^="image/png"]')
+    .setInputFiles({ name: 'white.png', mimeType: 'image/png', buffer: Buffer.from(white, 'base64') })
+  await page.getByRole('button', { name: 'Place sticker' }).click()
+  await clickModel(page)
+  await page.getByRole('button', { name: /^Done placing/ }).click()
+  await openStickerSettings(page, 'Settings')
+  await page.getByRole('button', { name: 'Drop all white' }).click()
+  await expect(page.getByRole('alert')).toContainText('the image was not changed')
 })
 
 function check3mf(bytes: Uint8Array, label: string) {

@@ -4,12 +4,27 @@ import { loadImage } from './color'
 import { clearColor, type DropColor } from './dropColor'
 import { flattenPixels } from './flattenImage'
 import { cropPixelRect, type CropRect } from './imageCrop'
+import { PRINT_ALPHA_MIN } from './limits'
 import { isUpright, orientedSize, type ImageOrient } from './imageOrient'
 import { layoutText, spacedLine, TEXT_LONG_SIDE } from './textLayout'
 
 function canvasToPngDataUrl(canvas: HTMLCanvasElement): string {
   return canvas.toDataURL('image/png')
 }
+
+/** Whether any pixel of this RGBA data is opaque enough to print. */
+export function hasVisiblePixel(rgba: ArrayLike<number>): boolean {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! >= PRINT_ALPHA_MIN) return true
+  return false
+}
+
+/** A sticker of this image would be invisible and print nothing, so it isn't made. */
+function requireVisible(ctx: CanvasRenderingContext2D, message: string) {
+  const { width, height } = ctx.canvas
+  if (!hasVisiblePixel(ctx.getImageData(0, 0, width, height).data)) throw new Error(message)
+}
+
+const NOTHING_LEFT = 'That would leave nothing to print, so the image was not changed'
 
 /** Flip a data-URL image horizontally and/or vertically. */
 export async function flipImageDataUrl(
@@ -59,6 +74,8 @@ export async function cropImageDataUrl(
 export async function editImageDataUrl(
   src: string,
   edit: { orient: ImageOrient; drop: DropColor | null; crop: CropRect },
+  /** A relief map may end up clear all over; a sticker's picture may not. */
+  options: { mayBeBlank?: boolean } = {},
 ): Promise<{ dataUrl: string; fw: number; fh: number; cleared: number } | null> {
   const img = await loadImage(src)
   const w = img.naturalWidth || img.width
@@ -84,13 +101,17 @@ export async function editImageDataUrl(
     cleared = clearColor(data.data, size.width, size.height, edit.drop)
     ctx.putImageData(data, 0, 0)
   }
-  if (!cropping) return { dataUrl: canvasToPngDataUrl(canvas), fw: 1, fh: 1, cleared }
+  if (!cropping) {
+    if (edit.drop && !options.mayBeBlank) requireVisible(ctx, NOTHING_LEFT)
+    return { dataUrl: canvasToPngDataUrl(canvas), fw: 1, fh: 1, cleared }
+  }
   const cut = document.createElement('canvas')
   cut.width = rect.sw
   cut.height = rect.sh
   const cutCtx = cut.getContext('2d')
   if (!cutCtx) throw new Error('Canvas unavailable')
   cutCtx.drawImage(canvas, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, rect.sw, rect.sh)
+  if (!options.mayBeBlank) requireVisible(cutCtx, NOTHING_LEFT)
   return { dataUrl: canvasToPngDataUrl(cut), fw: rect.sw / size.width, fh: rect.sh / size.height, cleared }
 }
 
@@ -181,6 +202,7 @@ export async function dropLightBackground(
       ? clearAllLight(imageData.data, options.threshold)
       : clearEdgeBackground(imageData.data, w, h, options.threshold)
   ctx.putImageData(imageData, 0, 0)
+  if (cleared > 0) requireVisible(ctx, NOTHING_LEFT)
   return { dataUrl: canvasToPngDataUrl(canvas), cleared }
 }
 
@@ -576,6 +598,19 @@ async function limitRasterSize(dataUrl: string): Promise<string> {
 
 /** Read an image File into a PNG/JPEG data URL; SVG is rasterized, huge rasters scaled down. */
 export async function fileToStickerDataUrl(file: File): Promise<string> {
+  const dataUrl = await readStickerImage(file)
+  const img = await loadImage(dataUrl)
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth || img.width
+  canvas.height = img.naturalHeight || img.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  ctx.drawImage(img, 0, 0)
+  requireVisible(ctx, `${file.name} is blank: there is nothing to print`)
+  return dataUrl
+}
+
+async function readStickerImage(file: File): Promise<string> {
   const name = file.name.toLowerCase()
   if (name.endsWith('.svg') || file.type === 'image/svg+xml') {
     const text = await file.text()
