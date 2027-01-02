@@ -1,5 +1,6 @@
 import type { StickerBrush } from '../lib/stickerBrush'
 import type { ModelDab } from '../types'
+import type { LoopEdge } from '../lib/edgeLoop'
 import type { ViewerPaintTool } from './ModelMesh'
 import type { MixPrintSettings } from '../lib/mixLayers'
 import { Component, Suspense, useRef, useState, useEffect, useEffectEvent } from 'react'
@@ -63,6 +64,8 @@ export function Viewer({
   paintTool = null,
   modelPaint,
   onPaint,
+  onPickLoop,
+  wireframe = false,
   onPaintWheel,
   onDemo,
   onGeometry,
@@ -134,6 +137,9 @@ export function Viewer({
   /** Alt + scroll while painting: the brush's size, or the fill's edge angle. */
   onPaintWheel?: (deltaY: number) => void
   onPaint?: (center: [number, number, number], strokeStart: boolean) => void
+  onPickLoop?: (edge: LoopEdge | null) => void
+  /** Wireframe view: the model as its edges. */
+  wireframe?: boolean
   /** Open the demo: offered on the empty view. */
   onDemo?: () => void
   /** The prepared model geometry (file coordinates), or null when none is loaded. */
@@ -227,6 +233,8 @@ export function Viewer({
                 paintTool={paintTool}
                 modelPaint={modelPaint}
                 onPaint={onPaint}
+                onPickLoop={onPickLoop}
+                wireframe={wireframe ? (theme === 'dark' ? '#d8d0c2' : '#3a352e') : null}
                 onGeometry={onGeometry}
                 onModelNotice={onModelNotice}
                 modelScale={modelScale}

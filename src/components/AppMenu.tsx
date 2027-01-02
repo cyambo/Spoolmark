@@ -62,6 +62,8 @@ export function AppMenu({
   onFullColorChange,
   printPreview,
   onPrintPreviewChange,
+  wireframe,
+  onWireframeChange,
   themePreference,
   onThemePreference,
   onOpenHelp,
@@ -86,6 +88,8 @@ export function AppMenu({
   onFullColorChange: (fullColor: boolean) => void
   printPreview: boolean
   onPrintPreviewChange: (printPreview: boolean) => void
+  wireframe: boolean
+  onWireframeChange: (wireframe: boolean) => void
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
   onOpenHelp: (topic?: HelpTopicId) => void
@@ -279,11 +283,12 @@ export function AppMenu({
           label: 'Standard',
           shortcut: shortcut('filamentColors'),
           command: 'filamentColors',
-          checked: !fullColor && !printPreview,
+          checked: !fullColor && !printPreview && !wireframe,
           title: 'Show the stickers in the colors your filaments will print',
           onSelect: () => {
             onFullColorChange(false)
             onPrintPreviewChange(false)
+            onWireframeChange(false)
           },
         },
         {
@@ -303,6 +308,15 @@ export function AppMenu({
           checked: printPreview,
           title: 'Show the stickers as your nozzle and layer height are likely to print them',
           onSelect: () => onPrintPreviewChange(!printPreview),
+        },
+        {
+          kind: 'check',
+          label: 'Wireframe',
+          shortcut: shortcut('wireframe'),
+          command: 'wireframe',
+          checked: wireframe,
+          title: 'Show the model as its edges',
+          onSelect: () => onWireframeChange(!wireframe),
         },
         { kind: 'separator' },
         {

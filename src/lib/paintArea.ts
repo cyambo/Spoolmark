@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
 import type { PaintDab } from '../types'
+import { loopFillFaces } from './edgeLoop'
 import { fillFaces } from './surfaceFill'
 
 export const AREA_BRUSH_MIN_MM = 0.5
@@ -31,6 +32,10 @@ export function paintLookup(dabs: readonly PaintDab[], bvh?: MeshBVH) {
   const fills: { index: number; faces: Uint8Array }[] = []
   dabs.forEach((d, index) => {
     const [x, y, z] = d.center
+    if (d.loopEdge) {
+      if (bvh) fills.push({ index, faces: loopFillFaces(bvh, _point.set(x, y, z), d.loopEdge) })
+      return
+    }
     if (d.fillDeg !== undefined) {
       if (bvh) fills.push({ index, faces: fillFaces(bvh, _point.set(x, y, z), d.fillDeg) })
       return
@@ -89,7 +94,8 @@ export function withDab<D extends PaintDab & { filamentId?: string }>(dabs: read
     !!last.erase === !!dab.erase &&
     last.filamentId === dab.filamentId &&
     last.radiusMm === dab.radiusMm &&
-    last.fillDeg === dab.fillDeg
+    last.fillDeg === dab.fillDeg &&
+    String(last.loopEdge) === String(dab.loopEdge)
   ) {
     const moved = Math.hypot(...last.center.map((v, i) => v - dab.center[i]!))
     if (moved < (dab.radiusMm === undefined ? 1e-6 : dab.radiusMm / 3)) return null
@@ -122,6 +128,9 @@ export function scaleDabs<D extends PaintDab>(dabs: readonly D[], factor: number
     ...d,
     center: [d.center[0] * factor, d.center[1] * factor, d.center[2] * factor] as [number, number, number],
     ...(d.radiusMm !== undefined ? { radiusMm: d.radiusMm * factor } : {}),
+    ...(d.loopEdge
+      ? { loopEdge: d.loopEdge.map((p) => p.map((v) => v * factor)) as PaintDab['loopEdge'] }
+      : {}),
   }))
 }
 
@@ -134,6 +143,7 @@ export function areaKey(dabs: readonly (PaintDab & { filamentId?: string })[] | 
   }
   for (const d of dabs) {
     for (const v of [...d.center, d.radiusMm ?? -1, d.fillDeg ?? -1, d.erase ? 1 : 0]) add(Math.round(v * 1000))
+    for (const v of d.loopEdge?.flat() ?? []) add(Math.round(v * 1000))
     for (const c of d.filamentId ?? '') add(c.charCodeAt(0))
   }
   return `${dabs.length}.${hash >>> 0}`

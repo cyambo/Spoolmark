@@ -131,7 +131,7 @@ that lead outside its folder (`..`, a leading `/`).
 | Field | Value |
 | --- | --- |
 | `format` | `"spoolmark"`. Required: anything else is not a Spoolmark project. |
-| `version` | `"1.5"`: the format version, `"<major>.<minor>"`. Required. |
+| `version` | `"1.6"`: the format version, `"<major>.<minor>"`. Required. |
 
 The format version is separate from the app version. `FORMAT_VERSION` in
 `src/lib/projectFile.ts` is the one Spoolmark writes.
@@ -153,6 +153,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.3 | New project field `fonts`: font files saved in the project. A 1.2 reader opens the file and ignores them, and drops them when it saves; text stickers keep their rendered image and their text. |
 | 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
 | 1.5 | New project field `paint` (color painted on the model), new sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a sticker with a painted area prints whole, the model's paint is not shown or exported, and all of it is dropped when it saves. |
+| 1.6 | A paint step can be a loop fill (`loopEdge`), in a sticker's `area` and the project's `paint`. A 1.5 reader drops those steps: a sticker limited only by them prints whole, their color on the model is not shown or exported, and they are lost when it saves. |
 
 ## Extensions
 
@@ -448,10 +449,35 @@ in order, so a later step wins where two meet. A step is one of:
   nearest `center`, every triangle reached across shared edges whose two face
   normals differ by at most `a` degrees (1 … 90). Vertices at the same place
   count as one.
+- **A loop fill** (new in 1.6),
+  `{ "center": [x, y, z], "loopEdge": [[x, y, z], [x, y, z]] }`: one side of a
+  closed loop of edges, the side `center` is on.
 
-Either takes `"erase": true`, which removes paint instead of adding it. A step
-without a `center`, or with neither a positive `radiusMm` nor a `fillDeg`, is
-dropped. `fillDeg` wins when both are given.
+Any of them takes `"erase": true`, which removes paint instead of adding it. A
+step without a `center`, or with no `loopEdge`, positive `radiusMm` or
+`fillDeg`, is dropped. `loopEdge` wins over `fillDeg`, and `fillDeg` over
+`radiusMm`.
+
+#### Loop fills
+
+`loopEdge` holds the two ends of one mesh edge, in the order the triangle on one
+side of it winds them. An edge's angle is the angle between its two triangles'
+normals (180° for an edge with one triangle). With `A` the angle of `loopEdge`,
+try `t = 0.7 A − 0.05`, then `0.4 A − 0.05`, then 0.1 degrees, each at least
+0.1, until one works:
+
+1. Take the triangles reached from `loopEdge`'s triangle without crossing an
+   edge of angle `t` or more.
+2. Their outline is their edges of angle `t` or more with no reached triangle
+   across. `loopEdge` must be in it.
+3. The loop is the part of the outline joined to `loopEdge` through shared
+   vertices.
+4. Without crossing the loop, the triangle across `loopEdge` must not be
+   reachable from `loopEdge`'s triangle.
+
+The step paints the triangles reached from the one nearest `center` without
+crossing the loop. When no `t` works, or the mesh has no such edge, the step
+paints nothing. `src/lib/edgeLoop.ts` is the reference.
 
 ### Painted area
 
@@ -508,7 +534,7 @@ A minimal `project.json`:
 ```json
 {
   "format": "spoolmark",
-  "version": "1.5",
+  "version": "1.6",
   "slicerTarget": "orca",
   "baseFilamentId": "f-white",
   "filaments": [

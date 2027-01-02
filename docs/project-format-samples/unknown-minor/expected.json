@@ -6,57 +6,57 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.5",
-    "slicerTarget": "orca",
     "baseFilamentId": null,
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
         "source": "manual"
       }
     ],
+    "format": "spoolmark",
     "modelName": null,
     "printUp": null,
+    "slicerTarget": "orca",
     "stickers": [
       {
+        "heightMm": 12,
         "id": "s1",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Sticker 1",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           1
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 12,
-        "heightMm": 12,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }

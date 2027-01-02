@@ -35,7 +35,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.5'
+export const FORMAT_VERSION = '1.6'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */
@@ -396,10 +396,18 @@ function sanitizeDab(raw: unknown): PaintDab | undefined {
   if (!isRecord(raw) || !isVec3(raw.center)) return undefined
   const fill = clampNumber(raw.fillDeg, FILL_ANGLE_MIN_DEG, FILL_ANGLE_MAX_DEG)
   const radius = typeof raw.radiusMm === 'number' && raw.radiusMm > 0 && Number.isFinite(raw.radiusMm) ? raw.radiusMm : undefined
-  if (fill === undefined && radius === undefined) return undefined
+  const edge = Array.isArray(raw.loopEdge) && raw.loopEdge.length === 2 ? raw.loopEdge : undefined
+  const loop: PaintDab['loopEdge'] =
+    edge && isVec3(edge[0]) && isVec3(edge[1])
+      ? [
+          [edge[0][0], edge[0][1], edge[0][2]],
+          [edge[1][0], edge[1][1], edge[1][2]],
+        ]
+      : undefined
+  if (loop === undefined && fill === undefined && radius === undefined) return undefined
   return {
     center: [raw.center[0], raw.center[1], raw.center[2]],
-    ...(fill !== undefined ? { fillDeg: fill } : { radiusMm: radius }),
+    ...(loop ? { loopEdge: loop } : fill !== undefined ? { fillDeg: fill } : { radiusMm: radius }),
     ...(raw.erase === true ? { erase: true } : {}),
   }
 }

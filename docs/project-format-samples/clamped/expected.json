@@ -6,98 +6,98 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.5",
-    "slicerTarget": "orca",
     "baseFilamentId": null,
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "brand": "Acme",
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
-        "source": "manual",
-        "brand": "Acme"
+        "source": "manual"
       }
     ],
-    "modelName": null,
-    "printUp": null,
-    "modelScale": 100,
+    "format": "spoolmark",
     "layerHeightMm": 0.6,
+    "modelName": null,
+    "modelScale": 100,
+    "printUp": null,
+    "slicerTarget": "orca",
     "stickers": [
       {
+        "adjust": {
+          "brightness": 100
+        },
+        "cellMm": 0.1,
+        "chamferMm": 3,
+        "heightMm": 12,
         "id": "big",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "insetMm": 0.2,
+        "mapping": "project",
+        "maxColors": 32,
+        "mode": "raise",
         "name": "Sticker 1",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           5
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 3,
+        "smoothing": 3,
+        "speckMm2": 2,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 12,
-        "heightMm": 12,
-        "mapping": "project",
-        "wrapDeg": 45,
-        "mode": "raise",
-        "raiseMm": 3,
-        "insetMm": 0.2,
-        "chamferMm": 3,
-        "maxColors": 32,
-        "cellMm": 0.1,
-        "smoothing": 3,
-        "adjust": {
-          "brightness": 100
-        },
-        "speckMm2": 2,
+        "wrapDeg": 45
+      },
+      {
+        "heightMm": 8,
+        "id": "off",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
-        }
-      },
-      {
-        "id": "off",
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Sticker 2",
-        "position": [
-          0,
-          -10,
-          10
-        ],
         "normal": [
           0,
           -1,
           0
         ],
+        "position": [
+          0,
+          -10,
+          10
+        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           0,
           1
         ],
         "widthMm": 8,
-        "heightMm": 8,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }

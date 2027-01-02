@@ -88,6 +88,7 @@ import {
 } from '../lib/stickerGroups'
 import { normalizeSpin, upFrom, type Vec3 } from '../lib/printOrientation'
 import { areaBrushAfterWheel, extendStroke, scaleDabs, withDab, DEFAULT_AREA_BRUSH_MM } from '../lib/paintArea'
+import type { LoopEdge } from '../lib/edgeLoop'
 import { DEFAULT_FILL_ANGLE_DEG, fillAngleAfterWheel } from '../lib/surfaceFill'
 import { loadTile, redrawPatterns, renderPattern } from '../lib/patternImage'
 import { qrCellMm, qrMinModuleMm, qrSide, renderQr } from '../lib/qrSticker'
@@ -179,6 +180,10 @@ export interface PaintTool {
   radiusMm: number
   fillDeg: number
   erase: boolean
+  /** Fill: show the model's edges over it. */
+  wireframe: boolean
+  /** Fill: the edge whose loop was picked; the next click fills one side of it. */
+  loopEdge?: LoopEdge
   /** Model paint: the filament. */
   filamentId?: string
 }
@@ -2028,6 +2033,7 @@ export function useAppStore() {
     mode: cur?.mode ?? ('brush' as const),
     radiusMm: cur?.radiusMm ?? DEFAULT_AREA_BRUSH_MM,
     fillDeg: cur?.fillDeg ?? DEFAULT_FILL_ANGLE_DEG,
+    wireframe: cur?.wireframe ?? true,
     erase: false,
     filamentId: cur?.filamentId,
   })
@@ -2046,11 +2052,22 @@ export function useAppStore() {
   const stopPaint = useCallback(() => setPaintTool(null), [])
 
   const updatePaintTool = useCallback(
-    (patch: Partial<Pick<PaintTool, 'mode' | 'radiusMm' | 'fillDeg' | 'erase' | 'filamentId'>>) => {
-      setPaintTool((cur) => (cur ? { ...cur, ...patch } : cur))
+    (patch: Partial<Pick<PaintTool, 'mode' | 'radiusMm' | 'fillDeg' | 'erase' | 'filamentId' | 'wireframe' | 'loopEdge'>>) => {
+      // A picked loop belongs to Fill.
+      setPaintTool((cur) => (cur ? { ...cur, ...patch, ...(patch.mode === 'brush' ? { loopEdge: undefined } : {}) } : cur))
     },
     [],
   )
+
+  /** A double-clicked edge: its loop, or null when it closes nothing off. */
+  const pickLoop = useCallback((edge: LoopEdge | null) => {
+    setPaintTool((cur) => (cur ? { ...cur, loopEdge: edge ?? undefined } : cur))
+    setStatus(
+      edge
+        ? 'Loop picked: move to a side of it and click to fill, Esc to cancel'
+        : 'That edge doesn’t close off an area',
+    )
+  }, [])
 
   /** Alt+scroll while painting: the fill's edge angle, or the brush's size. */
   const wheelPaint = useCallback((deltaY: number) => {
@@ -2084,13 +2101,17 @@ export function useAppStore() {
   const paintAt = useCallback(
     (center: [number, number, number], strokeStart: boolean) => {
       if (!paintTool) return
+      // A picked loop is filled once.
+      if (paintTool.loopEdge) setPaintTool((cur) => (cur ? { ...cur, loopEdge: undefined } : cur))
       const stroke = <D extends PaintDab & { filamentId?: string }>(dabs: D[], dab: D, start: boolean) =>
         start ? withDab(dabs, dab) : extendStroke(dabs, dab)
       const step = {
         center,
-        ...(paintTool.mode === 'fill'
-          ? { fillDeg: Math.round(paintTool.fillDeg) }
-          : { radiusMm: Math.round(paintTool.radiusMm * 10) / 10 }),
+        ...(paintTool.mode === 'brush'
+          ? { radiusMm: Math.round(paintTool.radiusMm * 10) / 10 }
+          : paintTool.loopEdge
+            ? { loopEdge: paintTool.loopEdge }
+            : { fillDeg: Math.round(paintTool.fillDeg) }),
         ...(paintTool.erase ? { erase: true } : {}),
       }
       if (paintTool.target === 'model') {
@@ -2617,6 +2638,7 @@ export function useAppStore() {
     startModelPaint,
     stopPaint,
     updatePaintTool,
+    pickLoop,
     wheelPaint,
     paintAt,
     clearPaintedArea,

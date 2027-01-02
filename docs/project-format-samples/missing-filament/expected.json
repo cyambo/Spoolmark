@@ -7,96 +7,96 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.5",
-    "slicerTarget": "orca",
     "baseFilamentId": "gone",
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
         "source": "manual"
       }
     ],
-    "modelName": "cube.stl",
-    "printUp": null,
+    "format": "spoolmark",
     "modelFile": {
       "path": "model/cube.stl",
       "type": "model/stl"
     },
+    "modelName": "cube.stl",
+    "printUp": null,
+    "slicerTarget": "orca",
     "stickers": [
       {
+        "heightMm": 8,
         "id": "s1",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Solid in a missing filament",
+        "normal": [
+          0,
+          0,
+          1
+        ],
         "position": [
           -5,
           0,
           20
         ],
-        "normal": [
-          0,
-          0,
-          1
-        ],
+        "raiseMm": 0.4,
+        "solidFilamentId": "gone",
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 8,
+        "wrapDeg": 110
+      },
+      {
+        "colorPins": {
+          "gone:1.0000": "black:1.0000",
+          "white:1.0000": "gone:1.0000"
+        },
         "heightMm": 8,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "solidFilamentId": "gone",
+        "id": "s2",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
-        }
-      },
-      {
-        "id": "s2",
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Pins to a missing filament",
+        "normal": [
+          0,
+          0,
+          1
+        ],
         "position": [
           5,
           0,
           20
         ],
-        "normal": [
-          0,
-          0,
-          1
-        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 8,
-        "heightMm": 8,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "colorPins": {
-          "white:1.0000": "gone:1.0000",
-          "gone:1.0000": "black:1.0000"
-        },
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }
