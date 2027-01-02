@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://spoolmark.com/schemas/settings-backup-3.schema.json",
   "title": "Spoolmark settings backup, formats 1.x to 3.x",
-  "description": "A settings backup, as docs/settings-backup.md specifies it. Every group, and every field in a group, is optional. Filament entries are the project format's (project-format.schema.json). A 1.0, 1.1, 2.0, 2.1, 2.2 or 3.0 file may hold only the fields of its version; a file of a later minor version may hold more.",
+  "description": "A settings backup, as docs/settings-backup.md specifies it. Every group, and every field in a group, is optional. Filament entries are the project format's (project-format.schema.json). A 1.0, 1.1, 2.0, 2.1, 2.2, 3.0 or 3.1 file may hold only the fields of its version; a file of a later minor version may hold more.",
   "type": "object",
   "required": [
     "format",
@@ -264,6 +264,10 @@
             },
             "tour": {
               "type": "boolean"
+            },
+            "filamentQuestion": {
+              "type": "boolean",
+              "description": "Since 3.2."
             }
           }
         },
@@ -287,6 +291,164 @@
     }
   },
   "$defs": {
+    "settingsFields3_2": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "format",
+          "version",
+          "spoolmarkVersion",
+          "savedAt",
+          "preferences",
+          "printer",
+          "filaments",
+          "myFilaments",
+          "layout"
+        ]
+      },
+      "properties": {
+        "preferences": {
+          "propertyNames": {
+            "enum": [
+              "theme",
+              "googleFonts",
+              "hiddenSlicers",
+              "stampGrouping",
+              "autoAlign",
+              "tagReaderPort",
+              "imagePresets"
+            ]
+          },
+          "type": "object"
+        },
+        "printer": {
+          "propertyNames": {
+            "enum": [
+              "slicer",
+              "printers",
+              "filamentSetups",
+              "nozzleMm",
+              "layerHeightMm",
+              "mixSublayers",
+              "savedPrinters",
+              "customPrinters"
+            ]
+          },
+          "properties": {
+            "savedPrinters": {
+              "items": {
+                "propertyNames": {
+                  "enum": [
+                    "id",
+                    "name",
+                    "slicerTarget",
+                    "printerId",
+                    "filamentSetupId",
+                    "nozzleMm",
+                    "layerHeightMm",
+                    "mixSublayers"
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "customPrinters": {
+              "items": {
+                "propertyNames": {
+                  "enum": [
+                    "id",
+                    "name",
+                    "bed",
+                    "height",
+                    "filaments"
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "filaments": {
+          "propertyNames": {
+            "enum": [
+              "loaded",
+              "objectFilamentId",
+              "confirmed"
+            ]
+          },
+          "properties": {
+            "loaded": {
+              "items": {
+                "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "myFilaments": {
+          "items": {
+            "$ref": "project-format-1.schema.json#/$defs/filamentFields1_0"
+          },
+          "type": "array"
+        },
+        "layout": {
+          "propertyNames": {
+            "enum": [
+              "panelWidths",
+              "collapsedSidebars",
+              "openPanels",
+              "viewControlsHidden",
+              "keepAllFilaments",
+              "seen"
+            ]
+          },
+          "properties": {
+            "panelWidths": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  }
+                }
+              ]
+            },
+            "seen": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "welcome",
+                  "mobileNotice",
+                  "setup",
+                  "tour",
+                  "filamentQuestion"
+                ]
+              }
+            },
+            "collapsedSidebars": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              }
+            }
+          },
+          "type": "object"
+        }
+      }
+    },
     "settingsFields3_1": {
       "type": "object",
       "propertyNames": {
@@ -1354,6 +1516,22 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "const": "3.2"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/settingsFields3_2"
+      }
+    },
     {
       "if": {
         "type": "object",

@@ -64,6 +64,7 @@ import { describeAdjust, isNeutralAdjust } from '../../lib/imageAdjust'
 import { EditImageDialog, LazyPart } from '../lazyParts'
 import { useFarColors } from '../../hooks/useFarColors'
 import { FarColorsNote } from './FarColorsNote'
+import { ColorSuggestions } from './ColorSuggestions'
 import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
 
 const MODES: { id: StickerMode; label: string; title: string }[] = [
@@ -700,6 +701,14 @@ function ColourSection({
         far={far}
         onSuggest={store.myFilaments.length ? () => setSuggesting(true) : undefined}
       />
+      {far && (
+        <ColorSuggestions
+          store={store}
+          far={far}
+          objectFilament={objectFilament}
+          thicknessMm={stickerMatchThicknessMm(sticker)}
+        />
+      )}
       {suggesting && (
         <SuggestFilamentsDialog
           store={store}

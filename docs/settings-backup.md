@@ -1,4 +1,4 @@
-# Settings backup files, format 3.1
+# Settings backup files, format 3.2
 
 **File › Back up all settings** downloads every setting Spoolmark keeps in
 the browser as one JSON file, and **File › Restore settings…** reads one
@@ -46,7 +46,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 ```json
 {
   "format": "spoolmark-settings",
-  "version": "3.1",
+  "version": "3.2",
   "spoolmarkVersion": "0.1.0",
   "savedAt": "2026-12-20T21:00:00.000Z",
   "preferences": {
@@ -87,7 +87,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
     "openPanels": { "export": false },
     "viewControlsHidden": false,
     "keepAllFilaments": null,
-    "seen": { "welcome": true, "mobileNotice": false, "setup": true, "tour": true }
+    "seen": { "welcome": true, "mobileNotice": false, "setup": true, "tour": true, "filamentQuestion": true }
   }
 }
 ```
@@ -95,7 +95,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
 | Field | Type | Notes |
 | --- | --- | --- |
 | `format` | `"spoolmark-settings"` | Required: anything else is not a settings backup. |
-| `version` | `"3.1"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
+| `version` | `"3.2"` | Required. `"<major>.<minor>"`, versioned as the project format is: a reader opens any minor version of the major versions it knows, ignoring fields it doesn't know, and refuses a newer major version. |
 | `spoolmarkVersion` | string | The Spoolmark that wrote it. For people; not used when reading. |
 | `savedAt` | string | When it was written, as an ISO 8601 time. For people; not used when reading. |
 | `preferences`, `printer`, `filaments`, `myFilaments`, `layout` | | The groups below. |
@@ -156,7 +156,7 @@ read.
 | `openPanels` | object | Open (`true`) or folded (`false`), by panel or section id. |
 | `viewControlsHidden` | boolean | The Controls box over the 3D view is collapsed. It starts collapsed, so a browser that never opened it is `true`. |
 | `keepAllFilaments` | string or `null` | The slicer, printer and setup **Keep all** was pressed for in the too-many-filaments box. |
-| `seen` | `{ welcome, mobileNotice, setup, tour }` | Booleans: the welcome notice, the unsupported screen notice (phones, tablets, low resolution), the first-visit setup and the tour have been seen, so they don't open by themselves. |
+| `seen` | `{ welcome, mobileNotice, setup, tour, filamentQuestion }` | Booleans: the welcome notice, the unsupported screen notice (phones, tablets, low resolution), the first-visit setup and the tour have been seen, so they don't open by themselves, and **What's loaded in your printer?** has been answered (`filamentQuestion`, since 3.2). |
 
 The layout is read when the page opens, so a restored layout shows the next
 time Spoolmark opens.
@@ -172,6 +172,7 @@ filament setup, nozzle and layer settings.
 
 ## Versions
 
+- **3.2** adds `layout.seen.filamentQuestion`.
 - **3.1** adds `layout.collapsedSidebars`.
 - **3.0** removes `printer.changeSeconds` (**Seconds per change**), along with
   the color change time estimate it set. Older files still restore; the field

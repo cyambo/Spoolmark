@@ -886,7 +886,7 @@ export function useAppStore() {
    * loaded keep their ids, so pins and sticker colors still name them; new
    * ones (entries of My filaments) get their own.
    */
-  const loadFilamentSet = (set: readonly Filament[]) => {
+  const loadFilamentSet = (set: readonly Filament[], done?: string) => {
     const loaded = new Set(filaments.map((f) => f.id))
     const next = set.map((f) => (loaded.has(f.id) ? f : { ...f, id: crypto.randomUUID() }))
     if (next.length < MIN_FILAMENTS || next.length > MAX_FILAMENTS) return
@@ -902,7 +902,7 @@ export function useAppStore() {
       )
       setBaseFilamentIdState(objectId && kept.has(objectId) ? objectId : null)
       setPrinterUndo(null)
-      setStatus(`Loaded ${next.length} suggested filaments`)
+      setStatus(done ?? `Loaded ${next.length} suggested filaments`)
     })
   }
 

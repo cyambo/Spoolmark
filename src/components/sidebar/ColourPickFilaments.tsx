@@ -20,13 +20,16 @@ export function ColourPickFilaments({
   td1,
   tags,
   onHelp,
+  startOpen = false,
 }: {
   store: AppStore
   td1: Td1Scan
   tags: TagScan
   onHelp: OpenHelp
+  /** Show the ways to add one from the start. */
+  startOpen?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [name, setName] = useState('')
   const [color, setColor] = useState('#C45C26')
   const [td, setTd] = useState('')

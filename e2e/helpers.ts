@@ -25,6 +25,7 @@ export async function openApp(page: Page) {
       'spoolmark.mobileNoticeSeen',
       'spoolmark.setupSeen',
       'spoolmark.tourSeen',
+      'spoolmark.filamentQuestionSeen',
     ]) {
       localStorage.setItem(key, '1')
     }

@@ -125,12 +125,12 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
     // Nothing stored: the Controls box starts collapsed.
     viewControlsHidden: true,
     keepAllFilaments: null,
-    seen: { welcome: true, mobileNotice: false, setup: false, tour: true },
+    seen: { welcome: true, mobileNotice: false, setup: false, tour: true, filamentQuestion: false },
   })
 
   const file = settingsToJson(settings, meta)
   assert.equal(file.format, SETTINGS_FORMAT)
-  assert.equal(file.version, '3.1')
+  assert.equal(file.version, '3.2')
   assert.equal(file.savedAt, '2026-12-20T21:00:00.000Z')
   assert.ok(validate(file), errors())
   const text = serializeSettings(settings, meta)
@@ -165,6 +165,14 @@ const meta = { spoolmarkVersion: '0.1.0+abc1234', savedAt: new Date('2026-12-20T
   const hidden = { format: SETTINGS_FORMAT, version: '3.0', layout }
   assert.ok(!validate(hidden), 'hidden sidebars came in 3.1')
   assert.ok(validate({ format: SETTINGS_FORMAT, version: '3.1', layout }), errors())
+}
+
+// A 3.1 backup doesn't say whether the filament question was answered.
+{
+  const layout = { seen: { tour: true, filamentQuestion: true } }
+  assert.ok(!validate({ format: SETTINGS_FORMAT, version: '3.1', layout }), 'the question came in 3.2')
+  assert.ok(validate({ format: SETTINGS_FORMAT, version: '3.2', layout }), errors())
+  assert.deepEqual(parseSettingsBackup({ format: SETTINGS_FORMAT, version: '3.1', layout: { seen: { tour: true } } }).backup.layout?.seen, { tour: true })
 }
 
 // The file name carries the local date.

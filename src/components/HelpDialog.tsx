@@ -427,6 +427,23 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             colors it counts the image you are adding.
           </li>
           <li>
+            <strong>What's loaded in your printer?</strong> Until you have set up your filaments,
+            your first image asks this before showing any colors. <strong>Pick my spools</strong>{' '}
+            adds yours and removes the ones you don't have, then <strong>Show my colors</strong>.{' '}
+            <strong>White, cyan, magenta, yellow, black</strong> loads that set,{' '}
+            <strong>White, black, red</strong> says the starter filaments are yours, and{' '}
+            <strong>Just show me</strong> previews with the starter filaments, marked as example
+            colors. It asks once.
+          </li>
+          <li>
+            <strong>Suggested filaments:</strong> under the note about colors out of reach, each
+            color gets a filament that would help: one of yours from <strong>My filaments</strong>{' '}
+            if it would do, else one from FilamentColors, of the object filament's material. It is
+            judged as it mixes with your loaded filaments, and marked{' '}
+            <strong>nearer, not a match</strong> when it only gets closer. <strong>Add</strong> loads
+            it and the previews redo. The sticker's <strong>Color</strong> window has the same.
+          </li>
+          <li>
             <strong>Sticker mode:</strong> after you add an image or text, the sticker follows the
             cursor and every click stamps another copy. Drag between stamps to turn the model. Press{' '}
             <kbd>Esc</kbd> or <strong>Done placing</strong> to finish.
@@ -886,7 +903,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             Set these up first. While they are still the starter White, Black and Red, a note at
             the top of this panel says so. Changing a filament or adding one clears it, and
             if the starter set really is what you have, press{' '}
-            <strong>These are my filaments</strong>.
+            <strong>These are my filaments</strong>. Your first image also asks{' '}
+            <strong>What's loaded in your printer?</strong> (see Stickers).
           </li>
           <li>
             New projects start with three filaments: White, Black and Red. Add the spools you have
