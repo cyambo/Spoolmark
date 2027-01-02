@@ -1087,22 +1087,27 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             started, to write onto a tag or open in another tool that reads
             OpenPrintTag. It holds the name, brand, material, color and TD, plus
             Spoolmark's own details in the tag's vendor fields. <strong>Import…</strong> also
-            takes an OpenPrintTag file, such as one read from a spool's tag, and adds that spool.
+            takes an OpenPrintTag file, such as one read from a spool's tag, or an NFC file a
+            Flipper Zero saved (<code>.nfc</code>), and adds that spool.
           </dd>
           <dt>Scan tag</dt>
           <dd>
             <strong>Scan tag (USB)</strong> sits beside the TD-1 buttons: in <strong>Add filament…</strong> (the Filaments panel, menu
             and Choose colors) and in a sticker's{' '}
-            <strong>Change color…</strong>. It reads the NFC tag on a spool with a PN532 reader plugged in over USB, in
-            Chrome or Edge on a computer: OpenSpool and TigerTag tags (NTAG) and Bambu Lab spool
-            tags. The first scan asks for the reader's USB port; then hold the tag flat on the
-            reader. The <strong>Scanned filament</strong> box shows what the tag says: check the
-            name, material, brand, color and TD (most tags have no TD), then{' '}
+            <strong>Change color…</strong>. It reads the NFC tag on a spool with a PN532 reader or a
+            Flipper Zero plugged in over USB, in Chrome or Edge on a computer. Both read OpenSpool,
+            TigerTag and Bambu Lab spool tags; a Flipper also reads Prusa's OpenPrintTag tags. The
+            first scan asks for the reader's USB port; then hold the tag flat on the reader, or on
+            the back of the Flipper. The <strong>Scanned filament</strong> box shows what the tag
+            says: check the name, material, brand, color and TD (most tags have no TD), then{' '}
             <strong>Add filament</strong>. <strong>Save to My filaments</strong> is ticked, so the
-            spool is saved here too; from Change color… the sticker prints in it. The reader must
-            be in its serial (HSU) mode; readers that aren't serial devices, such as the ACR122U,
-            don't work. Prusa's OpenPrintTag tags need a reader the PN532 isn't, so read those with
-            a phone app and use <strong>Import…</strong>, as in Safari, Firefox and on phones.
+            spool is saved here too; from Change color… the sticker prints in it. A PN532 must be
+            in its serial (HSU) mode. A Flipper needs recent firmware and an SD card, with its NFC
+            app and qFlipper closed. To unlock a Bambu Lab tag, Spoolmark puts that tag's keys on
+            the Flipper's SD card for the read, then removes them (a canceled scan can leave them
+            there). Readers that aren't serial devices, such as the ACR122U, don't work. In Safari,
+            Firefox and on phones, read the tag with a phone app or a Flipper and use{' '}
+            <strong>Import…</strong>.
           </dd>
         </dl>
       )

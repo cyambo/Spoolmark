@@ -5,6 +5,7 @@ import { desktopBridge } from '../lib/desktopMenu'
 import { isNeutralAdjust } from '../lib/imageAdjust'
 import type { CollapsedSidebars } from '../lib/sidebars'
 import { stickerHasRelief } from '../lib/stickerRelief'
+import { lastReaderWasFlipper } from '../lib/tagScanner'
 import { isWebSerialSupported } from '../lib/td1s'
 
 /** Help › Report a bug: a new GitHub issue with the diagnostics filled in. */
@@ -36,6 +37,7 @@ export function useBugReportHref(
     unusedFilamentCount,
     userAgent: navigator.userAgent,
     webSerial: isWebSerialSupported(),
+    tagReaderFlipper: lastReaderWasFlipper(),
     googleFonts,
     hiddenSlicers,
     autoAlign: store.autoAlign,

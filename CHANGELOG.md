@@ -6,12 +6,13 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks.
-- SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws.
-- Changing a text sticker keeps the size of its letters, also when you add a line.
-- While placing, you see the sticker the click will make: your **Choose colors** settings, and no letters missing from wide text.
-- The 3D view shows filament colors without darkening them or tinting the selected sticker, and stickers on top of others at the height they print.
-- Projects with more than 24 stickers no longer slow down with every edit.
+- **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks. [#308]
+- SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws. [#308]
+- Changing a text sticker keeps the size of its letters, also when you add a line. [#308]
+- While placing, you see the sticker the click will make: your **Choose colors** settings, and no letters missing from wide text. [#308]
+- The 3D view shows filament colors without darkening them or tinting the selected sticker, and stickers on top of others at the height they print. [#308]
+- Projects with more than 24 stickers no longer slow down with every edit. [#308]
+- **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
 - **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]
 - **View › Wireframe** (W) shows the model as its edges. [#303]
 - Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them. [#301]

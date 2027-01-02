@@ -16,6 +16,7 @@ import {
   type MyFilament,
 } from '../../lib/myFilaments'
 import { filamentToOpenPrintTag, openPrintTagFileName } from '../../lib/openPrintTag'
+import { loadTigerTagTables } from '../../lib/tigerTag'
 import type { PendingImport } from './ImportClashDialog'
 
 const spools = (n: number) => `${n} ${n === 1 ? 'filament' : 'filaments'}`
@@ -41,8 +42,8 @@ export function useMyFilamentFiles(store: AppStore) {
             : `${fileName} has no filaments to import`
         : dropped
           ? `Imported ${imported} of ${read.filaments.length} filaments (My filaments is full)`
-          : (read.kind === 'openprinttag'
-              ? `Imported ${read.filaments[0]!.name} from an OpenPrintTag file into My filaments`
+          : (read.kind === 'openprinttag' || read.kind === 'flipper'
+              ? `Imported ${read.filaments[0].name} from ${read.kind === 'flipper' ? 'a Flipper NFC file' : 'an OpenPrintTag file'} into My filaments`
               : `Imported ${spools(imported)} into My filaments`) +
             (skipped ? ` · ${skipped} skipped` : '') +
             ('left' in read && read.left ? ` · ${read.left} in the file left out` : '') +
@@ -76,8 +77,12 @@ export function useMyFilamentFiles(store: AppStore) {
     importFile: (file: File) => {
       void file
         .arrayBuffer()
-        .then((buffer) => {
-          const read = readFilamentFile(new Uint8Array(buffer))
+        .then(async (buffer) => {
+          // A Flipper's TigerTag file needs the registry's names, as a scan does.
+          const tigerTag = file.name.toLowerCase().endsWith('.nfc')
+            ? await loadTigerTagTables().catch(() => undefined)
+            : undefined
+          const read = readFilamentFile(new Uint8Array(buffer), { tigerTag })
           const pending = { fileName: file.name, read }
           const clashes = importClashes(store.myFilaments, read.filaments)
           if (clashes.length) setImportAsk({ ...pending, clashes })

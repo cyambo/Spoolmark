@@ -123,7 +123,9 @@ work changes, start a new branch with a new name.
     are described in `docs/filament-library.md`.
   - Spool tags: **Scan tag (USB)** (beside the TD-1 buttons, shared through
     `useTagScan` in `sidebar/tagScanActions.ts`) reads a spool's NFC tag
-    with a PN532 reader over Web Serial. `tagScanner.ts` (the port), `pn532.ts` (the chip's
+    with a PN532 reader or a Flipper Zero over Web Serial. `flipperScanner.ts`
+    (the Flipper's command line), `flipperNfc.ts` (its `.nfc` files, also
+    read by Import…), `tagScanner.ts` (the port), `pn532.ts` (the chip's
     frames and commands), `tagReader.ts` (reading a tag into a `TagDump`),
     `spoolTags.ts` (which format it holds, as a filament) with `ndef.ts`,
     `tigerTag.ts` and `bambuTag.ts`. Tests run against the simulated reader
@@ -181,7 +183,9 @@ work changes, start a new branch with a new name.
   - if it is an array or object, deep-copy it in `cloneStickers`
     (`lib/stickerDefaults.ts`) so undo snapshots don't share it
   - keep it when a sticker is duplicated or stamped, and add it to
-    `stackRequestKey` if matching reads it
+    `stackRequestKey` if matching reads it. The exception is `area`, the
+    painted area: it is a fixed spot on the model, so a copy placed elsewhere
+    would print nothing. Duplicates and stamps start without it
 
 - **Project file format:** `docs/project-format.md` is the spec of the
   `.spoolmark` file, written for other tools to implement. Any change to what

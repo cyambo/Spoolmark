@@ -3,6 +3,9 @@ import { filamentToJson } from './projectFile'
 import { MAX_MY_FILAMENTS, sanitizeMyFilaments, type MyFilament } from './myFilaments'
 import { openPrintTagToFilament } from './openPrintTag'
 import { readForeignCsv, readForeignJson, type ForeignRead } from './filamentInterchange'
+import { isFlipperNfc, parseFlipperNfc } from './flipperNfc'
+import { spoolFromDump } from './spoolTags'
+import type { TigerTagTables } from './tigerTag'
 
 /**
  * Filament library files: My filaments as a file, to move them to another
@@ -11,9 +14,9 @@ import { readForeignCsv, readForeignJson, type ForeignRead } from './filamentInt
  * TD and every other field survive. docs/filament-library.md is the spec and
  * docs/filament-library.schema.json its schema.
  *
- * Import also reads a single spool's OpenPrintTag file (openPrintTag.ts),
- * HueForge and Spoolman files (filamentInterchange.ts), and the
- * `my-filaments` files Spoolmark exported before this format.
+ * Import also reads a single spool's OpenPrintTag file (openPrintTag.ts) or
+ * Flipper Zero NFC file (flipperNfc.ts), HueForge and Spoolman files
+ * (filamentInterchange.ts), and the `my-filaments` files Spoolmark exported before this format.
  */
 export const LIBRARY_FORMAT = 'spoolmark-filaments'
 export const LIBRARY_VERSION = '1.0'
@@ -23,7 +26,7 @@ export const LIBRARY_MIME = 'application/json'
 /** What Export names the file. */
 export const LIBRARY_FILE_NAME = 'my-filaments.json'
 /** What the Import button offers to open. */
-export const FILAMENT_FILE_ACCEPT = '.json,application/json,.csv,text/csv,.bin,application/octet-stream'
+export const FILAMENT_FILE_ACCEPT = '.json,application/json,.csv,text/csv,.bin,application/octet-stream,.nfc'
 
 /** The library in file form. */
 export function filamentLibraryToJson(list: readonly Filament[]): Record<string, unknown> {
@@ -64,14 +67,16 @@ export function parseFilamentLibrary(value: unknown): MyFilament[] {
 export type FilamentFile =
   | { kind: 'library'; filaments: MyFilament[] }
   | { kind: 'openprinttag'; filaments: [MyFilament] }
+  | { kind: 'flipper'; filaments: [MyFilament] }
   | { kind: ForeignRead['kind']; filaments: MyFilament[]; left: number; cut: boolean }
 
 /**
  * Read a file picked with Import…: a filament library (JSON), a HueForge or
- * Spoolman file (JSON or CSV), or one spool's OpenPrintTag file (binary).
+ * Spoolman file (JSON or CSV), one spool's OpenPrintTag file (binary) or a
+ * Flipper Zero's NFC file. `tigerTag` names a TigerTag's material and brand.
  * Throws with a message for the user when it is none of these.
  */
-export function readFilamentFile(bytes: Uint8Array): FilamentFile {
+export function readFilamentFile(bytes: Uint8Array, options: { tigerTag?: TigerTagTables } = {}): FilamentFile {
   // JSON starts with { or [ (after any byte-order mark or white space); a tag never does.
   const text = new TextDecoder().decode(bytes.subarray(0, 64)).replace(/^\uFEFF/, '').trimStart()
   if (text.startsWith('{') || text.startsWith('[')) {
@@ -84,6 +89,12 @@ export function readFilamentFile(bytes: Uint8Array): FilamentFile {
     const foreign = readForeignJson(value)
     if (foreign) return fromForeign(foreign)
     return { kind: 'library', filaments: parseFilamentLibrary(value) }
+  }
+  if (isFlipperNfc(text)) {
+    const { filament } = spoolFromDump(parseFlipperNfc(new TextDecoder().decode(bytes)), options)
+    const [entry] = sanitizeMyFilaments([{ ...filament, id: crypto.randomUUID() }])
+    if (!entry) throw new Error('This Flipper file has no usable filament')
+    return { kind: 'flipper', filaments: [entry] }
   }
   // A CSV starts with a line of column names; a tag has bytes under 9 near its start.
   const csv =
