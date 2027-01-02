@@ -52,6 +52,27 @@ export async function topView(page: Page) {
   await page.waitForTimeout(600)
 }
 
+/** Wait until the autosave in this browser holds `stickers` stickers. */
+export async function waitForAutosave(page: Page, stickers: number) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const open = indexedDB.open('spoolmark', 1)
+            open.onsuccess = () => {
+              const get = open.result.transaction('autosave').objectStore('autosave').get('project')
+              get.onsuccess = () => {
+                open.result.close()
+                resolve(get.result ? JSON.parse(get.result).stickers.length : 0)
+              }
+            }
+          }),
+      ),
+    )
+    .toBe(stickers)
+}
+
 /** Click the model at (fx, fy), fractions of the view. */
 export async function clickModel(page: Page, fx = 0.5, fy = 0.5) {
   const box = (await page.locator('canvas').first().boundingBox())!

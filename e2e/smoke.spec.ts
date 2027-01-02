@@ -22,6 +22,7 @@ import {
   openStickerSettings,
   closeStickerSettings,
   CHECKER,
+  waitForAutosave,
 } from './helpers.ts'
 
 test('load, place, edit, undo, export and reopen', async ({ page }) => {
@@ -709,7 +710,7 @@ test('a font saved to the project is offered again after a reload, until removed
   await clickModel(page)
 
   // The autosave brings the project's fonts back.
-  await page.waitForTimeout(1500)
+  await waitForAutosave(page, 1)
   await page.reload()
   await expect(page.getByText(/Restored your last session.*1 sticker/)).toBeAttached()
   await menuCommand(page, 'Stickers', 'Add text')
