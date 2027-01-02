@@ -102,7 +102,8 @@ const STEPS: Step[] = [
         With a model open, choose <strong>Add image…</strong>, <strong>Add icon…</strong> or{' '}
         <strong>Add text…</strong> in the <strong>Stickers</strong> menu or at the bottom of the
         right column (there are QR codes and
-        patterns there too). For an image or icon,{' '}
+        patterns there too; <strong>Paint model…</strong> under <strong>Filaments</strong> colors the
+        model itself). For an image or icon,{' '}
         <strong>Choose colors</strong> shows how it can print; then press{' '}
         <strong>Place sticker</strong>. Click the model to stamp it, as many times as you like, and
         press <kbd>Esc</kbd> when done.

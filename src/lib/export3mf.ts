@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { livePaint, paintCode, paintMesh } from './modelPaint'
 import { mixPercents } from './mixPercent'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { BbsSlicer, Filament, FilamentMix, SlicerTarget, Sticker } from '../types'
+import type { BbsSlicer, Filament, FilamentMix, SlicerTarget, Sticker, ModelDab } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import { downloadBlob } from './download'
 import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
@@ -58,7 +59,10 @@ const XML_BATCH_LINES = 20_000
  * of XML: held as one string per line and then joined and copied, it ran a
  * browser tab so short of memory that the export never finished.
  */
-function meshXml(parts: { positions: Float32Array; indices: Uint32Array }[]): {
+function meshXml(
+  parts: { positions: Float32Array; indices: Uint32Array; paint?: number[] }[],
+  paintAttribute = 'paint_color',
+): {
   chunks: Uint8Array[]
   ranges: { first: number; last: number }[]
 } {
@@ -88,7 +92,9 @@ function meshXml(parts: { positions: Float32Array; indices: Uint32Array }[]): {
     const first = triangles
     const t = part.indices
     for (let i = 0; i < t.length; i += 3) {
-      line(`<triangle v1="${t[i] + vertexBase}" v2="${t[i + 1] + vertexBase}" v3="${t[i + 2] + vertexBase}"/>\n`)
+      const slot = part.paint?.[i / 3]
+      const color = slot ? ` ${paintAttribute}="${paintCode(slot)}"` : ''
+      line(`<triangle v1="${t[i] + vertexBase}" v2="${t[i + 1] + vertexBase}" v3="${t[i + 2] + vertexBase}"${color}/>\n`)
       triangles++
     }
     ranges.push({ first, last: triangles - 1 })
@@ -497,6 +503,8 @@ export type ExportPart = {
   /** 1-based extruder / filament slot. */
   extruder: number
   geometry: THREE.BufferGeometry
+  /** Per triangle: the filament slot (1-based) painted on it; 0 = the part's own. */
+  paint?: number[]
 }
 
 /**
@@ -518,7 +526,7 @@ export function package3mf(options: {
 }): Uint8Array {
   const { objectName, parts, slicer } = options
   if (parts.length === 0) throw new Error('Nothing to export')
-  const meshes = parts.map((p) => indexedTriangles(p.geometry))
+  const meshes = parts.map((p) => ({ ...indexedTriangles(p.geometry), paint: p.paint }))
   if (options.printUp || options.printSpin) {
     // A rotation keeps winding, so faces stay outward.
     const q = printRotation(options.printUp, options.printSpin)
@@ -559,7 +567,7 @@ export function package3mf(options: {
   const meta = { file: (name: string, text: string) => addFile(`Metadata/${name}`, text) }
 
   if (slicer === 'prusa') {
-    const { chunks, ranges } = meshXml(meshes)
+    const { chunks, ranges } = meshXml(meshes, 'slic3rpe:mmu_segmentation')
     const object = `  <object id="1" type="model" name="${escapeXml(objectName)}">
     <mesh>
 ${meshMark(0)}
@@ -652,6 +660,8 @@ export async function exportPrintable3mf(options: {
   filaments: Filament[]
   /** Filament assigned to the base object mesh (TD blending reference). */
   objectFilamentId?: string | null
+  /** Color painted on the model. */
+  paint?: readonly ModelDab[]
   slicer?: SlicerTarget
   /** Printer to select in the slicer (Bambu/Orca) and center the model on. */
   printer?: PrinterProfile | null
@@ -719,7 +729,19 @@ export async function exportPrintable3mf(options: {
     baseGeometry,
     baseLabel,
   )
-  parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry: baseGeo })
+  const painted = livePaint(options.paint, filaments)
+  if (painted.length) {
+    // The model's own slot needs no paint on it.
+    const slots = new Map(filaments.map((f, i) => [f.id, i === objectFilamentIndex ? 0 : i + 1]))
+    const mesh = paintMesh(baseGeo, painted)
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3))
+    geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1))
+    const paint = mesh.colors.map((id) => (id ? (slots.get(id) ?? 0) : 0))
+    parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry, paint })
+  } else {
+    parts.push({ name: baseLabel, extruder: objectFilamentIndex + 1, geometry: baseGeo })
+  }
 
   // Level top: each sticker's riser, in the object filament. Before every
   // sticker part, so where a riser reaches over the edge of a sticker below

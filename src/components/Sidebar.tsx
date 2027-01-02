@@ -8,7 +8,7 @@ import { buildDirectionForStore, useStickerCheck } from '../hooks/useStickerChec
 import { resolveObjectFilament } from '../lib/objectFilament'
 import type { PrinterDialogId } from './sidebar/PrinterDialogs'
 import { stickerRows } from '../lib/stickerGroups'
-import { AreaPaintPanel } from './sidebar/AreaPaintPanel'
+import { PaintPanel } from './sidebar/PaintPanel'
 import { FilamentsPanel, MATERIAL_LIST_ID } from './sidebar/FilamentsPanel'
 import { ImportedFilamentDialog } from './sidebar/ImportedFilamentDialog'
 import { ModelPanel } from './sidebar/ModelPanel'
@@ -274,7 +274,7 @@ function StickersPanel({
       {store.placeMode && !store.repositionId && store.pendingImage && (
         <StickerBrushPanel store={store} geometry={geometry} />
       )}
-      <AreaPaintPanel store={store} />
+      <PaintPanel store={store} />
       {store.placeMode && (
         <button
           type="button"

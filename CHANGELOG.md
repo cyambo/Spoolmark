@@ -8,7 +8,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 - **Add QR code…** makes a QR code sticker, with a print check warning when its squares are too small to print.
 - **Add pattern…** makes repeating patterns and textures from built-in designs or your own image.
-- **Paint area** limits a sticker to where you brush on the model.
+- **Paint model…** colors the model itself with your filaments, by brush or by **Fill** up to sharp edges. The 3MF carries it as the slicer's own color painting.
+- **Paint area** limits a sticker to where you brush or fill on the model.
 - Text stickers have **Align**, **Letter spacing** and **Outline**. Project files are now format 1.5.
 - **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**. [#297]
 - The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1).

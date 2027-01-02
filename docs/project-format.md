@@ -152,7 +152,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.2 | New sticker field `relief`: an On top sticker's height follows the image's brightness. A 1.1 reader opens the file and ignores it, so the sticker reads as flat at its `raiseMm`. |
 | 1.3 | New project field `fonts`: font files saved in the project. A 1.2 reader opens the file and ignores them, and drops them when it saves; text stickers keep their rendered image and their text. |
 | 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
-| 1.5 | New sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a painted sticker prints whole, and they are dropped when it saves. |
+| 1.5 | New project field `paint` (color painted on the model), new sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a sticker with a painted area prints whole, the model's paint is not shown or exported, and all of it is dropped when it saves. |
 
 ## Extensions
 
@@ -285,6 +285,7 @@ default. The same holds for filaments and stickers below: a field without
 | `modelFile` | file ref | The model. Missing when the project has none. |
 | `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
 | `printSpin` | number | Degrees the model is turned on the bed about the up direction, after `printUp` is turned to +Z; positive is counterclockwise seen from above. Values outside −180 … 180 are wrapped into it. Missing means 0. Written only when it isn't 0. New in 1.4. |
+| `paint` | `ModelDab[]` | Color painted on the model (see [Painting](#painting)). Missing means none. New in 1.5. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
 | `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. Ignored when `slicerTarget` is `"snapmaker"`, which gives each mix filament whole layers. |
@@ -436,14 +437,34 @@ The image has a margin of 4 blank squares on each side.
 | `background` | string or `null` | Hex color between the marks; `null` or missing leaves the model showing. |
 | `tileFile` | file ref | `image` only, and required there: the picture that repeats. Without it the whole `pattern` is dropped. |
 
+### Painting
+
+Paint is a list of steps in model coordinates (the same as `position`), applied
+in order, so a later step wins where two meet. A step is one of:
+
+- **A brush dab**, `{ "center": [x, y, z], "radiusMm": r }`: the points of the
+  model within `r` of `center`.
+- **A fill**, `{ "center": [x, y, z], "fillDeg": a }`: starting at the triangle
+  nearest `center`, every triangle reached across shared edges whose two face
+  normals differ by at most `a` degrees (1 … 90). Vertices at the same place
+  count as one.
+
+Either takes `"erase": true`, which removes paint instead of adding it. A step
+without a `center`, or with neither a positive `radiusMm` nor a `fillDeg`, is
+dropped. `fillDeg` wins when both are given.
+
 ### Painted area
 
-`area` is a list of brush dabs in model coordinates (the same as `position`):
-`{ "center": [x, y, z], "radiusMm": r, "erase"?: true }`. A point of the model
-is in the area when the last dab whose sphere holds it is not an `erase` dab.
-The sticker prints only where its cells' corners are in the area. A dab
-without a `center` or a positive `radiusMm` is dropped, and an empty list is
-the same as no field (the whole sticker prints).
+A sticker's `area` is a list of paint steps. A point of the model is in the
+area when the last step covering it is not an `erase` step. The sticker prints
+only where its cells' corners are in the area. An empty list is the same as no
+field (the whole sticker prints).
+
+The project's `paint` is the color painted on the model itself: the same steps,
+each but an `erase` one also naming a filament in `filamentId`. A painting step
+without one is dropped. A step naming a filament that isn't in the file is kept
+and does nothing. Spoolmark splits triangles along the brush's outline and
+writes the colors to the 3MF as the slicer's own color painting.
 
 
 ### Image adjustments

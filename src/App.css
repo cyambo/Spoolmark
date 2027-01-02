@@ -4923,3 +4923,18 @@ button.colour-pick-card:hover {
   align-items: center;
   gap: 0.4rem;
 }
+
+/* Filament colors to paint the model with. */
+.paint-swatch {
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.paint-swatch.on {
+  outline: 2px solid var(--accent-deep);
+  outline-offset: 2px;
+}

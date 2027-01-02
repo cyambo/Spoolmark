@@ -34,6 +34,7 @@ export function ModelPanel({
   const pending = store.pendingModelName
   const count = store.stickers.length
   const stickerCount = `${count} sticker${count === 1 ? '' : 's'}`
+  const lost = [count ? `the ${stickerCount}` : '', store.paint.length ? 'the paint' : ''].filter(Boolean).join(' and ')
 
   return (
     <Panel title="Model" help="start" onHelp={onHelp}>
@@ -72,7 +73,7 @@ export function ModelPanel({
         onCancel={() => store.cancelModelReplace()}
       >
         <p>
-          Opening <strong>{pending}</strong> removes the {stickerCount} on{' '}
+          Opening <strong>{pending}</strong> removes {lost} on{' '}
           {store.modelName ?? 'the current model'}, locked ones included. This can't be undone.
         </p>
         <p className="meta">To keep them, cancel and use Save project first.</p>

@@ -76,7 +76,9 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
-  const before14 = keys(schema.properties).filter((k) => k !== 'printSpin')
+  // 1.5 added `paint`.
+  const before15Project = keys(schema.properties).filter((k) => k !== 'paint')
+  const before14 = before15Project.filter((k) => k !== 'printSpin')
   const before13 = before14.filter((k) => k !== 'fonts')
   assert.deepEqual(names(defs.projectFields1_1), before13)
   assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
@@ -99,7 +101,9 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // 1.3 added `fonts`.
   assert.deepEqual(names(defs.projectFields1_3), before14)
   // 1.4 added `printSpin`.
-  assert.deepEqual(names(defs.projectFields1_4), keys(schema.properties))
+  assert.deepEqual(names(defs.projectFields1_4), before15Project)
+  const paint15 = (defs.projectFields1_5.properties as Record<string, Json>).paint!.items as Json
+  assert.deepEqual(names(paint15), keys(((schema.properties as Json).paint as Json).items && (((schema.properties as Json).paint as Json).items as Json).properties))
   assert.deepEqual(names(defs.projectFields1_5), keys(schema.properties))
   const font13 = (defs.projectFields1_3.properties as Record<string, Json>).fonts!.items as Json
   assert.deepEqual(names(font13), keys(defs.font.properties))

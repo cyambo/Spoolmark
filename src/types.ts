@@ -70,12 +70,23 @@ export interface StickerPattern {
   tileDataUrl?: string
 }
 
-/** One dab of the area brush, in model coordinates (mm). */
+/**
+ * One step of painting, in model coordinates (mm): a round brush dab
+ * (`radiusMm`) or a fill from the face at `center` (`fillDeg`). Later steps win.
+ */
 export interface PaintDab {
   center: [number, number, number]
-  radiusMm: number
-  /** Takes away from the area instead of adding to it. */
+  radiusMm?: number
+  /** Fill: spread from that face, stopping at edges sharper than this (degrees). */
+  fillDeg?: number
+  /** Takes paint away instead of adding it. */
   erase?: boolean
+}
+
+/** A dab of color painted on the model itself: a filament, or erase. */
+export interface ModelDab extends PaintDab {
+  /** Filament id; missing only when `erase` is set. */
+  filamentId?: string
 }
 
 /**

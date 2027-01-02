@@ -137,6 +137,14 @@
           ],
           "radiusMm": 1,
           "erase": true
+        },
+        {
+          "center": [
+            0,
+            -6,
+            20
+          ],
+          "fillDeg": 30
         }
       ]
     }
@@ -145,5 +153,25 @@
   "modelFile": {
     "path": "model/cube.stl",
     "type": "model/stl"
-  }
+  },
+  "paint": [
+    {
+      "center": [
+        0,
+        0,
+        20
+      ],
+      "fillDeg": 30,
+      "filamentId": "black"
+    },
+    {
+      "center": [
+        0,
+        0,
+        20
+      ],
+      "radiusMm": 3,
+      "erase": true
+    }
+  ]
 }

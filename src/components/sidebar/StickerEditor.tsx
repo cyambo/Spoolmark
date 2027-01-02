@@ -624,15 +624,15 @@ function QrWarning({ sticker, nozzleMm }: { sticker: Sticker; nozzleMm: number }
 
 /** Paint on the model where the sticker may print. */
 function AreaRow({ store, sticker }: { store: AppStore; sticker: Sticker }) {
-  const painting = store.areaPaint?.id === sticker.id
+  const painting = store.paintTool?.target === 'area' && store.paintTool.id === sticker.id
   return (
     <div className="mode-row">
       <button
         type="button"
         className={`chip ${painting ? 'on' : ''}`}
         aria-pressed={painting}
-        title="Brush on the model: the sticker only prints where you paint"
-        onClick={() => (painting ? store.stopAreaPaint() : store.startAreaPaint(sticker.id))}
+        title="Brush or fill on the model: the sticker only prints where you paint"
+        onClick={() => (painting ? store.stopPaint() : store.startAreaPaint(sticker.id))}
       >
         Paint area
       </button>

@@ -428,9 +428,9 @@ export default function App() {
         return
       }
     }
-    if (e.key === 'Escape' && store.areaPaint && !e.defaultPrevented) {
+    if (e.key === 'Escape' && store.paintTool && !e.defaultPrevented) {
       e.preventDefault()
-      store.stopAreaPaint()
+      store.stopPaint()
       return
     }
     if (e.key === 'Escape' && store.facePick) {
@@ -515,13 +515,15 @@ export default function App() {
   // Layer limit on mixes, as the export uses it (see mixLayers.ts).
   const build = buildDirectionForStore(store)
   const mixPrint = build.print
-  const unusedFilaments = useUnusedFilaments({
+  const unusedByStickers = useUnusedFilaments({
     stickers: store.stickers,
     geometry,
     filaments: store.filaments,
     objectFilament: resolveObjectFilament(store.filaments, store.baseFilamentId),
     print: mixPrint,
   })
+  // Paint on the model uses a filament as much as a sticker does.
+  const unusedFilaments = unusedByStickers.filter((id) => !store.paint.some((d) => !d.erase && d.filamentId === id))
   const bugReportHref = useBugReportHref(store, unusedFilaments.length, sidebars.collapsed)
   const asPrinted = useMemo(
     () => (printPreview ? { nozzleMm: store.nozzleMm, layerHeightMm: build.layerHeightMm } : null),
@@ -595,8 +597,10 @@ export default function App() {
         repositioning={!!store.repositionId}
         onDropSticker={store.dropSticker}
         onMoveSticker={store.beginRepositionSticker}
-        areaBrush={store.areaPaint}
-        onPaint={store.paintArea}
+        paintTool={store.paintTool}
+        modelPaint={store.paint}
+        onPaint={store.paintAt}
+        onPaintWheel={store.wheelPaint}
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
         onMoveWheel={store.scaleMove}

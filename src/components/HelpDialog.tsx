@@ -64,7 +64,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Shift+scroll'], what: 'Pan up / down' },
   { keys: [`${MOD}+Alt+scroll`], what: 'Turn the model left / right' },
   { keys: ['Shift+Alt+scroll'], what: 'Tilt the model up / down' },
-  { keys: ['Alt+scroll'], what: 'Resize the brush, or a sticker while moving it' },
+  { keys: ['Alt+scroll'], what: 'Resize the brush, or a sticker while moving it; the fill’s edge angle when filling' },
   { keys: ['Numpad 1', 'Numpad 3', 'Numpad 7'], what: 'Front / right / top view' },
   { keys: [`${MOD}+Numpad 1`, `${MOD}+Numpad 3`, `${MOD}+Numpad 7`], what: 'Back / left / bottom view' },
   { keys: ['Numpad 9'], what: 'Look from the opposite side' },
@@ -99,6 +99,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['addQr', 'Add QR code…'],
       ['addPattern', 'Add pattern…'],
       ['paintArea', 'Paint area…'],
+      ['paintModel', 'Paint model…'],
       ['stickerColor', 'Color…'],
       ['stickerSettings', 'Sticker settings…'],
       ['moveUp', 'Raise (in the print stack)'],
@@ -462,9 +463,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Paint area</strong> (in <strong>Settings</strong>, or the <strong>Stickers</strong>{' '}
-            menu) limits a sticker to where you brush on the model: drag to paint, switch to{' '}
-            <strong>Erase</strong> to take some back, and set the <strong>Brush radius</strong>. Drag
-            off the model to turn it. Only the painted part of the sticker prints;{' '}
+            menu) limits a sticker to where you paint on the model, with <strong>Brush</strong> or{' '}
+            <strong>Fill</strong> (see <strong>Paint model</strong> under Filaments for both); switch to{' '}
+            <strong>Erase</strong> to take some back. Only the painted part of the sticker prints;{' '}
             <strong>Clear area</strong> brings the whole sticker back. A duplicate or a new stamp
             starts without a painted area.
           </li>
@@ -883,6 +884,18 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>est.</strong> one estimated from the color. The object filament's square has a
             ring. Spoolmark needs at least two filaments, so with two loaded the{' '}
             <strong>×</strong> is off: add the replacement first, then remove the old one.
+          </li>
+          <li>
+            <strong>Paint model…</strong> (in the <strong>Filaments</strong> panel and menu) colors the
+            model itself, with no sticker. Pick a filament. With <strong>Brush</strong>, drag on the
+            model and set the <strong>Brush radius</strong>; drag off the model to turn it. With{' '}
+            <strong>Fill</strong>, the area a click would take is highlighted as you point: it spreads
+            until it meets an edge sharper than the <strong>Edge angle</strong>, like smart fill in a
+            slicer. <kbd>Alt</kbd>+scroll changes the angle (or the brush size) and the highlight
+            follows. <strong>Erase</strong> takes paint away,
+            <strong>Clear paint</strong> removes all of it, and each stroke or fill is one undo step. The
+            3MF carries it as the slicer's own color painting, each in one filament (not a mix), so you
+            can touch it up there. Opening a different model clears it.
           </li>
           <li>
             <strong>Not used</strong> on a filament means neither the model nor any sticker prints

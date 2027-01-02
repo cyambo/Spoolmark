@@ -568,6 +568,14 @@ export function AppMenu({
       items: [
         {
           kind: 'action',
+          label: 'Paint model…',
+          shortcut: shortcut('paintModel'),
+          command: 'paintModel',
+          disabled: !store.modelUrl || busy,
+          onSelect: () => store.startModelPaint(),
+        },
+        {
+          kind: 'action',
           label: 'Add filament…',
           shortcut: shortcut('addFilament'),
           command: 'addFilament',

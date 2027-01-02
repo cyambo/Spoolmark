@@ -5,7 +5,7 @@ import { clampLayerHeight } from '../lib/mixLayers'
 import { readProjectBytes } from '../lib/projectArchive'
 import { cleanProjectName } from '../lib/projectName'
 import type { SettingsBackup } from '../lib/settingsBackup'
-import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText, type StickerQr, type StickerPattern } from '../types'
+import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText, type StickerQr, type StickerPattern, type ModelDab, type PaintDab } from '../types'
 import type * as THREE from 'three'
 import {
   copyStickerName,
@@ -82,7 +82,8 @@ import {
   ungroup,
 } from '../lib/stickerGroups'
 import { normalizeSpin, upFrom, type Vec3 } from '../lib/printOrientation'
-import { withDab, DEFAULT_AREA_BRUSH_MM } from '../lib/paintArea'
+import { areaBrushAfterWheel, extendStroke, scaleDabs, withDab, DEFAULT_AREA_BRUSH_MM } from '../lib/paintArea'
+import { DEFAULT_FILL_ANGLE_DEG, fillAngleAfterWheel } from '../lib/surfaceFill'
 import { loadTile, redrawPatterns, renderPattern } from '../lib/patternImage'
 import { qrCellMm, qrMinModuleMm, qrSide, renderQr } from '../lib/qrSticker'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
@@ -164,6 +165,19 @@ export type { StampGrouping }
 
 const OPEN_MODEL_FIRST = 'Open a model first, then add the image'
 
+/** The brush or fill in use: on the selected sticker's painted area, or on the model's color. */
+export interface PaintTool {
+  target: 'area' | 'model'
+  /** The sticker whose area is painted. */
+  id?: string
+  mode: 'brush' | 'fill'
+  radiusMm: number
+  fillDeg: number
+  erase: boolean
+  /** Model paint: the filament. */
+  filamentId?: string
+}
+
 export function useAppStore() {
   const [slicerTarget, setSlicerTargetState] = useState<SlicerTarget>(() => loadSlicerTarget())
   /** Waiting for a click on the face that goes on the bed. */
@@ -190,7 +204,9 @@ export function useAppStore() {
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [placeMode, setPlaceMode] = useState(false)
   /** The area brush, while painting where a sticker may go. */
-  const [areaPaint, setAreaPaint] = useState<{ id: string; radiusMm: number; erase: boolean } | null>(null)
+  const [paintTool, setPaintTool] = useState<PaintTool | null>(null)
+  /** Color painted on the model. */
+  const [paint, setPaint] = useState<ModelDab[]>([])
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
@@ -367,8 +383,9 @@ export function useAppStore() {
       mixSublayers,
       printUp,
       printSpin,
+      paint,
     }),
-    [filaments, baseFilamentId, slicerTarget, printerChoice, setupChoice, nozzleMm, layerHeightMm, mixSublayers, printUp, printSpin],
+    [filaments, baseFilamentId, slicerTarget, printerChoice, setupChoice, nozzleMm, layerHeightMm, mixSublayers, printUp, printSpin, paint],
   )
   /** The settings as of the last render, or as undo / redo just set them. */
   const settingsRef = useRef<UndoSettings>(settings)
@@ -538,6 +555,7 @@ export function useAppStore() {
       setMixSublayers(next.mixSublayers)
       setPrintUpState(next.printUp)
       setPrintSpinState(next.printSpin)
+      setPaint(next.paint)
       setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
       dropStalePlacement(restored)
     },
@@ -1035,9 +1053,15 @@ export function useAppStore() {
       if (!Number.isFinite(factor) || Math.abs(factor - 1) < 1e-9) return
       modelScaleRef.current = scale
       setModelScaleState(scale)
-      pastRef.current = pastRef.current.map((e) => ({ ...e, stickers: scaleStickers(e.stickers, factor) }))
-      futureRef.current = futureRef.current.map((e) => ({ ...e, stickers: scaleStickers(e.stickers, factor) }))
+      const scaled = (e: HistoryEntry): HistoryEntry => ({
+        stickers: scaleStickers(e.stickers, factor),
+        settings: { ...e.settings, paint: scaleDabs(e.settings.paint, factor) },
+      })
+      pastRef.current = pastRef.current.map(scaled)
+      futureRef.current = futureRef.current.map(scaled)
       setStickersNow(scaleStickers(stickersRef.current, factor))
+      settingsRef.current = { ...settingsRef.current, paint: scaleDabs(settingsRef.current.paint, factor) }
+      setPaint(settingsRef.current.paint)
       // A sticker held for a move or a stamp run would land at the old size.
       clearPlacement()
       syncHistoryFlags()
@@ -1082,6 +1106,7 @@ export function useAppStore() {
         // A new model starts in its own orientation and size; a project's model keeps the project's.
         setPrintUpState(null)
         setPrintSpinState(0)
+        setPaint([])
         setProjectName(null)
         modelScaleRef.current = 1
         setModelScaleState(1)
@@ -1111,7 +1136,8 @@ export function useAppStore() {
         notify('Please choose an .stl, .obj or .3mf file')
         return
       }
-      if (modelUrl && stickersRef.current.length && !exampleOpenRef.current) {
+      const work = stickersRef.current.length || settingsRef.current.paint.length
+      if (modelUrl && work && !exampleOpenRef.current) {
         setPendingProjectFile(null)
         setPendingModelFile(file)
         return
@@ -1147,6 +1173,8 @@ export function useAppStore() {
     setNewProjectAsked(false)
     setPrintUpState(null)
     setPrintSpinState(0)
+    setPaint([])
+    setPaintTool(null)
     setProjectExtensions(undefined)
     setProjectName(null)
     projectFontsRef.current = []
@@ -1886,34 +1914,93 @@ export function useAppStore() {
     }
   }, [stickers])
 
+  /** Brush and fill settings stay as they were between uses. */
+  const toolDefaults = (cur: PaintTool | null) => ({
+    mode: cur?.mode ?? ('brush' as const),
+    radiusMm: cur?.radiusMm ?? DEFAULT_AREA_BRUSH_MM,
+    fillDeg: cur?.fillDeg ?? DEFAULT_FILL_ANGLE_DEG,
+    erase: false,
+    filamentId: cur?.filamentId,
+  })
+
   const startAreaPaint = useCallback((id: string) => {
-    setAreaPaint((cur) => ({ radiusMm: cur?.radiusMm ?? DEFAULT_AREA_BRUSH_MM, erase: false, id }))
-    setStatus('Drag on the model to paint where this sticker may go, Esc when done')
+    setPaintTool((cur) => ({ ...toolDefaults(cur), target: 'area', id }))
+    setStatus('Paint on the model where this sticker may go, Esc when done')
   }, [])
 
-  const stopAreaPaint = useCallback(() => setAreaPaint(null), [])
+  const startModelPaint = useCallback(() => {
+    clearPlacement()
+    setPaintTool((cur) => ({ ...toolDefaults(cur), target: 'model' }))
+    setStatus('Pick a filament and paint on the model, Esc when done')
+  }, [clearPlacement])
 
-  const setAreaBrush = useCallback((patch: { radiusMm?: number; erase?: boolean }) => {
-    setAreaPaint((cur) => (cur ? { ...cur, ...patch } : cur))
+  const stopPaint = useCallback(() => setPaintTool(null), [])
+
+  const updatePaintTool = useCallback(
+    (patch: Partial<Pick<PaintTool, 'mode' | 'radiusMm' | 'fillDeg' | 'erase' | 'filamentId'>>) => {
+      setPaintTool((cur) => (cur ? { ...cur, ...patch } : cur))
+    },
+    [],
+  )
+
+  /** Alt+scroll while painting: the fill's edge angle, or the brush's size. */
+  const wheelPaint = useCallback((deltaY: number) => {
+    setPaintTool((cur) => {
+      if (!cur) return cur
+      return cur.mode === 'fill'
+        ? { ...cur, fillDeg: fillAngleAfterWheel(cur.fillDeg, deltaY) }
+        : { ...cur, radiusMm: areaBrushAfterWheel(cur.radiusMm, deltaY) }
+    })
   }, [])
 
-  /** One dab of the brush; a whole stroke is one undo step. */
-  const paintArea = useCallback(
+  /** The tool as shown and painted with: scrolling leaves fractions behind. */
+  const toolInUse = useMemo(
+    () => paintTool && { ...paintTool, radiusMm: Math.round(paintTool.radiusMm * 10) / 10, fillDeg: Math.round(paintTool.fillDeg) },
+    [paintTool],
+  )
+
+  /** Replace the model's paint, as part of the current undo step. */
+  const setPaintNow = useCallback((next: ModelDab[]) => {
+    settingsRef.current = { ...settingsRef.current, paint: next }
+    futureRef.current = []
+    setPaint(next)
+  }, [])
+
+  /** The filament the model brush paints with: the one picked, else one that shows. */
+  const paintFilamentId =
+    filaments.find((f) => f.id === paintTool?.filamentId)?.id ??
+    (filaments.find((f) => f.id !== resolvedBaseFilamentId) ?? filaments[0])?.id
+
+  /** One dab of the brush, or one fill; a whole stroke is one undo step. */
+  const paintAt = useCallback(
     (center: [number, number, number], strokeStart: boolean) => {
-      if (!areaPaint) return
-      const sticker = stickersRef.current.find((s) => s.id === areaPaint.id)
-      if (!sticker || sticker.locked) return
-      // There is nothing to take away from until something is painted.
-      if (areaPaint.erase && !sticker.area?.length) return
-      const area = withDab(sticker.area ?? [], {
+      if (!paintTool) return
+      const stroke = <D extends PaintDab & { filamentId?: string }>(dabs: D[], dab: D, start: boolean) =>
+        start ? withDab(dabs, dab) : extendStroke(dabs, dab)
+      const step = {
         center,
-        radiusMm: areaPaint.radiusMm,
-        ...(areaPaint.erase ? { erase: true } : {}),
-      })
+        ...(paintTool.mode === 'fill'
+          ? { fillDeg: Math.round(paintTool.fillDeg) }
+          : { radiusMm: Math.round(paintTool.radiusMm * 10) / 10 }),
+        ...(paintTool.erase ? { erase: true } : {}),
+      }
+      if (paintTool.target === 'model') {
+        const cur = settingsRef.current.paint
+        // There is nothing to take away from until something is painted.
+        if (paintTool.erase && !cur.length) return
+        const next = stroke(cur, paintTool.erase ? step : { ...step, filamentId: paintFilamentId }, strokeStart)
+        if (strokeStart) checkpointHistory()
+        if (next) setPaintNow(next)
+        return
+      }
+      const sticker = stickersRef.current.find((s) => s.id === paintTool.id)
+      if (!sticker || sticker.locked) return
+      if (paintTool.erase && !sticker.area?.length) return
+      const area = stroke<PaintDab>(sticker.area ?? [], step, strokeStart)
       if (strokeStart) checkpointHistory()
       if (area) updateSticker(sticker.id, { area })
     },
-    [areaPaint, checkpointHistory, updateSticker],
+    [paintTool, paintFilamentId, checkpointHistory, setPaintNow, updateSticker],
   )
 
   const clearPaintedArea = useCallback(
@@ -1923,6 +2010,13 @@ export function useAppStore() {
     },
     [updateSticker],
   )
+
+  const clearModelPaint = useCallback(() => {
+    if (!settingsRef.current.paint.length) return
+    checkpointHistory()
+    setPaintNow([])
+    setStatus('Model paint cleared')
+  }, [checkpointHistory, setPaintNow])
 
   /** An added image opens the color pick first (Choose colors). */
   const beginPlaceImageFile = useCallback(async (file: File) => {
@@ -2127,6 +2221,7 @@ export function useAppStore() {
       modelDataUrl,
       printUp,
       ...(printSpin ? { printSpin } : {}),
+      ...(paint.length ? { paint } : {}),
       ...(modelScale !== 1 ? { modelScale } : {}),
       layerHeightMm,
       mixSublayers,
@@ -2146,6 +2241,7 @@ export function useAppStore() {
     modelDataUrl,
     printUp,
     printSpin,
+    paint,
   ])
 
   /**
@@ -2195,6 +2291,8 @@ export function useAppStore() {
       setModelKind(nextKind)
       setPrintUpState(project.printUp ?? null)
       setPrintSpinState(project.printSpin ?? 0)
+      setPaint(project.paint ?? [])
+      setPaintTool(null)
       // Older projects have no layer settings: keep the ones in use.
       if (project.layerHeightMm != null) setLayerHeightState(clampLayerHeight(project.layerHeightMm))
       if (project.mixSublayers != null) setMixSublayers(project.mixSublayers)
@@ -2354,12 +2452,19 @@ export function useAppStore() {
     selectedSticker,
     placeMode,
     // Painting ends by itself when its sticker stops being the selected one.
-    areaPaint: areaPaint && areaPaint.id === selectedStickerId && !placeMode ? areaPaint : null,
+    paintTool:
+      paintTool && !placeMode && (paintTool.target === 'model' ? !!modelUrl : paintTool.id === selectedStickerId)
+        ? { ...toolInUse!, filamentId: paintFilamentId }
+        : null,
+    paint,
     startAreaPaint,
-    stopAreaPaint,
-    setAreaBrush,
-    paintArea,
+    startModelPaint,
+    stopPaint,
+    updatePaintTool,
+    wheelPaint,
+    paintAt,
     clearPaintedArea,
+    clearModelPaint,
     beginPlaceQrSticker,
     updateStickerQr,
     beginPlacePatternSticker,

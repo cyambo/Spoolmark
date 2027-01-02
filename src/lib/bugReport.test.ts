@@ -39,6 +39,7 @@ assert.match(
   bugReportDiagnostics({ ...info, qrStickerCount: 1, patternStickerCount: 2, paintedStickerCount: 3 }),
   /QR code stickers: 1\nPattern stickers: 2\nStickers with a painted area: 3/,
 )
+assert.match(bugReportDiagnostics({ ...info, modelPaintSteps: 4 }), /Model paint steps: 4/)
 assert.doesNotMatch(diag, /Project fonts/)
 assert.doesNotMatch(diag, /Model rotation/)
 assert.match(bugReportDiagnostics({ ...info, printSpin: 90 }), /Model rotation: 90°/)

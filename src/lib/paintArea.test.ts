@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { areaKey, areaTest, withDab } from './paintArea'
+import { areaKey, areaTest, withDab, extendStroke } from './paintArea'
 import type { PaintDab } from '../types'
 
 const dabs: PaintDab[] = [
@@ -23,5 +23,10 @@ assert.equal(withDab(dabs, { center: [2.1, 0, 0], radiusMm: 1 })!.length, 4)
 assert.equal(areaKey(undefined), '')
 assert.notEqual(areaKey(dabs), areaKey(dabs.slice(0, 2)))
 assert.equal(areaKey(dabs), areaKey(structuredClone(dabs)))
+
+// A fast drag is filled in; a jump across the model isn't joined.
+const from = { center: [0, 0, 0] as [number, number, number], radiusMm: 2 }
+assert.equal(extendStroke([from], { center: [5, 0, 0], radiusMm: 2 })!.length, 6)
+assert.equal(extendStroke([from], { center: [50, 0, 0], radiusMm: 2 })!.length, 2)
 
 console.log('paintArea tests passed')

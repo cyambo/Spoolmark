@@ -90,6 +90,79 @@
     "mixSublayers": {
       "type": "boolean"
     },
+    "paint": {
+      "type": "array",
+      "description": "Color painted on the model. Format 1.5.",
+      "items": {
+        "type": "object",
+        "required": [
+          "center"
+        ],
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "radiusMm"
+                ],
+                "properties": {
+                  "radiusMm": {}
+                }
+              },
+              {
+                "required": [
+                  "fillDeg"
+                ],
+                "properties": {
+                  "fillDeg": {}
+                }
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "filamentId"
+                ],
+                "properties": {
+                  "filamentId": {}
+                }
+              },
+              {
+                "required": [
+                  "erase"
+                ],
+                "properties": {
+                  "erase": {}
+                }
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "center": {
+            "$ref": "#/$defs/vec3"
+          },
+          "radiusMm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "fillDeg": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "erase": {
+            "const": true
+          },
+          "filamentId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "extensions": {
       "$ref": "#/$defs/extensions"
     }
@@ -586,8 +659,7 @@
           "items": {
             "type": "object",
             "required": [
-              "center",
-              "radiusMm"
+              "center"
             ],
             "properties": {
               "center": {
@@ -597,10 +669,33 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "fillDeg": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 90
+              },
               "erase": {
                 "const": true
               }
-            }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "radiusMm"
+                ],
+                "properties": {
+                  "radiusMm": {}
+                }
+              },
+              {
+                "required": [
+                  "fillDeg"
+                ],
+                "properties": {
+                  "fillDeg": {}
+                }
+              }
+            ]
           }
         }
       }
@@ -1311,6 +1406,7 @@
               "enum": [
                 "center",
                 "radiusMm",
+                "fillDeg",
                 "erase"
               ]
             }
@@ -1337,6 +1433,7 @@
           "modelScale",
           "layerHeightMm",
           "mixSublayers",
+          "paint",
           "extensions"
         ]
       },
@@ -1370,6 +1467,21 @@
               "fontFile": {
                 "$ref": "#/$defs/fileRefFields1_0"
               }
+            }
+          }
+        },
+        "paint": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "center",
+                "radiusMm",
+                "fillDeg",
+                "erase",
+                "filamentId"
+              ]
             }
           }
         }

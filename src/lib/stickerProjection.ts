@@ -725,7 +725,11 @@ export function projectStickerFieldCached(
   }
   // The unpainted field is cached on its own, so each dab only has to re-mask it.
   const field = sticker.area?.length
-    ? limitToArea(projectStickerFieldCached(geometry, { ...sticker, area: undefined }, gridOverride), sticker.area)
+    ? limitToArea(
+        projectStickerFieldCached(geometry, { ...sticker, area: undefined }, gridOverride),
+        geometry,
+        sticker.area,
+      )
     : projectStickerField(geometry, sticker, gridW, gridH)
   entries.push({ key, field })
   if (entries.length > FIELD_CACHE_SIZE) entries.shift()
@@ -737,9 +741,12 @@ export function projectStickerFieldCached(
  * built from the field (preview, print check, exports) then stops at the
  * area's edge, as it does at a rim.
  */
-function limitToArea(field: ProjectionField, area: PaintDab[] | undefined): ProjectionField {
-  if (!area?.length) return field
-  const inArea = areaTest(area)
+function limitToArea(
+  field: ProjectionField,
+  geometry: THREE.BufferGeometry,
+  area: PaintDab[],
+): ProjectionField {
+  const inArea = areaTest(area, area.some((d) => d.fillDeg !== undefined) ? ensureBoundsTree(geometry) : undefined)
   const hits = field.hits.map((h) => (h && inArea(h.point.x, h.point.y, h.point.z) ? h : null))
   return { ...field, hits }
 }

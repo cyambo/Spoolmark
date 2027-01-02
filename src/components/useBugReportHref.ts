@@ -29,6 +29,7 @@ export function useBugReportHref(
     qrStickerCount: store.stickers.filter((s) => s.qr).length,
     patternStickerCount: store.stickers.filter((s) => s.pattern).length,
     paintedStickerCount: store.stickers.filter((s) => s.area?.length).length,
+    modelPaintSteps: store.paint.length,
     reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,
     filamentCount: store.filaments.length,
     unusedFilamentCount,

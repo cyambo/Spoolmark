@@ -219,6 +219,16 @@ export function FilamentsPanel({
 }) {
   return (
     <Panel title="Filaments" help="filament" onHelp={onHelp}>
+      <button
+        type="button"
+        className={`chip ${store.paintTool?.target === 'model' ? 'on' : ''}`}
+        aria-pressed={store.paintTool?.target === 'model'}
+        disabled={!store.modelUrl}
+        title="Brush or fill filament colors onto the model itself"
+        onClick={() => (store.paintTool?.target === 'model' ? store.stopPaint() : store.startModelPaint())}
+      >
+        Paint model…
+      </button>
       <FilamentSettings
         setupNote
         store={store}
