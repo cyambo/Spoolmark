@@ -253,7 +253,6 @@ export function useAppStore() {
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
-  /** Text and font of the text sticker being placed, or null for an image. */
   /** What the sticker being placed starts with; state too, for the hover preview. */
   const pendingFieldsRef = useRef<Partial<Sticker>>({})
   const [pendingFields, setPendingFields] = useState<Partial<Sticker>>({})
