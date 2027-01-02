@@ -53,6 +53,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Large **Wrap** stickers that go round a part are placed several times faster. [#308]
+- A project file with two stickers of one id opens with both editable on their own. [#308]
 - A model file that can't be read no longer replaces the open model, or the session autosave keeps. [#296]
 - Model errors, mesh repair notes, what a 3MF import left out, and failed settings restores now show over the 3D view, not only in **Show logs…**.
 - A mix's percentages always add up to 100.

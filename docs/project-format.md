@@ -366,7 +366,7 @@ rounded.
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `id` | string | required | |
+| `id` | string | required | A repeated or empty id is replaced with a new random one. |
 | `name` | string | `Sticker <n>` | |
 | `imageFile` | file ref | required | The image. Text stickers store their rendered image here too, so a tool without the font can still show them. |
 | `position` | `[x, y, z]` | required | See [Coordinates and placement](#coordinates-and-placement). |

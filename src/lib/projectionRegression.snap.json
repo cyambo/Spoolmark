@@ -1270,13 +1270,13 @@
   ]
  },
  "brain#2 8mm 1.2mm-cells wrap wrap50": {
-  "hits": 54,
-  "solid": 29,
-  "tris": 204,
+  "hits": 56,
+  "solid": 32,
+  "tris": 212,
   "centroid": [
-   12.12,
-   -24.84,
-   19.82
+   12.23,
+   -24.25,
+   20.08
   ]
  },
  "brain#2 25mm 0.4mm-cells project wrap110": {

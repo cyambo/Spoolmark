@@ -410,11 +410,14 @@ export function wrapGrid(
     const across = walkGrid(graph, start, xs, ys, 'y', front, rim, overHole)
     for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
   }
-  if (tornShare(out, xs, ys) > TORN_LIMIT) {
-    // Only where it holds more of the picture together: a sheet that met
+  const whole = wholeCells(out, xs, ys)
+  // Growing costs far more than walking, and hardly ever wins where most of
+  // the walked sheet is already whole (a cylinder's ends, a few small tears).
+  if (whole < REGROW_BELOW * (xs.length - 1) * (ys.length - 1) && tornShare(out, xs, ys) > TORN_LIMIT) {
+    // Used only where it holds more of the picture together: a sheet that met
     // rims and folds from every side can end up smaller than the walked one.
     const grown = regrow(bvh, graph, start, xs, ys, front, rim)
-    if (wholeCells(grown, xs, ys) > REGROW_GAIN * wholeCells(out, xs, ys)) return grown
+    if (wholeCells(grown, xs, ys) > REGROW_GAIN * whole) return grown
   }
   snapToRims(graph, out, overHole, xs, ys)
   return out
@@ -429,6 +432,7 @@ const TORN_RATIO = 1.6
 export const TORN_LIMIT = 0.02
 /** How many times more whole cells the regrown sheet needs to be used. */
 const REGROW_GAIN = 1.15
+const REGROW_BELOW = 0.75
 /** Evening passes over a regrown sheet. */
 const EVEN_PASSES = 6
 
@@ -847,6 +851,9 @@ export function wrapLayout(
             if (Math.abs(other.gx - cell.gx) <= nearCells && Math.abs(other.gy - cell.gy) <= nearCells) {
               continue
             }
+            // Under the layer this cell already has, neither answer below
+            // changes anything, and walking to find it out is the slow part.
+            if (layers[other.index] < layer) continue
             if (other.n.dot(cell.n) < 0.5) continue
             if (other.c.distanceToSquared(cell.c) > radius * radius) continue
             if (!turnsRound(other, cell)) {
