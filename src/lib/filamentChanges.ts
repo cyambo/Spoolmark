@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { FilamentMix } from '../types'
+import type { PaintedMesh } from './modelPaint'
 import { PRINT_ALPHA_MIN } from './limits'
 import { clampLayerHeight } from './mixLayers'
 import { isInsetSticker, stickerMatchThicknessMm } from './stickerFrame'
@@ -65,6 +66,45 @@ export function stickerPrintSpans(layer: ResolvedStackLayer, up: readonly number
     const b = z + cos * hi
     const side = halfCell * Math.sqrt(Math.max(0, 1 - cos * cos))
     out.push({ zMin: Math.min(a, b) - side, zMax: Math.max(a, b) + side, mix })
+  }
+  return out
+}
+
+/**
+ * The painted triangles of the model as spans along `up`, each in its own
+ * filament. The color is the surface's own, so a face is taken one layer deep
+ * into the model: a flat top paints its top layer.
+ */
+export function paintPrintSpans(
+  mesh: PaintedMesh,
+  filaments: readonly { id: string; color: string }[],
+  up: readonly number[],
+  layerHeightMm: number,
+): PrintSpan[] {
+  const h = clampLayerHeight(layerHeightMm)
+  const mixes = new Map<string, FilamentMix>(
+    filaments.map((f, filamentIndex) => [
+      f.id,
+      { id: `paint:${f.id}`, color: f.color, apparentColor: f.color, components: [{ filamentIndex, ratio: 1 }], isPure: true },
+    ]),
+  )
+  const out: PrintSpan[] = []
+  const p = mesh.positions
+  for (let t = 0; t < mesh.colors.length; t++) {
+    const mix = mixes.get(mesh.colors[t] ?? '')
+    if (!mix) continue
+    const [a, b, c] = [mesh.indices[t * 3]! * 3, mesh.indices[t * 3 + 1]! * 3, mesh.indices[t * 3 + 2]! * 3]
+    const heights = [a, b, c].map((v) => p[v]! * up[0]! + p[v + 1]! * up[1]! + p[v + 2]! * up[2]!)
+    // How far the face looks up (+1) or down (−1).
+    const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!
+    const vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+    const cos = (nx * up[0]! + ny * up[1]! + nz * up[2]!) / (Math.hypot(nx, ny, nz) || 1)
+    out.push({
+      zMin: Math.min(...heights) - Math.max(0, cos) * h,
+      zMax: Math.max(...heights) + Math.max(0, -cos) * h,
+      mix,
+    })
   }
   return out
 }

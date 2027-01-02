@@ -1135,6 +1135,8 @@ test('sidebars hide, stay hidden after a reload, and their dialogs still show', 
 test('a model file that cannot be read leaves the open one, and says why', async ({ page }) => {
   await openApp(page)
   await loadModel(page)
+  // The Benchy's repair note comes once its mesh is read: after that it can't replace the message below.
+  await expect(page.getByRole('alert')).toContainText('Model repaired')
   await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles({
     name: 'download.stl',
     mimeType: 'model/stl',

@@ -1101,12 +1101,12 @@ export function useAppStore() {
       modelScaleRef.current = scale
       setModelScaleState(scale)
       const scaled = (e: HistoryEntry): HistoryEntry => ({
-        stickers: scaleStickers(e.stickers, factor),
+        stickers: redrawPatterns(e.stickers, scaleStickers(e.stickers, factor)),
         settings: { ...e.settings, paint: scaleDabs(e.settings.paint, factor) },
       })
       pastRef.current = pastRef.current.map(scaled)
       futureRef.current = futureRef.current.map(scaled)
-      setStickersNow(scaleStickers(stickersRef.current, factor))
+      setStickersNow(redrawPatterns(stickersRef.current, scaleStickers(stickersRef.current, factor)))
       settingsRef.current = { ...settingsRef.current, paint: scaleDabs(settingsRef.current.paint, factor) }
       setPaint(settingsRef.current.paint)
       // A sticker held for a move or a stamp run would land at the old size.
@@ -1143,11 +1143,12 @@ export function useAppStore() {
       // is uploaded ("re-upload model"): keep them for that first upload.
       // Swapping one loaded model for another starts over.
       const kept = modelUrl ? [] : stickersRef.current
+      const keepWork = !modelUrl && (kept.length > 0 || settingsRef.current.paint.length > 0)
       setModelUrl(url)
       setModelName(file.name)
       setModelKind(kind)
       setModelDataUrl(dataUrl)
-      if (kept.length) {
+      if (keepWork) {
         syncHistoryFlags()
       } else {
         // A new model starts in its own orientation and size; a project's model keeps the project's.
@@ -1998,10 +1999,11 @@ export function useAppStore() {
   const updateStickerQr = useCallback(
     (id: string, qr: StickerQr) => {
       const imageDataUrl = renderQr(qr)
-      commitStickers((prev) => applyStickerPatch(prev, id, { qr, imageDataUrl }))
+      const targets = targetsOf(id)
+      commitStickers((prev) => applyStickerPatch(prev, id, { qr, imageDataUrl }, targets))
       setStatus('QR code redrawn')
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   const beginPlacePatternSticker = useCallback(
@@ -2023,10 +2025,11 @@ export function useAppStore() {
   const updateStickerPattern = useCallback(
     async (id: string, pattern: StickerPattern) => {
       if (pattern.tileDataUrl) await loadTile(pattern.tileDataUrl)
-      commitStickers((prev) => applyStickerPatch(prev, id, { pattern }))
+      const targets = targetsOf(id)
+      commitStickers((prev) => applyStickerPatch(prev, id, { pattern }, targets))
       setStatus('Pattern redrawn')
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   // Pictures that repeat are read as soon as a sticker uses one, so resizing it can redraw at once.

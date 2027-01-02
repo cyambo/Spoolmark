@@ -56,7 +56,7 @@ type Result = {
 /**
  * Suggest filaments: the spools from My filaments that print the project's
  * stickers closest to their images, with the object filament (and any a
- * sticker is set to) kept. Mounted only while open.
+ * sticker is set to, or the model is painted with) kept. Mounted only while open.
  */
 export function SuggestFilamentsDialog({
   store,
@@ -78,7 +78,10 @@ export function SuggestFilamentsDialog({
   }, [])
 
   const solidIds = new Set(store.stickers.map((s) => s.solidFilamentId))
-  const keep = store.filaments.filter((f) => f.id === objectFilament?.id || solidIds.has(f.id))
+  const paintIds = new Set(store.paint.map((d) => d.filamentId))
+  const keep = store.filaments.filter(
+    (f) => f.id === objectFilament?.id || solidIds.has(f.id) || paintIds.has(f.id),
+  )
   const capacity = Math.max(MIN_FILAMENTS, Math.min(MAX_FILAMENTS, store.filamentCapacity))
   const lowest = Math.max(MIN_FILAMENTS, keep.length)
   const highest = Math.max(lowest, capacity, store.filaments.length)

@@ -26,6 +26,16 @@ test('adds a QR code and a pattern, warns about small squares and paints an area
   await clickModel(page)
   await page.keyboard.press('Escape')
 
+  // A resized pattern is drawn again, so its tile keeps its size.
+  const pattern = () =>
+    page.evaluate(() => {
+      const api = (globalThis as unknown as { __spoolmark: { getStickers(): { imageDataUrl: string }[] } }).__spoolmark
+      return api.getStickers()[1]!.imageDataUrl
+    })
+  const drawn = await pattern()
+  await page.keyboard.press(']')
+  await expect.poll(pattern).not.toBe(drawn)
+
   await page.keyboard.press('d')
   await expect(page.getByText('Nothing painted: the whole sticker prints.')).toBeVisible()
   await clickModel(page)

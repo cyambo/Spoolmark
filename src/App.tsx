@@ -588,8 +588,12 @@ export default function App() {
     [store, placeImage],
   )
 
-  // The tour points into both sidebars, so they show while it runs.
-  const collapsed = tourOpen ? SIDEBARS_SHOWN : sidebars.collapsed
+  // The tour points into both sidebars, so they show while it runs. The brush
+  // and placing controls are in the right one, so it shows while they're needed.
+  const needsRight = !!store.paintTool || store.placeMode
+  const collapsed = tourOpen
+    ? SIDEBARS_SHOWN
+    : { left: sidebars.collapsed.left, right: sidebars.collapsed.right && !needsRight }
 
   return (
     <div

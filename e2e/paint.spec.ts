@@ -52,3 +52,19 @@ test('fills and brushes color onto the model, undoes it and exports it', async (
   expect(strFromU8(glb.bytes.subarray(0, 4000))).toContain('COLOR_0')
   expect(errors).toEqual([])
 })
+
+test('paint alone counts as work: its panel shows and color changes are counted', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  // The brush is in the right sidebar, so painting brings a hidden one back.
+  await page.keyboard.press('2')
+  await page.keyboard.press('k')
+  await expect(page.getByRole('button', { name: 'Clear paint' })).toBeVisible()
+  await clickModel(page, 0.5, 0.5)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Show right sidebar' })).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.getByTestId('change-estimate')).toContainText(/About \d+ changes?/)
+  expect(errors).toEqual([])
+})

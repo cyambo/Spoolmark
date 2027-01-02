@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import * as THREE from 'three'
 import { areaKey, areaTest, withDab, extendStroke } from './paintArea'
-import type { PaintDab } from '../types'
+import { projectStickerFieldCached } from './stickerProjection'
+import type { PaintDab, Sticker } from '../types'
 
 const dabs: PaintDab[] = [
   { center: [0, 0, 0], radiusMm: 5 },
@@ -28,5 +30,30 @@ assert.equal(areaKey(dabs), areaKey(structuredClone(dabs)))
 const from = { center: [0, 0, 0] as [number, number, number], radiusMm: 2 }
 assert.equal(extendStroke([from], { center: [5, 0, 0], radiusMm: 2 })!.length, 6)
 assert.equal(extendStroke([from], { center: [50, 0, 0], radiusMm: 2 })!.length, 2)
+
+// A painted area cuts the projection itself, which the preview, the print
+// check and the exports all read.
+{
+  const plate = new THREE.BoxGeometry(40, 40, 4, 40, 40, 1)
+  const sticker = {
+    id: 's',
+    position: [0, 0, 2],
+    normal: [0, 0, 1],
+    rotation: 0,
+    width: 20,
+    height: 20,
+    mode: 'inset',
+    raiseMm: 0.4,
+    cellMm: 1,
+  } as unknown as Sticker
+  const hits = (s: Sticker) => projectStickerFieldCached(plate, s).hits.flatMap((h) => h ?? [])
+  const whole = hits(sticker)
+  const area: PaintDab[] = [{ center: [-5, 0, 2], radiusMm: 4 }]
+  const limited = hits({ ...sticker, area })
+  assert.ok(limited.length > 0 && limited.length < whole.length)
+  assert.ok(limited.every((h) => h.point.distanceTo(new THREE.Vector3(-5, 0, 2)) <= 4 + 1e-6))
+  // The unpainted field is cached apart and is not cut.
+  assert.equal(hits(sticker).length, whole.length)
+}
 
 console.log('paintArea tests passed')

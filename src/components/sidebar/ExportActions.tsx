@@ -53,6 +53,7 @@ export function ExportActions({
     objectFilament,
     layerHeightMm: store.layerHeightMm,
     build,
+    paint: store.paint,
   })
 
   const defaultName = `${modelBaseName(store.modelName, 'model')}-stickers`

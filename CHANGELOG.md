@@ -6,23 +6,23 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6.
-- **View › Wireframe** (W) shows the model as its edges.
-- Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them.
+- **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]
+- **View › Wireframe** (W) shows the model as its edges. [#303]
+- Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them. [#301]
 - A project keeps your view of the model (turn, position and zoom) and opens that way. The mug demo opens facing its stickers. [#304]
 - **Choose colors** marks a setting **Shapes lost** when different colors of the image would print as one, and picks one that keeps them. [#304]
 - On laptop screens the selected sticker's bar takes two lines instead of three, and steps aside while **Color** or **Settings** is open. [#304]
 - Mix names and the message beside them are no longer cut off in the **Color** panel. [#304]
-- **Group** any stickers, whatever their images, and change one member on its own from the list under the group's row. This replaces **Group with copies**; **Select copies** picks stickers that share an image. Members of a group now keep their own settings.
-- **Align** the selected stickers (left, center, right, top, middle, bottom) or space them evenly.
-- The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface.
+- **Group** any stickers, whatever their images, and change one member on its own from the list under the group's row. This replaces **Group with copies**; **Select copies** picks stickers that share an image. Members of a group now keep their own settings. [#301]
+- **Align** the selected stickers (left, center, right, top, middle, bottom) or space them evenly. [#301]
+- The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface. [#300]
 - **Add QR code…** makes a QR code sticker, with a print check warning when its squares are too small to print. [#302]
 - **Add pattern…** makes repeating patterns and textures from built-in designs or your own image. [#302]
 - **Paint model…** colors the model itself with your filaments, by brush or by **Fill** up to sharp edges. The 3MF carries it as the slicer's own color painting. [#302]
 - **Paint area** limits a sticker to where you brush or fill on the model. [#302]
 - Text stickers have **Align**, **Letter spacing** and **Outline**. Project files are now format 1.5. [#302]
 - **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**. [#297]
-- The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1).
+- The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1). [#296]
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]
 - **Show logs…** in the **Help** menu lists every status message since you opened Spoolmark, and replaces **System…**. [#293]
 - **View › Standard** (F) shows which view is on when neither Full color nor Print preview is, and goes back to it. [#286]
@@ -46,7 +46,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
-- A model file that can't be read no longer replaces the open model, or the session autosave keeps.
+- A model file that can't be read no longer replaces the open model, or the session autosave keeps. [#296]
 - Model errors, mesh repair notes, what a 3MF import left out, and failed settings restores now show over the 3D view, not only in **Show logs…**.
 - A mix's percentages always add up to 100.
 - "Open a model first" goes away once a model is open.
@@ -54,7 +54,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Changed
 
-- Every button is now a pill, with text the same size.
+- Every button is now a pill, with text the same size. [#298]
 - The 3D view redraws only when something changes, so an idle window no longer keeps the processor busy. [#289]
 - The **View** menu is now right after **Edit**, before **Stickers**.
 - New stickers are **Flush** instead of **On top**. Saved projects keep each sticker's setting. [#280]
@@ -390,4 +390,10 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#289]: https://github.com/cyambo/Spoolmark/pull/289
 [#291]: https://github.com/cyambo/Spoolmark/pull/291
 [#297]: https://github.com/cyambo/Spoolmark/pull/297
+[#296]: https://github.com/cyambo/Spoolmark/pull/296
+[#298]: https://github.com/cyambo/Spoolmark/pull/298
+[#300]: https://github.com/cyambo/Spoolmark/pull/300
+[#301]: https://github.com/cyambo/Spoolmark/pull/301
 [#302]: https://github.com/cyambo/Spoolmark/pull/302
+[#303]: https://github.com/cyambo/Spoolmark/pull/303
+[#304]: https://github.com/cyambo/Spoolmark/pull/304

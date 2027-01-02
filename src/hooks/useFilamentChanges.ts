@@ -1,11 +1,14 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { BufferGeometry } from 'three'
-import type { Filament, Sticker } from '../types'
+import type { Filament, ModelDab, Sticker } from '../types'
+import { livePaint, paintMesh } from '../lib/modelPaint'
+import { areaKey } from '../lib/paintArea'
 import { afterInputSettles } from '../lib/inputSettle'
 import { mixPrintKey } from '../lib/mixLayers'
 import {
   estimateFilamentChanges,
   extentAlong,
+  paintPrintSpans,
   stickerPrintSpans,
   type FilamentChangeEstimate,
   type PrintSpan,
@@ -25,6 +28,8 @@ type Options = {
   objectFilament: Filament | null
   layerHeightMm: number
   build: BuildDirection
+  /** Color painted on the model. */
+  paint?: readonly ModelDab[]
 }
 
 /**
@@ -49,6 +54,12 @@ export async function computeFilamentChanges(options: Options): Promise<Filament
       // A sticker that can't resolve is left out, as the export reports it.
     }
   }
+  const painted = livePaint(options.paint, filaments)
+  if (painted.length) {
+    for (const span of paintPrintSpans(paintMesh(geometry, painted), filaments, build.up, options.layerHeightMm)) {
+      spans.push(span)
+    }
+  }
   return estimateFilamentChanges({
     modelRange: extentAlong(geometry, build.up),
     spans,
@@ -64,7 +75,7 @@ export async function computeFilamentChanges(options: Options): Promise<Filament
  * Null until a model is loaded and the first result is in.
  */
 export function useFilamentChanges(options: Omit<Options, 'geometry'> & { geometry: BufferGeometry | null }): FilamentChangeEstimate | null {
-  const { stickers, geometry, filaments, objectFilament, layerHeightMm, build } = options
+  const { stickers, geometry, filaments, objectFilament, layerHeightMm, build, paint } = options
   const key = geometry
     ? [
         layerHeightMm,
@@ -74,6 +85,7 @@ export function useFilamentChanges(options: Omit<Options, 'geometry'> & { geomet
         filamentRequestKey(filaments, objectFilament),
         // The last sticker's key covers every sticker's print settings.
         stickers.length ? stackRequestKey(stickers, stickers[stickers.length - 1]!.id, geometry) : 'none',
+        areaKey(paint),
       ].join('::')
     : null
   const [result, setResult] = useState<{ key: string; value: FilamentChangeEstimate } | null>(null)
