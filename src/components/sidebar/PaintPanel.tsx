@@ -1,10 +1,20 @@
+import { useState } from 'react'
 import type { AppStore } from '../../hooks/useAppStore'
 import { AREA_BRUSH_MAX_MM, AREA_BRUSH_MIN_MM } from '../../lib/paintArea'
 import { FILL_ANGLE_MAX_DEG, FILL_ANGLE_MIN_DEG } from '../../lib/surfaceFill'
-import { SliderField } from './ui'
+import {
+  DEFAULT_MODEL_PATTERN_MM,
+  MODEL_PATTERNS,
+  MODEL_PATTERN_MAX_MM,
+  MODEL_PATTERN_MIN_MM,
+  type ModelPatternKind,
+} from '../../lib/modelPattern'
+import { CommitNumber, SliderField } from './ui'
 
 /** Brush and fill, for the model's color or for where the selected sticker may print. */
 export function PaintPanel({ store }: { store: AppStore }) {
+  const [patternKind, setPatternKind] = useState<ModelPatternKind>('stripes')
+  const [patternMm, setPatternMm] = useState(DEFAULT_MODEL_PATTERN_MM)
   const tool = store.paintTool
   const sticker = store.selectedSticker
   if (!tool || (tool.target === 'area' && !sticker)) return null
@@ -76,6 +86,37 @@ export function PaintPanel({ store }: { store: AppStore }) {
         {chip(!tool.erase, 'Paint', () => store.updatePaintTool({ erase: false }))}
         {chip(tool.erase, 'Erase', () => store.updatePaintTool({ erase: true }))}
       </div>
+      {model && (
+        <div className="row-wrap" role="group" aria-label="Pattern over the whole model">
+          <select
+            className="select-input"
+            aria-label="Pattern"
+            value={patternKind}
+            onChange={(e) => setPatternKind(e.target.value as ModelPatternKind)}
+          >
+            {MODEL_PATTERNS.map((p) => (
+              <option key={p.kind} value={p.kind}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <label className="inline-label">
+            Repeat (mm)
+            <CommitNumber
+              label="Repeat (mm)"
+              value={patternMm}
+              onCommit={(v) => setPatternMm(Math.min(MODEL_PATTERN_MAX_MM, Math.max(MODEL_PATTERN_MIN_MM, v)))}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => store.coverWithPattern({ kind: patternKind, sizeMm: patternMm })}
+          >
+            Cover model
+          </button>
+        </div>
+      )}
       <div className="inline-label">
         <button
           type="button"

@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Paint model** can cover the whole model in stripes, checks, dots or camo.
 - Each color of a sticker can stand at its own **Height**, or be set to **Skip** so the model shows there.
 - The color change time estimate and **Seconds per change** are back, in the Export window and under the sticker list.
 - **Layer preview** and **Measure** in the View menu, and the color change count under the sticker list.

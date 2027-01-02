@@ -124,6 +124,14 @@
                 "properties": {
                   "loopEdge": {}
                 }
+              },
+              {
+                "required": [
+                  "pattern"
+                ],
+                "properties": {
+                  "pattern": {}
+                }
               }
             ]
           },
@@ -176,6 +184,30 @@
           "filamentId": {
             "type": "string",
             "minLength": 1
+          },
+          "pattern": {
+            "type": "object",
+            "required": [
+              "kind",
+              "sizeMm"
+            ],
+            "additionalProperties": false,
+            "description": "A pattern over the whole model. Format 1.7.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "stripes",
+                  "checker",
+                  "dots",
+                  "camo"
+                ]
+              },
+              "sizeMm": {
+                "type": "number",
+                "minimum": 2,
+                "maximum": 100
+              }
+            }
           }
         }
       }
@@ -2061,7 +2093,8 @@
                 "fillDeg",
                 "loopEdge",
                 "erase",
-                "filamentId"
+                "filamentId",
+                "pattern"
               ]
             }
           }

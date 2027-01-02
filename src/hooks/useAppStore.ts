@@ -1,3 +1,4 @@
+import type { ModelPattern } from '../lib/modelPattern'
 import { withColorHeight } from '../lib/colorHeights'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { sameView, type SavedView } from '../lib/savedView'
@@ -2192,6 +2193,18 @@ export function useAppStore() {
     [updateSticker],
   )
 
+  /** A pattern over the whole model in the brush's filament, in place of any before it. */
+  const coverWithPattern = useCallback(
+    (pattern: ModelPattern) => {
+      if (!paintFilamentId) return
+      checkpointHistory()
+      const kept = settingsRef.current.paint.filter((d) => !d.pattern)
+      setPaintNow([...kept, { center: [0, 0, 0], pattern, filamentId: paintFilamentId }])
+      setStatus('Pattern painted over the model')
+    },
+    [paintFilamentId, checkpointHistory, setPaintNow],
+  )
+
   const clearModelPaint = useCallback(() => {
     if (!settingsRef.current.paint.length) return
     checkpointHistory()
@@ -2701,6 +2714,7 @@ export function useAppStore() {
     paintAt,
     clearPaintedArea,
     clearModelPaint,
+    coverWithPattern,
     beginPlaceQrSticker,
     updateStickerQr,
     beginPlacePatternSticker,

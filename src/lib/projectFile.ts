@@ -28,6 +28,7 @@ import { FILL_ANGLE_MAX_DEG, FILL_ANGLE_MIN_DEG } from './surfaceFill'
 import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
 import { MAX_CHAMFER_MM } from './stickerProjection'
 import { RELIEF_MIN_BASE_MM } from './stickerRelief'
+import { isModelPatternKind, MODEL_PATTERN_MAX_MM, MODEL_PATTERN_MIN_MM } from './modelPattern'
 import { dropSingletonGroups } from './stickerGroups'
 
 /**
@@ -441,6 +442,14 @@ function sanitizeArea(raw: unknown): PaintDab[] | undefined {
 function sanitizePaint(raw: unknown): ModelDab[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const dabs = raw.flatMap((d): ModelDab[] => {
+    const pattern = isRecord(d) && isRecord(d.pattern) ? d.pattern : undefined
+    if (pattern && isRecord(d)) {
+      const sizeMm = clampNumber(pattern.sizeMm, MODEL_PATTERN_MIN_MM, MODEL_PATTERN_MAX_MM)
+      if (!isVec3(d.center) || !isModelPatternKind(pattern.kind) || sizeMm === undefined) return []
+      if (typeof d.filamentId !== 'string' || !d.filamentId) return []
+      const center: [number, number, number] = [d.center[0], d.center[1], d.center[2]]
+      return [{ center, pattern: { kind: pattern.kind, sizeMm }, filamentId: d.filamentId }]
+    }
     const dab = sanitizeDab(d)
     if (!dab) return []
     if (dab.erase) return [dab]

@@ -987,7 +987,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             no lines across flat faces. To fill exactly what a run of edges closes off, double-click
             one of the edges: the loop it belongs to is outlined, the highlight follows your pointer
             from one side of the loop to the other, and a click fills the side you are on.{' '}
-            <kbd>Esc</kbd> drops the loop. An edge that closes nothing off says so. <strong>Erase</strong> takes paint away,{' '}
+            <kbd>Esc</kbd> drops the loop. An edge that closes nothing off says so. <strong>Erase</strong> takes paint away. To pattern
+            the whole model, pick a filament, a <strong>Pattern</strong> (Stripes, Checks, Dots or
+            Camo) and a <strong>Repeat (mm)</strong>, then <strong>Cover model</strong>: the marks
+            take that filament, and you can paint or erase over them. Covering again replaces the
+            pattern. A pattern can cost many color changes, so check the count under the sticker
+            list.{' '}
             <strong>Clear paint</strong> removes all of it, and each stroke or fill is one undo step. The
             3MF carries it as the slicer's own color painting, each in one filament (not a mix), so you
             can touch it up there. Opening a different model clears it.

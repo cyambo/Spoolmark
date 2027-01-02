@@ -154,7 +154,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
 | 1.5 | New project field `paint` (color painted on the model), new sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a sticker with a painted area prints whole, the model's paint is not shown or exported, and all of it is dropped when it saves. |
 | 1.6 | New project field `view`: how the model was turned and zoomed on screen. A paint step can also be a loop fill (`loopEdge`), in a sticker's `area` and the project's `paint`. A 1.5 reader ignores both: the model is seen from above, a sticker limited only by loop fills prints whole and their color on the model is not shown or exported, and all of it is dropped when it saves. |
-| 1.7 | New sticker field `colorHeights`: single colors stand lower than `raiseMm`, or don't print. A 1.6 reader ignores it, so every color prints at `raiseMm`, and drops it when it saves. |
+| 1.7 | New sticker field `colorHeights`: single colors stand lower than `raiseMm`, or don't print. A paint step in the project's `paint` can be a `pattern` over the whole model. A 1.6 reader ignores both: every color prints at `raiseMm`, the pattern is not shown or exported, and both are dropped when it saves. |
 
 ## Extensions
 
@@ -494,6 +494,22 @@ each but an `erase` one also naming a filament in `filamentId`. A painting step
 without one is dropped. A step naming a filament that isn't in the file is kept
 and does nothing. Spoolmark splits triangles along the brush's outline and
 writes the colors to the 3MF as the slicer's own color painting.
+
+A step of the project's `paint` can instead be a pattern over the whole model
+(new in 1.7): `{ "center": [0, 0, 0], "pattern": { "kind", "sizeMm" },
+"filamentId" }`. It covers the points on the pattern's marks, in the same
+later-steps-win order; `center` is not used. `sizeMm` is the repeat, 2 … 100.
+`kind` is `stripes`, `checker`, `dots` or `camo`; another kind drops the step.
+With `s = sizeMm` and a point `(x, y, z)` in model coordinates:
+
+- `stripes`: `t = (x + y + z) / (√3·s) + 0.185`; on a mark when the fractional
+  part of `t` is below 0.5.
+- `checker`: `c(v) = floor(2v/s + 0.37)`; on a mark when `c(x) + c(y) + c(z)`
+  is odd.
+- `dots`: balls of radius `0.36 s` at every point `s·(n − 0.185)` and
+  `s·(n + 0.5 − 0.185)`, `n` any three whole numbers (a body-centered lattice).
+- `camo`: smooth value noise of `(x, y, z) / (0.6 s)`, on a mark above 0.55.
+  See `noise` in `src/lib/modelPattern.ts`.
 
 
 ### Image adjustments

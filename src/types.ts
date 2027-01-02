@@ -1,3 +1,4 @@
+import type { ModelPattern } from './lib/modelPattern'
 /** How a sticker is put on the model (see Sticker.mapping). */
 export type StickerMapping = 'wrap' | 'project'
 
@@ -93,6 +94,8 @@ export interface PaintDab {
 export interface ModelDab extends PaintDab {
   /** Filament id; missing only when `erase` is set. */
   filamentId?: string
+  /** A pattern over the whole model, in that filament: its marks are painted. */
+  pattern?: ModelPattern
 }
 
 /**

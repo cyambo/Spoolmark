@@ -33,6 +33,8 @@ export interface BugReportInfo {
   paintedStickerCount?: number
   /** Brush dabs and fills of color painted on the model. */
   modelPaintSteps?: number
+  /** The kind of pattern over the whole model, when there is one. */
+  modelPattern?: string
   /** Font files saved in the project (a count only: no names). */
   projectFontCount?: number
   filamentCount: number
@@ -89,7 +91,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     ...(info.qrStickerCount ? [`QR code stickers: ${info.qrStickerCount}`] : []),
     ...(info.patternStickerCount ? [`Pattern stickers: ${info.patternStickerCount}`] : []),
     ...(info.paintedStickerCount ? [`Stickers with a painted area: ${info.paintedStickerCount}`] : []),
-    ...(info.modelPaintSteps ? [`Model paint steps: ${info.modelPaintSteps}`] : []),
+    ...(info.modelPaintSteps ? [`Model paint steps: ${info.modelPaintSteps}${info.modelPattern ? `, ${info.modelPattern} pattern` : ''}`] : []),
     ...(info.projectFontCount ? [`Project fonts: ${info.projectFontCount}`] : []),
   ]
   return lines.join('\n')

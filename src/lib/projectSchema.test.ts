@@ -110,10 +110,11 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.deepEqual(names(defs.projectFields1_4), before15Project)
   const paintItems = (def: Json) => (def.properties as Record<string, Json>).paint!.items as Json
   const paint16 = keys((((schema.properties as Json).paint as Json).items as Json).properties)
-  assert.deepEqual(names(paintItems(defs.projectFields1_6)), paint16)
+  assert.deepEqual(names(paintItems(defs.projectFields1_7)), paint16)
+  assert.deepEqual(names(paintItems(defs.projectFields1_6)), paint16.filter((k) => k !== 'pattern'))
   assert.deepEqual(names(defs.projectFields1_6), keys(schema.properties))
   // 1.6 added `view` and loop fills.
-  assert.deepEqual(names(paintItems(defs.projectFields1_5)), paint16.filter((k) => k !== 'loopEdge'))
+  assert.deepEqual(names(paintItems(defs.projectFields1_5)), paint16.filter((k) => k !== 'loopEdge' && k !== 'pattern'))
   assert.deepEqual(names(defs.projectFields1_5), before16)
   const area16 = ((defs.stickerFields1_6.properties ?? {}) as Record<string, Json>).area!.items as Json
   assert.deepEqual(names(defs.stickerFields1_6), sticker16(defs.sticker.properties as Json))
