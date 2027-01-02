@@ -887,6 +887,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             as an extra color or a see-through fringe. Best for logos and flat art.
           </li>
           <li>
+            A blank image (transparent all over) isn't added, and <strong>Drop bg</strong>, Drop
+            color or a crop that would leave nothing to print changes nothing.
+          </li>
+          <li>
             Text stickers have <strong>Text</strong> instead of Image: change the words, font,
             color or Bold and press <strong>Update text</strong> to redraw it. The letters keep their
             size, so a longer or taller text makes a bigger sticker. Redrawing undoes
@@ -1169,7 +1173,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             switches to its maker's slicer: Bambu for Bambu Lab printers, Prusa for Prusa, Snapmaker
             Orca for Snapmaker, and Orca for every other maker. Pick another slicer afterwards if
             you use one (an X1 Carbon in Orca, say): the printer stays when that slicer has a
-            preset for it. Slicers you don't use can be hidden in <strong>Preferences…</strong>{' '}
+            preset for it. The 3MF needs Orca Slicer 2.5.0, Bambu Studio 2.5.3, Snapmaker Orca
+            2.4.0 or PrusaSlicer 2.7, or newer: older releases have no mixed filaments or can't
+            read the file. Slicers you don't use can be hidden in <strong>Preferences…</strong>{' '}
             (File menu); picking a printer whose maker's slicer is hidden asks whether to turn it on
             or use one of yours. Orca and Bambu
             Studio get physical filaments plus mixed-filament slots. Snapmaker Orca (for the

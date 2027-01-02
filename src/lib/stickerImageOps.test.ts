@@ -3,6 +3,7 @@ import {
   clearAllLight,
   clearEdgeBackground,
   downscaledSize,
+  hasVisiblePixel,
   inkBounds,
   withSvgNamespaces,
   withSvgViewBox,
@@ -11,6 +12,7 @@ import {
   resizeSvgForRaster,
   svgToPngDataUrl,
 } from './stickerImageOps.js'
+import { PRINT_ALPHA_MIN } from './limits.js'
 
 // Node lacks a real canvas Image/DOM for flip/drop; cover text + SVG paths that
 // throw without canvas, and the pure validation for empty text.
@@ -156,6 +158,13 @@ assert.equal(downscaledSize(0, 0), null)
   const all = make()
   assert.equal(clearAllLight(all), W * H - 14)
   assert.equal(all[px(3, 2) + 3], 0)
+}
+
+// A picture with nothing opaque enough to print is blank, and is turned away.
+{
+  assert.equal(hasVisiblePixel(new Uint8ClampedArray(16)), false)
+  assert.equal(hasVisiblePixel([255, 0, 0, PRINT_ALPHA_MIN - 1]), false)
+  assert.equal(hasVisiblePixel([0, 0, 0, 0, 255, 0, 0, PRINT_ALPHA_MIN]), true)
 }
 
 console.log('stickerImageOps.test.ts: ok')

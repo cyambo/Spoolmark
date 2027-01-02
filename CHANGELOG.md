@@ -12,6 +12,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- The Printer panel, the export window, the help and the README say which slicer versions the 3MF needs. [#312]
+- A blank image is turned away with a message instead of placing an invisible sticker, and dropping a color or cropping can't empty a sticker. [#312]
 - **Paint model** can cover the whole model in stripes, checks, dots or camo.
 - Each color of a sticker can stand at its own **Height**, or be set to **Skip** so the model shows there.
 - The color change time estimate and **Seconds per change** are back, in the Export window and under the sticker list.
