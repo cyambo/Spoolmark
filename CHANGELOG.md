@@ -6,8 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
-- The Printer panel, the export window, the help and the README say which slicer versions the 3MF needs.
-- A blank image is turned away with a message instead of placing an invisible sticker, and dropping a color or cropping can't empty a sticker.
+- The Printer panel, the export window, the help and the README say which slicer versions the 3MF needs. [#312]
+- A blank image is turned away with a message instead of placing an invisible sticker, and dropping a color or cropping can't empty a sticker. [#312]
 - **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks. [#308]
 - SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws. [#308]
 - Changing a text sticker keeps the size of its letters, also when you add a line. [#308]
