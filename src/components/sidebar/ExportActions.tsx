@@ -75,7 +75,7 @@ export function ExportActions({
     return ` · print check: detail too small for a ${store.nozzleMm} mm nozzle in ${list}`
   }
 
-  const doExport = async () => {
+  const doExport = async (meshes?: 'stl' | 'obj') => {
     if (!geometry) {
       store.setStatus('Load a model first')
       return
@@ -88,7 +88,7 @@ export function ExportActions({
         return
       }
       const slicerLabel = SLICER_NAMES[slicer]
-      store.setStatus(`Building 3MF for ${slicerLabel}…`)
+      store.setStatus(meshes ? `Building ${meshes.toUpperCase()} parts…` : `Building 3MF for ${slicerLabel}…`)
       // The exporters (and Manifold's loader) load on first use, not with the page.
       const { exportPrintable3mf } = await import('../../lib/export3mf')
       const result = await exportPrintable3mf({
@@ -106,7 +106,16 @@ export function ExportActions({
         layerHeightMm: store.layerHeightMm,
         mixSublayers: store.mixSublayers,
         filename: `${downloadName}.3mf`,
+        meshes,
       })
+      if (meshes) {
+        const done = `${meshes.toUpperCase()} parts downloaded — one solid per color${
+          store.paint.length ? ' · paint on the model is only in the 3MF and GLB' : ''
+        }${await printIssueNote(geometry)}`
+        store.setStatus(done)
+        onExported(done)
+        return
+      }
       const warn =
         slicer === 'prusa'
           ? result.slotCount > 5
@@ -222,7 +231,7 @@ export function ExportActions({
         type="button"
         className="btn primary wide"
         disabled={!store.modelUrl || exporting}
-        onClick={doExport}
+        onClick={() => void doExport()}
       >
         {exporting ? 'Exporting…' : `Download 3MF for ${SLICER_SHORT[slicer]}`}
       </button>
@@ -248,6 +257,23 @@ export function ExportActions({
       <p className="hint">
         Textured GLB that keeps each image's own colors, not filament mixes — for full-color
         printers, print services and renders. Flush stickers aren't cut into the model.
+      </p>
+      <div className="mode-row">
+        {(['stl', 'obj'] as const).map((format) => (
+          <button
+            key={format}
+            type="button"
+            className="btn ghost"
+            disabled={!store.modelUrl || exporting}
+            onClick={() => void doExport(format)}
+          >
+            Download {format.toUpperCase()} parts
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        A zip with one solid per color, for tools that don't read 3MF. Load them together as parts
+        of one object. The STL files carry no color; the OBJ has them.
       </p>
     </>
   )

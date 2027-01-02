@@ -8,6 +8,7 @@ import { cleanProjectName } from '../lib/projectName'
 import type { SettingsBackup } from '../lib/settingsBackup'
 import { SLICER_NAMES, SLICER_TARGETS, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerMode, type StickerText, type StickerQr, type StickerPattern, type ModelDab, type PaintDab } from '../types'
 import type * as THREE from 'three'
+import { convertToStl, isConvertibleModel } from '../lib/convertModel'
 import {
   copyStickerName,
   nextStickerName,
@@ -1179,10 +1180,20 @@ export function useAppStore() {
    * any it waits on "Replace model?" (confirmModelReplace / cancelModelReplace).
    */
   const loadModel = useCallback(
-    async (file: File) => {
-      if (!isSupportedModelFile(file)) {
-        notify('Please choose an .stl, .obj or .3mf file')
+    async (chosen: File) => {
+      if (!isSupportedModelFile(chosen)) {
+        notify('Please choose an .stl, .obj, .3mf, .glb or .ply file')
         return
+      }
+      let file = chosen
+      if (isConvertibleModel(chosen.name)) {
+        try {
+          file = await convertToStl(chosen)
+        } catch (err) {
+          const why = err instanceof Error ? err.message : String(err)
+          notify(`Could not read ${chosen.name}: ${why}.${modelUrl ? ' Kept the current model.' : ''}`)
+          return
+        }
       }
       const work = stickersRef.current.length || settingsRef.current.paint.length
       if (modelUrl && work && !exampleOpenRef.current) {

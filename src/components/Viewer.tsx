@@ -326,7 +326,7 @@ export function Viewer({
 
       {!modelUrl && (
         <div className="viewer-empty">
-          <p>Drop an STL, OBJ or 3MF to begin</p>
+          <p>Drop an STL, OBJ, 3MF, GLB or PLY to begin</p>
           {onDemo && (
             <button type="button" className="btn primary viewer-empty-demo" onClick={onDemo}>
               or see a demo

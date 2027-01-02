@@ -1397,7 +1397,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Help</strong> menu links to it.
           </li>
           <li>
-            Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported).
+            Models: STL, OBJ, 3MF (mesh only; 3MF colors and slicer settings are not imported), and
+            GLB or PLY, which open as STL without their colors. <strong>Download STL parts</strong>{' '}
+            and <strong>Download OBJ parts</strong> in the Export window give a zip with one solid per
+            color, to load together as parts of one object.
             Small mesh problems are repaired on load. A model that still isn't watertight is
             exported as-is with a note (slicers repair it on import). If an export stops because a
             sticker part isn't watertight, that's a Spoolmark bug: please report it with the project

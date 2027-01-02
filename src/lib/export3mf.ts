@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { objFiles, stlBytes } from './meshFiles'
 import { livePaint, paintCode, paintMesh } from './modelPaint'
 import { mixPercents } from './mixPercent'
 import { strToU8, zipSync, type Zippable } from 'fflate'
@@ -6,7 +7,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { BbsSlicer, Filament, FilamentMix, SlicerTarget, Sticker, ModelDab } from '../types'
 import { buildFilamentMixPalette, MIX_CANDIDATE_LIMIT } from './color'
 import { downloadBlob } from './download'
-import { ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
+import { disjointGeometries, ensureManifoldGeometry, prepareBasePart, unionManifoldGeometries } from './manifold'
 import { buildMixPartsFromResolvedLayer, buildRiserFromResolvedLayer } from './projectedStickers'
 import { printRotation, type Vec3 } from './printOrientation'
 import { bbsPrinterSettings, bbsProcessSettings, bedCenter, type PrinterProfile } from './printerProfiles'
@@ -674,6 +675,8 @@ export async function exportPrintable3mf(options: {
   layerHeightMm?: number
   mixSublayers?: boolean
   filename?: string
+  /** Write each color as its own solid in a zip of STL or OBJ, not a 3MF. */
+  meshes?: 'stl' | 'obj'
 }): Promise<{
   slotCount: number
   mixCount: number
@@ -804,6 +807,22 @@ export async function exportPrintable3mf(options: {
   }
 
   const overSlotLimit = exportSlots.length > slicerSlotLimit(slicer)
+  const result = {
+    slotCount: exportSlots.length,
+    mixCount: exportSlots.filter((m) => !m.isPure).length,
+    overSlotLimit,
+    slicer,
+    objectFilamentIndex,
+    baseNotWatertight,
+  }
+  if (options.meshes) {
+    const stem = filename.replace(/\.3mf$/i, '')
+    const colors = exportSlots.map((m) => ({ name: mixSlotName(m, filaments), color: filamentColorHex(m.color) }))
+    const bytes = await packageMeshes({ parts, colors, format: options.meshes, stem, printUp, printSpin })
+    downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${stem}-${options.meshes}.zip`)
+    for (const p of parts) p.geometry.dispose()
+    return result
+  }
   const extraMetadata: Record<string, string> = {}
   if (slicer === 'prusa') {
     extraMetadata['Prusa_Slicer_full_spectrum.json'] = buildPrusaFullSpectrumJson(exportSlots)
@@ -848,12 +867,55 @@ export async function exportPrintable3mf(options: {
 
   for (const p of parts) p.geometry.dispose()
 
-  return {
-    slotCount: exportSlots.length,
-    mixCount: exportSlots.filter((m) => !m.isPure).length,
-    overSlotLimit,
-    slicer,
-    objectFilamentIndex,
-    baseNotWatertight,
+  return result
+}
+
+/**
+ * A zip with one solid per color that don't overlap, all in the same
+ * coordinates, so a slicer loads them together as the parts of one object.
+ * Paint on the model isn't carried.
+ */
+export async function packageMeshes(options: {
+  /** In 3MF order: a later part wins where two overlap. */
+  parts: readonly ExportPart[]
+  /** Name and color of each filament slot, from slot 1. */
+  colors: readonly { name: string; color: string }[]
+  format: 'stl' | 'obj'
+  stem: string
+  printUp?: Vec3 | null
+  printSpin?: number
+}): Promise<Uint8Array> {
+  const { parts, colors, format, stem } = options
+  const solids = await disjointGeometries(parts.map((p) => p.geometry))
+  const turn = options.printUp || options.printSpin ? printRotation(options.printUp ?? null, options.printSpin) : null
+  const bySlot = new Map<number, number[]>()
+  solids.forEach((geometry, i) => {
+    if (!geometry) return
+    if (turn) geometry.applyQuaternion(turn)
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry
+    const slot = parts[i]!.extruder
+    let list = bySlot.get(slot)
+    if (!list) bySlot.set(slot, (list = []))
+    for (const v of flat.getAttribute('position').array) list.push(v)
+    flat.dispose()
+    geometry.dispose()
+  })
+  const groups = [...bySlot]
+    .sort((a, b) => a[0] - b[0])
+    .map(([slot, list]) => ({
+      name: colors[slot - 1]?.name ?? `slot ${slot}`,
+      color: colors[slot - 1]?.color ?? '#CCCCCC',
+      triangles: new Float32Array(list),
+    }))
+  const files: Zippable = {}
+  if (format === 'stl') {
+    groups.forEach((g, i) => {
+      files[`${i + 1}_${g.name.replace(/[^\w.%-]+/g, '_')}.stl`] = stlBytes(g.triangles)
+    })
+  } else {
+    const { obj, mtl } = objFiles(groups, `${stem}.mtl`)
+    files[`${stem}.obj`] = strToU8(obj)
+    files[`${stem}.mtl`] = strToU8(mtl)
   }
+  return zipSync(files)
 }

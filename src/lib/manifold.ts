@@ -208,3 +208,45 @@ export async function prepareBasePart(
     return { geometry, notWatertight: err instanceof Error ? err.message : String(err) }
   }
 }
+
+/**
+ * The same solids with their overlaps given to the later one, as a slicer
+ * reads parts of one object: for files that are loaded as separate solids.
+ * One that isn't watertight is left as it is; one wholly covered is null.
+ * Inputs are not disposed.
+ */
+export async function disjointGeometries(
+  geometries: readonly THREE.BufferGeometry[],
+): Promise<(THREE.BufferGeometry | null)[]> {
+  const { Mesh, Manifold } = await getManifold()
+  const solids = geometries.map((g) => {
+    try {
+      const mesh = geometryToManifoldMesh(Mesh, g)
+      mesh.merge()
+      return new Manifold(mesh)
+    } catch {
+      return null
+    }
+  })
+  let later: InstanceType<typeof Manifold> | null = null
+  const out: (THREE.BufferGeometry | null)[] = geometries.map(() => null)
+  try {
+    for (let i = solids.length - 1; i >= 0; i--) {
+      const solid = solids[i]
+      if (!solid) {
+        out[i] = geometries[i]!.clone()
+        continue
+      }
+      const cut: InstanceType<typeof Manifold> = later ? Manifold.difference(solid, later) : solid
+      if (!cut.isEmpty()) out[i] = manifoldMeshToGeometry(cut.getMesh())
+      if (cut !== solid) cut.delete()
+      const joined: InstanceType<typeof Manifold> = later ? Manifold.union([later, solid]) : solid.translate(0, 0, 0)
+      later?.delete()
+      later = joined
+    }
+  } finally {
+    later?.delete()
+    for (const s of solids) s?.delete()
+  }
+  return out
+}

@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { repairMesh, type MeshRepairReport } from './meshRepair'
 import { parse3mf, type ThreeMfImportInfo } from './load3mf'
 import { finiteTriangles } from './finiteTriangles'
+import { isConvertibleModel } from './convertModel'
 
 export type ModelKind = 'stl' | 'obj' | '3mf'
 
@@ -17,8 +18,9 @@ export function detectModelKind(name: string | null | undefined): ModelKind | nu
   return null
 }
 
+/** A model that opens: one of the kinds, or a GLB or PLY turned into STL. */
 export function isSupportedModelFile(file: File): boolean {
-  return detectModelKind(file.name) != null
+  return detectModelKind(file.name) != null || isConvertibleModel(file.name)
 }
 
 /** Model file extension, for building export / project file names. */
