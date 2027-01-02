@@ -52,6 +52,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['←', '↑', '↓', '→'], what: 'Nudge the selected sticker 0.1 mm (Shift: 0.5 mm)' },
   { keys: ['Drag the selected sticker'], what: 'Move it to where you let go' },
   { keys: ['Double-click a sticker'], what: 'Move it: click where it should go' },
+  { keys: ['Drag a corner handle'], what: 'Resize the selected sticker' },
+  { keys: ['Drag the round knob'], what: 'Rotate the selected sticker (Shift: 15° steps)' },
   { keys: [`${MOD}+←`, `${MOD}+→`], what: 'Turn the selected sticker 1° (with Shift: 5°)' },
   { keys: ['H'], what: 'Hide / show the selected sticker' },
   { keys: ['L'], what: 'Lock / unlock the selected sticker' },
@@ -75,6 +77,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['Numpad +', 'Numpad −'], what: 'Zoom in / out' },
   { keys: ['Numpad .'], what: 'Frame the model (center it at its normal size, same angle)' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
+  { keys: [`Shift+click`, `${MOD}+click`], what: 'Add a sticker or group to the selection, or take it out' },
+  { keys: [`${MOD}+A`], what: 'Select all stickers' },
   { keys: ['Esc'], what: 'Stop painting an area; stop placing / moving; keep stamps separate; close this help or the tour; deselect the sticker' },
   { keys: ['←', '→'], what: 'In the tour: previous / next step' },
   { keys: ['1', '2'], what: 'Hide / show the left or right sidebar' },
@@ -104,7 +108,16 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['stickerSettings', 'Sticker settings…'],
       ['moveUp', 'Raise (in the print stack)'],
       ['moveDown', 'Lower'],
-      ['group', 'Group with copies'],
+      ['selectCopies', 'Select copies'],
+      ['alignLeft', 'Align left'],
+      ['alignCenter', 'Align center'],
+      ['alignRight', 'Align right'],
+      ['alignTop', 'Align top'],
+      ['alignMiddle', 'Align middle'],
+      ['alignBottom', 'Align bottom'],
+      ['spreadAcross', 'Space across'],
+      ['spreadDown', 'Space down'],
+      ['group', 'Group'],
       ['ungroup', 'Ungroup'],
       ['printerSettings', 'Printer settings…'],
       ['addFilament', 'Add filament…'],
@@ -413,11 +426,32 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             After two or more stamps, the view asks whether to <strong>Merge into one</strong> group
             or <strong>Keep separate</strong>. Tick <strong>Do this every time</strong> to stop
-            asking; <strong>Ask each time</strong> in the brush panel turns the question back on. A
-            group is one row in the list: edits apply to every copy. <strong>Ungroup</strong> splits
-            it again. Kept them separate? Select one and click <strong>Group with copies…</strong>{' '}
-            under the sticker list to group it with the other stickers that use the same image; they take its settings and
-            keep their own places.
+            asking; <strong>Ask each time</strong> in the brush panel turns the question back on.
+          </li>
+          <li>
+            <strong>Select several stickers</strong> with <kbd>Shift</kbd> or <kbd>{MOD}</kbd> click,
+            on the model or in the list, or all of them with <kbd>{MOD}+A</kbd>. Each one is
+            outlined with its own handles. A change to size, rotation or a setting applies to all
+            of them: size and rotation change each by the same amount. Image, text, name and color
+            pins only change on stickers showing the same image as the one you clicked last, which
+            is the one the sidebar shows. Moving, hiding, locking, duplicating and deleting act on
+            the whole selection, and stickers keep their layout when moved together.
+          </li>
+          <li>
+            <strong>Group</strong>, under the list, keeps the selected stickers together, whatever
+            their images: clicking one selects them all, and the group is one row in the list. Its
+            members are listed under the row; click one to change it on its own.{' '}
+            <strong>Ungroup</strong> splits it. <strong>Select copies</strong> picks every sticker
+            using the same image, ready to group.
+          </li>
+          <li>
+            <strong>Align</strong> buttons under the list (<strong>Left</strong>,{' '}
+            <strong>Center</strong>, <strong>Right</strong>, <strong>Top</strong>,{' '}
+            <strong>Middle</strong>, <strong>Bottom</strong>) line the selection up with the sticker
+            you clicked last, along its own left-right and up-down. <strong>Space across</strong>{' '}
+            and <strong>Space down</strong> make the gaps between three or more equal. A group moves
+            as one block; select just one group to align its members. Stickers on another side of
+            the model stay where they are. On curved surfaces the result is approximate.
           </li>
           <li>
             The <strong>Stickers</strong> menu has <strong>Add image…</strong>,{' '}
@@ -426,8 +460,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Sticker settings…</strong>, <strong>Move sticker</strong>,{' '}
             <strong>Duplicate sticker</strong>, <strong>Hide sticker</strong>,{' '}
             <strong>Lock sticker</strong>, <strong>Deselect sticker</strong>, <strong>Raise</strong>,{' '}
-            <strong>Lower</strong>, <strong>Group with copies</strong> (every sticker using the same
-            image), <strong>Ungroup</strong> and <strong>Delete sticker</strong>, and{' '}
+            <strong>Lower</strong>, <strong>Select all stickers</strong>,{' '}
+            <strong>Select copies</strong>, <strong>Group</strong>, <strong>Ungroup</strong>,{' '}
+            <strong>Align</strong> and <strong>Delete sticker</strong>, and{' '}
             <strong>Clear all</strong>, which removes every sticker that
             isn't locked; Undo puts them back.
           </li>
@@ -508,13 +543,19 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             anywhere else still turns the view.
           </li>
           <li>
+            The selected sticker is outlined on the model. Drag a corner handle to resize it,
+            keeping its shape, or the round knob above it to rotate it (hold <kbd>Shift</kbd> for
+            15° steps). <kbd>Esc</kbd> during a drag puts it back. The outline is dashed, and a
+            handle faint, where the sticker runs round the back. Hidden and locked stickers have no
+            handles, and neither does any sticker while you place or move one.
+          </li>
+          <li>
             A selected sticker has a bar under the menus with its preview, its name on a tab
             below, <strong>Move</strong>,{' '}
             <strong>Duplicate</strong>, <strong>Auto align</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
             and <strong>−15°</strong> / <strong>+15°</strong>, and the position (<strong>X</strong>,{' '}
             <strong>Y</strong>, <strong>Z</strong>). <strong>Delete</strong> is on its row in
-            the list; a group's row deletes every copy. When other stickers use the same image,{' '}
-            <strong>Group with copies…</strong> is under the list.
+            the list; a group's row deletes the whole group.
           </li>
           <li>
             <strong>Auto align</strong> (on at first) sets how a sticker turns when you drag or{' '}

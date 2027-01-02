@@ -5,7 +5,7 @@ import { ensureBoundsTree } from '../lib/stickerProjection'
 import { livePaint, paintedGeometry, paintMesh } from '../lib/modelPaint'
 import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
-import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { invalidate } from '@react-three/fiber'
 import type { Filament, Sticker } from '../types'
@@ -42,6 +42,7 @@ import { describe3mfImport } from '../lib/load3mf'
 import { describeMeshRepair } from '../lib/meshRepair'
 import { scaleGeometry } from '../lib/modelScale'
 import { PrinterBed, type BedProps } from './PrinterBed'
+import { StickerHandles, type StickerHandleEdits } from './StickerHandles'
 import { PRINT_ALPHA_MIN } from '../lib/limits'
 import { NEW_STICKER_MODE, NEW_STICKER_THICKNESS_MM } from '../lib/stickerDefaults'
 
@@ -112,7 +113,7 @@ export function ModelMesh({
   kind,
   color,
   stickers,
-  selectedStickerId,
+  selectedStickerIds,
   placeMode,
   pendingImage,
   repositioning,
@@ -138,12 +139,15 @@ export function ModelMesh({
   onModelNotice,
   modelScale = 1,
   bed,
+  handlesLayer,
+  handleEdits,
 }: {
   url: string
   kind: ModelKind
   color: string
   stickers: Sticker[]
-  selectedStickerId: string | null
+  /** Selected stickers, the one the sidebar shows last. */
+  selectedStickerIds: string[]
   placeMode: boolean
   pendingImage: string | null
   /** Placement is moving the selected sticker rather than adding a new one. */
@@ -167,7 +171,8 @@ export function ModelMesh({
   onPlace: (hit: PlaceHit) => void
   /** Set while picking the face that goes on the bed; gets its flat normal. */
   onPickFace?: (normal: [number, number, number]) => void
-  onSelectSticker: (id: string) => void
+  /** `toggle`: Shift or Ctrl/⌘ was held, so add or remove it from the selection. */
+  onSelectSticker: (id: string, toggle: boolean) => void
   /** The selected sticker was dragged across the model and dropped here. */
   onDropSticker?: (id: string, hit: PlaceHit) => void
   /** A sticker was double-clicked: start moving it, as Move does. */
@@ -190,6 +195,10 @@ export function ModelMesh({
   modelScale?: number
   /** The chosen printer's bed and build volume to draw under the model; null = none. */
   bed?: BedProps | null
+  /** The drawing over the view that the scale and rotate handles go in. */
+  handlesLayer?: RefObject<SVGSVGElement | null>
+  /** What dragging a handle does; none = no handles. */
+  handleEdits?: StickerHandleEdits
 }) {
   const [rawGeometry, setRawGeometry] = useState<THREE.BufferGeometry | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -311,6 +320,8 @@ export function ModelMesh({
     [prepared, filePrepared],
   )
 
+  const selectedStickerId = selectedStickerIds.at(-1) ?? null
+
   // An arrow key moved the sticker during Move: drop the ghost still at the
   // cursor, so the sticker's new spot shows until the mouse moves again.
   const movingPosition = repositioning
@@ -322,8 +333,6 @@ export function ModelMesh({
     setHover(null)
   }
   const hoverHit = placeMode || draggingId ? hover : null
-  // A grouped sticker lights up its whole group: edits apply to every copy.
-  const selectedGroupId = stickers.find((s) => s.id === selectedStickerId)?.groupId ?? null
   const movingSticker = repositioning
     ? (stickers.find((s) => s.id === selectedStickerId) ?? null)
     : draggingId
@@ -378,6 +387,12 @@ export function ModelMesh({
   // drawn, so its old spot doesn't get in the way. With no ghost (cursor off
   // the model, or just nudged by an arrow key) it shows where it is.
   const concealedId = ghostSticker && movingSticker ? movingSticker.id : null
+
+  // Not while something else has the pointer: placing, moving or picking a face.
+  const handled =
+    placeMode || draggingId || onPickFace
+      ? []
+      : stickers.filter((s) => selectedStickerIds.includes(s.id) && !s.hidden && !s.locked)
 
   /**
    * Press on the selected sticker: a drag from here moves it (the ghost shows
@@ -523,10 +538,7 @@ export function ModelMesh({
           sticker={sticker}
           stickers={stickers}
           concealed={sticker.id === concealedId}
-          selected={
-            sticker.id === selectedStickerId ||
-            (!!sticker.groupId && sticker.groupId === selectedGroupId)
-          }
+          selected={selectedStickerIds.includes(sticker.id)}
           // Mid-drag the cursor is over the sticker itself: let the model
           // under it take the pointer, so the ghost follows the surface.
           placeMode={placeMode || !!draggingId || !!onPickFace || !!paintTool}
@@ -536,10 +548,10 @@ export function ModelMesh({
           fullColor={fullColor}
           asPrinted={asPrinted}
           baseColor={color}
-          onSelect={() => onSelectSticker(sticker.id)}
+          onSelect={(toggle) => onSelectSticker(sticker.id, toggle)}
           onMove={onMoveSticker && (() => onMoveSticker(sticker.id))}
           onDragStart={
-            onDropSticker && !placeMode && sticker.id === selectedStickerId && !sticker.locked
+            onDropSticker && !placeMode && selectedStickerIds.includes(sticker.id) && !sticker.locked
               ? (e) => beginStickerDrag(sticker.id, e)
               : undefined
           }
@@ -571,6 +583,17 @@ export function ModelMesh({
           />
         </mesh>
       )}
+      {!paintTool && handlesLayer &&
+        handleEdits &&
+        handled.map((sticker) => (
+          <StickerHandles
+            key={sticker.id}
+            geometry={prepared}
+            sticker={sticker}
+            layer={handlesLayer}
+            {...handleEdits}
+          />
+        ))}
 
       {ghostSticker && (
         <ProjectedSticker
@@ -640,7 +663,7 @@ function ProjectedSticker({
   fullColor?: boolean
   asPrinted?: AsPrinted | null
   baseColor: string
-  onSelect: () => void
+  onSelect: (toggle: boolean) => void
   /** Double-click: move the sticker. */
   onMove?: () => void
   /** The selected sticker: a plain left press may start dragging it. */
@@ -885,7 +908,10 @@ function ProjectedSticker({
         raycast={placeMode || ghost || sticker.locked ? () => undefined : THREE.Mesh.prototype.raycast}
         onClick={(e) => {
           e.stopPropagation()
-          if (!ghost) onSelect()
+          if (ghost) return
+          const toggle = e.shiftKey || e.ctrlKey || e.metaKey
+          // A Shift drag that panned the view isn't a Shift click.
+          if (!toggle || e.delta <= DRAG_PX) onSelect(toggle)
         }}
         onDoubleClick={(e) => {
           e.stopPropagation()

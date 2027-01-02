@@ -6,6 +6,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them.
+- **Group** any stickers, whatever their images, and change one member on its own from the list under the group's row. This replaces **Group with copies**; **Select copies** picks stickers that share an image. Members of a group now keep their own settings.
+- **Align** the selected stickers (left, center, right, top, middle, bottom) or space them evenly.
+- The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface.
 - **Add QR code…** makes a QR code sticker, with a print check warning when its squares are too small to print.
 - **Add pattern…** makes repeating patterns and textures from built-in designs or your own image.
 - **Paint model…** colors the model itself with your filaments, by brush or by **Fill** up to sharp edges. The 3MF carries it as the slicer's own color painting.

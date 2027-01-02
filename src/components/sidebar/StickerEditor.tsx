@@ -120,7 +120,7 @@ export function StickerSettingsView({
   geometry,
   objectFilament,
   check,
-  copies,
+  selected,
   td1,
   tags,
   onHelp,
@@ -132,7 +132,8 @@ export function StickerSettingsView({
   geometry: THREE.BufferGeometry | null
   objectFilament: Filament | null
   check: StickerCheck | null
-  copies: number
+  /** How many stickers are selected: edits reach them all. */
+  selected: number
   /** The app's TD-1 scanner, for Change color… */
   td1: Td1Scan
   /** The app's NFC tag scanner, for Change color… */
@@ -162,7 +163,7 @@ export function StickerSettingsView({
         {kind === 'color' && <HelpLink topic="color" onHelp={onHelp} label="Color" />}
         <span className="meta">
           {sticker.name}
-          {copies > 1 && ` — group of ${copies}: edits apply to every copy.`}
+          {selected > 1 && ` — ${selected} selected: edits apply to all.`}
           {locked && ' — locked'}
         </span>
         {/* In the header, so a message doesn't cost the panel a line. */}

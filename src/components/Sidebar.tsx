@@ -15,7 +15,7 @@ import { ModelPanel } from './sidebar/ModelPanel'
 import { PrinterPanel } from './sidebar/PrinterPanel'
 import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
 import { StickerEditor, StickerSettingsView, type StickerSettings } from './sidebar/StickerEditor'
-import { GroupWith } from './sidebar/GroupWith'
+import { SelectionPanel } from './sidebar/SelectionPanel'
 import { StickerListItem } from './sidebar/StickerListItem'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
@@ -264,10 +264,6 @@ function StickersPanel({
     build,
   })
   const rows = useMemo(() => stickerRows(store.stickers), [store.stickers])
-  const selectedGroupId = store.selectedSticker?.groupId
-  const selectedCopies = selectedGroupId
-    ? store.stickers.filter((s) => s.groupId === selectedGroupId).length
-    : 1
 
   return (
     <Panel title="Stickers" help="stickers" onHelp={onHelp} collapsible={false}>
@@ -289,13 +285,15 @@ function StickersPanel({
       <ul className="sticker-list">
         {rows.toReversed().map(({ lead: s, members }, at) => {
           const i = rows.length - 1 - at
-          // Clicking a group's row keeps whichever copy was picked in the view.
-          const select = () =>
-            store.setSelectedStickerId(
-              members.some((m) => m.id === store.selectedStickerId) ? store.selectedStickerId : s.id,
+          const active = members.some((m) => store.selectedStickerIds.includes(m.id))
+          // Clicking a row keeps whichever member was picked in the view as the lead.
+          const select = (toggle = false) =>
+            store.selectSticker(
+              members.some((m) => m.id === store.selectedStickerId) ? store.selectedStickerId! : s.id,
+              toggle,
             )
           const open = (kind: StickerSettings) => {
-            select()
+            if (!active) select()
             onSettings(kind)
           }
           return (
@@ -305,7 +303,10 @@ function StickersPanel({
             copies={members.length}
             index={i}
             total={rows.length}
-            active={members.some((m) => m.id === store.selectedStickerId)}
+            active={active}
+            members={members}
+            selectedIds={store.selectedStickerIds}
+            onSelectMember={store.selectMember}
             filaments={store.filaments}
             objectFilament={objectFilament}
             stickers={store.stickers}
@@ -315,7 +316,7 @@ function StickersPanel({
             onSelect={select}
             onColor={() => open('color')}
             onEdit={() => open('edit')}
-            onDelete={() => (members.length > 1 ? store.removeGroup(s.id) : store.removeSticker(s.id))}
+            onDelete={() => store.removeStickers(members.map((m) => m.id))}
             onMove={(delta) => store.moveSticker(s.id, delta)}
             onToggleHidden={() => store.setStickerHidden(s.id, !s.hidden)}
             onToggleLocked={() => store.setStickerLocked(s.id, !s.locked)}
@@ -326,11 +327,7 @@ function StickersPanel({
 
       {store.selectedSticker && !settings && !store.placeMode && !store.repositionId && (
         <fieldset className="plain-fieldset" disabled={!!store.selectedSticker.locked}>
-          <GroupWith
-            key={store.selectedSticker.id}
-            store={store}
-            sticker={store.selectedSticker}
-          />
+          <SelectionPanel store={store} />
         </fieldset>
       )}
 
@@ -352,7 +349,7 @@ function StickersPanel({
           geometry={geometry}
           objectFilament={objectFilament}
           check={selectedCheck}
-          copies={selectedCopies}
+          selected={store.selectedStickerIds.length}
           td1={td1}
           tags={tags}
           onHelp={onHelp}

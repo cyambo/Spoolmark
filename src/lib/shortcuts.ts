@@ -14,6 +14,7 @@ export type ShortcutId =
   | 'lock'
   | 'reposition'
   | 'deselect'
+  | 'selectAll'
   | 'help'
   | MenuCommand
 
@@ -46,6 +47,15 @@ export type MenuCommand =
   | 'moveDown'
   | 'group'
   | 'ungroup'
+  | 'selectCopies'
+  | 'alignLeft'
+  | 'alignCenter'
+  | 'alignRight'
+  | 'alignTop'
+  | 'alignMiddle'
+  | 'alignBottom'
+  | 'spreadAcross'
+  | 'spreadDown'
   | 'printerSettings'
   | 'addFilament'
   | 'myFilaments'
@@ -98,6 +108,15 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   moveDown: { key: '[', mod: true },
   group: { key: 'g', mod: true },
   ungroup: { key: 'g', mod: true, shift: true },
+  selectCopies: { key: 'i', shift: true },
+  alignLeft: { key: 'l', shift: true },
+  alignCenter: { key: 'c', shift: true },
+  alignRight: { key: 'r', shift: true },
+  alignTop: { key: 't', shift: true },
+  alignMiddle: { key: 'm', shift: true },
+  alignBottom: { key: 'b', shift: true },
+  spreadAcross: { key: 'h', shift: true },
+  spreadDown: { key: 'v', shift: true },
   printerSettings: { key: 's' },
   addFilament: { key: 'a' },
   myFilaments: { key: 'm' },
@@ -135,6 +154,8 @@ export function shortcutLabel(id: ShortcutId, mac: boolean, desktop = false): st
       return 'R'
     case 'deselect':
       return 'Esc'
+    case 'selectAll':
+      return mod('A')
     case 'help':
       return '?'
     default: {
