@@ -67,6 +67,7 @@ A JSON object (UTF-8, MIME type `application/json`). Spoolmark names it
     "nozzleMm": 0.4,
     "layerHeightMm": 0.2,
     "mixSublayers": false,
+    "changeSeconds": null,
     "savedPrinters": [],
     "customPrinters": []
   },
@@ -128,6 +129,7 @@ the file unreadable. Spoolmark always writes every group and field.
 | `nozzleMm` | 0.2, 0.4, 0.6 or 0.8 | |
 | `layerHeightMm` | number | Clamped to 0.04–0.6. |
 | `mixSublayers` | boolean | **Sub-layers** (Orca's Mixed color sublayer). |
+| `changeSeconds` | number or `null` | **Seconds per change**, clamped to 1–600; `null` is the typical time for the printer and setup. In 2.x, and again since 3.2. |
 | `savedPrinters` | list | **Saved printers**: `{ id, name, slicerTarget, printerId, filamentSetupId?, nozzleMm, layerHeightMm?, mixSublayers? }`. Entries without a name are skipped. `layerHeightMm` and `mixSublayers` are new in 2.1; a saved printer without them leaves the current values when loaded. |
 | `customPrinters` | list | **Custom printers**: `{ id, name, bed: [width, depth], height, filaments }`, sizes in mm (10–2000). An `id` starts with `custom-`; entries with a missing or out-of-range size are skipped. |
 
@@ -172,7 +174,7 @@ filament setup, nozzle and layer settings.
 
 ## Versions
 
-- **3.2** adds `layout.seen.filamentQuestion`.
+- **3.2** adds `layout.seen.filamentQuestion`, and brings back `printer.changeSeconds`.
 - **3.1** adds `layout.collapsedSidebars`.
 - **3.0** removes `printer.changeSeconds` (**Seconds per change**), along with
   the color change time estimate it set. Older files still restore; the field

@@ -4484,6 +4484,21 @@ button.colour-pick-card:hover {
   font-size: 0.85rem;
 }
 
+.panel label.change-seconds {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.change-seconds .num-input {
+  width: 4.5rem;
+  margin-left: auto;
+}
+
+.change-seconds .btn {
+  padding: 0.2rem 0.5rem;
+}
+
 /* Edit image: a large preview with a crop box, and tabs of controls under it. */
 .edit-image-dialog {
   width: min(760px, calc(100vw - 2rem));

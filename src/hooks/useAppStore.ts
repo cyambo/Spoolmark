@@ -96,6 +96,7 @@ import { loadTile, redrawPatterns, renderPattern } from '../lib/patternImage'
 import { qrCellMm, qrMinModuleMm, qrSide, renderQr } from '../lib/qrSticker'
 import { clampModelScale, scalePercent, scaleStickers } from '../lib/modelScale'
 import * as surfaceMoves from '../lib/surfaceMoves'
+import { defaultChangeSeconds } from '../lib/filamentChanges'
 import { findPrinter, NO_PRINTER, printerForSlicer, printerSlicer, type PrinterProfile } from '../lib/printerProfiles'
 import {
   CUSTOM_SETUP,
@@ -142,6 +143,8 @@ import {
   SUBLAYERS_KEY,
   FILAMENTS_CONFIRMED_KEY,
   PRINTER_KEY,
+  CHANGE_SECONDS_KEY,
+  loadChangeSeconds,
   SETUP_KEY,
   STAMP_GROUP_KEY,
   AUTO_ALIGN_KEY,
@@ -352,6 +355,11 @@ export function useAppStore() {
   const [projectExtensions, setProjectExtensions] = useState<Extensions | undefined>(undefined)
   /** The name Save project writes to; null until it is first saved or opened from a file. */
   const [projectName, setProjectName] = useState<string | null>(null)
+  /**
+   * Seconds per filament change for the Export window's estimate, or null for
+   * the printer setup's typical time. Only the estimate reads it.
+   */
+  const [changeSecondsSetting, setChangeSecondsSetting] = useState<number | null>(() => loadChangeSeconds())
   /** recordSettings, for setters declared before it. */
   const recordSettingsRef = useRef<(key: string) => void>(() => {})
   const setLayerHeightMm = useCallback(
@@ -397,6 +405,7 @@ export function useAppStore() {
    * be loaded (swapped by hand): the sidebar warns.
    */
   const filamentCapacity = setupCapacity(filamentSetup)
+  const changeSeconds = changeSecondsSetting ?? defaultChangeSeconds(filamentSetupId, filamentSetup?.slots ?? 1, printer?.id)
   /**
    * The slicer, printer and setup before the last change to them, and the
    * filaments then: Cancel in the too-many-filaments pop-up puts them back,
@@ -652,6 +661,11 @@ export function useAppStore() {
   useEffect(() => {
     if (!setupHeld) localStorage.setItem(SUBLAYERS_KEY, mixSublayers ? '1' : '0')
   }, [mixSublayers, setupHeld])
+
+  useEffect(() => {
+    if (changeSecondsSetting == null) localStorage.removeItem(CHANGE_SECONDS_KEY)
+    else localStorage.setItem(CHANGE_SECONDS_KEY, String(changeSecondsSetting))
+  }, [changeSecondsSetting])
 
   useEffect(() => {
     localStorage.setItem(PRINTER_KEY, JSON.stringify(printerChoice))
@@ -1015,7 +1029,7 @@ export function useAppStore() {
     const entry = snapshotEntry()
     const past = pastRef.current
     const future = futureRef.current
-    const saved = { myFilaments, savedPrinters, customPrinters }
+    const saved = { myFilaments, savedPrinters, customPrinters, changeSecondsSetting }
     return () => {
       applyEntry(entry)
       pastRef.current = past
@@ -1023,6 +1037,7 @@ export function useAppStore() {
       setMyFilaments(saved.myFilaments)
       setSavedPrinters(saved.savedPrinters)
       setCustomPrinters(saved.customPrinters)
+      setChangeSecondsSetting(saved.changeSecondsSetting)
       setPrinterUndo(null)
       syncHistoryFlags()
       setStatus('Canceled')
@@ -2624,6 +2639,7 @@ export function useAppStore() {
       if (p.nozzleMm != null) applyNozzle(p.nozzleMm)
       if (p.layerHeightMm != null) setLayerHeightState(clampLayerHeight(p.layerHeightMm))
       if (p.mixSublayers != null) setMixSublayers(p.mixSublayers)
+      if (p.changeSeconds !== undefined) setChangeSecondsSetting(p.changeSeconds)
       if (p.savedPrinters) setSavedPrinters(p.savedPrinters)
       setPrinterUndo(null)
     }
@@ -2764,6 +2780,10 @@ export function useAppStore() {
     setLayerHeightMm,
     mixSublayers,
     setMixSublayers: setMixSublayersSetting,
+    /** Seconds per filament change: the user's, or the printer setup's typical time. */
+    changeSeconds,
+    changeSecondsCustom: changeSecondsSetting != null,
+    setChangeSeconds: setChangeSecondsSetting,
     printer,
     printerId: printer?.id ?? NO_PRINTER,
     setPrinterId,

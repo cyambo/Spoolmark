@@ -138,17 +138,13 @@
           "type": "boolean"
         },
         "changeSeconds": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "number",
-              "minimum": 1,
-              "maximum": 600
-            }
+          "type": [
+            "number",
+            "null"
           ],
-          "description": "1.x and 2.x only: seconds per filament change. No longer read."
+          "minimum": 1,
+          "maximum": 600,
+          "description": "Seconds per change; null = typical for the setup. 2.x, and again since 3.2."
         },
         "savedPrinters": {
           "type": "array",
@@ -331,7 +327,8 @@
               "layerHeightMm",
               "mixSublayers",
               "savedPrinters",
-              "customPrinters"
+              "customPrinters",
+              "changeSeconds"
             ]
           },
           "properties": {

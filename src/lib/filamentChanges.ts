@@ -26,6 +26,47 @@ export type FilamentChangeEstimate = {
   multiFilamentLayers: number
 }
 
+/**
+ * Seconds a filament change usually takes, purge included, for a printer
+ * setup (see printerSetups.ts). Toolheads only park one head and pick up
+ * another, and the Snapmaker U1 does that quicker than most (two slices of one
+ * project in Snapmaker Orca, 51 and 13 changes, differed by about 6 s a change;
+ * 10 leaves some margin). A second nozzle swaps without unloading; feeder units (AMS, MMU3,
+ * CFS) cut, unload, load and purge. These are typical figures, and the
+ * Export window lets the user set their own.
+ */
+export function defaultChangeSeconds(
+  setupId: string | null | undefined,
+  slots: number,
+  printerId?: string | null,
+): number {
+  if (!setupId) return 90
+  if (setupId.startsWith('tools-')) return printerId === 'snapmaker-u1' ? 10 : 20
+  if (setupId === 'none') return slots > 1 ? 30 : 90
+  if (setupId.startsWith('ams-lite')) return 75
+  if (setupId.startsWith('mmu3')) return 80
+  return 90
+}
+
+export const MIN_CHANGE_SECONDS = 1
+export const MAX_CHANGE_SECONDS = 600
+
+export function clampChangeSeconds(s: number): number {
+  if (!Number.isFinite(s)) return 90
+  return Math.min(MAX_CHANGE_SECONDS, Math.max(MIN_CHANGE_SECONDS, Math.round(s)))
+}
+
+/** "1 h 05 min", "12 min", "45 s". */
+export function formatDuration(seconds: number): string {
+  const s = Math.round(seconds)
+  if (s < 60) return `${s} s`
+  const totalMin = Math.round(s / 60)
+  if (totalMin < 60) return `${totalMin} min`
+  const hrs = Math.floor(totalMin / 60)
+  const min = totalMin % 60
+  return `${hrs} h ${String(min).padStart(2, '0')} min`
+}
+
 /** The extent of a geometry along a (unit) direction: [min, max] in mm. */
 export function extentAlong(geometry: THREE.BufferGeometry, up: readonly number[]): [number, number] {
   const pos = geometry.getAttribute('position')

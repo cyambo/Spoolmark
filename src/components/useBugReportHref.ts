@@ -22,6 +22,7 @@ export function useBugReportHref(
     slicerTarget: store.slicerTarget,
     layerHeightMm: store.layerHeightMm,
     mixSublayers: store.mixSublayers,
+    changeSeconds: store.changeSecondsCustom ? store.changeSeconds : null,
     modelKind: store.modelKind,
     printSpin: store.printSpin,
     stickerCount: store.stickers.length,
