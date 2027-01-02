@@ -53,6 +53,7 @@ import {
 } from './mixLayers'
 import { cellHash } from './cellHash'
 import { yieldToPage } from './yieldToPage'
+import { cacheRoom, makeRoomForStickers } from './cacheRoom'
 
 async function projectField(
   baseGeometry: THREE.BufferGeometry,
@@ -738,7 +739,6 @@ type MemoEntry = {
  * replaced, never edited in place, so the object stands for its settings.
  */
 const layerMemo: MemoEntry[] = []
-const LAYER_MEMO_SIZE = 24
 
 function cachedLayer(
   geometry: THREE.BufferGeometry,
@@ -763,7 +763,7 @@ function cachedLayer(
     if (i >= 0) layerMemo.splice(i, 1)
   })
   layerMemo.push(entry)
-  if (layerMemo.length > LAYER_MEMO_SIZE) layerMemo.shift()
+  if (layerMemo.length > 2 * cacheRoom()) layerMemo.shift()
   return entry.layer
 }
 
@@ -1105,6 +1105,7 @@ export async function resolveFilamentStack(options: {
    */
   print?: MixPrintSettings | null
 }): Promise<ResolvedStackLayer[]> {
+  makeRoomForStickers(options.stickers.length)
   const { baseGeometry, stickers, filaments, objectFilament, print } = options
   const resolved: ResolvedStackLayer[] = []
   const settings = JSON.stringify([filaments, objectFilament, print ?? null])
@@ -1274,6 +1275,7 @@ export async function resolveStandardStack(options: {
   stickers: Sticker[]
   objectColorHex: string
 }): Promise<ResolvedStackLayer[]> {
+  makeRoomForStickers(options.stickers.length)
   const { baseGeometry, stickers, objectColorHex } = options
   const resolved: ResolvedStackLayer[] = []
 

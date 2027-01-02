@@ -51,6 +51,11 @@ function displayPoints(geometry: THREE.BufferGeometry, kind: ModelKind): THREE.V
   }
   return points
 }
+/** Light from all round, and from the sky down. */
+const AMBIENT = 1
+const SKY = 0.9
+/** How much of the sky's light a face turned to the main light gets (its height, 80 of √(60² + 80² + 40²), and the darker ground). */
+const SKY_ON_KEY_FACE = 0.93
 
 export function Viewer({
   modelUrl,
@@ -66,7 +71,7 @@ export function Viewer({
   measure = null,
   onMeasure,
   layerPreview = null,
-  stampTemplate,
+  placeBase,
   stampCount = 0,
   brush,
   onBrushWheel,
@@ -100,6 +105,7 @@ export function Viewer({
   onModelNotice,
   mergeOffer,
   restoredSession,
+  autosaveOff,
   theme = 'light',
   menu,
   viewBar,
@@ -137,8 +143,10 @@ export function Viewer({
   mergeOffer?: MergeOffer | null
   /** The last session was just reopened: say so, with a way to start fresh. */
   restoredSession?: RestoredOffer | null
+  /** Set while another tab has the autosave and the warning is unanswered. */
+  autosaveOff?: AutosaveOffWarning | null
   /** Stamp mode: the next click places a copy of this sticker. */
-  stampTemplate?: Sticker | null
+  placeBase?: Sticker | null
   /** Stickers placed so far in this run of sticker mode. */
   stampCount?: number
   /** Sticker mode's Size / Rotate. */
@@ -224,6 +232,8 @@ export function Viewer({
         // unchanged scene kept a processor busy all the time.
         frameloop="demand"
         camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 5000 }}
+        // No film-like tone curve: it would darken and wash out filament colors.
+        flat
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerDown={(e) => {
           pressedAt.current = [e.clientX, e.clientY]
@@ -239,16 +249,19 @@ export function Viewer({
         }}
       >
         <color attach="background" args={[theme === 'dark' ? '#1b1916' : '#e8e2d6']} />
-        <ambientLight intensity={0.55} />
+        {/* Colors are judged here, so a face turned to the main light shows its
+            own color: the lights reaching it add up to π, which is a white
+            surface at full white. Elsewhere it is shaded darker, never tinted. */}
+        <ambientLight intensity={AMBIENT} />
         <directionalLight
           position={[60, 80, 40]}
-          intensity={1.15}
+          intensity={Math.PI - AMBIENT - SKY * SKY_ON_KEY_FACE}
           castShadow
           shadow-mapSize={[1024, 1024]}
         />
-        <directionalLight position={[-40, 20, -30]} intensity={0.35} />
+        <directionalLight position={[-40, 20, -30]} intensity={0.45} />
         {/* Local lights only — no runtime HDR download that can blank the app. */}
-        <hemisphereLight args={['#fffaf0', '#8a8378', 0.6]} />
+        <hemisphereLight args={['#ffffff', '#8a8a8a', SKY]} />
 
         <group ref={modelGroup}>
           {modelUrl ? (
@@ -267,7 +280,7 @@ export function Viewer({
                 measure={measure}
                 onMeasure={onMeasure}
                 layerCut={layerPreview}
-                stampTemplate={stampTemplate}
+                placeBase={placeBase}
                 brush={brush}
                 filaments={filaments}
                 objectFilament={objectFilament}
@@ -363,13 +376,14 @@ export function Viewer({
               : 'Sticker mode — click to stamp, keep clicking for more · drag to turn · Alt+scroll to resize · Esc to finish'}
         </div>
       )}
-      {asPrinted && !placeMode && !mergeOffer && !restoredSession && (
+      {asPrinted && !placeMode && !mergeOffer && !restoredSession && !autosaveOff && (
         <div className="viewer-banner">
           Print preview · {asPrinted.nozzleMm} mm nozzle, {asPrinted.layerHeightMm} mm layers · an estimate: no toolpaths, seams or infill
         </div>
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
-      {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
+      {!placeMode && !mergeOffer && autosaveOff && <AutosaveOffBanner warning={autosaveOff} />}
+      {!placeMode && !mergeOffer && !autosaveOff && restoredSession && <RestoredBanner offer={restoredSession} />}
       {measure && !placeMode && (
         <div className="viewer-banner">
           {measure.length === 1 ? 'Click the second point' : 'Click two points on the model to measure'} · Esc to finish
@@ -515,6 +529,32 @@ function RestoredBanner({ offer }: { offer: RestoredOffer }) {
       </button>
       <button type="button" className="btn ghost" onClick={offer.onStartFresh}>
         Start fresh
+      </button>
+    </div>
+  )
+}
+
+export interface AutosaveOffWarning {
+  /** Null when there is nothing to save yet. */
+  onSave: (() => void) | null
+  onDismiss: () => void
+}
+
+/** In a second tab: say before any work is done that this tab doesn't autosave. */
+function AutosaveOffBanner({ warning }: { warning: AutosaveOffWarning }) {
+  return (
+    <div className="viewer-banner merge-banner" role="alert">
+      <span>
+        <strong>Autosave is off in this tab</strong> because Spoolmark is open in another. Use Save project to keep
+        your changes.
+      </span>
+      {warning.onSave && (
+        <button type="button" className="btn primary" onClick={warning.onSave}>
+          Save project
+        </button>
+      )}
+      <button type="button" className="btn ghost" onClick={warning.onDismiss}>
+        Got it
       </button>
     </div>
   )

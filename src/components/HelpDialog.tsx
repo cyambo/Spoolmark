@@ -252,8 +252,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             if the latest changes aren't saved yet. While an example is open nothing is saved, so
             your own last session stays. Autosave stays on this computer and browser: use{' '}
             <strong>Save project</strong> for a file you can move or share. Only one tab autosaves:
-            in a second tab the Model panel says <strong>Open in another tab</strong> and changes
-            made there are not autosaved. Spoolmark asks the browser to keep its storage when space
+            a second tab shows an <strong>Autosave is off in this tab</strong> banner with{' '}
+            <strong>Save project</strong> and <strong>Got it</strong>, its Model panel says{' '}
+            <strong>Open in another tab</strong>, and changes made there are not autosaved. Spoolmark asks the browser to keep its storage when space
             runs short; Firefox may ask you to allow it. When a session is
             reopened, a banner at the top of the view says what came back: <strong>Got it</strong>{' '}
             hides it, <strong>Start fresh</strong> starts a new project.
@@ -301,7 +302,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Print preview</strong> and the theme; <strong>Stickers</strong> adds, sets up, moves,
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); Help has this screen, the tour, <strong>Examples…</strong>, <strong>Show logs…</strong>,{' '}
-            <strong>Report a bug…</strong>, <strong>Source code</strong>, <strong>Discussions</strong> and{' '}
+            <strong>Report a bug…</strong>, <strong>Source code</strong>, <strong>Discussions</strong>,{' '}
+            <strong>Privacy policy</strong>, <strong>Notices</strong> and{' '}
             <strong>About Spoolmark…</strong> (the version, the license and <strong>Buy me a coffee</strong>, to support Spoolmark). Clicking empty space in the view, or{' '}
             <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
@@ -656,7 +658,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             follows curves and edges, goes all the way round a cylinder and laps over itself when it
             is wider than the way round. It runs right to the rim of thin parts and stops there,
             and goes down into grooves and between ribs and back up. It spans a sharp-rimmed hole more
-            than 3 mm deep, leaving that part of the image off, and carries on beyond it.
+            than 3 mm deep, leaving that part of the image off, and carries on beyond it. On a
+            bumpy surface the image stretches and bunches to stay in one piece.
           </li>
           <li>
             Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
@@ -879,7 +882,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Text stickers have <strong>Text</strong> instead of Image: change the words, font,
-            color or Bold and press <strong>Update text</strong> to redraw it. Redrawing undoes
+            color or Bold and press <strong>Update text</strong> to redraw it. The letters keep their
+            size, so a longer or taller text makes a bigger sticker. Redrawing undoes
             flips, crop, Drop bg, Drop all white and Flatten. A font file is only saved with the project if you add it (below); otherwise, after opening a
             project, choose the file again to redraw. <strong>Replace with image</strong> turns it
             into an image sticker.
@@ -1409,6 +1413,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that request (your IP address and browser) and can log it. To rule it out, open{' '}
             <strong>Preferences…</strong> in the <strong>File</strong> menu and untick{' '}
             <strong>Allow Google Fonts</strong>; the other fonts still work.
+          </li>
+          <li>
+            spoolmark.com is hosted on GitHub Pages, and GitHub logs visitors' IP addresses for
+            security. <strong>Privacy policy</strong> in the <strong>Help</strong> menu says what
+            leaves your computer and who sees it.
           </li>
           <li>
             Your browser keeps a copy of Spoolmark after the first visit, so it opens and works

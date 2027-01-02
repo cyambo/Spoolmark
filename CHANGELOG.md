@@ -20,6 +20,14 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Choose colors marks a **Suggested** setting, and the print check says how much of the sticker its issues touch.
 - Your first image asks **What's loaded in your printer?** before showing colors, until your filaments are set up. Settings backups are now format 3.2.
 - Colors your filaments can't reach come with a suggested filament, from **My filaments** or the FilamentColors library, and an **Add** button.
+- **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks. [#308]
+- SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws. [#308]
+- Changing a text sticker keeps the size of its letters, also when you add a line. [#308]
+- While placing, you see the sticker the click will make: your **Choose colors** settings, and no letters missing from wide text. [#308]
+- The 3D view shows filament colors without darkening them or tinting the selected sticker, and stickers on top of others at the height they print. [#308]
+- Projects with more than 24 stickers no longer slow down with every edit. [#308]
+- A second tab shows an **Autosave is off in this tab** banner with **Save project**.
+- A privacy policy, opened by **Privacy policy** in the **Help** menu. [#309]
 - **Scan tag (USB)** works with a Flipper Zero, including Prusa's OpenPrintTag spools, and **Import…** opens the Flipper's `.nfc` files.
 - **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]
 - **View › Wireframe** (W) shows the model as its edges. [#303]
@@ -61,6 +69,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Fixed
 
+- Deleting a sticker with its **Color** or **Settings** view open no longer raises an error behind the scenes. [#308]
+- Large **Wrap** stickers that go round a part are placed several times faster. [#308]
+- A project file with two stickers of one id opens with both editable on their own. [#308]
+- The desktop app no longer downloads spelling dictionaries from Google when it opens on Windows and Linux. Text fields there are no longer spellchecked. [#309]
 - A model file that can't be read no longer replaces the open model, or the session autosave keeps. [#296]
 - Model errors, mesh repair notes, what a 3MF import left out, and failed settings restores now show over the 3D view, not only in **Show logs…**.
 - A mix's percentages always add up to 100.
@@ -410,5 +422,6 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#300]: https://github.com/cyambo/Spoolmark/pull/300
 [#301]: https://github.com/cyambo/Spoolmark/pull/301
 [#302]: https://github.com/cyambo/Spoolmark/pull/302
+[#309]: https://github.com/cyambo/Spoolmark/pull/309
 [#303]: https://github.com/cyambo/Spoolmark/pull/303
 [#304]: https://github.com/cyambo/Spoolmark/pull/304

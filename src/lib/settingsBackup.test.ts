@@ -419,3 +419,9 @@ assert.equal(settingsFileName(new Date(2026, 0, 5, 9, 30)), 'spoolmark-settings-
 }
 
 console.log('settingsBackup tests passed')
+
+// A version that can't be made a string is still refused in words.
+assert.throws(
+  () => parseSettingsBackup({ format: 'spoolmark-settings', version: { toString: 1 } }),
+  /Unsupported settings backup version/,
+)

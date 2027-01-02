@@ -362,7 +362,7 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
     throw new Error('Not a Spoolmark settings backup')
   }
   const m = typeof value.version === 'string' ? /^(\d+)\.(\d+)$/.exec(value.version) : null
-  if (!m) throw new Error(`Unsupported settings backup version: ${String(value.version)}`)
+  if (!m) throw new Error(`Unsupported settings backup version: ${JSON.stringify(value.version)}`)
   if (Number(m[1]) > SETTINGS_MAJOR) {
     throw new Error(`This settings backup needs a newer version of Spoolmark (format ${value.version})`)
   }

@@ -6,7 +6,7 @@ import { filledPositions, fillFromFace } from '../lib/surfaceFill'
 import { ensureBoundsTree } from '../lib/stickerProjection'
 import { livePaint, paintedGeometry, paintMesh } from '../lib/modelPaint'
 import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
-import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
+import { mixPrintKey, printOnPlate, type MixPrintSettings } from '../lib/mixLayers'
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { Vec3 } from '../lib/printOrientation'
@@ -49,7 +49,6 @@ import { scaleGeometry } from '../lib/modelScale'
 import { PrinterBed, type BedProps } from './PrinterBed'
 import { StickerHandles, type StickerHandleEdits } from './StickerHandles'
 import { PRINT_ALPHA_MIN } from '../lib/limits'
-import { NEW_STICKER_MODE, NEW_STICKER_THICKNESS_MM } from '../lib/stickerDefaults'
 
 export type PlaceHit = {
   position: [number, number, number]
@@ -150,7 +149,7 @@ export function ModelMesh({
   measure = null,
   onMeasure,
   layerCut = null,
-  stampTemplate,
+  placeBase,
   brush,
   filaments,
   objectFilament,
@@ -194,8 +193,8 @@ export function ModelMesh({
   onMeasure?: (at: Vec3) => void
   /** Layer preview: nothing above this height (mm along `up`) is drawn. */
   layerCut?: { up: Vec3; height: number } | null
-  /** Stamp mode: the next click places a copy of this sticker. */
-  stampTemplate?: Sticker | null
+  /** What the next click places (a width of 0: the image's own proportions); null = nothing new. */
+  placeBase?: Sticker | null
   /** Sticker mode's Size / Rotate. */
   brush?: StickerBrush
   filaments: Filament[]
@@ -410,49 +409,28 @@ export function ModelMesh({
     : draggingId
       ? (stickers.find((s) => s.id === draggingId) ?? null)
       : null
-  // Sticker mode: later stamps copy the last one's settings.
-  const stampBase: Sticker | null =
-    !repositioning && pendingImage
-      ? stampTemplate
-        ? { ...stampTemplate, hidden: undefined }
-        : {
-            id: 'ghost',
-            name: 'ghost',
-            imageDataUrl: pendingImage,
-            position: [0, 0, 0],
-            normal: [0, 0, 1],
-            rotation: 0,
-            width: 1,
-            height: 1,
-            mode: NEW_STICKER_MODE,
-            raiseMm: NEW_STICKER_THICKNESS_MM,
-            maxColors: 8,
-            mapping: 'wrap',
-            wrapDeg: 110,
-          }
-      : null
-  // The ghost shows exactly where and how the click will place the sticker.
-  const ghostSticker: Sticker | null =
-    hoverHit && movingSticker
+  // The ghost is the very sticker the click will place, or move.
+  const ghostSticker: Sticker | null = !hoverHit
+    ? null
+    : movingSticker
       ? {
           ...movedSticker(movingSticker, hoverHit, up, repositioning ? moveScale : 1, autoAlign),
           id: 'ghost',
           hidden: undefined,
         }
-      : placeMode && pendingImage && hoverHit
-        ? stampBase
-          ? {
-              ...stampBase,
-              id: 'ghost',
-              position: hoverHit.position,
-              normal: hoverHit.normal,
-              ...stampPlacement(
-                brush ?? DEFAULT_BRUSH,
-                { normal: hoverHit.normal, up, size: placeSize },
-                stampTemplate ? stampTemplate.width / stampTemplate.height : pendingAspect,
-              ),
-            }
-          : null
+      : placeMode && placeBase
+        ? {
+            ...placeBase,
+            id: 'ghost',
+            position: hoverHit.position,
+            normal: hoverHit.normal,
+            ...stampPlacement(
+              brush ?? DEFAULT_BRUSH,
+              { normal: hoverHit.normal, up, size: placeSize },
+              // A stamp keeps the last one's proportions; a new sticker takes the image's.
+              placeBase.width > 0 ? placeBase.width / placeBase.height : pendingAspect,
+            ),
+          }
         : null
 
   // While the ghost shows where a moved sticker lands, the sticker itself isn't
@@ -760,6 +738,13 @@ export function ModelMesh({
 
 /** Image alpha (0–255) from which a cell prints: the export's cutoff (alphaCellMask). */
 
+/**
+ * What the hover ghost's colors are matched on: a flat plate, facing +Z with
+ * its top at 0. The real spot changes with every pointer move and takes too
+ * long to match each time; on the plate one match serves them all.
+ */
+const GHOST_PLATE = new THREE.BoxGeometry(2000, 2000, 50).translate(0, 0, -25)
+
 /** Wait before re-resolving the stack under a sticker after a lower one changes. */
 const LIFT_SETTLE_MS = 60
 
@@ -824,20 +809,27 @@ function ProjectedSticker({
     sticker.imageDataUrl,
     filaments,
     sticker.maxColors,
-    // The ghost matches over the object alone (its stack would re-resolve on
-    // every move), so its colors are close to, not exactly, the placed ones.
+    // The ghost is matched as a placed sticker is, but over the object alone:
+    // stickers under the pointer may still shift its colors a little.
     // Full color shows the image itself, as the full-color GLB prints it.
     !fullColor,
     objectFilament,
     stickerMatchThicknessMm(sticker),
-    !ghost ? { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint, asPrinted: asp } : undefined,
+    ghost
+      ? {
+          stickers: [{ ...sticker, position: [0, 0, 0], normal: [0, 0, 1], rotation: 0 }],
+          stickerId: sticker.id,
+          baseGeometry: GHOST_PLATE,
+          print: printOnPlate(stickerMatchThicknessMm(sticker), new THREE.Vector3(...sticker.normal), mixPrint),
+        }
+      : { stickers, stickerId: sticker.id, baseGeometry: source, print: mixPrint, asPrinted: asp },
   )
   // Full color draws the image itself, as adjusted (as the GLB prints it).
   const displayUrl = fullColor ? adjustedUrl : posterizedUrl
 
   // Lower stack layers: the preview lifts each sample exactly as the export
-  // lifts that cell. Lift only depends on which lower cells are opaque and how
-  // thick they print, so the full-color resolver serves here too.
+  // lifts that cell, so it reads the layers that export stacks. The filament
+  // one leaves out cells in the object's color, and lifts nothing over them.
   const [lower, setLower] = useState<{
     layers: ResolvedStackLayer[] | null
     fallbackLift: number
@@ -852,11 +844,21 @@ function ProjectedSticker({
     // dragged, this sticker keeps its last lift until the release.
     const cancelTimer = afterInputSettles(async () => {
       try {
-        const layers = await resolveStandardStack({
-          baseGeometry: source,
-          stickers: lowerStickers,
-          objectColorHex: baseColor,
-        })
+        const layers = await (fullColor || !filaments.length
+          ? resolveStandardStack({ baseGeometry: source, stickers: lowerStickers, objectColorHex: baseColor })
+          : // The same cached layers the sticker below drew itself from.
+            Promise.all(
+              lowerStickers.map((below) =>
+                cachedStickerLayer({
+                  baseGeometry: source,
+                  stickers,
+                  stickerId: below.id,
+                  filaments,
+                  objectFilament,
+                  print: mixPrint,
+                }),
+              ),
+            ))
         if (!cancelled) setLower({ layers, fallbackLift: 0 })
       } catch {
         if (!cancelled) {
@@ -874,7 +876,7 @@ function ProjectedSticker({
       cancelled = true
       cancelTimer()
     }
-  }, [stacked, stackIndex, stickers, source, baseColor])
+  }, [stacked, stackIndex, stickers, source, baseColor, fullColor, filaments, objectFilament, mixPrint])
 
   const lowerLayers = stacked ? (lower?.layers ?? undefined) : undefined
   const extraOffset = stacked ? (lower?.fallbackLift ?? 0) : 0
@@ -886,8 +888,11 @@ function ProjectedSticker({
     t.flipY = false
     t.wrapS = THREE.ClampToEdgeWrapping
     t.wrapT = THREE.ClampToEdgeWrapping
+    // Printed colors come cell by cell: smoothing between them close up would
+    // show colors no filament prints, and dark edges beside empty cells.
+    if (!fullColor) t.magFilter = THREE.NearestFilter
     return t
-  }, [displayUrl])
+  }, [displayUrl, fullColor])
 
   useEffect(() => () => texture.dispose(), [texture])
 
@@ -1077,7 +1082,9 @@ function ProjectedSticker({
           // Equal depth passes, so the pre-pass's nearest surface draws.
           depthFunc={THREE.LessEqualDepth}
           depthTest
-          color={selected ? '#ffe8d8' : '#ffffff'}
+          // The handles outline a selected sticker, so its colors stay true. A
+          // locked one has no handles: only it is tinted.
+          color={selected && sticker.locked ? '#ffe8d8' : '#ffffff'}
           polygonOffset
           polygonOffsetFactor={offsetFactor}
           polygonOffsetUnits={offsetUnits}

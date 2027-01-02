@@ -38,7 +38,14 @@ import { NEW_STICKER_THICKNESS_MM } from './lib/stickerDefaults'
 import { PrinterDialogs, type PrinterDialogId } from './components/sidebar/PrinterDialogs'
 import { COLLAPSED_SIDEBARS_KEY, SIDEBAR_WIDTHS_KEY } from './lib/layoutKeys'
 import { cannotOpenMessage, isStickerImage } from './lib/dropFiles'
-import { openModelOrProject, addStickerImage } from './components/appActions'
+import {
+  openModelOrProject,
+  addStickerImage,
+  canSaveProject,
+  saveProject,
+  suggestedProjectName,
+} from './components/appActions'
+import { SaveProjectDialog } from './components/SaveProjectDialog'
 import { useDesktopFiles } from './hooks/useDesktopFiles'
 import { useExampleSession } from './hooks/useExampleSession'
 import { useAutosave } from './hooks/useAutosave'
@@ -311,6 +318,10 @@ export default function App() {
   const { setExampleOpen } = store
   useEffect(() => setExampleOpen(exampleOpen), [setExampleOpen, exampleOpen])
   const autosave = useAutosave(store, exampleSession.example !== null)
+  /** The warning that this tab doesn't autosave, once answered. */
+  const [autosaveOffSeen, setAutosaveOffSeen] = useState(false)
+  /** The name offered by the warning's Save project, while it asks for one. */
+  const [bannerSaveName, setBannerSaveName] = useState<string | null>(null)
   useDesktopFiles(store, autosave.state !== 'restoring', autosave.dismissRestored)
   const [iconsOpen, setIconsOpen] = useState(false)
   const openIcons = useCallback(() => setIconsOpen(true), [])
@@ -659,7 +670,7 @@ export default function App() {
         onMeasure={(at) => setMeasure((points) => measureClick(points ?? [], at))}
         layerPreview={layerPreview}
         onMoveWheel={store.scaleMove}
-        stampTemplate={store.stampTemplate}
+        placeBase={store.placeBase}
         stampCount={store.stampCount}
         restoredSession={
           autosave.restored && autosave.restored.modelName === store.modelName
@@ -669,6 +680,23 @@ export default function App() {
                 onStartFresh: () => {
                   autosave.dismissRestored()
                   store.requestNewProject()
+                },
+              }
+            : null
+        }
+        autosaveOff={
+          autosave.state === 'elsewhere' && !autosaveOffSeen
+            ? {
+                onSave: canSaveProject(store)
+                  ? () => {
+                      if (store.projectName) saveProject(store, store.projectName)
+                      else setBannerSaveName(suggestedProjectName(store))
+                    }
+                  : null,
+                onDismiss: () => {
+                  setAutosaveOffSeen(true)
+                  // The welcome-back banner behind this one has nothing to add.
+                  autosave.dismissRestored()
                 },
               }
             : null
@@ -799,6 +827,14 @@ export default function App() {
         onHelp={openHelp}
       />
       <ProjectSyncDialog store={store} />
+      <SaveProjectDialog
+        suggested={bannerSaveName}
+        onSave={(name) => {
+          setBannerSaveName(null)
+          saveProject(store, name)
+        }}
+        onClose={() => setBannerSaveName(null)}
+      />
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
