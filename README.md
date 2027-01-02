@@ -12,6 +12,8 @@ After the first visit Spoolmark also works offline: the browser keeps a copy of 
 
 Production URL: [https://spoolmark.com](https://spoolmark.com) (GitHub Pages + custom domain).
 
+[Privacy policy](https://spoolmark.com/privacy.html) ([source](public/privacy.html)): what leaves your computer and who sees it. It is also in the **Help** menu.
+
 ## Why Spoolmark
 
 - **Color matching that knows your filaments** — stickers are posterized to mixes of the filaments you actually have loaded, matched using each one's TD (transmission distance) as it looks over the object filament underneath. TD comes from a TD-1S scan, a typed value, or the bundled FilamentColors library, so no TD-1 is needed. **Mix colors** goes from pure filaments up to 32 blends, and the **Colors** panel lets you pin or merge what the match chose.

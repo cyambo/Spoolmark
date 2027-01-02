@@ -299,7 +299,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Print preview</strong> and the theme; <strong>Stickers</strong> adds, sets up, moves,
             orders, groups and deletes stickers; <strong>Printer</strong> has the printer settings; Filaments adds, saves, suggests, imports and exports filaments (see the Filaments and My
             filaments topics); Help has this screen, the tour, <strong>Examples…</strong>, <strong>Show logs…</strong>,{' '}
-            <strong>Report a bug…</strong>, <strong>Source code</strong>, <strong>Discussions</strong> and{' '}
+            <strong>Report a bug…</strong>, <strong>Source code</strong>, <strong>Discussions</strong>,{' '}
+            <strong>Privacy policy</strong>, <strong>Notices</strong> and{' '}
             <strong>About Spoolmark…</strong> (the version, the license and <strong>Buy me a coffee</strong>, to support Spoolmark). Clicking empty space in the view, or{' '}
             <kbd>Esc</kbd>, deselects the sticker. With the keyboard, press <kbd>{IS_MAC ? '⌥' : 'Alt'}</kbd> and a menu's letter, or Tab to a menu, then use the arrow keys, Enter and Esc. A command's key is shown beside it, and all of them are listed under Shortcuts. In the desktop app they are
             in the operating system's menus instead. The installed desktop app also opens{' '}
@@ -1365,6 +1366,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that request (your IP address and browser) and can log it. To rule it out, open{' '}
             <strong>Preferences…</strong> in the <strong>File</strong> menu and untick{' '}
             <strong>Allow Google Fonts</strong>; the other fonts still work.
+          </li>
+          <li>
+            spoolmark.com is hosted on GitHub Pages, and GitHub logs visitors' IP addresses for
+            security. <strong>Privacy policy</strong> in the <strong>Help</strong> menu says what
+            leaves your computer and who sees it.
           </li>
           <li>
             Your browser keeps a copy of Spoolmark after the first visit, so it opens and works

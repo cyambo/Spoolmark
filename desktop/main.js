@@ -149,12 +149,24 @@ function showMenus(event, menus) {
   build()
 }
 
+/**
+ * On Windows and Linux, Electron fetches spelling dictionaries from a Google
+ * server as soon as the app opens, which the privacy policy rules out. With no
+ * spellchecker language there is nothing to fetch; turning the spellchecker off
+ * alone still downloads them. macOS spellchecks with the system's own, so this
+ * does nothing there.
+ */
+function noDictionaryDownloads(ses) {
+  ses.setSpellCheckerLanguages([])
+}
+
 function start() {
   void app.whenReady().then(() => {
     serveBuild()
     // Run from source on a Mac, the Dock would show Electron's icon.
     if (mac && !app.isPackaged) app.dock?.setIcon(ICON)
     allowSerial(session.defaultSession)
+    noDictionaryDownloads(session.defaultSession)
     ipcMain.on('spoolmark:menus', showMenus)
     ipcMain.on('spoolmark:files-wanted', (event) => {
       if (!isOurs(event.senderFrame?.url ?? '')) return
