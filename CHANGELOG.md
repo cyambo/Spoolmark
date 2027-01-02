@@ -4,6 +4,11 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ## [Unreleased]
 
+### Changed
+
+- Models open at an angle, zoomed to fit, on a plate even with no printer picked.
+- New stickers start larger: 40% of the model's longest side, up to 30 mm.
+
 ### Added
 
 - Your first image asks **What's loaded in your printer?** before showing colors, until your filaments are set up. Settings backups are now format 3.2.

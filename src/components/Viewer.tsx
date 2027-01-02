@@ -22,13 +22,34 @@ import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
 import type { StickerHandleEdits } from './StickerHandles'
 import { StickerHandlesLayer } from './StickerHandlesLayer'
-import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
+import { fileToDisplayDir, modelDisplayTransform, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
 import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
 
 
 /** A press that moves farther than this (px) is a drag, not a click. */
 const CLICK_PX = 4
+
+/** Up to this many of a model's points are enough to fit it in the view. */
+const FIT_SAMPLES = 4000
+
+function displayPoints(geometry: THREE.BufferGeometry, kind: ModelKind): THREE.Vector3[] {
+  const at = geometry.getAttribute('position')
+  const t = modelDisplayTransform(geometry, kind)
+  const step = Math.max(1, Math.floor(at.count / FIT_SAMPLES))
+  const axis = new THREE.Vector3(1, 0, 0)
+  const points: THREE.Vector3[] = []
+  for (let i = 0; i < at.count; i += step) {
+    points.push(
+      new THREE.Vector3()
+        .fromBufferAttribute(at, i)
+        .applyAxisAngle(axis, t.rotationX)
+        .multiplyScalar(t.scale)
+        .add(new THREE.Vector3(...t.position)),
+    )
+  }
+  return points
+}
 
 export function Viewer({
   modelUrl,
@@ -172,6 +193,12 @@ export function Viewer({
   const pressedAt = useRef([0, 0])
   const kind = modelKind ?? 'stl'
   const handlesLayer = useRef<SVGSVGElement>(null)
+  // The model's points as shown, for zooming it to fit.
+  const [fit, setFit] = useState<{ url: string | null; points: THREE.Vector3[] } | null>(null)
+  const takeGeometry = (geometry: THREE.BufferGeometry | null) => {
+    setFit(geometry ? { url: modelUrl, points: displayPoints(geometry, kind) } : null)
+    onGeometry(geometry)
+  }
 
   return (
     <div className="viewer">
@@ -241,7 +268,7 @@ export function Viewer({
                 onPaint={onPaint}
                 onPickLoop={onPickLoop}
                 wireframe={wireframe ? (theme === 'dark' ? '#d8d0c2' : '#3a352e') : null}
-                onGeometry={onGeometry}
+                onGeometry={takeGeometry}
                 onModelNotice={onModelNotice}
                 modelScale={modelScale}
                 bed={bed ? { ...bed, theme } : null}
@@ -273,6 +300,7 @@ export function Viewer({
             return true
           }}
           modelKey={modelUrl}
+          fit={fit && fit.url === modelUrl ? fit.points : null}
           spin={{ up: fileToDisplayDir(printView?.up ?? [0, 0, 1], kind), deg: printSpin }}
           dragClaim={stickerDrag}
           standUp={

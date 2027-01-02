@@ -18,3 +18,10 @@ assert.deepEqual(project.view, turned)
 assert.deepEqual(parseProjectValue(JSON.parse(JSON.stringify(projectToJson(project)))).view, turned)
 assert.equal('view' in parseProjectValue({ format: 'spoolmark', version: '1.6', filaments: [], stickers: [] }), false)
 console.log('savedView tests passed')
+
+// An angled view, rounded as it is saved, still matches itself.
+{
+  const angled = parseSavedView({ rotation: [0.203441, -0.211694, -0.045101, 0.954862] })!
+  assert.ok(sameView(angled, angled))
+}
+console.log('savedView angled: ok')

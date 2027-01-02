@@ -41,6 +41,12 @@ export async function loadModel(page: Page, file = BENCHY) {
   await expect(page.locator('.sidebar-left .meta', { hasText: name })).toBeVisible()
 }
 
+/** Turn to the top view, for specs that click at known places on a model. */
+export async function topView(page: Page) {
+  await page.keyboard.press('Numpad7')
+  await page.waitForTimeout(600)
+}
+
 /** Click the model at (fx, fy), fractions of the view. */
 export async function clickModel(page: Page, fx = 0.5, fy = 0.5) {
   const box = (await page.locator('canvas').first().boundingBox())!

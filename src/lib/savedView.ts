@@ -45,7 +45,10 @@ export function parseSavedView(value: unknown): SavedView | undefined {
 /** The same view, whichever of q and −q wrote the rotation. */
 export function sameView(a: SavedView | undefined, b: SavedView | undefined): boolean {
   if (!a || !b) return a === b
-  const dot = a.rotation.reduce((sum, v, i) => sum + v * b.rotation[i]!, 0)
+  // Rounded for saving, a rotation is a little off unit length: divide that out,
+  // or a view wouldn't even match itself.
+  const inner = (p: SavedView, q: SavedView) => p.rotation.reduce((sum, v, i) => sum + v * q.rotation[i]!, 0)
+  const dot = inner(a, b) / Math.sqrt(inner(a, a) * inner(b, b))
   return (
     Math.abs(dot) > 1 - 1e-6 &&
     (a.zoom ?? 1) === (b.zoom ?? 1) &&

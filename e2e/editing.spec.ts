@@ -1,7 +1,7 @@
 /** Adding images and moving stickers by drop, paste, buttons and keys. */
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
-import { CHECKER, clickModel, loadModel, openApp, placeSticker, watchErrors, openStickerSettings } from './helpers.ts'
+import { CHECKER, clickModel, loadModel, openApp, placeSticker, watchErrors, openStickerSettings, topView } from './helpers.ts'
 
 const MUG = 'testdata/fixtures/shapes/mug.stl'
 
@@ -175,6 +175,7 @@ test('several stickers are selected, aligned, grouped and changed together', asy
   const errors = watchErrors(page)
   await openApp(page)
   await loadModel(page)
+  await topView(page)
   await placeSticker(page, 2)
   await page.getByRole('button', { name: 'Keep separate' }).click()
   type S = { position: number[]; width: number; groupId?: string }

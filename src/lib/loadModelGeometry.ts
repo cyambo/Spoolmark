@@ -162,7 +162,7 @@ export function modelDisplayTransform(
   }
 }
 
-/** Default sticker edge (mm) for a model: 20 mm, smaller on small models. */
+/** Default sticker edge (mm) for a model: 30 mm, smaller on small models. */
 export function defaultStickerSize(geometry: THREE.BufferGeometry | null): number {
   if (!geometry) return 20
   if (!geometry.boundingBox) geometry.computeBoundingBox()
@@ -170,5 +170,5 @@ export function defaultStickerSize(geometry: THREE.BufferGeometry | null): numbe
   geometry.boundingBox!.getSize(size)
   const maxDim = Math.max(size.x, size.y, size.z)
   if (!(maxDim > 0)) return 20
-  return Math.max(2, Math.min(20, Math.round(maxDim * 0.3)))
+  return Math.max(2, Math.min(30, Math.round(maxDim * 0.4)))
 }

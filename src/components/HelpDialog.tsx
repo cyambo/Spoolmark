@@ -346,8 +346,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             with Z pointing up from the bed.
           </li>
           <li>
-            <strong>Reset view</strong> (View menu) turns the model back to the top view at its
-            normal size, centered.
+            <strong>Reset view</strong> (View menu) turns the model back to how it opened: seen
+            from the front, a little to one side and above, sized to fit the view. With no printer
+            picked it stands on a plain plate.
           </li>
           <li>Click a sticker on the model to select it.</li>
           <li>

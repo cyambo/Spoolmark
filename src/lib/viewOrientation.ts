@@ -87,6 +87,53 @@ function facingWithUp(localDir: THREE.Vector3, upHint: THREE.Vector3): THREE.Qua
 }
 
 /**
+ * How a model is first shown: from its front, turned a little to one side and
+ * seen from above, so its shape reads (straight down, a cylinder is a disc).
+ */
+export function homeOrientation(): THREE.Quaternion {
+  const up = new THREE.Vector3(0, 1, 0)
+  const q = orientationStanding(up, HOME_TILT_DEG)
+  return q.multiply(new THREE.Quaternion().setFromAxisAngle(up, -THREE.MathUtils.degToRad(HOME_YAW_DEG)))
+}
+
+const HOME_TILT_DEG = 40
+const HOME_YAW_DEG = 25
+
+/** Room the model may take of the view, leaving the menus and view buttons clear. */
+const FIT_MARGIN = 0.74
+
+/**
+ * The zoom at which `points` (the model's, in the model group's space), turned
+ * by `q`, fit a view of this width-to-height ratio.
+ */
+export function fitZoom(
+  points: readonly THREE.Vector3[],
+  q: THREE.Quaternion,
+  aspect: number,
+  fovDeg = 35,
+): number {
+  const view = viewDirection()
+  const up = screenUp(view)
+  const right = new THREE.Vector3().crossVectors(up, view)
+  const dist = new THREE.Vector3(...VIEW_CAMERA_POSITION).length()
+  const tall = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) * FIT_MARGIN
+  const wide = tall * aspect
+  const p = new THREE.Vector3()
+  let zoom = Infinity
+  for (const point of points) {
+    p.copy(point).applyQuaternion(q)
+    const near = p.dot(view)
+    // Perspective: s·|y| ≤ tan·(dist − s·near), solved for s.
+    const limit = (across: number, tan: number) => {
+      const need = Math.abs(across) + tan * near
+      return need > 0 ? (tan * dist) / need : Infinity
+    }
+    zoom = Math.min(zoom, limit(p.dot(up), tall), limit(p.dot(right), wide))
+  }
+  return Number.isFinite(zoom) ? Math.min(2, Math.max(0.3, zoom)) : 1
+}
+
+/**
  * Which cube region a point on a unit cube's surface (local coords in [-0.5, 0.5]) falls in:
  * the face center, an edge strip or a corner. Returns a direction with components in {-1, 0, 1}.
  */

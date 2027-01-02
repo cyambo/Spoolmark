@@ -688,7 +688,13 @@ export default function App() {
                 printSpin: store.printSpin,
                 tab: bedTabLabel(store.printer, store.nozzleMm),
               }
-            : null
+            : {
+                bed: [256, 256],
+                height: 1,
+                generic: true,
+                printUp: store.printUp,
+                printSpin: store.printSpin,
+              }
         }
         viewBar={
           <ViewBar
