@@ -7,6 +7,9 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import type { FilamentMix, Sticker } from '../types'
 import {
+  clampChangeSeconds,
+  defaultChangeSeconds,
+  formatDuration,
   estimateFilamentChanges,
   extentAlong,
   paintPrintSpans,
@@ -150,3 +153,22 @@ const base = { modelRange: [0, 10] as [number, number], objectFilamentIndex: 0, 
 }
 
 console.log('filamentChanges tests passed')
+
+// Typical seconds per change for each setup, and how a time reads.
+assert.equal(defaultChangeSeconds('tools-4', 4), 20)
+assert.equal(defaultChangeSeconds('tools-4', 4, 'snapmaker-u1'), 10)
+assert.equal(defaultChangeSeconds('ams-2', 8), 90)
+assert.equal(defaultChangeSeconds('ams-lite', 4), 75)
+assert.equal(defaultChangeSeconds('mmu3', 5), 80)
+assert.equal(defaultChangeSeconds('none', 2), 30)
+assert.equal(defaultChangeSeconds('none', 1), 90)
+assert.equal(defaultChangeSeconds(null, 1), 90)
+assert.equal(clampChangeSeconds(0), 1)
+assert.equal(clampChangeSeconds(1e6), 600)
+assert.equal(clampChangeSeconds(Number.NaN), 90)
+assert.equal(formatDuration(45), '45 s')
+assert.equal(formatDuration(59.6), '1 min')
+assert.equal(formatDuration(12 * 60), '12 min')
+assert.equal(formatDuration(3599), '1 h 00 min')
+assert.equal(formatDuration(65 * 60), '1 h 05 min')
+console.log('change time: ok')

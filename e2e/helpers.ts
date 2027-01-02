@@ -25,6 +25,7 @@ export async function openApp(page: Page) {
       'spoolmark.mobileNoticeSeen',
       'spoolmark.setupSeen',
       'spoolmark.tourSeen',
+      'spoolmark.filamentQuestionSeen',
     ]) {
       localStorage.setItem(key, '1')
     }
@@ -38,6 +39,17 @@ export async function loadModel(page: Page, file = BENCHY) {
   await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles(file)
   const name = file.split('/').pop()!.replace(/\.\w+$/, '')
   await expect(page.locator('.sidebar-left .meta', { hasText: name })).toBeVisible()
+}
+
+/** Turn to the top view, for specs that click at known places on a model. */
+export async function topView(page: Page) {
+  // Once the model is in and zoomed to fit, so nothing moves under a later click.
+  await page.waitForFunction(() =>
+    (globalThis as unknown as { __spoolmark: { getGeometry(): unknown } }).__spoolmark.getGeometry(),
+  )
+  await page.waitForTimeout(500)
+  await page.keyboard.press('Numpad7')
+  await page.waitForTimeout(600)
 }
 
 /** Click the model at (fx, fy), fractions of the view. */
@@ -58,7 +70,7 @@ export async function clickModel(page: Page, fx = 0.5, fy = 0.5) {
 export async function placeSticker(
   page: Page,
   stamps = 1,
-  options: { at?: [number, number]; fallback?: [number, number][] } = {},
+  options: { at?: [number, number]; fallback?: [number, number][]; step?: number } = {},
 ) {
   const [fx, fy] = options.at ?? [0.45, 0.5]
   await page.locator('.menubar ~ input[type=file][accept^="image/png"], .menubar input[type=file][accept^="image/png"]').setInputFiles(CHECKER)
@@ -67,7 +79,7 @@ export async function placeSticker(
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toBeVisible()
   for (let i = 0; i < stamps; i++) {
     const done = page.getByRole('button', { name: `Done placing (${i + 1})` })
-    const points: [number, number][] = [[fx + i * 0.1, fy], ...(options.fallback ?? [])]
+    const points: [number, number][] = [[fx + i * (options.step ?? 0.1), fy], ...(options.fallback ?? [])]
     for (const [x, y] of points) {
       await clickModel(page, x, y)
       const landed = await done.waitFor({ timeout: 3_000 }).then(

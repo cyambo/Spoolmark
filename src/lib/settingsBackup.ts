@@ -1,5 +1,6 @@
 import {
   AUTO_ALIGN_KEY,
+  CHANGE_SECONDS_KEY,
   FILAMENT_KEY,
   FILAMENTS_CONFIRMED_KEY,
   LAYER_HEIGHT_KEY,
@@ -12,6 +13,7 @@ import {
   isNozzleOption,
   isStampGrouping,
   loadAutoAlign,
+  loadChangeSeconds,
   loadFilaments,
   loadLayerHeight,
   loadMixSublayers,
@@ -56,9 +58,11 @@ import {
   type ThemePreference,
 } from './preferences'
 import { findPrinter } from './printerProfiles'
+import { clampChangeSeconds } from './filamentChanges'
 import { filamentToJson } from './projectFile'
 import { loadSavedPrinters, SAVED_PRINTERS_KEY, sanitizeSavedPrinters, type SavedPrinter } from './savedPrinters'
 import { SETUP_SEEN_KEY } from './setupSeen'
+import { FILAMENT_QUESTION_SEEN_KEY } from './filamentQuestion'
 import { TAG_READER_PORT_KEY } from './tagScanner'
 import { TOUR_SEEN_KEY } from './tourSeen'
 
@@ -89,7 +93,7 @@ import { TOUR_SEEN_KEY } from './tourSeen'
  */
 
 export const SETTINGS_FORMAT = 'spoolmark-settings'
-export const SETTINGS_VERSION = '3.1'
+export const SETTINGS_VERSION = '3.2'
 const SETTINGS_MAJOR = 3
 
 export const SETTINGS_MIME = 'application/json'
@@ -127,6 +131,8 @@ export type BackupPrinter = {
   nozzleMm: number
   layerHeightMm: number
   mixSublayers: boolean
+  /** Seconds per filament change; null = the printer setup's typical time. Dropped in 3.0, back in 3.2. */
+  changeSeconds: number | null
   savedPrinters: SavedPrinter[]
   customPrinters: CustomPrinter[]
 }
@@ -141,7 +147,14 @@ export type BackupFilaments = {
 }
 
 /** First-visit notices already shown: true = don't show again. */
-export type SeenNotices = { welcome: boolean; mobileNotice: boolean; setup: boolean; tour: boolean }
+export type SeenNotices = {
+  welcome: boolean
+  mobileNotice: boolean
+  setup: boolean
+  tour: boolean
+  /** "What's loaded in your printer?" was answered. Since 3.2. */
+  filamentQuestion: boolean
+}
 
 export type BackupLayout = {
   /** Sidebar widths in px; null = the defaults. */
@@ -204,6 +217,7 @@ export const BACKED_UP_KEYS: readonly string[] = [
   NOZZLE_KEY,
   LAYER_HEIGHT_KEY,
   SUBLAYERS_KEY,
+  CHANGE_SECONDS_KEY,
   SAVED_PRINTERS_KEY,
   CUSTOM_PRINTERS_KEY,
   FILAMENT_KEY,
@@ -219,6 +233,7 @@ export const BACKED_UP_KEYS: readonly string[] = [
   MOBILE_NOTICE_SEEN_KEY,
   SETUP_SEEN_KEY,
   TOUR_SEEN_KEY,
+  FILAMENT_QUESTION_SEEN_KEY,
 ]
 
 /** The settings this browser keeps now. */
@@ -241,6 +256,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
       nozzleMm: loadNozzle(storage),
       layerHeightMm: loadLayerHeight(storage),
       mixSublayers: loadMixSublayers(storage),
+      changeSeconds: storage.getItem(CHANGE_SECONDS_KEY) == null ? null : loadChangeSeconds(storage),
       savedPrinters: loadSavedPrinters(storage),
       customPrinters: loadCustomPrinters(storage),
     },
@@ -263,6 +279,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): FullSettings {
         mobileNotice: storage.getItem(MOBILE_NOTICE_SEEN_KEY) === '1',
         setup: storage.getItem(SETUP_SEEN_KEY) === '1',
         tour: storage.getItem(TOUR_SEEN_KEY) === '1',
+        filamentQuestion: storage.getItem(FILAMENT_QUESTION_SEEN_KEY) === '1',
       },
     },
   }
@@ -351,8 +368,8 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
   }
   // 1.x differs only in td1s and tagReader, the switches that showed the scan
   // buttons. The buttons always show now, so reading past them migrates it.
-  // 2.x differs only in printer.changeSeconds, for a time estimate that is gone:
-  // reading past it migrates it too.
+  // 2.x differs only in having printer.changeSeconds, which 3.0 and 3.1 lacked:
+  // it is read wherever it is.
   if (Number(m[1]) < 1) throw new Error(`Unsupported settings backup version: ${value.version}`)
 
   const backup: SettingsBackup = {}
@@ -385,6 +402,8 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
     if (isNozzleOption(printer.nozzleMm)) p.nozzleMm = printer.nozzleMm
     if (isFiniteNumber(printer.layerHeightMm)) p.layerHeightMm = clampLayerHeight(printer.layerHeightMm)
     if (typeof printer.mixSublayers === 'boolean') p.mixSublayers = printer.mixSublayers
+    if (printer.changeSeconds === null) p.changeSeconds = null
+    else if (isFiniteNumber(printer.changeSeconds)) p.changeSeconds = clampChangeSeconds(printer.changeSeconds)
     if (Array.isArray(printer.savedPrinters)) p.savedPrinters = sanitizeSavedPrinters(printer.savedPrinters)
     if (Array.isArray(printer.customPrinters)) p.customPrinters = sanitizeCustomPrinters(printer.customPrinters)
     backup.printer = p
@@ -417,7 +436,7 @@ export function parseSettingsBackup(value: unknown): { backup: SettingsBackup; i
     }
     if (isRecord(layout.seen)) {
       const seen: Partial<SeenNotices> = {}
-      for (const k of ['welcome', 'mobileNotice', 'setup', 'tour'] as const) {
+      for (const k of ['welcome', 'mobileNotice', 'setup', 'tour', 'filamentQuestion'] as const) {
         if (typeof layout.seen[k] === 'boolean') seen[k] = layout.seen[k]
       }
       l.seen = seen
@@ -517,6 +536,9 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
     change(c, 'Nozzle', a.nozzleMm, b.nozzleMm, (v) => `${v} mm`)
     change(c, 'Layer height', a.layerHeightMm, b.layerHeightMm, (v) => `${v} mm`)
     change(c, 'Sub-layers', a.mixSublayers, b.mixSublayers, onOff)
+    change(c, 'Seconds per change', a.changeSeconds, b.changeSeconds, (v) =>
+      v == null ? 'typical for the setup' : `${v} s`,
+    )
     if (b.savedPrinters && !sameJson(a.savedPrinters, b.savedPrinters)) {
       c.push(`Saved printers: ${names(a.savedPrinters)} → ${names(b.savedPrinters)}`)
     }
@@ -591,6 +613,7 @@ export function describeRestore(now: FullSettings, backup: SettingsBackup): Grou
       mobileNotice: 'Phone and tablet notice',
       setup: 'First-visit setup',
       tour: 'Tour',
+      filamentQuestion: 'What’s loaded question',
     }
     for (const k of Object.keys(seenName) as (keyof SeenNotices)[]) {
       change(c, seenName[k], a.seen[k], b.seen?.[k], (v) => (v ? 'seen' : 'not seen yet'))
@@ -669,6 +692,7 @@ export function applyBrowserLayout(l: NonNullable<SettingsBackup['layout']>, sto
     mobileNotice: MOBILE_NOTICE_SEEN_KEY,
     setup: SETUP_SEEN_KEY,
     tour: TOUR_SEEN_KEY,
+    filamentQuestion: FILAMENT_QUESTION_SEEN_KEY,
   }
   for (const [k, key] of Object.entries(seenKeys) as [keyof SeenNotices, string][]) {
     const seen = l.seen?.[k]

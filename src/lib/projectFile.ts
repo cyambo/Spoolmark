@@ -2,7 +2,7 @@ import { DEFAULT_PATTERN, PATTERN_KINDS, PATTERN_TILE_MAX_MM, PATTERN_TILE_MIN_M
 import { parseSavedView, type SavedView } from './savedView'
 import { DEFAULT_QR, QR_LEVELS } from './qrSticker'
 import { LETTER_SPACING_MAX, LETTER_SPACING_MIN, OUTLINE_MAX, OUTLINE_MIN } from './limits'
-import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText, type StickerPattern, type StickerQr, type PaintDab, type ModelDab } from '../types'
+import { isSlicerTarget, type Filament, type ImageAdjust, type ProjectFont, type SlicerTarget, type Sticker, type StickerRelief, type StickerText, type StickerPattern, type StickerQr, type PaintDab, type ModelDab, type ColorHeights } from '../types'
 import { sanitizeProjectFonts } from './projectFonts'
 import { clampModelScale } from './modelScale'
 import { normalizeSpin } from './printOrientation'
@@ -28,6 +28,7 @@ import { FILL_ANGLE_MAX_DEG, FILL_ANGLE_MIN_DEG } from './surfaceFill'
 import { MAX_SMOOTHING, MAX_SPECK_MM2 } from './cellColors'
 import { MAX_CHAMFER_MM } from './stickerProjection'
 import { RELIEF_MIN_BASE_MM } from './stickerRelief'
+import { isModelPatternKind, MODEL_PATTERN_MAX_MM, MODEL_PATTERN_MIN_MM } from './modelPattern'
 import { dropSingletonGroups } from './stickerGroups'
 
 /**
@@ -36,7 +37,7 @@ import { dropSingletonGroups } from './stickerGroups'
  * optional fields) and refuse any other major.
  */
 export const FORMAT_ID = 'spoolmark'
-export const FORMAT_VERSION = '1.6'
+export const FORMAT_VERSION = '1.7'
 const FORMAT_MAJOR = 1
 
 /** Other tools' data, by tool name. Kept as read and written back unchanged. */
@@ -255,6 +256,7 @@ function stickerToJson(s: Sticker): Record<string, unknown> {
     adjust: s.adjust,
     speckMm2: s.speckMm2,
     colorPins: s.colorPins,
+    colorHeights: s.colorHeights,
     solidFilamentId: s.solidFilamentId,
     groupId: s.groupId,
     text: s.text,
@@ -319,6 +321,19 @@ function sanitizeColorPins(raw: unknown): Record<string, string> | undefined {
     if (typeof v === 'string' && k && v && k !== v) out[k] = v
   }
   return Object.keys(out).length ? out : undefined
+}
+
+/** Per-color heights in mm, 0 … 3; 0 means the color doesn't print. */
+function sanitizeColorHeights(raw: unknown): ColorHeights | undefined {
+  if (!isRecord(raw) || !isRecord(raw.byColor)) return undefined
+  const clamp = (mm: number) => Math.min(MAX_THICKNESS_MM, Math.max(0, mm))
+  const byColor: Record<string, number> = {}
+  for (const [k, v] of Object.entries(raw.byColor)) {
+    if (k && typeof v === 'number' && Number.isFinite(v)) byColor[k] = clamp(v)
+  }
+  if (!Object.keys(byColor).length) return undefined
+  const held = typeof raw.matchMm === 'number' && raw.matchMm > 0 ? clamp(raw.matchMm) : MAX_THICKNESS_MM
+  return { matchMm: held, byColor }
 }
 
 /**
@@ -427,6 +442,14 @@ function sanitizeArea(raw: unknown): PaintDab[] | undefined {
 function sanitizePaint(raw: unknown): ModelDab[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const dabs = raw.flatMap((d): ModelDab[] => {
+    const pattern = isRecord(d) && isRecord(d.pattern) ? d.pattern : undefined
+    if (pattern && isRecord(d)) {
+      const sizeMm = clampNumber(pattern.sizeMm, MODEL_PATTERN_MIN_MM, MODEL_PATTERN_MAX_MM)
+      if (!isVec3(d.center) || !isModelPatternKind(pattern.kind) || sizeMm === undefined) return []
+      if (typeof d.filamentId !== 'string' || !d.filamentId) return []
+      const center: [number, number, number] = [d.center[0], d.center[1], d.center[2]]
+      return [{ center, pattern: { kind: pattern.kind, sizeMm }, filamentId: d.filamentId }]
+    }
     const dab = sanitizeDab(d)
     if (!dab) return []
     if (dab.erase) return [dab]
@@ -479,6 +502,7 @@ export function parseProjectValue(value: unknown): SpoolmarkProject {
       levelTop: s.levelTop === true ? true : undefined,
       chamferMm: clampOptional(s.chamferMm, 0, MAX_CHAMFER_MM),
       colorPins: sanitizeColorPins(s.colorPins),
+      colorHeights: sanitizeColorHeights(s.colorHeights),
       solidFilamentId:
         typeof s.solidFilamentId === 'string' && s.solidFilamentId ? s.solidFilamentId : undefined,
       hidden: editor.hidden === true ? true : undefined,

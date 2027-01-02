@@ -5,8 +5,9 @@
  */
 import * as THREE from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
-import type { PaintDab } from '../types'
+import type { ModelDab, PaintDab } from '../types'
 import { loopFillFaces } from './edgeLoop'
+import { patternMarks, type ModelPattern } from './modelPattern'
 import { fillFaces } from './surfaceFill'
 
 export const AREA_BRUSH_MIN_MM = 0.5
@@ -30,8 +31,14 @@ export function paintLookup(dabs: readonly PaintDab[], bvh?: MeshBVH) {
   const size = Math.max(AREA_BRUSH_MIN_MM, ...dabs.map((d) => d.radiusMm ?? 0)) * 2
   const grid = new Map<string, number[]>()
   const fills: { index: number; faces: Uint8Array }[] = []
+  const patterns: { index: number; pattern: ModelPattern }[] = []
   dabs.forEach((d, index) => {
     const [x, y, z] = d.center
+    const pattern = (d as ModelDab).pattern
+    if (pattern) {
+      patterns.push({ index, pattern })
+      return
+    }
     if (d.loopEdge) {
       if (bvh) fills.push({ index, faces: loopFillFaces(bvh, _point.set(x, y, z), d.loopEdge) })
       return
@@ -64,6 +71,9 @@ export function paintLookup(dabs: readonly PaintDab[], bvh?: MeshBVH) {
         found = list![n]!
         break
       }
+    }
+    for (let n = patterns.length - 1; n >= 0 && patterns[n]!.index > found; n--) {
+      if (patternMarks(patterns[n]!.pattern, x, y, z)) found = patterns[n]!.index
     }
     if (!fills.length || found > fills[fills.length - 1]!.index) return found
     const at = face ?? bvh!.closestPointToPoint(_point.set(x, y, z))?.faceIndex ?? -1
@@ -145,6 +155,8 @@ export function areaKey(dabs: readonly (PaintDab & { filamentId?: string })[] | 
     for (const v of [...d.center, d.radiusMm ?? -1, d.fillDeg ?? -1, d.erase ? 1 : 0]) add(Math.round(v * 1000))
     for (const v of d.loopEdge?.flat() ?? []) add(Math.round(v * 1000))
     for (const c of d.filamentId ?? '') add(c.charCodeAt(0))
+    const pattern = (d as ModelDab).pattern
+    if (pattern) for (const c of `${pattern.kind}${pattern.sizeMm}`) add(c.charCodeAt(0))
   }
   return `${dabs.length}.${hash >>> 0}`
 }

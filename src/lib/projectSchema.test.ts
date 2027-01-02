@@ -76,6 +76,10 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
+  // 1.7 added `colorHeights`, on stickers only.
+  const sticker16 = (o: Json) => keys(o).filter((k) => k !== 'colorHeights')
+  assert.deepEqual(names(defs.stickerFields1_7), keys(defs.sticker.properties))
+  assert.deepEqual(names(defs.projectFields1_7), keys(schema.properties))
   // 1.6 added `view`.
   const before16 = keys(schema.properties).filter((k) => k !== 'view')
   // 1.5 added `paint`.
@@ -86,8 +90,8 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.deepEqual(names(defs.filamentFields1_0), keys(defs.filament.properties))
   // 1.2 added `relief`; 1.0 and 1.1 files stay closed to it.
   // 1.5 added QR codes, patterns, painted areas and the text options.
-  const before15 = keys(defs.sticker.properties).filter((k) => !['qr', 'pattern', 'area'].includes(k))
-  assert.deepEqual(names(defs.stickerFields1_5), keys(defs.sticker.properties))
+  const before15 = sticker16(defs.sticker.properties as Json).filter((k) => !['qr', 'pattern', 'area'].includes(k))
+  assert.deepEqual(names(defs.stickerFields1_5), sticker16(defs.sticker.properties as Json))
   assert.deepEqual(names(defs.stickerFields1_2), before15)
   const nested15 = (defs.stickerFields1_5.properties ?? {}) as Record<string, Json>
   assert.deepEqual(names(nested15.text), keys(defs.text.properties))
@@ -106,13 +110,14 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.deepEqual(names(defs.projectFields1_4), before15Project)
   const paintItems = (def: Json) => (def.properties as Record<string, Json>).paint!.items as Json
   const paint16 = keys((((schema.properties as Json).paint as Json).items as Json).properties)
-  assert.deepEqual(names(paintItems(defs.projectFields1_6)), paint16)
+  assert.deepEqual(names(paintItems(defs.projectFields1_7)), paint16)
+  assert.deepEqual(names(paintItems(defs.projectFields1_6)), paint16.filter((k) => k !== 'pattern'))
   assert.deepEqual(names(defs.projectFields1_6), keys(schema.properties))
   // 1.6 added `view` and loop fills.
-  assert.deepEqual(names(paintItems(defs.projectFields1_5)), paint16.filter((k) => k !== 'loopEdge'))
+  assert.deepEqual(names(paintItems(defs.projectFields1_5)), paint16.filter((k) => k !== 'loopEdge' && k !== 'pattern'))
   assert.deepEqual(names(defs.projectFields1_5), before16)
   const area16 = ((defs.stickerFields1_6.properties ?? {}) as Record<string, Json>).area!.items as Json
-  assert.deepEqual(names(defs.stickerFields1_6), keys(defs.sticker.properties))
+  assert.deepEqual(names(defs.stickerFields1_6), sticker16(defs.sticker.properties as Json))
   assert.deepEqual(names(area16), keys((((defs.sticker.properties as Record<string, Json>).area!.items) as Json).properties))
   const font13 = (defs.projectFields1_3.properties as Record<string, Json>).fonts!.items as Json
   assert.deepEqual(names(font13), keys(defs.font.properties))
@@ -240,12 +245,13 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.ok(!validate({ ...base, version: '1.4', colour: 'red' }), 'unknown field in 1.4')
   assert.ok(!validate({ ...base, version: '1.5', colour: 'red' }), 'unknown field in 1.5')
   const view = { rotation: [0, 0, 0, 1] }
-  assert.ok(validate({ ...base, version: '1.6', view }), errorsOf().join('; '))
+  assert.ok(validate({ ...base, version: '1.7', view }), errorsOf().join('; '))
   assert.ok(!validate({ ...base, version: '1.5', view }), 'view in 1.5')
-  assert.ok(!validate({ ...base, version: '1.6', colour: 'red' }), 'unknown field in 1.6')
-  assert.ok(validate({ ...base, version: '1.7', colour: 'red' }), 'unknown field in 1.7')
+  assert.ok(!validate({ ...base, version: '1.7', colour: 'red' }), 'unknown field in 1.7')
+  assert.ok(!validate({ ...base, version: '1.6', stickers: [{ id: 'a', colorHeights: { matchMm: 1, byColor: { a: 0 } } }] }), 'colorHeights in 1.6')
+  assert.ok(validate({ ...base, version: '1.8', colour: 'red' }), 'a later minor may hold more')
   const loopFill = [{ center: [0, 0, 1], loopEdge: [[0, 0, 1], [1, 0, 1]], erase: true }]
-  assert.ok(validate({ ...base, version: '1.6', paint: loopFill }), errorsOf().join('; '))
+  assert.ok(validate({ ...base, version: '1.7', paint: loopFill }), errorsOf().join('; '))
   assert.ok(!validate({ ...base, version: '1.5', paint: loopFill }), 'loopEdge in 1.5')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
   assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')

@@ -13,6 +13,7 @@ import {
   hasPrintIssues,
   printCheckPixels,
   thinCells,
+  printCheckExtent,
 } from './printCheck.js'
 
 /** Grid from rows of characters: '.' empty, digits = color region. */
@@ -233,3 +234,15 @@ function grid(rows: string[], cell = 0.2) {
 }
 
 console.log('printCheck.test.ts: ok')
+
+// How much the issues matter, in a line.
+{
+  const flags = new Uint8Array(200)
+  const base = { nozzleMm: 0.4, printedCells: 200, thinCells: 1, gapCells: 0, thinColorCells: 0, specks: 0, speckCells: 0, thinWallCells: 0, flags }
+  flags[0] = 1
+  assert.match(printCheckExtent(base)!, /^Small/)
+  flags.fill(1, 0, 20)
+  assert.equal(printCheckExtent(base), 'Affects about 10% of the sticker.')
+  assert.equal(printCheckExtent({ ...base, thinWallCells: 3 }), null)
+}
+console.log('printCheck extent: ok')

@@ -17,6 +17,10 @@ import type { Filament, Sticker } from '../../types'
 import { HelpLink, SliderField, type OpenHelp } from './ui'
 import { ColourPickFilaments } from './ColourPickFilaments'
 import { FarColorsNote } from './FarColorsNote'
+import { ColorSuggestions } from './ColorSuggestions'
+import { FilamentQuestion } from './FilamentQuestion'
+import { suggestedPreset } from '../../lib/suggestedPreset'
+import { filamentQuestionSeen, markFilamentQuestionSeen } from '../../lib/filamentQuestion'
 import { SuggestFilamentsDialog } from './SuggestFilamentsDialog'
 import { farColors, type FarColors } from '../../lib/farColors'
 import type { Td1Scan } from './filamentActions'
@@ -117,19 +121,20 @@ export function ColourPickDialog({
   const [picked, setPicked] = useState<number | null>(null)
   const [aspect, setAspect] = useState(1)
   const [cards, setCards] = useState<{ key: string; list: Card[]; far: FarColors | null } | null>(null)
-  // Not one that loses the picture, where another keeps it: the nearest of those.
-  const kept = (cards?.list ?? [])
-    .filter((c) => !c.preview.shapesLost && c.preview.colours > 0)
-    .map((c) => c.maxColors)
-  const startAt = cards?.list.some((c) => c.maxColors === nearestPreset && c.preview.shapesLost)
-    ? kept.reduce<number | null>(
-        (best, n) => (best === null || Math.abs(n - defaultColors) < Math.abs(best - defaultColors) ? n : best),
-        null,
-      ) ?? nearestPreset
-    : nearestPreset
+  const suggested = suggestedPreset(
+    (cards?.list ?? []).map((c) => ({ maxColors: c.maxColors, ...c.preview })),
+  )
+  const startAt = suggested ?? nearestPreset
   const chosen = picked != null && presets.includes(picked) ? picked : startAt
 
   const [suggesting, setSuggesting] = useState(false)
+
+  // "What's loaded?" comes before the previews, until it has been answered.
+  const [asking, setAsking] = useState<'question' | 'pick' | null>(null)
+  const answered = () => {
+    markFilamentQuestionSeen()
+    setAsking(null)
+  }
 
   // A new image starts from the defaults.
   const [forImage, setForImage] = useState<string | null>(null)
@@ -140,6 +145,7 @@ export function ColourPickDialog({
     setSpeckMm2(printCheckSpeckMm2(store.nozzleMm))
     setCards(null)
     setSuggesting(false)
+    setAsking(image && store.filamentsNeedSetup && !filamentQuestionSeen() ? 'question' : null)
   }
 
   const longEdge = defaultStickerSize(geometry)
@@ -257,7 +263,18 @@ export function ColourPickDialog({
           if (e.target === e.currentTarget) cancel()
         }}
       >
-        {image ? (
+        {image && asking ? (
+          <FilamentQuestion
+            store={store}
+            step={asking}
+            onPick={() => setAsking('pick')}
+            onAnswered={answered}
+            onCancel={cancel}
+            td1={td1}
+            tags={tags}
+            onHelp={onHelp}
+          />
+        ) : image ? (
           <div className="colour-pick-body">
             <div className="colour-pick-head">
               <h2 id="colour-pick-title">Choose colors</h2>
@@ -269,6 +286,11 @@ export function ColourPickDialog({
               {objectFilament ? objectFilament.name : 'the model'}. Pick one, adjust, then place it.
               Everything here can be changed later with the sticker’s Color button.
             </p>
+            {store.filamentsNeedSetup && (
+              <p className="hint warn" role="note">
+                Example colors: these are Spoolmark’s starter filaments, not your spools.
+              </p>
+            )}
             <div className="colour-pick-grid" role="radiogroup" aria-label="Mix colors">
               <figure className="colour-pick-card original">
                 <div
@@ -311,6 +333,7 @@ export function ColourPickDialog({
                     <span className="colour-pick-caption">
                       <strong>
                         {n === filaments.length ? 'Filaments only' : `${n} mix colors`}
+                        {n === suggested && !stale && <span className="suggested-tag"> Suggested</span>}
                       </strong>
                       {card && (
                         <span
@@ -337,6 +360,14 @@ export function ColourPickDialog({
               <FarColorsNote
                 far={far}
                 onSuggest={store.myFilaments.length ? () => setSuggesting(true) : undefined}
+              />
+            )}
+            {far && (
+              <ColorSuggestions
+                store={store}
+                far={far}
+                objectFilament={objectFilament}
+                thicknessMm={NEW_STICKER_DEPTH_MM}
               />
             )}
             <div className="colour-pick-sliders">

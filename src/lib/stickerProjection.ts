@@ -13,6 +13,7 @@ import { DIAG_AC, DIAG_BD, DIAG_NONE, edgeTriangle } from './cellSplits'
 import { wrapGrid, wrapLayout } from './stickerWrap'
 import { areaKey, areaTest } from './paintArea'
 import { reliefRangeMm, reliefVertexDrops, stickerHasRelief } from './stickerRelief'
+import { stickerHasColorHeights } from './colorHeights'
 import { cacheRoom } from './cacheRoom'
 
 export interface ProjectionFrame {
@@ -1816,7 +1817,7 @@ export function chamferVertexDrops(
  */
 export function shellChamferFor(
   field: ProjectionField,
-  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'chamferMm' | 'relief'>,
+  sticker: Pick<Sticker, 'mode' | 'raiseMm' | 'insetMm' | 'chamferMm' | 'relief' | 'colorHeights'>,
   printed: (cell: number) => boolean,
   outside: 'none' | 'edge' = 'none',
   /**
@@ -1826,7 +1827,7 @@ export function shellChamferFor(
   relief?: ArrayLike<number> | null,
 ): ShellChamfer | null {
   const spec = stickerChamfer(sticker)
-  const useRelief = !!relief && stickerHasRelief(sticker)
+  const useRelief = !!relief && (stickerHasRelief(sticker) || stickerHasColorHeights(sticker))
   if (!spec && !useRelief) return null
   const { gridW, gridH } = field
   const solid = new Uint8Array(gridW * gridH)

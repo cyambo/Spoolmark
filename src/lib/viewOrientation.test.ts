@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { cubeRegion, numpadTurn, oppositeView, orientationFacing, startViewTween, stepViewTween, viewDirection } from './viewOrientation'
+import { cubeRegion, fitZoom, homeOrientation, numpadTurn, oppositeView, orientationFacing, startViewTween, stepViewTween, viewDirection } from './viewOrientation'
 
 const close = (a: THREE.Vector3, b: THREE.Vector3, msg: string) =>
   assert.ok(a.distanceTo(b) < 1e-6, `${msg}: got ${a.toArray()} want ${b.toArray()}`)
@@ -77,3 +77,20 @@ console.log('viewOrientation tests passed')
   // Roll keeps the same side toward the camera
   facing(numpadTurn(front, { roll: 1 }, step), new THREE.Vector3(0, 0, 1), 'roll keeps the view side')
 }
+
+// A model opens turned so that three of its sides show, and zoomed to fit.
+{
+  const q = homeOrientation()
+  const toward = (v: THREE.Vector3) => v.applyQuaternion(q).dot(viewDirection())
+  assert.ok(toward(new THREE.Vector3(0, 1, 0)) > 0.5, 'top shows')
+  assert.ok(toward(new THREE.Vector3(0, 0, 1)) > 0.5, 'front shows')
+  assert.ok(Math.abs(toward(new THREE.Vector3(1, 0, 0))) > 0.2, 'a side shows')
+  const cube = (half: number) =>
+    [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new THREE.Vector3(x, y, z).multiplyScalar(half))))
+  const zoom = fitZoom(cube(40), q, 1.4)
+  assert.ok(zoom < 1, 'a cube the size of the view is shrunk')
+  assert.ok(Math.abs(fitZoom(cube(20), q, 1.4) - zoom * 2) < 0.05, 'half the model, twice the zoom')
+  assert.ok(fitZoom(cube(40), q, 0.5) < zoom, 'a narrow view zooms out further')
+  assert.equal(fitZoom([], q, 1), 1)
+}
+console.log('viewOrientation fit: ok')

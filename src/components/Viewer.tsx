@@ -13,6 +13,7 @@ import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
 import { EmptySceneLogo } from './EmptySceneLogo'
 import { Chevron } from './sidebar/ui'
+import type { Vec3 } from '../lib/printOrientation'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { shortcut } from '../lib/shortcuts'
@@ -22,7 +23,7 @@ import type { BedProps } from './PrinterBed'
 import type { Filament, Sticker } from '../types'
 import type { StickerHandleEdits } from './StickerHandles'
 import { StickerHandlesLayer } from './StickerHandlesLayer'
-import { fileToDisplayDir, type ModelKind } from '../lib/loadModelGeometry'
+import { fileToDisplayDir, modelDisplayTransform, type ModelKind } from '../lib/loadModelGeometry'
 import type { ResolvedTheme } from '../hooks/useTheme'
 import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
 
@@ -30,6 +31,26 @@ import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
 /** A press that moves farther than this (px) is a drag, not a click. */
 const CLICK_PX = 4
 
+/** Up to this many of a model's points are enough to fit it in the view. */
+const FIT_SAMPLES = 4000
+
+function displayPoints(geometry: THREE.BufferGeometry, kind: ModelKind): THREE.Vector3[] {
+  const at = geometry.getAttribute('position')
+  const t = modelDisplayTransform(geometry, kind)
+  const step = Math.max(1, Math.floor(at.count / FIT_SAMPLES))
+  const axis = new THREE.Vector3(1, 0, 0)
+  const points: THREE.Vector3[] = []
+  for (let i = 0; i < at.count; i += step) {
+    points.push(
+      new THREE.Vector3()
+        .fromBufferAttribute(at, i)
+        .applyAxisAngle(axis, t.rotationX)
+        .multiplyScalar(t.scale)
+        .add(new THREE.Vector3(...t.position)),
+    )
+  }
+  return points
+}
 /** Light from all round, and from the sky down. */
 const AMBIENT = 1
 const SKY = 0.9
@@ -47,6 +68,9 @@ export function Viewer({
   repositioning,
   moveScale,
   autoAlign,
+  measure = null,
+  onMeasure,
+  layerPreview = null,
   placeBase,
   stampCount = 0,
   brush,
@@ -101,6 +125,18 @@ export function Viewer({
   /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
   autoAlign?: boolean
+  /** The measured points while measuring; null = off. */
+  measure?: readonly Vec3[] | null
+  onMeasure?: (at: Vec3) => void
+  /** The layer preview: which layer it shows, and a way to change it. */
+  layerPreview?: {
+    up: Vec3
+    height: number
+    layer: number
+    layers: number
+    heightMm: number
+    onLayer: (layer: number) => void
+  } | null
   /** Alt + scroll while moving a sticker: resize it. */
   onMoveWheel?: (deltaY: number) => void
   /** A finished stamp run waiting on "Merge into one" / "Keep separate". */
@@ -181,6 +217,12 @@ export function Viewer({
   const pressedAt = useRef([0, 0])
   const kind = modelKind ?? 'stl'
   const handlesLayer = useRef<SVGSVGElement>(null)
+  // The model's points as shown, for zooming it to fit.
+  const [fit, setFit] = useState<{ url: string | null; points: THREE.Vector3[] } | null>(null)
+  const takeGeometry = (geometry: THREE.BufferGeometry | null) => {
+    setFit(geometry ? { url: modelUrl, points: displayPoints(geometry, kind) } : null)
+    onGeometry(geometry)
+  }
 
   return (
     <div className="viewer">
@@ -235,6 +277,9 @@ export function Viewer({
                 repositioning={repositioning}
                 moveScale={moveScale}
                 autoAlign={autoAlign}
+                measure={measure}
+                onMeasure={onMeasure}
+                layerCut={layerPreview}
                 placeBase={placeBase}
                 brush={brush}
                 filaments={filaments}
@@ -255,7 +300,7 @@ export function Viewer({
                 onPaint={onPaint}
                 onPickLoop={onPickLoop}
                 wireframe={wireframe ? (theme === 'dark' ? '#d8d0c2' : '#3a352e') : null}
-                onGeometry={onGeometry}
+                onGeometry={takeGeometry}
                 onModelNotice={onModelNotice}
                 modelScale={modelScale}
                 bed={bed ? { ...bed, theme } : null}
@@ -287,6 +332,7 @@ export function Viewer({
             return true
           }}
           modelKey={modelUrl}
+          fit={fit && fit.url === modelUrl ? fit.points : null}
           spin={{ up: fileToDisplayDir(printView?.up ?? [0, 0, 1], kind), deg: printSpin }}
           dragClaim={stickerDrag}
           standUp={
@@ -312,7 +358,7 @@ export function Viewer({
 
       {!modelUrl && (
         <div className="viewer-empty">
-          <p>Drop an STL, OBJ or 3MF to begin</p>
+          <p>Drop an STL, OBJ, 3MF, GLB or PLY to begin</p>
           {onDemo && (
             <button type="button" className="btn primary viewer-empty-demo" onClick={onDemo}>
               or see a demo
@@ -338,6 +384,26 @@ export function Viewer({
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && autosaveOff && <AutosaveOffBanner warning={autosaveOff} />}
       {!placeMode && !mergeOffer && !autosaveOff && restoredSession && <RestoredBanner offer={restoredSession} />}
+      {measure && !placeMode && (
+        <div className="viewer-banner">
+          {measure.length === 1 ? 'Click the second point' : 'Click two points on the model to measure'} · Esc to finish
+        </div>
+      )}
+      {layerPreview && (
+        <label className="layer-slider">
+          Layer {layerPreview.layer} of {layerPreview.layers} · {layerPreview.heightMm.toFixed(2)} mm
+          <input
+            type="range"
+            aria-label="Layer"
+            min={1}
+            max={layerPreview.layers}
+            value={layerPreview.layer}
+            onChange={(e) => layerPreview.onLayer(Number(e.target.value))}
+            // A focused slider would keep the keys (V closes the preview) to itself.
+            onPointerUp={(e) => e.currentTarget.blur()}
+          />
+        </label>
+      )}
       <div className="viewer-bottom">
         {viewBar}
         <ViewControlsHint stickerMode={placeMode} />

@@ -224,6 +224,13 @@ export function checkFilamentLayer(
       },
     })
   }
+  // Skipped colors have no cells, but stay listed so they can come back.
+  for (const [auto, count] of layer.skipped ?? []) {
+    const mix = mixes[auto]
+    const key = mix ? mixKey(mix, filaments) : null
+    if (!mix || !key) continue
+    colors.push({ key, mix, apparentHex: mix.apparentColor, cells: count, printsAs: { key, mix, apparentHex: mix.apparentColor } })
+  }
   colors.sort((a, b) => b.cells - a.cells)
 
   const check = checkPrintability(

@@ -13,7 +13,7 @@ import type { Sticker } from '../types'
  * stickers that show the same picture, so a mixed selection never ends up with
  * one sticker's image, text or name on all the others.
  */
-const PICTURE_KEYS = new Set<keyof Sticker>(['name', 'imageDataUrl', 'text', 'colorPins', 'relief', 'qr', 'pattern'])
+const PICTURE_KEYS = new Set<keyof Sticker>(['name', 'imageDataUrl', 'text', 'colorPins', 'colorHeights', 'relief', 'qr', 'pattern'])
 
 /** Where a sticker sits, and the spot of the model it is limited to, are always its own. */
 const PLACE_KEYS = new Set<keyof Sticker>(['id', 'position', 'normal', 'groupId', 'area'])
