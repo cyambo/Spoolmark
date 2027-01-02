@@ -13,6 +13,7 @@ import { ModelRotator } from './ModelRotator'
 import { ViewCube } from './ViewCube'
 import { EmptySceneLogo } from './EmptySceneLogo'
 import { Chevron } from './sidebar/ui'
+import type { Vec3 } from '../lib/printOrientation'
 import { VIEW_CAMERA_POSITION } from '../lib/viewOrientation'
 import { PAN_MOD } from '../lib/viewControls'
 import { shortcut } from '../lib/shortcuts'
@@ -62,6 +63,9 @@ export function Viewer({
   repositioning,
   moveScale,
   autoAlign,
+  measure = null,
+  onMeasure,
+  layerPreview = null,
   stampTemplate,
   stampCount = 0,
   brush,
@@ -115,6 +119,18 @@ export function Viewer({
   /** Moving: the sticker's size factor from Alt+scroll. */
   moveScale?: number
   autoAlign?: boolean
+  /** The measured points while measuring; null = off. */
+  measure?: readonly Vec3[] | null
+  onMeasure?: (at: Vec3) => void
+  /** The layer preview: which layer it shows, and a way to change it. */
+  layerPreview?: {
+    up: Vec3
+    height: number
+    layer: number
+    layers: number
+    heightMm: number
+    onLayer: (layer: number) => void
+  } | null
   /** Alt + scroll while moving a sticker: resize it. */
   onMoveWheel?: (deltaY: number) => void
   /** A finished stamp run waiting on "Merge into one" / "Keep separate". */
@@ -248,6 +264,9 @@ export function Viewer({
                 repositioning={repositioning}
                 moveScale={moveScale}
                 autoAlign={autoAlign}
+                measure={measure}
+                onMeasure={onMeasure}
+                layerCut={layerPreview}
                 stampTemplate={stampTemplate}
                 brush={brush}
                 filaments={filaments}
@@ -351,6 +370,26 @@ export function Viewer({
       )}
       {!placeMode && mergeOffer && <MergeBanner offer={mergeOffer} />}
       {!placeMode && !mergeOffer && restoredSession && <RestoredBanner offer={restoredSession} />}
+      {measure && !placeMode && (
+        <div className="viewer-banner">
+          {measure.length === 1 ? 'Click the second point' : 'Click two points on the model to measure'} · Esc to finish
+        </div>
+      )}
+      {layerPreview && (
+        <label className="layer-slider">
+          Layer {layerPreview.layer} of {layerPreview.layers} · {layerPreview.heightMm.toFixed(2)} mm
+          <input
+            type="range"
+            aria-label="Layer"
+            min={1}
+            max={layerPreview.layers}
+            value={layerPreview.layer}
+            onChange={(e) => layerPreview.onLayer(Number(e.target.value))}
+            // A focused slider would keep the keys (V closes the preview) to itself.
+            onPointerUp={(e) => e.currentTarget.blur()}
+          />
+        </label>
+      )}
       <div className="viewer-bottom">
         {viewBar}
         <ViewControlsHint stickerMode={placeMode} />

@@ -4333,6 +4333,32 @@ button.colour-pick-card:hover {
   gap: 0.5rem;
 }
 
+.layer-slider {
+  position: absolute;
+  left: 50%;
+  bottom: 4.5rem;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.25rem;
+  width: min(360px, 70%);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: 0.8rem;
+}
+
+.measure-label {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
 .suggested-tag {
   color: var(--muted);
   font-weight: 400;

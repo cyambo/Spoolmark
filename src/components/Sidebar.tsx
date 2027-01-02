@@ -17,6 +17,7 @@ import { StickerBrushPanel } from './sidebar/StickerBrushPanel'
 import { StickerEditor, StickerSettingsView, type StickerSettings } from './sidebar/StickerEditor'
 import { SelectionPanel } from './sidebar/SelectionPanel'
 import { StickerListItem } from './sidebar/StickerListItem'
+import { ChangeCount } from './sidebar/ChangeCount'
 import { TooManyFilamentsDialog } from './sidebar/TooManyFilamentsDialog'
 import { SaveFilamentsDialog } from './sidebar/SaveFilamentsDialog'
 import { ColourPickDialog } from './sidebar/ColourPickDialog'
@@ -324,6 +325,7 @@ function StickersPanel({
           )
         })}
       </ul>
+      <ChangeCount store={store} geometry={geometry} objectFilament={objectFilament} />
 
       {store.selectedSticker && !settings && !store.placeMode && !store.repositionId && (
         <fieldset className="plain-fieldset" disabled={!!store.selectedSticker.locked}>

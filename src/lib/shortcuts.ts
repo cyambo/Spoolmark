@@ -40,6 +40,8 @@ export type MenuCommand =
   | 'fullColor'
   | 'printPreview'
   | 'wireframe'
+  | 'layerPreview'
+  | 'measure'
   | 'leftSidebar'
   | 'rightSidebar'
   | 'stickerColor'
@@ -102,6 +104,8 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   fullColor: { key: 'c' },
   printPreview: { key: 'p' },
   wireframe: { key: 'w' },
+  layerPreview: { key: 'v' },
+  measure: { key: 'u' },
   leftSidebar: { key: '1' },
   rightSidebar: { key: '2' },
   stickerColor: { key: 'o' },

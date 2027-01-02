@@ -64,6 +64,10 @@ export function AppMenu({
   onPrintPreviewChange,
   wireframe,
   onWireframeChange,
+  measuring,
+  onMeasuringChange,
+  layerPreview,
+  onLayerPreviewChange,
   themePreference,
   onThemePreference,
   onOpenHelp,
@@ -90,6 +94,10 @@ export function AppMenu({
   onPrintPreviewChange: (printPreview: boolean) => void
   wireframe: boolean
   onWireframeChange: (wireframe: boolean) => void
+  measuring: boolean
+  onMeasuringChange: (measuring: boolean) => void
+  layerPreview: boolean
+  onLayerPreviewChange: (on: boolean) => void
   themePreference: ThemePreference
   onThemePreference: (next: ThemePreference) => void
   onOpenHelp: (topic?: HelpTopicId) => void
@@ -317,6 +325,25 @@ export function AppMenu({
           checked: wireframe,
           title: 'Show the model as its edges',
           onSelect: () => onWireframeChange(!wireframe),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'check',
+          label: 'Layer preview',
+          shortcut: shortcut('layerPreview'),
+          command: 'layerPreview',
+          checked: layerPreview,
+          title: 'Cut the view off at a layer, with a slider to pick it',
+          onSelect: () => onLayerPreviewChange(!layerPreview),
+        },
+        {
+          kind: 'check',
+          label: 'Measure',
+          shortcut: shortcut('measure'),
+          command: 'measure',
+          checked: measuring,
+          title: 'Click two points on the model for the distance between them',
+          onSelect: () => onMeasuringChange(!measuring),
         },
         { kind: 'separator' },
         {

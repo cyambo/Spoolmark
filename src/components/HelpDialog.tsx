@@ -128,6 +128,8 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
       ['wireframe', 'Wireframe view on / off'],
+      ['layerPreview', 'Layer preview on / off'],
+      ['measure', 'Measure on / off'],
       ['reportBug', 'Report a bug…'],
     ] as const
   ).map(([id, what]) => ({ keys: [shortcut(id)], what })),
@@ -344,6 +346,15 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             that view, or drag the cube to turn the model. The axes on it show the model's X (red), Y
             (green) and Z (blue) directions. For STL and 3MF files these are the printer's axes,
             with Z pointing up from the bed.
+          </li>
+          <li>
+            <strong>Layer preview</strong> (View menu) cuts the view off at a layer, picked with
+            the slider, at the Printer panel's layer height and in the print orientation. It shows
+            the model's surface and stickers up to there, with that layer outlined, not the slicer's toolpaths.
+          </li>
+          <li>
+            <strong>Measure</strong> (View menu): click two points on the model for the distance
+            between them, in all and along X, Y and Z. Press <kbd>Esc</kbd> to finish.
           </li>
           <li>
             <strong>Reset view</strong> (View menu) turns the model back to how it opened: seen

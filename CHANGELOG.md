@@ -12,6 +12,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Layer preview** and **Measure** in the View menu, and the color change count under the sticker list.
 - GLB and PLY models open (as STL), and the Export window downloads STL or OBJ parts, one solid per color.
 - Choose colors marks a **Suggested** setting, and the print check says how much of the sticker its issues touch.
 - Your first image asks **What's loaded in your printer?** before showing colors, until your filaments are set up. Settings backups are now format 3.2.

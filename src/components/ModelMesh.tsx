@@ -9,6 +9,8 @@ import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
+import type { Vec3 } from '../lib/printOrientation'
+import { LayerClip, MeasureMarks } from './ViewTools'
 import { Line } from '@react-three/drei'
 import { invalidate } from '@react-three/fiber'
 import type { Filament, Sticker } from '../types'
@@ -145,6 +147,9 @@ export function ModelMesh({
   repositioning,
   moveScale = 1,
   autoAlign = true,
+  measure = null,
+  onMeasure,
+  layerCut = null,
   stampTemplate,
   brush,
   filaments,
@@ -184,6 +189,11 @@ export function ModelMesh({
   moveScale?: number
   /** False: a moved sticker only turns as the surface does. */
   autoAlign?: boolean
+  /** Measuring: clicks on the model give points, in file coordinates. */
+  measure?: readonly Vec3[] | null
+  onMeasure?: (at: Vec3) => void
+  /** Layer preview: nothing above this height (mm along `up`) is drawn. */
+  layerCut?: { up: Vec3; height: number } | null
   /** Stamp mode: the next click places a copy of this sticker. */
   stampTemplate?: Sticker | null
   /** Sticker mode's Size / Rotate. */
@@ -536,6 +546,10 @@ export function ModelMesh({
         receiveShadow
         onClick={(e) => {
           e.stopPropagation()
+          if (measure && onMeasure) {
+            if (e.delta <= DRAG_PX) onMeasure(localHit(e).position)
+            return
+          }
           if (onPickFace) {
             // The triangle's own normal: a face is what lies on the bed.
             if (e.face && e.delta <= DRAG_PX) {
@@ -595,7 +609,7 @@ export function ModelMesh({
           if (paintTool && strokeRef.current) onPaint?.(hit.position, false)
         }}
         onPointerOver={() => {
-          document.body.style.cursor = placeMode || onPickFace || paintTool ? 'crosshair' : 'grab'
+          document.body.style.cursor = placeMode || onPickFace || paintTool || measure ? 'crosshair' : 'grab'
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'default'
@@ -661,7 +675,7 @@ export function ModelMesh({
           selected={selectedStickerIds.includes(sticker.id)}
           // Mid-drag the cursor is over the sticker itself: let the model
           // under it take the pointer, so the ghost follows the surface.
-          placeMode={placeMode || !!draggingId || !!onPickFace || !!paintTool}
+          placeMode={placeMode || !!draggingId || !!onPickFace || !!paintTool || !!measure}
           filaments={filaments}
           objectFilament={objectFilament}
           mixPrint={mixPrint}
@@ -692,6 +706,8 @@ export function ModelMesh({
           />
         </mesh>
       )}
+      {measure && <MeasureMarks points={measure} />}
+      {layerCut && <LayerClip geometry={prepared} up={layerCut.up} height={layerCut.height} />}
       {paintTool?.mode === 'brush' && hover && (
         <mesh position={hover.position} raycast={() => undefined} renderOrder={999}>
           <sphereGeometry args={[paintTool.radiusMm, 24, 16]} />
