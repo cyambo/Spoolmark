@@ -56,6 +56,11 @@ export interface ProjectionField {
    * itself (an inside corner). Those cells are left out of the sticker.
    */
   crumpled?: Uint8Array
+  /**
+   * Per cell, 1 where a stretched or steep quad still lies on the model (a
+   * groove wall), so it prints although its corners are far apart.
+   */
+  hugging?: Uint8Array
 }
 
 
@@ -378,6 +383,30 @@ function acceptHit(
   }
 }
 
+/** How far above its start a sample's ray looks for a surface it began under (mm). */
+const MAX_RISE_MM = 15
+
+/**
+ * Where the ray in `_ray` starts inside the model (a click in a groove, with a
+ * ridge beside it standing higher than the rays start), the ridge's surface
+ * above is what the sticker lies on: a ray cast down from inside saw nothing.
+ */
+function surfaceAbove(
+  bvh: MeshBVH,
+  geometry: THREE.BufferGeometry,
+  frame: ProjectionFrame,
+  halfDepth: number,
+): { point: THREE.Vector3; normal: THREE.Vector3 } | null {
+  const down = bvh.raycastFirst(_ray, THREE.DoubleSide)
+  // Seen from behind: the ray is on its way out of the model.
+  if (!down?.face || down.face.normal.dot(_ray.direction) <= 0) return null
+  const up = new THREE.Ray(_ray.origin, frame.z.clone())
+  const reach = Math.max(halfDepth, Math.min(MAX_RISE_MM, Math.hypot(frame.width, frame.height) * 0.5))
+  const out = bvh.raycastFirst(up, THREE.DoubleSide, 0, reach)
+  if (!out?.face || out.face.normal.dot(up.direction) <= 0) return null
+  return { point: out.point, normal: hitNormal(geometry, out) }
+}
+
 /**
  * Orthographic (parallel) ray from the sticker plane onto the mesh.
  * Same model as DecalGeometry / vinyl-sticker projection: UVs live in the
@@ -386,7 +415,7 @@ function acceptHit(
  * Ray/triangle cracks (edge/vertex misses) leave pinholes in the grid, so a
  * tight closest-point fallback reseals those samples without leaping to far walls.
  */
-function projectPoint(
+function projectPointBelow(
   bvh: MeshBVH,
   geometry: THREE.BufferGeometry,
   frame: ProjectionFrame,
@@ -521,6 +550,22 @@ function projectPoint(
   return null
 }
 
+function projectPoint(...args: Parameters<typeof projectPointBelow>): ProjectedHit | null {
+  const below = projectPointBelow(...args)
+  if (below) return below
+  const [bvh, geometry, frame, u, v, halfDepth, minDot, maxSurfaceDepth, opts] = args
+  _planePoint
+    .copy(frame.origin)
+    .addScaledVector(frame.x, (u - 0.5) * frame.width)
+    .addScaledVector(frame.y, (0.5 - v) * frame.height)
+  _ray.origin.copy(_planePoint).addScaledVector(frame.z, halfDepth)
+  _ray.direction.copy(frame.z).multiplyScalar(-1)
+  const rise = surfaceAbove(bvh, geometry, frame, halfDepth)
+  // Only a ridge of the same surface: a roof or handle above the click isn't.
+  if (!rise || !surfaceConnected(bvh, frame.origin, rise.point, rise.point.distanceTo(frame.origin) * 1.4 + 2)) return null
+  return acceptHit(frame, rise.point, rise.normal, u, v, minDot, maxSurfaceDepth, { allowSteep: opts?.allowSteep !== false })
+}
+
 /**
  * Build a regular UV → surface field by parallel projection from the sticker
  * plane. Preview patches and printable shells share this field.
@@ -591,6 +636,7 @@ export function projectStickerField(
     !!oversized,
     bvh,
   )
+  if (!oversized) recoverGrooves(connected, gridW, gridH, geometry, bvh, frame, halfDepth, minDot, maxSurfaceDepth)
   // A filled sample is its neighbors' average, which between a ridge and a
   // groove or over a corner lies off the model (in the air or inside it) by
   // about the sticker's thickness: the sticker floated or sank there. Put it
@@ -604,19 +650,133 @@ export function projectStickerField(
     hit.hit.point.copy(snap.point)
     hit.hit.dist = frame.origin.distanceTo(snap.point)
   }
-  const kept = connected.reduce((n, hit) => n + (hit ? 1 : 0), 0)
 
-  return {
+  return withHugging(bvh, {
     gridW,
     gridH,
     hits: connected,
-    coverage: kept / hits.length,
+    coverage: connected.reduce((n, hit) => n + (hit ? 1 : 0), 0) / hits.length,
     wrapDeg,
     cellW,
     cellH,
     projectorZ: [frame.z.x, frame.z.y, frame.z.z],
     mapping: 'project',
+  })
+}
+
+/** How much deeper than the measured band a groove may be followed (mm). */
+const GROOVE_EXTRA_MM = 12
+/** Longest step between neighboring samples down a groove wall (mm). */
+const GROOVE_STEP_MM = 8
+
+/**
+ * The measured depth band keeps rays off the far side of the model, but it
+ * also cut off the floors of deep grooves, leaving gaps across the picture.
+ * Grow back into them from the samples already placed: a dropped sample's
+ * first hit is taken when it is a short walk over the surface from a
+ * neighbor's, which a far wall or another part behind never is.
+ */
+function recoverGrooves(
+  hits: (ProjectedHit | null)[],
+  gridW: number,
+  gridH: number,
+  geometry: THREE.BufferGeometry,
+  bvh: MeshBVH,
+  frame: ProjectionFrame,
+  halfDepth: number,
+  minDot: number,
+  maxSurfaceDepth: number,
+) {
+  const cols = gridW + 1
+  const deepest = surfaceDepthLimit(maxSurfaceDepth) + GROOVE_EXTRA_MM
+  const around = (k: number) => {
+    const x = k % cols
+    const y = (k - x) / cols
+    const list: number[] = []
+    if (x > 0) list.push(k - 1)
+    if (x < gridW) list.push(k + 1)
+    if (y > 0) list.push(k - cols)
+    if (y < gridH) list.push(k + cols)
+    return list
   }
+  // First hit per dropped sample, found once.
+  const first = new Map<number, ProjectedHit | null>()
+  const firstHit = (k: number) => {
+    let hit = first.get(k)
+    if (hit !== undefined) return hit
+    const u = (k % cols) / gridW
+    const v = Math.floor(k / cols) / gridH
+    _ray.origin
+      .copy(frame.origin)
+      .addScaledVector(frame.x, (u - 0.5) * frame.width)
+      .addScaledVector(frame.y, (0.5 - v) * frame.height)
+      .addScaledVector(frame.z, halfDepth)
+    _ray.direction.copy(frame.z).multiplyScalar(-1)
+    const cast = bvh.raycastFirst(_ray, THREE.FrontSide, 0, halfDepth + deepest)
+    hit = cast ? acceptHit(frame, cast.point, hitNormal(geometry, cast), u, v, minDot, deepest, { allowSteep: true }) : null
+    first.set(k, hit)
+    return hit
+  }
+  const queue: number[] = []
+  for (let k = 0; k < hits.length; k++) {
+    if (!hits[k] && around(k).some((n) => hits[n])) queue.push(k)
+  }
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q]!
+    if (hits[k]) continue
+    const hit = firstHit(k)
+    if (!hit) continue
+    const joined = around(k).some((n) => {
+      const from = hits[n]
+      if (!from) return false
+      const step = from.point.distanceTo(hit.point)
+      return step <= GROOVE_STEP_MM && surfaceConnected(bvh, from.point, hit.point, step * 2 + 1)
+    })
+    if (!joined) continue
+    hits[k] = hit
+    for (const n of around(k)) if (!hits[n]) queue.push(n)
+  }
+}
+
+/** Longest side of a stretched cell that can still count as lying on the model (mm). */
+const HUG_MAX_MM = 6
+
+/**
+ * Marks the cells whose corners are far apart yet whose sides and middle stay
+ * on the model: steep groove walls, not quads bridging an opening.
+ */
+function withHugging(bvh: MeshBVH, field: ProjectionField): ProjectionField {
+  const { gridW, gridH, hits } = field
+  const hugging = new Uint8Array(gridW * gridH)
+  const mid = new THREE.Vector3()
+  const near = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }
+  const onModel = (length: number) => {
+    const allowed = Math.min(0.6, Math.max(0.15, length * 0.12))
+    return !!bvh.closestPointToPoint(mid, near, 0, allowed)
+  }
+  let any = false
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const a = hits[vertIndex(gridW, gx, gy)]
+      const b = hits[vertIndex(gridW, gx + 1, gy)]
+      const c = hits[vertIndex(gridW, gx + 1, gy + 1)]
+      const d = hits[vertIndex(gridW, gx, gy + 1)]
+      if (!a || !b || !c || !d || cellRenderable(field, a, b, c, d)) continue
+      if (field.mapping === 'wrap' && cellFolded(a, b, c, d)) continue
+      // The four sides and both diagonals.
+      const pairs = [[a, b], [b, c], [c, d], [d, a], [a, c], [b, d]] as const
+      const lies = pairs.every(([p, q]) => {
+        const length = p.point.distanceTo(q.point)
+        if (length > HUG_MAX_MM) return false
+        mid.addVectors(p.point, q.point).multiplyScalar(0.5)
+        return onModel(length)
+      })
+      if (!lies) continue
+      hugging[gy * gridW + gx] = 1
+      any = true
+    }
+  }
+  return any ? { ...field, hugging } : field
 }
 
 /** Wrap mapping: walk the sticker grid over the surface (see stickerWrap.ts). */
@@ -630,7 +790,7 @@ function wrapStickerField(
   const bvh = ensureBoundsTree(geometry)
   const xs = Array.from({ length: gridW + 1 }, (_, i) => (i / gridW - 0.5) * frame.width)
   const ys = Array.from({ length: gridH + 1 }, (_, j) => (0.5 - j / gridH) * frame.height)
-  const samples = wrapGrid(bvh, frame.origin, frame, xs, ys, { stopAtBack: !!target.noWrapBack })
+  const { samples, flattened } = wrapGrid(bvh, frame.origin, frame, xs, ys, { stopAtBack: !!target.noWrapBack })
   const hits: (ProjectedHit | null)[] = samples.map((sample, k) => {
     if (!sample) return null
     const i = k % (gridW + 1)
@@ -644,8 +804,12 @@ function wrapStickerField(
     }
   })
   const kept = hits.reduce((n, hit) => n + (hit ? 1 : 0), 0)
-  const { layers, crumpled } = wrapLayout(hits, gridW, gridH, frame.width, frame.height)
-  return {
+  const layout = wrapLayout(hits, gridW, gridH, frame.width, frame.height)
+  const { crumpled } = layout
+  // A flattened sheet never laps itself, and its bumps' turning normals would
+  // pass for laps.
+  const layers = flattened ? new Uint8Array(gridW * gridH) : layout.layers
+  return withHugging(bvh, {
     gridW,
     gridH,
     hits,
@@ -657,7 +821,7 @@ function wrapStickerField(
     mapping: 'wrap',
     overlapLayer: layers,
     crumpled: crumpled.some(Boolean) ? crumpled : undefined,
-  }
+  })
 }
 
 export type WrapSideAngles = { left: number; right: number; top: number; bottom: number }
@@ -1037,7 +1201,7 @@ export function cellSolid(
   if (field.crumpled?.[gy * field.gridW + gx]) return false
   const { a, b, c, d, count } = cellCorners(field, gx, gy, mask)
   // Shells and the preview patch both need a full quad.
-  return count === 4 && cellRenderable(field, a!, b!, c!, d!)
+  return count === 4 && (!!field.hugging?.[gy * field.gridW + gx] || cellRenderable(field, a!, b!, c!, d!))
 }
 
 /**

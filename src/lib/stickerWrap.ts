@@ -3,6 +3,7 @@ import type { MeshBVH } from 'three-mesh-bvh'
 import { surfaceGraph, type SurfaceGraph } from './surfaceGraph'
 import { cellHash } from './cellHash'
 import { withHoleLids, type LiddedGraph } from './holeLids'
+import { flattenGrid } from './surfacePatch'
 
 /**
  * Wrap mapping: lay the sticker on the surface like vinyl instead of
@@ -37,7 +38,7 @@ type WalkState = {
 }
 
 /** The placement point and normal, for telling how high up a walk is. */
-type RimCheck = { origin: THREE.Vector3; up: THREE.Vector3 }
+type RimCheck = { origin: THREE.Vector3; up: THREE.Vector3; reached?: boolean }
 
 /**
  * A wrap stops where the surface folds back on itself within a short
@@ -288,6 +289,7 @@ function walk(
         }
         state.rimTurn += turn
         if (state.rimTurn >= RIM_TURN && _m.subVectors(state.p, rim.origin).dot(rim.up) >= RIM_HEIGHT_MM) {
+          rim.reached = true
           return stop()
         }
       } else if (turn > 1e-3) {
@@ -361,10 +363,10 @@ export function wrapGrid(
   xs: number[],
   ys: number[],
   options?: { stopAtBack?: boolean },
-): (WrapSample | null)[] {
+): { samples: (WrapSample | null)[]; flattened: boolean } {
   const graph = withHoleLids(bvh, surfaceGraph(bvh), RIM_HEIGHT_MM)
   const near = startFace(bvh, origin, frame.z)
-  if (!near) return new Array(xs.length * ys.length).fill(null)
+  if (!near) return { samples: new Array(xs.length * ys.length).fill(null), flattened: false }
 
   // Start frame: the sticker axes laid into the clicked face, normal outward.
   const start: WalkState = {
@@ -410,17 +412,43 @@ export function wrapGrid(
     const across = walkGrid(graph, start, xs, ys, 'y', front, rim, overHole)
     for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = across[k]
   }
-  const whole = wholeCells(out, xs, ys)
-  // Growing costs far more than walking, and hardly ever wins where most of
-  // the walked sheet is already whole (a cylinder's ends, a few small tears).
-  if (whole < REGROW_BELOW * (xs.length - 1) * (ys.length - 1) && tornShare(out, xs, ys) > TORN_LIMIT) {
-    // Used only where it holds more of the picture together: a sheet that met
-    // rims and folds from every side can end up smaller than the walked one.
-    const grown = regrow(bvh, graph, start, xs, ys, front, rim)
-    if (wholeCells(grown, xs, ys) > REGROW_GAIN * whole) return grown
+  // Walked column by column, a bumpy surface tears the sheet into shreds.
+  // There the surface under the sticker is flattened whole instead, if that
+  // keeps more of the picture. A sheet that really goes round the part and
+  // laps itself stays: flattening lays each spot down once, so it comes out
+  // smaller there.
+  // (A flattening doesn't know where "Don't wrap to back" ends at a hollow's
+  // rim, so a walk that stopped at one stays.)
+  const walked = usableCells(out, xs, ys)
+  if (walked.usable < (1 - BROKEN_LIMIT) * walked.full && !rim?.reached) {
+    const score = (samples: (WrapSample | null)[]) => usableCells(samples, xs, ys).usable
+    const beyond = backOfThinPart(bvh, start)
+    const flat = flattenGrid(graph, start, xs, ys, front, score, beyond)
+    let best = walked.usable
+    let other: (WrapSample | null)[] | null = null
+    // Cells of the sticker that lie on the model at all, as far as either saw.
+    let onModel = walked.full
+    if (flat) {
+      const flattened = usableCells(flat, xs, ys)
+      onModel = Math.max(onModel, flattened.full)
+      if (flattened.usable > FLATTEN_GAIN * best) {
+        best = flattened.usable
+        other = flat
+      }
+    }
+    // Where folds are too tight to flatten, a sheet grown outward from the
+    // click can still hold more.
+    // (Only then: growing costs about as much again as flattening.)
+    if (best < REGROW_BELOW * onModel) {
+      const grown = regrow(bvh, graph, start, xs, ys, front, rim).map((sample) =>
+        sample && beyond(sample.point, sample.normal) ? null : sample,
+      )
+      if (score(grown) > REGROW_GAIN * best) other = grown
+    }
+    if (other) return { samples: other, flattened: true }
   }
   snapToRims(graph, out, overHole, xs, ys)
-  return out
+  return { samples: out, flattened: false }
 }
 
 /**
@@ -428,8 +456,10 @@ export function wrapGrid(
  * are in the image, so a pair this many times further is a tear.
  */
 const TORN_RATIO = 1.6
-/** Share of torn pairs above which the walked grid is given up (see regrow). */
-export const TORN_LIMIT = 0.02
+/** Share of torn or folded cells above which the surface is flattened. */
+const BROKEN_LIMIT = 0.005
+/** How many times more whole cells the flattened sheet needs to be used. */
+const FLATTEN_GAIN = 1.02
 /** How many times more whole cells the regrown sheet needs to be used. */
 const REGROW_GAIN = 1.15
 const REGROW_BELOW = 0.75
@@ -455,21 +485,45 @@ export function tornShare(out: ({ point: THREE.Vector3 } | null)[], xs: number[]
   return pairs ? torn / pairs : 0
 }
 
-/** Grid cells with all four corners on the surface and no side torn. */
-function wholeCells(out: ({ point: THREE.Vector3 } | null)[], xs: number[], ys: number[]) {
+/**
+ * Of the cells with all four corners on the surface (`full`), how many come
+ * out in one piece (`usable`): not torn, folded over or crumpled.
+ */
+function usableCells(out: (WrapSample | null)[], xs: number[], ys: number[]) {
   const cols = xs.length
-  const whole = (a: number, b: number, nominal: number) =>
-    !!out[a] && !!out[b] && out[a].point.distanceTo(out[b].point) <= TORN_RATIO * nominal
-  let n = 0
-  for (let j = 0; j + 1 < ys.length; j++) {
-    for (let i = 0; i + 1 < cols; i++) {
+  const gridW = cols - 1
+  const gridH = ys.length - 1
+  const { crumpled } = wrapLayout(out, gridW, gridH, Math.abs(xs[gridW]! - xs[0]!), Math.abs(ys[gridH]! - ys[0]!))
+  const across = new THREE.Vector3()
+  const other = new THREE.Vector3()
+  let full = 0
+  let usable = 0
+  for (let j = 0; j < gridH; j++) {
+    for (let i = 0; i < gridW; i++) {
       const k = j * cols + i
-      const w = Math.abs(xs[i + 1] - xs[i])
-      const h = Math.abs(ys[j + 1] - ys[j])
-      if (whole(k, k + 1, w) && whole(k + cols, k + cols + 1, w) && whole(k, k + cols, h) && whole(k + 1, k + cols + 1, h)) n++
+      const a = out[k]
+      const b = out[k + 1]
+      const c = out[k + cols + 1]
+      const d = out[k + cols]
+      if (!a || !b || !c || !d) continue
+      full++
+      if (crumpled[j * gridW + i]) continue
+      const w = TORN_RATIO * Math.abs(xs[i + 1]! - xs[i]!)
+      const h = TORN_RATIO * Math.abs(ys[j + 1]! - ys[j]!)
+      if (
+        a.point.distanceTo(b.point) > w ||
+        d.point.distanceTo(c.point) > w ||
+        a.point.distanceTo(d.point) > h ||
+        b.point.distanceTo(c.point) > h
+      ) {
+        continue
+      }
+      across.subVectors(c.point, a.point).cross(other.subVectors(d.point, b.point))
+      if (across.dot(a.normal) + across.dot(b.normal) + across.dot(c.normal) + across.dot(d.normal) > 0) continue
+      usable++
     }
   }
-  return n
+  return { full, usable }
 }
 
 /**
@@ -576,6 +630,27 @@ function regrow(
     }
   }
   return states.map((state) => (state ? sampleOf(state) : null))
+}
+
+/** A spot facing this far from the click (cos) may be round the back. */
+const AWAY_DOT = -0.4
+
+/**
+ * Whether a spot is the back of the part clicked on (a nail's or a plate's
+ * underside): it faces away, with the front just behind it. The walked sheet
+ * stops at such a rim, so the flattened one must too. A groove's far wall
+ * also faces away, but has more than a thin part's thickness behind it.
+ */
+function backOfThinPart(bvh: MeshBVH, start: WalkState) {
+  const up = new THREE.Vector3().crossVectors(start.tx, start.ty).normalize()
+  const ray = new THREE.Ray()
+  return (point: THREE.Vector3, normal: THREE.Vector3) => {
+    if (normal.dot(up) >= AWAY_DOT) return false
+    ray.direction.copy(normal).negate()
+    ray.origin.copy(point).addScaledVector(ray.direction, 0.01)
+    const through = bvh.raycastFirst(ray, THREE.DoubleSide, 0, FOLD_BACK_WINDOW_MM)
+    return !!through?.face && through.face.normal.dot(up) > 0.7
+  }
 }
 
 /**
@@ -726,7 +801,7 @@ function walkGrid(
 /** How far a sheet's normal must turn between two cells for one to lap the other. */
 const MIN_LAP_TURN = 1.5 * Math.PI
 
-type LayoutHit = { point: THREE.Vector3; normal: THREE.Vector3; u: number; v: number } | null
+type LayoutHit = { point: THREE.Vector3; normal: THREE.Vector3 } | null
 
 /**
  * Overlap layer per cell (0 = on the model, 1 = lapping over one layer of

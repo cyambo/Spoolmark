@@ -13,7 +13,9 @@ import * as THREE from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { prepareModelGeometry } from './loadModelGeometry'
 import { buildProjectedPreviewPatch, projectFieldForSticker } from './projectedStickers'
+import { normalRadiusMm, placementNormal } from './placementNormal'
 import {
+  cellSolid,
   ensureBoundsTree,
   measureProjectorHalfDepth,
   projectStickerField,
@@ -434,6 +436,65 @@ function testFilledPinholesSitOnSurface() {
   geometry.dispose()
 }
 
+/**
+ * On the brain as the app loads it, stickers of the sizes new ones start at
+ * stay in one piece in both mappings. Wrap used to tear into shreds here (a
+ * quarter of the cells dropped), and Project left gaps down every groove.
+ * Clicks land on gyri, in sulci and under the brain. Project can only reach
+ * what shows from one side, so where a sticker hangs off the brain or over a
+ * fissure its bar is lower.
+ */
+function testBrainStaysInOnePiece() {
+  const file = path.join(root, BRAIN)
+  const buf = fs.readFileSync(file)
+  const { geometry } = prepareModelGeometry(
+    new STLLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)),
+  )
+  const bvh = ensureBoundsTree(geometry)
+  geometry.computeBoundingBox()
+  const center = geometry.boundingBox!.getCenter(new THREE.Vector3())
+  const dirs = [
+    [0, 0, 1],
+    [0, 0, -1],
+    [1, 0.2, 0.3],
+    [-1, -0.2, 0.3],
+    [0.3, 1, 0.5],
+    [0.4, -1, 0.5],
+    [-0.6, 0.6, 0.6],
+    [0.7, 0.7, -0.2],
+  ]
+  for (const mapping of ['wrap', 'project'] as const) {
+    let total = 0
+    let worst = 1
+    for (const d of dirs) {
+      const dir = new THREE.Vector3(...d).normalize()
+      const hit = bvh.raycastFirst(
+        new THREE.Ray(center.clone().addScaledVector(dir, 300), dir.clone().negate()),
+        THREE.FrontSide,
+      )!
+      const normal = placementNormal(bvh, hit.point, hit.face!.normal, normalRadiusMm(30))
+      const field = projectStickerField(
+        geometry,
+        { position: hit.point.toArray(), normal: normal.toArray(), rotation: 0.3, width: 30, height: 30, mapping },
+        75,
+        75,
+      )
+      let printed = 0
+      for (let y = 0; y < field.gridH; y++) {
+        for (let x = 0; x < field.gridW; x++) if (cellSolid(field, x, y)) printed++
+      }
+      const share = printed / (field.gridW * field.gridH)
+      total += share
+      worst = Math.min(worst, share)
+    }
+    const mean = total / dirs.length
+    console.log(`  brain ${mapping}: ${mean.toFixed(3)} of cells print, worst ${worst.toFixed(3)}`)
+    assert.ok(mean > (mapping === 'wrap' ? 0.97 : 0.85), `${mapping} mean ${mean}`)
+    assert.ok(worst > (mapping === 'wrap' ? 0.93 : 0.55), `${mapping} worst ${worst}`)
+  }
+  geometry.dispose()
+}
+
 const tests: [string, () => void | Promise<void>][] = [
   ['benchyCabinStaysExterior', testBenchyCabinStaysExterior],
   ['benchyHullRot90Parity', testBenchyHullRot90Parity],
@@ -442,6 +503,7 @@ const tests: [string, () => void | Promise<void>][] = [
   ['firstTry96mmBrainTop', testFirstTry96mmBrainTop],
   ['brain20mmFollowsSulciNotStarved', testBrain20mmFollowsSulciNotStarved],
   ['filledPinholesSitOnSurface', testFilledPinholesSitOnSurface],
+  ['brainStaysInOnePiece', testBrainStaysInOnePiece],
 ]
 
 async function main() {

@@ -4,6 +4,7 @@ import { areaKey } from '../lib/paintArea'
 import { findLoop, nearestEdge, outlinePositions, sideOfLoop, type LoopEdge } from '../lib/edgeLoop'
 import { filledPositions, fillFromFace } from '../lib/surfaceFill'
 import { ensureBoundsTree } from '../lib/stickerProjection'
+import { normalRadiusMm, placementNormal } from '../lib/placementNormal'
 import { livePaint, paintedGeometry, paintMesh } from '../lib/modelPaint'
 import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '../lib/stickerBrush'
 import { mixPrintKey, printOnPlate, type MixPrintSettings } from '../lib/mixLayers'
@@ -98,6 +99,17 @@ function localHit(e: {
     position: [localPoint.x, localPoint.y, localPoint.z],
     normal: [localNormal.x, localNormal.y, localNormal.z],
   }
+}
+
+/** `hit` facing as the surface under a sticker `sizeMm` across does, not as one facet. */
+function facingSurface(geometry: THREE.BufferGeometry, hit: PlaceHit, sizeMm: number): PlaceHit {
+  const normal = placementNormal(
+    ensureBoundsTree(geometry),
+    new THREE.Vector3(...hit.position),
+    new THREE.Vector3(...hit.normal),
+    normalRadiusMm(sizeMm),
+  )
+  return { ...hit, normal: [normal.x, normal.y, normal.z] }
 }
 
 /** Pointer travel (px) past which a press is a drag, not a placement click. */
@@ -409,6 +421,12 @@ export function ModelMesh({
     : draggingId
       ? (stickers.find((s) => s.id === draggingId) ?? null)
       : null
+  /** How big the sticker being placed or moved is (mm). */
+  const stickerSizeMm = movingSticker
+    ? Math.max(movingSticker.width, movingSticker.height)
+    : placeBase && placeBase.width > 0
+      ? Math.max(placeBase.width, placeBase.height)
+      : placeSize
   // The ghost is the very sticker the click will place, or move.
   const ghostSticker: Sticker | null = !hoverHit
     ? null
@@ -559,7 +577,7 @@ export function ModelMesh({
           // A drag turns the model (placement stays on); only a click places.
           if (e.delta > DRAG_PX) return
           onPlace({
-            ...localHit(e),
+            ...facingSurface(prepared, localHit(e), stickerSizeMm),
             up,
             size: placeSize,
             ...(pendingAspect ? { aspect: pendingAspect } : {}),
@@ -582,7 +600,8 @@ export function ModelMesh({
         }}
         onPointerMove={(e) => {
           if (!(placeMode || draggingId || paintTool) || !e.face) return
-          const hit = localHit(e)
+          // Painting wants the facet under the brush; placing, the surface.
+          const hit = paintTool ? localHit(e) : facingSurface(prepared, localHit(e), stickerSizeMm)
           setHover(hit)
           if (paintTool && strokeRef.current) onPaint?.(hit.position, false)
         }}

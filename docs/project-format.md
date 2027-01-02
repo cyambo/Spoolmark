@@ -246,7 +246,7 @@ How the image reaches the surface depends on `mapping`:
   angles to **z**, and each point is cast straight along −**z** onto the model,
   to the first surface it meets. `widthMm` and `heightMm` are measured on
   that plane. Surfaces facing more than `wrapDeg` degrees away from **z** get
-  no color.
+  no color. Spoolmark also carries the color down a deep groove from its rim.
 - **`wrap`**: the image is laid on the surface like vinyl. Its horizontal
   center line follows the straightest path along the surface from `position`
   in direction **x**, and each column follows the straightest path from that
@@ -255,7 +255,8 @@ How the image reaches the surface depends on `mapping`:
   this is exact. On others, tools may differ slightly: Spoolmark's
   implementation (`stickerWrap.ts`) is the reference: where those paths would
   tear the image apart, as on a bumpy surface, it instead grows the sheet
-  outward from `position`, keeping neighboring points together. An opening in a flat
+  outward from `position`, keeping neighboring points together, or flattens the
+  whole patch of surface under the image. An opening in a flat
   or curved surface, more than 3 mm deep and with a sharp rim, is spanned: the paths run straight across it,
   the image over it gets no color, and they carry on beyond. With
   `noWrapBack`, the
