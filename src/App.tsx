@@ -632,7 +632,7 @@ export default function App() {
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
         onMoveWheel={store.scaleMove}
-        stampTemplate={store.stampTemplate}
+        placeBase={store.placeBase}
         stampCount={store.stampCount}
         restoredSession={
           autosave.restored && autosave.restored.modelName === store.modelName

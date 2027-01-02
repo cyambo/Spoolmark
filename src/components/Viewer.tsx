@@ -30,6 +30,12 @@ import { VIEW_HINT_HIDDEN_KEY } from '../lib/layoutKeys'
 /** A press that moves farther than this (px) is a drag, not a click. */
 const CLICK_PX = 4
 
+/** Light from all round, and from the sky down. */
+const AMBIENT = 1
+const SKY = 0.9
+/** How much of the sky's light a face turned to the main light gets (its height, 80 of √(60² + 80² + 40²), and the darker ground). */
+const SKY_ON_KEY_FACE = 0.93
+
 export function Viewer({
   modelUrl,
   modelKind,
@@ -41,7 +47,7 @@ export function Viewer({
   repositioning,
   moveScale,
   autoAlign,
-  stampTemplate,
+  placeBase,
   stampCount = 0,
   brush,
   onBrushWheel,
@@ -101,7 +107,7 @@ export function Viewer({
   /** The last session was just reopened: say so, with a way to start fresh. */
   restoredSession?: RestoredOffer | null
   /** Stamp mode: the next click places a copy of this sticker. */
-  stampTemplate?: Sticker | null
+  placeBase?: Sticker | null
   /** Stickers placed so far in this run of sticker mode. */
   stampCount?: number
   /** Sticker mode's Size / Rotate. */
@@ -181,6 +187,8 @@ export function Viewer({
         // unchanged scene kept a processor busy all the time.
         frameloop="demand"
         camera={{ position: [...VIEW_CAMERA_POSITION], fov: 35, near: 0.1, far: 5000 }}
+        // No film-like tone curve: it would darken and wash out filament colors.
+        flat
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerDown={(e) => {
           pressedAt.current = [e.clientX, e.clientY]
@@ -196,16 +204,19 @@ export function Viewer({
         }}
       >
         <color attach="background" args={[theme === 'dark' ? '#1b1916' : '#e8e2d6']} />
-        <ambientLight intensity={0.55} />
+        {/* Colors are judged here, so a face turned to the main light shows its
+            own color: the lights reaching it add up to π, which is a white
+            surface at full white. Elsewhere it is shaded darker, never tinted. */}
+        <ambientLight intensity={AMBIENT} />
         <directionalLight
           position={[60, 80, 40]}
-          intensity={1.15}
+          intensity={Math.PI - AMBIENT - SKY * SKY_ON_KEY_FACE}
           castShadow
           shadow-mapSize={[1024, 1024]}
         />
-        <directionalLight position={[-40, 20, -30]} intensity={0.35} />
+        <directionalLight position={[-40, 20, -30]} intensity={0.45} />
         {/* Local lights only — no runtime HDR download that can blank the app. */}
-        <hemisphereLight args={['#fffaf0', '#8a8378', 0.6]} />
+        <hemisphereLight args={['#ffffff', '#8a8a8a', SKY]} />
 
         <group ref={modelGroup}>
           {modelUrl ? (
@@ -221,7 +232,7 @@ export function Viewer({
                 repositioning={repositioning}
                 moveScale={moveScale}
                 autoAlign={autoAlign}
-                stampTemplate={stampTemplate}
+                placeBase={placeBase}
                 brush={brush}
                 filaments={filaments}
                 objectFilament={objectFilament}

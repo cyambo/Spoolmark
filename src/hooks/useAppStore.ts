@@ -166,7 +166,7 @@ import {
   splitCopyName,
   clampMaxColors,
   cloneStickers,
-  defaultStickerFields,
+  placedStickerBase,
   sizeKeepingHeight,
   stampTemplate,
 } from '../lib/stickerDefaults'
@@ -254,9 +254,9 @@ export function useAppStore() {
   const [repositionId, setRepositionId] = useState<string | null>(null)
   const pendingImageRef = useRef<string | null>(null)
   /** Text and font of the text sticker being placed, or null for an image. */
-  const pendingTextRef = useRef<StickerText | null>(null)
-  /** Color settings chosen in the color pick for the sticker being placed. */
-  const pendingColoursRef = useRef<Partial<Sticker> | null>(null)
+  /** What the sticker being placed starts with; state too, for the hover preview. */
+  const pendingFieldsRef = useRef<Partial<Sticker>>({})
+  const [pendingFields, setPendingFields] = useState<Partial<Sticker>>({})
   /** An added image waiting in the color pick (Choose colors), or null. */
   const [colourPickImage, setColourPickImage] = useState<string | null>(null)
   const repositionIdRef = useRef<string | null>(null)
@@ -1311,11 +1311,12 @@ export function useAppStore() {
     setBaseFilamentIdState((cur) => (cur === id ? null : cur))
   }, [filamentSlotCount, commitStickers, recordSettings])
 
-  const beginPlaceSticker = useCallback((imageDataUrl: string) => {
+  /** `fields`: what the sticker starts with besides the defaults (text, Choose colors settings…). */
+  const beginPlaceSticker = useCallback((imageDataUrl: string, fields: Partial<Sticker> = {}) => {
     setFacePick(false)
     pendingImageRef.current = imageDataUrl
-    pendingTextRef.current = null
-    pendingColoursRef.current = null
+    pendingFieldsRef.current = fields
+    setPendingFields(fields)
     repositionIdRef.current = null
     setPendingImage(imageDataUrl)
     setRepositionId(null)
@@ -1436,13 +1437,7 @@ export function useAppStore() {
         stampSourceIdRef.current,
         stampSnapshotRef.current,
       )
-      const base: Sticker = template
-        ? { ...template, locked: undefined, hidden: undefined, groupId: undefined, area: undefined }
-        : {
-            ...defaultStickerFields(image, '', filaments.length, nozzleMm),
-            ...pendingColoursRef.current,
-            text: pendingTextRef.current ?? undefined,
-          }
+      const base = placedStickerBase(template, image, pendingFieldsRef.current, filaments.length, nozzleMm)
       const sticker: Sticker = {
         ...base,
         id: crypto.randomUUID(),
@@ -1979,9 +1974,7 @@ export function useAppStore() {
       const options: TextStickerOptions = { ...text, fontFamily }
       await ensureTextStickerFont(options)
       const dataUrl = renderTextSticker(options)
-      beginPlaceSticker(dataUrl)
-      pendingTextRef.current = text
-      pendingColoursRef.current = filamentId ? { solidFilamentId: filamentId } : null
+      beginPlaceSticker(dataUrl, { text, ...(filamentId ? { solidFilamentId: filamentId } : {}) })
       setStatus('Click the model to place the text sticker')
     },
     [beginPlaceSticker],
@@ -1992,13 +1985,12 @@ export function useAppStore() {
       // Big enough that the squares print, to start with.
       const side = qrSide(qr)
       const size = clampBrushSize(Math.ceil(side * qrMinModuleMm(nozzleMm)))
-      beginPlaceSticker(renderQr(qr))
-      pendingColoursRef.current = {
+      beginPlaceSticker(renderQr(qr), {
         qr,
         // Hard squares: nothing merged or smoothed, and several cells to each.
         speckMm2: 0,
         cellMm: qrCellMm(size / side, nozzleMm),
-      }
+      })
       brushRef.current = { ...brushRef.current, size }
       setBrushState(brushRef.current)
       setStatus('Click the model to place the QR code')
@@ -2022,8 +2014,7 @@ export function useAppStore() {
       // Drawn again at its real size as it is placed.
       const dataUrl = renderPattern(pattern, 20, 20)
       if (!dataUrl) throw new Error('Choose a picture to repeat')
-      beginPlaceSticker(dataUrl)
-      pendingColoursRef.current = { pattern }
+      beginPlaceSticker(dataUrl, { pattern })
       // Big enough to read as a pattern: four repeats, not the model's usual sticker size.
       brushRef.current = { ...brushRef.current, size: clampBrushSize(pattern.tileMm * 4) }
       setBrushState(brushRef.current)
@@ -2191,8 +2182,7 @@ export function useAppStore() {
         setStatus(null)
         return
       }
-      beginPlaceSticker(image)
-      pendingColoursRef.current = settings
+      beginPlaceSticker(image, settings ?? {})
     },
     [colourPickImage, beginPlaceSticker],
   )
@@ -2680,6 +2670,15 @@ export function useAppStore() {
     scaleMove,
     /** Stamp mode: what the next click will place, or null for a fresh sticker. */
     stampTemplate: placeMode ? stampTemplate(stickers, stampSourceId, stampSnapshot) : null,
+    placeBase:
+      placeMode && pendingImage && !repositionId
+        ? // Width 0 for a new sticker: the preview takes the image's own proportions.
+          (() => {
+            const template = stampTemplate(stickers, stampSourceId, stampSnapshot)
+            const base = placedStickerBase(template, pendingImage, pendingFields, filaments.length, nozzleMm)
+            return template ? base : { ...base, width: 0 }
+          })()
+        : null,
     stampCount,
     /** Ids of a finished stamp run the user is being asked to merge, else null. */
     mergeOffer: liveMergeOffer,

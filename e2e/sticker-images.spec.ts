@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /** SVG and text images that a browser drawing them its own way would cut off or refuse. */
 import { expect, test } from '@playwright/test'
 import { clickModel, loadModel, menuCommand, openApp, openStickerSettings, watchErrors } from './helpers.ts'
@@ -5,8 +6,12 @@ import { clickModel, loadModel, menuCommand, openApp, openStickerSettings, watch
 test('SVGs with no namespace or size, and very long text, are drawn whole', async ({ page }) => {
   await openApp(page)
   const out = await page.evaluate(async () => {
+    // A variable path: the dev server serves the module, and the e2e type check leaves it alone.
     const path = '/src/lib/stickerImageOps.ts'
-    const m = (await import(/* @vite-ignore */ path)) as typeof import('../src/lib/stickerImageOps.ts')
+    const m = (await import(/* @vite-ignore */ path)) as {
+      svgToPngDataUrl(svg: string): Promise<string>
+      renderTextSticker(options: { text: string }): string
+    }
     const read = async (url: string) => {
       const img = new Image()
       img.src = url
