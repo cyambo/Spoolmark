@@ -102,7 +102,7 @@ function ReportDialogBody({
       <h2 id={titleId}>Report a bug</h2>
       <p className="hint">
         This opens a new issue on GitHub with your version and setup filled in. You need a GitHub
-        account. Nothing is sent until you submit it there.
+        account. Nothing is posted until you submit it there.
       </p>
       <label className="report-option">
         <input

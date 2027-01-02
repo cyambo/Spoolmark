@@ -684,7 +684,7 @@ export function AppMenu({
           label: 'Report a bug…',
           shortcut: shortcut('reportBug'),
           command: 'reportBug',
-          title: 'Open a GitHub issue with diagnostics filled in. Nothing is sent until you submit it.',
+          title: 'Open a GitHub issue with diagnostics filled in. Nothing is posted until you submit it.',
           onSelect: onReportBug,
         },
         { kind: 'link', label: 'Source code', href: 'https://github.com/cyambo/Spoolmark' },
@@ -692,6 +692,11 @@ export function AppMenu({
           kind: 'link',
           label: 'Discussions',
           href: 'https://github.com/cyambo/Spoolmark/discussions',
+        },
+        {
+          kind: 'link',
+          label: 'Privacy policy',
+          href: `${import.meta.env.BASE_URL}privacy.html`,
         },
         {
           kind: 'link',
