@@ -25,6 +25,8 @@ export interface BugReportInfo {
   adjustedStickerCount?: number
   /** Stickers with Relief on (counts only: no image or model data). */
   reliefStickerCount?: number
+  /** Stickers with a color at its own height or skipped. */
+  colorHeightStickerCount?: number
   /** QR code and pattern stickers, and stickers limited to a painted area (counts only). */
   qrStickerCount?: number
   patternStickerCount?: number
@@ -83,7 +85,7 @@ export function bugReportDiagnostics(info: BugReportInfo): string {
     `Filaments: ${info.filamentCount}${info.unusedFilamentCount ? `, ${info.unusedFilamentCount} not used` : ''}`,
     `Model: ${info.modelKind ?? 'none loaded'}`,
     ...(info.printSpin ? [`Model rotation: ${info.printSpin}°`] : []),
-    `Stickers: ${info.stickerCount}${info.groupCount ? `, ${info.groupCount} group${info.groupCount === 1 ? '' : 's'}` : ''}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}${info.reliefStickerCount ? `, ${info.reliefStickerCount} with relief` : ''}`,
+    `Stickers: ${info.stickerCount}${info.groupCount ? `, ${info.groupCount} group${info.groupCount === 1 ? '' : 's'}` : ''}${info.adjustedStickerCount ? `, ${info.adjustedStickerCount} with image adjustments` : ''}${info.reliefStickerCount ? `, ${info.reliefStickerCount} with relief` : ''}${info.colorHeightStickerCount ? `, ${info.colorHeightStickerCount} with color heights` : ''}`,
     ...(info.qrStickerCount ? [`QR code stickers: ${info.qrStickerCount}`] : []),
     ...(info.patternStickerCount ? [`Pattern stickers: ${info.patternStickerCount}`] : []),
     ...(info.paintedStickerCount ? [`Stickers with a painted area: ${info.paintedStickerCount}`] : []),

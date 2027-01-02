@@ -34,6 +34,7 @@ export function useBugReportHref(
     paintedStickerCount: store.stickers.filter((s) => s.area?.length).length,
     modelPaintSteps: store.paint.length,
     reliefStickerCount: store.stickers.filter((s) => stickerHasRelief(s)).length,
+    colorHeightStickerCount: store.stickers.filter((s) => s.colorHeights).length,
     filamentCount: store.filaments.length,
     unusedFilamentCount,
     userAgent: navigator.userAgent,

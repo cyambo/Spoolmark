@@ -25,6 +25,7 @@ export function cloneStickers(stickers: Sticker[]): Sticker[] {
     normal: [...s.normal] as [number, number, number],
     ...(s.adjust ? { adjust: { ...s.adjust } } : {}),
     ...(s.relief ? { relief: { ...s.relief } } : {}),
+    ...(s.colorHeights ? { colorHeights: { ...s.colorHeights, byColor: { ...s.colorHeights.byColor } } } : {}),
     ...(s.text ? { text: { ...s.text, ...(s.text.outline ? { outline: { ...s.text.outline } } : {}) } } : {}),
     ...(s.qr ? { qr: { ...s.qr } } : {}),
     ...(s.pattern ? { pattern: { ...s.pattern } } : {}),

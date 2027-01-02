@@ -109,7 +109,7 @@ export function stackRequestKey(
     .slice(0, end + 1)
     .map(
       (s) =>
-        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.relief ? `rl${s.relief.source}${s.relief.imageDataUrl ? imageKey(s.relief.imageDataUrl) : ''}${s.relief.invert ? 'i' : ''}${s.relief.baseMm ?? ''}` : ''}:${s.levelTop ? 'lt' : ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.smoothing ?? ''}:${adjustKey(s.adjust)}:${s.speckMm2 ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}:${s.solidFilamentId ?? ''}:${areaKey(s.area)}`,
+        `${s.id}:${imageKey(s.imageDataUrl)}:${s.mode}:${s.raiseMm}:${s.insetMm ?? ''}:${s.chamferMm ?? ''}:${s.relief ? `rl${s.relief.source}${s.relief.imageDataUrl ? imageKey(s.relief.imageDataUrl) : ''}${s.relief.invert ? 'i' : ''}${s.relief.baseMm ?? ''}` : ''}:${s.levelTop ? 'lt' : ''}:${s.maxColors}:${s.position.join(',')}:${s.normal.join(',')}:${s.rotation}:${s.width}x${s.height}:${s.wrapDeg ?? ''}:${s.cellMm ?? ''}:${s.smoothing ?? ''}:${adjustKey(s.adjust)}:${s.speckMm2 ?? ''}:${s.mapping ?? ''}:${s.noWrapBack ? 'nb' : ''}:${s.colorPins ? JSON.stringify(s.colorPins) : ''}:${s.colorHeights ? JSON.stringify(s.colorHeights) : ''}:${s.solidFilamentId ?? ''}:${areaKey(s.area)}`,
     )
     .join('|')}`
 }

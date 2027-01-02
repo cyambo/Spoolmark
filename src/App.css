@@ -5118,3 +5118,22 @@ button.colour-pick-card:hover {
   outline: 2px solid var(--accent-deep);
   outline-offset: 2px;
 }
+
+/* A color's own height, on the line under it. */
+.color-pins li .color-height {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.color-pins .color-height label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+.color-pins .color-height .num-input {
+  width: 4.5rem;
+}

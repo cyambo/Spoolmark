@@ -779,7 +779,12 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <li>
             <strong>Colors</strong> lists the colors the match chose, with their share of the
             sticker. Set any of them to print as another color it uses (merge near-duplicates) or
-            as any single filament.
+            as any single filament. Each also has a <strong>Height (mm)</strong> and{' '}
+            <strong>Skip</strong>: a lower height makes that color stand lower than the rest, a
+            higher one raises the Thickness and holds the other colors where they were, and Skip
+            leaves the color out so the model shows there. Flush stickers and stickers with Relief
+            only have Skip. Colors stay matched at the thickness the sticker had when you set the
+            first height.
           </li>
           <li>
             A sticker that prints in one color shows <strong>Sticker color</strong> with a{' '}

@@ -38,7 +38,8 @@ import {
   stickerInsetMm,
   stickerMatchThicknessMm,
 } from './stickerFrame'
-import { applyColorPins, solidFilamentMix } from './colorPins'
+import { applyColorPins, mixKey, solidFilamentMix } from './colorPins'
+import { colorHeightFraction, colorMatchMm, colorSkipped, stickerHasColorHeights } from './colorHeights'
 import { adjustKey, adjustPixels } from './imageAdjust'
 import { reliefHeightsFromRgba, reliefMapUrl, stickerHasRelief } from './stickerRelief'
 import { cellSplits, triangleAt, type CellSplits } from './cellSplits'
@@ -94,6 +95,8 @@ export type ResolvedStackLayer = {
   mixes: FilamentMix[]
   /** How many of `mixes` the automatic match chose. */
   autoMixCount?: number
+  /** Cells left unprinted per automatic mix, for colors set to Skip. */
+  skipped?: Map<number, number>
   /** gridW * gridH; null = transparent / no hit */
   cells: (StackLayerCell | null)[]
   /**
@@ -822,13 +825,14 @@ async function resolveOneLayer(options: {
   const { baseGeometry, sticker, filaments, objectFilament, print, lower, below } = options
   const objectColor = objectFilament?.color ?? '#CCCCCC'
   const thicknessMm = stickerMatchThicknessMm(sticker)
+  const matchMm = colorMatchMm(sticker, thicknessMm)
   const field = await projectField(baseGeometry, sticker)
   const image = await loadStickerImageData(sticker)
   await yieldToPage()
 
   const averaged = buildFilamentMixPalette(filaments, MIX_CANDIDATE_LIMIT, {
     objectFilament,
-    thicknessMm,
+    thicknessMm: matchMm,
   })
   const k = Math.min(MAX_MIX_COLORS, Math.max(filaments.length, sticker.maxColors))
   // The image's color per cell, smoothed when Smoothing is on: what the
@@ -846,12 +850,12 @@ async function resolveOneLayer(options: {
   /** What a mix looks like over `under` in a cell whose first layer is `first`. */
   const lookOf = (mix: FilamentMix, under: string, first: number) =>
     first < 0
-      ? apparentOverBase(mix.color, under, mixTd(mix, filaments), thicknessMm)
+      ? apparentOverBase(mix.color, under, mixTd(mix, filaments), matchMm)
       : layeredMixHex({
           components: mix.components,
           filaments,
           underHex: under,
-          thicknessMm,
+          thicknessMm: matchMm,
           layerHeightMm: print!.layerHeightMm,
           cadence: print!.cadence ?? 'turns',
           firstLayer: first,
@@ -872,7 +876,7 @@ async function resolveOneLayer(options: {
   if (print) {
     for (let i = 0; i < cellLayers.length; i++) {
       const center = centers[i]
-      if (center) cellLayers[i] = blendLayersAt(thicknessMm, center.n, print)
+      if (center) cellLayers[i] = blendLayersAt(matchMm, center.n, print)
     }
   }
   // Mixes are chosen from the cells as they print: a blend only earns a
@@ -1051,11 +1055,18 @@ async function resolveOneLayer(options: {
     field.gridW,
     field.gridH,
   )
+  // Colors set to Skip print nothing; by the automatic color, as pins are.
+  const autoKeys = solid ? [] : mixes.map((m) => mixKey(m, filaments))
+  const skipped = new Map<number, number>()
   for (let i = 0; i < n; i++) {
     const final = finals[i]!
     const under = unders[i]
     if (final < 0 || under == null) continue
     if (leaveOut[i]) continue
+    if (colorSkipped(sticker, autoKeys[bests[i]!] ?? null)) {
+      skipped.set(bests[i]!, (skipped.get(bests[i]!) ?? 0) + 1)
+      continue
+    }
     const mix = mixes[final]
     const td = mixTds[final]
     cells[i] = {
@@ -1069,9 +1080,14 @@ async function resolveOneLayer(options: {
     }
   }
 
-  const relief = await loadStickerReliefHeights(sticker, field, image)
+  let relief = await loadStickerReliefHeights(sticker, field, image)
+  if (!solid && stickerHasColorHeights(sticker)) {
+    relief = Float32Array.from(cells, (cell) =>
+      colorHeightFraction(sticker, cell ? (autoKeys[cell.autoMixIndex!] ?? null) : null),
+    )
+  }
   await yieldToPage()
-  return finishLayer({ sticker, field, mixes, autoMixCount, cells, relief }, lower)
+  return finishLayer({ sticker, field, mixes, autoMixCount, cells, relief, skipped }, lower)
 }
 
 /**

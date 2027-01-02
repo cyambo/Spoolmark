@@ -803,6 +803,7 @@ function ColourSection({
         filaments={store.filaments}
         onPin={(from, to) => store.setColorPin(sticker.id, from, to)}
         onClear={() => store.clearColorPins(sticker.id)}
+        onHeight={(key, mm, others) => store.setColorHeight(sticker.id, key, mm, others)}
       />
       </div>
       <div className="sticker-view-column area-check">

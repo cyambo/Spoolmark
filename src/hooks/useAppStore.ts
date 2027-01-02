@@ -1,3 +1,4 @@
+import { withColorHeight } from '../lib/colorHeights'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { sameView, type SavedView } from '../lib/savedView'
 import { bytesToDataUrl } from '../lib/projectArchive'
@@ -1596,6 +1597,17 @@ export function useAppStore() {
     [updateSticker],
   )
 
+  /** Give one color of a sticker its own height: mm, 0 to skip it, null for the Thickness. */
+  const setColorHeight = useCallback(
+    (id: string, key: string, mm: number | null, otherKeys: readonly string[]) => {
+      const sticker = stickersRef.current.find((s) => s.id === id)
+      if (!sticker) return
+      updateSticker(id, withColorHeight(sticker, key, mm, otherKeys), { record: true })
+      setStatus(mm === 0 ? 'Color skipped' : 'Color height set')
+    },
+    [updateSticker],
+  )
+
   const clearColorPins = useCallback(
     (id: string) => {
       updateSticker(id, { colorPins: undefined }, { record: true })
@@ -1621,6 +1633,7 @@ export function useAppStore() {
         {
           solidFilamentId: filamentId ?? undefined,
           colorPins: filamentId ? undefined : sticker.colorPins,
+          colorHeights: filamentId ? undefined : sticker.colorHeights,
         },
         { record: true },
       )
@@ -1868,6 +1881,7 @@ export function useAppStore() {
                 text,
                 solidFilamentId: filamentId ?? undefined,
                 colorPins: filamentId ? undefined : s.colorPins,
+                colorHeights: filamentId ? undefined : s.colorHeights,
                 ...(w > 0 && h > 0 ? sizeKeepingHeight(s.height, w / h) : {}),
               }
             : s,
@@ -2772,6 +2786,7 @@ export function useAppStore() {
     setStickerHidden,
     setStickerLocked,
     setColorPin,
+    setColorHeight,
     clearColorPins,
     setStickerSolidFilament,
     nozzleMm,
