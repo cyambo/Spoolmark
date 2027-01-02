@@ -1,0 +1,110 @@
+{
+  "validAgainstSchema": true,
+  "opens": true,
+  "entries": [
+    "images/0.png",
+    "model/cube.stl",
+    "project.json"
+  ],
+  "project": {
+    "baseFilamentId": null,
+    "filaments": [
+      {
+        "color": "#FFFFFF",
+        "id": "white",
+        "name": "White",
+        "source": "manual"
+      },
+      {
+        "color": "#1A1A1A",
+        "id": "black",
+        "name": "Black",
+        "source": "manual"
+      }
+    ],
+    "format": "spoolmark",
+    "modelFile": {
+      "path": "model/cube.stl",
+      "type": "model/stl"
+    },
+    "modelName": "cube.stl",
+    "paint": [
+      {
+        "center": [
+          10,
+          0,
+          10
+        ],
+        "filamentId": "black",
+        "loopEdge": [
+          [
+            -10,
+            -10,
+            20
+          ],
+          [
+            10,
+            -10,
+            20
+          ]
+        ]
+      }
+    ],
+    "printUp": null,
+    "slicerTarget": "orca",
+    "stickers": [
+      {
+        "area": [
+          {
+            "center": [
+              0,
+              0,
+              20
+            ],
+            "loopEdge": [
+              [
+                -10,
+                -10,
+                20
+              ],
+              [
+                10,
+                -10,
+                20
+              ]
+            ]
+          }
+        ],
+        "heightMm": 6,
+        "id": "hello",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 1,
+        "mode": "raise",
+        "name": "Hello",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "widthMm": 16,
+        "wrapDeg": 110
+      }
+    ],
+    "version": "1.6"
+  }
+}

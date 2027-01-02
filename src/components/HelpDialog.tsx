@@ -76,6 +76,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}+Numpad 2 / 4 / 6 / 8`], what: 'Pan the view down / left / right / up' },
   { keys: ['Numpad +', 'Numpad −'], what: 'Zoom in / out' },
   { keys: ['Numpad .'], what: 'Frame the model (center it at its normal size, same angle)' },
+  { keys: ['Double-click an edge'], what: 'Fill: pick that edge’s loop, then click the side to fill (Esc drops it)' },
   { keys: ['Enter'], what: 'After stamping: merge the stamps into one group' },
   { keys: [`Shift+click`, `${MOD}+click`], what: 'Add a sticker or group to the selection, or take it out' },
   { keys: [`${MOD}+A`], what: 'Select all stickers' },
@@ -126,6 +127,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['filamentColors', 'Standard view'],
       ['fullColor', 'Full color on / off'],
       ['printPreview', 'Print preview on / off'],
+      ['wireframe', 'Wireframe view on / off'],
       ['reportBug', 'Report a bug…'],
     ] as const
   ).map(([id, what]) => ({ keys: [shortcut(id)], what })),
@@ -328,8 +330,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             Left of <strong>Controls</strong> are buttons for <strong>Reset view</strong> and for the
-            view modes, <strong>Standard</strong>, <strong>Full color</strong> and{' '}
-            <strong>Print preview</strong>, as in the <strong>View</strong> menu. The filled one is on. Point at them to see what each
+            view modes, <strong>Standard</strong>, <strong>Full color</strong>,{' '}
+            <strong>Print preview</strong> and <strong>Wireframe</strong>, as in the <strong>View</strong> menu. The filled one is on. Point at them to see what each
             one shows.
           </li>
           <li>
@@ -357,8 +359,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Standard</strong>, in the <strong>View</strong> menu, is the usual view: stickers
-            show the colors your filaments will print. It is checked unless Full color or Print preview
-            is on, and choosing it turns them off.
+            show the colors your filaments will print. It is checked unless Full color, Print preview or
+            Wireframe is on, and choosing it turns them off.
           </li>
           <li>
             <strong>Full color</strong>, in the <strong>View</strong> menu, shows every sticker in its own image
@@ -375,6 +377,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             the nearest whole layer, so one under half a layer disappears. It is an estimate, with no
             toolpaths, seams, infill or the stripes of a mix on a wall. It only changes the view, not
             the stickers or the exports, and it turns off Full color (and the other way round).
+          </li>
+          <li>
+            <strong>Wireframe</strong>, in the <strong>View</strong> menu, shows the model as its
+            edges, seen through, with no lines across flat faces; stickers are still drawn. It only
+            changes the view.
           </li>
           <li>
             Drag the edge of either sidebar to resize it; double-click the edge to reset its width.
@@ -939,7 +946,11 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Fill</strong>, the area a click would take is highlighted as you point: it spreads
             until it meets an edge sharper than the <strong>Edge angle</strong>, like smart fill in a
             slicer. <kbd>Alt</kbd>+scroll changes the angle (or the brush size) and the highlight
-            follows. <strong>Erase</strong> takes paint away,
+            follows. <strong>Wireframe</strong> draws the model's edges over it while you fill, with
+            no lines across flat faces. To fill exactly what a run of edges closes off, double-click
+            one of the edges: the loop it belongs to is outlined, the highlight follows your pointer
+            from one side of the loop to the other, and a click fills the side you are on.{' '}
+            <kbd>Esc</kbd> drops the loop. An edge that closes nothing off says so. <strong>Erase</strong> takes paint away,{' '}
             <strong>Clear paint</strong> removes all of it, and each stroke or fill is one undo step. The
             3MF carries it as the slicer's own color painting, each in one filament (not a mix), so you
             can touch it up there. Opening a different model clears it.

@@ -214,13 +214,28 @@ export default function App() {
   // 3D view: the stickers as the nozzle and layer height print them. Not
   // kept between visits, like Full color, and the two views exclude each other.
   const [printPreview, setPrintPreview] = useState(false)
+  // 3D view: the model as its edges. The view modes exclude each other.
+  const [wireframe, setWireframe] = useState(false)
   const showFullColor = useCallback((on: boolean) => {
     setFullColor(on)
-    if (on) setPrintPreview(false)
+    if (on) {
+      setPrintPreview(false)
+      setWireframe(false)
+    }
   }, [])
   const showPrintPreview = useCallback((on: boolean) => {
     setPrintPreview(on)
-    if (on) setFullColor(false)
+    if (on) {
+      setFullColor(false)
+      setWireframe(false)
+    }
+  }, [])
+  const showWireframe = useCallback((on: boolean) => {
+    setWireframe(on)
+    if (on) {
+      setFullColor(false)
+      setPrintPreview(false)
+    }
   }, [])
   const [helpOpen, setHelpOpen] = useState(false)
   const [helpTopic, setHelpTopic] = useState<HelpTopicId | undefined>(undefined)
@@ -430,7 +445,9 @@ export default function App() {
     }
     if (e.key === 'Escape' && store.paintTool && !e.defaultPrevented) {
       e.preventDefault()
-      store.stopPaint()
+      // The picked loop goes first, then the tool.
+      if (store.paintTool.loopEdge) store.updatePaintTool({ loopEdge: undefined })
+      else store.stopPaint()
       return
     }
     if (e.key === 'Escape' && store.facePick) {
@@ -606,6 +623,7 @@ export default function App() {
         paintTool={store.paintTool}
         modelPaint={store.paint}
         onPaint={store.paintAt}
+        onPickLoop={store.pickLoop}
         onPaintWheel={store.wheelPaint}
         moveScale={store.moveScale}
         autoAlign={store.autoAlign}
@@ -640,6 +658,7 @@ export default function App() {
         mixPrint={mixPrint}
         fullColor={fullColor}
         asPrinted={asPrinted}
+        wireframe={wireframe}
         viewResetToken={store.viewResetToken}
         openView={store.openView}
         onViewChange={store.noteView}
@@ -673,6 +692,8 @@ export default function App() {
             onFullColorChange={showFullColor}
             printPreview={printPreview}
             onPrintPreviewChange={showPrintPreview}
+            wireframe={wireframe}
+            onWireframeChange={showWireframe}
             onResetView={store.resetView}
           />
         }
@@ -685,6 +706,8 @@ export default function App() {
               onFullColorChange={showFullColor}
               printPreview={printPreview}
               onPrintPreviewChange={showPrintPreview}
+              wireframe={wireframe}
+              onWireframeChange={showWireframe}
               themePreference={theme.preference}
               onThemePreference={theme.setPreference}
               onOpenHelp={openHelp}

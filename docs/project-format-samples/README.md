@@ -41,6 +41,7 @@ spec's Filaments section says; `project` shows the file as read, before that.
 | `rotated` | A version 1.4 file: the model turned 90° on the bed (`printSpin`). | ✓ | ✓ |
 | `drawn` | A version 1.5 file: a text sticker with alignment, letter spacing and an outline, a QR code, a picture pattern limited to a painted area, and color painted on the model. | ✓ | ✓ |
 | `view` | A version 1.6 file: the model saved turned, moved and zoomed (`view`). | ✓ | ✓ |
+| `loop-fill` | A version 1.6 file: a sticker limited to one side of an edge loop, and color painted on the other side of it. | ✓ | ✓ |
 | `unknown-minor` | Version `1.7`, with fields this reader doesn't know at the top level, on a filament and on a sticker. It opens, and they are dropped. | ✓ | ✓ |
 | `clamped` | Numbers outside their ranges (clamped, among them a Fade below 0), settings of 0 (off or default), unknown enum values, a color without `#`, a blank text, a filament without a color and stickers with a zero normal or zero width (dropped). | ✗ | ✓ |
 | `newer-major` | Version `2.0`: refused, with a message that a newer Spoolmark is needed. | ✗ | ✗ |

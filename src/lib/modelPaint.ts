@@ -60,7 +60,7 @@ export function paintMesh(geometry: THREE.BufferGeometry, dabs: readonly ModelDa
 
   let tris = indices
   let faces = Array.from({ length: indices.length / 3 }, (_, i) => i)
-  const brushes = dabs.filter((d) => d.fillDeg === undefined && d.radiusMm !== undefined)
+  const brushes = dabs.filter((d) => d.fillDeg === undefined && !d.loopEdge && d.radiusMm !== undefined)
 
   if (brushes.length) {
     const edge = Math.max(EDGE_MIN_MM, Math.min(EDGE_MAX_MM, Math.min(...brushes.map((d) => d.radiusMm!)) / 6))

@@ -746,7 +746,7 @@ function limitToArea(
   geometry: THREE.BufferGeometry,
   area: PaintDab[],
 ): ProjectionField {
-  const inArea = areaTest(area, area.some((d) => d.fillDeg !== undefined) ? ensureBoundsTree(geometry) : undefined)
+  const inArea = areaTest(area, area.some((d) => d.fillDeg !== undefined || d.loopEdge) ? ensureBoundsTree(geometry) : undefined)
   const hits = field.hits.map((h) => (h && inArea(h.point.x, h.point.y, h.point.z) ? h : null))
   return { ...field, hits }
 }

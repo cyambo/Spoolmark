@@ -8,133 +8,133 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.6",
-    "slicerTarget": "orca",
     "baseFilamentId": null,
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
         "source": "manual"
       }
     ],
-    "modelName": "cube.stl",
-    "printUp": null,
+    "format": "spoolmark",
     "modelFile": {
       "path": "model/cube.stl",
       "type": "model/stl"
     },
+    "modelName": "cube.stl",
+    "printUp": null,
+    "slicerTarget": "orca",
     "stickers": [
       {
+        "heightMm": 12,
         "id": "relief",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Relief",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           1
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 1.2,
+        "relief": {
+          "baseMm": 0.3,
+          "invert": true,
+          "source": "luminance"
+        },
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 12,
-        "heightMm": 12,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 1.2,
-        "maxColors": 8,
+        "wrapDeg": 110
+      },
+      {
+        "heightMm": 10,
+        "id": "map",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
         },
-        "relief": {
-          "source": "luminance",
-          "invert": true,
-          "baseMm": 0.3
-        }
-      },
-      {
-        "id": "map",
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Height map",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           1
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.8,
+        "relief": {
+          "imageFile": {
+            "path": "images/1.png",
+            "type": "image/png"
+          },
+          "source": "image"
+        },
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 10,
-        "heightMm": 10,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.8,
-        "maxColors": 8,
+        "wrapDeg": 110
+      },
+      {
+        "heightMm": 8,
+        "id": "bad-relief",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
         },
-        "relief": {
-          "source": "image",
-          "imageFile": {
-            "path": "images/1.png",
-            "type": "image/png"
-          }
-        }
-      },
-      {
-        "id": "bad-relief",
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Unknown source",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           1
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 8,
-        "heightMm": 8,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }

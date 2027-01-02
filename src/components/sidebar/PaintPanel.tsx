@@ -21,10 +21,14 @@ export function PaintPanel({ store }: { store: AppStore }) {
         <div>
           <strong>{model ? 'Paint model' : 'Paint area'}</strong>
           <p className="meta">
-            {tool.mode === 'fill' ? 'Click the highlighted area to fill it' : 'Drag on the model to paint'}
+            {tool.mode !== 'fill'
+              ? 'Drag on the model to paint'
+              : tool.loopEdge
+                ? 'Move to a side of the loop and click to fill it'
+                : 'Click the highlighted area to fill it, or double-click an edge to pick its loop'}
             {model ? '. ' : ` where ${sticker!.name} may print. `}
             Alt+scroll changes the {tool.mode === 'fill' ? 'edge angle' : 'brush size'}. Drag off the
-            model to turn it. Esc when done.
+            model to turn it. {tool.loopEdge ? 'Esc drops the loop.' : 'Esc when done.'}
           </p>
         </div>
       </div>
@@ -47,6 +51,7 @@ export function PaintPanel({ store }: { store: AppStore }) {
       <div className="row-wrap" role="group" aria-label="Tool">
         {chip(tool.mode === 'brush', 'Brush', () => store.updatePaintTool({ mode: 'brush' }))}
         {chip(tool.mode === 'fill', 'Fill', () => store.updatePaintTool({ mode: 'fill' }))}
+        {tool.mode === 'fill' && chip(tool.wireframe, 'Wireframe', () => store.updatePaintTool({ wireframe: !tool.wireframe }))}
       </div>
       {tool.mode === 'fill' ? (
         <SliderField

@@ -6,6 +6,8 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 
 ### Added
 
+- **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6.
+- **View › Wireframe** (W) shows the model as its edges.
 - Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them.
 - A project keeps your view of the model (turn, position and zoom) and opens that way. The mug demo opens facing its stickers.
 - **Choose colors** marks a setting **Shapes lost** when different colors of the image would print as one, and picks one that keeps them.

@@ -11,7 +11,7 @@ function Label({ long, short }: { long: string; short: string }) {
 }
 
 /**
- * Reset view and the three view modes as pills beside Controls, so the view
+ * Reset view and the view modes as pills beside Controls, so the view
  * can be changed without opening the View menu.
  */
 export function ViewBar({
@@ -19,12 +19,16 @@ export function ViewBar({
   onFullColorChange,
   printPreview,
   onPrintPreviewChange,
+  wireframe,
+  onWireframeChange,
   onResetView,
 }: {
   fullColor: boolean
   onFullColorChange: (fullColor: boolean) => void
   printPreview: boolean
   onPrintPreviewChange: (printPreview: boolean) => void
+  wireframe: boolean
+  onWireframeChange: (wireframe: boolean) => void
   onResetView: () => void
 }) {
   const modes = [
@@ -33,10 +37,11 @@ export function ViewBar({
       short: 'Standard',
       about: 'Your stickers in the colors your filaments will print.',
       key: shortcut('filamentColors'),
-      on: !fullColor && !printPreview,
+      on: !fullColor && !printPreview && !wireframe,
       select: () => {
         onFullColorChange(false)
         onPrintPreviewChange(false)
+        onWireframeChange(false)
       },
     },
     {
@@ -54,6 +59,14 @@ export function ViewBar({
       key: shortcut('printPreview'),
       on: printPreview,
       select: () => onPrintPreviewChange(true),
+    },
+    {
+      label: 'Wireframe',
+      short: 'Wire',
+      about: 'The model as its edges, seen through. Flat faces have no lines across them.',
+      key: shortcut('wireframe'),
+      on: wireframe,
+      select: () => onWireframeChange(true),
     },
   ]
   return (
@@ -76,7 +89,7 @@ export function ViewBar({
             </button>
           ))}
         </div>
-        {/* One box for all three, so they can be compared before picking. */}
+        {/* One box for all of them, so they can be compared before picking. */}
         <div className="view-modes-help" id="view-modes-help" role="tooltip">
           <dl>
             {modes.map((m) => (

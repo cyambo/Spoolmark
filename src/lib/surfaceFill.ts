@@ -10,7 +10,7 @@ export const FILL_ANGLE_MIN_DEG = 1
 export const FILL_ANGLE_MAX_DEG = 90
 export const DEFAULT_FILL_ANGLE_DEG = 30
 
-function faceNormals(graph: SurfaceGraph): Float32Array {
+function computeNormals(graph: SurfaceGraph): Float32Array {
   const out = new Float32Array(graph.faceCount * 3)
   const p = graph.cornerPos
   for (let f = 0; f < graph.faceCount; f++) {
@@ -34,6 +34,16 @@ function faceNormals(graph: SurfaceGraph): Float32Array {
 
 const normalsCache = new WeakMap<SurfaceGraph, Float32Array>()
 
+/** Each face's unit normal, three numbers a face. */
+export function faceNormals(graph: SurfaceGraph): Float32Array {
+  let normals = normalsCache.get(graph)
+  if (!normals) {
+    normals = computeNormals(graph)
+    normalsCache.set(graph, normals)
+  }
+  return normals
+}
+
 /** Per face of the geometry: 1 where a fill from `seed` at `angleDeg` reaches. */
 export function fillFaces(bvh: MeshBVH, seed: THREE.Vector3, angleDeg: number): Uint8Array {
   return fillFromFace(bvh, bvh.closestPointToPoint(seed)?.faceIndex, angleDeg)
@@ -42,11 +52,7 @@ export function fillFaces(bvh: MeshBVH, seed: THREE.Vector3, angleDeg: number): 
 /** The same from a face whose number is already known. */
 export function fillFromFace(bvh: MeshBVH, start: number | undefined, angleDeg: number): Uint8Array {
   const graph = surfaceGraph(bvh)
-  let normals = normalsCache.get(graph)
-  if (!normals) {
-    normals = faceNormals(graph)
-    normalsCache.set(graph, normals)
-  }
+  const normals = faceNormals(graph)
   const filled = new Uint8Array(graph.faceCount)
   if (start === undefined) return filled
   // A hair of slack, so faces at exactly the angle set are taken.

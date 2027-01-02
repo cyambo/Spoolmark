@@ -94,7 +94,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   const drawn = defs.sticker.properties as Record<string, Json>
   assert.deepEqual(names(nested15.qr), keys(drawn.qr!.properties))
   assert.deepEqual(names(nested15.pattern), keys(drawn.pattern!.properties))
-  assert.deepEqual(names(nested15.area!.items as Json), keys((drawn.area!.items as Json).properties))
+  assert.deepEqual(names(nested15.area!.items as Json), keys((drawn.area!.items as Json).properties).filter((k) => k !== 'loopEdge'))
   assert.deepEqual(
     names(defs.stickerFields1_1),
     before15.filter((k) => k !== 'relief'),
@@ -104,10 +104,16 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.deepEqual(names(defs.projectFields1_3), before14)
   // 1.4 added `printSpin`.
   assert.deepEqual(names(defs.projectFields1_4), before15Project)
-  const paint15 = (defs.projectFields1_5.properties as Record<string, Json>).paint!.items as Json
-  assert.deepEqual(names(paint15), keys(((schema.properties as Json).paint as Json).items && (((schema.properties as Json).paint as Json).items as Json).properties))
-  assert.deepEqual(names(defs.projectFields1_5), before16)
+  const paintItems = (def: Json) => (def.properties as Record<string, Json>).paint!.items as Json
+  const paint16 = keys((((schema.properties as Json).paint as Json).items as Json).properties)
+  assert.deepEqual(names(paintItems(defs.projectFields1_6)), paint16)
   assert.deepEqual(names(defs.projectFields1_6), keys(schema.properties))
+  // 1.6 added `view` and loop fills.
+  assert.deepEqual(names(paintItems(defs.projectFields1_5)), paint16.filter((k) => k !== 'loopEdge'))
+  assert.deepEqual(names(defs.projectFields1_5), before16)
+  const area16 = ((defs.stickerFields1_6.properties ?? {}) as Record<string, Json>).area!.items as Json
+  assert.deepEqual(names(defs.stickerFields1_6), keys(defs.sticker.properties))
+  assert.deepEqual(names(area16), keys((((defs.sticker.properties as Record<string, Json>).area!.items) as Json).properties))
   const font13 = (defs.projectFields1_3.properties as Record<string, Json>).fonts!.items as Json
   assert.deepEqual(names(font13), keys(defs.font.properties))
   const relief = (defs.sticker.properties as Record<string, Json>).relief as Json
@@ -157,7 +163,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     text: { text: 'Hi', color: '#123456', bold: false, fontSource: 'google', fontName: 'Roboto', align: 'right', letterSpacing: 10, outline: { color: '#FFFFFF', width: 5 } },
     qr: { text: 'https://spoolmark.com', level: 'H', color: '#000000', background: '#FFFFFF' },
     pattern: { kind: 'image', tileMm: 5, angle: 30, color: '#000000', background: null, tileDataUrl: 'data:image/png;base64,iVBORw0KGgo=' },
-    area: [{ center: [1, 2, 3], radiusMm: 4 }, { center: [1, 2, 3], radiusMm: 1, erase: true }],
+    area: [{ center: [1, 2, 3], radiusMm: 4 }, { center: [1, 2, 3], loopEdge: [[0, 0, 0], [1, 0, 0]] }, { center: [1, 2, 3], radiusMm: 1, erase: true }],
     extensions: { other: { x: 1 } },
   }
   const project: SpoolmarkProject = {
@@ -237,7 +243,10 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.ok(validate({ ...base, version: '1.6', view }), errorsOf().join('; '))
   assert.ok(!validate({ ...base, version: '1.5', view }), 'view in 1.5')
   assert.ok(!validate({ ...base, version: '1.6', colour: 'red' }), 'unknown field in 1.6')
-  assert.ok(validate({ ...base, version: '1.7', colour: 'red' }), 'unknown field in a later minor')
+  assert.ok(validate({ ...base, version: '1.7', colour: 'red' }), 'unknown field in 1.7')
+  const loopFill = [{ center: [0, 0, 1], loopEdge: [[0, 0, 1], [1, 0, 1]], erase: true }]
+  assert.ok(validate({ ...base, version: '1.6', paint: loopFill }), errorsOf().join('; '))
+  assert.ok(!validate({ ...base, version: '1.5', paint: loopFill }), 'loopEdge in 1.5')
   assert.ok(!validate({ ...base, version: '2.0' }), 'major version 2')
   assert.ok(!validate({ ...base, version: '1.01' }), 'not a version')
   assert.ok(validate({ ...base, extensions: { mine: { anything: [1, 2] } } }))
