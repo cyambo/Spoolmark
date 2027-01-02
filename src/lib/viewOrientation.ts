@@ -8,17 +8,6 @@ export const VIEW_CAMERA_POSITION: readonly [number, number, number] = [0, 40, 1
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
-/**
- * The side of a model that faces the camera when it opens (display space): its
- * front, turned 30° and seen from 35° above, so height and shape show. From
- * straight above, a mug is a ring and a figure is the top of its head.
- */
-export function openingDirection(): THREE.Vector3 {
-  const around = THREE.MathUtils.degToRad(30)
-  const above = THREE.MathUtils.degToRad(35)
-  return new THREE.Vector3(Math.sin(around) * Math.cos(above), Math.sin(above), Math.cos(around) * Math.cos(above))
-}
-
 /** Unit vector from the origin toward the camera (world space). */
 export function viewDirection(): THREE.Vector3 {
   return new THREE.Vector3(...VIEW_CAMERA_POSITION).normalize()

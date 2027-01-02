@@ -8,7 +8,7 @@
   ],
   "project": {
     "format": "spoolmark",
-    "version": "1.5",
+    "version": "1.6",
     "slicerTarget": "bambu",
     "baseFilamentId": "white",
     "filaments": [

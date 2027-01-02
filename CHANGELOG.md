@@ -7,7 +7,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 ### Added
 
 - Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them.
-- Models open at an angle, from the front and above, instead of straight from the top; **Reset view** goes back there.
+- A project keeps your view of the model (turn, position and zoom) and opens that way. The mug demo opens facing its stickers.
 - **Choose colors** marks a setting **Shapes lost** when different colors of the image would print as one, and picks one that keeps them.
 - On laptop screens the selected sticker's bar takes two lines instead of three, and steps aside while **Color** or **Settings** is open.
 - Mix names and the message beside them are no longer cut off in the **Color** panel.

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { parseSavedView, sameView, type SavedView } from '../lib/savedView'
 import type { RefObject } from 'react'
 import { invalidate, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -7,7 +8,6 @@ import {
   cancelViewTween,
   numpadTurn,
   oppositeView,
-  openingDirection,
   orientationFacing,
   orientationStanding,
   screenAxes,
@@ -31,6 +31,9 @@ import {
 
 const TOP = new THREE.Vector3(0, 1, 0)
 
+/** How long the view has to be still before it is noted. */
+const VIEW_SETTLE_MS = 300
+
 /** Typing in a field, or a modal (help, imported filament) has the keyboard. */
 function keyboardBusy(target: EventTarget | null): boolean {
   if (typeof document !== 'undefined' && document.querySelector('dialog[open]')) return true
@@ -39,15 +42,15 @@ function keyboardBusy(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
 }
 
-/** Models open at an angle; the empty-state logo, lying flat, is seen from above. */
-function homeView(hasModel: boolean): THREE.Quaternion {
-  return orientationFacing(hasModel ? openingDirection() : TOP)
+/** Models, and the empty-state logo lying on the top face, open in the top view. */
+function homeView(): THREE.Quaternion {
+  return orientationFacing(TOP)
 }
 
 /**
  * Fixed camera: Blender-style navigation (see lib/viewControls) turns, pans (moves) and
  * zooms (scales) the model group. Does not move the camera.
- * The model starts at an angle (openingDirection), and snaps back to that (unit scale) whenever a new
+ * The model starts in the top view, and snaps back to it (unit scale) whenever a new
  * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
  * Also drives the smooth turns the view cube starts, and Blender's numpad view keys.
  *
@@ -62,6 +65,8 @@ export function ModelRotator({
   onModifierWheel,
   modelKey = null,
   standUp = null,
+  openView = null,
+  onViewChange,
   spin,
   dragClaim,
 }: {
@@ -75,6 +80,10 @@ export function ModelRotator({
   onModifierWheel?: (deltaY: number) => boolean
   /** Changes when a different model loads. */
   modelKey?: string | null
+  /** Each new token jumps to a project's saved view. */
+  openView?: { view: SavedView; token: number } | null
+  /** Told where the view ends up, shortly after it stops changing (a model only). */
+  onViewChange?: (view: SavedView | undefined) => void
   /**
    * Each new token turns the view smoothly so `up` (display space) is up on
    * screen: the model as it sits on the bed.
@@ -102,9 +111,34 @@ export function ModelRotator({
     modifierWheel.current = onModifierWheel
   }, [onModifierWheel])
 
+  // Every change of view draws a frame, whatever made it: watch the group there.
+  const seenView = useRef('')
+  const viewTimer = useRef(0)
+  const tellView = useRef(onViewChange)
+  useEffect(() => {
+    tellView.current = onViewChange
+  }, [onViewChange])
+  useEffect(() => () => window.clearTimeout(viewTimer.current), [])
+
   useFrame(() => {
+    const g = group.current
+    if (!g) return
     // Each step of a turn asks for the next frame.
-    if (group.current && stepViewTween(group.current)) invalidate()
+    if (stepViewTween(g)) invalidate()
+    if (!modelKey) return
+    const now = `${g.quaternion.toArray()} ${g.position.toArray()} ${g.scale.x}`
+    if (now === seenView.current) return
+    seenView.current = now
+    window.clearTimeout(viewTimer.current)
+    viewTimer.current = window.setTimeout(() => {
+      const view = parseSavedView({
+        rotation: g.quaternion.toArray().slice(0, 4),
+        pan: g.position.toArray(),
+        zoom: g.scale.x,
+      })
+      const home = parseSavedView({ rotation: homeView().toArray().slice(0, 4) })
+      tellView.current?.(sameView(view, home) ? undefined : view)
+    }, VIEW_SETTLE_MS)
   })
 
   // New model (and first mount): jump straight to the home view.
@@ -114,7 +148,7 @@ export function ModelRotator({
       cancelViewTween(group.current)
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      group.current.quaternion.copy(homeView(!!modelKey))
+      group.current.quaternion.copy(homeView())
       invalidate()
     }
   }, [modelKey, group])
@@ -126,12 +160,28 @@ export function ModelRotator({
     if (group.current) {
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      startViewTween(group.current, homeView(!!modelKey))
+      startViewTween(group.current, homeView())
       invalidate()
     }
-    // Only a new token turns the view.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [resetToken, group])
+
+  // A project's saved view, after the model it came with has taken the default.
+  const openToken = openView?.token ?? 0
+  const openTarget = useRef(openView?.view)
+  useEffect(() => {
+    openTarget.current = openView?.view
+  })
+  useEffect(() => {
+    const view = openTarget.current
+    const g = group.current
+    if (!openToken || !view || !g) return
+    cancelViewTween(g)
+    scale.current = view.zoom ?? 1
+    g.scale.setScalar(scale.current)
+    g.position.fromArray(view.pan ?? [0, 0, 0])
+    g.quaternion.fromArray(view.rotation)
+    invalidate()
+  }, [openToken, group])
 
   // Only a new token turns the view; the direction is read when it arrives.
   const standToken = standUp?.token ?? 0

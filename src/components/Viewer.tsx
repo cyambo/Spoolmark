@@ -1,4 +1,5 @@
 import type { StickerBrush } from '../lib/stickerBrush'
+import type { SavedView } from '../lib/savedView'
 import type { ModelDab } from '../types'
 import type { ViewerPaintTool } from './ModelMesh'
 import type { MixPrintSettings } from '../lib/mixLayers'
@@ -50,6 +51,8 @@ export function Viewer({
   fullColor = false,
   asPrinted = null,
   viewResetToken,
+  openView,
+  onViewChange,
   printView,
   printSpin = 0,
   onPlace,
@@ -111,6 +114,9 @@ export function Viewer({
   /** Print preview: the stickers as this nozzle and layer height print them; null = off. */
   asPrinted?: AsPrinted | null
   viewResetToken: number
+  /** A project's saved view, applied when its token changes. */
+  openView?: { view: SavedView; token: number } | null
+  onViewChange?: (view: SavedView | undefined) => void
   /** Print orientation to show (file coordinates); each new token turns the view to it. */
   printView?: { up: [number, number, number]; token: number }
   /** Rotation of the model on the bed (degrees). */
@@ -245,6 +251,8 @@ export function Viewer({
           group={modelGroup}
           enabled
           resetToken={viewResetToken}
+          openView={openView}
+          onViewChange={onViewChange}
           onModifierWheel={(deltaY) => {
             if (paintTool && onPaintWheel) {
               onPaintWheel(deltaY)

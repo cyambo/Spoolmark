@@ -226,7 +226,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
-            stickers and filaments. The first save asks for a name, and later ones use it again;{' '}
+            stickers and filaments, and your view of the model, so it opens turned and zoomed as you
+            left it. The first save asks for a name, and later ones use it again;{' '}
             <strong>Save project as…</strong> saves under another. A project opened from a file
             keeps that file's name. Your browser may number a second download of the same name.
             Open it again with <strong>Open project…</strong> in the File menu or by dropping it on
@@ -343,8 +344,7 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             with Z pointing up from the bed.
           </li>
           <li>
-            <strong>Reset view</strong> (View menu) turns the model back to the view it opened in (from the front and above, turned a
-            little to one side) at its
+            <strong>Reset view</strong> (View menu) turns the model back to the top view at its
             normal size, centered.
           </li>
           <li>Click a sticker on the model to select it.</li>

@@ -1,0 +1,47 @@
+{
+  "format": "spoolmark",
+  "version": "1.6",
+  "view": {
+    "rotation": [0.13795, -0.33303, 0.04931, 0.93155],
+    "pan": [0, -3, 0],
+    "zoom": 1.25
+  },
+  "filaments": [
+    {
+      "id": "white",
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#1A1A1A"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "s1",
+      "imageFile": {
+        "path": "images/0.png",
+        "type": "image/png"
+      },
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "widthMm": 12,
+      "heightMm": 12
+    }
+  ],
+  "modelName": "cube.stl",
+  "modelFile": {
+    "path": "model/cube.stl",
+    "type": "model/stl"
+  }
+}
