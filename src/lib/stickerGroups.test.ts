@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import type { Sticker } from '../types'
 import {
   applyStickerPatch,
+  arrangeUnits,
+  canGroup,
+  clickSelection,
+  copyIds,
   dropSingletonGroups,
   groupMemberIds,
-  groupCandidates,
   mergeIntoGroup,
-  moveRow,
+  moveRows,
   revertStickers,
+  samePicture,
   stickerRows,
   ungroup,
 } from './stickerGroups'
@@ -31,50 +35,86 @@ function sticker(id: string, patch: Partial<Sticker> = {}): Sticker {
 
 const ids = (list: Sticker[]) => list.map((s) => s.id)
 
-// Merge: shared settings from the first, copies made contiguous where the first sat.
+// Grouping: any stickers, settings untouched, contiguous where the first sat.
 {
   const list = [
-    sticker('a', { mode: 'raise', position: [1, 0, 0] }),
+    sticker('a', { mode: 'raise' }),
     sticker('x'),
-    sticker('b', { mode: 'inset', width: 10, position: [2, 0, 0] }),
+    sticker('b', { mode: 'inset', imageDataUrl: 'data:other' }),
     sticker('c'),
   ]
-  const merged = mergeIntoGroup(list, ['a', 'b'], 'g')
+  const merged = mergeIntoGroup(list, ['b', 'a'], 'g')
   assert.deepEqual(ids(merged), ['a', 'b', 'x', 'c'])
   const b = merged.find((s) => s.id === 'b')!
   assert.equal(b.groupId, 'g')
-  assert.equal(b.mode, 'raise', 'takes the first copy’s settings')
-  assert.equal(b.name, 'a', 'and its name')
-  assert.deepEqual(b.position, [2, 0, 0], 'keeps its own place')
-  assert.equal(b.width, 10, 'and its own size')
-  assert.equal(mergeIntoGroup(list, ['a'], 'g'), list, 'one sticker: nothing to merge')
+  assert.equal(b.mode, 'inset', 'keeps its settings')
+  assert.equal(b.name, 'b')
+  assert.equal(mergeIntoGroup(list, ['a'], 'g'), list, 'one sticker: nothing to group')
   assert.equal(mergeIntoGroup(list, ['a', 'gone'], 'g'), list, 'missing ids are skipped')
+  // Grouping one member of a group brings the whole group.
+  const more = mergeIntoGroup(merged, ['a', 'c'], 'h')
+  assert.deepEqual(more.filter((s) => s.groupId === 'h').map((s) => s.id), ['a', 'b', 'c'])
+
+  assert.ok(canGroup(list, ['a', 'b']))
+  assert.ok(!canGroup(list, ['a']))
+  assert.ok(!canGroup(merged, ['a', 'b']), 'already one group')
+  assert.ok(!canGroup(merged, ['a']))
+  assert.ok(canGroup(merged, ['a', 'c']))
 }
 
-// Edits: shared fields to all, size and spin by the same factor / angle.
+// Clicking: a group at a time, the clicked one last; toggle adds and removes.
 {
-  const list = mergeIntoGroup(
-    [sticker('a', { width: 20, height: 10, rotation: 0.1 }), sticker('b', { width: 10, height: 5, rotation: 1 }), sticker('c')],
-    ['a', 'b'],
-    'g',
-  )
+  const list = mergeIntoGroup([sticker('a'), sticker('b'), sticker('c')], ['a', 'b'], 'g')
+  assert.deepEqual(clickSelection(list, ['c'], 'a', false), ['b', 'a'])
+  assert.deepEqual(clickSelection(list, ['c'], 'a', true), ['c', 'b', 'a'])
+  assert.deepEqual(clickSelection(list, ['c', 'b', 'a'], 'b', true), ['c'])
+  assert.deepEqual(clickSelection(list, ['a'], 'b', true), ['a', 'b'], 'a half picked group is completed')
+  assert.deepEqual(clickSelection(list, ['a'], 'c', true), ['a', 'c'])
+  assert.deepEqual(clickSelection(list, ['a'], 'gone', false), ['a'])
+}
+
+// Edits reach the selection: settings to all, size and spin by the same factor
+// / angle, picture settings only to the same picture.
+{
+  const list = [
+    sticker('a', { width: 20, height: 10, rotation: 0.1 }),
+    sticker('b', { width: 10, height: 5, rotation: 1 }),
+    sticker('o', { imageDataUrl: 'data:other', width: 200, height: 200 }),
+    sticker('l', { locked: true }),
+    sticker('c'),
+  ]
   const text = { text: 'Hi', color: '#000000', bold: true, fontSource: 'builtin' as const, fontName: 'Sora' }
-  const next = applyStickerPatch(list, 'a', { mode: 'inset', width: 40, rotation: 0.3, position: [9, 9, 9], text })
-  const [a, b, c] = next
-  assert.deepEqual(b!.text, text, 'text is shared by the group')
-  assert.equal(c!.text, undefined)
+  const next = applyStickerPatch(
+    list,
+    'a',
+    { mode: 'inset', width: 40, rotation: 0.3, position: [9, 9, 9], name: 'New', text },
+    ['a', 'b', 'o', 'l'],
+  )
+  const [a, b, o, l, c] = next
   assert.equal(a!.mode, 'inset')
   assert.equal(b!.mode, 'inset')
-  assert.equal(c!.mode, 'raise', 'stickers outside the group are untouched')
+  assert.equal(o!.mode, 'inset')
+  assert.equal(c!.mode, 'raise', 'unselected stickers are untouched')
+  assert.equal(l, list[3], 'locked ones too')
   assert.equal(a!.width, 40)
-  assert.equal(b!.width, 20, 'scaled ×2 like the edited copy')
+  assert.equal(b!.width, 20, 'scaled ×2 like the edited one')
   assert.equal(b!.height, 5, 'height not edited, not scaled')
+  assert.equal(o!.width, 240, 'within the size limit')
   assert.ok(Math.abs(b!.rotation - 1.2) < 1e-9, 'turned by the same angle')
-  assert.deepEqual(a!.position, [9, 9, 9])
-  assert.deepEqual(b!.position, [0, 0, 0], 'position is per copy')
-  // Ungrouped stickers edit alone.
-  const solo = applyStickerPatch([sticker('p'), sticker('q')], 'p', { mode: 'inset' })
-  assert.equal(solo[1]!.mode, 'raise')
+  assert.deepEqual(b!.position, [0, 0, 0], 'position is per sticker')
+  assert.deepEqual(b!.text, text)
+  assert.equal(b!.name, 'New')
+  assert.equal(o!.text, undefined, 'another picture keeps its own')
+  assert.equal(o!.name, 'o')
+
+  const hidden = applyStickerPatch(list, 'a', { hidden: true }, ['a', 'l'])
+  assert.equal(hidden[3]!.hidden, true, 'hiding reaches locked ones')
+  const relief = applyStickerPatch(list, 'a', { relief: { source: 'luminance' } }, ['a', 'o'])
+  assert.ok(relief[2]!.relief, 'a brightness relief suits any picture')
+  const mapped = applyStickerPatch(list, 'a', { relief: { source: 'image', imageDataUrl: 'data:map' } }, ['a', 'o'])
+  assert.equal(mapped[2]!.relief, undefined)
+  assert.deepEqual([...samePicture(list, 'a', ['a', 'b', 'o', 'l'])], ['a', 'b'])
+  assert.deepEqual(copyIds(list, 'a'), ['b', 'l', 'c', 'a'])
 }
 
 // Rows and moves: a group is one row and moves as a block.
@@ -82,65 +122,45 @@ const ids = (list: Sticker[]) => list.map((s) => s.id)
   const list = mergeIntoGroup([sticker('x'), sticker('a'), sticker('b'), sticker('y')], ['a', 'b'], 'g')
   const rows = stickerRows(list)
   assert.deepEqual(rows.map((r) => ids(r.members)), [['x'], ['a', 'b'], ['y']])
-  assert.deepEqual(ids(moveRow(list, 'b', 1)), ['x', 'y', 'a', 'b'])
-  assert.deepEqual(ids(moveRow(list, 'a', -1)), ['a', 'b', 'x', 'y'])
-  assert.deepEqual(ids(moveRow(list, 'y', -1)), ['x', 'y', 'a', 'b'], 'moving past a group skips it whole')
-  assert.equal(moveRow(list, 'x', -1), list, 'already at the bottom')
+  assert.deepEqual(ids(moveRows(list, ['b'], 1)), ['x', 'y', 'a', 'b'])
+  assert.deepEqual(ids(moveRows(list, ['a'], -1)), ['a', 'b', 'x', 'y'])
+  assert.deepEqual(ids(moveRows(list, ['y'], -1)), ['x', 'y', 'a', 'b'], 'moving past a group skips it whole')
+  assert.equal(moveRows(list, ['x'], -1), list, 'already at the bottom')
+  assert.deepEqual(ids(moveRows(list, ['x', 'a'], 1)), ['y', 'x', 'a', 'b'], 'two rows move together')
   assert.deepEqual(groupMemberIds(list, 'b'), ['a', 'b'])
   assert.deepEqual(groupMemberIds(list, 'x'), ['x'])
+
+  // Alignment moves groups as blocks, unless the selection is one group.
+  assert.deepEqual(arrangeUnits(list.slice(0, 3)).map(ids), [['x'], ['a', 'b']])
+  assert.deepEqual(arrangeUnits(list.slice(1, 3)).map(ids), [['a'], ['b']])
 }
 
 // Ungroup and singleton cleanup.
 {
-  const list = mergeIntoGroup([sticker('a', { name: 'Logo' }), sticker('b'), sticker('c')], ['a', 'b', 'c'], 'g')
-  const split = ungroup(list, 'g', (base, taken) => `${base} ${taken.length + 1}`)
+  const list = mergeIntoGroup(
+    [sticker('a', { name: 'Logo' }), sticker('b', { name: 'Logo' }), sticker('c', { name: 'Star' })],
+    ['a', 'b', 'c'],
+    'g',
+  )
+  const split = ungroup(list, new Set(['g']), (base, taken) => `${base} ${taken.length + 1}`)
   assert.ok(split.every((s) => !s.groupId))
-  assert.deepEqual(split.map((s) => s.name), ['Logo', 'Logo 2', 'Logo 3'])
+  assert.deepEqual(split.map((s) => s.name), ['Logo', 'Logo 2', 'Star'], 'only shared names change')
   const one = dropSingletonGroups([sticker('a', { groupId: 'g' }), sticker('b', { groupId: 'h' }), sticker('c', { groupId: 'h' })])
   assert.equal(one[0]!.groupId, undefined)
   assert.equal(one[1]!.groupId, 'h')
 }
 
-// Grouping separate stickers: the lead's settings win, copies of the same image only.
-{
-  const list = [
-    sticker('a', { mode: 'raise', position: [1, 0, 0] }),
-    sticker('x', { imageDataUrl: 'data:other' }),
-    sticker('b', { mode: 'inset', name: 'Logo', position: [2, 0, 0] }),
-    sticker('c', { locked: true }),
-  ]
-  const led = mergeIntoGroup(list, ['a', 'b'], 'g', 'b')
-  assert.deepEqual(ids(led), ['a', 'b', 'x', 'c'], 'the group sits where its first copy was')
-  assert.ok(led.filter((s) => s.groupId === 'g').every((s) => s.mode === 'inset' && s.name === 'Logo'), 'the picked sticker’s settings win')
-  assert.deepEqual(led.find((s) => s.id === 'a')!.position, [1, 0, 0], 'each copy keeps its place')
-
-  assert.deepEqual(
-    groupCandidates(list, 'a').map((r) => r.lead.id),
-    ['b'],
-    'same image only, and not locked ones',
-  )
-  // A group already holding copies is offered as one row; the sticker's own group is not.
-  const grouped = mergeIntoGroup([...list, sticker('d')], ['b', 'd'], 'h')
-  assert.deepEqual(groupCandidates(grouped, 'a').map((r) => r.members.map((m) => m.id)), [['b', 'd']])
-  assert.deepEqual(groupCandidates(grouped, 'd').map((r) => r.lead.id), ['a'])
-  assert.deepEqual(groupCandidates(list, 'gone'), [])
-  // Adding a sticker to an existing group: one group, the old one gone.
-  const joined = mergeIntoGroup(grouped, ['b', 'd', 'a'], 'k', 'b')
-  assert.ok(joined.filter((s) => ['a', 'b', 'd'].includes(s.id)).every((s) => s.groupId === 'k'))
-  assert.ok(!joined.some((s) => s.groupId === 'h'))
-}
-
-// Cancel in a sticker's views: that sticker and its group go back, others don't.
+// Cancel in a sticker's views: the selected stickers go back, others don't.
 {
   const before = [sticker('a'), sticker('b'), sticker('c')]
   const edited = [sticker('a', { name: 'A2' }), sticker('b', { name: 'B2' }), sticker('c')]
   assert.deepEqual(
-    revertStickers(edited, before, 'a').map((s) => s.name),
+    revertStickers(edited, before, ['a']).map((s) => s.name),
     ['a', 'B2', 'c'],
   )
-  const grouped = mergeIntoGroup(before, ['a', 'c'], 'g', 'a')
-  assert.deepEqual(revertStickers(grouped, before, 'a'), before, 'grouping and stack order')
-  assert.deepEqual(revertStickers([edited[1]!], before, 'a'), [edited[1]], 'deleted stays deleted')
+  const grouped = mergeIntoGroup(before, ['a', 'c'], 'g')
+  assert.deepEqual(revertStickers(grouped, before, ['a']), before, 'grouping and stack order')
+  assert.deepEqual(revertStickers([edited[1]!], before, ['a']), [edited[1]], 'deleted stays deleted')
 }
 
 console.log('stickerGroups tests passed')

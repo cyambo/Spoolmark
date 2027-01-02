@@ -116,8 +116,8 @@ const STEPS: Step[] = [
         <p>
           Select a sticker to get a bar under the menus with <strong>Move</strong>,{' '}
           <strong>Duplicate</strong>, <strong>Auto align</strong>, <strong>W</strong> and <strong>H</strong>, rotation and position. You
-          can also drag it on the model, or double-click it there and click its new spot. Drag its corner handles to resize it, and the round knob to rotate it. Stickers that share an image can be joined with{' '}
-          <strong>Group with copies…</strong>, under the list. Click empty space, or press <kbd>Esc</kbd>, to deselect.
+          can also drag it on the model, or double-click it there and click its new spot. Drag its corner handles to resize it, and the round knob to rotate it. <kbd>Shift</kbd>-click to select several, then{' '}
+          <strong>Group</strong> or align them from under the list. Click empty space, or press <kbd>Esc</kbd>, to deselect.
         </p>
         <p>
           The top of the list prints on top. Its row has <strong>▲ ▼</strong> at the right to raise or lower it, and icons

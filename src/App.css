@@ -247,11 +247,6 @@ body,
   height: 100%;
   overflow: hidden;
   pointer-events: none;
-  visibility: hidden;
-}
-
-.viewer .sticker-handles.shown {
-  visibility: visible;
 }
 
 .sticker-handles path {
@@ -1723,16 +1718,36 @@ input[type='color'] {
 }
 
 /* Grouping the selected sticker with others that use its image, under the list. */
-.group-with {
+.selection-panel {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 0.4rem;
 }
 
-/* The list of copies to pick from, under its explanation. */
-.group-with-picker > .meta {
-  flex-basis: 100%;
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.selection-actions:empty {
+  display: none;
+}
+
+.selection-align {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+}
+
+.selection-align > * {
+  white-space: nowrap;
+}
+
+.group-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .sticker-item img {

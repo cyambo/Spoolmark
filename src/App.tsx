@@ -474,7 +474,12 @@ export default function App() {
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedStickerId) {
       e.preventDefault()
-      store.removeSticker(store.selectedStickerId)
+      store.removeStickers(store.selectedStickerIds)
+      return
+    }
+    if (mod && key === 'a' && !isTextEntry(e.target) && store.stickers.length && !store.placeMode) {
+      e.preventDefault()
+      store.selectAllStickers()
       return
     }
     if (mod && key === 'd' && store.selectedStickerId) {
@@ -584,7 +589,7 @@ export default function App() {
         modelKind={store.modelKind}
         baseColor={baseColor}
         stickers={store.stickers}
-        selectedStickerId={store.selectedStickerId}
+        selectedStickerIds={store.selectedStickerIds}
         placeMode={store.placeMode}
         pendingImage={store.pendingImage}
         repositioning={!!store.repositionId}
@@ -631,7 +636,7 @@ export default function App() {
         notice={store.notice}
         onDismissNotice={store.dismissNotice}
         onPickFace={store.facePick ? store.pickBedFace : undefined}
-        onSelectSticker={store.setSelectedStickerId}
+        onSelectSticker={store.selectSticker}
         onDeselect={() => store.setSelectedStickerId(null)}
         onGeometry={onGeometry}
         onDemo={startDemo}

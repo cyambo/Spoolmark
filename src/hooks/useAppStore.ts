@@ -75,9 +75,14 @@ import {
   dropSingletonGroups,
   groupMemberIds,
   lastInGroup,
-  groupCandidates,
+  arrangeUnits,
+  canGroup,
+  clickSelection,
+  copyIds,
   mergeIntoGroup,
-  moveRow,
+  moveRows,
+  samePicture,
+  withGroups,
   revertStickers,
   ungroup,
 } from '../lib/stickerGroups'
@@ -184,7 +189,36 @@ export function useAppStore() {
   const [stickers, setStickers] = useState<Sticker[]>([])
   const [projectFonts, setProjectFonts] = useState<ProjectFont[]>([])
   const projectFontsRef = useRef(projectFonts)
-  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
+  /** Selected stickers, the one the sidebar shows last. */
+  const [selectedStickerIds, setSelection] = useState<string[]>([])
+  const selectionRef = useRef<string[]>([])
+  const setSelectedStickerIds = useCallback((ids: string[]) => {
+    selectionRef.current = ids
+    setSelection(ids)
+  }, [])
+  /** Select just this sticker, or nothing. */
+  const setSelectedStickerId = useCallback(
+    (id: string | null) => setSelectedStickerIds(id ? [id] : []),
+    [setSelectedStickerIds],
+  )
+  /** Drop selected stickers that no longer exist. */
+  const keepSelected = useCallback(
+    (list: readonly Sticker[]) => {
+      const kept = selectionRef.current.filter((id) => list.some((s) => s.id === id))
+      if (kept.length !== selectionRef.current.length) setSelectedStickerIds(kept)
+    },
+    [setSelectedStickerIds],
+  )
+  const selectedStickerId = selectedStickerIds.at(-1) ?? null
+  /**
+   * The stickers an action on `id` reaches: the selection when it is part of
+   * it, else its group.
+   */
+  const targetsOf = useCallback(
+    (id: string) =>
+      selectionRef.current.includes(id) ? selectionRef.current : groupMemberIds(stickersRef.current, id),
+    [],
+  )
   const [placeMode, setPlaceMode] = useState(false)
   const [pendingImage, setPendingImage] = useState<string | null>(null)
   const [repositionId, setRepositionId] = useState<string | null>(null)
@@ -531,10 +565,10 @@ export function useAppStore() {
       setMixSublayers(next.mixSublayers)
       setPrintUpState(next.printUp)
       setPrintSpinState(next.printSpin)
-      setSelectedStickerId((cur) => (cur && restored.some((s) => s.id === cur) ? cur : null))
+      keepSelected(restored)
       dropStalePlacement(restored)
     },
-    [setStickersNow, dropStalePlacement, setSetupChoice],
+    [setStickersNow, dropStalePlacement, setSetupChoice, keepSelected],
   )
 
   const stepHistory = useCallback(
@@ -958,14 +992,14 @@ export function useAppStore() {
 
   /**
    * For Cancel in a sticker's Color and Edit views. The sidebars stay usable
-   * beside them, so only this sticker and its group go back, as one undo step.
+   * beside them, so only the selected stickers go back, as one undo step.
    */
   const beginStickerEdit = (id: string) => {
     const before = cloneStickers(stickersRef.current)
     const scale = modelScale
     return (scaleNow: number) => {
       commitStickers((prev) =>
-        revertStickers(prev, scaleStickers(before, scaleNow / scale), id),
+        revertStickers(prev, scaleStickers(before, scaleNow / scale), targetsOf(id)),
       )
     }
   }
@@ -1090,7 +1124,7 @@ export function useAppStore() {
           : `Loaded ${file.name}`,
       )
     },
-    [modelUrl, clearPlacement, syncHistoryFlags, resetStickers, notify],
+    [modelUrl, clearPlacement, syncHistoryFlags, resetStickers, notify, setSelectedStickerId],
   )
 
   /**
@@ -1152,7 +1186,7 @@ export function useAppStore() {
     setMergeOffer(null)
     setViewResetToken((t) => t + 1)
     setStatus('New project · filaments and printer kept')
-  }, [modelUrl, resetStickers, clearPlacement])
+  }, [modelUrl, resetStickers, clearPlacement, setSelectedStickerId])
 
   /** New project, asking first ("Start a new project?") when there is work to lose. */
   const requestNewProject = useCallback(() => {
@@ -1240,7 +1274,7 @@ export function useAppStore() {
     setBrushState(DEFAULT_BRUSH)
     setSelectedStickerId(null)
     setStatus('Click the model to place the sticker — keep clicking to stamp more, Esc when done')
-  }, [setStampSource])
+  }, [setStampSource, setSelectedStickerId])
 
   const beginRepositionSticker = useCallback((id: string) => {
     const sticker = stickersRef.current.find((s) => s.id === id)
@@ -1258,23 +1292,59 @@ export function useAppStore() {
     setRepositionId(id)
     setPlaceMode(true)
     setStampSource(null)
-    setSelectedStickerId(id)
+    setSelectedStickerIds([...targetsOf(id).filter((x) => x !== id), id])
     setStatus('Click the model to move the sticker')
-  }, [setStampSource])
+  }, [setStampSource, targetsOf, setSelectedStickerIds])
 
   /**
-   * Drop a sticker dragged across the view onto a new spot: one undo step.
-   * Only this sticker moves, as with Move, even when it is in a group.
+   * Place sticker `id` at `next`, carrying the other selected (or grouped)
+   * stickers along so they keep their layout around it. `resize` scales them
+   * all, as Alt+scroll does mid-Move.
    */
+  const moveWithSelection = useCallback(
+    (
+      list: Sticker[],
+      id: string,
+      next: Pick<Sticker, 'position' | 'normal' | 'rotation'> & Partial<Sticker>,
+      resize = 1,
+    ): { list: Sticker[]; left: number } => {
+      const from = list.find((s) => s.id === id)
+      if (!from) return { list, left: 0 }
+      const others = new Set(targetsOf(id).filter((x) => x !== id))
+      const geometry = geometryRef.current
+      let left = 0
+      const moved = list.map((s) => {
+        if (s.id === id) return { ...s, ...next }
+        if (!others.has(s.id) || s.locked) return s
+        const to = { position: next.position, normal: next.normal, rotation: next.rotation }
+        const spot = geometry ? surfaceMoves.followMove(geometry, s, { from, to }) : null
+        if (!spot) {
+          left++
+          return s
+        }
+        return { ...s, ...spot, ...scaledSize(s, resize) }
+      })
+      return { list: moved, left }
+    },
+    [targetsOf],
+  )
+
+  const leftBehind = (n: number) =>
+    n ? ` · ${n} stayed put: no surface there for ${n === 1 ? 'it' : 'them'}` : ''
+
+  /** Drop a sticker dragged across the view onto a new spot: one undo step. */
   const dropSticker = useCallback(
     (id: string, hit: { position: [number, number, number]; normal: [number, number, number]; up?: [number, number, number] }) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker || sticker.locked) return
-      commitStickers((prev) => prev.map((s) => (s.id === id ? movedSticker(s, hit, hit.up, 1, autoAlign) : s)))
-      setSelectedStickerId(id)
-      setStatus('Sticker moved')
+      const moved = moveWithSelection(stickersRef.current, id, movedSticker(sticker, hit, hit.up, 1, autoAlign))
+      commitStickers(() => moved.list)
+      // The dragged one leads, with the rest still selected.
+      const rest = targetsOf(id).filter((x) => x !== id)
+      setSelectedStickerIds([...rest, id])
+      setStatus(`Sticker moved${leftBehind(moved.left)}`)
     },
-    [commitStickers, autoAlign],
+    [commitStickers, autoAlign, moveWithSelection, targetsOf, setSelectedStickerIds],
   )
 
   const placeStickerAt = useCallback(
@@ -1290,12 +1360,18 @@ export function useAppStore() {
     }) => {
       const movingId = repositionIdRef.current
       if (movingId) {
-        commitStickers((prev) =>
-          prev.map((s) => (s.id === movingId ? movedSticker(s, hit, hit.up, moveScaleRef.current, autoAlign) : s)),
+        const moving = stickersRef.current.find((s) => s.id === movingId)
+        if (!moving) return
+        const scale = moveScaleRef.current
+        const moved = moveWithSelection(
+          stickersRef.current,
+          movingId,
+          movedSticker(moving, hit, hit.up, scale, autoAlign),
+          scale,
         )
-        setSelectedStickerId(movingId)
+        commitStickers(() => moved.list)
         clearPlacement()
-        setStatus('Sticker moved')
+        setStatus(`Sticker moved${leftBehind(moved.left)}`)
         return
       }
       const image = pendingImageRef.current
@@ -1339,7 +1415,7 @@ export function useAppStore() {
           : `Stamped ${count} — click to stamp another, Esc or Done to finish`,
       )
     },
-    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource, autoAlign],
+    [filaments.length, nozzleMm, commitStickers, clearPlacement, setStampSource, autoAlign, moveWithSelection, setSelectedStickerId],
   )
 
   /**
@@ -1350,12 +1426,13 @@ export function useAppStore() {
    */
   const updateSticker = useCallback(
     (id: string, patch: Partial<Sticker>, opts?: { record?: boolean }) => {
+      const targets = targetsOf(id)
       commitStickers(
-        (prev) => applyStickerPatch(prev, id, patch),
+        (prev) => applyStickerPatch(prev, id, patch, targets),
         { record: opts?.record === true },
       )
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   /**
@@ -1370,40 +1447,22 @@ export function useAppStore() {
     syncHistoryFlags()
   }, [syncHistoryFlags, snapshotEntry])
 
-  const removeSticker = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (sticker?.locked) {
-        setStatus(`${sticker.name} is locked — unlock it to delete it`)
+  /** Delete these stickers. Locked ones stay. */
+  const removeStickers = useCallback(
+    (ids: readonly string[]) => {
+      const list = stickersRef.current
+      const gone = new Set(list.filter((s) => ids.includes(s.id) && !s.locked).map((s) => s.id))
+      if (!gone.size) {
+        const locked = list.find((s) => ids.includes(s.id))
+        if (locked) setStatus(`${locked.name} is locked — unlock it to delete it`)
         return
       }
-      const mates = groupMemberIds(stickersRef.current, id).filter((m) => m !== id)
-      const groupLeft = mates.length
-      commitStickers((prev) => dropSingletonGroups(prev.filter((s) => s.id !== id)))
-      // Deleting one copy of a group keeps the rest of the group selected.
-      setSelectedStickerId((cur) => (cur === id ? (mates[0] ?? null) : cur))
-      if (repositionIdRef.current === id) clearPlacement()
-      setStatus(groupLeft > 0 ? `Copy deleted · ${groupLeft} left in the group` : 'Sticker deleted')
+      commitStickers((prev) => dropSingletonGroups(prev.filter((s) => !gone.has(s.id))))
+      keepSelected(stickersRef.current)
+      if (repositionIdRef.current && gone.has(repositionIdRef.current)) clearPlacement()
+      setStatus(gone.size === 1 ? 'Sticker deleted' : `Deleted ${gone.size} stickers`)
     },
-    [commitStickers, clearPlacement],
-  )
-
-  /** Delete every copy in a sticker's group. */
-  const removeGroup = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker) return
-      if (sticker.locked) {
-        setStatus(`${sticker.name} is locked — unlock it to delete it`)
-        return
-      }
-      const ids = new Set(groupMemberIds(stickersRef.current, id))
-      commitStickers((prev) => prev.filter((s) => !ids.has(s.id)))
-      setSelectedStickerId((cur) => (cur && ids.has(cur) ? null : cur))
-      if (repositionIdRef.current && ids.has(repositionIdRef.current)) clearPlacement()
-      setStatus(`Deleted ${ids.size} sticker${ids.size === 1 ? '' : 's'}`)
-    },
-    [commitStickers, clearPlacement],
+    [commitStickers, clearPlacement, keepSelected],
   )
 
   const clearStickers = useCallback(() => {
@@ -1411,39 +1470,41 @@ export function useAppStore() {
     // Locked stickers stay: that's what the lock is for.
     const kept = stickersRef.current.filter((s) => s.locked)
     commitStickers(() => dropSingletonGroups(kept))
-    setSelectedStickerId((cur) => (cur && kept.some((s) => s.id === cur) ? cur : null))
+    keepSelected(kept)
     clearPlacement()
     setStatus(
       kept.length
         ? `Cleared unlocked stickers · kept ${kept.length} locked`
         : 'Cleared all stickers',
     )
-  }, [commitStickers, clearPlacement])
+  }, [commitStickers, clearPlacement, keepSelected])
 
-  /** Show or hide a sticker in the 3D view (it is still exported). */
+  /** Show or hide a sticker, and the rest of the selection or group, in the 3D view (still exported). */
   const setStickerHidden = useCallback(
     (id: string, hidden: boolean) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
+      const n = targetsOf(id).length
       updateSticker(id, { hidden: hidden || undefined }, { record: true })
       if (hidden && repositionIdRef.current === id) clearPlacement()
-      setStatus(
-        hidden ? `${sticker.name} hidden in the view — still exported` : `${sticker.name} shown`,
-      )
+      const what = n > 1 ? `${n} stickers` : sticker.name
+      setStatus(hidden ? `${what} hidden in the view — still exported` : `${what} shown`)
     },
-    [updateSticker, clearPlacement],
+    [updateSticker, clearPlacement, targetsOf],
   )
 
-  /** Lock a sticker: no clicks in the view, no moves, edits or deletes. */
+  /** Lock a sticker, and the rest of the selection or group: no clicks in the view, moves, edits or deletes. */
   const setStickerLocked = useCallback(
     (id: string, locked: boolean) => {
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
+      const n = targetsOf(id).length
       updateSticker(id, { locked: locked || undefined }, { record: true })
       if (locked && repositionIdRef.current === id) clearPlacement()
-      setStatus(locked ? `${sticker.name} locked` : `${sticker.name} unlocked`)
+      const what = n > 1 ? `${n} stickers` : sticker.name
+      setStatus(locked ? `${what} locked` : `${what} unlocked`)
     },
-    [updateSticker, clearPlacement],
+    [updateSticker, clearPlacement, targetsOf],
   )
 
   /**
@@ -1492,50 +1553,84 @@ export function useAppStore() {
     [updateSticker],
   )
 
+  /**
+   * Duplicate a sticker, or the whole selection it is in, beside the original
+   * with the same layout. Copies of a group form a new group; a copy of one
+   * member alone joins its group.
+   */
   const duplicateSticker = useCallback(
     (id: string) => {
-      const src = stickersRef.current.find((s) => s.id === id)
+      const list = stickersRef.current
+      const src = list.find((s) => s.id === id)
       if (!src) return
-      // Beside the original: a copy on top of it looks the same as one
-      // sticker, and prints as two.
+      const picked = new Set(targetsOf(id))
+      const sources = list.filter((s) => picked.has(s.id))
       const geometry = geometryRef.current
-      const spot = geometry ? surfaceMoves.duplicateSpot(geometry, src) : null
-      const copy: Sticker = {
-        ...src,
-        id: crypto.randomUUID(),
-        // A copy of a grouped sticker joins the group (and shares its name).
-        name: src.groupId
-          ? src.name
-          : copyStickerName(
-              src.name,
-              stickersRef.current.map((s) => s.name),
-            ),
-        position: [...src.position] as [number, number, number],
-        normal: [...src.normal] as [number, number, number],
-        // A copy is for editing: it starts unlocked and visible.
-        locked: undefined,
-        hidden: undefined,
-        ...spot,
-      }
+      // Room for the whole selection, measured about the lead.
+      const reach = (axis: 'width' | 'height') =>
+        Math.max(
+          src[axis],
+          ...sources.map((s) => Math.hypot(...src.position.map((v, i) => v - s.position[i]!)) + src[axis]),
+        )
+      const spot = geometry
+        ? surfaceMoves.duplicateSpot(geometry, { ...src, width: reach('width'), height: reach('height') })
+        : null
+      const perGroup = new Map<string, number>()
+      for (const s of sources) if (s.groupId) perGroup.set(s.groupId, (perGroup.get(s.groupId) ?? 0) + 1)
+      const newGroups = new Map<string, string>()
+      const names = list.map((s) => s.name)
+      const ids = new Map<string, string>()
+      const copies = sources.map((s): Sticker => {
+        const whole = s.groupId && perGroup.get(s.groupId)! > 1
+        if (whole && !newGroups.has(s.groupId!)) newGroups.set(s.groupId!, crypto.randomUUID())
+        const joins = !!s.groupId && !whole
+        const name = joins ? s.name : copyStickerName(s.name, names)
+        names.push(name)
+        const place =
+          spot && geometry
+            ? s.id === id
+              ? spot
+              : surfaceMoves.followMove(geometry, s, { from: src, to: spot })
+            : null
+        const copy: Sticker = {
+          ...s,
+          id: crypto.randomUUID(),
+          name,
+          groupId: whole ? newGroups.get(s.groupId!) : s.groupId,
+          position: [...s.position] as [number, number, number],
+          normal: [...s.normal] as [number, number, number],
+          // A copy is for editing: it starts unlocked and visible.
+          locked: undefined,
+          hidden: undefined,
+          ...place,
+        }
+        ids.set(s.id, copy.id)
+        return copy
+      })
       commitStickers((prev) => {
-        const last = lastInGroup(prev, id)
-        const i = prev.findIndex((s) => s.id === last)
-        if (i < 0) return [...prev, copy]
+        // After the last original, or after its group when a copy joins one.
+        const ends = sources.map((s) => prev.findIndex((x) => x.id === lastInGroup(prev, s.id)))
         const next = [...prev]
-        next.splice(i + 1, 0, copy)
+        next.splice(Math.max(...ends) + 1, 0, ...copies)
         return next
       })
-      setSelectedStickerId(copy.id)
-      const done = src.groupId ? 'Copy added to the group' : 'Sticker duplicated'
+      const lead = ids.get(id)!
+      setSelectedStickerIds([...copies.map((c) => c.id).filter((c) => c !== lead), lead])
+      const done =
+        copies.length > 1
+          ? `Duplicated ${copies.length} stickers`
+          : src.groupId
+            ? 'Copy added to the group'
+            : 'Sticker duplicated'
       if (spot || !geometry) {
         setStatus(done)
         return
       }
       // No room beside it: let the person say where it goes.
-      beginRepositionSticker(copy.id)
-      setStatus(`${done}. It is on top of the original: click the model where it should go`)
+      beginRepositionSticker(lead)
+      setStatus(`${done}. On top of the original: click the model where it should go`)
     },
-    [commitStickers, beginRepositionSticker],
+    [commitStickers, beginRepositionSticker, targetsOf, setSelectedStickerIds],
   )
 
   /** The sticker to move by nudge, center or typed position, and the mesh to move it on. */
@@ -1551,11 +1646,18 @@ export function useAppStore() {
   }, [notify])
 
   const placeOn = useCallback(
-    (id: string, patch: Partial<Sticker>, message: string, opts?: { record?: boolean }) => {
-      commitStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)), opts)
-      setStatus(message)
+    (
+      id: string,
+      patch: Pick<Sticker, 'position' | 'normal' | 'rotation'> & Partial<Sticker>,
+      message: string,
+      opts?: { record?: boolean },
+      resize = 1,
+    ) => {
+      const moved = moveWithSelection(stickersRef.current, id, patch, resize)
+      commitStickers(() => moved.list, opts)
+      setStatus(`${message}${leftBehind(moved.left)}`)
     },
-    [commitStickers],
+    [commitStickers, moveWithSelection],
   )
 
   /** Move `dx` mm to the image's right and `dy` mm toward its top. */
@@ -1567,7 +1669,7 @@ export function useAppStore() {
       // Mid-Move, a size set with Alt+scroll goes with the first nudge.
       const scale = repositionIdRef.current === id ? moveScaleRef.current : 1
       if (to) {
-        placeOn(id, { ...to, ...scaledSize(m.sticker, scale) }, `Moved ${Math.hypot(dx, dy)} mm`)
+        placeOn(id, { ...to, ...scaledSize(m.sticker, scale) }, `Moved ${Math.hypot(dx, dy)} mm`, undefined, scale)
         if (scale !== 1) {
           moveScaleRef.current = 1
           setMoveScaleState(1)
@@ -1604,6 +1706,7 @@ export function useAppStore() {
       const dataUrl = await fileToStickerDataUrl(file)
       const sticker = stickersRef.current.find((s) => s.id === id)
       if (!sticker) return
+      // The map is lined up with this picture: other pictures keep theirs.
       updateSticker(
         id,
         { relief: { ...(sticker.relief ?? {}), source: 'image', imageDataUrl: dataUrl } },
@@ -1621,8 +1724,9 @@ export function useAppStore() {
       const w = img.naturalWidth || img.width
       const h = img.naturalHeight || img.height
       // Keep the sticker's longer edge but take the new image's proportions.
+      const targets = targetsOf(id)
       commitStickers((prev) => {
-        const ids = new Set(groupMemberIds(prev, id))
+        const ids = samePicture(prev, id, targets)
         return prev.map((s) =>
           ids.has(s.id)
             ? {
@@ -1637,7 +1741,7 @@ export function useAppStore() {
       })
       setStatus('Sticker image replaced')
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   /** Save a font file in the project; resolves with its name there. */
@@ -1664,7 +1768,7 @@ export function useAppStore() {
     setStatus(`Removed “${name}” from the project`)
   }, [])
 
-  /** Redraw a text sticker (and its group) from new text, font or color. */
+  /** Redraw a text sticker (and the selected ones showing the same) from new text, font or color. */
   const updateStickerText = useCallback(
     async (id: string, text: StickerText, fontFamily: string, filamentId: string | null) => {
       const options = { text: text.text, color: text.color, bold: text.bold, fontFamily }
@@ -1674,8 +1778,9 @@ export function useAppStore() {
       const w = img.naturalWidth || img.width
       const h = img.naturalHeight || img.height
       // Keep the letters the same height: the width follows the new text.
+      const targets = targetsOf(id)
       commitStickers((prev) => {
-        const ids = new Set(groupMemberIds(prev, id))
+        const ids = samePicture(prev, id, targets)
         return prev.map((s) =>
           ids.has(s.id)
             ? {
@@ -1691,7 +1796,7 @@ export function useAppStore() {
       })
       setStatus('Text sticker redrawn')
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   const flipSelectedSticker = useCallback(
@@ -1704,8 +1809,9 @@ export function useAppStore() {
       const map = sticker.relief?.imageDataUrl
       const relief =
         sticker.relief && map ? { ...sticker.relief, imageDataUrl: await flipImageDataUrl(map, axes) } : undefined
+      const targets = targetsOf(sticker.id)
       commitStickers((prev) =>
-        applyStickerPatch(prev, sticker.id, { imageDataUrl: next, ...(relief ? { relief } : {}) }),
+        applyStickerPatch(prev, sticker.id, { imageDataUrl: next, ...(relief ? { relief } : {}) }, targets),
       )
       setStatus(
         axes.horizontal && axes.vertical
@@ -1715,12 +1821,12 @@ export function useAppStore() {
             : 'Flipped vertical',
       )
     },
-    [selectedStickerId, commitStickers],
+    [selectedStickerId, commitStickers, targetsOf],
   )
 
   /**
    * Done in the Edit image dialog: the sliders and the crop as one undo step,
-   * for the sticker and its group. The crop cuts the image itself (as Flip
+   * for the sticker and the selected ones showing the same picture. The crop cuts the image itself (as Flip
    * does) and shrinks each copy's W and H by the same fractions, so what
    * stays of the image keeps its size on the model.
    */
@@ -1748,8 +1854,9 @@ export function useAppStore() {
       const sideways = isSideways(edit.orient)
       // Done with nothing changed isn't an edit: no undo step, no status.
       if (!image && JSON.stringify(adjust ?? null) === JSON.stringify(normalizeAdjust(sticker.adjust) ?? null)) return
+      const targets = targetsOf(id)
       commitStickers((prev) => {
-        const ids = new Set(groupMemberIds(prev, id))
+        const ids = samePicture(prev, id, targets)
         return prev.map((s) => {
           if (!ids.has(s.id)) return s
           if (!image) return { ...s, adjust }
@@ -1771,7 +1878,7 @@ export function useAppStore() {
       if (adjust) did.push('adjusted')
       setStatus(did.length ? `Image ${did.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : 'Image edits cleared')
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   /** `edges`: the light background touching the image's edges; `all`: every near-white pixel. */
@@ -1788,18 +1895,20 @@ export function useAppStore() {
       )
       return
     }
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: dataUrl }))
+    const targets = targetsOf(sticker.id)
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: dataUrl }, targets))
     setStatus(mode === 'all' ? 'Dropped all near-white pixels' : 'Dropped light background')
-  }, [selectedStickerId, commitStickers])
+  }, [selectedStickerId, commitStickers, targetsOf])
 
   const flattenColorsOnSelected = useCallback(async () => {
     const id = selectedStickerId
     const sticker = stickersRef.current.find((s) => s.id === id)
     if (!sticker) return
     const next = await flattenImageColors(sticker.imageDataUrl)
-    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }))
+    const targets = targetsOf(sticker.id)
+    commitStickers((prev) => applyStickerPatch(prev, sticker.id, { imageDataUrl: next }, targets))
     setStatus('Flattened to solid colors with hard edges')
-  }, [selectedStickerId, commitStickers])
+  }, [selectedStickerId, commitStickers, targetsOf])
 
   const beginPlaceTextSticker = useCallback(
     async (text: StickerText, fontFamily: string, filamentId: string | null) => {
@@ -1850,10 +1959,11 @@ export function useAppStore() {
   /** Reorder stack: later list index = on top. delta −1 = send toward bottom. */
   const moveSticker = useCallback(
     (id: string, delta: number) => {
-      commitStickers((prev) => moveRow(prev, id, delta))
+      const targets = targetsOf(id)
+      commitStickers((prev) => moveRows(prev, targets, delta))
       setStatus(delta > 0 ? 'Moved sticker toward top of stack' : 'Moved sticker toward bottom of stack')
     },
-    [commitStickers],
+    [commitStickers, targetsOf],
   )
 
   const setStickerMode = useCallback(
@@ -1872,35 +1982,83 @@ export function useAppStore() {
     [updateSticker],
   )
 
-  /** Merge these stickers into one group; false when fewer than two are left. */
+  /** Merge these stickers into one group; false when there is nothing to merge. */
   const mergeStickers = useCallback(
     (ids: string[]) => {
       const live = ids.filter((id) => stickersRef.current.some((s) => s.id === id))
       setMergeOffer(null)
       if (live.length < 2) return false
       commitStickers((prev) => mergeIntoGroup(prev, live, crypto.randomUUID()))
-      setSelectedStickerId(live[0]!)
+      setSelectedStickerIds(live.toReversed())
       return true
     },
-    [commitStickers],
+    [commitStickers, setSelectedStickerIds],
   )
 
-  /**
-   * Group a sticker with other copies of its image (rows picked by any of
-   * their ids), as if they had been merged when stamped. The sticker's own
-   * settings and name win; each copy keeps its place on the model.
-   */
-  const groupStickerWith = useCallback(
-    (id: string, otherIds: string[]) => {
+  /** Click a sticker in the view or the list: its group, and with `toggle` add or remove it. */
+  const selectSticker = useCallback(
+    (id: string, toggle = false) => {
+      setSelectedStickerIds(clickSelection(stickersRef.current, selectionRef.current, id, toggle))
+    },
+    [setSelectedStickerIds],
+  )
+
+  /** Select one sticker alone, even in a group; `toggle` adds or removes just it. */
+  const selectMember = useCallback(
+    (id: string, toggle = false) => {
+      const rest = selectionRef.current.filter((x) => x !== id)
+      const had = rest.length !== selectionRef.current.length
+      setSelectedStickerIds(!toggle ? [id] : had ? rest : [...rest, id])
+    },
+    [setSelectedStickerIds],
+  )
+
+  const selectAllStickers = useCallback(() => {
+    setSelectedStickerIds(stickersRef.current.filter((s) => !s.locked).map((s) => s.id))
+  }, [setSelectedStickerIds])
+
+  /** Select every sticker showing the selected one's picture. */
+  const selectCopies = useCallback(() => {
+    const lead = selectionRef.current.at(-1)
+    if (!lead) return
+    const list = stickersRef.current
+    const ids = copyIds(list, lead).filter((id) => !list.find((s) => s.id === id)!.locked)
+    setSelectedStickerIds(ids)
+    setStatus(`Selected ${ids.length} sticker${ids.length === 1 ? '' : 's'} with this image`)
+  }, [setSelectedStickerIds])
+
+  /** Group the selected stickers. They keep their own settings. */
+  const groupSelected = useCallback(() => {
+    const list = stickersRef.current
+    const ids = withGroups(list, selectionRef.current)
+    if (!canGroup(list, ids) || list.some((s) => ids.includes(s.id) && s.locked)) return
+    const lead = selectionRef.current.at(-1)!
+    commitStickers((prev) => mergeIntoGroup(prev, ids, crypto.randomUUID()))
+    setSelectedStickerIds([...ids.filter((id) => id !== lead), lead])
+    setStatus(`Grouped ${ids.length} stickers`)
+  }, [commitStickers, setSelectedStickerIds])
+
+  /** Align or evenly space the selected stickers, on the face of the one clicked last. */
+  const arrangeSelected = useCallback(
+    (how: surfaceMoves.Arrange) => {
       const list = stickersRef.current
-      const sticker = list.find((s) => s.id === id)
-      if (!sticker) return
-      const rows = groupCandidates(list, id).filter((r) => r.members.some((m) => otherIds.includes(m.id)))
-      if (!rows.length) return
-      const ids = [...groupMemberIds(list, id), ...rows.flatMap((r) => r.members.map((m) => m.id))]
-      commitStickers((prev) => mergeIntoGroup(prev, ids, crypto.randomUUID(), id))
-      setSelectedStickerId(id)
-      setStatus(`Grouped ${ids.length} copies of ${sticker.name}`)
+      const geometry = geometryRef.current
+      const lead = list.find((s) => s.id === selectionRef.current.at(-1))
+      if (!geometry || !lead) return
+      const picked = list.filter((s) => selectionRef.current.includes(s.id))
+      const units = arrangeUnits(picked)
+      const anchor = units.findIndex((u) => u.some((s) => s.id === lead.id))
+      // A locked sticker holds still, but is still something to align to.
+      const { places, skipped } = surfaceMoves.arrangeStickers(geometry, units, anchor, lead, how)
+      for (const s of picked) if (s.locked) places.delete(s.id)
+      const note = skipped ? ` · ${skipped} left: on another side of the model` : ''
+      if (!places.size) {
+        setStatus(`Nothing to move${note}`)
+        return
+      }
+      commitStickers((prev) => prev.map((s) => ({ ...s, ...places.get(s.id) })))
+      const done = how.startsWith('spread') ? 'Spaced evenly' : 'Aligned'
+      setStatus(`${done}${note}`)
     },
     [commitStickers],
   )
@@ -1934,17 +2092,15 @@ export function useAppStore() {
     setAutoAlignState(on)
   }, [])
 
-  /** Split a sticker's group back into separate stickers. */
-  const ungroupSticker = useCallback(
-    (id: string) => {
-      const sticker = stickersRef.current.find((s) => s.id === id)
-      if (!sticker?.groupId) return
-      const n = groupMemberIds(stickersRef.current, id).length
-      commitStickers((prev) => ungroup(prev, sticker.groupId!, splitCopyName))
-      setStatus(`Ungrouped into ${n} separate stickers`)
-    },
-    [commitStickers],
-  )
+  /** Split the selected stickers' groups back into separate stickers. */
+  const ungroupSelected = useCallback(() => {
+    const picked = stickersRef.current.filter((s) => selectionRef.current.includes(s.id))
+    const groups = new Set(picked.flatMap((s) => (s.groupId && !s.locked ? [s.groupId] : [])))
+    if (!groups.size) return
+    const n = stickersRef.current.filter((s) => s.groupId && groups.has(s.groupId)).length
+    commitStickers((prev) => ungroup(prev, groups, splitCopyName))
+    setStatus(`Ungrouped into ${n} separate stickers`)
+  }, [commitStickers])
 
   const cancelPlaceMode = useCallback(() => {
     const stamped = stampCountRef.current
@@ -2115,7 +2271,7 @@ export function useAppStore() {
       )
       return nextUrl
     },
-    [modelUrl, clearPlacement, resetStickers],
+    [modelUrl, clearPlacement, resetStickers, setSelectedStickerId],
   )
 
   /** Opens a `.spoolmark` file; resolves with the object URL of its model (null when it has none). */
@@ -2264,8 +2420,8 @@ export function useAppStore() {
     setAutoAlign,
     restoreSettings,
     mergeStickers,
-    ungroupSticker,
-    groupStickerWith,
+    ungroupSelected,
+    groupSelected,
     brush,
     setBrush,
     baseFilamentId: resolvedBaseFilamentId,
@@ -2273,6 +2429,12 @@ export function useAppStore() {
     setStatus,
     statusLog,
     setSelectedStickerId,
+    selectedStickerIds,
+    selectSticker,
+    selectMember,
+    selectAllStickers,
+    selectCopies,
+    arrangeSelected,
     setBaseFilamentId,
     setPlaceMode,
     cancelPlaceMode,
@@ -2305,8 +2467,7 @@ export function useAppStore() {
     placeStickerAt,
     updateSticker,
     checkpointHistory,
-    removeSticker,
-    removeGroup,
+    removeStickers,
     clearStickers,
     duplicateSticker,
     replaceStickerImage,

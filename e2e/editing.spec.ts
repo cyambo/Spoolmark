@@ -162,3 +162,50 @@ test('the selected sticker is resized and rotated by its handles', async ({ page
   expect(await sticker()).toEqual(start)
   expect(errors).toEqual([])
 })
+
+test('several stickers are selected, aligned, grouped and changed together', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openApp(page)
+  await loadModel(page)
+  await placeSticker(page, 2)
+  await page.getByRole('button', { name: 'Keep separate' }).click()
+  type S = { position: number[]; width: number; groupId?: string }
+  const stickers = () =>
+    page.evaluate(() =>
+      (globalThis as unknown as { __spoolmark: { getStickers(): S[] } }).__spoolmark.getStickers(),
+    )
+
+  // Shift+click the other row: both are selected, each with its own handles.
+  await page.locator('.sidebar-right .sticker-item').last().click({ modifiers: ['Shift'] })
+  await expect(page.locator('.selection-panel')).toContainText('2 stickers selected')
+  await expect(page.locator('.sticker-handle-turn')).toHaveCount(2)
+
+  // One key resizes both.
+  const start = await stickers()
+  await page.keyboard.press(']')
+  await expect.poll(async () => (await stickers()).map((s) => s.width > start[0]!.width)).toEqual([true, true])
+
+  const before = await stickers()
+  await page.getByRole('group', { name: 'Align' }).getByRole('button', { name: 'Left' }).click()
+  await expect.poll(async () => JSON.stringify(await stickers())).not.toBe(JSON.stringify(before))
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(stickers).toEqual(before)
+
+  await page.keyboard.press('ControlOrMeta+g')
+  await expect(page.locator('.group-members button')).toHaveCount(2)
+  const [a, b] = await stickers()
+  expect(a!.groupId).toBeTruthy()
+  expect(b!.groupId).toBe(a!.groupId)
+
+  // One member alone, then the group again.
+  await page.locator('.group-members button').first().click()
+  await expect(page.locator('.sticker-handle-turn')).toHaveCount(1)
+  await page.keyboard.press(']')
+  await expect.poll(async () => new Set((await stickers()).map((s) => s.width)).size).toBe(2)
+  await page.locator('.sidebar-right .sticker-item').click()
+  await expect(page.locator('.sticker-handle-turn')).toHaveCount(2)
+
+  await page.keyboard.press('Delete')
+  await expect.poll(async () => (await stickers()).length).toBe(0)
+  expect(errors).toEqual([])
+})
