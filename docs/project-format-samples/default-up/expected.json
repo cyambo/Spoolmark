@@ -7,151 +7,151 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.5",
-    "slicerTarget": "orca",
     "baseFilamentId": null,
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
         "source": "manual"
       }
     ],
-    "modelName": "cube.stl",
-    "printUp": null,
+    "format": "spoolmark",
     "modelFile": {
       "path": "model/cube.stl",
       "type": "model/stl"
     },
+    "modelName": "cube.stl",
+    "printUp": null,
+    "slicerTarget": "orca",
     "stickers": [
       {
+        "heightMm": 10,
         "id": "top",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "On the top face",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           1
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 10,
+        "wrapDeg": 110
+      },
+      {
         "heightMm": 10,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
+        "id": "front",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
-        }
-      },
-      {
-        "id": "front",
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "On the front face",
-        "position": [
-          0,
-          -10,
-          10
-        ],
         "normal": [
           0,
           -1,
           0
         ],
+        "position": [
+          0,
+          -10,
+          10
+        ],
+        "raiseMm": 0.4,
         "up": [
           1,
           0,
           0
         ],
         "widthMm": 10,
-        "heightMm": 10,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       },
       {
+        "heightMm": 10,
         "id": "side",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "On the right face",
-        "position": [
-          10,
-          0,
-          10
-        ],
         "normal": [
           1,
           0,
           0
         ],
+        "position": [
+          10,
+          0,
+          10
+        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 10,
-        "heightMm": 10,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
+        "wrapDeg": 110
+      },
+      {
+        "heightMm": 6,
+        "id": "almost",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
-        }
-      },
-      {
-        "id": "almost",
+        },
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
         "name": "Up almost along the normal",
-        "position": [
-          10,
-          0,
-          10
-        ],
         "normal": [
           1,
           0,
           0
         ],
+        "position": [
+          10,
+          0,
+          10
+        ],
+        "raiseMm": 0.4,
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 6,
-        "heightMm": 6,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 8,
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }

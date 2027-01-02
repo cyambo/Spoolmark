@@ -72,13 +72,19 @@ export interface StickerPattern {
 
 /**
  * One step of painting, in model coordinates (mm): a round brush dab
- * (`radiusMm`) or a fill from the face at `center` (`fillDeg`). Later steps win.
+ * (`radiusMm`), a fill from the face at `center` (`fillDeg`), or a fill of the
+ * side of an edge loop that `center` is on (`loopEdge`). Later steps win.
  */
 export interface PaintDab {
   center: [number, number, number]
   radiusMm?: number
   /** Fill: spread from that face, stopping at edges sharper than this (degrees). */
   fillDeg?: number
+  /**
+   * Loop fill: the ends of one edge of the loop, in the order the face on the
+   * side it was picked from runs them.
+   */
+  loopEdge?: [[number, number, number], [number, number, number]]
   /** Takes paint away instead of adding it. */
   erase?: boolean
 }

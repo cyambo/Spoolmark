@@ -7,68 +7,68 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.5",
-    "slicerTarget": "orca",
     "baseFilamentId": null,
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
         "source": "manual"
       }
     ],
-    "modelName": "cube.stl",
-    "printUp": null,
+    "format": "spoolmark",
     "modelFile": {
       "path": "model/cube.stl",
       "type": "model/stl"
     },
+    "modelName": "cube.stl",
+    "printUp": null,
+    "slicerTarget": "orca",
     "stickers": [
       {
+        "heightMm": 6,
         "id": "hello",
+        "imageFile": {
+          "path": "images/0.png",
+          "type": "image/png"
+        },
+        "mapping": "project",
+        "maxColors": 1,
+        "mode": "raise",
         "name": "Hello",
-        "position": [
-          0,
-          0,
-          20
-        ],
         "normal": [
           0,
           0,
           1
         ],
+        "position": [
+          0,
+          0,
+          20
+        ],
+        "raiseMm": 0.4,
+        "text": {
+          "bold": true,
+          "color": "#1A1A1A",
+          "fontName": "Sans",
+          "fontSource": "builtin",
+          "text": "Hello"
+        },
         "up": [
           0,
           1,
           0
         ],
         "widthMm": 16,
-        "heightMm": 6,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "maxColors": 1,
-        "text": {
-          "text": "Hello",
-          "color": "#1A1A1A",
-          "bold": true,
-          "fontSource": "builtin",
-          "fontName": "Sans"
-        },
-        "imageFile": {
-          "path": "images/0.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }

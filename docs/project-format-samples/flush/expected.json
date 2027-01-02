@@ -8,116 +8,116 @@
     "project.json"
   ],
   "project": {
-    "format": "spoolmark",
-    "version": "1.5",
-    "slicerTarget": "prusa",
     "baseFilamentId": "white",
     "filaments": [
       {
+        "color": "#FFFFFF",
         "id": "white",
         "name": "White",
-        "color": "#FFFFFF",
         "source": "manual"
       },
       {
+        "color": "#1A1A1A",
         "id": "black",
         "name": "Black",
-        "color": "#1A1A1A",
         "source": "manual"
       }
     ],
-    "modelName": "cube.stl",
-    "printUp": null,
-    "modelScale": 2,
+    "format": "spoolmark",
     "modelFile": {
       "path": "model/cube.stl",
       "type": "model/stl"
     },
+    "modelName": "cube.stl",
+    "modelScale": 2,
+    "printUp": null,
+    "slicerTarget": "prusa",
     "stickers": [
       {
-        "id": "logo",
-        "name": "Logo",
-        "position": [
-          0,
-          -10,
-          10
-        ],
-        "normal": [
-          0,
-          -1,
-          0
-        ],
-        "up": [
-          0,
-          0,
-          1
-        ],
-        "widthMm": 14,
-        "heightMm": 14,
-        "mapping": "project",
-        "wrapDeg": 90,
-        "mode": "inset",
-        "raiseMm": 0.4,
-        "insetMm": 0.8,
-        "chamferMm": 0.3,
-        "maxColors": 2,
-        "cellMm": 0.2,
-        "smoothing": 2,
         "adjust": {
-          "exposure": 15,
           "contrast": 20,
-          "shadows": 10,
+          "exposure": 15,
           "fade": 5,
           "saturation": -10,
+          "shadows": 10,
           "warmth": 25
         },
-        "speckMm2": 0.5,
+        "cellMm": 0.2,
+        "chamferMm": 0.3,
         "colorPins": {
           "white:1.0000": "black:1.0000"
         },
         "editor": {
           "locked": true
         },
+        "heightMm": 14,
+        "id": "logo",
         "imageFile": {
           "path": "images/0.png",
           "type": "image/png"
-        }
-      },
-      {
-        "id": "solid",
-        "name": "Solid black",
+        },
+        "insetMm": 0.8,
+        "mapping": "project",
+        "maxColors": 2,
+        "mode": "inset",
+        "name": "Logo",
+        "normal": [
+          0,
+          -1,
+          0
+        ],
         "position": [
           0,
-          10,
+          -10,
           10
         ],
+        "raiseMm": 0.4,
+        "smoothing": 2,
+        "speckMm2": 0.5,
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "widthMm": 14,
+        "wrapDeg": 90
+      },
+      {
+        "editor": {
+          "hidden": true
+        },
+        "heightMm": 8,
+        "id": "solid",
+        "imageFile": {
+          "path": "images/1.png",
+          "type": "image/png"
+        },
+        "levelTop": true,
+        "mapping": "project",
+        "maxColors": 8,
+        "mode": "raise",
+        "name": "Solid black",
         "normal": [
           0,
           1,
           0
         ],
+        "position": [
+          0,
+          10,
+          10
+        ],
+        "raiseMm": 0.4,
+        "solidFilamentId": "black",
         "up": [
           0,
           0,
           1
         ],
         "widthMm": 8,
-        "heightMm": 8,
-        "mapping": "project",
-        "wrapDeg": 110,
-        "mode": "raise",
-        "raiseMm": 0.4,
-        "levelTop": true,
-        "maxColors": 8,
-        "solidFilamentId": "black",
-        "editor": {
-          "hidden": true
-        },
-        "imageFile": {
-          "path": "images/1.png",
-          "type": "image/png"
-        }
+        "wrapDeg": 110
       }
-    ]
+    ],
+    "version": "1.6"
   }
 }

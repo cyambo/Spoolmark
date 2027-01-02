@@ -1,5 +1,7 @@
+import type { ThreeEvent } from '@react-three/fiber'
 import type { ModelDab } from '../types'
 import { areaKey } from '../lib/paintArea'
+import { findLoop, nearestEdge, outlinePositions, sideOfLoop, type LoopEdge } from '../lib/edgeLoop'
 import { filledPositions, fillFromFace } from '../lib/surfaceFill'
 import { ensureBoundsTree } from '../lib/stickerProjection'
 import { livePaint, paintedGeometry, paintMesh } from '../lib/modelPaint'
@@ -7,6 +9,7 @@ import { DEFAULT_BRUSH, movedSticker, stampPlacement, type StickerBrush } from '
 import { mixPrintKey, type MixPrintSettings } from '../lib/mixLayers'
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
+import { Line } from '@react-three/drei'
 import { invalidate } from '@react-three/fiber'
 import type { Filament, Sticker } from '../types'
 import {
@@ -98,6 +101,10 @@ function localHit(e: {
 
 /** Pointer travel (px) past which a press is a drag, not a placement click. */
 const DRAG_PX = 5
+/** How near (px) the pointer must be to an edge for a double-click to pick it. */
+const EDGE_SNAP_PX = 6
+/** A click that near an edge waits this long, in case it starts a double-click. */
+const DOUBLE_CLICK_MS = 350
 
 export interface ViewerPaintTool {
   target: 'area' | 'model'
@@ -105,7 +112,26 @@ export interface ViewerPaintTool {
   radiusMm: number
   fillDeg: number
   erase: boolean
+  wireframe: boolean
+  loopEdge?: LoopEdge
   filamentId?: string
+}
+
+/** The edge a click means, if the pointer is on one; the side is the face it is over. */
+function edgeUnderPointer(geometry: THREE.BufferGeometry, e: ThreeEvent<MouseEvent>): LoopEdge | null {
+  if (e.faceIndex === undefined || e.faceIndex === null) return null
+  const hit = nearestEdge(ensureBoundsTree(geometry), e.faceIndex, e.object.worldToLocal(e.point.clone()))
+  if (!hit) return null
+  const camera = e.camera as THREE.PerspectiveCamera
+  const height = (e.nativeEvent.target as HTMLElement).clientHeight
+  const worldPerPx = (2 * e.distance * Math.tan((camera.fov * Math.PI) / 360)) / camera.zoom / height
+  const px = (hit.distance * e.object.getWorldScale(new THREE.Vector3()).x) / worldPerPx
+  return px <= EDGE_SNAP_PX ? hit.edge : null
+}
+
+function edgeColorOn(color: string): string {
+  const c = new THREE.Color(color)
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? '#222222' : '#dddddd'
 }
 
 export function ModelMesh({
@@ -135,6 +161,8 @@ export function ModelMesh({
   paintTool = null,
   modelPaint,
   onPaint,
+  onPickLoop,
+  wireframe = null,
   onGeometry,
   onModelNotice,
   modelScale = 1,
@@ -188,6 +216,10 @@ export function ModelMesh({
   modelPaint?: ModelDab[]
   /** One dab of the brush, or one fill; `strokeStart` on the press. */
   onPaint?: (center: [number, number, number], strokeStart: boolean) => void
+  /** A double-clicked edge's loop, or null when it closes nothing off. */
+  onPickLoop?: (edge: LoopEdge | null) => void
+  /** Wireframe view: the line color; the model is drawn as its edges alone. Null = off. */
+  wireframe?: string | null
   onGeometry: (geometry: THREE.BufferGeometry | null) => void
   /** Status-bar message about the model itself (load-time repair). */
   onModelNotice?: (message: string) => void
@@ -294,15 +326,45 @@ export function ModelMesh({
     if (!prepared || fillAngle === null || !hover) return undefined
     return ensureBoundsTree(prepared).closestPointToPoint(new THREE.Vector3(...hover.position))?.faceIndex
   }, [prepared, fillAngle, hover])
+  const loopEdge = paintTool?.mode === 'fill' ? paintTool.loopEdge : undefined
+  const loop = useMemo(
+    () => (prepared && loopEdge ? findLoop(ensureBoundsTree(prepared), loopEdge) : null),
+    [prepared, loopEdge],
+  )
+  const loopPoints = useMemo(
+    () =>
+      loop &&
+      Array.from({ length: loop.positions.length / 3 }, (_, i) =>
+        [...loop.positions.subarray(i * 3, i * 3 + 3)] as [number, number, number],
+      ),
+    [loop],
+  )
   const fillPreview = useMemo(() => {
     if (!prepared || fillAngle === null || hoverFace === undefined) return null
     const bvh = ensureBoundsTree(prepared)
     const geometry = new THREE.BufferGeometry()
-    const positions = filledPositions(bvh, fillFromFace(bvh, hoverFace, fillAngle))
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    // A picked loop walls the fill in, whatever the angle.
+    const faces = loop ? sideOfLoop(bvh, loop, hoverFace) : fillFromFace(bvh, hoverFace, fillAngle)
+    geometry.setAttribute('position', new THREE.BufferAttribute(filledPositions(bvh, faces), 3))
     return geometry
-  }, [prepared, fillAngle, hoverFace])
+  }, [prepared, fillAngle, hoverFace, loop])
   useEffect(() => () => fillPreview?.dispose(), [fillPreview])
+  const showEdges = !!wireframe || (paintTool?.mode === 'fill' && paintTool.wireframe)
+  const edges = useMemo(() => {
+    if (!prepared || !showEdges) return null
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(outlinePositions(ensureBoundsTree(prepared)), 3))
+    return geometry
+  }, [prepared, showEdges])
+  useEffect(() => () => edges?.dispose(), [edges])
+  // A fill waiting to see whether its click was the first of a double-click.
+  const pendingFill = useRef<{ timer: number; run: () => void } | null>(null)
+  const dropPendingFill = () => {
+    if (pendingFill.current) window.clearTimeout(pendingFill.current.timer)
+    pendingFill.current = null
+  }
+  // Not once the tool has changed under it.
+  useEffect(() => dropPendingFill, [paintTool, prepared])
   const up = useMemo(() => modelUpAxis(kind), [kind])
   const pendingAspect = useImageAspect(placeMode ? pendingImage : null)
 
@@ -484,7 +546,21 @@ export function ModelMesh({
           }
           if (paintTool) {
             // A fill is a click; a drag turns the model.
-            if (paintTool.mode === 'fill' && e.face && e.delta <= DRAG_PX) onPaint?.(localHit(e).position, true)
+            if (paintTool.mode !== 'fill' || !e.face || e.delta > DRAG_PX) return
+            const center = localHit(e).position
+            const onEdge = !paintTool.loopEdge && edgeUnderPointer(prepared, e)
+            // The second click of a double-click on an edge belongs to the loop.
+            if (onEdge && e.nativeEvent.detail > 1) return
+            pendingFill.current?.run()
+            if (!onEdge) {
+              onPaint?.(center, true)
+              return
+            }
+            const run = () => {
+              dropPendingFill()
+              onPaint?.(center, true)
+            }
+            pendingFill.current = { run, timer: window.setTimeout(run, DOUBLE_CLICK_MS) }
             return
           }
           if (!placeMode || !e.face) return
@@ -496,6 +572,15 @@ export function ModelMesh({
             size: placeSize,
             ...(pendingAspect ? { aspect: pendingAspect } : {}),
           })
+        }}
+        onDoubleClick={(e) => {
+          if (paintTool?.mode !== 'fill' || e.delta > DRAG_PX) return
+          e.stopPropagation()
+          const edge = edgeUnderPointer(prepared, e)
+          if (!edge) return
+          dropPendingFill()
+          setHover(localHit(e))
+          onPickLoop?.(findLoop(ensureBoundsTree(prepared), edge) ? edge : null)
         }}
         onPointerDown={(e) => {
           // The left button alone: the others and Space still move the view.
@@ -517,14 +602,49 @@ export function ModelMesh({
           if (placeMode || draggingId || paintTool) setHover(null)
         }}
       >
-        <meshStandardMaterial color={color} roughness={0.45} metalness={0.08} visible={!painted} />
+        {/* Set back a little under drawn edges, so they don't flicker into it. */}
+        <meshStandardMaterial
+          color={color}
+          roughness={0.45}
+          metalness={0.08}
+          visible={!painted && !wireframe}
+          polygonOffset
+          polygonOffsetFactor={1}
+          polygonOffsetUnits={1}
+        />
       </mesh>
 
       {/* The painted model is drawn over the real one, which still takes the pointer. */}
-      {painted && (
+      {painted && !wireframe && (
         <mesh geometry={painted} raycast={() => undefined} castShadow receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.45} metalness={0.08} />
+          <meshStandardMaterial
+            vertexColors
+            roughness={0.45}
+            metalness={0.08}
+            polygonOffset
+            polygonOffsetFactor={1}
+            polygonOffsetUnits={1}
+          />
         </mesh>
+      )}
+
+      {edges && (
+        <lineSegments geometry={edges} raycast={() => undefined}>
+          {/* Over the model, whichever of dark or light shows on its color. */}
+          <lineBasicMaterial color={wireframe ?? edgeColorOn(color)} />
+        </lineSegments>
+      )}
+      {/* Through the model, so the whole loop shows. */}
+      {loopPoints && (
+        <Line
+          points={loopPoints}
+          segments
+          color="#1c7ed6"
+          lineWidth={3}
+          depthTest={false}
+          renderOrder={1000}
+          raycast={() => undefined}
+        />
       )}
 
       {bed && <PrinterBed geometry={prepared} {...bed} />}

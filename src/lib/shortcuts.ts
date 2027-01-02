@@ -39,6 +39,7 @@ export type MenuCommand =
   | 'filamentColors'
   | 'fullColor'
   | 'printPreview'
+  | 'wireframe'
   | 'leftSidebar'
   | 'rightSidebar'
   | 'stickerColor'
@@ -100,6 +101,7 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   filamentColors: { key: 'f' },
   fullColor: { key: 'c' },
   printPreview: { key: 'p' },
+  wireframe: { key: 'w' },
   leftSidebar: { key: '1' },
   rightSidebar: { key: '2' },
   stickerColor: { key: 'o' },
