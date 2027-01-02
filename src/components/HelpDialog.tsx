@@ -95,7 +95,6 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
       ['openRecent', 'Open recent: the newest project'],
       ['saveProject', 'Save project'],
       ['saveProjectAs', 'Save project as…'],
-      ['shareLink', 'Copy share link'],
       ['openModel', 'Open model…'],
       ['export', 'Export…'],
       ['preferences', 'Preferences…'],
@@ -230,10 +229,6 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </p>
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
-            <strong>Copy share link</strong> (File menu) puts a link on the clipboard that holds
-            the project itself after the <code>#</code>, which browsers don't send anywhere, so
-            nothing is uploaded. Most models are too big for a link: then it carries the stickers
-            and filaments, and whoever opens it is asked to open the same model file.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
             stickers and filaments, and your view of the model, so it opens turned and zoomed as you
             left it. The first save asks for a name, and later ones use it again;{' '}

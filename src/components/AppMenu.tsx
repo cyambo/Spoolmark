@@ -39,7 +39,6 @@ import {
   PROJECT_ACCEPT,
   resetSpoolmark,
   saveProject,
-  copyShareLink,
   suggestedProjectName,
 } from './appActions'
 import type { HelpTopicId } from './HelpDialog'
@@ -234,15 +233,6 @@ export function AppMenu({
           disabled: !hasProject,
           title: 'Save under another name, which Save project then keeps using',
           onSelect: () => setNameAsked(suggestedProjectName(store)),
-        },
-        {
-          kind: 'action',
-          label: 'Copy share link',
-          shortcut: shortcut('shareLink'),
-          command: 'shareLink',
-          disabled: !hasProject,
-          title: 'A link that holds the project itself: nothing is uploaded',
-          onSelect: () => copyShareLink(store),
         },
         { kind: 'separator' },
         { kind: 'action', label: 'Open model…', shortcut: shortcut('openModel'), command: 'openModel', onSelect: () => modelInput.current?.click() },

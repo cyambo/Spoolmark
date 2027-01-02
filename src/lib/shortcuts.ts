@@ -25,7 +25,6 @@ export type MenuCommand =
   | 'openRecent'
   | 'saveProject'
   | 'saveProjectAs'
-  | 'shareLink'
   | 'openModel'
   | 'export'
   | 'preferences'
@@ -90,7 +89,6 @@ const COMMAND_KEYS: Record<MenuCommand, { key: string; mod?: boolean; shift?: bo
   openRecent: { key: 'l', mod: true, shift: true },
   saveProject: { key: 's', mod: true },
   saveProjectAs: { key: 's', mod: true, shift: true },
-  shareLink: { key: 'y' },
   openModel: { key: 'o', mod: true, shift: true },
   export: { key: 'e', mod: true },
   preferences: { key: ',', mod: true },

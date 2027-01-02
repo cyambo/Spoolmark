@@ -32,7 +32,6 @@ for (const mac of [true, false]) {
 
 // Menu commands, written each platform's way.
 assert.equal(shortcutLabel('saveProject', true), '⌘S')
-assert.equal(shortcutLabel('shareLink', false), 'Y')
 assert.equal(shortcutLabel('saveProject', false), 'Ctrl+S')
 assert.equal(shortcutLabel('saveProjectAs', true), '⇧⌘S')
 assert.equal(shortcutLabel('saveProjectAs', false), 'Ctrl+Shift+S')

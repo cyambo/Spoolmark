@@ -1,4 +1,3 @@
-import { makeShareLink, shareBase } from '../lib/shareLink'
 import type { AppStore } from '../hooks/useAppStore'
 import { clearAutosave } from '../lib/autosave'
 import { isSupportedModelFile, modelBaseName } from '../lib/loadModelGeometry'
@@ -45,32 +44,6 @@ export function saveProject(store: AppStore, name: string) {
   store.setProjectName(name)
   void rememberProject(file.name, file)
   store.setStatus(`Project saved (${file.name})`)
-}
-
-/** Put a link that holds the project on the clipboard (File › Copy share link). */
-export function copyShareLink(store: AppStore) {
-  const failed = () => store.notify('Couldn’t copy a link: save the project as a file instead')
-  try {
-    const link = makeShareLink(shareBase(window.location), store.buildProject())
-    if (!link) {
-      store.notify('This project is too big for a link: save it as a file instead')
-      return
-    }
-    const kb = Math.max(1, Math.round(link.url.length / 1000))
-    // Called straight from the click: browsers only let a gesture write.
-    navigator.clipboard.writeText(link.url).then(
-      () =>
-        store.notify(
-          `Link copied (${kb} KB). It holds the project itself, so nothing is uploaded.` +
-            (link.modelLeftOut
-              ? ' The model is too big to go in it: send that file too, and have them open it after the link.'
-              : ''),
-        ),
-      failed,
-    )
-  } catch {
-    failed()
-  }
 }
 
 export function canSaveProject(store: AppStore): boolean {
