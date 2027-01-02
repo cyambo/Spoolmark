@@ -76,8 +76,10 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   // exactly the fields the schema describes.
   const names = (def: Json) => [...((def.propertyNames as Json).enum as string[])].sort()
   const keys = (o: unknown) => Object.keys(o as Json).sort()
+  // 1.6 added `view`.
+  const before16 = keys(schema.properties).filter((k) => k !== 'view')
   // 1.5 added `paint`.
-  const before15Project = keys(schema.properties).filter((k) => k !== 'paint')
+  const before15Project = before16.filter((k) => k !== 'paint')
   const before14 = before15Project.filter((k) => k !== 'printSpin')
   const before13 = before14.filter((k) => k !== 'fonts')
   assert.deepEqual(names(defs.projectFields1_1), before13)
@@ -106,9 +108,9 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   const paint16 = keys((((schema.properties as Json).paint as Json).items as Json).properties)
   assert.deepEqual(names(paintItems(defs.projectFields1_6)), paint16)
   assert.deepEqual(names(defs.projectFields1_6), keys(schema.properties))
-  // 1.6 added loop fills.
+  // 1.6 added `view` and loop fills.
   assert.deepEqual(names(paintItems(defs.projectFields1_5)), paint16.filter((k) => k !== 'loopEdge'))
-  assert.deepEqual(names(defs.projectFields1_5), keys(schema.properties))
+  assert.deepEqual(names(defs.projectFields1_5), before16)
   const area16 = ((defs.stickerFields1_6.properties ?? {}) as Record<string, Json>).area!.items as Json
   assert.deepEqual(names(defs.stickerFields1_6), keys(defs.sticker.properties))
   assert.deepEqual(names(area16), keys((((defs.sticker.properties as Record<string, Json>).area!.items) as Json).properties))
@@ -177,6 +179,7 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
     modelDataUrl: 'data:model/stl;base64,AAAA',
     printUp: [0, 1, 0],
     printSpin: 45,
+    view: { rotation: [0, 0, 0, 1], pan: [1, 0, 0], zoom: 2 },
     modelScale: 1.5,
     layerHeightMm: 0.08,
     mixSublayers: true,
@@ -236,6 +239,9 @@ const errorsOf = () => (validate.errors ?? []).map((e) => `${e.instancePath || '
   assert.ok(!validate({ ...base, version: '1.3', printSpin: 90 }), 'printSpin in 1.3')
   assert.ok(!validate({ ...base, version: '1.4', colour: 'red' }), 'unknown field in 1.4')
   assert.ok(!validate({ ...base, version: '1.5', colour: 'red' }), 'unknown field in 1.5')
+  const view = { rotation: [0, 0, 0, 1] }
+  assert.ok(validate({ ...base, version: '1.6', view }), errorsOf().join('; '))
+  assert.ok(!validate({ ...base, version: '1.5', view }), 'view in 1.5')
   assert.ok(!validate({ ...base, version: '1.6', colour: 'red' }), 'unknown field in 1.6')
   assert.ok(validate({ ...base, version: '1.7', colour: 'red' }), 'unknown field in 1.7')
   const loopFill = [{ center: [0, 0, 1], loopEdge: [[0, 0, 1], [1, 0, 1]], erase: true }]

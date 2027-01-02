@@ -1,4 +1,4 @@
-# The Spoolmark project file, format 1.5
+# The Spoolmark project file, format 1.6
 
 **Save project** writes a `.spoolmark` file, and **Open project** reads it
 back. This page is the specification of that file, written so that other
@@ -30,7 +30,7 @@ JSON Schema:
 - [`project-format.schema.json`](project-format.schema.json) is a JSON Schema
   (draft 2020-12) for `project.json`. It checks what a writer writes: the
   required fields, the types, the ranges in the tables below and, in a 1.0,
-  1.1, 1.2, 1.3, 1.4 or 1.5 file, that nothing lies outside the format's fields (as of that
+  1.1, 1.2, 1.3, 1.4, 1.5 or 1.6 file, that nothing lies outside the format's fields (as of that
   version) and `extensions`. A file of a later 1.x minor version may hold
   fields the schema doesn't know.
   Readers are more forgiving than the schema, as this page says: they clamp
@@ -153,7 +153,7 @@ The format version is separate from the app version. `FORMAT_VERSION` in
 | 1.3 | New project field `fonts`: font files saved in the project. A 1.2 reader opens the file and ignores them, and drops them when it saves; text stickers keep their rendered image and their text. |
 | 1.4 | New project field `printSpin`: the model's rotation on the bed. A 1.3 reader opens the file and ignores it, so the model exports unturned, and drops it when it saves. |
 | 1.5 | New project field `paint` (color painted on the model), new sticker fields `qr`, `pattern` and `area`, and `text` gains `align`, `letterSpacing` and `outline`. A 1.4 reader opens the file and ignores them: stickers keep their stored image, a sticker with a painted area prints whole, the model's paint is not shown or exported, and all of it is dropped when it saves. |
-| 1.6 | A paint step can be a loop fill (`loopEdge`), in a sticker's `area` and the project's `paint`. A 1.5 reader drops those steps: a sticker limited only by them prints whole, their color on the model is not shown or exported, and they are lost when it saves. |
+| 1.6 | New project field `view`: how the model was turned and zoomed on screen. A paint step can also be a loop fill (`loopEdge`), in a sticker's `area` and the project's `paint`. A 1.5 reader ignores both: the model is seen from above, a sticker limited only by loop fills prints whole and their color on the model is not shown or exported, and all of it is dropped when it saves. |
 
 ## Extensions
 
@@ -287,6 +287,7 @@ default. The same holds for filaments and stickers below: a field without
 | `printUp` | `[x, y, z]` or `null` | The direction that faces up when printed. Normalized on open. `null`, missing or zero length means the file's +Z. |
 | `printSpin` | number | Degrees the model is turned on the bed about the up direction, after `printUp` is turned to +Z; positive is counterclockwise seen from above. Values outside −180 … 180 are wrapped into it. Missing means 0. Written only when it isn't 0. New in 1.4. |
 | `paint` | `ModelDab[]` | Color painted on the model (see [Painting](#painting)). Missing means none. New in 1.5. |
+| `view` | `{ rotation, pan?, zoom? }` | How the model was turned, moved and zoomed on screen when it was saved, and how it opens. Display only: it changes nothing that prints. `rotation` is a unit quaternion `[x, y, z, w]` turning the model from display space (+X right, +Y top, +Z front; a Z-up file's +Z is display +Y) into the scene, which a fixed camera at (0, 40, 140) views looking at the origin. `pan` moves the model in scene units (default none); `zoom` is 0.15 … 12 (default 1). Missing means the top view. New in 1.6. |
 | `modelScale` | number | Model scale, clamped to 0.01 … 100. Written only when it isn't 1. Positions and sizes are at this scale. |
 | `layerHeightMm` | number | The slicer layer height mixes are matched for, clamped to 0.04 … 0.6 mm. Missing keeps the height already in use in the app. |
 | `mixSublayers` | boolean | Two passes per layer for mixes (Orca's "Mixed color sublayer"). Missing keeps the setting already in use. Ignored when `slicerTarget` is `"snapmaker"`, which gives each mix filament whole layers. |

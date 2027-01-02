@@ -228,7 +228,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           <p className="hint">
             The <kbd>?</kbd> next to each panel and section heading opens help on just that part.{' '}
             <strong>Save project</strong> writes a <code>.spoolmark</code> file with the model,
-            stickers and filaments. The first save asks for a name, and later ones use it again;{' '}
+            stickers and filaments, and your view of the model, so it opens turned and zoomed as you
+            left it. The first save asks for a name, and later ones use it again;{' '}
             <strong>Save project as…</strong> saves under another. A project opened from a file
             keeps that file's name. Your browser may number a second download of the same name.
             Open it again with <strong>Open project…</strong> in the File menu or by dropping it on
@@ -415,7 +416,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
             sticker would not show: add a filament nearer the image's colors (a dark one for
-            black), or change the <strong>Object filament</strong>. A note naming colors your
+            black), or change the <strong>Object filament</strong>. <strong>Shapes lost</strong> means
+            different colors of the image come out as one (two colors your filaments can't make can
+            both match the same gray), so the picture disappears: such a setting isn't picked for you
+            where another keeps it. A note naming colors your
             filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
             means the sticker will print but won't look like the picture: add a filament nearer to
             them. The sticker's <strong>Color</strong> window shows the same note. Once My filaments has a spool, the
@@ -563,7 +567,9 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             <strong>Duplicate</strong>, <strong>Auto align</strong>, <strong>W</strong> and <strong>H</strong>, a rotate slider
             and <strong>−15°</strong> / <strong>+15°</strong>, and the position (<strong>X</strong>,{' '}
             <strong>Y</strong>, <strong>Z</strong>). <strong>Delete</strong> is on its row in
-            the list; a group's row deletes the whole group.
+            the list; a group's row deletes the whole group. In a window under 800 pixels tall, the bar
+            is put away while <strong>Color</strong> or <strong>Settings</strong> is open, so the
+            model stays in view.
           </li>
           <li>
             <strong>Auto align</strong> (on at first) sets how a sticker turns when you drag or{' '}

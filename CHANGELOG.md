@@ -9,6 +9,10 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Fill** shows the model's edges (**Wireframe**), and double-clicking an edge picks its loop: move to either side of it and click to fill that side. Project files are now format 1.6. [#303]
 - **View › Wireframe** (W) shows the model as its edges. [#303]
 - Select several stickers with Shift or ⌘/Ctrl click, or all with ⌘/Ctrl+A. Edits, handles, moves, hiding, locking, duplicating and deleting apply to all of them. [#301]
+- A project keeps your view of the model (turn, position and zoom) and opens that way. The mug demo opens facing its stickers. [#304]
+- **Choose colors** marks a setting **Shapes lost** when different colors of the image would print as one, and picks one that keeps them. [#304]
+- On laptop screens the selected sticker's bar takes two lines instead of three, and steps aside while **Color** or **Settings** is open. [#304]
+- Mix names and the message beside them are no longer cut off in the **Color** panel. [#304]
 - **Group** any stickers, whatever their images, and change one member on its own from the list under the group's row. This replaces **Group with copies**; **Select copies** picks stickers that share an image. Members of a group now keep their own settings. [#301]
 - **Align** the selected stickers (left, center, right, top, middle, bottom) or space them evenly. [#301]
 - The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface. [#300]
@@ -392,3 +396,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#301]: https://github.com/cyambo/Spoolmark/pull/301
 [#302]: https://github.com/cyambo/Spoolmark/pull/302
 [#303]: https://github.com/cyambo/Spoolmark/pull/303
+[#304]: https://github.com/cyambo/Spoolmark/pull/304
