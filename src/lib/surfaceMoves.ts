@@ -9,6 +9,7 @@
 import * as THREE from 'three'
 import type { Sticker } from '../types'
 import { stickerBasis, stickerUpVector, uprightRotation } from './stickerFrame'
+import { normalRadiusMm, placementNormal } from './placementNormal'
 import { ensureBoundsTree } from './stickerProjection'
 import { wrapRotation } from './stickerSize'
 
@@ -46,6 +47,8 @@ export function surfaceAt(
   point: Vec3,
   facing: Vec3,
   reach: number,
+  /** The sticker's size (mm): the spot faces as the surface under it does. */
+  sizeMm?: number,
 ): SurfaceSpot | null {
   const bvh = ensureBoundsTree(geometry)
   const p = vec(point)
@@ -66,7 +69,9 @@ export function surfaceAt(
     if (normal.dot(n) < SAME_SIDE_DOT) return null
     best = { point: near.point.clone(), normal, d: near.distance }
   }
-  return { position: arr(best.point), normal: arr(best.normal) }
+  const normal =
+    sizeMm === undefined ? best.normal : placementNormal(bvh, best.point, best.normal, normalRadiusMm(sizeMm))
+  return { position: arr(best.point), normal: arr(normal) }
 }
 
 /** The rotation that keeps the image's top pointing as close to `top` as the face allows. */
@@ -92,7 +97,7 @@ export function slideSticker(
   const right = top.clone().cross(stickerBasis(vec(sticker.normal)).z)
   const to = vec(sticker.position).addScaledVector(right, dx).addScaledVector(top, dy)
   const dist = Math.hypot(dx, dy)
-  const spot = surfaceAt(geometry, arr(to), sticker.normal, Math.max(dist, 3))
+  const spot = surfaceAt(geometry, arr(to), sticker.normal, Math.max(dist, 3), Math.max(sticker.width, sticker.height))
   // Stuck at an edge: the nearest surface is where it already is.
   if (!spot || vec(spot.position).distanceTo(vec(sticker.position)) < dist * 0.05) return null
   return { ...spot, rotation: rotationToward(sticker, spot.normal, arr(top)) }
@@ -108,7 +113,7 @@ export function moveStickerTo(geometry: THREE.BufferGeometry, sticker: Placed, p
   const box = geometry.boundingBox!
   // Far enough to reach across the model from wherever the point is.
   const reach = box.getSize(new THREE.Vector3()).length() + box.distanceToPoint(vec(point))
-  let spot = surfaceAt(geometry, point, sticker.normal, reach)
+  let spot = surfaceAt(geometry, point, sticker.normal, reach, Math.max(sticker.width, sticker.height))
   if (!spot) {
     const near = ensureBoundsTree(geometry).closestPointToPoint(vec(point))
     if (!near) return null

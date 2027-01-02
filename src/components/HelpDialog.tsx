@@ -659,7 +659,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             is wider than the way round. It runs right to the rim of thin parts and stops there,
             and goes down into grooves and between ribs and back up. It spans a sharp-rimmed hole more
             than 3 mm deep, leaving that part of the image off, and carries on beyond it. On a
-            bumpy surface the image stretches and bunches to stay in one piece.
+            bumpy surface the image stretches and bunches to stay in one piece; on a crumpled one,
+            like a brain, the surface under the sticker is flattened out to lay it down.
           </li>
           <li>
             Inside a hollow (a tray, a box) a Wrap sticker bigger than the floor climbs the walls,
@@ -677,8 +678,13 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
           </li>
           <li>
             <strong>Project</strong> casts the sticker straight along its direction, best on rough,
-            bumpy models. <strong>Edge cut-off</strong> (Project) sets how far the surface may turn
-            from the sticker's direction before it stops.
+            bumpy models. It follows grooves down as long as they can be seen from its direction.
+            <strong> Edge cut-off</strong> (Project) sets how far the surface may turn from the
+            sticker's direction before it stops.
+          </li>
+          <li>
+            Placed or moved on a bumpy spot, a sticker faces the way the surface around it does,
+            not just the small facet you clicked.
           </li>
           <li>Older projects open in Project.</li>
         </ul>

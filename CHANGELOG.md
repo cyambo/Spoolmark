@@ -21,6 +21,7 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - Your first image asks **What's loaded in your printer?** before showing colors, until your filaments are set up. Settings backups are now format 3.2.
 - Colors your filaments can't reach come with a suggested filament, from **My filaments** or the FilamentColors library, and an **Add** button.
 - **Wrap** holds the image together much better on bumpy surfaces, where it used to break into streaks. [#308]
+- Stickers stay whole on crumpled models such as a brain: **Wrap** flattens the surface under them, **Project** follows grooves down, and a sticker faces the way the surface around the click does.
 - SVGs with no stated size are no longer cut off, SVG code copied from a web page opens, and very long text draws. [#308]
 - Changing a text sticker keeps the size of its letters, also when you add a line. [#308]
 - While placing, you see the sticker the click will make: your **Choose colors** settings, and no letters missing from wide text. [#308]

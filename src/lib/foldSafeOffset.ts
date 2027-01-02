@@ -141,7 +141,8 @@ function solveSide(
   const normals = Float64Array.from(dir)
   // Edges longer than this jump between separate pieces of surface; the
   // shell never joins them, so they can't fold.
-  const maxEdge2 = (Math.hypot(field.cellW, field.cellH) * 2.8) ** 2
+  // (Cells on a groove wall are joined although their corners are far apart.)
+  const maxEdge2 = Math.max(Math.hypot(field.cellW, field.cellH) * 2.8, field.hugging ? 6 : 0) ** 2
 
   const edgeFolded = (a: number, b: number) => {
     if (!has[a] || !has[b]) return false
