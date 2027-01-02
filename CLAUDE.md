@@ -181,7 +181,9 @@ work changes, start a new branch with a new name.
   - if it is an array or object, deep-copy it in `cloneStickers`
     (`lib/stickerDefaults.ts`) so undo snapshots don't share it
   - keep it when a sticker is duplicated or stamped, and add it to
-    `stackRequestKey` if matching reads it
+    `stackRequestKey` if matching reads it. The exception is `area`, the
+    painted area: it is a fixed spot on the model, so a copy placed elsewhere
+    would print nothing. Duplicates and stamps start without it
 
 - **Project file format:** `docs/project-format.md` is the spec of the
   `.spoolmark` file, written for other tools to implement. Any change to what
