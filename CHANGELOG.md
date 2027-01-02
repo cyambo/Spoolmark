@@ -10,11 +10,11 @@ All notable changes to Spoolmark are listed here. Numbers in brackets link to th
 - **Group** any stickers, whatever their images, and change one member on its own from the list under the group's row. This replaces **Group with copies**; **Select copies** picks stickers that share an image. Members of a group now keep their own settings.
 - **Align** the selected stickers (left, center, right, top, middle, bottom) or space them evenly.
 - The selected sticker is outlined on the model, with corner handles to resize it and a knob to rotate it (Shift: 15° steps). The outline follows the surface.
-- **Add QR code…** makes a QR code sticker, with a print check warning when its squares are too small to print.
-- **Add pattern…** makes repeating patterns and textures from built-in designs or your own image.
-- **Paint model…** colors the model itself with your filaments, by brush or by **Fill** up to sharp edges. The 3MF carries it as the slicer's own color painting.
-- **Paint area** limits a sticker to where you brush or fill on the model.
-- Text stickers have **Align**, **Letter spacing** and **Outline**. Project files are now format 1.5.
+- **Add QR code…** makes a QR code sticker, with a print check warning when its squares are too small to print. [#302]
+- **Add pattern…** makes repeating patterns and textures from built-in designs or your own image. [#302]
+- **Paint model…** colors the model itself with your filaments, by brush or by **Fill** up to sharp edges. The 3MF carries it as the slicer's own color painting. [#302]
+- **Paint area** limits a sticker to where you brush or fill on the model. [#302]
+- Text stickers have **Align**, **Letter spacing** and **Outline**. Project files are now format 1.5. [#302]
 - **Add icon…** in the **Stickers** menu (`N`) and under the sticker list: 1,500 filled Phosphor icons, placed like an image and recolored under **Color**. [#297]
 - The arrow tab on either sidebar's edge hides it, as do **Left sidebar** (1) and **Right sidebar** (2) in the **View** menu. The choice is remembered and is part of a settings backup (now format 3.1).
 - **About Spoolmark…** in the **Help** menu shows the version and license, with a **Buy me a coffee** link. [#291]
@@ -384,3 +384,4 @@ These only matter if you used a pre-release build. Everything else above is new 
 [#289]: https://github.com/cyambo/Spoolmark/pull/289
 [#291]: https://github.com/cyambo/Spoolmark/pull/291
 [#297]: https://github.com/cyambo/Spoolmark/pull/297
+[#302]: https://github.com/cyambo/Spoolmark/pull/302
