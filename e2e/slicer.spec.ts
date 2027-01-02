@@ -23,6 +23,7 @@ import {
   updateAllStickers,
   watchErrors,
   clickModel,
+  topView,
 } from './helpers.ts'
 
 const SLICER = process.env.PRUSA_SLICER ?? 'prusa-slicer'
@@ -153,7 +154,7 @@ async function sliceAndCheck(page: Page, label: string) {
 }
 
 /**
- * Benchy opens in the top view: the middle of the view is the chimney, whose
+ * Benchy from the top: the middle of the view is the chimney, whose
  * lip and hole no sticker prints well. This is near the edge of the cabin
  * roof, so the sticker runs over the edge and down the cabin wall.
  */
@@ -175,6 +176,7 @@ async function setUp(page: Page, model: string) {
   await page.getByRole('button', { name: 'Prusa', exact: true }).click()
   await closePrinterSettings(page)
   await loadModel(page, model)
+  await topView(page)
   return errors
 }
 
@@ -230,7 +232,8 @@ test.describe('slicer', () => {
 
   test('benchy two stamps merged', async ({ page }) => {
     const errors = await setUp(page, BENCHY)
-    await placeSticker(page, 2)
+    // Two spots on the flat of the roof.
+    await placeSticker(page, 2, { at: [0.466, 0.5], step: 0.068 })
     await page.getByRole('button', { name: 'Merge into one' }).click()
     await sliceAndCheck(page, 'benchy-stamps')
     expect(errors).toEqual([])

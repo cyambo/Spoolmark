@@ -340,6 +340,7 @@ export function ModelRotator({
       }
       if (!group.current || !enabled) return
       e.preventDefault()
+      viewTaken.current = true
       switch (action) {
         case 'panX':
           pan(-d * 0.5, 0)
@@ -364,6 +365,7 @@ export function ModelRotator({
       const action = numpadAction(e)
       if (!action) return
       e.preventDefault()
+      viewTaken.current = true
       const g = group.current
       switch (action.kind) {
         case 'view':
