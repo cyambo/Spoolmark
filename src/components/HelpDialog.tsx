@@ -343,7 +343,8 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             with Z pointing up from the bed.
           </li>
           <li>
-            <strong>Reset view</strong> (View menu) turns the model back to the top view at its
+            <strong>Reset view</strong> (View menu) turns the model back to the view it opened in (from the front and above, turned a
+            little to one side) at its
             normal size, centered.
           </li>
           <li>Click a sticker on the model to select it.</li>
@@ -407,7 +408,10 @@ function Topic({ id }: { id: HelpTopicId }): ReactNode {
             previews redo with it. A card marked{' '}
             <strong>Nothing prints</strong> matched the whole image to the object filament, so the
             sticker would not show: add a filament nearer the image's colors (a dark one for
-            black), or change the <strong>Object filament</strong>. A note naming colors your
+            black), or change the <strong>Object filament</strong>. <strong>Shapes lost</strong> means
+            different colors of the image come out as one (two colors your filaments can't make can
+            both match the same gray), so the picture disappears: such a setting isn't picked for you
+            where another keeps it. A note naming colors your
             filaments can't mix anything close to (and <strong>colors off</strong> on the cards)
             means the sticker will print but won't look like the picture: add a filament nearer to
             them. The sticker's <strong>Color</strong> window shows the same note. Once My filaments has a spool, the

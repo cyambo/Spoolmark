@@ -38,6 +38,19 @@ export async function loadModel(page: Page, file = BENCHY) {
   await page.locator('.sidebar-left input[type=file][accept^=".stl"]').setInputFiles(file)
   const name = file.split('/').pop()!.replace(/\.\w+$/, '')
   await expect(page.locator('.sidebar-left .meta', { hasText: name })).toBeVisible()
+  // The size shows once the mesh is in: before that, loading it would turn the view back.
+  await expect(page.getByRole('spinbutton', { name: 'Width (mm)' })).toBeVisible()
+  await topView(page)
+}
+
+/**
+ * Look straight down (numpad 7). Models open at an angle; the specs' click
+ * points are for the view from above.
+ */
+export async function topView(page: Page) {
+  await page.keyboard.press('Numpad7')
+  // The turn takes 280 ms.
+  await page.waitForTimeout(500)
 }
 
 /** Click the model at (fx, fy), fractions of the view. */

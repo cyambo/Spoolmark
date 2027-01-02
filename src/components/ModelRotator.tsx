@@ -7,6 +7,7 @@ import {
   cancelViewTween,
   numpadTurn,
   oppositeView,
+  openingDirection,
   orientationFacing,
   orientationStanding,
   screenAxes,
@@ -38,15 +39,15 @@ function keyboardBusy(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
 }
 
-/** Models, and the empty-state logo lying on the top face, open in the top view. */
-function homeView(): THREE.Quaternion {
-  return orientationFacing(TOP)
+/** Models open at an angle; the empty-state logo, lying flat, is seen from above. */
+function homeView(hasModel: boolean): THREE.Quaternion {
+  return orientationFacing(hasModel ? openingDirection() : TOP)
 }
 
 /**
  * Fixed camera: Blender-style navigation (see lib/viewControls) turns, pans (moves) and
  * zooms (scales) the model group. Does not move the camera.
- * The model starts in the top view, and snaps back to it (unit scale) whenever a new
+ * The model starts at an angle (openingDirection), and snaps back to that (unit scale) whenever a new
  * model loads (`modelKey` changes). Each `resetToken` bump (Reset view) turns it there smoothly.
  * Also drives the smooth turns the view cube starts, and Blender's numpad view keys.
  *
@@ -113,7 +114,7 @@ export function ModelRotator({
       cancelViewTween(group.current)
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      group.current.quaternion.copy(homeView())
+      group.current.quaternion.copy(homeView(!!modelKey))
       invalidate()
     }
   }, [modelKey, group])
@@ -125,9 +126,11 @@ export function ModelRotator({
     if (group.current) {
       group.current.scale.setScalar(1)
       group.current.position.set(0, 0, 0)
-      startViewTween(group.current, homeView())
+      startViewTween(group.current, homeView(!!modelKey))
       invalidate()
     }
+    // Only a new token turns the view.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [resetToken, group])
 
   // Only a new token turns the view; the direction is read when it arrives.
